@@ -578,6 +578,146 @@
    "now": "Eight chapters got 5 or 10 minutes more (780 to 845 in all), and the description names places, JSON and search, transactions, a restored backup and access rules.",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/01-why-redis.md, a question",
+   "was": "It asked how many calls are saved, and the right option said how many are left.",
+   "now": "How many calls still\nreach the catalogue, compared with before?"
+  },
+  {
+   "round": 3,
+   "where": "lab.yaml, setup of 10-memory-and-eviction; 14-memory-and-eviction.md, steps 'Look at the incident', 'Pager', deep dive",
+   "was": "for a learner who comes from chapters 2 to 13 in one sitting, the incident was never there: SET answered OK (6 of 6). Redis holds about 25 kB of statistics for every kind of command that was used; basket-data 14 fills Redis just over its limit and then, as its last command, throws these statistics away, and Redis is below the limit again. The lesson said that the learner had been away. On a fresh machine it always worked, so no test saw it",
+   "now": "the chapter's setup clears the statistics before the loading (4 of 4 after fifty kinds of commands: 563 kB over the limit); the way out in the lesson has the same extra line and the true reason; the deep dive tells about this memory with measured numbers. The script itself is part of the image: see outside",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py otp_limit (new helper at_the_door); 10-atomic-operations.md, task 'stop the login code spam'",
+   "was": "GET, compare, then INCR passed: the race that the whole chapter warns about. Four calls in a row cannot show it",
+   "now": "after the four calls, 20 requests for one phone reach Redis at the same moment (CLIENT PAUSE holds them at the door, all connections open): exactly three may go through. The race let 20 of 20 through in six runs of six, at a load of 40; every one-step answer gives 3. The task names the slip and says what Check does",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py redeem_points; 10-atomic-operations.md, step 'Scripts' and task 'no more free coins'",
+   "was": "a script without tonumber passed (as text, 90 is more than 100: a customer with 90 coins bought for 100 and had -10); so did a script that compares with 0, and one with the cost 100 written into it",
+   "now": "Check also lets a customer with 90 coins redeem 100 (409, still 90) and one with 1,000 coins redeem 250 (750 left), and says which of the two went wrong and why. The lesson explains what tonumber prevents and names both cases",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py redeem_points; 10-atomic-operations.md, same task",
+   "was": "DECRBY first and INCRBY back passed, with the praise 'the balance never went below zero', which was not true",
+   "now": "refused with the reason (for a moment the balance is below zero, and another redemption that could be paid is refused); the task says so too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py kitchen_group; 12-streams.md, task 'a packing team that shares the work'",
+   "was": "with COUNT 1 (as in the lesson's own example) Check said: the group was created with $, or all orders were acknowledged. Both were wrong",
+   "now": "Check looks at what the group has handed out: 'only 1 of the 3 orders', and how to go on without starting over; created with $ and all acknowledged get a sentence each. The task names the slip. Seven states of the group tried",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py keep_forever; 03-expiring-keys.md, task 'rescue the promo'",
+   "was": "EXPIRE promo:diwali -1 (TTL should say -1!) deletes the key, and Check said that its hour had run out",
+   "now": "the message names both reasons, and the task names the slip with what Redis really answers",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "02-first-keys.md, task 'the morning shift'",
+   "was": "'You want to begin again? basket-data 2' left a wrong orders:today as it was: four INCR, basket-data, three INCR gives 7",
+   "now": "DEL orders:today first, then basket-data 2, and what each of them does. Tried: the three tasks pass after it",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py names_wrong; 05-sets-and-sorted-sets.md, task 'count each visitor once'",
+   "was": "the names stand in the lesson with commas; typed like that, Check said 'asha and meera are missing, and asha, and meera, and ravi, do not belong in it'",
+   "now": "Check: 'It holds \"asha,\": the comma became a part of the name ...'; the task names the slip",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "05-sets-and-sorted-sets.md, step 'Sorted sets'",
+   "was": "Z, 'because S was taken'",
+   "now": "the reason that the creator of Redis gave himself (Z-buffering; redis-db mailing list, 9 March 2011)",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "05-sets-and-sorted-sets.md, step 'Find an order by what is in it'",
+   "was": "the two orders with rice in a fixed order (here always the other way round); nothing about the index being filled in the background, so a very quick search misses an order; seven new commands without a word whether a task needs them",
+   "now": "no particular order, SORTBY when it matters, search once more when one is missing; no task asks for these commands",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "02-first-keys.md, task 'introduce Basket'",
+   "was": "quoted a message of Check that no longer exists",
+   "now": "the message that Check prints",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py savings_report; 08-cache-savings.md, task 'the savings report'",
+   "was": "rounding was asked for and never checked (9 x 0.10 is 0.9 also without it); the example's numbers written down passed",
+   "now": "Check also asks with 3 hits and 4 misses, where it shows; the task says why (3 * 0.10 is 0.30000000000000004)",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py stampede_lock",
+   "was": "deleting the lock before the price is stored passed, although the task gives the order",
+   "now": "refused, with what can happen in between",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "09-stampede.md, deep dive",
+   "was": "the crashed winner only as a quiz; that all waiters then ask at once (30 calls again) was not said",
+   "now": "to play with one command, real numbers (30 calls after 6.6 s), and what a careful version does (measured: 1 call)",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "08-cache-savings.md",
+   "was": "'a few hundred megabytes' against 78 MB everywhere else; (nil) for the misses and '(integer) 2' without a word",
+   "now": "78 MB; what (nil) means and how to get a miss; the first number may differ",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "03-expiring-keys.md, step 'Timers on keys that already exist'",
+   "was": "a session that ends after 30 minutes, also for somebody who is still shopping",
+   "now": "real apps run EXPIRE again at every visit, and what that does",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py cups_counter, otp_expiry, session_ttl, keep_forever, jitter_ttl",
+   "was": "'each in one safe step' (Check cannot see that); no word that EX counts seconds; '29 minutes' for 30; a changed offer without the way back; lifetimes that were not named in the sentence",
+   "now": "each message says what was found and what to do",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "lab.yaml, last hints of top_sellers and kitchen_group; 02-first-keys.md (the real prompt redis:6379>); 14-memory-and-eviction.md (INFO memory: about 60 lines, not 80)",
+   "was": "the two hints held a whole command of the solution; the other two were not as in the lab",
+   "now": "hints that name the parts of the command; the lab's real prompt and number",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "08-cache-savings.md, 09-stampede.md, 10-atomic-operations.md, the step that starts the app",
+   "was": "on a busy computer the first curl came before the app was ready: ten times 'Failed to connect', and counters of 0",
+   "now": "the lesson names the line to wait for, Application startup complete",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -714,5 +854,13 @@
    17
   ]
  },
- "model_spend_note": "Not an AI lab: no model was called, no money spent."
+ "model_spend_note": "Not an AI lab: no model was called, no money spent.",
+ "tests_round_3": {
+  "redis-rate": {
+   "validate": "✓ redis-in-practice, 1 of 1 labs valid",
+   "test_lab": "✓ redis-in-practice: starter fails every task, solution passes every task (8 chapters: 0/20 with the starter, 20/20 with the solution)",
+   "cmds": "64 commands; to look at 0; lost folder 0; shown output lines matched 125/136 = 92%. The rest: times, random numbers, counts of a Redis that has seen the chapters before, and twice a curl that came before the app was ready on this very busy computer. In this run the incident of chapter 14 was there after all the other chapters (64.52 MB, 36,534 keys, OOM); two earlier runs of the same kind ended at 63.51 MB (no incident) and 0.2 MB over the limit",
+   "answers_tried_by_hand": "Against the final checks: the lab's solution, my own answers from part 1, clearly different right answers, and the typical wrong ones. otp_limit: 7 right (INCR and EXPIRE when the count is 1; INCR and EXPIRE NX in MULTI; SET 0 NX EX and INCR; INCREX; a Lua script; WATCH with another attempt; async routes with redis.asyncio) and one with a quick GET before the INCR; wrong: GET then INCR (six runs, 20 of 20 each), GET then SET, EXPIRE every time. redeem_points: 4 right (script with DECRBY, script that answers a table, INCREX with a lower border, WATCH); wrong: no tonumber, comparing with 0, 100 written into the script, DECRBY and INCRBY back. stampede_lock: 4 right, 2 wrong (the lock deleted too early, never deleted). savings_report: 3 right, 6 wrong. kitchen_group: 9 states of the group. Chapters 2, 3 and 5: two right and two or more wrong answers. The other wrong answers of part 1 are refused by code that did not change. The incident of chapter 14: 4 of 4 with the new setup line after fifty kinds of commands, 0 of 6 without it"
+  }
+ }
 }

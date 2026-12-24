@@ -96,6 +96,10 @@ def difference(got, want):
 def names_wrong(got, want):
     """What is wrong with a set of names, in one sentence."""
     missing, extra = sorted(want - got), sorted(got - want)
+    comma = next((e for e in extra if e != e.strip(",") and e.strip(",") in want), None)
+    if comma:
+        return (f'It holds "{comma}": the comma became a part of the name. In a command, only spaces stand between the names. '
+                "DEL the set and add the names again, without commas.")
     for m in missing:
         for e in extra:
             if same_but_for_case(m, e):
@@ -219,7 +223,7 @@ def cups_counter():
     if eggs != "108":
         more = " To start over: SET stock:eggs 120, then take 12 off once." if eggs != "120" else ""
         return report("cups_counter", False, f"The egg stock should be 12 lower than the 120 it started at.{more}", "108", eggs)
-    report("cups_counter", True, "Three orders counted and a dozen eggs off the stock, each in one safe step.")
+    report("cups_counter", True, "Three orders are counted, and 108 eggs are left. INCR and DECRBY each do that in one step, so no other client can come in between.")
 
 
 def clean_up():
@@ -238,7 +242,8 @@ def otp_expiry():
     key = "otp:9876543210"
     value, ttl = r.get(key) if r.type(key) == "string" else None, r.ttl(key)
     if ttl == -2:
-        return report("otp_expiry", False, f"{key} does not exist (or it already expired: store it again).")
+        return report("otp_expiry", False, f"There is no {key}: it was never stored, or its time is over already. EX counts seconds, and 5 minutes is 300 of them. "
+                      "Store the code again, then press Check.")
     if value != "4821":
         return report("otp_expiry", False, f"{key} should hold the login code 4821.", "4821", str(value))
     if ttl == -1:
@@ -262,17 +267,18 @@ def session_ttl():
         return report("session_ttl", False, f"{key} still has no timer.", "about 1800 seconds", "no timer")
     if ttl > 1800 or ttl < 1200:
         late = " If you set the timer some time ago, set it again and press Check." if ttl < 1200 else ""
-        return report("session_ttl", False, f"{key} should live for 30 minutes, which is 1800 seconds.{late}", "1800 seconds or a little less", f"{ttl} seconds")
-    report("session_ttl", True, f"The session now ends on its own, in {ttl // 60} minutes.")
+        return report("session_ttl", False, f"{key} ends in {ttl} seconds, and 30 minutes is 1800 seconds.{late}", "1800 seconds or a little less", f"{ttl} seconds")
+    report("session_ttl", True, f"The session now ends on its own: {ttl} of its 1800 seconds are left.")
 
 
 def keep_forever():
     key = "promo:diwali"
     ttl = r.ttl(key)
     if ttl == -2:
-        return report("keep_forever", False, f'{key} is gone: its hour ran out before you saved it. Store it again with SET {key} "{PROMO}" EX 3600, then take the timer off.')
+        return report("keep_forever", False, f"{key} is gone: its hour is over, or a command deleted it. (EXPIRE with a time of 0 or less, such as -1, deletes a key at once.) "
+                      f'Store it again with SET {key} "{PROMO}" EX 3600, then take the timer off.')
     if r.get(key) != PROMO:
-        return report("keep_forever", False, f"The value of {key} changed.", PROMO, r.get(key))
+        return report("keep_forever", False, f'The offer in {key} changed. Put the old text back with SET {key} "{PROMO}" EX 3600, then take the timer off.', PROMO, r.get(key))
     if ttl != -1:
         return report("keep_forever", False, f"{key} still has a timer.", "no timer (-1)", f"{ttl} seconds left")
     report("keep_forever", True, "The promo is here to stay.")
@@ -404,7 +410,7 @@ def orders_stream():
 
 def kitchen_group():
     key, over = "orders:stream", " To start over: XGROUP DESTROY orders:stream packing."
-    if kind(key) != "stream":
+    if kind(key) != "stream" or not r.xlen(key):
         return report("kitchen_group", False, "Add the orders to orders:stream first.")
     groups = {g["name"]: g for g in r.xinfo_groups(key)}
     if "packing" not in groups:
@@ -415,12 +421,18 @@ def kitchen_group():
     waiting = [p["message_id"] for p in pending]
     if waiting == ids[1:] and owners == {"packer1"}:
         return report("kitchen_group", True, "packer1 finished o1; o2 and o3 stay on the packing list, safe even if packer1 crashes.")
-    if not pending and groups["packing"]["last-delivered-id"] == "0-0":
+    order = lambda i: [int(n) for n in i.split("-")]
+    unread = [i for i in ids if order(i) > order(groups["packing"]["last-delivered-id"])]
+    if len(unread) == len(ids):
         why = "The group exists, but nobody has read from it yet."
+    elif unread:
+        why = (f"The group has handed out only {len(ids) - len(unread)} of the {len(ids)} orders. COUNT says how many entries one XREADGROUP may hand out at most. "
+               "Let packer1 read the rest too: they then wait in the pending list.")
     elif waiting == ids:
         why = "packer1 has read all three orders. Now acknowledge the first one."
     elif not pending:
-        why = "Nothing is pending: either the group was created with $ and never saw the orders, or all of them were acknowledged." + over
+        why = ("All three orders were acknowledged, and only the first one is packed." if groups["packing"].get("entries-read")
+               else "The group has never seen the three orders. It was created with $, which means: only entries added from now on.") + over
     elif owners != {"packer1"}:
         why = "The orders should be held by packer1 (small letters, no space)." + over
     else:
@@ -982,6 +994,13 @@ def savings_report():
             return report("savings_report", False, f"/savings has no {name} field.", json.dumps(want), json.dumps(got))
         if not isinstance(got[name], (int, float)) or abs(got[name] - value) > 0.001:
             return report("savings_report", False, f"After one miss and nine hits, {wrong_value(name, got[name], value)}", str(value), json.dumps(got[name]))
+    r.mset({"stats:price:hits": 3, "stats:price:misses": 4})  # numbers that do not come out even: here the rounding shows
+    few = call("savings_report", "GET", "/savings", may_fail=True)
+    for name, value, places in (("hits", 3, 0), ("misses", 4, 0), ("hit_rate", 0.429, 3), ("seconds_saved", 4.5, 2), ("rupees_saved", 0.3, 2)):
+        n = field(few, name)
+        if not isinstance(n, (int, float)) or abs(n - value) > 0.0009 or round(n, places) != n:
+            to = f" The task wants it rounded to {places} places." if places else ""
+            return report("savings_report", False, f"With 3 hits and 4 misses in the counters, {name} is {json.dumps(n)}, and it should be {value}.{to}", str(value), json.dumps(n))
     r.delete("stats:price:hits", "stats:price:misses")
     empty = call("savings_report", "GET", "/savings", may_fail=True)
     if empty.status_code != 200 or field(empty, "hit_rate") != 0:
@@ -1010,6 +1029,11 @@ def stampede_lock():
     trouble = lock_trouble(watch, lock, longest=5000, needed=1600)  # the catalogue needs 1.5 s
     if trouble:
         return report("stampede_lock", False, f"It went well this time ({many(asked, 'catalogue call')}), but there is a mistake waiting. {trouble[0]}", *trouble[1:])
+    steps = watch.story(lock, f"price:{item}")
+    if "write" in steps and "free" in steps[:steps.index("write")]:
+        return report("stampede_lock", False, f"It went well this time ({many(asked, 'catalogue call')}), but your app frees the lock before the price is in Redis. In between, the next customer "
+                      "finds neither a price nor a lock, and asks the catalogue too. Store the price first, then delete the lock.",
+                      "take the lock, store the price, delete the lock", "the lock deleted first")
     if left:
         return report("stampede_lock", False, f"{many(asked, 'catalogue call')}, but {lock} is still there after everybody has an answer. If the price is gone a moment later, the next customers "
                       "wait for a winner that does not exist. The winner deletes the lock when it is done.", "the lock gone", "still there")
@@ -1038,7 +1062,8 @@ def jitter_ttl():
     if any(t < 0 for t in ttls):
         return report("jitter_ttl", False, "Some prices were stored without a lifetime.", "45 to 60 s each", str(ttls))
     if any(t > 60 or t < 44 - took for t in ttls):
-        return report("jitter_ttl", False, "Each lifetime should be between 45 and 60 seconds.", "45 to 60 s", str(ttls))
+        return report("jitter_ttl", False, f"Each lifetime should be between 45 and 60 seconds, and the six prices now have {', '.join(map(str, ttls))} seconds left.",
+                      "45 to 60 s", str(ttls))
     if len(set(ttls)) == 1:
         return report("jitter_ttl", False, f"Six prices cached at the same moment all expire after {ttls[0]} s, so they also expire together.",
                       "different lifetimes", str(ttls))
@@ -1046,6 +1071,16 @@ def jitter_ttl():
 
 
 # ---------- chapter 10: atomic operations ----------
+
+def at_the_door(n, ask):
+    """n requests whose first question reaches Redis at the same moment: Redis answers nobody for half a second, all n wait at its door, and it serves
+    them together. A limit that reads, compares and then adds lets the crowd through here, on a fast computer too; one that counts in one step gives the
+    same exact number every time. The first round is only there to make the app open n connections to Redis, so that nobody is late in the second."""
+    for phone in ("9000000002", "9000000003"):
+        r.client_pause(500)
+        answers = together(n, lambda i: ask(phone))
+    return answers
+
 
 def otp_limit():
     phone = "9000000001"
@@ -1070,7 +1105,15 @@ def otp_limit():
     if type_ == "string" and started > 0 and later > started - 700:
         return report("otp_limit", False, "The minute starts again with every code: 1.5 seconds after the first code, the key had its full time back. Somebody who keeps asking would never be let in again. "
                       "Start the clock on the first code only.", "one minute from the first code", "a new minute with every code")
-    report("otp_limit", True, "Three codes go through, the fourth gets a 429, and the count ends one minute after the first code.")
+    try:
+        crowd = [a.status_code for a in at_the_door(20, lambda number: call("otp_limit", "POST", f"/otp/{number}"))]
+    finally:
+        r.delete("otp:count:9000000002", "otp:count:9000000003")
+    if crowd.count(200) > 3:
+        return report("otp_limit", False, f"One after the other, your limit holds. But then 20 requests for one phone came at the same moment, and {crowd.count(200)} codes were sent. "
+                      "Your app reads the count first and adds to it in a second step, so all of them read the same number before anybody had added one. "
+                      "INCR adds one and answers with the new count in a single step: decide by that number.", "3 of 20", f"{crowd.count(200)} of 20")
+    report("otp_limit", True, "Three codes go through and the fourth gets a 429, also when 20 requests come at the same moment, and the count ends one minute after the first code.")
 
 
 def redeem_points():
@@ -1084,8 +1127,13 @@ def redeem_points():
         left = r.get(key)
         nothing = call("redeem_points", "POST", f"/redeem/{cid + 1}?coins=100", may_fail=True).status_code
         debt = r.get(f"coins:{cid + 1}")
+        r.mset({f"coins:{cid + 2}": 90, f"coins:{cid + 3}": 1000})
+        few = call("redeem_points", "POST", f"/redeem/{cid + 2}?coins=100", may_fail=True).status_code
+        few_left = r.get(f"coins:{cid + 2}")
+        other = call("redeem_points", "POST", f"/redeem/{cid + 3}?coins=250", may_fail=True)
+        other_left = r.get(f"coins:{cid + 3}")
     finally:
-        r.delete(key, f"coins:{cid + 1}")
+        r.delete(key, *[f"coins:{cid + n}" for n in (1, 2, 3)])
     ok = codes.count(200)
     if ok != 5 or left != "0":
         return report("redeem_points", False, f"500 coins, 20 redemptions of 100 at once: {ok} went through and {left} coins are left.",
@@ -1096,6 +1144,9 @@ def redeem_points():
     if not one_step and watch.used("GET", "MGET", "GETEX") and watch.used("DECRBY", "DECR", "INCRBY", "SET"):
         return report("redeem_points", False, "It went well this time, but your app still reads the balance with GET and spends with a second command. Another request can slip in between, "
                       "and on a busy server one will. Do both in one step.", "check and spend in one step", "GET, then a second command")
+    if not one_step and watch.used("DECRBY", "DECR") and watch.used("INCRBY", "INCR"):
+        return report("redeem_points", False, "The numbers are right in the end, but your app spends first and gives the coins back when there were too few. In between, the balance is below zero, "
+                      "and a redemption that could be paid is refused. When the balance is too low, nothing may change: check and spend in one step.", "check and spend in one step", "spend, then give back")
     if nothing != 409 or debt not in (None, "0"):
         why = " Your script or your code raised an error: a missing key gives no number." if nothing == 500 else f" The balance is {debt} now." if debt not in (None, "0") else ""
         return report("redeem_points", False, f"A customer who never had any coins must get a 409 too, and got {nothing}.{why}", "409", str(nothing))
@@ -1104,6 +1155,17 @@ def redeem_points():
     if any(field(a, "redeemed") != 100 for a in paid) or lefts != [0, 100, 200, 300, 400]:
         return report("redeem_points", False, "Exactly 5 paid, but their answers changed. Each one says what was redeemed (100) and what is left after it: 400, 300, 200, 100 and 0, as numbers. "
                       f"Yours said left: {', '.join(json.dumps(x) for x in lefts)}. The script gives you the right number back.", '{"redeemed": 100, "left": 400}, then 300, 200, 100, 0', json.dumps(body(paid[0])))
+    if few != 409 or few_left != "90":
+        return report("redeem_points", False, f"A customer with 90 coins redeemed 100: the answer was {few}, and the balance is {few_left} now. It must be a 409, and still 90 coins. "
+                      'Compare the balance with the cost, and as numbers: Redis gives a script text, and as text, "90" is more than "100". tonumber(...) makes a number of it.',
+                      "409, and 90 coins left", f"{few}, and {few_left} coins left")
+    if other.status_code != 200 or other_left != "750":
+        return report("redeem_points", False, f"A customer with 1,000 coins redeemed 250: the answer was {other.status_code}, and the balance is {other_left} now. It must be a 200, and 750 coins. "
+                      "The cost comes with each request, in coins: hand it on to the script, and use it there.", "200, and 750 coins left", f"{other.status_code}, and {other_left} coins left")
+    told = body(other)
+    wrong = difference({k: told[k] for k in ("redeemed", "left") if k in told} if isinstance(told, dict) else told, {"redeemed": 250, "left": 750})
+    if wrong:
+        return report("redeem_points", False, f"250 of 1,000 coins were taken off, but the answer does not say so. {wrong}", '{"redeemed": 250, "left": 750}', json.dumps(body(other)))
     report("redeem_points", True, "20 redemptions at once: exactly 5 paid, and the balance never went below zero.")
 
 

@@ -263,7 +263,7 @@ chapters:
     hints:
     - A sorted set keeps every member with a score, always in order.
     - ZADD takes score member pairs. ZINCRBY adds to one member's score.
-    - ZADD sales:today 120 mangoes 80 rice 45 dal, then give dal 5 more with ZINCRBY.
+    - One ZADD can take all three pairs, and in each pair the score comes first. ZINCRBY wants the amount before the member too.
     examples:
     - call: ZRANGE sales:today 0 -1 REV WITHSCORES
       gives: mangoes 120, rice 80, dal 50
@@ -474,7 +474,7 @@ chapters:
     xp: 20
     hints:
     - A consumer group remembers what each worker has read and not yet finished.
-    - XGROUP CREATE orders:stream packing 0 starts it from the beginning. XREADGROUP reads as one consumer.
+    - 'XGROUP CREATE wants the stream, a name for the group and a starting point: 0 is the beginning. XREADGROUP reads as one consumer.'
     - Read all three as packer1 with the id >, then XACK only the first entry's id.
     examples:
     - call: XPENDING orders:stream packing
@@ -530,7 +530,8 @@ chapters:
   minutes: 45
   setup:
   - bash
-  - /lab/setup/14.sh
+  - -c
+  - redis-cli CONFIG RESETSTAT && exec bash /lab/setup/14.sh
   tasks:
   - id: find_big_key
     title: find and remove what filled Redis

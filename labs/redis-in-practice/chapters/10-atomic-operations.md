@@ -53,7 +53,7 @@ this chapter's:
 cd /workspace/10-atomic-operations && uvicorn app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Do everything else in a **second terminal** (the + button).
+When it says `Application startup complete.`, do everything else in a **second terminal** (the + button).
 (If a command ever waits and nothing comes back, the app could not load your file. The last lines in the app's terminal
 say which line stops it: chapter 6 shows how to read them.)
 
@@ -172,6 +172,9 @@ over, `redis-cli DEL otp:count:9000000001`. Press **Check**.
 
 The usual slip is the one from the Guess first above: starting the minute again with every code. Check waits a moment
 between two codes and looks whether the clock went on or began again.
+
+The other slip is this chapter's own gap: read the count with `GET`, compare it, and add one afterwards. For four calls in a
+row that looks right. So Check also sends 20 requests for one phone at the same moment, and exactly three may go through.
 :::
 
 :::step{type=concept title="Scripts: your own atomic command"}
@@ -193,7 +196,8 @@ return redis.call('INCR', KEYS[1])
 
 1. `redis.call('GET', KEYS[1])` runs a normal Redis command from inside the script. `KEYS[1]` is the first key
    name passed in; `or '0'` treats a missing key as zero; `tonumber` turns the text into a number. `local used` keeps it in
-   a variable.
+   a variable. (Do not leave `tonumber` out. A script gets text from Redis, and text is compared character by character: as
+   text, `'90'` is more than `'100'`, because 9 comes after 1.)
 2. `ARGV[1]` is the first extra argument, the limit. If the coupon is used up, the script returns `-1`, our own signal
    for "no", and changes nothing.
 3. Otherwise it counts one more use with `INCR` and returns the new count. (A command with more words gets them one after the
@@ -255,6 +259,11 @@ shrinks from 100 ms to a fraction of a millisecond, and on a quiet computer the 
 still there: on a busy server, a fraction of a millisecond is plenty of room for two requests to read the same balance.
 So Check also looks at the commands that your app sends, and a `GET` followed by a second command does not pass, even when
 the numbers were right this time.
+
+The same goes for spending first and giving the coins back when there were too few. For a moment the balance is then below
+zero, and another redemption that could be paid is refused for no reason. One step has no such moment.
+
+At the end, Check tries two more customers: one with 90 coins who wants to redeem 100, and one with 1,000 coins who redeems 250.
 :::
 
 :::step{type=try title="Both fixed"}

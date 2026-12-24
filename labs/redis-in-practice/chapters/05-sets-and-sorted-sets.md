@@ -136,6 +136,9 @@ This morning's app opens, in order, were: **asha, ravi, asha, meera, ravi**.
 Add all five to a set called `visitors:today`, in **one** `SADD`. Then ask `SCARD visitors:today`: it should say
 3. Press **Check**.
 
+The usual slip is to type the commas too. In a command, only spaces stand between the names. With a comma, the member would be
+called `asha,`, and for Redis that is another name than `asha`. To begin again: `DEL visitors:today`.
+
 `SADD` itself answers `(integer) 3` here: it was sent five members and added three. (Names are case sensitive, like
 keys: `Asha` and `asha` would be two different members. `SREM` takes a wrong one out again.)
 :::
@@ -157,7 +160,9 @@ Kothrud's customers would be overwritten with the result. Check notices when a s
 
 :::step{type=concept title="Sorted sets: a leaderboard that sorts itself"}
 A **sorted set** is a set where every member also has a **score**, a number, and Redis keeps the members sorted
-by score at all times. Sorted set commands start with **Z** (a "Z-set", because S was taken).
+by score at all times. Sorted set commands start with **Z**, and Redis calls the type itself `zset`. (Its creator took the
+letter from "Z-buffering", a method in computer graphics that keeps track of which things lie in front of which. He called it
+"a crazy mental association" himself.)
 
 Golf tournaments have kept leaderboards like this one at Augusta National for decades: after every hole the scores
 change, and the order on the board must be right again at once. A sorted set is that board, kept in order by Redis
@@ -373,7 +378,10 @@ of the old ones. Forget it in one place, and the answers are wrong from then on.
 question, and of which type? (For example `orders:waiting`, a sorted set with the time as the score: `ZADD` when an order
 comes in, `ZREM` when it is packed. The list of chapter 4 works too, as long as orders leave it only at the end.)
 
-Since version 8, Redis can keep an index for you. It has to look into the orders for that, so we store each one as a
+Since version 8, Redis can keep an index for you. The rest of this step shows how that looks. It brings several new commands at
+once, and you do not have to remember them: no task asks for them. What counts is to know that it exists.
+
+Redis has to look into the orders for that, so we store each one as a
 **JSON document** (JSON is the text form of data that web APIs send, very close to a Python dict):
 
 ```bash run
@@ -422,8 +430,12 @@ redis-cli FT.SEARCH idx:orders '@item:{rice}' NOCONTENT
 3) "order:o102"
 ```
 
-First the number of matches, then their keys. (`NOCONTENT` leaves out the documents themselves.) Two conditions beside each
-other must both be true. These are Asha's orders of 200 rupees or more, where `inf` means "no upper end":
+First the number of matches, then their keys. (`NOCONTENT` leaves out the documents themselves.) The keys come in no particular
+order, and yours may stand the other way round. If the order matters, ask for one, for example with `SORTBY total` at the end of
+the command. (An order is missing? Redis fills a new index in the background. Search once more, and it is there.)
+
+Two conditions beside each other must both be true. These are Asha's orders of 200 rupees or more, where `inf` means "no upper
+end":
 
 ```bash run
 redis-cli FT.SEARCH idx:orders '@customer:{asha} @total:[200 inf]' RETURN 1 total

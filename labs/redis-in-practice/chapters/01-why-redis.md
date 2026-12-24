@@ -230,12 +230,12 @@ Every hit is a slow, paid call that never happens.
 
 :::step{type=predict title="Guess first"}
 :::question
-Basket's cache answers 90% of price reads. A teammate tunes it until it answers 99%. How many catalogue calls
-does that save, compared with before?
+Basket's cache answers 90% of price reads. A teammate tunes it until it answers 99%. How many calls still
+reach the catalogue, compared with before?
 :::
-- [x] Ten times fewer than before
-- [ ] About 9% fewer, because 99 is only 9 more than 90
-- [ ] Hardly any, because almost everything came from the cache already
+- [x] A tenth of the calls
+- [ ] About 9% fewer calls, because 99 is only 9 more than 90
+- [ ] About as many, because almost everything came from the cache already
 :::explain
 What reaches the catalogue are the **misses**. At 90%, 10 reads in 100 miss; at 99%, only 1 does. The hit rate
 moved by 9 points, but the load on the slow system fell by **ten times**. That is why teams fight for the last

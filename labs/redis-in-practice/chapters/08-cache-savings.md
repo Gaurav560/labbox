@@ -46,7 +46,8 @@ another chapter's app is still running, stop it with **Ctrl+C** first.)
 cd /workspace/08-cache-savings && uvicorn app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Everything else in this chapter happens in a **second terminal** (the + button).
+The app is ready when its terminal says `Application startup complete.` On a busy computer that takes a few seconds, and until
+then `curl` cannot reach it. Everything else in this chapter happens in a **second terminal** (the + button).
 (If a command ever waits and nothing comes back, the app could not load your file. The last lines in the app's terminal
 say which line stops it: chapter 6 shows how to read them.)
 
@@ -145,8 +146,10 @@ In `price()` in `08-cache-savings/app.py` (the cache-aside you wrote in chapter 
 Each is one line, like the ones in the worked example. Unknown items (the 404) are neither: do not count them.
 
 Save the file and read the price of onions a few times. Then look at both counters with
-`redis-cli MGET stats:price:hits stats:price:misses`. Press **Check**: it resets the counters and makes exactly one miss
-and nine hits.
+`redis-cli MGET stats:price:hits stats:price:misses`. (Does the second one say `(nil)`? Then no read has missed yet, because
+the price was still in the cache. After `redis-cli DEL price:onions`, the next read is a miss.)
+
+Press **Check**: it resets the counters and makes exactly one miss and nine hits.
 
 The usual slip: the two counters swapped. Check notices `1 hit, 9 misses` and says the counters are the wrong way
 round: the first read is the miss.
@@ -186,9 +189,10 @@ PY
 1,701,320 bytes before, 9,470,816 after: 78 bytes for each price
 ```
 
-So a cached price costs about **78 bytes** here: key, value, lifetime and Redis's own bookkeeping included. A
-million cached prices would need about 78 MB of RAM, a small slice of a single server. (Longer keys or values cost more;
-measure your own. The test prices disappear by themselves after a minute.)
+So a cached price costs about **78 bytes** here: key, value, lifetime and Redis's own bookkeeping included. (Yours may say 83.
+Redis keeps its keys in a table, and when the table gets too small, it moves them into a bigger one, bit by bit. While that
+goes on, it holds both.) A million cached prices would need about 78 MB of RAM, a small slice of a single server. (Longer keys
+or values cost more; measure your own. The test prices disappear by themselves after a minute.)
 
 `MEMORY USAGE` tells you what one key takes on its own:
 
@@ -203,9 +207,9 @@ curl -sS localhost:8000/price/onions > /dev/null; redis-cli MEMORY USAGE price:o
 That is the key and its value. The rest of the 78 bytes are the shared tables that Redis keeps to find keys and their
 lifetimes.
 
-That is the honest comparison: a few hundred megabytes of memory against hundreds of hours and tens of thousands
-of rupees a day. It is why almost every busy app has a cache. But the comparison only holds if you **measure**:
-a cache with a 20% hit rate costs the same memory and saves very little.
+That is the honest comparison: 78 MB of memory against 400 hours of waiting and Rs 96,000, every day. It is why almost
+every busy app has a cache. But the comparison only holds if you **measure**: a cache with a 20% hit rate costs the same
+memory and saves very little.
 :::
 
 :::step{type=task task=savings_report title="Your turn: the savings report"}
@@ -227,6 +231,9 @@ not exist yet, Redis answers with text, and before the first read there is nothi
 
 The usual slip is to forget that last one. With no reads, `hits / (hits + misses)` is `0 / 0`, Python raises
 `ZeroDivisionError`, and FastAPI answers 500. Check asks for `/savings` with empty counters on purpose.
+
+The other slip is to leave out the rounding. In Python, `3 * 0.10` is `0.30000000000000004`, and nobody wants to read that in a
+report. So Check also asks with 3 hits and 4 misses in the counters, where it shows.
 :::
 
 :::step{type=try title="Watch the savings grow"}
@@ -240,6 +247,8 @@ redis-cli DEL stats:price:hits stats:price:misses price:onions price:rice price:
 (integer) 2
 {"hits":0,"misses":0,"hit_rate":0,"seconds_saved":0.0,"rupees_saved":0.0}
 ```
+
+(The first number says how many of the six keys there were to delete. Yours may be another one.)
 
 Now ten reads of onions: one miss, then nine hits.
 

@@ -1,0 +1,820 @@
+{
+ "lab": "redis-in-practice",
+ "job": "redis-rate",
+ "chapters": [
+  {
+   "id": "01-what-redis-is",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Redis University RU101 (keys and strings) and chapter 1 of Redis in Action",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/02-first-keys.md:271-279",
+     "quote": "Did a number go wrong, and you want to begin again? [...] basket-data 2 [...] It puts the data that chapter 2 starts with into Redis again",
+     "what_happens": "I pressed INCR a fourth time, ran basket-data 2, and orders:today was still 4. The program says 'as on your first visit', but it only sets the eggs and the leftovers. Whoever now types the three INCRs again gets 7, and Check refuses it. The way out that the lesson offers does not work for one of the two numbers of this task.",
+     "fix": "Say that basket-data brings back what was in Redis at the start, not what I made myself: DEL orders:today first, then count again."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/02-first-keys.md:165-166",
+     "quote": "Check says `shop:name holds something else (capital letters matter)`",
+     "what_happens": "Check says something else, and better: 'shop:name is basket, and it should be Basket. Capital letters and spaces count.' (I saw both and noticed the difference only in part 2.)",
+     "fix": "Quote what Check really says."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "tests message of cups_counter (what the learner reads after Check)",
+     "quote": "Three orders counted and a dozen eggs off the stock, each in one safe step.",
+     "what_happens": "The lesson says honestly that Check cannot tell DECRBY from SET, and then Check claims that it was one safe step.",
+     "fix": "Say only what Check saw: the count is 3 and the stock is 12 lower."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-first-keys.md:92-93",
+     "quote": "The lessons show interactive commands with a `>` in front.",
+     "what_happens": "The real prompt shows the server and the port before the sign (redis:6379>). A beginner compares and wonders.",
+     "fix": "Name the real prompt once."
+    }
+   ],
+   "commands": {
+    "ran": 34,
+    "worked": 34,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "first_keys",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cups_counter",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "clean_up",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "first_keys",
+     "what": "both keys with one MSET",
+     "accepted": true,
+     "message": "Basket has a name and a city, each under its own key."
+    },
+    {
+     "task": "cups_counter",
+     "what": "INCRBY orders:today 3 and INCRBY stock:eggs -12",
+     "accepted": true,
+     "message": "Three orders counted and a dozen eggs off the stock, each in one safe step."
+    },
+    {
+     "task": "clean_up",
+     "what": "redis-cli --scan --pattern 'tmp:import:*' | xargs redis-cli UNLINK",
+     "accepted": true,
+     "message": "The leftovers are gone, and everything else is untouched."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "first_keys",
+     "what": "SET shop:name basket (small letter)",
+     "refused": true,
+     "message": "shop:name is basket, and it should be Basket. Capital letters and spaces count.",
+     "helps": true
+    },
+    {
+     "task": "cups_counter",
+     "what": "DECRBY stock:eggs 12 twice; and a fourth INCR",
+     "refused": true,
+     "message": "The egg stock should be 12 lower than the 120 it started at. To start over: SET stock:eggs 120, then take 12 off once. / orders:today should count the three orders, one INCR each. To start over: DEL orders:today, then one INCR per order.",
+     "helps": true
+    },
+    {
+     "task": "clean_up",
+     "what": "DEL 'tmp:import:*' (a pattern); and FLUSHALL",
+     "refused": true,
+     "message": "There are still 5 temporary keys. / stock:eggs was deleted too, and only the tmp:import keys had to go. Put the stock back: SET stock:eggs 108 (or 120 if you have not taken the dozen off yet).",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "02-expiring-keys",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the keyspace page of the official Redis docs and Redis University RU101 (expiration)",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "tests message of keep_forever; chapters/03-expiring-keys.md:232",
+     "quote": "promo:diwali is gone: its hour ran out before you saved it.",
+     "what_happens": "The task says that TTL should answer -1 afterwards, so I typed EXPIRE promo:diwali -1, as a beginner would. Redis answers (integer) 1 and deletes the key at once. Check then says that the hour ran out, which is not what happened: I would do the same again. Neither the lesson nor Check says that a negative time deletes the key.",
+     "fix": "Name the slip in the task (EXPIRE with -1 does not mean 'no timer', it deletes the key), and let Check name both reasons."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-expiring-keys.md:210-211",
+     "quote": "The session then ends in 30 **seconds**, and Check says how many seconds it found.",
+     "what_happens": "The sentence that Check prints has no number: 'session:7f3a should live for 30 minutes, which is 1800 seconds. [...]'. The number that it found (26 seconds) stands only in the small box 'Got' below it, so the lesson is right, but the clue is easy to miss.",
+     "fix": "Put the seconds that are left into the sentence, as the message of the first task does."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests message of otp_expiry after EX 5",
+     "quote": "otp:9876543210 does not exist (or it already expired: store it again).",
+     "what_happens": "After the usual slip EX 5 I store it again with the same command and read the same message. It does not say that EX counts seconds.",
+     "fix": "Add: EX counts seconds, and 5 minutes is 300."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "tests message of session_ttl when it passes",
+     "quote": "The session now ends on its own, in 29 minutes.",
+     "what_happens": "I set exactly 30 minutes and pressed Check a moment later. The number is cut off, so it looks as if I had a mistake.",
+     "fix": "Round it, or say seconds."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-expiring-keys.md:207",
+     "quote": "Give the session a lifetime of **30 minutes**",
+     "what_happens": "I asked myself: is a customer who shops for 31 minutes thrown out? The lesson never says that real apps start the timer again at every visit.",
+     "fix": "One or two sentences: EXPIRE again at every visit moves the end forward."
+    }
+   ],
+   "commands": {
+    "ran": 27,
+    "worked": 27,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "otp_expiry",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "session_ttl",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "keep_forever",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "otp_expiry",
+     "what": "SETEX otp:9876543210 300 4821; SET ... PX 300000; SET and then EXPIRE 300",
+     "accepted": true,
+     "message": "The login code disappears by itself in 296 seconds."
+    },
+    {
+     "task": "session_ttl",
+     "what": "GETEX session:7f3a EX 1800; PEXPIRE 1800000; EXPIREAT with the time in half an hour",
+     "accepted": true,
+     "message": "The session now ends on its own, in 29 minutes."
+    },
+    {
+     "task": "keep_forever",
+     "what": "GETEX promo:diwali PERSIST; SET with the same text",
+     "accepted": true,
+     "message": "The promo is here to stay."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "otp_expiry",
+     "what": "EX 5 (minutes); a plain SET; a mistyped code",
+     "refused": true,
+     "message": "otp:9876543210 does not exist (or it already expired: store it again). / otp:9876543210 never expires. A login code must disappear on its own. / otp:9876543210 should hold the login code 4821.",
+     "helps": false
+    },
+    {
+     "task": "session_ttl",
+     "what": "EXPIRE session:7f3a 30; SET again with a shortened value",
+     "refused": true,
+     "message": "session:7f3a should live for 30 minutes, which is 1800 seconds. If you set the timer some time ago, set it again and press Check. / The value of session:7f3a changed. Add a timer without writing the key again. The old value is back after: basket-data 3",
+     "helps": true
+    },
+    {
+     "task": "keep_forever",
+     "what": "EXPIRE promo:diwali -1",
+     "refused": true,
+     "message": "promo:diwali is gone: its hour ran out before you saved it. Store it again with SET promo:diwali \"20% off mangoes\" EX 3600, then take the timer off.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "04-sets-and-sorted-sets",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Redis University RU101 (sets, sorted sets, geo) and the data type pages of the official docs: this chapter goes further, with a hand-made index, a JSON index and what is inside",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/05-sets-and-sorted-sets.md:134 and the message of unique_visitors",
+     "quote": "This morning's app opens, in order, were: **asha, ravi, asha, meera, ravi**.",
+     "what_happens": "The names are printed with commas, so a beginner types them with commas: SADD visitors:today asha, ravi, asha, meera, ravi. Redis answers 4 and Check says: 'asha and meera are missing, and asha, and meera, and ravi, do not belong in it.' I read that three times before I saw the commas.",
+     "fix": "Say in the task: spaces between the names, no commas. Let Check put every wrong name in quotes and name the comma."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/05-sets-and-sorted-sets.md:160",
+     "quote": "Sorted set commands start with **Z** (a \"Z-set\", because S was taken).",
+     "what_happens": "The creator of Redis gave another reason himself: 'I called it this way because of Z-Buffering' (redis-db mailing list, 9 March 2011).",
+     "fix": "Give his reason, in plain words."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/05-sets-and-sorted-sets.md:415-425",
+     "quote": "2) \"order:o101\" 3) \"order:o102\"",
+     "what_happens": "My machine answers o102 first, on every try (six of six). The lesson does not say that the order means nothing here.",
+     "fix": "Add: in no particular order, yours may be the other way round."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-sets-and-sorted-sets.md:376-411",
+     "quote": "Since version 8, Redis can keep an index for you.",
+     "what_happens": "Seven new commands and a small language of its own (paths, TAG, SORTABLE) in the fifth chapter. Each word is explained, but I did not know whether I have to remember them for a task.",
+     "fix": "Say at this place that no task needs them: this is for knowing that it exists."
+    }
+   ],
+   "commands": {
+    "ran": 47,
+    "worked": 47,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "unique_visitors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "common_customers",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "top_sellers",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "unique_visitors",
+     "what": "five times SADD, one for each visit; and one SADD with three names in another order",
+     "accepted": true,
+     "message": "Five visits, three people."
+    },
+    {
+     "task": "common_customers",
+     "what": "SADD customers:both with the names that SINTER printed; and SINTERSTORE with the stores the other way round",
+     "accepted": true,
+     "message": "3 customers order from both stores."
+    },
+    {
+     "task": "top_sellers",
+     "what": "three single ZADD and then ZADD sales:today INCR 5 dal; and ZINCRBY from nothing",
+     "accepted": true,
+     "message": "Best sellers, in order, kept sorted by Redis itself."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "unique_visitors",
+     "what": "the names with commas between them, as the lesson prints them; also LPUSH, and Asha with a capital letter",
+     "refused": true,
+     "message": "The set should hold each of this morning's visitors once. asha and meera are missing, and asha, and meera, and ravi, do not belong in it. SADD adds a member, SREM takes one out.",
+     "helps": false
+    },
+    {
+     "task": "common_customers",
+     "what": "SINTERSTORE customers:kothrud customers:baner (store set first); also SUNIONSTORE and SDIFFSTORE",
+     "refused": true,
+     "message": "The two store sets are not what they were: the first key of a STORE command is the one that gets written. Load this chapter's data again with: basket-data 5 (your files stay as they are).",
+     "helps": true
+    },
+    {
+     "task": "top_sellers",
+     "what": "ZADD sales:today 5 dal; also the names before the scores, and the five packets forgotten",
+     "refused": true,
+     "message": "dal has a score of 5: ZADD replaced its 45 instead of adding to it. Put the 45 back, then add 5.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "cache-savings",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "the caching chapters of Redis in Action and the cache monitoring pages of a cloud vendor's Redis docs",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/08-cache-savings.md:147-149",
+     "quote": "read the price of onions a few times. Then look at both counters with `redis-cli MGET stats:price:hits stats:price:misses`",
+     "what_happens": "I read onions three times and saw 1) \"3\" 2) (nil): the price was still in the cache from the step before, so no read could miss. A beginner thinks that the second line of code does not work.",
+     "fix": "One sentence: (nil) means no miss yet; DEL price:onions makes the next read a miss."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/08-cache-savings.md:206",
+     "quote": "a few hundred megabytes of memory against hundreds of hours",
+     "what_happens": "The story and the step above say 78 MB for a million prices. Here it is suddenly a few hundred.",
+     "fix": "Use the same number."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of savings_report",
+     "quote": "rounded to 2 places",
+     "what_happens": "Without any round() my report passes, because 9 x 0.10 happens to be exactly 0.9. With 3 hits it answers 0.30000000000000004.",
+     "fix": "Also ask for the report with a number of hits where the rounding shows."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/08-cache-savings.md:240",
+     "quote": "(integer) 2",
+     "what_happens": "Mine says 1: it depends on which of the six keys exist at that moment. The lesson does not say so.",
+     "fix": "Say that the first number may be another one."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/08-cache-savings.md:45-60 (also chapters 9 and 10)",
+     "quote": "Everything else in this chapter happens in a **second terminal** (the + button).",
+     "what_happens": "On a busy computer the app needs a few seconds after 'Uvicorn running on ...' before it answers. The first ten curl then say 'Failed to connect', and both counters stay 0. Nothing in this chapter says what to wait for.",
+     "fix": "Name the line that says that the app is ready: Application startup complete."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "hit_counter",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "savings_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "hit_counter",
+     "what": "the miss branch first, a pipeline that stores the price and counts the miss together, a helper with INCRBY 1 for the hits",
+     "accepted": true,
+     "message": "Nine hits, one miss: a 90% hit rate, counted by Redis at almost no cost."
+    },
+    {
+     "task": "savings_report",
+     "what": "MGET for both counters, try/except ZeroDivisionError, a pydantic model as the answer, Decimal for the rupees",
+     "accepted": true,
+     "message": "Nine hits saved 13.5 seconds of waiting and Rs 0.90. At a million reads a day, that is real money."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "hit_counter",
+     "what": "the counters swapped; INCR after the return; unknown items counted as misses; every read counted as a miss",
+     "refused": true,
+     "message": "The counters are the wrong way round: the first read is the miss, the other nine are hits. / An unknown item (GET /price/caviar, a 404) was counted too, although no price was cached for it. Count a miss only after the price is stored.",
+     "helps": true
+    },
+    {
+     "task": "savings_report",
+     "what": "no guard against 0 / 0; no 'or 0'; 90.0 instead of 0.9; \"9\" as text; a syntax error",
+     "refused": true,
+     "message": "With no reads yet, /savings must answer a hit_rate of 0, not an error. / After one miss and nine hits, hit_rate is 90.0, and it should be 0.9. / After one miss and nine hits, hits is text (\"9\"), and it must be a number (9), without quotes: int(...) turns text into a number.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "stampede",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the cache stampede pages of Redis in Action and of the big cloud vendors' caching guides",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-stampede.md:138-151 and 322-325",
+     "quote": "each waiter looks only a limited number of times [...] before it asks the catalogue itself. Every request gets an answer, at worst a few seconds late.",
+     "what_happens": "I played the crashed winner (SET lock:price:paneer 1 NX EX 5, then stampede.py): '30 answered in 6.6 s, catalogue calls: 30'. After the five seconds all waiters ask at once, so the stampede is only moved. The chapter promises that only one asks, and never says this.",
+     "fix": "Say it in the deep dive, with the measured numbers, and how a finished version avoids it: a waiter also tries to take the lock again on every round."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "stampede_lock",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "jitter_ttl",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "stampede_lock",
+     "what": "one while loop in which every waiter tries the lock again, inside a context manager, with a raw SET ... EX 5 NX; and redis-py's own r.lock(..., timeout=5) with a second look into the cache",
+     "accepted": true,
+     "message": "30 requests at once, 1 call to the catalogue. The stampede is over."
+    },
+    {
+     "task": "jitter_ttl",
+     "what": "SETEX with 60 - randrange(16)",
+     "accepted": true,
+     "message": "Six prices cached together now expire at different moments (45, 59, 53, 56, 53, 55 s)."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "stampede_lock",
+     "what": "GET and then SET; the lock never deleted; losers get a 503; no lifetime; one lock for all items; only one look; import time forgotten",
+     "refused": true,
+     "message": "It went well this time (1 catalogue call), but there is a mistake waiting. Redis saw no SET with NX for the lock: your app looks at the lock and takes it in separate steps, or keeps it in Python, where a second copy of the app cannot see it. / 1 catalogue call, but lock:price:paneer is still there after everybody has an answer. [...] The winner deletes the lock when it is done.",
+     "helps": true
+    },
+    {
+     "task": "jitter_ttl",
+     "what": "random.uniform; randint(60, 75); one random number for all, drawn when the app starts; import random forgotten",
+     "refused": true,
+     "message": "GET /price/rice answered 500: your code raised an error. The terminal where the app runs shows which line. / Each lifetime should be between 45 and 60 seconds. / Six prices cached at the same moment all expire after 52 s, so they also expire together.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "07-atomic-operations",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the transactions, scripting and rate limiter pages of the official Redis docs and Redis in Action chapter 4: this chapter shows the race on my own app first, which none of them does",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of otp_limit; chapters/10-atomic-operations.md:163-175",
+     "quote": "This chapter closes that gap, in your app, for real.",
+     "what_happens": "I wrote the limit as the race that the whole chapter warns about: count = GET, if count >= 3 then 429, otherwise INCR. Check says PASS. For the coins, Check watches the commands and refuses exactly this pattern; for the codes it does not, and nobody tells me that my limit is not safe.",
+     "fix": "Look at the commands here too (a GET of the counter and then INCR in a second step does not pass), and name this slip in the task."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of redeem_points",
+     "quote": "When the balance is lower than the cost [...] it changes nothing and returns `-1`.",
+     "what_happens": "I forgot tonumber, the classic slip in a first Lua script. The script then compares text, and Check says PASS. In my app a customer with 90 coins buys for 100: {\"redeemed\":100,\"left\":-10}.",
+     "fix": "Let Check also try a balance that is lower than the cost but 'bigger' as text (90 coins, cost 100)."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of redeem_points",
+     "quote": "It gets the key of the balance and the cost.",
+     "what_happens": "With the number 100 written into the script instead of the cost, Check says PASS. A redemption of 250 coins takes only 100.",
+     "fix": "Let Check redeem another amount once."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of redeem_points",
+     "quote": "exactly 5 paid, and the balance never went below zero",
+     "what_happens": "DECRBY first and INCRBY back when the result is negative also passes. Here the balance does go below zero for a moment, and while it is there, another customer request that should be paid is refused.",
+     "fix": "Refuse it with a message of its own, or do not claim that the balance never went below zero."
+    }
+   ],
+   "commands": {
+    "ran": 17,
+    "worked": 17,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "otp_limit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "redeem_points",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "otp_limit",
+     "what": "INCR and EXPIRE NX in one MULTI; SET 0 NX EX 60 and then INCR; one Lua script; INCREX with UBOUND 3",
+     "accepted": true,
+     "message": "Three codes go through, the fourth gets a 429, and the count ends one minute after the first code."
+    },
+    {
+     "task": "redeem_points",
+     "what": "INCREX with BYINT -100 LBOUND 0; WATCH, MULTI and another attempt; a script that answers a table, run with r.eval",
+     "accepted": true,
+     "message": "20 redemptions at once: exactly 5 paid, and the balance never went below zero."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "otp_limit",
+     "what": "EXPIRE after every INCR; >= 3; no EXPIRE; one counter for all phones; return instead of raise",
+     "refused": true,
+     "message": "The minute starts again with every code: 1.5 seconds after the first code, the key had its full time back. Somebody who keeps asking would never be let in again. Start the clock on the first code only.",
+     "helps": true
+    },
+    {
+     "task": "otp_limit",
+     "what": "GET, compare, then INCR (check, then act)",
+     "refused": false,
+     "message": "Three codes go through, the fourth gets a 429, and the count ends one minute after the first code.",
+     "helps": false
+    },
+    {
+     "task": "redeem_points",
+     "what": "only the sleep line deleted; a missing balance not handled; DECRBY without looking first; the -1 not looked at; keys= and args= forgotten",
+     "refused": true,
+     "message": "500 coins, 20 redemptions of 100 at once: 6 went through and -100 coins are left. / A customer who never had any coins must get a 409 too, and got 500. Your script or your code raised an error: a missing key gives no number.",
+     "helps": true
+    },
+    {
+     "task": "redeem_points",
+     "what": "a script without tonumber; the cost 100 written into the script",
+     "refused": false,
+     "message": "20 redemptions at once: exactly 5 paid, and the balance never went below zero.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "09-streams",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Redis University RU202 (streams) and the streams tutorial of the official docs",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "message of kitchen_group; chapters/12-streams.md:263-277",
+     "quote": "Nothing is pending: either the group was created with $ and never saw the orders, or all of them were acknowledged.",
+     "what_happens": "The example above the task reads with COUNT 1. I did the same, read one order, acknowledged it, and pressed Check. Both reasons in the message are wrong for me: the group was made with 0, and two orders were never read at all. I would destroy the group and do the same again.",
+     "fix": "Let Check look at how many entries the group has handed out, and say: packer1 has read only 1 of the 3 orders, COUNT 3 reads all. Name the slip in the task."
+    }
+   ],
+   "commands": {
+    "ran": 21,
+    "worked": 21,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "orders_stream",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "kitchen_group",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "reclaim_stuck",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "orders_stream",
+     "what": "the two fields the other way round (item, order); and r.xadd from Python",
+     "accepted": true,
+     "message": "Three orders in the stream, in order, kept even after they are read."
+    },
+    {
+     "task": "kitchen_group",
+     "what": "XGROUP CREATE with 0-0 MKSTREAM and three reads of one entry; and xreadgroup from Python with count=100",
+     "accepted": true,
+     "message": "packer1 finished o1; o2 and o3 stay on the packing list, safe even if packer1 crashes."
+    },
+    {
+     "task": "reclaim_stuck",
+     "what": "XCLAIM with both IDs and two single XACK; and XREADGROUP with the newer CLAIM 60000 option",
+     "accepted": true,
+     "message": "worker-2 took over the crashed worker's payments and finished them."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "orders_stream",
+     "what": "o3 before o2; a misspelled item and then a fourth entry; a bare * in the shell",
+     "refused": true,
+     "message": "The stream should hold the three orders, oldest first, each with an order and an item field. Entry 2 says o3 mangoes, and it should say o2 dal. To start over: DEL orders:stream.",
+     "helps": true
+    },
+    {
+     "task": "kitchen_group",
+     "what": "the group created with $; all three acknowledged; the second one acknowledged; only one read (COUNT 1)",
+     "refused": true,
+     "message": "Nothing is pending: either the group was created with $ and never saw the orders, or all of them were acknowledged. To start over: XGROUP DESTROY orders:stream packing.",
+     "helps": false
+    },
+    {
+     "task": "reclaim_stuck",
+     "what": "XDEL; XACK without taking over; worker2 instead of worker-2; one payment forgotten",
+     "refused": true,
+     "message": "Both payments must stay in the stream: acknowledge them, do not delete them. [...] / The payments were acknowledged, but never handed to worker-2. Claim them first, then acknowledge. [...] / worker-2 holds 1 payment now. The last step is missing: acknowledge it.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "10-memory-and-eviction",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the key eviction page of the official docs and Redis University RU301 (running Redis at scale): neither gives me a full Redis to repair",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/14-memory-and-eviction.md:130-139 and the chapter's setup",
+     "quote": "The incident is running in your lab right now. Try writing anything: [...] (error) OOM command not allowed when used memory > 'maxmemory'.",
+     "what_happens": "On a fresh machine it is so, and that is how I took the chapter. But for a learner who comes from chapters 2 to 13 in one sitting, SET answers OK and there is no incident (found in part 2, when I ran the chapters one after the other: 6 of 6 tries after about fifty kinds of commands). Redis holds about 25 kB of statistics for each kind of command that was used, and the loader's last command, CONFIG RESETSTAT, throws them away after it has measured that Redis is full. The lesson then says that I must have been away for a while, which is not the reason.",
+     "fix": "Clear the statistics before the loading, not after it."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/14-memory-and-eviction.md:66",
+     "quote": "**The overview**, `INFO memory`. It prints about 80 lines",
+     "what_happens": "It prints 62 lines here.",
+     "fix": "about 60 lines"
+    }
+   ],
+   "commands": {
+    "ran": 21,
+    "worked": 21,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "find_big_key",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "eviction_policy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "find_big_key",
+     "what": "LTRIM debug:log 1 0, which leaves an empty list and so no key; and DEL",
+     "accepted": true,
+     "message": "The runaway debug log is gone, and nothing else was touched. You used DEL: freeing this list held everyone up for 0.6 ms. On a big hash or set it takes far longer, so make UNLINK your habit."
+    },
+    {
+     "task": "eviction_policy",
+     "what": "volatile-ttl with config_set from Python; and volatile-lfu",
+     "accepted": true,
+     "message": "volatile-ttl: when Redis fills up, it drops cache entries (keys with a TTL), never real data."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "find_big_key",
+     "what": "more memory (CONFIG SET maxmemory 128mb) instead of removing the key; FLUSHALL; only the cached pages removed; the log cut to 10,000 lines",
+     "refused": true,
+     "message": "Something huge is still eating memory: one key holds 24 MB. / Customers' carts are gone too. Only one key had to go. Start the incident again with: basket-data 14 (your files stay as they are).",
+     "helps": true
+    },
+    {
+     "task": "eviction_policy",
+     "what": "allkeys-lru; a name typed wrong (volatile_lru); the setting changed on the other server",
+     "refused": true,
+     "message": "allkeys-lru may also evict carts, sessions and counters: data that is not a cache. / With noeviction, a full Redis refuses every write again.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "I first break something in my own app (thirty calls for one price, coins below zero, a full Redis that refuses writes), then repair it, and every number that the lesson prints is the number that I get. In nearly every wrong case Check names my own mistake, not a general one.",
+ "weakest_thing": "In the chapter about races, Check accepts a race (GET, compare, then INCR) and a script that sells for 100 coins to somebody with 90. A few messages describe a mistake that I had not made (EXPIRE with -1, reading only one order of three).",
+ "world_class": "almost",
+ "why": "The lessons are as deep as the best books on Redis and easier to follow, and all 20 tasks passed at my first try with only what the lessons say. Many clearly different right answers were accepted. What is missing is in the checks: where they let a wrong solution through, the learner believes a mistake is right."
+}

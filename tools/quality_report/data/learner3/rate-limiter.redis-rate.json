@@ -1,0 +1,111 @@
+{
+ "lab": "rate-limiter",
+ "job": "redis-rate",
+ "chapters": [
+  {
+   "id": "01-shared-limit",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the rate limiter chapter of System Design Interview (volume 1) and the INCR page of the Redis docs: this chapter lets me run two servers, a load balancer and the sum, not only read about them",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of keys_expire",
+     "quote": "every new counter has a lifetime of 2 seconds",
+     "what_happens": "I put EXPIRE before INCR in the transaction. For the first lookup of a second the key does not exist yet, so EXPIRE does nothing. Check says PASS, 'Every counter disappears by itself within seconds'. Then three partners made one lookup each, and four seconds later their counters were all still there with TTL -1, for ever. Check only looks after 8 lookups, when the second one has repaired it.",
+     "fix": "Let Check also read the lifetime of a counter that was used only once."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "message of per_key_limit",
+     "quote": "One key sent 14 lookups within one second and 14 went through; the limit is 10. Each server counts on its own and saw only about half of them. Count in Redis, where both servers see the same number.",
+     "what_happens": "I got this message three times although I did count in Redis: once because int() was missing around time.time() (every lookup had a counter of its own), once because I took the wrong one of the two results of the transaction (count was True), and once because the answer still came from _counts. The message fits the starter (each copy sees about 7 of the 14), but it sends everybody else to a mistake that they had not made.",
+     "fix": "Let Check look at the counters in Redis first, and name what it finds: decimals in the name, or a right count of 14 that allow() does not use."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "message and gauge of per_key_limit when it passes",
+     "quote": "under load alice got 13.3 a second through",
+     "what_happens": "The limit is 10 and Check is happy with 13.3. I looked for a mistake in my code. (Three seconds of load touch four windows of one second, so 40 lookups may pass.) It is worse on the page: the bar below Check says 'alice per second 13.3, target at most 10, not yet', next to a task that has passed. (I saw the bar in the page's code when I repaired the check.)",
+     "fix": "Give the bar the target that a right limiter reaches (13.3), and explain the number in the message and in the task."
+    }
+   ],
+   "commands": {
+    "ran": 19,
+    "worked": 19,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "per_key_limit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "keys_expire",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "per_key_limit",
+     "what": "the clock of Redis itself (r.time()) and INCRBY 1, compared in one line",
+     "accepted": true,
+     "message": "10 of 14 within one second, and 10 of 40 sent at one moment; under load alice got 12.7 a second through, bob was untouched, p95 23 ms, on both servers. One count in Redis, shared by every copy of the app."
+    },
+    {
+     "task": "keys_expire",
+     "what": "INCREX; a Lua script with INCR and EXPIRE; SET 0 NX EX 2 and INCR in one transaction",
+     "accepted": true,
+     "message": "Every counter disappears by itself within seconds, and gets its lifetime in the same step as the count: Redis keeps only the seconds that still matter."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "per_key_limit",
+     "what": "await forgotten; GET and then SET; count < LIMIT; no second in the name; the test line left in the file; run.sh forgotten",
+     "refused": true,
+     "message": "The app's log says why: \"TypeError: '<=' not supported between instances of 'coroutine' and 'int'\". It happens in line 14 of limiter.py [...] an await is missing there. / One after the other, 10 of 14 lookups went through, as they should. But of 40 lookups sent at the same moment, 40 did. [...] INCR adds 1 and answers with the new count in a single step.",
+     "helps": true
+    },
+    {
+     "task": "per_key_limit",
+     "what": "time.time() without int(); _counts still used beside Redis",
+     "refused": true,
+     "message": "One key sent 14 lookups within one second and 14 went through; the limit is 10. Each server counts on its own and saw only about half of them. Count in Redis, where both servers see the same number.",
+     "helps": false
+    },
+    {
+     "task": "keys_expire",
+     "what": "EXPIRE as a second await when the count is 1; pipeline without a transaction; a lifetime of an hour; the whole INCREX answer compared",
+     "refused": true,
+     "message": "Every counter has a lifetime now, but it reaches Redis as a separate command: first the count, and then EXPIRE. If the app stops between the two, that counter stays for ever. Send both in one transaction (a pipeline with transaction=True), or use INCREX, which does both at once.",
+     "helps": true
+    },
+    {
+     "task": "keys_expire",
+     "what": "EXPIRE before INCR in the transaction",
+     "refused": false,
+     "message": "Every counter disappears by itself within seconds, and gets its lifetime in the same step as the count: Redis keeps only the seconds that still matter.",
+     "helps": false
+    }
+   ]
+  }
+ ],
+ "best_thing": "The problem is shown on real servers: two copies behind nginx let 20 of 30 through, and after one changed function it is 10. The sum about one Redis server, with the numbers of my own machine, is what a real design meeting needs.",
+ "weakest_thing": "When all lookups go through, Check always says that each server counts on its own, also when I do count in Redis and made another mistake. And a counter whose lifetime is sent before the count passes, although it stays for ever.",
+ "world_class": "almost",
+ "why": "The chapter goes deeper than the system design books because I can run every claim, and each one was true in my machine, even the failing connection pool. Two of its messages and one gap in the check keep it from being excellent."
+}

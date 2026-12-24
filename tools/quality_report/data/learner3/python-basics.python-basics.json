@@ -1,0 +1,1355 @@
+{
+ "lab": "python-basics",
+ "job": "python-basics",
+ "chapters": [
+  {
+   "id": "02-numbers-and-text",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Python Crash Course (Matthes) chapter 2 and CS50P lecture 0: both are thinner on floats, rounding and conversions",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/03-numbers-and-text.md:78",
+     "quote": "Two kinds of numbers, and five ways to divide",
+     "what_happens": "The table and the text show three ways to divide (/, //, %). A learner counts and looks for the other two.",
+     "fix": "three ways to divide"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task format_price",
+     "quote": "gave '₹{amount:,.2f}', but it should be '₹1,250.50'. A price shows exactly two decimals, also when the last one is a 0. That is the job of .2f in the format.",
+     "what_happens": "The learner forgot the f in front of the quotes, the most common slip of all with f-strings. The format is right. The message sends him to the .2f, where nothing is wrong.",
+     "fix": "When a brace comes back in the answer, say that the f in front of the opening quote is missing."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-numbers-and-text.md:287",
+     "quote": "f\"{distance:,} km\"        # \"12,345.678 km\" ,: a comma between thousands",
+     "what_happens": "The note ',:' looks like something to type, but the format is ':,'. Read twice.",
+     "fix": "write the notes as words: ', means a comma between thousands'"
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/03-numbers-and-text.md:113",
+     "quote": "What does `print(0.1 + 0.2)` show?",
+     "what_happens": "Guess first, but the story at the top of the chapter has already shown exactly this answer.",
+     "fix": "ask for something new that follows from it, for example 0.1 + 0.2 == 0.3"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-numbers-and-text.md:136",
+     "quote": "The second shows `0.3`: `round(value, 2)` rounds to two digits after the point, which is exactly what you want for money on a screen.",
+     "what_happens": "Money on a screen is 0.30, and round gives 0.3. The doubt is only solved 150 lines later (.2f).",
+     "fix": "say that round gives the right value and that showing both digits, 0.30, comes later in the chapter"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-numbers-and-text.md:198",
+     "quote": "Try to predict each answer:",
+     "what_happens": "The answers stand right beside each line, so there is nothing to predict.",
+     "fix": "say: cover the right side with your hand first"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/03-numbers-and-text.md:85",
+     "quote": "That is how one type can hold both `0.000015` and `15000000.0`.",
+     "what_happens": "Whoever prints the first one sees 1.5e-05, which no chapter explains.",
+     "fix": "one short sentence about e-05"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task average",
+     "quote": "average([120, 80, 100]) gave 300, but it should be 100.0.",
+     "what_happens": "Forgetting to divide by how many there are gets a message without any help.",
+     "fix": "say that this is the total and that it must be divided by the number of amounts"
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "average",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "format_price",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "average",
+     "what": "a loop with total and count instead of sum and len; also float(f\"{answer:.2f}\") instead of round",
+     "accepted": true,
+     "message": "Right: the total divided by how many, rounded to two decimals."
+    },
+    {
+     "task": "format_price",
+     "what": "\"₹\" + format(round(amount, 2), \",.2f\"), and \"₹{:,.2f}\".format(amount)",
+     "accepted": true,
+     "message": "Spot on: separators and exactly two decimals, even for 5 and 999.999."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "average",
+     "what": "no rounding",
+     "refused": true,
+     "message": "average([1, 2, 2]) gave 1.6666666666666667, but it should be 1.67. The value is right but not rounded: round(..., 2) keeps two decimals.",
+     "helps": true
+    },
+    {
+     "task": "format_price",
+     "what": "the f in front of the quotes forgotten",
+     "refused": true,
+     "message": "gave '₹{amount:,.2f}', but it should be '₹1,250.50'. A price shows exactly two decimals, also when the last one is a 0. That is the job of .2f in the format.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "03-decisions",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Python Crash Course chapter 5 and CS50P lecture 1: neither explains short-circuit evaluation, precedence and text comparison this early and this simply",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task grade",
+     "quote": "grade(101) gave 'A', but it should be 'Invalid'. Marks outside 0 to 100 are not marks at all: check for them first and return \"Invalid\".",
+     "what_happens": "The learner wrote `marks < 0 and marks > 100`: and instead of or, a mistake nearly every beginner makes. He does check for them first, so the message tells him to do what he has done already, and says nothing about the word that is wrong.",
+     "fix": "when the code already has the word Invalid: say that no number is below 0 and above 100 at the same time, so the two questions are joined by or"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:47",
+     "quote": "every capital letter is \"smaller\" than every lowercase letter in the computer's alphabet",
+     "what_happens": "True for A to Z and a to z only: É is number 201 and comes after a (97).",
+     "fix": "say: the capitals A to Z come before the small letters a to z"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:40",
+     "quote": "python3 -c 'print(\"Zebra\" < \"apple\", \"2\" < \"10\")'",
+     "what_happens": "Chapter 2 taught: double quotes outside, single quotes inside. Here it is the other way round, without a word.",
+     "fix": "one sentence: here the single quotes are the outer ones, so the texts inside may have double ones"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:196",
+     "quote": "Maybe you meant '==' or ':=' instead of '='?",
+     "what_happens": "Python names a sign, :=, that the course never explains; the learner wonders which of the two is his.",
+     "fix": "say that == is the one you want and := is a rare tool that stores a value in the middle of a line"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:131",
+     "quote": "test the biggest threshold first",
+     "what_happens": "threshold is a hard English word and is used without an explanation",
+     "fix": "test the biggest limit first"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task leap_year",
+     "quote": "is_leap_year(2024) gave 0, but it should be True.",
+     "what_happens": "`return year % 4` (the remainder itself) gets no help; the same for / instead of %.",
+     "fix": "say that a remainder is not a yes or no yet: compare it with 0"
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "grade",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "leap_year",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "grade",
+     "what": "a result variable, tested from the lowest grade up with upper limits (marks < 40, marks < 60 ...); also two separate ifs for the invalid marks and a list of letters picked by marks // 10",
+     "accepted": true,
+     "message": "All the edges are right: 80, 79, 40, 39 and the invalid marks."
+    },
+    {
+     "task": "leap_year",
+     "what": "three ifs (400, 100, 4) with return True / False; also calendar.isleap(year)",
+     "accepted": true,
+     "message": "Correct for 1900 and 2000 too."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "grade",
+     "what": "marks < 0 and marks > 100 (and instead of or)",
+     "refused": true,
+     "message": "grade(101) gave 'A', but it should be 'Invalid'. Marks outside 0 to 100 are not marks at all: check for them first and return \"Invalid\".",
+     "helps": false
+    },
+    {
+     "task": "grade",
+     "what": "> instead of >=",
+     "refused": true,
+     "message": "grade(80) gave 'B', but it should be 'A'. Check the boundary: 80 is an A, 60 a B, 40 a C. Use >=, not >.",
+     "helps": true
+    },
+    {
+     "task": "leap_year",
+     "what": "only the rule about the 4",
+     "refused": true,
+     "message": "is_leap_year(1900) gave True, but it should be False. Years divisible by 100 are not leap years, unless they are also divisible by 400.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "04-loops",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Automate the Boring Stuff chapter 3 (loops) and Python Crash Course chapters 4 and 7: this has the same reach (for, range, while, break, continue, nested loops) and explains the endless loop better",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task first_negative",
+     "quote": "first_negative([120, -50, 80, -20]) gave True, but it should be -50. That is the position of the refund. Give back the amount that stands there.",
+     "what_happens": "With `return True` the check takes True for the number 1 and speaks of a position the learner never used.",
+     "fix": "for True or False say: that only says whether there is a refund; give back the amount itself"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task first_negative",
+     "quote": "gave [-50, -20], but it should be -50.",
+     "what_happens": "Collecting all refunds in a list gets no help.",
+     "fix": "say that these are all refunds and that the task wants only the first one"
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_above",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "first_negative",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "count_above",
+     "what": "a while loop over positions; also len of a list comprehension, and a loop that also prints every amount",
+     "accepted": true,
+     "message": "Well done: the limit itself is not counted, exactly as asked."
+    },
+    {
+     "task": "first_negative",
+     "what": "found = None, break at the first match, return after the loop; also next(..., None), and a version without the last return None",
+     "accepted": true,
+     "message": "Good: you stop at the first match and say None when there is nothing to find."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "count_above",
+     "what": "return inside the loop; also >=, the counter set to 0 inside the loop, the amount added instead of 1, and an endless while loop",
+     "refused": true,
+     "message": "gave 0, but it should be 2. A return inside the loop ends the function at once, on an early lap. Line it up with for, so that it runs after the whole loop.",
+     "helps": true
+    },
+    {
+     "task": "first_negative",
+     "what": "else: return None inside the loop; also the last refund instead of the first, and the position instead of the amount",
+     "refused": true,
+     "message": "gave None, but it should be -50. The line return None stands inside the loop, so the function gives up on the first lap that finds nothing. Put it after the loop, in line with for.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "05-strings",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "Automate the Boring Stuff chapter on strings and Think Python chapter 8: as clear as the first, a little shorter than the second (no walk through a string with for, no find, startswith or count)",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "Check of task clean_name; chapters/07-strings.md:189-196",
+     "quote": "clean_name('meera\\tnair') gave 'Meera\\tNair', but it should be 'Meera Nair'.",
+     "what_happens": "I trimmed the ends, replaced two spaces by one until none were left, and used title(). That does all the task asks: no spaces at the ends, exactly one space between words, a capital for each word. Check refuses it because of a tab inside a name. The task never speaks of tabs (only the task before it does), and the message does not say what \\t is or what to do.",
+     "fix": "say in the task that a tab between two words counts as a gap too and becomes one space, show the example, and let the message name the tab"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of both tasks",
+     "quote": "raised TypeError: object of type 'builtin_function_or_method' has no len(). Run it in the terminal to see the line.",
+     "what_happens": "`len(text.split)`: the brackets of split forgotten, a very common slip. A beginner cannot read this message, and the terminal shows the same words again.",
+     "fix": "translate it: a method needs its brackets, .split()"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task clean_name",
+     "quote": "raised AttributeError: 'list' object has no attribute 'join'. Run it in the terminal to see the line.",
+     "what_happens": "`raw.split().join(\" \")`: the glue on the wrong side, the slip the lesson itself warns of, and `raw.split().strip()`. Python's words do not say what to do instead.",
+     "fix": "say: after split() you have a list; join belongs to the glue (a text), which stands in front of the dot; strip and title work on text"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task count_words",
+     "quote": "count_words('tab\\tand\\nnew line') gave 2, but it should be 4.",
+     "what_happens": "Whoever leaves out empty pieces after split(\" \") gets no help with the tab and the new line.",
+     "fix": "say that \\t is a tab and \\n a new line, and that they separate words too"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-strings.md:62",
+     "quote": "Open `receipt.py` and run it:",
+     "what_happens": "The code of the file is never shown in the lesson, only its output. Who reads without the editor (Read mode, a phone) cannot see which line printed what.",
+     "fix": "show the six lines of the file"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/07-strings.md:35",
+     "quote": "word[::-1]     # \"asomaS\": the whole string, backwards",
+     "what_happens": "Two colons and a third number. The text explains only [start:stop].",
+     "fix": "one sentence: a third number is the step, and -1 walks backwards"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-strings.md:84",
+     "quote": "`.title()` | a capital at the start of each word",
+     "what_happens": "It also makes the other letters small, which the second task needs (ARJUN becomes Arjun). The table does not say it.",
+     "fix": "a capital at the start of each word, small letters after it"
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_words",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "clean_name",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "count_words",
+     "what": "walking through the characters and counting where a word begins; also len(re.findall(...)) and filtering empty pieces",
+     "accepted": true,
+     "message": "Correct, even with extra spaces, tabs and new lines."
+    },
+    {
+     "task": "clean_name",
+     "what": "strip, then replace two spaces by one in a while loop until none is left, then title()",
+     "accepted": false,
+     "message": "clean_name('meera\\tnair') gave 'Meera\\tNair', but it should be 'Meera Nair'."
+    },
+    {
+     "task": "clean_name",
+     "what": "a loop with capitalize() for each word, then join; also string.capwords, and title() before split",
+     "accepted": true,
+     "message": "Tidy: no extra spaces and every word capitalised."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "count_words",
+     "what": "split(\" \")",
+     "refused": true,
+     "message": "gave 11, but it should be 3. split(\" \") makes an empty piece for every extra space; split() with no argument does not.",
+     "helps": true
+    },
+    {
+     "task": "count_words",
+     "what": "len(text.split) without the brackets",
+     "refused": true,
+     "message": "raised TypeError: object of type 'builtin_function_or_method' has no len(). Run it in the terminal to see the line.",
+     "helps": false
+    },
+    {
+     "task": "clean_name",
+     "what": "strip().title(), the double spaces inside stay",
+     "refused": true,
+     "message": "gave 'Riya   Sharma', but it should be 'Riya Sharma'. There are still double spaces inside: split() with no argument, then join with one space.",
+     "helps": true
+    },
+    {
+     "task": "clean_name",
+     "what": "join called on the list: raw.split().join(\" \")",
+     "refused": true,
+     "message": "raised AttributeError: 'list' object has no attribute 'join'. Run it in the terminal to see the line.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "06-lists",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Python Crash Course chapters 3 and 4: this explains two names for one list and shallow copies far better, and leaves out del, index, count and enumerate",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/08-lists.md:33",
+     "quote": "Everything you learned about strings in chapter 7 works on lists too, because both are **sequences**",
+     "what_happens": "Most of chapter 7 was about methods: strip, lower, title, split, replace. None of them works on a list. I tried cart.upper(): AttributeError: 'list' object has no attribute 'upper'.",
+     "fix": "say what does carry over: positions, slices, len and in; the text methods do not"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task top_n",
+     "quote": "top_n raised TypeError: 'NoneType' object is not subscriptable. See Output for the line.",
+     "what_happens": "`result = numbers.sort(reverse=True)` and then `result[:n]`: the classic bug the lesson warns of twice, and also sorted(numbers).reverse(). The message uses two words no chapter explains (NoneType, subscriptable) and does not say that .sort() gives back None. For .append() the same check explains it well.",
+     "fix": "the same explanation as for .append(): .sort() and .reverse() change the list and give back None"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task remove_duplicates",
+     "quote": "gave [3, 2, 1]: the right items, but in a different order. A set loses the order; build the result with a loop and append",
+     "what_happens": "I took the doubles out of the given list with items.remove(item) inside the loop. There is no set in this code. The real trouble (the list is changed while the loop goes through it, and the caller's list changes too) is not named.",
+     "fix": "speak of a set only when the code has one; otherwise say that the task wants a new list and that taking items out during the loop makes it jump over some"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task top_n",
+     "quote": "top_n raised IndexError: list index out of range. See Output for the line.",
+     "what_happens": "The call that failed, top_n([5, 1], 5), is not shown, so the learner does not know that it is about asking for more than there are.",
+     "fix": "show the call, as remove_duplicates does"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task remove_duplicates",
+     "quote": "gave [], but it should be [3, 1, 2].",
+     "what_happens": "`if item not in items` (the wrong list) gets no help.",
+     "fix": "say that every item is in items, so that question is never true; ask about the new list"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/08-lists.md:52",
+     "quote": "Open `cart.py` and run it:",
+     "what_happens": "The code is never shown in the lesson, only five lines of output. In Read mode or on a phone nobody can follow which line made which.",
+     "fix": "show the code of the file"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/08-lists.md:124",
+     "quote": "if result.count(amount) > 1",
+     "what_happens": "count on a list was never shown; a learner cannot judge this answer.",
+     "fix": "explain count in the explanation of the quiz"
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "remove_duplicates",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "top_n",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "remove_duplicates",
+     "what": "list(dict.fromkeys(items)); also a second name for what was seen (a set), and taking later doubles out of a copy",
+     "accepted": true,
+     "message": "Nice: each item once, and the original order kept."
+    },
+    {
+     "task": "top_n",
+     "what": "a copy, then max and remove in a while loop; also copy.sort(reverse=True), heapq.nlargest, and sorted turned round with [::-1]",
+     "accepted": true,
+     "message": "Well done: the biggest first, and the caller's list left exactly as it was."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "remove_duplicates",
+     "what": "if item in items; also result = result.append(item), return inside the loop, list(set(items))",
+     "refused": true,
+     "message": "gave [3, 1, 3, 2, 1]: some items appear twice. Append an item only when it is not in the result yet.",
+     "helps": true
+    },
+    {
+     "task": "remove_duplicates",
+     "what": "taking doubles out of the given list while looping over it",
+     "refused": true,
+     "message": "gave [3, 2, 1]: the right items, but in a different order. A set loses the order; build the result with a loop and append, as in the worked example.",
+     "helps": false
+    },
+    {
+     "task": "top_n",
+     "what": "numbers.sort(reverse=True), which reorders the caller's list",
+     "refused": true,
+     "message": "The answer is right, but top_n changed the list it was given: the caller's list is now [90, 72, 66, 45]. .sort() sorts the list itself and gives back None; sorted() makes a new one. Try sorted().",
+     "helps": true
+    },
+    {
+     "task": "top_n",
+     "what": "result = numbers.sort(reverse=True), then result[:n]",
+     "refused": true,
+     "message": "top_n raised TypeError: 'NoneType' object is not subscriptable. See Output for the line.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "07-dictionaries",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "Python Crash Course chapter 6 and CS50P's part on dict: the counting pattern is taught better here, but how to remove a pair (del, pop) is missing",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of task count_letters",
+     "quote": "PASS count_letters: Nice counting",
+     "what_happens": "My wrong version `counts[ch.lower()] = counts.get(ch, 0) + 1` (small letters in one place, not in the other) passes. It gives {'a': 1} for \"aA\" instead of {'a': 2}. Every text the check tries has its capitals before the same small letter, so the mistake never shows.",
+     "fix": "also try a text with a small letter first and the same letter as a capital later, such as \"aA\""
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "Check of task count_letters",
+     "quote": "The value is right but the type is not: give back a dict, not a Counter.",
+     "what_happens": "The task says: give back a dictionary. A Counter is a dictionary (isinstance(Counter(), dict) is True, and it is equal to the expected one). In the second task of the same chapter a defaultdict, which is the same kind of thing, is accepted.",
+     "fix": "accept every kind of dict, as total_by_category does"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of both tasks",
+     "quote": "raised TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'. Run it in the terminal to see the line.",
+     "what_happens": "`counts.get(ch) + 1`: the default forgotten. NoneType is never explained, and nothing leads to get(ch, 0). The same with a key without quotes (NameError: name 'category' is not defined), with e.category, and with `for category, amount in expenses`, which gives the learner two key names (TypeError with int and str): real beginner slips, all without help.",
+     "fix": "a plain sentence for each of these errors"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task count_letters",
+     "quote": "Count only letters (isalpha), and lower() the text first so A and a count together.",
+     "what_happens": "With `if ch.isalpha:` (brackets forgotten) or `ch.lower()` on a line of its own the learner does use both, and is told to use them.",
+     "fix": "name the brackets and the unstored result when that is what the code does"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of both tasks",
+     "quote": "gave {'category': 240}, but it should be {'food': 200, 'travel': 40}.",
+     "what_happens": "totals[\"category\"] instead of totals[e[\"category\"]], and counts[\"ch\"]: everything lands under one word, without a hint.",
+     "fix": "say that the key is the word itself, and that the key must be the value of this lap"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/09-dictionaries.md:69",
+     "quote": "asking for a key that does not exist with square brackets raises a **KeyError**",
+     "what_happens": "\"raises\" is used here for the first time and explained only in chapter 14.",
+     "fix": "stops the program with a KeyError; programmers say Python raises an error"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-dictionaries.md:46",
+     "quote": "Open `prices.py` and run it:",
+     "what_happens": "The 13 lines of the file are described but never shown, so a reader without the editor cannot follow the output.",
+     "fix": "show the code of the file"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-dictionaries.md:73",
+     "quote": "get, in, and looping over pairs",
+     "what_happens": "Adding and replacing are taught, removing a pair is not. It is the next thing a learner wants to do.",
+     "fix": "one line with del"
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_letters",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "total_by_category",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "count_letters",
+     "what": "Counter(ch for ch in text.lower() if ch.isalpha())",
+     "accepted": false,
+     "message": "The value is right but the type is not: give back a dict, not a Counter."
+    },
+    {
+     "task": "count_letters",
+     "what": "if small in counts: += 1, else = 1; also text.count for every letter, and try/except KeyError",
+     "accepted": true,
+     "message": "Nice counting: the get-with-a-default line is the classic way to count with a dictionary."
+    },
+    {
+     "task": "total_by_category",
+     "what": "if category not in totals: start at 0, then +=; also setdefault, defaultdict, and a sum for each name",
+     "accepted": true,
+     "message": "Correct totals per category."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "count_letters",
+     "what": "counts[ch.lower()] = counts.get(ch, 0) + 1",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    },
+    {
+     "task": "count_letters",
+     "what": "counts[ch] += 1 without get",
+     "refused": true,
+     "message": "raised KeyError: 'h'. The first time a letter shows up it is not in the dictionary yet: ask with get and a default of 0.",
+     "helps": true
+    },
+    {
+     "task": "total_by_category",
+     "what": "totals[category] = amount",
+     "refused": true,
+     "message": "Each amount takes the place of the one before it. Add it to the total so far, which get can read.",
+     "helps": true
+    },
+    {
+     "task": "total_by_category",
+     "what": "the key without quotes, e[category]",
+     "refused": true,
+     "message": "raised NameError: name 'category' is not defined. Run it in the terminal to see the line.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "counting-and-grouping",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the collections chapter of Python Morsels and the official collections docs: this is easier, and it explains ties and the shared-list trap better than either",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "Check of task names_by_category",
+     "quote": "It crashed with TypeError: '<' not supported between instances of 'dict' and 'dict'. Run it in the terminal to see the line.",
+     "what_happens": "I appended the whole expense instead of its name (`.append(e)`), a likely slip. My function does not crash: it gives back a dictionary, only with the wrong things in the lists. The check itself crashes when it compares, and tells me to look for a crash in the terminal that is not there.",
+     "fix": "compare without sorting unknown things, and say: the lists hold whole expenses, the task wants only their names"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task names_by_category",
+     "quote": "gave {'travel': 'auto', 'food': 'groceries', ...}. The right names, but not in the order the expenses appear. Append them as you loop; do not sort.",
+     "what_happens": "With `groups[category] = name` every name replaces the one before. The message talks about the order and about sorting, which is not what happened.",
+     "fix": "when the values are texts: say that each name takes the place of the one before, and that the group must be a list"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task top_categories",
+     "quote": "It crashed with TypeError: bad operand type for unary -: 'str'. Run it in the terminal to see the line.",
+     "what_happens": "`sorted(counts, key=...)` without .items(): one forgotten word. Nobody at this level can read \"unary -\".",
+     "fix": "say: sorted(counts) goes through the names only; counts.items() has the pairs"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task top_categories",
+     "quote": "top_categories(['rent', 'fun', 'fun', 'rent', 'books'], 2) gave [('food', 4), ('bills', 2)] ... The numbers are not counts.",
+     "what_happens": "I used MONTH inside the function instead of expenses. The numbers are counts, only of the wrong list. And the call that the message shows is not a real one: a list of words would crash.",
+     "fix": "recognise the answer for MONTH and say: the function counts MONTH, whatever list it is given; and describe the expenses instead of showing a call that cannot be typed"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task names_by_category",
+     "quote": "gave {'travel': ['bus pass']}, but it should be {...}.",
+     "what_happens": "return inside the loop, a missing second lunch, and category and name the wrong way round get no word of help, only two long dictionaries to compare.",
+     "fix": "one sentence for each"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/11b-counting-and-grouping.md:8",
+     "quote": "Both live in the `collections` module of the standard library",
+     "what_happens": "Neither module nor standard library has been explained (chapter 17 does it).",
+     "fix": "say in a few words: a module is a file of ready-made code, and the standard library is the set of modules that comes with every Python"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/11b-counting-and-grouping.md:26",
+     "quote": "added a class for it to the `collections` module",
+     "what_happens": "class is a word of chapter 16.",
+     "fix": "added a ready-made tool for it"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/11b-counting-and-grouping.md:261",
+     "quote": "`groups[\"food\"] is groups[\"travel\"]` was `True`",
+     "what_happens": "`is` has not been shown before; == would be the learner's guess.",
+     "fix": "explain: is asks whether two names stand for the very same thing"
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "top_categories",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "names_by_category",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "top_categories",
+     "what": "a plain dictionary with get, then two sorts one after the other; also Counter over sorted categories with most_common, a def as key, and list.count",
+     "accepted": true,
+     "message": "The right ranking: the most first, and ties settled A to Z, not by luck."
+    },
+    {
+     "task": "names_by_category",
+     "what": "a plain dictionary with an if that makes the empty list; also setdefault, and one comprehension for each category",
+     "accepted": true,
+     "message": "Every category has its own list, in the order the expenses came, with the second lunch kept."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "top_categories",
+     "what": "counts.most_common(n), so travel wins the tie",
+     "refused": true,
+     "message": "The counts are right, but the ties came out in the order the categories were first seen. That is what most_common does ...",
+     "helps": true
+    },
+    {
+     "task": "top_categories",
+     "what": "sorted(counts, ...) without .items()",
+     "refused": true,
+     "message": "It crashed with TypeError: bad operand type for unary -: 'str'. Run it in the terminal to see the line.",
+     "helps": false
+    },
+    {
+     "task": "names_by_category",
+     "what": "a plain {} without a first list",
+     "refused": true,
+     "message": "It crashed with KeyError: 'travel'. The first time a category shows up, it is not in the dict yet, so there is no list to append to. defaultdict(list) makes the empty list for you.",
+     "helps": true
+    },
+    {
+     "task": "names_by_category",
+     "what": "append(e), the whole expense",
+     "refused": true,
+     "message": "It crashed with TypeError: '<' not supported between instances of 'dict' and 'dict'. Run it in the terminal to see the line.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "09-functions-in-depth",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Python Crash Course chapter 8 and Fluent Python's part on mutable defaults (told here for beginners): as deep, except for the error everybody meets next to local names, UnboundLocalError",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task add_item",
+     "quote": "add_item(\"mint\") then add_item(\"bread\") gave None: the calls share one basket. A default list is made once and reused; use None as the default.",
+     "what_happens": "I had repaired the default (basket=None) and only lost the answer: `return basket.append(item)`, or no return at all. The check tells me to do what I have already done, and that baskets are shared, which is false.",
+     "fix": "look at None first: the function gives nothing back; .append() gives None, so return the basket on a line of its own"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task add_item",
+     "quote": "add_item raised AttributeError: 'NoneType' object has no attribute 'append'.",
+     "what_happens": "basket=None without the if that makes a new list (half of the repair), or the append in front of the if. The message is Python's own, with a word the course never explains.",
+     "fix": "say: when no basket is given, basket is None, and None has no append; make a new list first"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task total",
+     "quote": "total(100, 50) raised TypeError: 'int' object is not iterable. Run it in the terminal to see the line.",
+     "what_happens": "sum(*prices): the star used a second time inside the function.",
+     "fix": "say that the star belongs in the def line only; inside, prices is a tuple"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task total",
+     "quote": "total(100, 50, discount=10) gave 149.9, but it should be 135.0.",
+     "what_happens": "sum(prices) * 1 - discount / 100, the brackets forgotten; no help.",
+     "fix": "say that 1 - discount / 100 has to be worked out first: brackets"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-functions-in-depth.md:94",
+     "quote": "Where do names live?",
+     "what_happens": "The natural next experiment, total = total + amount inside the function, stops with UnboundLocalError: cannot access local variable 'total' where it is not associated with a value. Nothing in the course prepares for this message.",
+     "fix": "show it in this step, with one sentence why"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task add_item",
+     "quote": "but the caller's basket is still ['mint'] (a copy was changed instead).",
+     "what_happens": "With `basket = []` on every call there is no copy: a new basket was made although one was given.",
+     "fix": "a copy, or a new list that the function always makes"
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "total",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "add_item",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "total",
+     "what": "a loop for the sum, then minus sum * discount / 100; also a factor (100 - discount) / 100, and a separate path for no discount",
+     "accepted": true,
+     "message": "Correct, and the discount can only be given by name, so nobody passes it by mistake."
+    },
+    {
+     "task": "add_item",
+     "what": "if basket is not None: append and return it, otherwise return [item]; also a helper function that makes the list, and basket += [item]",
+     "accepted": true,
+     "message": "You fixed one of Python's most famous traps."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "total",
+     "what": "sum(prices) - discount (rupees instead of percent)",
+     "refused": true,
+     "message": "gave 140.0, but it should be 135.0. That takes off rupees. The discount is a percentage of the sum.",
+     "helps": true
+    },
+    {
+     "task": "add_item",
+     "what": "if not basket instead of if basket is None",
+     "refused": true,
+     "message": "A caller passed a basket that was still empty, add_item(\"mint\", basket), and it stayed []: the mint went into a new list. ...",
+     "helps": true
+    },
+    {
+     "task": "add_item",
+     "what": "return basket.append(item)",
+     "refused": true,
+     "message": "gave None: the calls share one basket. A default list is made once and reused; use None as the default.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "11-files",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "Python Crash Course chapter 10 and Automate the Boring Stuff's chapters on files, CSV and JSON: all three topics in one hour, with real messy data, which neither of them has",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "high",
+     "where": "Check of task read_totals",
+     "quote": "PASS read_totals: You read a messy real file without crashing, quoted commas and all.",
+     "what_happens": "Two wrong versions pass: `break` instead of `continue` under except, and one try around the whole loop (the very slip chapter 14 warns about). Both stop reading at the first bad row. For the month in expenses.csv they lose everything after line 16: no shopping, the wrong food total. In every file of the check the bad rows come last, so nobody notices, and the learner is told that it is right.",
+     "fix": "a good row after a bad one in the check's file, and a message for it: only that one row is skipped, the loop goes on"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/14-files.md:49-69",
+     "quote": "Reading a file line by line with `for line in f:` gives each line **with** its `\"\\n\"` at the end",
+     "what_happens": "Reading a plain text file is one third of the chapter's title step, but no code in the lesson shows it: diary.py is run and talked about (\"The \\\"w\\\" at the start\", \"the \\\"a\\\" part\") and never shown. In Read mode there is nothing to look at.",
+     "fix": "show the ten lines of diary.py"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task save_lines",
+     "quote": "save_lines raised io.UnsupportedOperation: not writable.",
+     "what_happens": "open(path) without a mode: the most common slip when one writes a first file. The words do not lead to \"w\".",
+     "fix": "say: without a mode the file is open for reading only; open(path, \"w\")"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task read_totals",
+     "quote": "raised TypeError: unsupported operand type(s) for +: 'int' and 'str'. Skip a row whose amount is missing or not a number.",
+     "what_happens": "The float(...) was forgotten, so text is added to a number. The advice is about skipping rows, which has nothing to do with it. The same advice comes for a wrong column name (KeyError: 'Category').",
+     "fix": "say: everything in a CSV file is text, turn the amount into a number with float; and for a KeyError: the columns are date, category, amount, in small letters"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task save_lines",
+     "quote": "The file should contain each line followed by a new line, and nothing else; it contains 'old content that must go\\nfood: 200.00\\ntravel: 40.50\\n'.",
+     "what_happens": "One general sentence for six different slips: \"a\" instead of \"w\", open inside the loop, a fixed file name, return inside the loop, print instead of write, /n instead of \\n. Where the old content comes from (the check put it there) is not said either.",
+     "fix": "one sentence for each of them"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task read_totals",
+     "quote": "read_totals gave {'rent': 18000.0, ...}, but it should be {'food': 200.0, 'travel': 40.5}.",
+     "what_happens": "open(\"expenses.csv\") inside the function instead of open(path): the answer of the wrong file, without a hint.",
+     "fix": "say that the function reads one fixed file whatever path it gets"
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "save_lines",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "read_totals",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "save_lines",
+     "what": "print(line, file=f) with a counter; also writelines, pathlib's write_text, and open/close without with",
+     "accepted": true,
+     "message": "The file holds exactly your lines."
+    },
+    {
+     "task": "read_totals",
+     "what": "csv.reader with next() and lists of amounts, summed and rounded at the end; also a test for an empty text before float, and a helper function",
+     "accepted": true,
+     "message": "You read a messy real file without crashing, quoted commas and all."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "save_lines",
+     "what": "the new line forgotten",
+     "refused": true,
+     "message": "The file should contain each line followed by a new line, and nothing else; it contains 'food: 200.00travel: 40.50'.",
+     "helps": true
+    },
+    {
+     "task": "save_lines",
+     "what": "open(path) without \"w\"",
+     "refused": true,
+     "message": "save_lines raised io.UnsupportedOperation: not writable.",
+     "helps": false
+    },
+    {
+     "task": "read_totals",
+     "what": "break instead of continue, or one try around the whole loop",
+     "refused": false,
+     "message": "PASS read_totals",
+     "helps": false
+    },
+    {
+     "task": "read_totals",
+     "what": "no try at all",
+     "refused": true,
+     "message": "raised ValueError: could not convert string to float: 'abc'. Skip a row whose amount is missing or not a number.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "modules-and-packages",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the official Python tutorial (modules, brief tour of the standard library, virtual environments) and Automate the Boring Stuff's regex chapter: the same ground in one chapter, with a refactoring that is checked for the same output",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of task money_module",
+     "quote": "tracker.py runs, but its output changed. Refactoring keeps the output the same.",
+     "what_happens": "I copied the whole tracker.py into money.py (the easiest way to \"move\" a function), so money.py prints the three lines too, and they come twice. The lesson says that import runs the file, but the message does not lead back there, and nothing says that the extra lines come from money.py.",
+     "fix": "when money.py prints something by itself: say so, and that the loop stays in tracker.py"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task money_module",
+     "quote": "python3 tracker.py stopped with an error: NameError: name 'money' is not defined. Did you mean: 'None'?",
+     "what_happens": "`from money import ...` and then money.format_price(...): the two styles mixed, right after the lesson showed both. Python's guess (None) leads away.",
+     "fix": "say which import goes with which call"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task money_module",
+     "quote": "ModuleNotFoundError: No module named 'money.py'; 'money' is not a package",
+     "what_happens": "import money.py: a beginner writes the file's full name.",
+     "fix": "say: leave .py out in an import"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-modules.md:31",
+     "quote": "Open `tracker.py`. Right now `format_price` is defined inside it.",
+     "what_happens": "The program that the first task takes apart is never shown in the lesson, only its output.",
+     "fix": "show its last seven lines"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task median_spend",
+     "quote": "gave <function median at 0x79a11d934b80>, but it should be 120.",
+     "what_happens": "statistics.median without brackets: no help.",
+     "fix": "say that this is the function itself; brackets with the amounts call it"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of task money_module",
+     "quote": "Create 16-modules/money.py in your workspace.",
+     "what_happens": "The learner did create a file, moneys.py or money.py.py, and reads that he should create one.",
+     "fix": "name the file that is there"
+    }
+   ],
+   "commands": {
+    "ran": 11,
+    "worked": 11,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "money_module",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "median_spend",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "money_module",
+     "what": "import money and money.format_price(...); also import money as m, from money import *, a main() with an f-string, and to_paise with Decimal",
+     "accepted": true,
+     "message": "Refactored: the output is exactly the same, but format_price now lives in one place, ready for any program to import."
+    },
+    {
+     "task": "median_spend",
+     "what": "try / except StatisticsError; also from statistics import median, and the import inside the function",
+     "accepted": true,
+     "message": "The standard library did the maths, and your function handles the one case it cannot: no data."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "money_module",
+     "what": "int(amount * 100)",
+     "refused": true,
+     "message": "In money.py, to_paise(0.29) gave 28, but it should be 29. int() cuts 28.999... down to 28; round() goes to the nearest whole number.",
+     "helps": true
+    },
+    {
+     "task": "money_module",
+     "what": "the whole program copied into money.py",
+     "refused": true,
+     "message": "tracker.py runs, but its output changed. Refactoring keeps the output the same.",
+     "helps": false
+    },
+    {
+     "task": "median_spend",
+     "what": "statistics.mean",
+     "refused": true,
+     "message": "gave 355, but it should be 120. That is the average. The median is the middle value of the sorted numbers.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "testing",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the pytest tutorial and Python Crash Course chapter 11: their tests are only run, here they are judged by planted bugs, which I have seen in no beginner's book; fixtures are left out, which is right at this level",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "Check of task edge_tests; chapters/17-testing.md:195-210",
+     "quote": "Write at least 2 test functions; pytest found 1.",
+     "what_happens": "I wrote one test function with three asserts, for 499, 500 and 501. It passes on the correct code and fails on both planted bugs, which is all that this task asks. Check refuses it for the number of functions. Only the first task says \"at least two\"; this one says \"write tests that pin down its boundary\".",
+     "fix": "accept one function when it catches both bugs, and tell the learner in the praise why two functions are nicer (the name of the failing one says which side broke)"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of both tasks",
+     "quote": "Write at least 2 test functions; pytest found 1.",
+     "what_happens": "I copied a test and forgot to change its name. There are two functions in my file, and I read that there is one. Python silently lets the second replace the first; nobody at this level knows that.",
+     "fix": "say: two functions are called test_price, and the second replaces the first; give each its own name"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of both tasks",
+     "quote": "But they also pass on a broken version ... Add a test that fails on it.",
+     "what_happens": "`assert (over_budget(500, 500), False)`, a comma instead of a comparison, is always true. The right numbers are there, so the advice does not help.",
+     "fix": "say that this assert holds a pair, which always counts as true; compare with is or =="
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "first_tests",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "edge_tests",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "first_tests",
+     "what": "import money and one parametrized function with three cases; also a class with test methods, unittest.TestCase, and a loop over a table",
+     "accepted": true,
+     "message": "Your tests pass on correct code and fail on both broken versions: that is what makes a test worth having."
+    },
+    {
+     "task": "edge_tests",
+     "what": "one test function with three asserts (499, 500, 501)",
+     "accepted": false,
+     "message": "Write at least 2 test functions; pytest found 1."
+    },
+    {
+     "task": "edge_tests",
+     "what": "assert not over_budget(500, 500) and assert over_budget(501, 500); also other budgets (120 and 121), parametrize, and 500.01",
+     "accepted": true,
+     "message": "Right on the boundary: 500 of 500 is not over, 501 is."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "first_tests",
+     "what": "small amounts only (5 and 10)",
+     "refused": true,
+     "message": "Your tests pass on the correct code, good. But they also pass on a broken version, the one that forgets the thousands separator, so they would not catch that bug. Add a test that fails on it.",
+     "helps": true
+    },
+    {
+     "task": "first_tests",
+     "what": "two tests with the same name",
+     "refused": true,
+     "message": "Write at least 2 test functions; pytest found 1.",
+     "helps": false
+    },
+    {
+     "task": "edge_tests",
+     "what": "tests at 120 and 900 only",
+     "refused": true,
+     "message": "Your tests pass on the correct code, good. But they also pass on a broken version, the one that says exactly the budget is over, so they would not catch that bug. Add a test that fails on it.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "The checks. They know most beginner mistakes by sight (a return inside the loop, print instead of return, a counter set to 0 on every lap, // for /) and say in one plain sentence what is wrong. And every number and message the eleven lessons quote is the one I got in my own terminal.",
+ "weakest_thing": "The places where the check falls back on Python's own words (NoneType, subscriptable, unary, not writable) or gives advice for another mistake than the one made. And one check, read_totals, that calls a function right which stops at the first bad row of the real file.",
+ "world_class": "almost",
+ "why": "The lessons are as clear and as honest as the best beginner books, and deeper on floats, shared lists, ties and messy files. My own answers passed at the first try in all 22 tasks. But two checks let a wrong answer pass, three refuse a right one, and about fifteen everyday slips get a message that a beginner cannot use."
+}

@@ -63,7 +63,7 @@ what the `volatile-` policies understand.
 :::step{type=example title="Worked example: how big is that key?"}
 When memory is tight, the first job is to find out what is using it. Three tools, from the overview to one key:
 
-**The overview**, `INFO memory`. It prints about 80 lines; these three matter first. On a healthy server they look like
+**The overview**, `INFO memory`. It prints about 60 lines; these three matter first. On a healthy server they look like
 this:
 
 ```text
@@ -166,11 +166,12 @@ evicted_keys:0
 More than thirty thousand keys, and nothing was evicted: under `noeviction`, nothing can be. (Your numbers will be close to
 these, not equal.) Now find out **what** is filling it. You have the tools from the worked example.
 
-Did `SET` answer `OK` instead of the error? Then you have been away for a while: most keys here are cached pages that live
-two hours, and once they are gone there is room again. Start the incident once more, in the terminal (not at the `>`
-prompt):
+Did `SET` answer `OK` instead of the error? Then there is room again. Most keys here are cached pages that live two hours, so
+after a longer break many of them are gone. Start the incident once more, in the terminal (not at the `>` prompt). The first
+line clears the statistics that Redis keeps for each kind of command, because they take some of its memory too:
 
 ```bash
+redis-cli CONFIG RESETSTAT
 basket-data 14
 ```
 :::
@@ -189,7 +190,8 @@ When `SET lab:test ok` works again, press **Check**.
 Can removing a key work when Redis refuses writes? Yes: only commands that **need** memory are refused, and removing a key
 gives memory back.
 
-Deleted too much? `basket-data 14` in the terminal starts the incident again, carts included.
+Deleted too much? The same two lines as in the step before, `redis-cli CONFIG RESETSTAT` and then `basket-data 14`, start the
+incident again, carts included.
 :::
 
 :::step{type=concept title="Never refuse writes again"}
@@ -330,6 +332,10 @@ to that, with the slow log as the witness.
 main hash table, and a second entry if it has a TTL. That is why chapter 8 measured about 78 bytes for a price
 whose value is two or three digits. Millions of tiny keys add up; grouping them into hashes can cut memory a lot (chapter
 4's deep dive).
+
+**Redis's own bookkeeping.** Statistics take memory too. For every kind of command that was ever used, Redis keeps a table of
+how long it took, about 25 kB each. After 53 kinds of commands, a Redis of this version held 1.3 MB of them, and
+`CONFIG RESETSTAT` gave that back. Of this lab's 64 MB, that is 2 percent.
 
 **Fragmentation.** `mem_fragmentation_ratio` in `INFO memory` compares what the operating system gave Redis with
 what Redis uses. Around 1.0 to 1.5 is normal. Look at yours after this chapter's deleting and evicting:

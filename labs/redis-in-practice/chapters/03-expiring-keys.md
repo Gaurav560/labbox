@@ -168,6 +168,10 @@ the value:
 `EXPIRE key seconds` gives an existing key a new timer (replacing any old one) and answers `1`. On a key that does
 not exist it answers `0` and does nothing: `EXPIRE nothing 30` gives `(integer) 0`.
 
+"Replacing any old one" is more useful than it sounds. Should a customer be signed out in the middle of a long shopping
+trip, exactly half an hour after signing in? No. So real apps run `EXPIRE` again at every visit. Each time the half hour
+starts from the beginning, and the session ends only when nobody has used it for that long.
+
 The opposite is `PERSIST`, which removes the timer and keeps the value:
 
 ```text
@@ -211,8 +215,8 @@ The usual slip is to think in minutes and give it a `30`. The session then ends 
 many seconds it found.
 
 If that happens, or if you were away for longer than half an hour, the session is gone. Type `basket-data 3` in the
-terminal: it puts this chapter's starting data into Redis again (the session here, and the promotion in the next task).
-It never touches your files.
+terminal: it puts this chapter's starting data into Redis again (the session here, without a timer, and the promotion in the
+next task). It never touches your files.
 :::
 
 :::step{type=task task=keep_forever title="Your turn: rescue the promo"}
@@ -227,10 +231,13 @@ with a one hour timer:
 ```
 
 (Your number is lower: the hour began when you opened this chapter. If the promotion is already gone, `basket-data 3`
-brings it back.)
+brings it back. It brings back the endless session too, so give that one its 30 minutes again.)
 
 Make `promo:diwali` permanent, keeping its value. `TTL promo:diwali` should answer `-1` afterwards. Press
 **Check**.
+
+The usual slip is `EXPIRE promo:diwali -1`, because `-1` is what `TTL` should say. But `EXPIRE` wants a number of seconds
+from now, and 0 or less means that the time is already over. So Redis answers `(integer) 1` and deletes the key in the same moment.
 
 (Storing the same text again with a plain `SET` would also wipe the timer, as you saw, and Check accepts it. But one
 typing mistake would change the offer. The table in the step "Timers on keys that already exist" has a command that does

@@ -1,0 +1,674 @@
+{
+ "lab": "rust-basics",
+ "job": "rust-basics-b",
+ "chapters": [
+  {
+   "id": "lifetimes",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 10.3 (Validating References with Lifetimes)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-lifetimes.md:77-79",
+     "quote": "You write lifetimes only when there is more than one possible source.",
+     "what_happens": "Not the whole rule: in a method with &self and a second reference the compiler does not ask, it silently takes the answer from &self (tried on the machine). A learner who returns the other reference gets an error this chapter has not prepared.",
+     "fix": "One sentence: in a method, an answer without a lifetime is taken to come from &self."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/19-lifetimes.md:176",
+     "quote": "as `impl<T> Series<T>` did in chapter 17",
+     "what_happens": "Chapter 17 never writes that line; it writes impl<T: Copy> Latest<T> (lesson) and impl<T: PartialOrd + Copy> Series<T> (file). A learner who looks back does not find it.",
+     "fix": "Quote the line that stands in chapter 17: impl<T: Copy> Latest<T>."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "stronger",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "zero_copy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "stronger",
+     "what": "two lifetimes, <'r, 's: 'r>, and the comparison the other way round",
+     "accepted": true,
+     "message": "The signature now says: the answer lives as long as both inputs. It compiles."
+    },
+    {
+     "task": "zero_copy",
+     "what": "collect into a Vec and match the slice pattern [turbine, time, wind, power]; also a tuple match of five next() calls; also a Vec with len() != 4 and indexes",
+     "accepted": true,
+     "message": "Four views into one line: no String was made for any field."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "stronger",
+     "what": "'a only on the first input and the answer; also two unconnected lifetimes; also <'a> forgotten; also a clone returned",
+     "refused": true,
+     "message": "src/lib.rs, line 20, does not compile: explicit lifetime required in the type of `b`. / stronger returns a copy of a reading. It should return a reference to one of its inputs, so nothing is copied.",
+     "helps": true
+    },
+    {
+     "task": "zero_copy",
+     "what": "four fields taken, a fifth not looked for; also time and wind swapped",
+     "refused": true,
+     "message": "LogLine::parse(\"a,b,c,d,e\") should be None: it has five fields.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "closures",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Rust Programming Language, chapter 13.1 (Closures) and 20.4 (Returning Closures)",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/20-closures.md:96-97",
+     "quote": "With `move`, the closure owns what it uses (for a number: its own copy), so it can live anywhere.",
+     "what_happens": "Not when the captured thing is itself a reference: tried on the machine, a move closure over a &String still ends in E0597. The learner meets exactly that in the threads chapter.",
+     "fix": "Add one sentence: only a captured reference still points to something outside, and must not outlive it."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "starter/20-closures/src/lib.rs:24",
+     "quote": "One alert line per (rule, reading) that matches",
+     "what_happens": "The task wants reading outside, rule inside; the comment above the function names them the other way round.",
+     "fix": "Say: for each reading, one line per rule that is true."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "below",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "alerts",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "below",
+     "what": "closure without a type on its input, with an early return, the line let _ = limit_kw kept; also a named closure with a constant for the good wind",
+     "accepted": true,
+     "message": "A function that returns a function: each rule remembers its own limit."
+    },
+    {
+     "task": "alerts",
+     "what": "one iterator chain with flat_map, filter, map; also index loops with string addition",
+     "accepted": true,
+     "message": "Rules as data: a list of boxed closures, called like functions."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "below",
+     "what": "no move; the wind forgotten; > 6 instead of >= 6; <= the limit; a fixed 200.0; the input taken by value",
+     "refused": true,
+     "message": "The rule below(200.0), for 50 kW at 5 m/s: at 5 m/s the wind is too weak to complain. / exactly 6 m/s counts as good wind. / exactly the limit is not below it. / each rule remembers its own limit.",
+     "helps": true
+    },
+    {
+     "task": "alerts",
+     "what": "loops the other way round; break after the first match; printing instead of returning; name and turbine swapped",
+     "refused": true,
+     "message": "The lines are right, but in another order: all the alerts of one reading come together, then those of the next reading. / T07 is windy; T12 has low power and is windy. There is one line for each rule that is true, like \"T12: low power\".  (beside it the browser shows expected and actual; for printing instead of returning: actual [])",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "iterators",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 13.2 to 13.4 (Iterators, performance): this chapter also builds an own iterator and measures debug against release",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of total_energy; chapters/21-iterators.md:85",
+     "quote": "Write it as one chain, without a counter variable.",
+     "what_happens": "A for loop with a counter (total += ...) passes, and Check then says \"map, then sum: one chain, no counter variable.\" That is untrue for this learner, and the one skill of the task was not practised.",
+     "fix": "Refuse a loop in total_energy_mwh with a message that names the chain, and keep fold, sum, one or two steps allowed."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of weak_turbines",
+     "quote": "filter, filter, map, collect: each step says one thing.",
+     "what_happens": "Said also to a learner who wrote one filter, a filter_map or a loop with push. The praise describes other code than the learner's.",
+     "fix": "A sentence that is true for every right answer, for example about strong wind, little power and the order of the list."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/21-iterators.md:83",
+     "quote": "| none | 0.0 |",
+     "what_happens": "A learner who tries the empty list sees -0 (sum of no f64 values is -0.0 in this Rust; tried: prints -0, and -0 == 0.0 is true). Check accepts it, but nothing explains the minus.",
+     "fix": "One sentence after the table: an empty sum of f64 prints as -0; it is equal to 0.0, and Check accepts it."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "total_energy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "weak_turbines",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "total_energy",
+     "what": "fold(0.0, |total, r| total + r.power_kw / 6000.0); also the sum of the kW into a variable, then one calculation",
+     "accepted": true,
+     "message": "map, then sum: one chain, no counter variable."
+    },
+    {
+     "task": "weak_turbines",
+     "what": "one filter with (12.0..25.0).contains(&r.wind_ms) and &r.turbine[..]; also filter_map with as_ref()",
+     "accepted": true,
+     "message": "filter, filter, map, collect: each step says one thing."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "total_energy",
+     "what": "kWh instead of MWh; whole-number 10 / 60; sum() without a type in the middle of a calculation; a loop with a counter",
+     "refused": false,
+     "message": "The first three are refused (2100 kW and 1450 kW for ten minutes each are 591.67 kWh, and 1,000 kWh are one MWh / type annotations needed). The loop with a counter is accepted, against the task text.",
+     "helps": true
+    },
+    {
+     "task": "weak_turbines",
+     "what": "> 12; <= 25; storms not left out; <= 2000; .map(|r| r.turbine); .map(|r| &r.turbine); collect forgotten; a semicolon at the end",
+     "refused": true,
+     "message": "weak_in_strong_wind for one reading, T40 with 1500 kW at 12 m/s: exactly 12 m/s is strong wind. / ... exactly 25 m/s is a storm. / a value of type `Vec<&str>` cannot be built from an iterator over elements of type `&String`",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "testing",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 11 (Writing Automated Tests); this chapter adds edges, mutation testing and doc tests in practice",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "check of test_curve; chapters/22-testing.md:101-113 and 164-167",
+     "quote": "Then compare with a small distance, as the example does; closer than 0.01 kW is plenty here.",
+     "what_happens": "The lesson teaches the small distance as the tool for decimals. A learner who uses it at every place (2.9, 7.5, 24.9 and 25.0 m/s, each closer than 0.01) is refused: \"it still passes when the turbine starts at 2 m/s instead of at 3. Add an assert that notices this.\" But the assert just below 3 m/s is there. The planted bug gives only about -0.0034 kW at 2.9 m/s (and less at 2.99), so a test with the lesson's own tolerance cannot see it. Tried with 2.9, 2.99 and 2.999: refused three times. The learner has no way to understand why.",
+     "fix": "Plant a start at 2 m/s that gives a visible power between 2 and 3 m/s, so that every test with an assert there notices it. In the lesson: for the fixed values 0.0 and 2,500.0 an exact comparison is right, because nothing is calculated."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check message of test_curve and test_parse",
+     "quote": "power_curve_edges fails on the correct code, so it expects something wrong. Its message in Output shows both values: left and right.",
+     "what_happens": "Untrue for assert!, and the assert for the middle, where a learner most easily calculates wrong, is an assert! with a distance. Output then shows only \"assertion failed: (power_curve(7.5) - 1250.0).abs() < 0.01\", and no left or right.",
+     "fix": "Name the line of the assert that failed, and speak of left and right only when the output has them."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "test_curve",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "test_parse",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "test_curve",
+     "what": "the lesson's small distance (< 0.01) at all four places, with 2.9 / 2.99 / 2.999 as the value just below 3",
+     "accepted": false,
+     "message": "Not yet: power_curve_edges passes on the correct code, and it still passes when the turbine starts at 2 m/s instead of at 3. Add an assert that notices this. (Accepted: exact comparisons with 2.0, 2.5, 24.0, 24.5, and a helper function.)"
+    },
+    {
+     "task": "test_parse",
+     "what": "unwrap the tuple and compare its three parts; the full message for the short line; unwrap_err() with a raw string r#\"...\"#",
+     "accepted": true,
+     "message": "Your test passes on the correct code and catches all 3 planted bugs."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "test_curve",
+     "what": "only 7.5 and 12 m/s; full power expected at 25; values far from the edges (1, 20, 30); a wrong number in the middle; the expected value taken from the function; todo!() left; function renamed",
+     "refused": true,
+     "message": "it still passes when the storm stop starts above 25 m/s instead of at 25. Add an assert that notices this. / fails on the correct code, so it expects something wrong. / keep the test function power_curve_edges in tests/windwatch.rs.",
+     "helps": true
+    },
+    {
+     "task": "test_parse",
+     "what": "the turbine as text in quotes; is_err() for the last line; the message without quotes; 2200 with zeros; only is_ok(); a line left out",
+     "refused": true,
+     "message": "it still passes when the error for a bad power shows the text of the wind instead. / it still passes when wind and power are mixed up in the answer for a good line. / tests/windwatch.rs, line 14, does not compile: mismatched types.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "cli",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Command Line Applications in Rust (the CLI book) and The Rust Programming Language, chapter 12 (minigrep)",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/23-cli.md:270-272",
+     "quote": "Without any type, the compiler cannot know it. It then complains in a long and confusing way, beginning with ``the trait bound `!: serde::de::DeserializeOwned` is not satisfied``.",
+     "what_happens": "Tried in the lesson's own program: with let shift = row... the compiler says \"error[E0282]: type annotations needed ... consider giving `shift` an explicit type\", which is short and clear. The long message appears only when no field of the row is used. In the task the vector gives the type, so leaving it out is no mistake there at all. The lesson makes the learner expect something else.",
+     "fix": "Say what really happens in this program, and name the long message as the second case."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/23-cli.md:130-131",
+     "quote": "(The yellow warning at the top, \"unused dependency `csv`\", is right: nothing uses the csv crate until this chapter's second task.)",
+     "what_happens": "The warning ends with \"help: consider removing the dependency on `csv`\". A learner who does what the compiler proposes, as this course teaches, cannot solve the second task.",
+     "fix": "Add: do not follow its help line, leave the crate in Cargo.toml."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/23-cli.md:11-12",
+     "quote": "two crates from the Rust ecosystem: **clap** for the arguments and **csv** with **serde** for the log",
+     "what_happens": "Three crates are named.",
+     "fix": "Say: a few crates."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "cli_args",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "read_csv",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "cli_args",
+     "what": "short and long with an explicit name and value_name, the attribute above the doc comment, default_value = \"200\" as text",
+     "accepted": true,
+     "message": "Two options with names, one with a default: clap wrote the parsing and the --help."
+    },
+    {
+     "task": "read_csv",
+     "what": "deserialize().map(with_context).collect(); also File::open with ReaderBuilder, enumerate and match, the row number behind the asked words; also the text read first and csv from its bytes",
+     "accepted": true,
+     "message": "csv read each row, and serde filled a Reading by the names in the header."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "cli_args",
+     "what": "only turbine an option; default lost; another default; short only; the file an option too; 200 instead of 200.0",
+     "refused": true,
+     "message": "clap refused  windwatch farm.csv --turbine T07 --low-kw 150  with: error: unexpected argument '--low-kw' found.",
+     "helps": true
+    },
+    {
+     "task": "read_csv",
+     "what": "broken rows skipped quietly; unwrap; ? without context; the cause thrown away with map_err; path with {:?} or left out; {path}; no mut; no use line",
+     "refused": true,
+     "message": "The power in the second row is 22O0, no number. The error should start with \"bad row in\" and the file's path. / The error names the file, but csv's own reason is lost. Keep it behind your message, as with_context does.  (beside it expected and actual, for example actual: cannot open \\\"/nowhere/farm.csv\\\": No such file or directory)",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "threads",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Rust Programming Language, chapter 16 (Fearless Concurrency): this chapter has scoped threads, RwLock and a measured speed-up, which the book leaves out",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of scoped_threads",
+     "quote": "returns the sums in the order of the logs",
+     "what_happens": "A wrong solution that returns the sums in the order in which the threads were ready (sent over a channel, collected as they come) passes by luck: 4 of 8 runs PASS, 4 FAIL. The learner gets another verdict for the same code.",
+     "fix": "Make the wrong order certain: give the first logs far more work than the last ones, so that a solution without the right order can never look right."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check message of scoped_threads",
+     "quote": "Twelve logs should give twelve sums, in the order of the logs. The first three: expected [496509.0, 497509.0, 498509.0], actual [496509.0, 497509.0, 498509.0]",
+     "what_happens": "When the first wrong place comes after the third sum, Check shows two equal lists and says no. A learner can only think that Check is broken.",
+     "fix": "Show the first place where the two lists differ, or the whole lists."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of scoped_threads; chapters/25-threads.md:95-96",
+     "quote": "Nothing is copied: the threads borrow the logs.",
+     "what_happens": "thread::spawn with log.clone() passes, and Check praises \"borrowed logs\". The point of the lesson (a scope lets threads borrow) can be left out without a word.",
+     "fix": "Notice a copy of the logs and say so."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/25-threads.md:404-413",
+     "quote": "About twice as fast, then, and not 40 times. The first line says why: this machine has **2** CPU threads.",
+     "what_happens": "A learner who runs the first command sees another thing than the text explains. Measured with the lesson's own command: 13 short runs were 1.0 to 7.0 times as fast with 40 threads (median 3.0), 9 long runs 1.5 to 2.5 times. The reason given (2 CPUs) holds for the long run only: the quota is counted over a tenth of a second (cpu.max 200000 100000), and the short run is over before it is used up (its throttle counter stayed at 0 in 14 runs, and rose by 3 to 5 in each long run).",
+     "fix": "New table with the measured ranges, the reason tied to the long run, and one paragraph on why the short run is no fair measurement."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/25-threads.md:122-123",
+     "quote": "were taken out in **2015** when a soundness hole was found in their design",
+     "what_happens": "\"Soundness hole\" is explained nowhere in the course.",
+     "fix": "Say what it was: safe code could use memory that was already freed."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "scoped_threads",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "channel_alerts",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "scoped_threads",
+     "what": "iterators with collect for the handles; also each thread writes into its own place of a prepared vector (iter_mut and zip); also a channel with the place in the message",
+     "accepted": true,
+     "message": "Twelve threads at work together, borrowed logs, and the answers in order."
+    },
+    {
+     "task": "channel_alerts",
+     "what": "counting with a loop and an early return; also copied() before the filter",
+     "accepted": true,
+     "message": "Many senders, one receiver: the threads talked over a channel."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "scoped_threads",
+     "what": "start and join in one loop; one lazy chain; no thread at all; the sums in the order in which the threads were ready",
+     "refused": false,
+     "message": "your threads run one after the other: the next one starts only when the one before has finished. Start all of them first and keep their handles, then join them. / your code started no thread. The last mistake is refused only in half of the runs.",
+     "helps": true
+    },
+    {
+     "task": "channel_alerts",
+     "what": "no move; <= the limit; a line also for no low reading; one & too few in the pattern; counted without a thread; \"1 low reading\" in the singular; drop(tx) lost",
+     "refused": true,
+     "message": "T07 has 2100 and exactly 200 kW, ... A turbine without a low reading sends nothing. / each turbine's readings should be counted on a thread of its own. / your code was still running after 20 seconds, so Check stopped it. ... or a wait for something that never comes?",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "async",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Rust Programming Language, chapter 17 (Async and Await) and the Tokio tutorial (Spawning, Channels, Select)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/26-async.md:346-350",
+     "quote": "But a future that has begun must not be moved to another place in memory, because it may hold references to parts of itself. `pin!` keeps it where it is.",
+     "what_happens": "I read this paragraph twice. It is right, and the text says that one seldom writes it; it is the hardest passage of the chapter and no task needs it.",
+     "fix": "None needed; at most say first that nothing in the tasks depends on it."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "concurrent_poll",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "with_timeout",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "concurrent_poll",
+     "what": "tokio::spawn with the handles in a Vec and sort_by_key(clone); also a JoinSet from collect() with join_all() and sort_unstable_by; also a BTreeMap that sorts",
+     "accepted": true,
+     "message": "20 radios answered in 0.14 s, all waiting at the same time."
+    },
+    {
+     "task": "with_timeout",
+     "what": "map_err on the timeout; also select! with a sleep; also if let with an early return and the text put together with +",
+     "accepted": true,
+     "message": "The slow radio was given up on after 0.3 s, and the program moved on."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "concurrent_poll",
+     "what": "no sort; join_next inside the spawning loop; a &str instead of a String; .await inside spawn; sort() on pairs with an f64; sort_by_key(|a| a.0); no use line",
+     "refused": true,
+     "message": "All 20 answered in time, but they are not sorted by id. / the waits of the turbines added up. When all of them wait at the same time, 20 turbines take about 0.15 s.",
+     "helps": true
+    },
+    {
+     "task": "with_timeout",
+     "what": "the limit printed with {:?} (300ms without the space); 500 written into the text; Tokio's own error text; waits to the end and then looks at the clock; .await forgotten; T31 in every message",
+     "refused": true,
+     "message": "T31 needs 3 seconds, and the limit is 300 ms. expected Err(\"T31 did not answer in 300 ms\"), actual Err(\"T31 did not answer in 300ms\") after 0.3 s / The error for T31 is right, but it came only after the full wait.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "speed",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Rust Performance Book (heap allocations, profiling) and The Rust Programming Language, chapter 13.4",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of borrowed_keys; chapters/27-speed.md:175",
+     "quote": "a line that `turbine_and_power` cannot read | nothing is added",
+     "what_happens": "A function that stops at the first unreadable line (let ... else { break }, or map_while) passes, because the broken line of the check is the last one. On a real log everything after the first broken line would be lost.",
+     "fix": "Put the broken line between good lines."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/27-speed.md:107-108",
+     "quote": "tools like **Polars** and **Ruff** are written in Rust and called from Python",
+     "what_happens": "True for Polars. Ruff is a linter that one runs on Python code from the command line; it is not called from Python.",
+     "fix": "Say what each of them does."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fast_parse",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "borrowed_keys",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fast_parse",
+     "what": "find and rfind with slices and a match; also split(',') with next() and last(); also rsplit(',').next() on the rest",
+     "accepted": true,
+     "message": "Two cuts and one parse: nothing copied."
+    },
+    {
+     "task": "borrowed_keys",
+     "what": "filter_map(turbine_and_power) with fold, and_modify and or_insert; also split('\\n') with let else continue, get_mut and insert",
+     "accepted": true,
+     "message": "A map whose keys are views into the file's text: no String per line."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fast_parse",
+     "what": "split_once twice; rsplit_once twice; no trim; unwrap; unwrap_or(0.0); ? on the Result without ok()",
+     "refused": true,
+     "message": "the good line \"T07,2026-11-24 10:10,12.4,2100\" gave None. From which side did you cut for the power? After the first comma that is left, the text is \"12.4,2100\", and that is not a number.",
+     "helps": true
+    },
+    {
+     "task": "borrowed_keys",
+     "what": "String keys; power added instead of energy; insert that keeps only the last reading; the first reading lost; unwrap on every line; leaked copies as keys; break at the first unreadable line",
+     "refused": false,
+     "message": "All are refused with good messages (expected \"T07: 713.3, T12: 23.3\", actual \"T07: 4280.0, T12: 140.0\"), except the last one: break at the first unreadable line passes.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every task has a worked example of the same shape, on other data, that runs and prints what the lesson shows; and Check names the exact edge that a wrong answer missed, with expected and actual. All 16 tasks passed at the first try from the lesson alone, without a hint.",
+ "weakest_thing": "A few checks of these chapters do not match their own task text: the power curve test refuses the lesson's own way to compare decimals, the thread check gives different verdicts for the same wrong code, and three requirements that the text names (one chain without a counter, no copies, unreadable lines in the middle) can be left out unnoticed.",
+ "world_class": "almost",
+ "why": "In these eight chapters the explanations, the measured numbers and the compiler messages are real and better than in most books, and I was never stuck in the reading. One check refuses a sensible answer with a message that cannot help, which is exactly what the owner fears. With the checks repaired I would call this half of the course world class for a learner who can program a little."
+}

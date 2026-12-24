@@ -274,6 +274,9 @@ To find the first order's ID for step 3, look at what step 2 printed, or ask `XR
 The usual slip is to create the group with `$` instead of `0`. `$` means "only entries added from now on", so the group
 never sees the three orders that are already there, and `packer1`'s `XREADGROUP` answers `(nil)`. To start again:
 `XGROUP DESTROY orders:stream packing`, then create it with `0`. The orders themselves stay in the stream.
+
+The other slip is `COUNT 1`, copied from the example. Then the group hands out only the first order, and the other two still
+wait for a reader. Nothing is lost: let `packer1` read again, and it gets the rest.
 :::
 
 :::step{type=try title="Take over from a crashed worker"}

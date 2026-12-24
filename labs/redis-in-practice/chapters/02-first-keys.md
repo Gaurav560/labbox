@@ -90,7 +90,8 @@ Two small rules to notice. Commands are not case sensitive: `get` works as well 
 `Shop:Name` and `shop:name` are two different keys.
 
 Typing `redis-cli` before every command gets tiring. Type `redis-cli` on its own to open an interactive prompt,
-then type commands one after another. `exit` leaves it. The lessons show interactive commands with a `>` in front.
+then type commands one after another. `exit` leaves it. The prompt names the server that you are talking to,
+`redis:6379>`. The lessons shorten it to `>`.
 
 **For later: a Redis on your own computer.** This course does not need one, because the lab's Redis is already running. So you
 can skip these lines now and come back to them. If you want one at home, this is the shortest way wherever Docker is installed,
@@ -163,7 +164,7 @@ Store two facts about the shop, as plain text values:
 Then read both back with `GET`, to see them with your own eyes. Press **Check**.
 
 The usual slip: a small letter, `SET shop:name basket`. Values are stored exactly as typed, and Check says
-`shop:name holds something else (capital letters matter)`.
+`shop:name is basket, and it should be Basket. Capital letters and spaces count.`
 :::
 
 :::step{type=concept title="One command at a time"}
@@ -268,15 +269,18 @@ there are.
 `GET` both keys afterwards to see the result: `orders:today` should be `"3"`, and the eggs 12 fewer than you started
 with. Press **Check**.
 
-Did a number go wrong, and you want to begin again? Type this in the terminal (not at the `>` prompt of `redis-cli`):
+Did a number go wrong, and you want to begin again? Type these two lines in the terminal (not at the `>` prompt of
+`redis-cli`):
 
 ```bash
+redis-cli DEL orders:today
 basket-data 2
 ```
 
-It puts the data that chapter 2 starts with into Redis again: 120 eggs, and some leftovers you will meet in the next
-task. It never touches your files. Several later chapters start with data of their own too, and `basket-data` with the
-chapter's number brings it back.
+The first line deletes your own counter, so the next `INCR` starts a new one. The second line puts the data that chapter 2
+starts with into Redis again: 120 eggs, and some leftovers you will meet in the next task. It never touches your files, and it
+leaves the keys that you made yourself as they are. Several later chapters start with data of their own too, and `basket-data`
+with the chapter's number brings it back.
 
 An honest note: Check only sees the final numbers, so it cannot tell `DECRBY` from someone typing the new number with
 `SET`. The point of the task is the habit: on a real server, where another client may change the stock between your

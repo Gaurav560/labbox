@@ -34,7 +34,8 @@ cache and the counters from chapters 7 and 8:
 cd /workspace/09-stampede && uvicorn app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-In a **second terminal** (the + button), where you can stay for the rest of the chapter:
+Wait until it says `Application startup complete.` Then go to a **second terminal** (the + button), where you can stay for the
+rest of the chapter:
 
 ```bash run
 cd /workspace/09-stampede && python3 stampede.py paneer
@@ -318,6 +319,24 @@ traffic at all. Some systems refresh with a probability that rises as the expiry
 **Request coalescing inside one server.** If one app server receives 30 requests for the same missing key, it can
 make one call and share the answer among its own threads, without Redis. A Redis lock is still needed across
 many app servers.
+
+**What if the winner crashes?** Play it. Take the lock by hand, like a request that crashes right after that, and then let the
+crowd come:
+
+```bash run
+cd /workspace/09-stampede && redis-cli SET lock:price:paneer 1 NX EX 5; python3 stampede.py paneer
+```
+
+```text
+OK
+30 requests for paneer: 30 answered in 6.6 s
+catalogue calls: 30
+```
+
+Everybody got an answer, so nobody waits for ever. But all 30 waited for the same five seconds, gave up together, and asked
+together: the stampede only came later. A careful version does more in each round than look into the cache. Every waiter also
+tries to take the lock again. When the crashed winner's lock has run out, the first one to try becomes the new winner, and the
+others go on waiting for its answer. With that change, the same crowd made one call here.
 
 **The lock here is a hint, not a guarantee.** This lock only saves work: if it ever fails (say Redis restarts
 and loses it), two requests ask the catalogue, which costs a little money and nothing worse. When a lock must

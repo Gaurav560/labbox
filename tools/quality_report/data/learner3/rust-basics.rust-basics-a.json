@@ -1,0 +1,975 @@
+{
+ "lab": "rust-basics",
+ "job": "rust-basics-a",
+ "chapters": [
+  {
+   "id": "variables",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 3.1, and Rustlings 01_variables",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "02-variables.md:103-104 and the check of capacity_mw",
+     "quote": "Use the name, not the number.",
+     "what_happens": "turbines * 2500 / 1000 passes, and Check praises 'The constant did the remembering', although the constant was never used.",
+     "fix": "Check that the function uses RATED_POWER_KW, or let the praise say only what is true."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "02-variables.md:251-253",
+     "quote": "One name, four values, each made from the one before",
+     "what_happens": "The diagram shows three values of speed (text, text without unit, number) and then the return line. Check itself says 'Three shadows'.",
+     "fix": "Say that the name gets a new value each time."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "starter 02-variables/src/lib.rs:14",
+     "quote": "pub fn wind_speed(text: &str) -> f64",
+     "what_happens": "&str stands in the function I must finish, and the lesson never says what it is.",
+     "fix": "One sentence: &str is the type of a piece of text; chapter 8 is about it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "02-variables.md:171-184",
+     "quote": "file=\"02-variables/src/main.rs\" line=\"10-12\"",
+     "what_happens": "The step about shadowing marks lines 10 to 12 of main.rs, the mut counter. The rotor code of the lesson is nowhere in the project and the lesson does not say so.",
+     "fix": "Say that the rotor lines are only to read."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "02-variables.md:131",
+     "quote": "thread 'main' (978) panicked",
+     "what_happens": "My number was 120, then 218. The lesson does not say what the number is or that it changes.",
+     "fix": "One short remark."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "capacity_mw",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "wind_speed",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "capacity_mw",
+     "what": "let kw = turbines * RATED_POWER_KW; return kw / 1_000; and a version through f64",
+     "accepted": true,
+     "message": "40 turbines of 2,500 kW: 100 MW. The constant did the remembering."
+    },
+    {
+     "task": "wind_speed",
+     "what": "one chain without shadowing: speed.replace(\"m/s\", \"\").trim().parse().unwrap()",
+     "accepted": true,
+     "message": "Three shadows of one name: text, text without the unit, then a number."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "capacity_mw",
+     "what": "dividing first: turbines / 1_000 * RATED_POWER_KW",
+     "refused": true,
+     "message": "Not yet: capacity_mw(40) gives 0. In whole numbers 40 / 1_000 is 0, so dividing first loses everything. Multiply first, then divide.",
+     "helps": true
+    },
+    {
+     "task": "wind_speed",
+     "what": "trim_end_matches(\" m/s\"), which fails for 3.2m/s; also parse with the unit still on it",
+     "refused": true,
+     "message": "Not yet: your code stopped with a panic in 02-variables/src/lib.rs, line 15: called `Result::unwrap()` on an `Err` value: ParseFloatError { kind: Invalid }. The check had called wind_speed(\"  3.2m/s \").",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "functions",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 3.3 (functions), and Rustlings 02_functions",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check message for a semicolon at the end of tip_speed (tests/run_checks.sh, shared)",
+     "quote": "Not yet: src/lib.rs, line 5, does not compile: mismatched types. Fix that line, or remove it if it was only a try of yours.",
+     "what_happens": "The mistake this chapter is about (one semicolon too many in the last line) is reported with the line of 'pub fn tip_speed(...)', and I am told to fix or remove that line. Nothing is wrong there: the semicolon stands three lines below.",
+     "fix": "Repeat the compiler's own help line ('remove this semicolon to return this value') in the message."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "04-functions.md:83",
+     "quote": "It prints three tip speeds. After them it stops at the todo! of the next task",
+     "what_happens": "A fourth line comes in between: 'Most one turbine can make in 30 days: 1800 MWh'.",
+     "fix": "Mention that line."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "check message of capacity_factor",
+     "quote": "One function calling another: 612 MWh of a possible 1,800 is a 34% capacity factor.",
+     "what_happens": "The praise also comes when max_energy_mwh is not called at all.",
+     "fix": "Praise what is true for every right answer."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "tip_speed",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "capacity_factor",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "tip_speed",
+     "what": "turns per second first, times the diameter, times PI; and TAU in a private helper with return",
+     "accepted": true,
+     "message": "12 rpm with 50 m blades: the tip moves at 62.8 m/s, about 226 km/h."
+    },
+    {
+     "task": "capacity_factor",
+     "what": "100.0 * energy_mwh / max_energy_mwh(...); three named steps; and the own formula without the helper",
+     "accepted": true,
+     "message": "One function calling another: 612 MWh of a possible 1,800 is a 34% capacity factor."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "tip_speed",
+     "what": "the 60 forgotten (metres per minute); the 2 forgotten; 2 instead of 2.0; a semicolon at the end",
+     "refused": true,
+     "message": "Not yet: tip_speed(12, 50) should be about 62.8 m/s. Yours is in metres per minute. A minute has 60 seconds. Expected: 62.832, Got: 3769.9111843077517",
+     "helps": true
+    },
+    {
+     "task": "capacity_factor",
+     "what": "the share 0.34 instead of a percentage",
+     "refused": true,
+     "message": "Not yet: 612 MWh of the 1800 MWh a turbine can make in 720 hours is 34 percent. Yours is the share, a number from 0 to 1. A percentage is 100 times that. Expected: 34.0, Got: 0.34",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "control-flow",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 3.5 (control flow), which walks through while, loop, break value and labels in code",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of status",
+     "quote": "status(3) should be \"generating\". The turbine waits below 3 m/s; at exactly 3 it generates.",
+     "what_happens": "My text was \"Generating\" with a capital letter. Expected and Got show it, but the sentence explains the edge at 3, which was right.",
+     "fix": "When only the spelling differs, say that."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of hours_generating",
+     "quote": "A day of steady 10 m/s wind generates in all 24 hours.",
+     "what_happens": "Expected 24, Got 1 for a return inside the loop, and Got 0 for calm hours counted or a misspelled status. The sentence is the same each time and does not name the likely slip.",
+     "fix": "A word about the slip that gives 1, and the one that gives 0."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "05-control-flow.md:125-136",
+     "quote": "The other two loops are in the same file: a while that drains a gearbox, and a loop that asks a turbine until it answers.",
+     "what_happens": "The code of while and of loop with break value is never shown or read in the lesson, only its output. In Read mode there is no editor, so I never see it. The recap says I can now use both, and quick check 2 asks about it.",
+     "fix": "Show the two loops in the step and read them line by line."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "check message of hours_generating",
+     "quote": "A for loop over the day's 24 readings, and a mutable counter.",
+     "what_happens": "The praise also comes for an iterator or a while loop.",
+     "fix": "Praise what is true for every right answer."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message for a compile error (shared)",
+     "quote": "src/lib.rs, line 7, does not compile: mismatched types. Fix that line",
+     "what_happens": "The semicolon stands in line 8; the message leaves out 'expected `&str`, found `()`' and the compiler's help, which names the semicolon.",
+     "fix": "Repeat the compiler's label and help line."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "status",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "hours_generating",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "status",
+     "what": "early returns from the storm down; a match with guards; a mutable answer changed by two separate ifs",
+     "accepted": true,
+     "message": "Three answers from one if / else if / else expression, edges included."
+    },
+    {
+     "task": "hours_generating",
+     "what": "iter().filter(...).count() as u32; a range 0..24 with own comparisons; a while loop",
+     "accepted": true,
+     "message": "A for loop over the day's 24 readings, and a mutable counter."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "status",
+     "what": "<= 3.0 (exactly 3 is too calm); <= 25.0; the integer 3; a semicolon after a text; \"Generating\"",
+     "refused": true,
+     "message": "Not yet: status(25) should be \"storm stop\". At exactly 25 m/s the turbine stops already. (with Expected and Got)",
+     "helps": true
+    },
+    {
+     "task": "hours_generating",
+     "what": "storm hours counted as well (!= \"too calm\"); return inside the loop; one equals sign; own edges > 3.0",
+     "refused": true,
+     "message": "Not yet: this day has 21 generating hours: two hours are too calm (1.0 and 2.9 m/s) and one is a storm (26.0 m/s). Expected: 21, Got: 22",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "ownership",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 4.1 (What is ownership?), the reference text on this subject",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "06-ownership.md:35-37 (diagram rs-move in the step 'The stack and the heap')",
+     "quote": "A move copies the small stack part and makes the old name unusable; the heap data is never copied and never freed twice.",
+     "what_happens": "The picture plays a move, an owner, 'log is moved' and clone() one step before the lesson says what an owner or a move is. I had to come back to it later.",
+     "fix": "Put the diagram into the next step, after the rules and the word move."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "check message of fix_moved_value",
+     "quote": "It compiles: clone() made a second vector",
+     "what_happens": "The praise names clone() also when the copy came from to_vec() or from a loop.",
+     "fix": "Praise the two separate vectors."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_moved_value",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "add_reading",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "I left out mut on purpose, as the task invites; the compiler said it, as the lesson promised.",
+     "fault": "mine",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fix_moved_value",
+     "what": "(log.clone(), log); a copy by hand in a loop; to_vec()",
+     "accepted": true,
+     "message": "It compiles: clone() made a second vector, so both names own their own data."
+    },
+    {
+     "task": "add_reading",
+     "what": "let mut log = log; extend([kw]) with return; [log, vec![kw]].concat()",
+     "accepted": true,
+     "message": "The log moved in, changed, and moved back out: ownership passed both ways."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fix_moved_value",
+     "what": "let backup = &log (does not compile); an empty backup",
+     "refused": true,
+     "message": "Not yet: src/lib.rs, line 7, does not compile: mismatched types. Fix that line, or remove it if it was only a try of yours. The compiler's full message is in Output.",
+     "helps": true
+    },
+    {
+     "task": "add_reading",
+     "what": "mut forgotten; push without giving the log back; the reading at the front; the old readings lost",
+     "refused": true,
+     "message": "Not yet: add_reading should give the log back with the new reading at its end. Expected: [2100.0, 2400.0], Got: [2400.0, 2100.0]",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "borrowing",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The Rust Programming Language, chapter 4.2 (references and borrowing); this lesson teaches the same rules, and its two tasks are more useful than the book's length example",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of cap_readings",
+     "quote": "after cap_readings(&mut log, 2500.0), every reading above 2500 in the caller's log should be 2500, and the others should be as they were.",
+     "what_happens": "When a clone of the log was changed, Expected and Got show that my log stayed as it was, but the sentence does not say why. A beginner sees code that looks right.",
+     "fix": "If the log did not change at all: say that the caller's own log has to change, not a copy."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "average_power",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cap_readings",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "average_power",
+     "what": "log.iter().sum::<f64>() / log.len() as f64; a while loop with an own f64 counter and return",
+     "accepted": true,
+     "message": "The function read the log through a reference; the caller still owns it."
+    },
+    {
+     "task": "cap_readings",
+     "what": "an index loop; *reading = reading.min(max_kw); a new vector written back with *log = capped",
+     "accepted": true,
+     "message": "A mutable borrow changed the caller's vector in place, without moving it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "average_power",
+     "what": "dividing by log.len() without as f64 (does not compile); only the sum; log.len() - 1; return inside the loop",
+     "refused": true,
+     "message": "Not yet: the average of 2100, 2250 and 1950 kW is 2100. Yours is the sum: divide it by the number of readings. Expected: 2100.0, Got: 6300.0",
+     "helps": true
+    },
+    {
+     "task": "cap_readings",
+     "what": "a clone of the log is changed; the glitch removed with retain; the stars forgotten; iter() instead of iter_mut()",
+     "refused": true,
+     "message": "Not yet: after cap_readings(&mut log, 2500.0), every reading above 2500 in the caller's log should be 2500, and the others should be as they were. Expected: [2100.0, 2500.0, 2500.0, 2500.0], Got: [2100.0, 9999.0, 2500.0, 3100.5]",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "slices-and-strings",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapters 4.3 (the slice type) and 8.2 (strings)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "08-slices-and-strings.md:13-33 (step 'String and &str')",
+     "quote": "By the end of this chapter the difference will be obvious.",
+     "what_happens": "The step on the two text types is a table and two sentences. It opens lines 18-23 of main.rs, where a String is made and a &str borrows part of it, but never shows or reads them. In Read mode I never see one text of each type side by side, and &site[..11] in the table is used before slicing is explained.",
+     "fix": "Show the two lines of main.rs in the step and read them."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "starter 08-slices-and-strings/src/main.rs:14",
+     "quote": "(1..=10).map(|i| 1800.0 + 50.0 * i as f64).collect()",
+     "what_happens": "The line that builds the ten readings uses map and collect, which come in chapter 21. The lesson says nothing about it.",
+     "fix": "One comment in the file: it makes ten readings; the tools are chapter 21's."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "08-slices-and-strings.md:143",
+     "quote": "In April 2014 the Heartbleed bug was found in OpenSSL",
+     "what_happens": "April 2014 is when it became public (7 April); it was found before that.",
+     "fix": "became public"
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "turbine_id",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "last_hour",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "I tried the plain minus first, the slip the lesson names; the panic message was exactly the one the lesson shows.",
+     "fault": "mine",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "turbine_id",
+     "what": "line.split(',').next().unwrap(); a loop over char_indices with return; find(...).unwrap_or(line.len())",
+     "accepted": true,
+     "message": "A view into the line itself: no copy, and the compiler knows it lives as long as the line."
+    },
+    {
+     "task": "last_hour",
+     "what": "if / else on the length; split_at with min(6); rchunks(6).next()",
+     "accepted": true,
+     "message": "Slices of slices: the last hour, and no panic when there is less than an hour."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "turbine_id",
+     "what": "None => \"\" as in the lesson's unit example; the comma included; &line[..3]; find(...).unwrap(); a new String",
+     "refused": true,
+     "message": "Not yet: turbine_id(\"T12\") should be the text before the first comma, or the whole line when it has no comma. Expected: \"T12\", Got: \"\"",
+     "helps": true
+    },
+    {
+     "task": "last_hour",
+     "what": "a plain minus; the first six; saturating_sub(5); a hard-coded &readings[4..]",
+     "refused": true,
+     "message": "Not yet: your code stopped with a panic in 08-slices-and-strings/src/lib.rs, line 18: attempt to subtract with overflow. The check had called last_hour(&[1.0, 2.0, 3.0]).",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "enums",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 6.1 and 6.2; Rustlings 08_enums and 12_options. The state example (repair) goes further than both",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of peak_power",
+     "quote": "No peak of nothing: None says so, and the caller must handle it.",
+     "what_happens": "A return inside the loop passes: it gives the first reading that is larger than the first one, for [1500, 1800, 2400] that is 1800. Every tested log rises only once, so the beginner's most common loop mistake is praised. A loop that compares each reading only with the one before it passes too.",
+     "fix": "Test a log that rises more than once, and one that starts with its peak, goes down and rises again."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "10-enums.md:6",
+     "quote": "enum (short for \"enumeration\", a numbered list)",
+     "what_happens": "An enumeration is a complete list of cases. 'Numbered' made me look for numbers in the example.",
+     "fix": "a list that names every possible case"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "10-enums.md:320-321",
+     "quote": "because no variant can say that. And add a fourth stage, and the compiler shows you every match that has to know about it.",
+     "what_happens": "I read the sentence twice: it is an if-then without an if.",
+     "fix": "If you add a fourth stage, the compiler shows you ..."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "classify",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "peak_power",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "I left out the empty log first, the slip the lesson names; the panic was exactly the one it shows.",
+     "fault": "mine",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "classify",
+     "what": "if let Some(code) with early returns; one match on (fault, wind_ms) with guards; is_some() and unwrap()",
+     "accepted": true,
+     "message": "Every variant built, one of them carrying its power, one its fault code."
+    },
+    {
+     "task": "peak_power",
+     "what": "iter().copied().reduce(f64::max); an Option that grows in the loop; an index loop that remembers the position",
+     "accepted": true,
+     "message": "No peak of nothing: None says so, and the caller must handle it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "classify",
+     "what": "the wind asked before the fault; Calm whenever the power is 0; <= 25.0; Generating(power_kw)",
+     "refused": true,
+     "message": "Not yet: classify(1, 0, Some(7)) should be Fault(7). A turbine with a fault code is in fault, whatever the wind. Expected: Fault(7), Got: Calm",
+     "helps": true
+    },
+    {
+     "task": "peak_power",
+     "what": "starting with 0.0; Some(0.0) for an empty log; the last reading; a plain f64 returned. But return inside the loop is accepted",
+     "refused": true,
+     "message": "Not yet: peak_power([-12.0, -8.0, -10.0]) should be Some(-8.0). An idle turbine takes power from the grid, so every reading can be below zero. Then 0 was never in the log: start with the first reading, not with 0. Expected: Some(-8.0), Got: Some(0.0)",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "match",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapters 6.2, 6.3 and 19 (patterns); this chapter covers guards, ranges, @ and let else in one realistic example",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of describe_status",
+     "quote": "describe(Generating { kw: 2500.0 }) returns another text: full power starts at exactly 2,500 kW.",
+     "what_happens": "My text was \"Full power\" with a capital letter. Expected and Got show it, but the sentence explains the edge at 2,500, which was right.",
+     "fix": "When only the spelling differs, say that."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of parse_line",
+     "quote": "Broken lines become None instead of a panic: Windwatch keeps running.",
+     "what_happens": "power.parse::<i32>() passes. A good line with 2100.5 kW would then be thrown away as broken. No tested line has a power with decimals, although power_kw is an f64.",
+     "fix": "Test a good line with decimals in the power."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "11-match.md:165 and starter 11-match/src/lib.rs:34",
+     "quote": "let parts: Vec<&str> = text.split(' ').collect();",
+     "what_happens": "collect() appears here for the first time in the course. The two gates below are explained, this line is not.",
+     "fix": "One bullet: split gives the parts one by one, collect gathers them into the list type written in front."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "11-match.md:143-153",
+     "quote": "1973 ML: patterns, for a theorem prover.",
+     "what_happens": "The first ML had only patterns for pairs and lists. Taking data apart by its cases came from Rod Burstall's NPL (1977) and Hope (1980), and got into ML with Standard ML in 1983 (MacQueen, Harper, Reppy: The History of Standard ML, sections 2.2 and 3.1.2). Hope was not a language for proving things either.",
+     "fix": "Tell it with NPL, Hope and Standard ML."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "check of parse_line",
+     "quote": "Expected: \"None\"  Got: Some(Reading { ... })",
+     "what_happens": "Expected shows None in quotes, as if it were a text. Got shows the value without quotes.",
+     "fix": "Show None without quotes."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "describe_status",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "parse_line",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "describe_status",
+     "what": "one arm for each variant with an if inside; match *status with the guards turned round; (500..600).contains(code)",
+     "accepted": true,
+     "message": "A guard for full power, a range for urgent faults, and every case covered."
+    },
+    {
+     "task": "parse_line",
+     "what": "one match on (wind.parse(), power.parse()); parse().ok()? twice; nested if let",
+     "accepted": true,
+     "message": "Broken lines become None instead of a panic: Windwatch keeps running."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "describe_status",
+     "what": "> 2500.0; 500..599; the general fault arm first; all decimals printed; one arm forgotten; 'Full power'",
+     "refused": true,
+     "message": "Not yet: describe(Fault(599)) returns another text: 599 itself is urgent. Expected: \"fault 599: send the crew now\", Got: \"fault 599: check at the next visit\"",
+     "helps": true
+    },
+    {
+     "task": "parse_line",
+     "what": "unwrap(); unwrap_or(0.0); only the wind checked; wind and power swapped. But parse::<i32>() is accepted",
+     "refused": true,
+     "message": "Not yet: your code stopped with a panic in 11-match/src/lib.rs, line 43: called `Result::unwrap()` on an `Err` value: ParseFloatError { kind: Invalid }. The check had called parse_line(\"T07,x,windy,2180\").",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "hashmap",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Rust Programming Language, chapter 8.3 (hash maps); this chapter adds sets, BTreeMap and the reason for the changing order",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "check message of energy_by_turbine",
+     "quote": "entry().or_insert(0.0) made each turbine's total on its first reading and added to it after.",
+     "what_happens": "The praise also comes for get and insert, or get_mut with a match, where entry was never used.",
+     "fix": "Praise what is true for every right answer."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "energy_by_turbine",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "I tried insert first, the slip the lesson names; the message said exactly that.",
+     "fault": "mine",
+     "used_hints": false
+    },
+    {
+     "id": "silent_turbines",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "energy_by_turbine",
+     "what": "a named &mut total with kw / 6.0; get(...).unwrap_or(0.0) and insert; get_mut with a match",
+     "accepted": true,
+     "message": "entry().or_insert(0.0) made each turbine's total on its first reading and added to it after."
+    },
+    {
+     "task": "silent_turbines",
+     "what": "filter, map, collect and sort; the farm sorted first and continue in the loop; a BTreeSet of the farm",
+     "accepted": true,
+     "message": "A HashSet answered \"did we hear from it?\" in one step for each turbine."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "energy_by_turbine",
+     "what": "insert (only the last reading); kW added instead of kWh; only the first reading; the star forgotten; a &str as the key",
+     "refused": true,
+     "message": "Not yet: T07 sent two readings, but only the last one is in the map: add to the total, do not replace it.",
+     "helps": true
+    },
+    {
+     "task": "silent_turbines",
+     "what": "the sort forgotten; the ! forgotten; a Vec of &str; the loop over reported",
+     "refused": true,
+     "message": "Not yet: silent_turbines([\"T04\", \"T01\", \"T02\"], [\"T01\"]) is wrong: the answer is sorted, even when the farm's list is not. Expected: [\"T02\", \"T04\"], Got: [\"T04\", \"T02\"]",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "errors",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Rust Programming Language, chapter 9 (error handling), and Rustlings 13_error_handling; reading from the keyboard with the end of the input handled is better here than in the book's guessing game",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of number",
+     "quote": "number(\" 12.4 \", \"wind speed\") should be Ok: spaces around a number do no harm.",
+     "what_happens": "With parse::<i32>() the first message is about spaces, although \"12.4\" without spaces fails as well. The first tested call should be the plain one.",
+     "fix": "Test \"12.4\" first and say that the number is a decimal number."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of parse_reading",
+     "quote": "parse_reading(\"T07,10:30,windy,2180\") gives another answer: pass on the error of the wind.",
+     "what_happens": "With number(parts[2], \"wind\") I did pass on the error of the wind; only the field's name differs. Expected and Got show it, the sentence does not say it.",
+     "fix": "Name the second reason: call the field 'wind speed', as in the table."
+    }
+   ],
+   "commands": {
+    "ran": 11,
+    "worked": 11,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "number",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "parse_reading",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "number",
+     "what": "trim first and map_err; let else with own quotes \\\"{}\\\"; if let Ok with an early return",
+     "accepted": true,
+     "message": "Ok with the value, or Err with a message a person can act on."
+    },
+    {
+     "task": "parse_reading",
+     "what": "both calls with ? inside the struct; a match with return Err(why) for each; one match on the pair of results",
+     "accepted": true,
+     "message": "? passed each error up the moment it happened: no unwrap, no panic."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "number",
+     "what": "the field without quotes; no trim; Ok(0.0) instead of an error; the parser's own reason in the message; whole numbers only",
+     "refused": true,
+     "message": "Not yet: number(\"windy\", \"wind speed\") should be this Err, letter by letter. Expected: Err(\"wind speed is not a number: \\\"windy\\\"\"), Got: Err(\"wind speed is not a number: windy\")",
+     "helps": true
+    },
+    {
+     "task": "parse_reading",
+     "what": "unwrap() on the power; the power read before the wind; the field called 'wind'; the ? forgotten; the wrong column",
+     "refused": true,
+     "message": "Not yet: your code stopped with a panic in 15-errors/src/lib.rs, line 28: called `Result::unwrap()` on an `Err` value: \"power is not a number: \\\"22O0\\\"\". The check had called parse_reading(\"T07,10:50,13.4,22O0\").",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "generics",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 10.1 (generic data types), which uses the same 'largest' example; this lesson names the missing bound earlier and more calmly",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of largest (and of peak_power in chapter 10)",
+     "quote": "One function, checked once, working for f64, u16 and char.",
+     "what_happens": "A loop that compares each item only with the one before it (if items[i] > items[i - 1] { best = items[i] }) passes. For [2490, 1650, 2100] it gives 2100. No tested list goes down and up again.",
+     "fix": "Test a list whose largest item comes first and which rises again later."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "17-generics.md:116-117",
+     "quote": "the compiler says \"expected type parameter `T`, found `&T`\". Its help line shows where the star belongs.",
+     "what_happens": "I got three errors, with three different help lines: *item > *best, best = item without its star, and Some(*best). None of them shows the simple repair, one star where best is made.",
+     "fix": "Say that several errors come from one place: the line where best is made."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "17-generics.md:2-3",
+     "quote": "the latest hour letter in a shift plan (a `char`)",
+     "what_happens": "What is an hour letter? The word comes back in a table and in two outputs ('q', shift now: q) and is never explained.",
+     "fix": "Say that the shift plan names the hours of a day with letters, a, b, c and so on."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "check message of series_peak",
+     "quote": "A generic struct's method reused the generic function: no copy of the logic.",
+     "what_happens": "The praise also comes when I wrote the loop a second time, which the task allows.",
+     "fix": "Praise what is true for every right answer."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "largest",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "series_peak",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "largest",
+     "what": "references all the way and Some(*best); is_empty() and items[0]; iter().copied().reduce(...)",
+     "accepted": true,
+     "message": "One function, checked once, working for f64, u16 and char."
+    },
+    {
+     "task": "series_peak",
+     "what": "largest(self.values.as_slice()); the loop written again with an Option; a match around largest",
+     "accepted": true,
+     "message": "A generic struct's method reused the generic function: no copy of the logic."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "largest",
+     "what": "items[0] on an empty list; return inside the loop; the smallest; iter().max() (T: Ord is missing). But comparing only with the item before is accepted",
+     "refused": true,
+     "message": "Not yet: your code stopped with a panic in 17-generics/src/lib.rs, line 6: index out of bounds: the len is 0 but the index is 0. The check had called largest(&[]).",
+     "helps": true
+    },
+    {
+     "task": "series_peak",
+     "what": "the last value; the first value; largest(self.values) without &; largest(&values) without self",
+     "refused": true,
+     "message": "Not yet: The peak of the series 204, 512, 87 is its largest value. Expected: Some(512), Got: Some(87)",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every task comes after a worked example with the same tools on another problem, names the slip people really make, and that slip prints exactly the message the lesson promises. All 85 commands I ran gave the shown output.",
+ "weakest_thing": "A few steps still tell instead of show (while and loop, String and &str), and three checks accept a wrong loop or a wrong type that one more tested value would catch.",
+ "world_class": "almost",
+ "why": "All 22 tasks were clear from the lesson alone, and Check accepted all 61 clearly different right answers I tried. The messages show the call, the expected and the given value. What is missing is small: some words before their explanation, a few praises that name a tool the learner did not use, and test values that let typical loop mistakes through."
+}
