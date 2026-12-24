@@ -65,6 +65,10 @@ for (const lab of labs) {
               passed = await pressCheck(page);
               if (passed !== `${ch.tasks.length} of ${ch.tasks.length}`) problems.push(`Check: ${passed} passed. ${await checkSays(page)}`);
             }
+
+            // The lab's databases and other services still run: one that ended by itself shows only as an empty tab.
+            const now = (await (await page.request.get(`/api/labs/${lab}/workspace/status`, { headers })).json()) as { services?: { name: string; status: string }[] };
+            for (const s of now.services ?? []) if (s.status !== "running") problems.push(`the service ${s.name}: ${s.status}`);
           } catch (e) {
             problems.push(String(e).replace(/\u001b\[[0-9;]*m/g, "").slice(0, 700));
           }
