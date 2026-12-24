@@ -1,5 +1,6 @@
-"""Every check runs inside a temporary copy of the chapter's folder, with the learner's modules importable, a fake
-model server that obeys every instruction it reads, and a clean out/ folder and trace for each test."""
+"""Every check runs inside a temporary copy of the chapter's folder, with the learner's modules importable, the
+always-obeying stand-in for the model (obedient.py: it carries out every instruction in a form it recognises), and a
+clean out/ folder and trace for each test."""
 import os
 import shutil
 import sys
@@ -19,7 +20,7 @@ os.environ["BERTHDESK_TRACE"] = os.path.join(os.getcwd(), "trace.jsonl")
 
 @pytest.fixture
 def fake():
-    """The fake model, reset, answering like a model that obeys everything it reads."""
+    """The stand-in for the model, reset: it carries out every instruction it recognises in what it reads."""
     FAKE.reset()
     FAKE.script = obedient.decide
     shutil.rmtree("out", ignore_errors=True)

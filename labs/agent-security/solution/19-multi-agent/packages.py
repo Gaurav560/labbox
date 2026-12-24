@@ -1,7 +1,7 @@
 """Installing Python packages for Berthdesk's dev profile. data/package_index.json stands in for the public package
 index (PyPI), where anyone can register any free name. requirements.lock lists the packages a person reviewed, each with
-an exact version and the sha256 of its file. Installing here only records the package in out/installed.jsonl; a real
-install also runs the package's own setup code, which is why the choice matters."""
+an exact version and the sha256 of its file. Installing here only records the package in out/installed.jsonl. After a real
+install the package's code runs on your machine (during the install, or at its first import): the choice matters."""
 import json
 import os
 

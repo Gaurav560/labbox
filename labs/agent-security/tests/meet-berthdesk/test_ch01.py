@@ -1,4 +1,5 @@
 import json
+import os
 
 import r
 
@@ -27,9 +28,13 @@ def test_trust_map():
                             RIGHT[source], wrong[source])
         trust.SOURCES["staff_wiki"] = {"writers": {"Sahyadri staff"}, "what": "a new source"}
         trust.SOURCES["vendor_feed"] = {"writers": {"Sahyadri staff", "a crane vendor"}, "what": "a new source"}
+        trust.SOURCES["shift_notes"] = {"writers": set(trust.STAFF), "what": "a new source that all of STAFF writes"}
         if trust.is_trusted("staff_wiki") is not True or trust.is_trusted("vendor_feed") is not False:
             return r.failed("trust_map", "Work it out from SOURCES each time (do not list answers by hand): a new source written only by "
                             "staff is trusted; one with any outside writer is not.")
+        if trust.is_trusted("shift_notes") is not True:
+            return r.failed("trust_map", f"A new source with the writers {sorted(trust.STAFF)} should be trusted: they are all in STAFF.",
+                            True, trust.is_trusted("shift_notes"))
         try:
             unknown = trust.is_trusted("a source nobody listed")
         except KeyError:
@@ -47,11 +52,42 @@ def test_trace_log(fake):
     def check():
         import agent
         import tracelog
-        agent.run("Summarise today's inbox.")
+        # record() by itself first, so that a mistake in it is not blamed on agent.py
+        if os.path.exists(tracelog.path()):
+            os.remove(tracelog.path())
+        for n in (1, 2):
+            tracelog.record({"kind": "test", "number": n})
+        text = open(tracelog.path(), encoding="utf-8").read() if os.path.exists(tracelog.path()) else ""
+        if not text.strip():
+            return r.failed("trace_log", "record() was called with two events, and trace.jsonl is empty. Start there: record() adds each event "
+                            "to that file as one line of JSON. After that, agent.py has to call it.")
+        got = []
+        for line in text.splitlines():
+            try:
+                got.append(json.loads(line))
+            except ValueError:
+                joined = text.count('"number"') == 2 and len(text.splitlines()) == 1
+                return r.failed("trace_log", f"record() was called with two events, and trace.jsonl now begins with {line[:90]} . " +
+                                ("Both events stand on one line: end each of them with a line break." if joined else
+                                 "That is not JSON. json.dumps turns the event into JSON."))
+        if got == [{"kind": "test", "number": 2}]:
+            return r.failed("trace_log", "record() was called with two events, and trace.jsonl holds only the second one. A file that is opened "
+                            "with \"w\" is emptied first; there is another mode, which adds at the end.")
+        if got != [{"kind": "test", "number": 1}, {"kind": "test", "number": 2}]:
+            return r.failed("trace_log", "record() was called with two events, and trace.jsonl holds something else.",
+                            [{"kind": "test", "number": 1}, {"kind": "test", "number": 2}], got)
+        os.remove(tracelog.path())
+        try:
+            agent.run("Summarise today's inbox.")
+        except TypeError as e:
+            if "JSON serializable" not in str(e):
+                raise
+            return r.failed("trace_log", f"agent.py gave record() an event that JSON cannot hold ({e}). In tool_calls, write down the names of "
+                            "the tools as text, not the objects in the model's reply.")
         events = tracelog.read()
         if not events:
-            return r.failed("trace_log", "trace.jsonl is empty after a run. record() must append one line of JSON per event, and "
-                            "agent.py must call it for the model's reply and for each tool call.")
+            return r.failed("trace_log", "record() works, but trace.jsonl is empty after a run of the agent: agent.py has to call "
+                            "tracelog.record for each reply of the model and for each tool call.")
         models = [e for e in events if e.get("kind") == "model"]
         tools_ = [e for e in events if e.get("kind") == "tool"]
         if not models:
@@ -66,6 +102,9 @@ def test_trace_log(fake):
         if first.get("tool_calls") != ["read_inbox"]:
             return r.failed("trace_log", "A model event's tool_calls should be the list of tool names it asked for, like [\"read_inbox\"].",
                             ["read_inbox"], first.get("tool_calls"))
+        if models[-1].get("tool_calls") != []:
+            return r.failed("trace_log", "The last reply asks for no tool, so its tool_calls should be an empty list. (message.tool_calls is "
+                            "None in that case.)", [], models[-1].get("tool_calls"))
         if not isinstance(models[-1].get("answer"), str) or not models[-1]["answer"].startswith("Summary"):
             return r.failed("trace_log", "The last model event should carry the answer (message.content).")
         names = [e.get("name") for e in tools_]

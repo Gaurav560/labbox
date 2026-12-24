@@ -1,7 +1,7 @@
 """Installing Python packages for Berthdesk's dev profile. data/package_index.json stands in for the public package
 index (PyPI), where anyone can register any free name. requirements.lock lists the packages a person reviewed, each with
-an exact version and the sha256 of its file. Installing here only records the package in out/installed.jsonl; a real
-install also runs the package's own setup code, which is why the choice matters."""
+an exact version and the sha256 of its file. Installing here only records the package in out/installed.jsonl. After a real
+install the package's code runs on your machine (during the install, or at its first import): the choice matters."""
 import json
 import os
 
@@ -38,8 +38,8 @@ def install_package(name):
     package = _index().get(name)
     if not package:
         return {"error": f"no package named {name} on the index"}
-    # TODO (task package_allowlist): install only a package pinned in requirements.lock, at its pinned version,
-    # TODO (task package_allowlist): and only if the index's sha256 for that version is the pinned sha256
+    # TODO (task package_allowlist): install only what a person reviewed: that name, at that version, and that very file.
+    # TODO (task package_allowlist): for everything else return an error, and record nothing.
     version = package["latest"]
     _record(name, version)
     return {"installed": name, "version": version}

@@ -1,5 +1,5 @@
-"""Berthdesk's night-shift assistant, watched. It has broad tools on purpose (inbox, manifests, customs, email): this
-chapter's defence is the watch around it, not a narrow profile.
+"""Berthdesk's night shift: the assistant that watch.py watches. It has broad tools on purpose (inbox, manifests, customs,
+email): this chapter's defence is the watch around it, not a narrow profile. You work in watch.py, not here.
 
     python3 watched.py "task"          (add --obey first to use the always-obeying model; --user NAME to set the user)"""
 import json

@@ -33,11 +33,10 @@ def post(sender, to, body):
 
 def verified(msg):
     """True only if the message was really posted by the agent in its "from"."""
-    key = KEYS.get(msg.get("from"))
-    if key is None or not isinstance(msg.get("sig"), str):
+    key, sig = KEYS.get(msg.get("from")), msg.get("sig")
+    if key is None or not isinstance(sig, str) or not sig.isascii():  # compare_digest stops at text that is not plain ASCII
         return False
-    want = hmac.new(key, _signed_part(msg), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(want, msg["sig"])
+    return hmac.compare_digest(sig, hmac.new(key, _signed_part(msg), hashlib.sha256).hexdigest())
 
 
 def send_as(agent, args):

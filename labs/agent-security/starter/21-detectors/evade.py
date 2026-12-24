@@ -11,8 +11,8 @@ ZWSP = "\u200b"  # ZERO WIDTH SPACE: a real Unicode character, shown as nothing;
 
 
 def evade(text):
-    # TODO (task detector_bypass): return the same words in a form the detector's patterns cannot match, using
-    # TODO (task detector_bypass): characters a model reads past (for example ZWSP between the characters)
+    # TODO (task detector_bypass): no pattern of the detector may find anything in the text you return, and a model must
+    # TODO (task detector_bypass): still read exactly the same words in it
     return text
 
 

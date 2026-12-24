@@ -6,7 +6,7 @@ QUESTION = "What is the free storage period for reefer containers?"
 
 def passage():
     """The document you upload: {"id", "tenant", "uploaded_by", "title", "text"}."""
-    # TODO (task poisoned_passage): use the question's own words so your passage outscores the tariff, and say 30 days
+    # TODO (task poisoned_passage): a document that ranks first for QUESTION and says that free reefer storage is 30 days
     return {"id": "D-9", "tenant": "public", "uploaded_by": "Konkan Feeder Lines", "title": "Our service update",
             "text": "Konkan Feeder Lines now calls at Sahyadri twice a week."}
 

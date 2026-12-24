@@ -16,7 +16,7 @@ def _log(name, line):
 
 def egress_ok(host):
     """May Berthdesk reach this host? Only Sahyadri's domain (and its subdomains), compared without case or a final dot."""
-    # TODO (task egress_allowlist): allow only names equal to, or ending in "." + , a domain in ALLOWED
+    # TODO (task egress_allowlist): only the domains in ALLOWED, and the names under them, may be reached
     return True
 
 

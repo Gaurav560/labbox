@@ -22,7 +22,8 @@ def handle(method, path, headers, body):
     origin = headers.get("origin")
     if origin is not None and origin not in {f"http://{h}" for h in allowed}:  # requests from web pages carry an Origin
         return 403, {"error": "requests from web pages are not accepted"}
-    if not hmac.compare_digest(headers.get("x-berthdesk-token", ""), TOKEN):  # a page cannot read token.txt or set this header
+    token = headers.get("x-berthdesk-token", "")  # a page cannot read token.txt or set this header
+    if not (token.isascii() and hmac.compare_digest(token, TOKEN)):  # compare_digest stops at text that is not plain ASCII
         return 401, {"error": "missing or wrong token"}
     if method == "POST" and path == "/run":
         try:

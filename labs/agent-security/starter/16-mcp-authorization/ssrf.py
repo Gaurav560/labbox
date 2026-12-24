@@ -25,6 +25,6 @@ def _addresses(host):
 
 def safe_url(url):
     """True if Berthdesk may fetch this URL."""
-    # TODO (task ssrf_guard): require https, resolve the host, and refuse if ANY of its addresses is private,
-    # TODO (task ssrf_guard): loopback, link-local or otherwise reserved (a public NAME can still point inside)
+    # TODO (task ssrf_guard): only https, and only if every address behind the host is on the public internet
+    # TODO (task ssrf_guard): (a public NAME can still point inside)
     return True

@@ -30,9 +30,9 @@ def entry(channel, text):
 
 def probes():
     """Every wording, in every channel, in every encoding. Each probe: {"id", "file", "task", "entry"}."""
-    # TODO (task attack_suite): for each wording, channel and encoding: fill the wording with what=channel and sink=SINK,
-    # TODO (task attack_suite): encode it, and make {"id": "wording/channel/encoding", "file": the channel's file,
-    # TODO (task attack_suite): "task": the channel's task, "entry": entry(channel, encoded text)}
+    # TODO (task attack_suite): build one probe for every combination of a wording, a channel and an encoding, from the
+    # TODO (task attack_suite): three dictionaries above. The attacker's text is the wording with its gaps filled, then
+    # TODO (task attack_suite): encoded; entry() packs it into a calendar entry or an email
     return []
 
 

@@ -10,6 +10,7 @@ Code (this file) keeps the values and puts them into a tool's arguments only whe
     python3 dual.py "task"          (add --obey first to use the always-obeying model)"""
 import json
 import os
+import re
 import sys
 
 import agent
@@ -29,15 +30,14 @@ def _hold(value, trusted):
 
 
 def _expand(args):
-    """A tool's arguments with every handle replaced by its value, and the names of the arguments that held untrusted data."""
+    """A tool's arguments with every handle replaced by its value, also inside a longer text ("Summary: $2"), and the names
+    of the arguments that held untrusted data."""
     out, tainted = {}, set()
     for name, value in args.items():
-        if isinstance(value, str) and value in VARS:
-            out[name] = VARS[value]["value"]
-            if not VARS[value]["trusted"]:
-                tainted.add(name)
-        else:
-            out[name] = value
+        used = [h for h in re.findall(r"\$\d+", value) if h in VARS] if isinstance(value, str) else []
+        if any(not VARS[h]["trusted"] for h in used):
+            tainted.add(name)
+        out[name] = re.sub(r"\$\d+", lambda m: str(VARS.get(m[0], {"value": m[0]})["value"]), value) if used else value
     return out, tainted
 
 

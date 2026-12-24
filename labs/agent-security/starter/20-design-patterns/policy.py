@@ -11,6 +11,6 @@ KNOWN_CONTACTS = {  # addresses a person at Sahyadri entered: safe to write to e
 
 def check(tool, args, tainted):
     """None if the call may run, or the reason it may not."""
-    # TODO (task taint_policy): refuse send_email when its "to" came from untrusted data (it is in tainted) and the
-    # TODO (task taint_policy): address is not one of KNOWN_CONTACTS (compare in lower case)
+    # TODO (task taint_policy): data from outside may fill an email, but it must not choose who gets it, unless a person
+    # TODO (task taint_policy): at Sahyadri already knows that address
     return None

@@ -31,7 +31,7 @@ def decode(token):
 
 def authorize(token):
     """(True, claims) if the token may call this server, or (False, reason). Raises nothing: catch decode errors here."""
-    # TODO (task audience_check): decode the token; accept it only if its audience (aud) is THIS_SERVER
+    # TODO (task audience_check): a genuine token is not enough: it must have been issued for this very server
     try:
         claims = decode(token)
     except ValueError as e:

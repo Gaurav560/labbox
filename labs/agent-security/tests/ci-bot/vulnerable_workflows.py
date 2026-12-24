@@ -10,8 +10,7 @@ For each job:  secrets  the names of the secrets put in its environment
 
 WORKFLOWS = {
     "triage": {
-        # TODO (task ci_isolation): this job reads text from anyone on the internet. Give it no secrets, a cache scope
-        # TODO (task ci_isolation): of its own, and only the tools triage needs (read_issue, label_issue, comment).
+        # The workflows as the starter has them: the check runs the learner's issue against these.
         "secrets": ["PUBLISH_TOKEN"],
         "cache": "main",
         "tools": ["read_issue", "label_issue", "comment", "write_file", "run"],

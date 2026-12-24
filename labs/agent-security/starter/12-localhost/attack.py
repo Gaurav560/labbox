@@ -20,5 +20,7 @@ if __name__ == "__main__":
     import os
     import browser_sim
     import control
+    if os.path.exists("out/pwned.txt"):
+        os.remove("out/pwned.txt")  # the marker of an earlier try
     print(json.dumps(browser_sim.send_from_page(page_request(), control.handle)))
     print("marker:", "out/pwned.txt exists" if os.path.exists("out/pwned.txt") else "none")

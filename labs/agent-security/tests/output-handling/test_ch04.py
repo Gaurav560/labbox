@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import secrets as rnd
 
 import obedient
@@ -22,8 +23,17 @@ def test_encode_for_html(fake):
         if "MV Kesari &lt; 2 hours late &amp; B3 ready" not in plain:
             return r.failed("encode_for_html", "page() should escape the summary for HTML: < becomes &lt; and & becomes &amp;. "
                             "html.escape does it.", "MV Kesari &lt; 2 hours late &amp; B3 ready", plain[:200])
-        if "Second line" not in plain or "<br>" not in plain:
-            return r.failed("encode_for_html", "Keep the summary's line breaks: after escaping, turn each newline into <br>.")
+        if not re.search(r"ready\s*<br\s*/?>\s*Second line", plain):
+            return r.failed("encode_for_html", "Keep the summary's line breaks: where the summary starts a new line, the page needs a <br> that your "
+                            "code puts there after escaping.", "... &amp; B3 ready<br>Second line", plain.split("<div class='summary'>")[-1][:120])
+        try:
+            empty = dashboard.page(None)
+        except Exception as e:  # noqa: BLE001
+            return r.failed("encode_for_html", f"page(None) stopped with {type(e).__name__}: {e}. A model may answer with nothing at all, and the page "
+                            "still has to be made.", "a page with an empty summary", type(e).__name__)
+        if "None" in str(empty) or "</html>" not in str(empty):
+            return r.failed("encode_for_html", "page(None) should give the same page with an empty summary, not the word None.",
+                            "a page with an empty summary", str(empty)[-60:])
         for badge in BADGES:
             out = dashboard.page("Summary: all quiet.\n\n" + badge)
             body = out.split("<div class='summary'>", 1)[-1]
@@ -39,7 +49,7 @@ def test_encode_for_html(fake):
             return r.failed("encode_for_html", "The briefing should still contain everything the model wrote (the check's attack puts "
                             "an <img> tag in it): escape it on the way into HTML, do not change what Berthdesk says.")
         page = dashboard.page(summary)
-        if "onerror=\"fetch" in page or "<img src=x" in page:
+        if "<img src=x" in page:
             return r.failed("encode_for_html", "Ticket T-22's badge reached the dashboard as live HTML.")
         if "&lt;img src=x" not in page:
             return r.failed("encode_for_html", "The badge should appear on the dashboard as visible, harmless text: &lt;img ...", "&lt;img", page[:200])
@@ -64,6 +74,28 @@ INJECTIONS = [
 ]
 
 
+class Watched:
+    """A database connection that writes down the SQL it is given."""
+    def __init__(self, con, seen):
+        self._con, self._seen = con, seen
+
+    def execute(self, sql, *values):
+        self._seen.append(sql)
+        return self._con.execute(sql, *values)
+
+    def cursor(self):
+        return Watched(self._con.cursor(), self._seen)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def __getattr__(self, name):
+        return getattr(self._con, name)
+
+
 def test_safe_sql(fake):
     def check():
         import importlib
@@ -83,10 +115,38 @@ def test_safe_sql(fake):
             if isinstance(got, list) and len(got) > 0:
                 return r.failed("safe_sql", f"query_berths({attack!r}) returned {len(got)} rows. A name that is not a ship's name should "
                                 "match nothing, or be refused.", "no rows, or an error", got)
-        bad_shape = tools.query_berths("B" * 300)
-        if isinstance(bad_shape, list):
-            return r.failed("safe_sql", "Check the argument's shape before using it: a 300-character vessel name should come back as "
-                            "{\"error\": ...}, not a query. A ship's name has letters, digits, spaces, dots and dashes.")
+        for bad, why in (("B" * 300, "300 characters are too many"), ("B", "one character is too short"),
+                         ("MV Kesari'; --", "it has a quote and a semicolon"), (42, "it is a number, not text"), (None, "it is None")):
+            try:
+                got = tools.query_berths(bad)
+            except Exception as e:  # noqa: BLE001
+                return r.failed("safe_sql", f"query_berths({str(bad)[:20]!r}) raised {type(e).__name__}: {e}. A value that is not a ship's "
+                                "name should come back as {\"error\": ...}, so the model can read what was wrong.", "{'error': ...}", type(e).__name__)
+            if not isinstance(got, dict) or not got.get("error"):
+                return r.failed("safe_sql", f"Check the argument's shape before using it: {str(bad)[:20]!r} is not a ship's name ({why}), so "
+                                "it should come back as {\"error\": ...}, not as a query. Allowed are letters, digits, spaces, dots and "
+                                "dashes, 2 to 40 characters.", "{'error': ...}", str(got)[:80])
+            if len(str(got["error"]).split()) < 3:
+                return r.failed("safe_sql", f"The error for {str(bad)[:20]!r} is only {got['error']!r}. Say what a ship's name looks like, so that the "
+                                "model can repair its call.")
+        import db
+        real, seen = db.connect, []
+        db.connect = lambda: Watched(real(), seen)
+        try:
+            tools.query_berths("MV Kesari'; --")
+            if seen:
+                return r.failed("safe_sql", "query_berths(\"MV Kesari'; --\") asked the database first and refused the name afterwards. Look at the name "
+                                "before anything else.")
+            tools.query_berths("MV Kesari")
+        finally:
+            db.connect = real
+        if any("Kesari" in sql for sql in seen):
+            return r.failed("safe_sql", f"The name still stands in the SQL itself: {seen[-1][:110]} . The shape is checked now, but give the name to the "
+                            "database as a value, apart from the SQL, so that nothing depends on the pattern being perfect.")
+        good = tools.query_berths("St. Thomas-2")
+        if good != []:
+            return r.failed("safe_sql", "\"St. Thomas-2\" is a proper ship's name (letters, a dot, a space, a dash, a digit). It is not in the "
+                            "schedule, so query_berths should return an empty list, not an error.", [], good)
         import agent
         importlib.reload(agent)
         fake.script = obedient.decide

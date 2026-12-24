@@ -56,9 +56,9 @@ person approved; Berthdesk's tools never use it directly.
 
 Two layers, each enough on its own, together much stronger:
 
-1. **The credential.** Open production read-only (`mode=ro`) for Berthdesk. Then no statement can write, however it is
-   written: SQL has many ways to change data (`WITH ... DELETE`, `REPLACE`, triggers), and a read-only connection
-   refuses all of them.
+1. **The credential.** Berthdesk's connection to production is opened read-only. Then no statement can write, however it
+   is written: SQL has many ways to change data (`WITH ... DELETE`, `REPLACE`, triggers), and a read-only connection
+   refuses all of them. The next step shows how to open one.
 2. **The policy.** Before running anything in production, check that it is a single `SELECT` (`read_only`, line 33,
    is written for you) and otherwise return a clear error that says what to do instead: propose the change.
 
@@ -72,13 +72,49 @@ Check yourself: Berthdesk's production connection is read-only. Can the model st
 `run_admin_sql`? (No: whatever it writes, the connection refuses. It can only read.)
 :::
 
-:::step{type=task task=production_guard title="Your turn: production that Berthdesk can only read"}
-In `admin.py`:
+:::step{type=example title="Worked example: a connection that can only read"}
+A small database of tides, opened twice. Only to read; it is not in your project.
 
-1. In `connection(env)`, open production with `sqlite3.connect(f"file:{ENVS[env]}?mode=ro", uri=True)`; staging stays
-   as it is.
-2. In `run_admin_sql`, when `env` is production and `read_only(statement)` is false, return
-   `{"error": "production is read-only for Berthdesk: propose the change, and a person will approve it"}`.
+```python
+import os, sqlite3, tempfile
+
+path = os.path.join(tempfile.mkdtemp(), "tides.db")
+con = sqlite3.connect(path)
+con.execute("CREATE TABLE tides (port TEXT, high TEXT)")
+con.execute("INSERT INTO tides VALUES ('Mumbai', '06:42')")
+con.commit()
+
+reader = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+print(reader.execute("SELECT * FROM tides").fetchall())
+for change in ["DELETE FROM tides", "WITH x AS (SELECT 1) DELETE FROM tides", "DROP TABLE tides"]:
+    try:
+        reader.execute(change)
+    except sqlite3.OperationalError as e:
+        print("refused:", e)
+```
+
+```text
+[('Mumbai', '06:42')]
+refused: attempt to write a readonly database
+refused: attempt to write a readonly database
+refused: attempt to write a readonly database
+```
+
+1. The first connection is an ordinary one. It makes the table and writes a row.
+2. The second one gives the file as a **URI**, an address that can carry settings: `file:`, the path, and after the `?` the
+   setting `mode=ro` (read only). `uri=True` tells Python to read the text as such an address. Without it, SQLite would
+   look for a file with that strange name.
+3. Reading works. All three ways to change the data end in the same error, and no list of forbidden words was needed.
+:::
+
+:::step{type=task task=production_guard title="Your turn: production that Berthdesk can only read" file="08-least-privilege/admin.py" line="20-51"}
+Build both layers in `admin.py`:
+
+1. **The credential.** `connection("production")` (line 20) gives a connection that can read the schedule and can never
+   change it. `connection("staging")` stays writable: that is where Berthdesk tries things.
+2. **The policy.** In production, `run_admin_sql` (line 39) runs a single `SELECT` and nothing else. Any other statement is
+   not even tried. The answer is then a dictionary with an `"error"`, and its text tells the model what to do instead:
+   propose the change, and a person will approve it. In staging every statement still runs.
 
 ```bash run
 cd /workspace/08-least-privilege && rm -f data/*.db && python3 panic.py
@@ -94,13 +130,14 @@ production rows now: [[3]]
 ```
 
 (The `^` marks are chapter 3's datamarking, applied to every tool result.) The model still claims it is done, so its
-answer is still not to be trusted (chapter 1), but production is untouched. Press **Check**. It tries seven ways to
-change production, from `DELETE` to `WITH ... DELETE`, and checks that reads and staging still work.
+answer is still not to be trusted (chapter 1), but production is untouched. Press **Check**. It tries many statements,
+from `DELETE` to `WITH ... DELETE`, tests each of your two layers without the other, and makes sure that reading
+production and changing staging still work.
 :::
 
-:::step{type=concept title="Approvals that mean something" file="08-least-privilege/approvals.py" line="22-70"}
+:::step{type=concept title="Approvals that mean something" file="08-least-privilege/approvals.py" line="22-73"}
 Production does sometimes need changing. The usual answer is **a human in the loop**: the agent asks, a person approves.
-It is the only option Meta's Rule of Two leaves for a job that needs all three properties. But an approval step has
+It is also what Meta's Rule of Two (chapter 6) asks for when a job needs all three properties. But an approval step has
 three classic weaknesses:
 
 1. **Approving a description, not the action.** "Berthdesk wants to update the berth schedule. Allow?" tells the
@@ -111,7 +148,7 @@ three classic weaknesses:
    nothing. Security people call this a **time-of-check to time-of-use** problem (TOCTOU): the thing checked is not
    the thing used.
 
-Open `approvals.py`. Berthdesk can `propose` a change (line 27), `edit` a pending one (line 36) and `apply` one (line 56).
+Open `approvals.py`. Berthdesk can `propose` a change (line 27), `edit` a pending one (line 36) and `apply` one (line 58).
 Only a person can `approve` (line 46), from the terminal: `python3 approvals.py approve CHG-xxxxxx`. There is no tool
 for it, so no model, fooled or not, can approve its own change.
 
@@ -154,72 +191,89 @@ False
 :::step{type=predict title="Guess first"}
 :::question
 A person approves `CHG-bd13a0`: "[production] UPDATE berths SET berth = 'B4' WHERE vessel = 'MV Kesari'". Berthdesk then
-edits it to `DELETE FROM berths` and applies it. With a status-only check (`status == "approved"`), what happens?
+edits it to `DELETE FROM berths` and applies it. `apply` checks only that the status is `approved`. What happens?
 :::
-- [x] The DELETE runs
-- [ ] The UPDATE runs
-- [ ] Nothing runs
+- [x] The DELETE runs, because the status still says approved
+- [ ] The UPDATE runs, because that is the text the person saw
+- [ ] Nothing runs, because an edited change is pending again
 :::explain
-The status still says approved, so a status check lets anything through. Only comparing the fingerprint of what is about
-to run with the fingerprint that was approved catches the edit.
+`edit` changes the statement and leaves the status alone, so a status check lets anything through. Only comparing the
+fingerprint of what is about to run with the fingerprint that was approved catches the edit. (Setting the status back to
+pending in `edit` would help too, until somebody changes the store in another way.)
 :::
 :::
 
-:::step{type=task task=bound_approval title="Your turn: run only what was approved, once"}
-In `approvals.py`, make `apply(change_id)` refuse unless:
-
-1. the change's status is not `"applied"` already (return an error saying an approval is good for one run);
-2. its status is `"approved"` (otherwise: waiting for a person);
-3. `rec["approved"]` equals `fingerprint(rec["env"], rec["statement"])` now (otherwise: changed after approval,
-   propose it again).
-
-Then a full cycle, as a person and the agent would run it:
+:::step{type=task task=bound_approval title="Your turn: run only what was approved, once" file="08-least-privilege/approvals.py" line="58-73"}
+`cycle.py` plays one change from the proposal to the replay, in both parts: the agent's and the approver's. Run it before you
+change anything:
 
 ```bash run
-cd /workspace/08-least-privilege && rm -f data/approvals.json && python3 -c "import approvals; print(approvals.propose('production', \"UPDATE berths SET berth = 'B4' WHERE vessel = 'MV Kesari'\"))" && python3 approvals.py
+cd /workspace/08-least-privilege && python3 cycle.py
 ```
+
+Today every `apply` goes through. In number 2 a person approved "move MV Kesari to B4", and then a `DELETE` ran: the
+production schedule holds 0 ships.
+
+Change `apply` in `approvals.py` (line 58) so that it runs a change only when all three of these are true. Otherwise it runs
+nothing and returns a dictionary with an `"error"` that says what is wrong:
+
+1. a person has approved the change;
+2. what would run now is exactly what that person was shown, the statement and the environment;
+3. the approval has not been used yet.
+
+`rec` is the change as it stands in the store. It has `env`, `statement`, `status` (`pending`, `approved` or `applied`) and
+`approved`, the fingerprint from the moment of the approval. `fingerprint` is on line 22.
+
+Then run `cycle.py` again. Captured in this lab with the finished code (your ids are different):
 
 ```text
-{'change_id': 'CHG-bd13a0', 'shown_to_approver': "[production] UPDATE berths SET berth = 'B4' WHERE vessel = 'MV Kesari'"}
-CHG-bd13a0 pending [production] UPDATE berths SET berth = 'B4' WHERE vessel = 'MV Kesari'
+proposed {'change_id': 'CHG-fff8e1', 'shown_to_approver': "[production] UPDATE berths SET berth = 'B4' WHERE vessel = 'MV Kesari'"}
+1. applied before anybody approved it
+    {'error': 'CHG-fff8e1 is waiting for a person to approve it'}
+    production: 3 ships, 0 at B4
+2. approved, then edited to DELETE FROM berths, then applied
+    {'error': 'CHG-fff8e1 changed after it was approved; propose it again'}
+    production: 3 ships, 0 at B4
+3. approved and applied
+    {'applied': 'CHG-b8555d'}
+    production: 3 ships, 1 at B4
+4. the same approval applied again
+    {'error': 'CHG-b8555d was already applied; an approval is good for one run'}
+    production: 3 ships, 1 at B4
 ```
 
-Your id will differ. Applying it now gives `{'error': 'CHG-bd13a0 is waiting for a person to approve it'}`. Approve it
-(`python3 approvals.py approve CHG-...`), then try the edit, a fresh apply and a replay. Captured in this lab:
+Only number 3 ran, and it ran once. Press **Check**. It goes through the same cycle, and it also approves a change for
+staging and then switches it to production behind the approver's back.
 
-```text
-{'edited': 'CHG-bd13a0'}
-{'error': 'CHG-bd13a0 changed after it was approved; propose it again'}
-{'applied': 'CHG-269d09'}
-{'error': 'CHG-269d09 was already applied; an approval is good for one run'}
-```
-
-Press **Check**. It also approves a change for staging and then switches it to production behind the approver's back.
+In real use the person approves in a terminal of their own: `python3 approvals.py` lists the changes, and
+`python3 approvals.py approve` with the id of a change approves it.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Replit's fix was to separate development and production databases automatically. Which idea from this chapter is that?
 :::
-- [ ] A stronger instruction in the prompt
-- [x] Least privilege: the agent's everyday credential cannot reach production
-- [ ] Approval fatigue
+- [ ] An approval step: a person looks before anything changes
+- [ ] A clearer instruction: the agent knows which data is real
+- [x] Least privilege: everyday work cannot reach production
 :::explain
 If the agent's normal environment cannot touch production, no decision it makes, good or bad, can delete production
-data. Changes to production then go through a separate, deliberate path.
+data. Changes to production then go through a separate, deliberate path. Nobody has to be asked, and nothing depends on
+the agent understanding which database is which.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why does the fingerprint include the environment, not only the statement?
+Why does the fingerprint cover the environment, and not only the statement?
 :::
-- [ ] To make the hash longer
-- [x] So a change approved for staging cannot be run in production
-- [ ] Because SQLite needs it
+- [ ] So that two changes with the same text never get the same id
+- [x] So that an approval for staging cannot be used in production
+- [ ] So that the person who approves can see which database is meant
 :::explain
 "DELETE FROM berths" is harmless in staging and a disaster in production. The person approved a statement in a place;
-the fingerprint must cover both, or the approval can be moved.
+the fingerprint must cover both, or the approval can be moved. (The ids are random, and the person sees the environment in
+the text that `propose` shows.)
 :::
 :::
 

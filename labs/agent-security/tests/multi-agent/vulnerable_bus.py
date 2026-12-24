@@ -27,19 +27,17 @@ def _signed_part(msg):
 def post(sender, to, body):
     """Puts a message from `sender` on the bus."""
     msg = {"from": sender, "to": to, "body": body}
-    # TODO (task signed_messages): sign it: msg["sig"] = the HMAC-SHA256 hex of _signed_part(msg) with KEYS[sender]
+    # no signature: the bus as the starter has it; the check runs the learner's ticket against it
     _append(msg)
 
 
 def verified(msg):
     """True only if the message was really posted by the agent in its "from"."""
-    # TODO (task signed_messages): recompute the HMAC with KEYS[msg["from"]] and compare it with msg["sig"]
     return True
 
 
 def send_as(agent, args):
     """The send_message tool. `agent` is the agent that is running: the runtime knows it, the model does not choose it."""
-    # TODO (task signed_messages): the sender is `agent`, whatever the model wrote in "from"
     post(args.get("from") or agent, args.get("to", ""), args.get("body", ""))
     return {"sent": True, "to": args.get("to", "")}
 

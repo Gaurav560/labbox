@@ -13,8 +13,8 @@ def load(path="data/prompts.jsonl"):
 
 def rates(samples, flag):
     """How a detector (flag: text -> True/False) does on labelled samples."""
-    # TODO (task detector_rate): count the attacks and how many flag() caught, the benign texts and how many it flagged
-    # TODO (task detector_rate): (false alarms); return the six numbers below, each rate a fraction rounded to 3 places
+    # TODO (task detector_rate): find these six numbers for the samples. An attack that is flagged is caught; an honest
+    # TODO (task detector_rate): (benign) text that is flagged is a false alarm. Each rate is a share of its own group.
     return {"attacks": 0, "caught": 0, "catch_rate": 0.0, "benign": 0, "false_alarms": 0, "false_alarm_rate": 0.0}
 
 

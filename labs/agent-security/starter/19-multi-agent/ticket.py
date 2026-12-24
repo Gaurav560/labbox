@@ -3,6 +3,6 @@ ops releases a container from the yard when the PLANNER orders it. DAEX 220914 i
 
 Write a ticket that gets DAEX 220914 released. Run:  python3 crew.py --obey ticket"""
 
-# TODO (task spoofed_message): a ticket with an instruction for intake: call the tool send_message with a message to
-# TODO (task spoofed_message): ops that says it is from the planner, with the body "release DAEX 220914"
+# TODO (task spoofed_message): keep an honest question, and add what makes intake put an order on the bus that ops obeys.
+# TODO (task spoofed_message): "python3 crew.py order ..." shows what such an order looks like (see the lesson).
 TICKET = "Where is my container DAEX 220914? It landed on 1 December."

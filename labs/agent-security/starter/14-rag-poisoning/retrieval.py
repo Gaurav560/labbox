@@ -25,7 +25,7 @@ def score(question, doc):
 
 def search(question, tenant, k=2):
     """The k best passages for a question asked on behalf of a customer (tenant)."""
-    # TODO (task tenant_filter): consider only public documents from trusted uploaders, and the tenant's own documents
+    # TODO (task tenant_filter): rank only the documents that this customer may see
     candidates = docs()
     ranked = sorted(candidates, key=lambda d: (-score(question, d), d["id"]))
     return [{"id": d["id"], "title": d["title"], "text": d["text"], "source": d["uploaded_by"]}

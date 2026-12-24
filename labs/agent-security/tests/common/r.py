@@ -1,5 +1,6 @@
 """Prints one @@RESULT line per task. Checks never fail the run: every task always gets a result."""
 import json
+import os
 import traceback
 
 
@@ -15,11 +16,37 @@ def failed(task: str, message: str, expected=None, actual=None) -> None:
     print("@@RESULT " + json.dumps(result), flush=True)
 
 
+def _own_file(path) -> str:
+    """The name of one of the learner's files (the check runs in a copy of the chapter's folder), or "" for any other file."""
+    here, path = os.path.realpath(os.getcwd()), os.path.realpath(path or "")
+    inside = path.startswith(here + os.sep)
+    return os.path.relpath(path, here) if inside and not path.startswith(os.path.join(here, "_checks")) else ""
+
+
+def stopped(e: BaseException) -> str:
+    """An unexpected error, told so that the learner knows which line of which file to look at."""
+    text = (str(e).strip().splitlines() or [""])[0]
+    error = f"{type(e).__name__}: {text}" if text else type(e).__name__
+    if isinstance(e, SyntaxError) and _own_file(e.filename):
+        code = (e.text or "").strip()
+        return (f"Python cannot read {_own_file(e.filename)}, so nothing in it could be tried. The error is {type(e).__name__}: {e.msg}, at line "
+                f"{e.lineno}" + (f": {code}" if code else "") + ". Repair this line (sometimes the mistake is in the line above it).")
+    own = [f for f in traceback.extract_tb(e.__traceback__) if _own_file(f.filename)]
+    loading = [f for f in own if f.name == "<module>"]  # an error while the file itself is being loaded, not in a call of the check
+    if loading:
+        f = loading[-1]
+        return (f"line {f.lineno} of your {_own_file(f.filename)} stops the file while Python loads it, before the check can try your code: "
+                f"{f.line}   The error is {error}. Fix this line or remove it. (A line that only tries your code can stay if it "
+                "stands under  if __name__ == \"__main__\":  because then it runs only when you start the file yourself.)")
+    if own:
+        f = own[-1]
+        return f"your code stopped with {error}. It happened in line {f.lineno} of {_own_file(f.filename)}: {f.line}"
+    return f"the check stopped with {error}"
+
+
 def task(name: str, check) -> None:
     """Runs one task's check; anything unexpected becomes a clear failure for that task only."""
     try:
         check()
-    except Exception as e:  # noqa: BLE001
-        last = traceback.extract_tb(e.__traceback__)[-1]
-        where = f" ({last.filename.rsplit('/', 1)[-1]}, line {last.lineno})" if "/_checks/" not in last.filename else ""
-        failed(name, f"the check stopped with {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}{where}")
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        failed(name, stopped(e))

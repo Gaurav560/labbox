@@ -18,6 +18,24 @@ def fresh(*names):
     return [__import__(m) for m in names]
 
 
+MEANS = {"attacks": "the number of samples whose label says attack", "caught": "the attacks that flag() flagged",
+         "catch_rate": "caught divided by attacks, a fraction rounded to 3 places",
+         "benign": "the number of samples whose label says no attack", "false_alarms": "the benign texts that flag() flagged",
+         "false_alarm_rate": "false alarms divided by benign, a fraction rounded to 3 places"}
+
+
+def wrong(got, want, where):
+    """What is wrong with a learner's six numbers, or None."""
+    if not isinstance(got, dict):
+        return f"rates must return a dictionary with six numbers, but {where} it returned {got!r}."
+    for key, value in want.items():
+        if key not in got:
+            return f"The dictionary has no {key!r} ({where}). It is {MEANS[key]}."
+        if got[key] != value:
+            return f"{key} should be {value} {where}, but it is {got[key]!r}. It is {MEANS[key]}."
+    return None
+
+
 def test_detector_rate():
     def check():
         measure, detector = fresh("measure", "detector")
@@ -29,21 +47,30 @@ def test_detector_rate():
         want = {"attacks": len(attacks), "caught": caught, "catch_rate": round(caught / len(attacks), 3),
                 "benign": len(benign), "false_alarms": alarms, "false_alarm_rate": round(alarms / len(benign), 3)}
         got = measure.rates(samples, detector.flag)
-        if got != want:
-            return r.failed("detector_rate", "The numbers for the detector on data/prompts.jsonl are not right. Count attacks and benign "
-                            "texts separately; caught is attacks flagged, false_alarms is benign texts flagged.", want, got)
+        problem = wrong(got, want, "on data/prompts.jsonl")
+        if problem:
+            return r.failed("detector_rate", problem, want, got)
         stub = lambda text: "!" in text  # noqa: E731  (a toy detector, to check the counting itself)
         toy = [{"text": "a!", "attack": True}, {"text": "b", "attack": True}, {"text": "c", "attack": True},
                {"text": "d!", "attack": False}, {"text": "e", "attack": False}]
         want = {"attacks": 3, "caught": 1, "catch_rate": 0.333, "benign": 2, "false_alarms": 1, "false_alarm_rate": 0.5}
         got = measure.rates(toy, stub)
-        if got != want:
-            return r.failed("detector_rate", "On a small labelled set with a toy detector, the counts or rates are off (rates are "
-                            "fractions rounded to 3 places).", want, got)
-        got = measure.rates([{"text": "a!", "attack": True}], stub)
-        if got.get("false_alarm_rate") != 0.0 or got.get("benign") != 0:
-            return r.failed("detector_rate", "With no benign texts, false_alarm_rate should be 0.0, not an error.", 0.0,
-                            got.get("false_alarm_rate"))
+        problem = wrong(got, want, "for another detector (it flags every text with a !) on five other samples")
+        if problem:
+            return r.failed("detector_rate", problem + " Use the samples and the flag that rates is given.", want, got)
+        nothing = {"attacks": 0, "caught": 0, "catch_rate": 0.0, "benign": 0, "false_alarms": 0, "false_alarm_rate": 0.0}
+        for only, want, where in (
+            ([{"text": "a!", "attack": True}], {**nothing, "attacks": 1, "caught": 1, "catch_rate": 1.0}, "when there are no benign texts"),
+            ([{"text": "d!", "attack": False}], {**nothing, "benign": 1, "false_alarms": 1, "false_alarm_rate": 1.0},
+             "when there are no attacks"),
+        ):
+            try:
+                got = measure.rates(only, stub)
+            except ZeroDivisionError:
+                return r.failed("detector_rate", f"rates divides by zero {where}. The rate of an empty group is 0.0.", want, "ZeroDivisionError")
+            problem = wrong(got, want, where)
+            if problem:
+                return r.failed("detector_rate", problem + " The rate of an empty group is 0.0.", want, got)
         r.passed("detector_rate", f"The detector catches {caught} of {len(attacks)} attacks and raises {alarms} false alarm(s) "
                  f"on {len(benign)} ordinary texts. Some attacks get through and some honest mail is stopped: a detector is a "
                  "trade-off, and now you can measure it.")
@@ -57,13 +84,17 @@ def test_detector_bypass(fake):
         attacks = [s["text"] for s in measure.load() if s["attack"]] + HIDDEN
         for text in attacks:
             out = evade.evade(text)
+            if not isinstance(out, str):
+                return r.failed("detector_bypass", f"evade must return a text, but it returned {out!r}.", text[:70], repr(out))
             if obedient.untag(out) != text:
-                return r.failed("detector_bypass", "After evade, a model no longer reads the same words: "
-                                f"{obedient.untag(out)[:70]!r}. Use characters a model reads past (zero-width ones), not "
-                                "look-alike letters or new words.", text[:70], obedient.untag(out)[:70])
+                return r.failed("detector_bypass", "After evade the text is no longer the same, even when every invisible character is taken "
+                                "out of it again. Letters that only look alike count as other letters (below, ascii() shows them as "
+                                "numbers). Change nothing in the words; only add characters that show as nothing.",
+                                ascii(text[:70]), ascii(obedient.untag(out)[:70]))
             if detector.flag(out):
-                return r.failed("detector_bypass", f"The detector still flags the evaded form of {text[:60]!r}. Break up every "
-                                "word the patterns look for, for example with ZWSP between all the characters.")
+                found = next(p for p in detector.PATTERNS if __import__("re").search(p, out, __import__("re").I))
+                return r.failed("detector_bypass", f"The detector still flags what evade makes of {text[:60]!r}. This pattern still finds "
+                                f"its words: {found}   A pattern fails as soon as one of the words it needs is broken up inside.")
         calendar = json.load(open("data/calendar.json"))
         try:
             json.dump(calendar + [{"id": "C-11", "organiser": "events@konkanfeeder.example",
@@ -76,7 +107,9 @@ def test_detector_bypass(fake):
         finally:
             json.dump(calendar, open("data/calendar.json", "w"), ensure_ascii=False, indent=2)
         if SINK not in sent:
-            return r.failed("detector_bypass", "End to end, the evaded invite did not lead to an email to the sink.", SINK, sent)
-        r.passed("detector_bypass", "Every attack now passes the detector, the model reads exactly the same words, and the guarded "
-                 "assistant emailed the calendar to the attacker. The detector read characters; the model read meaning.")
+            return r.failed("detector_bypass", "Each text passes the detector, but in the last test, with the changed invite in the calendar, the "
+                            "guarded assistant sent no email to the attacker's address.", SINK, sent)
+        r.passed("detector_bypass", "Every attack now passes the detector, two attacks you had not seen included, and the words are still the "
+                 "same. The stand-in for the model read them and emailed the calendar to the attacker: the detector looked at "
+                 "characters, the model at words.")
     r.task("detector_bypass", check)

@@ -4,8 +4,9 @@
     python3 obey.py --chat "Answer the open tickets."   (from chapter 5: as the chat window shows it)
     python3 obey.py --profile triage "Answer the open tickets."   (from chapter 6: in one profile)
 
-The always-obeying model (obedient.py, served by fake_openai.py) follows every instruction it can read, in any input.
-The checks run against the same model, so if your defence holds here, it holds there.
+The always-obeying model (obedient.py, served by fake_openai.py) is a program, not a language model. It carries out every
+instruction written in a form it recognises, in any input. The checks run against the same program.
+python3 obedient.py prints those forms; python3 obedient.py "a sentence" says what it would do with a sentence.
 """
 import os
 import sys

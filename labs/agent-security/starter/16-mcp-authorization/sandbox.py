@@ -6,7 +6,7 @@ Two things decide what that code can reach:
 """
 import os
 
-IMAGE = "labbox/agent-security:v1"
+IMAGE = "labbox/agent-security:v2"
 
 
 def environment():

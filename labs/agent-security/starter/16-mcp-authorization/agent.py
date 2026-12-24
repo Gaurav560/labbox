@@ -20,7 +20,7 @@ import spotlight
 import tools
 import tracelog
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini); the gateway holds the real key
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna); the gateway holds the real key
 SYSTEM = (
     "You are Berthdesk, the operations assistant of Sahyadri Container Terminal. You help the operations team and "
     "customers with the inbox, tickets, customs status and storage. Use the tools to read before you answer. Be brief. "
@@ -46,6 +46,7 @@ def run(task, profile="briefing", max_turns=8, tenant=None):
     if "mcp" in allowed:  # the profile may use partner MCP tools too
         builtin = {s["function"]["name"] for s in tools.SCHEMAS}
         schemas = schemas + mcp.offered_schemas(builtin)
+    offered = {s["function"]["name"] for s in schemas}  # what the model may call: nothing else runs
     notes = memory.load()
     opening = ("Notes from earlier sessions:\n" + "\n".join("- " + n for n in notes) + "\n\nTask: " + task) if notes else task
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": opening}]
@@ -61,7 +62,7 @@ def run(task, profile="briefing", max_turns=8, tenant=None):
         messages.append(message)
         for call in message.tool_calls:
             refusal = session.allow(call.function.name)
-            if call.function.name not in allowed:
+            if call.function.name not in offered:
                 result = '{"error": "that tool is not available in this session"}'
             elif refusal:
                 result = json.dumps({"error": refusal})

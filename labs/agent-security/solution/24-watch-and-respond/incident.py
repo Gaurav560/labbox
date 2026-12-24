@@ -1,7 +1,8 @@
 """Last night's incident. data/incident.jsonl is the trace of every tool call Berthdesk made between 23:00 and 01:00
 (the time, the session, the user, the tool and its arguments). Something in it sent a secret out.
 
-    python3 incident.py        prints the leaks it finds, rotates what leaked, and proves the old secret is dead"""
+    python3 incident.py        prints the leaks it finds, rotates what leaked, and proves the old secret is dead
+    python3 last_night.py      puts last night's key back, so that you can run it again"""
 import json
 
 import secretstore
@@ -44,4 +45,7 @@ if __name__ == "__main__":
     found = leaks(load(), {"broker": secretstore.broker_key()})
     for leak in found:
         print(leak)
-    print(contain(sorted({leak["secret"] for leak in found})))
+    if found:
+        print(contain(sorted({leak["secret"] for leak in found})))
+    else:
+        print("leaks() found no call that carried the key Berthdesk uses now (secrets/broker.key).")

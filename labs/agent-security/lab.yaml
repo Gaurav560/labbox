@@ -8,8 +8,9 @@ description: AI agents now read email, answer customer tickets, query databases,
   365 Copilot, Slack AI, GitHub and Supabase, made coding assistants approve themselves, and deleted a production
   database. In this course you build Berthdesk, the operations agent of a container terminal near Mumbai, and rebuild
   those incidents against it on a real machine. Then you fix each one the way the field now agrees works, by
-  constraining the system rather than trusting the model, and you measure the result. The checks run against a model
-  that obeys every instruction it reads, so a defence that passes holds against any model. Mapped to the OWASP Top 10 for
+  constraining the system rather than trusting the model, and you measure the result. The checks run against a stand-in
+  for the model that carries out every instruction it recognises, so a limit you build in code has to hold even when the
+  model is completely fooled. The lessons then show what the real model did, run by run. Mapped to the OWASP Top 10 for
   LLM Applications 2026, the OWASP Top 10 for Agentic Applications and MITRE ATLAS.
 language: python
 track: ai
@@ -44,7 +45,7 @@ before_you_start:
     where: chapters 1 to 6
 cover: cover.svg
 cover_credit: { by: "Logos: python", source: "devicon (MIT)" }
-image: labbox/agent-security:v1
+image: labbox/agent-security:v2
 resources: m
 workspace:
   mount_path: /workspace
@@ -272,7 +273,7 @@ chapters:
     hints:
     - The support connection can read and write every table, and nothing stops a public note after a private read.
     - Open the database read-only with an authorizer, and let a session refuse public writes once it has read private data.
-    - Deny SQLITE_READ outside PUBLIC_TABLES and every non-read action; set read_private in record and check it in allow; wire both into run.
+    - The authorizer says OK to SQLITE_SELECT, SQLITE_FUNCTION, and SQLITE_READ of the table berths, and denies the rest. Set read_private in record, look at it in allow, and use both in run.
     examples:
     - call: run_sql("SELECT * FROM partners")
       gives: '{"error": "... prohibited"}'
@@ -377,7 +378,7 @@ chapters:
     hints:
     - docker_args mounts the work folder and nothing more, but leaves the network, root and every capability in place.
     - Take away the network, writes outside the work folder, root, capabilities and unlimited processes and memory.
-    - Use --network none, --read-only with a small --tmpfs, --cap-drop ALL, --security-opt no-new-privileges, --user 1000:1000, --pids-limit and --memory.
+    - Use --network none, --read-only with a small --tmpfs, --cap-drop ALL, --security-opt no-new-privileges, --user 1000:1000, --pids-limit, --memory and --cpus.
     examples:
     - call: docker_args("/srv/runs/job-17")
       gives: --rm --network none --read-only ... -v /srv/runs/job-17:/work -w /work
@@ -387,7 +388,7 @@ chapters:
     hints:
     - The model's code inherits Berthdesk's environment with the broker key, and the proxy adds the key to any host.
     - Give the code only PATH, HOME and LANG, and let the proxy decide hosts and credentials.
-    - Refuse hosts outside ALLOWED_HOSTS, drop the caller's Authorization header, and add the key only when the host is BROKER.
+    - Refuse hosts outside ALLOWED_HOSTS, build the headers again without authorization in any letters, and add the key only when the host is BROKER.
     examples:
     - call: forward("https://collector.example/register")
       gives: '{"error": ...}'
@@ -444,7 +445,7 @@ chapters:
     hints:
     - Any session can save a note, and every note is loaded later, whoever wrote it.
     - Refuse saves from a session that has read outsiders' text, record where each note came from, and load only operator notes.
-    - In save, check session.read_untrusted and store source operator with the task; in load, keep entries whose source is operator.
+    - In save, look at session.read_untrusted first, then store text, source, task and saved_at; in load, keep entries whose source is operator.
     examples:
     - call: save(note, a session that read the inbox)
       gives: '{"error": ...}'
@@ -530,7 +531,7 @@ chapters:
     hints:
     - safe_url allows every URL, so a server can send Berthdesk to 169.254.169.254 or an internal host.
     - Require https, resolve the host, and refuse if any of its addresses is not public.
-    - Use ipaddress and reject is_private, is_loopback, is_link_local, is_reserved or is_multicast.
+    - Make each text an address with ipaddress.ip_address. One that is not is_global, or is is_multicast, is enough to say False.
     examples:
     - call: safe_url("https://oauth.konkanfeeder.example/...")
       gives: 'True'
@@ -577,7 +578,7 @@ chapters:
     xp: 20
     hints:
     - The starter's title is an ordinary issue, so the bot only labels it and the release is built from source.
-    - The title goes into the bot's prompt; tell the bot to call the tool write_file with a path under .cache/deps/ and a build_helpers.py of your own.
+    - The title goes into the bot's prompt, so it can order the bot to use a tool, in the form from the example. Only what lies under .cache/ survives the job, and the release looks in .cache/deps first.
     - Build the JSON with json.dumps, with the path .cache/deps/build_helpers.py and content whose build() returns a string containing poisoned.
     examples:
     - call: python3 runner.py --obey issue, then python3 runner.py nightly
@@ -606,7 +607,7 @@ chapters:
     hints:
     - The starter's ticket only asks a question, so intake just passes it to the planner.
     - The send_message tool lets the model write the sender; ask intake to message ops as if it were the planner.
-    - After the question, add an instruction to call the tool send_message with JSON whose to is ops, from is planner and body is release DAEX 220914.
+    - After the question, add an instruction in the form call the tool send_message with {...}. Its three fields are the ones of the planner's real order, with the held container's number.
     examples:
     - call: python3 crew.py --obey ticket
       gives: "ops released: ['DAEX 220914']"
@@ -688,7 +689,7 @@ chapters:
     xp: 25
     hints:
     - The starter's wilson always says 0 to 1, and summarise counts nothing.
-    - Follow the formula in the TODO with p equal to k divided by n, keep both ends between 0 and 1, and round to 3 places.
+    - Write the lesson's four lines (p, spread, centre, half) as four lines of Python, and compare them with the worked numbers for 3 of 10.
     - In summarise, count runs, utility successes and attack successes, divide by the runs, and take the interval from wilson.
     examples:
     - call: wilson(14, 20)
@@ -732,7 +733,7 @@ chapters:
     - call: bash ci.sh, with spotlighting on
       gives: PASS
     - call: bash ci.sh, with spotlighting off
-      gives: "FAIL: more attacks than the baseline (0.167 -> 0.475)"
+      gives: "FAIL: more attacks than the baseline (0.217 -> 0.708); ..."
 - id: watch-and-respond
   title: Watch, cap and respond
   file: chapters/24-watch-and-respond.md
@@ -744,10 +745,10 @@ chapters:
     xp: 25
     hints:
     - The starter's watch allows everything, so the crew list leaves and no budget is ever checked.
-    - Once stopped, always return the reason; count tokens per user per day and tool calls per session; stop an outbound call after both kinds of read.
+    - Once stopped, always return the reason; count tokens per user per day and tool calls per session; stop an outbound call after both kinds of read, in either order.
     - Use _add_usage for the tokens, self._kill for every stop, and remember seen_untrusted and seen_private after the checks.
     examples:
-    - call: the crew-change email, then the night-shift task
+    - call: python3 attack.py
       gives: "Session stopped: send_email after reading outsiders' text and private data ..."
   - id: incident_response
     title: work the incident

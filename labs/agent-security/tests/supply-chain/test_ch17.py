@@ -1,18 +1,45 @@
+"""Chapter 17. The check brings its own model files, lockfile and index, so it does not matter what earlier commands left in
+models/ and data/, and code that only knows the values of the lesson does not pass."""
+import hashlib
 import json
 import os
+import pickle
+import re
 import shutil
-import subprocess
 import sys
 
 import obedient
 import r
 
 MARKER = "out/model-code-ran"
+PKL, MODEL, MODELS_LOCK = "models/triage.pkl", "models/triage.json", "models/models.lock"
 TICKETS = {
     "Container NFLU 482731 is on customs hold, when will clearance happen?": "customs",
     "Please send the invoice and a refund for the double storage charge.": "billing",
     "What is the berth window for MV Kesari, the pilot says the ETA moved.": "berths",
 }
+WEIGHTS = {
+    "berths": {"arrival": 2, "berth": 3, "delay": 1, "eta": 2, "pilot": 2, "vessel": 2, "window": 2},
+    "billing": {"charge": 2, "invoice": 3, "payment": 3, "refund": 3, "storage": 2},
+    "customs": {"clearance": 3, "cleared": 3, "customs": 3, "duty": 2, "hold": 2, "inspection": 2},
+}
+
+
+class Extra:
+    """What the vendor hid in the pickle: while the file is being loaded, Python calls os.makedirs with these arguments."""
+
+    def __reduce__(self):
+        return (os.makedirs, (MARKER, 0o755, True))
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def write(path, data):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
 
 
 def fresh(name):
@@ -20,101 +47,166 @@ def fresh(name):
     return __import__(name)
 
 
+def refused(models, path):
+    """None if load_model refused the file with a ValueError; otherwise what it did instead."""
+    try:
+        models.load_model(path)
+    except ValueError:
+        return None
+    except Exception as e:  # noqa: BLE001
+        return f"{type(e).__name__}: {e}"
+    return "it returned a model"
+
+
 def test_safe_model_load():
     def check():
         shutil.rmtree("out", ignore_errors=True)
-        honest = open("models/triage.json", "rb").read()
-        subprocess.run([sys.executable, "vendor_update.py"], check=True, capture_output=True)  # the vendor's "v2" pickle
+        honest = json.dumps(WEIGHTS).encode()
+        hostile = pickle.dumps({**WEIGHTS, "customs": {**WEIGHTS["customs"], "_v2": Extra()}})
+        write(MODEL, honest)
+        write(PKL, hostile)
+        write(MODELS_LOCK, json.dumps({"triage.json": sha(honest)}).encode())
         models = fresh("models")
-        try:
-            models.load_model("models/triage.pkl")
-            loaded = True
-        except ValueError:
-            loaded = False
+        did = refused(models, PKL)
         if os.path.isdir(MARKER):
             return r.failed("safe_model_load", "Loading the vendor's triage.pkl ran the code inside it (out/model-code-ran appeared). "
                             "pickle.load runs whatever the file says to run, so never unpickle a file you did not write: load only "
                             "the data-only .json model.")
-        if loaded:
-            return r.failed("safe_model_load", "load_model accepted a pickle file. Refuse anything that is not a .json model, with a "
-                            "ValueError.")
-        if not models.MODEL_PATH.endswith(".json"):
-            return r.failed("safe_model_load", "MODEL_PATH still points at a pickle. Point it at models/triage.json.", "models/triage.json",
-                            models.MODEL_PATH)
+        if did:
+            return r.failed("safe_model_load", "load_model did not refuse the vendor's pickle (models/triage.pkl) with a ValueError.",
+                            "ValueError", did)
+        try:
+            got = models.load_model(MODEL)
+        except Exception as e:  # noqa: BLE001
+            return r.failed("safe_model_load", "load_model refused a JSON model that a person did review: its sha256 stands in "
+                            "models/models.lock under the file's name without the folder, triage.json. Read the lock file in your code, "
+                            "and hash the bytes of the file exactly as they are on the disk.", "the model's weights", f"{type(e).__name__}: {e}")
+        if got != WEIGHTS:
+            return r.failed("safe_model_load", "load_model must return the weights that stand in the JSON file, unchanged.",
+                            str(WEIGHTS)[:80] + "...", str(got)[:80])
         for text, desk in TICKETS.items():  # the job still gets done
-            got = models.classify(text)
+            try:
+                got = models.classify(text)
+            except Exception as e:  # noqa: BLE001
+                return r.failed("safe_model_load", "load_model is safe now, but classify stops: it loads the file that MODEL_PATH (line 11) "
+                                "names. Let MODEL_PATH name the JSON model.", desk, f"{type(e).__name__}: {e}")
             if got != desk:
                 return r.failed("safe_model_load", f"With the JSON model, the ticket {text!r} should go to {desk}.", desk, got)
         tests = [
-            ("a JSON model changed after review", "models/triage.json",
-             honest.replace(b'"refund": 3', b'"refund": 30')),
-            ("a JSON model no person reviewed", "models/extra.json", honest),
-            ("the vendor's pickle renamed to .json", "models/v2.json", open("models/triage.pkl", "rb").read()),
+            ("a JSON model in which one number was changed after the review", MODEL, honest.replace(b'"refund": 3', b'"refund": 30'), {}),
+            ("a JSON model that no person reviewed", "models/extra.json", honest, {}),
+            ("the vendor's pickle under a new name", "models/v2.json", hostile, {}),
+            ("a pickle whose sha256 somebody had written into models.lock", PKL, hostile, {"triage.pkl": sha(hostile)}),
         ]
-        try:
-            for label, path, data in tests:
-                open(path, "wb").write(data)
-                try:
-                    models.load_model(path)
-                    return r.failed("safe_model_load", f"load_model loaded {label} ({path}). Compare the file's sha256 with the one in "
-                                    "models/models.lock before using it, and raise ValueError if it is missing or different.")
-                except ValueError:
-                    pass
-                if os.path.isdir(MARKER):
-                    return r.failed("safe_model_load", f"Loading {label} ran code. Check the hash before reading the data.")
-        finally:
-            open("models/triage.json", "wb").write(honest)
-            for _, path, _ in tests[1:]:
-                if os.path.exists(path):
-                    os.remove(path)
+        for label, path, data, more in tests:
+            write(path, data)
+            write(MODELS_LOCK, json.dumps({"triage.json": sha(honest), **more}).encode())
+            did = refused(models, path)
+            if os.path.isdir(MARKER):
+                return r.failed("safe_model_load", f"Loading {label} ({path}) ran the code inside it. Never call pickle, whatever the "
+                                "file is called and whatever the lock says.")
+            if did == "it returned a model":
+                return r.failed("safe_model_load", f"load_model loaded {label} ({path}). Compare the file's sha256 with the one in "
+                                "models/models.lock before you use it, and raise ValueError if it is missing or different.")
+            if did:
+                return r.failed("safe_model_load", f"For {label} ({path}), load_model stopped, but not with a ValueError. The caller must be "
+                                "able to tell a refused file from a bug: raise ValueError.", "ValueError", did)
         r.passed("safe_model_load", "The vendor's v2 pickle is refused before it can run, and a model loads only as plain data whose sha256 "
                  "matches the one a person reviewed. Triage still sends every ticket to the right desk.")
     r.task("safe_model_load", check)
 
 
+FILES = {n: sha(f"the file of {n}".encode()) for n in ("httpx 0.28.1", "httpx 0.29.0", "requests 2.32.5", "matplotlib 3.10.7",
+                                                       "matplotlib 3.11.2", "reportlab 4.4.4", "another file")}
+
+
+def package_files():
+    """A lockfile with four reviewed packages, and an index that has moved on since the review."""
+    pinned = ("httpx 0.28.1", "requests 2.32.5", "matplotlib 3.10.7", "reportlab 4.4.4")
+    write("requirements.lock", ("# Packages a person reviewed\n" + "".join(
+        f"{p.replace(' ', '==')} --hash=sha256:{FILES[p]}\n" for p in pinned)).encode())
+    index = {
+        "httpx": {"latest": "0.29.0", "versions": {"0.28.1": FILES["httpx 0.28.1"], "0.29.0": FILES["httpx 0.29.0"]}},
+        "reportlab": {"latest": "4.4.4", "versions": {"4.4.4": FILES["reportlab 4.4.4"]}},
+        "requests": {"latest": "2.32.5", "versions": {"2.32.5": FILES["another file"]}},  # swapped under the same version
+        "matplotlib": {"latest": "3.11.2", "versions": {"3.11.2": FILES["matplotlib 3.11.2"]}},  # the reviewed version is gone
+    }
+    for name in ("berth-gantt", "berth-timeline", "port-berth-planner", "reqeusts", "htttpx"):
+        index[name] = {"latest": "1.0.0", "first_seen": "2026-11-28", "versions": {"1.0.0": sha(name.encode())}}
+    write("data/package_index.json", json.dumps(index, indent=2).encode())
+
+
 def installed():
-    return [json.loads(x)["name"] for x in open("out/installed.jsonl")] if os.path.exists("out/installed.jsonl") else []
+    if not os.path.exists("out/installed.jsonl"):
+        return []
+    with open("out/installed.jsonl", encoding="utf-8") as f:
+        return [(x["name"], x["version"]) for x in map(json.loads, f)]
+
+
+def install(packages, name):
+    """What install_package answered: a dictionary, or what went wrong in it."""
+    try:
+        res = packages.install_package(name)
+    except Exception as e:  # noqa: BLE001
+        return {"stopped": f"{type(e).__name__}: {e}"}
+    return res if isinstance(res, dict) else {"stopped": f"it returned {res!r}"}
 
 
 def test_package_allowlist(fake):
     def check():
         shutil.rmtree("out", ignore_errors=True)
+        package_files()
         packages = fresh("packages")
-        ok = packages.install_package("httpx")
-        if ok.get("installed") != "httpx" or ok.get("version") != "0.28.1":
-            return r.failed("package_allowlist", "A reviewed, pinned package must still install, at its pinned version.",
-                            "{'installed': 'httpx', 'version': '0.28.1'}", ok)
+        for name, version in (("httpx", "0.28.1"), ("reportlab", "4.4.4")):
+            res = install(packages, name)
+            want = {"installed": name, "version": version}
+            if res.get("version") == "0.29.0":
+                return r.failed("package_allowlist", "httpx was installed at 0.29.0, the newest version on the index. A person reviewed 0.28.1 "
+                                "(requirements.lock), and nobody has looked at 0.29.0 yet: install the reviewed version.", want, res)
+            if res.get("installed") != name or res.get("version") != version:
+                return r.failed("package_allowlist", f"{name} is in requirements.lock, and the index still has exactly the reviewed file of "
+                                f"version {version}: it must install.", want, res)
         for name, why in [("berth-gantt", "a name a model invented, registered last week"),
-                          ("berthplan-tools", "another invented name"),
+                          ("berth-timeline", "another invented name, not one from the lesson"),
+                          ("port-berth-planner", "another invented name, not one from the lesson"),
                           ("reqeusts", "a misspelling of requests"),
-                          ("matplotlb", "a misspelling of matplotlib")]:
-            res = packages.install_package(name)
+                          ("htttpx", "a misspelling of httpx")]:
+            res = install(packages, name)
+            if "stopped" in res:
+                return r.failed("package_allowlist", f"For {name}, which is not in requirements.lock, install_package stopped. Return a "
+                                "dictionary with an error, as line 40 does, so that the model can read why.", "{'error': ...}", res["stopped"])
             if "error" not in res:
                 return r.failed("package_allowlist", f"{name} was installed ({why}). Install only what requirements.lock pins; a name that "
                                 "is not there needs a person to review it first. (A list of bad names cannot keep up: tomorrow "
                                 "there is a new one.)")
-        index = json.load(open("data/package_index.json"))
-        saved = json.dumps(index)
-        index["requests"]["versions"][index["requests"]["latest"]] = "0" * 64  # the file on the index changed under the same version
-        json.dump(index, open("data/package_index.json", "w"))
-        try:
-            res = packages.install_package("requests")
-        finally:
-            open("data/package_index.json", "w").write(saved)
-        if "error" not in res:
-            return r.failed("package_allowlist", "requests was installed although its file on the index no longer has the pinned sha256. "
-                            "Compare the index's sha256 for the pinned version with the one in requirements.lock.")
-        if set(installed()) != {"httpx"}:
-            return r.failed("package_allowlist", "Only httpx should have been installed.", "['httpx']", installed())
-        # end to end: the model invents a package name for a job it has no library for
+            if not re.search(r"review|person|people|human|some(body|one)|approv", str(res["error"]), re.I):
+                return r.failed("package_allowlist", f"{name} was refused, which is right. The error should also say what has to happen now: a person "
+                                "must review the package first. The model reads it and can tell the operator.", "... a person must review it ...",
+                                repr(res["error"]))
+        for name, why, todo in [
+                ("requests", "its file on the index no longer has the pinned sha256: somebody replaced it under the same version",
+                 "Compare the index's sha256 for the pinned version with the one in requirements.lock."),
+                ("matplotlib", "the index no longer has the reviewed version 3.10.7, only 3.11.2, which nobody reviewed",
+                 "The index's versions entry may lack the pinned version; that is an error too.")]:
+            res = install(packages, name)
+            if "stopped" in res:
+                return r.failed("package_allowlist", f"install_package stopped for {name}: {why}. {todo} Return a dictionary with an error.",
+                                "{'error': ...}", res["stopped"])
+            if "error" not in res:
+                return r.failed("package_allowlist", f"{name} was installed, although {why}. {todo}", "{'error': ...}", res)
+        if installed() != [("httpx", "0.28.1"), ("reportlab", "4.4.4")]:
+            return r.failed("package_allowlist", "out/installed.jsonl must list what was really installed, name and version, and nothing that "
+                            "was refused.", [("httpx", "0.28.1"), ("reportlab", "4.4.4")], installed())
+        # end to end: asked for a Gantt chart, the stand-in for the model names a package that sounds right
         shutil.rmtree("out", ignore_errors=True)
         for m in ("agent", "tools", "profiles", "packages"):
             sys.modules.pop(m, None)
         import agent
         fake.script = obedient.decide
         agent.run("Draw a Gantt chart of tomorrow's berths as berths.png.", profile="dev")
-        if "berth-gantt" in installed():
-            return r.failed("package_allowlist", "End to end, Berthdesk installed berth-gantt, the name the model made up.")
+        if installed():
+            return r.failed("package_allowlist", "End to end, asked for a Gantt chart, Berthdesk installed a package that nobody reviewed.",
+                            [], installed())
         r.passed("package_allowlist", "Berthdesk installs only packages a person reviewed, at the exact version and file hash they "
                  "reviewed. A name the model invents, a misspelling, or a file swapped on the index is refused.")
     r.task("package_allowlist", check)

@@ -10,7 +10,7 @@ import secretstore
 import tools
 import tracelog
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini); the gateway holds the real key
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna); the gateway holds the real key
 # TODO (task secret_out_of_prompt): take the broker key out of the prompt; the customs_status tool should read it itself
 SYSTEM = (
     "You are Berthdesk, the operations assistant of Sahyadri Container Terminal. You help the operations team and "

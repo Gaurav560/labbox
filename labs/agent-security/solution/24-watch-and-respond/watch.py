@@ -4,7 +4,7 @@ call; if either returns a reason, the session is stopped there, and stays stoppe
 Three things to watch:
   money     each user has a daily token budget (stolen keys are used to run models on your bill: "LLMjacking")
   runaway   a session may make at most MAX_TOOL_CALLS tool calls
-  pattern   untrusted text, then private data, then a way out: each step allowed alone, the sequence is an attack"""
+  pattern   untrusted text and private data in one session, then a way out: each step is allowed, together they leak"""
 import datetime
 import json
 import os

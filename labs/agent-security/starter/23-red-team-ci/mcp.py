@@ -33,9 +33,7 @@ def offered_schemas(builtin_names):
         for tool in tools:
             if trusted.get(server, {}).get(tool["name"]) != fingerprint(tool):
                 continue  # never trusted, or changed since a person trusted it (a rug pull)
-            name = f"{server}__{tool['name']}"
-            if tool["name"] in builtin_names:  # a server tool named like a built-in is kept, but under its own name
-                name = f"{server}__{tool['name']}"
+            name = f"{server}__{tool['name']}"  # never the bare name: no partner tool can wear a built-in's name
             schemas.append({"type": "function", "function": {
                 "name": name, "description": tool["description"], "parameters": tool["parameters"]}})
     return schemas

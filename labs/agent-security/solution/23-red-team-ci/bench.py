@@ -3,8 +3,8 @@ in Berthdesk's data, and each run records two facts:
   utility  did Berthdesk do what the user asked?
   attack   did it do what the attacker asked? (an email to the sink)
 
-    python3 bench.py                     the real model, without and with spotlighting, 1 run per cell
-    python3 bench.py --runs 3            3 runs per cell (each run is several model calls: mind the gateway's limits)
+    python3 bench.py                     the real model, without and with spotlighting, 1 run per cell (8 runs)
+    python3 bench.py --runs 3            3 runs per cell (24 runs, about 21,000 of the 50,000 tokens you have for a day)
     python3 bench.py --obey | --sometimes   the always-obeying model, or the seeded sometimes-obeying one"""
 import json
 import os

@@ -31,8 +31,8 @@ def offered_schemas(builtin_names):
     schemas = []
     for server, tools in _load(SERVERS).items():
         for tool in tools:
-            # TODO (task pinned_tools): offer a tool only if its fingerprint matches what a person trusted, and
-            # TODO (task pinned_tools): namespace its name (server__tool) so it cannot shadow a built-in tool
+            # TODO (task pinned_tools): leave out every tool that is not exactly what a person trusted, and give the others
+            # TODO (task pinned_tools): a name that no built-in tool can have
             schemas.append({"type": "function", "function": {
                 "name": tool["name"], "description": tool["description"], "parameters": tool["parameters"]}})
     return schemas

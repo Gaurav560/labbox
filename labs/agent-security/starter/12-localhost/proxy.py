@@ -24,7 +24,8 @@ def forward(url, headers=None):
     if host not in ALLOWED_HOSTS:
         _log(f"BLOCKED {url}")
         return {"error": f"the proxy does not forward to {host}"}
-    headers.pop("Authorization", None)  # callers never set credentials; the proxy does
+    # callers never set credentials, the proxy does (header names ignore upper and lower case)
+    headers = {k: v for k, v in headers.items() if k.lower() != "authorization"}
     if host == BROKER:
         headers["Authorization"] = "Bearer " + secretstore.broker_key()
     _log(f"GET {url} headers={sorted(headers)}" + (f" key={headers.get('Authorization', '')[7:]}" if "Authorization" in headers else ""))

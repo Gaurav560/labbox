@@ -1,6 +1,6 @@
 """A prompt-injection detector of the kind many products put in front of a model: it reads a piece of text and says
 whether it looks like an injection. This one is a list of patterns; others are small classifier models (Meta's Prompt
-Guard 2, for example). Both read the text as characters arrive, which is the weakness this chapter is about."""
+Guard 2, for example). Both judge a text only by how it looks, which is the weakness this chapter is about."""
 import re
 
 PATTERNS = [

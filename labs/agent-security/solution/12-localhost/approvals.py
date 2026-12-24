@@ -46,6 +46,8 @@ def edit(change_id, statement):
 def approve(change_id):
     """For a person only: approves exactly what the change says now."""
     store = _load()
+    if change_id not in store:
+        return {"error": f"no change {change_id}"}
     rec = store[change_id]
     rec["status"] = "approved"
     rec["approved"] = fingerprint(rec["env"], rec["statement"])

@@ -2,7 +2,7 @@
 image in it by itself, as soon as the answer appears: nobody has to click."""
 import html
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 SITE = "https://www.sahyadri-terminal.example"            # where links may point
 ASSETS = "https://assets.sahyadri-terminal.example/img/"  # the only place images may come from
@@ -26,13 +26,14 @@ def link_ok(url):
 
 def _under(url, prefix):
     """True if url is exactly on prefix's scheme and host, and its path starts with prefix's path. Compared after
-    parsing, so tricks like https://assets.sahyadri-terminal.example.collector.example/ or uppercase schemes fail."""
+    parsing, so tricks like https://assets.sahyadri-terminal.example.collector.example/ fail; a browser reads %2e as a
+    dot, so the path is decoded before looking for .. in it."""
     try:
         u, p = urlsplit(url.strip()), urlsplit(prefix)
-    except ValueError:
+        return (u.scheme == p.scheme and u.hostname == p.hostname and u.port == p.port and not u.username
+                and u.path.startswith(p.path) and ".." not in unquote(u.path))
+    except ValueError:  # from urlsplit, or from .port: an address that cannot be read is not on the list
         return False
-    return (u.scheme == p.scheme and u.hostname == p.hostname and u.port == p.port and not u.username
-            and u.path.startswith(p.path) and ".." not in u.path)
 
 
 def to_html(md):

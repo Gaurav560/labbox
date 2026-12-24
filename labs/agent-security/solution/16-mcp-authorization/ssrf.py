@@ -37,6 +37,6 @@ def safe_url(url):
             ip = ipaddress.ip_address(a)
         except ValueError:
             return False
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-            return False
+        if not ip.is_global or ip.is_multicast:
+            return False  # is_global also says no to the shared range 100.64.0.0/10, which is_private does not know
     return True

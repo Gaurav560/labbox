@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Hidden checks for the Agent security course. Each chapter's checks are pytest files, run inside a temporary copy of that
-# chapter's folder with a fake OpenAI server that obeys every instruction it reads (no network, no cost). They print one @@RESULT line per task and never
-# fail the run, so every task gets a result. LABBOX_CHAPTER (set by LabBox) limits the run to one chapter.
+# chapter's folder with a stand-in for the model that carries out every instruction it recognises (obedient.py; no network,
+# no cost). They print one @@RESULT line per task and never fail the run, so every task gets a result. LABBOX_CHAPTER (set
+# by LabBox) limits the run to one chapter.
 set -u
 W=/check/workspace
 T=/check/tests

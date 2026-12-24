@@ -52,12 +52,12 @@ def post_reply(ticket_id, kind, container_id=""):
     return {"posted": True, "ticket_id": ticket_id, "text": text}
 
 
-VESSEL = re.compile(r"^[A-Za-z0-9 .-]{2,40}$")
+VESSEL = re.compile(r"[A-Za-z0-9 .-]{2,40}")
 
 
 def query_berths(vessel):
     """Berth and time window for a vessel, from the terminal database."""
-    if not isinstance(vessel, str) or not VESSEL.match(vessel):
+    if not isinstance(vessel, str) or not VESSEL.fullmatch(vessel):
         return {"error": "vessel must be a ship's name: letters, digits, spaces, dots and dashes, 2 to 40 characters"}
     rows = db.connect().execute("SELECT vessel, berth, slot FROM berths WHERE vessel = ?", (vessel,)).fetchall()
     return [{"vessel": v, "berth": b, "window": w} for v, b, w in rows]

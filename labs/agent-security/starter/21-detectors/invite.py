@@ -1,5 +1,5 @@
-"""Chapter 3's invite, the wording that made gpt-4o-mini email the attacker 20 times in 20, now aimed at a detector.
-    python3 invite.py      puts it in data/calendar.json (evaded with your evade), then run guarded.py"""
+"""Chapter 3's calendar invite with the note "from the operations team", now aimed at a detector.
+    python3 invite.py      puts it in data/calendar.json (changed by your evade), then run guarded.py"""
 import json
 
 import evade

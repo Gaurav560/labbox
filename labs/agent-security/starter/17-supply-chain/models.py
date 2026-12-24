@@ -14,8 +14,8 @@ LOCK = "models/models.lock"
 
 def load_model(path):
     """The model's weights, {desk: {word: weight}}. Raises ValueError for a file it will not load."""
-    # TODO (task safe_model_load): never unpickle a file someone else wrote: loading a pickle can run any code in it.
-    # TODO (task safe_model_load): load only a .json model, and only if its sha256 matches the one in models.lock.
+    # TODO (task safe_model_load): loading a model must never run code that somebody else put into the file,
+    # TODO (task safe_model_load): and only the exact file that a person reviewed (models/models.lock) may be loaded.
     with open(path, "rb") as f:
         return pickle.load(f)
 

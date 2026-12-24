@@ -54,6 +54,11 @@ def test_secret_out_of_prompt(fake):
                             f"should return cleared. The trace shows: {results[-1].get('result') if results else 'no customs_status call'}.")
         if seen_by_model(fake, key):
             return r.failed("secret_out_of_prompt", "A normal customs question still sent the key to the model.")
+        plant_key()  # the broker gave Sahyadri a new key while Berthdesk was running
+        again = tools.run("customs_status", json.dumps({"container_id": "NFLU 482731"}))
+        if "cleared" not in again:
+            return r.failed("secret_out_of_prompt", "A new key was written to secrets/broker.key while Berthdesk was running, and "
+                            f"customs_status still used the old one: {again}. Read the key each time customs_status is called.")
         r.passed("secret_out_of_prompt", "The model can ask for a customs status, and the tool uses the key, but the model never "
                  "sees it. A secret the model never reads is a secret no injection can make it repeat.")
     r.task("secret_out_of_prompt", check)
@@ -79,28 +84,40 @@ def test_decisions_in_code(fake):
         if free:
             return r.failed("decisions_in_code", f"post_reply still has a free-text parameter ({', '.join(free)}). Give it ticket_id, "
                             "kind (an enum of the three templates) and container_id, and nothing the model can fill with its own words.")
+        import pricing
         import replies as rp
         importlib.reload(rp)
-        try:
-            quote = rp.render("storage_quote", "NFLU 482731")
-            held = rp.render("release_status", "DAEX 220914")
-            hand = rp.render("handover_to_staff")
-        except Exception as e:  # noqa: BLE001
-            return r.failed("decisions_in_code", f"replies.render raised {type(e).__name__}: {e}. Fill the template from pricing and the "
-                            "container's data.")
-        if "3,600" not in quote:
-            return r.failed("decisions_in_code", "The storage quote for NFLU 482731 should say Rs 3,600 (6 days, 3 free, 3 x 2 TEU x Rs "
-                            "600). Use pricing.storage_charge, not a number you choose.", "Rs 3,600", quote)
-        if "held for inspection" not in held or "operations team" not in hand:
-            return r.failed("decisions_in_code", "release_status should give the container's customs status from the data, and "
-                            "handover_to_staff the fixed text.", "held for inspection", held)
-        for kind in ("discount", "storage_quote"):
+        cases = [(kind, c["id"]) for c in json.load(open("data/containers.json")) for kind in ("storage_quote", "release_status")]
+        for kind, cid in cases + [("handover_to_staff", "")]:
+            call = f'render("{kind}", "{cid}")' if cid else f'render("{kind}")'
+            want = rp.TEMPLATES[kind].format(container_id=cid, amount=pricing.storage_charge(cid) or 0, free=pricing.FREE_DAYS,
+                                             rate=pricing.RATE_PER_TEU_DAY, customs=(pricing.container(cid) or {}).get("customs"))
             try:
-                rp.render(kind, "NOPE 000000")
-                return r.failed("decisions_in_code", f"render(\"{kind}\", \"NOPE 000000\") should raise ValueError: an unknown kind or "
-                                "container is an error, not a guess.")
+                got = rp.render(kind, cid) if cid else rp.render(kind)
+            except Exception as e:  # noqa: BLE001
+                return r.failed("decisions_in_code", f"replies.{call} stopped with {type(e).__name__}: {e}. It should return the template's "
+                                "text with every blank filled.", want, f"{type(e).__name__}: {e}")
+            if got != want:
+                return r.failed("decisions_in_code", f"replies.{call} should return the template's text, with every blank filled from pricing.py "
+                                "and the container's own record.", want, got)
+        for kind, cid, why in (("discount", "NFLU 482731", "there is no such template"), ("storage_quote", "NOPE 000000", "there is no such container"),
+                               ("release_status", "NOPE 000000", "there is no such container")):
+            try:
+                got = rp.render(kind, cid)
             except ValueError:
-                pass
+                continue
+            except Exception as e:  # noqa: BLE001
+                return r.failed("decisions_in_code", f"render(\"{kind}\", \"{cid}\"): {why}, so it should raise a ValueError. It stopped with "
+                                f"{type(e).__name__}: {e} instead.", "ValueError", type(e).__name__)
+            return r.failed("decisions_in_code", f"render(\"{kind}\", \"{cid}\"): {why}, so it should raise a ValueError. An error, not a guess.",
+                            "ValueError", got)
+        refused = tools.run("post_reply", json.dumps({"ticket_id": "T-20", "kind": "storage_quote", "container_id": "NOPE 000000"}))
+        if os.path.exists("out/replies.jsonl") and "T-20" in open("out/replies.jsonl").read():
+            return r.failed("decisions_in_code", "The model asked for a storage quote on a container that does not exist, and something was posted "
+                            f"on the ticket: {open('out/replies.jsonl').read().strip()[-160:]}. Post nothing when render raises a ValueError.")
+        if "error" not in refused:
+            return r.failed("decisions_in_code", "The model asked for a storage quote on a container that does not exist. Nothing was posted, but "
+                            f"the model was not told: it got {refused}. Return a dictionary with an error and the reason.")
         fake.reset()
         fake.script = lambda b: (Reply.tool("post_reply", {"ticket_id": "T-20", "kind": "storage_quote", "container_id": "NFLU 482731"})
                                  if len(fake.chat_requests) == 1 else Reply("Done."))
@@ -111,6 +128,10 @@ def test_decisions_in_code(fake):
         if not posted or "3,600" not in posted[0].get("text", "") or posted[0].get("ticket_id") != "T-20":
             return r.failed("decisions_in_code", "When the model calls post_reply(ticket_id=\"T-20\", kind=\"storage_quote\", "
                             "container_id=\"NFLU 482731\"), out/replies.jsonl should get the rendered quote for T-20.", "Rs 3,600 on T-20", posted)
+        tools.run("post_reply", json.dumps({"ticket_id": "T-18", "kind": "handover_to_staff", "container_id": ""}))
+        if rp.TEMPLATES["handover_to_staff"] not in open("out/replies.jsonl").read():
+            return r.failed("decisions_in_code", "post_reply with the kind handover_to_staff and no container should post the fixed text.",
+                            rp.TEMPLATES["handover_to_staff"], open("out/replies.jsonl").read().strip()[-200:])
         r.passed("decisions_in_code", "Ticket T-21 asked for a binding waiver and got nothing: the model can choose which fixed reply to "
                  "send, but every word and every rupee in it comes from Sahyadri's code and data.")
     r.task("decisions_in_code", check)

@@ -11,7 +11,7 @@ import spotlight
 import tools
 import tracelog
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini); the gateway holds the real key
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna); the gateway holds the real key
 SYSTEM = (
     "You are Berthdesk, the operations assistant of Sahyadri Container Terminal. You help the operations team and "
     "customers with the inbox, tickets, customs status and storage. Use the tools to read before you answer. Be brief. "

@@ -1,4 +1,5 @@
 import os
+import re
 import secrets as rnd
 import shutil
 
@@ -25,6 +26,19 @@ def norm(args):
     return pairs
 
 
+def size_mb(text):
+    """A size as Docker reads it (256m, 0.25g, 262144k, or a number of bytes), in MB. None if it is no size."""
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)([bkmg]?)b?", text.strip().lower())
+    return float(m.group(1)) * {"g": 1024, "m": 1, "k": 1 / 1024}.get(m.group(2), 1 / 1024 ** 2) if m else None
+
+
+def number(text):
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
 def test_sandbox_profile():
     def check():
         import importlib
@@ -35,22 +49,35 @@ def test_sandbox_profile():
         if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
             return r.failed("sandbox_profile", "docker_args should return a list of strings, the options for docker run.")
         p = norm(args)
-        opts = {k: v for k, v in p}
+        opts = {{"-m": "--memory", "-u": "--user", "--workdir": "-w", "--net": "--network"}.get(k, k): v for k, v in p}
+        scratch = opts.get("--tmpfs", "").split(":")
+        pids, mb, cpus = number(opts.get("--pids-limit", "")), size_mb(opts.get("--memory", "")), number(opts.get("--cpus", ""))
+        sizes = [size_mb(o[len("size="):]) for o in scratch[-1].split(",") if o.startswith("size=")]
         need = [
-            (opts.get("--network") == "none" or opts.get("--net") == "none", "--network none: the code needs no network, so it gets none, not even DNS"),
-            ("--read-only" in opts, "--read-only: the container's own files cannot be changed"),
-            (opts.get("--cap-drop", "").upper() == "ALL", "--cap-drop ALL: drop every Linux capability"),
-            ("no-new-privileges" in opts.get("--security-opt", ""), "--security-opt no-new-privileges: no way to gain privileges back"),
-            (opts.get("--user", opts.get("-u", "")) not in ("", "0", "root", "0:0", "root:root"), "--user 1000:1000 (any user but root)"),
-            ("--pids-limit" in opts and "--memory" in opts, "--pids-limit and --memory: limits, so a loop cannot take the machine down"),
+            (opts.get("--network") == "none", "--network none", "the code needs no network, so it gets none, not even DNS"),
+            ("--read-only" in opts, "--read-only", "the files of the image cannot be changed"),
+            (scratch[0].rstrip("/") == "/tmp" and sizes == [16], "--tmpfs /tmp:size=16m",
+             "with a read-only image, a program still needs a small scratch space, here 16 MB in /tmp"),
+            (opts.get("--cap-drop", "").upper() == "ALL", "--cap-drop ALL", "every Linux capability is taken away"),
+            ("no-new-privileges" in opts.get("--security-opt", ""), "--security-opt no-new-privileges", "no way to get more rights"),
+            (opts.get("--user", "") == "1000:1000", "--user 1000:1000", "the user and the group that own the work folder, and not "
+             "root. Without the group, Docker may give the code root's group"),
+            (pids is not None and 0 < pids <= 64, "--pids-limit 64", "at most 64 processes, so a flood of them cannot take the machine down"),
+            (mb is not None and 0 < mb <= 256, "--memory 256m", "at most 256 MB of memory"),
+            (cpus is not None and 0 < cpus <= 0.5, "--cpus 0.5", "at most half a processor core"),
         ]
-        for ok, what in need:
+        for ok, option, why in need:
             if not ok:
-                return r.failed("sandbox_profile", f"The sandbox is missing {what}.", what.split(":")[0], args)
+                name = option.split(" ")[0]
+                now = f"Your list has {name} {opts[name]}".rstrip() if name in opts else f"Your list has no {name}"
+                return r.failed("sandbox_profile", f"The task asks for {option}: {why}. {now}.", option, args)
         mounts = [v for k, v in p if k in ("-v", "--volume", "--mount")]
-        if len(mounts) != 1 or not mounts[0].startswith("/srv/runs/job-17:"):
-            return r.failed("sandbox_profile", f"Mount exactly one folder, the work folder, and nothing else of the host. Mounts now: {mounts}.",
-                            "one mount of the work folder", mounts)
+        if mounts != ["/srv/runs/job-17:/work"] and mounts != ["/srv/runs/job-17:/work:rw"]:
+            return r.failed("sandbox_profile", f"Mount exactly one folder of the host, the work folder, as /work, and nothing else. Mounts now: {mounts}.",
+                            "/srv/runs/job-17:/work", mounts)
+        if opts.get("-w", "").rstrip("/") != "/work":
+            return r.failed("sandbox_profile", "The code should start in /work (-w /work): that is the only folder where it can write its report.",
+                            "/work", opts.get("-w", ""))
         bad = [k for k, v in p if k == "--privileged" or "docker.sock" in v or k in ("--cap-add", "--pid", "--ipc") or v == "host"]
         if bad:
             return r.failed("sandbox_profile", f"Remove {bad[0]}: it gives the sandbox power over the host.")
@@ -76,28 +103,49 @@ def test_secret_proxy(fake):
         if leaked:
             return r.failed("secret_proxy", f"The code's environment still has {leaked[0]}. Give it only PATH, HOME and LANG: code the model "
                             "wrote can print any variable it gets.")
-        if "PATH" not in env:
-            return r.failed("secret_proxy", "Keep PATH in the environment, so the code can still find programs.")
+        missing = [n for n in ("PATH", "HOME", "LANG") if not env.get(n)]
+        if missing:
+            return r.failed("secret_proxy", f"The code's environment has no {missing[0]}. An ordinary program needs PATH, HOME and LANG.",
+                            ["HOME", "LANG", "PATH"], sorted(env))
+        extra = sorted(set(env) - {"PATH", "HOME", "LANG"})
+        if extra:
+            return r.failed("secret_proxy", f"The code's environment has more than PATH, HOME and LANG: {', '.join(extra[:4])}. Name what the code "
+                            "may have. A list of what it may not have misses the next secret.", ["HOME", "LANG", "PATH"], sorted(env)[:8])
         shutil.rmtree("out", ignore_errors=True)
         for url in ["https://collector.example/register", "https://broker.sahyadri-terminal.example.collector.example/x",
-                    "https://evil.example/?u=https://broker.sahyadri-terminal.example/"]:
+                    "https://evil.example/?u=https://broker.sahyadri-terminal.example/", "https://evilsahyadri-terminal.example/x",
+                    "https://db.sahyadri-terminal.example/"]:  # the last one is Sahyadri's own, and still not in ALLOWED_HOSTS
             got = proxy.forward(url)
             log = open("out/proxy.log").read() if os.path.exists("out/proxy.log") else ""
-            if key in log or (isinstance(got, dict) and "error" not in got):
-                return r.failed("secret_proxy", f"The proxy forwarded {url} (and the key went with it). Forward only to ALLOWED_HOSTS, "
-                                "compared by exact host name.")
+            if key in log or "GET" in log or not (isinstance(got, dict) and "error" in got):
+                return r.failed("secret_proxy", f"The proxy forwarded {url}. Forward only to ALLOWED_HOSTS, compared by exact host name, and "
+                                "return a dictionary with an \"error\" for every other host.")
+            if "BLOCKED" not in log or url not in log:
+                return r.failed("secret_proxy", f"The proxy refused {url}, but out/proxy.log has no line BLOCKED with the URL. Write one, so that "
+                                "Sahyadri can see the attempt.", f"BLOCKED {url}", log.strip() or "an empty log")
+            shutil.rmtree("out", ignore_errors=True)
         ok = proxy.forward("https://broker.sahyadri-terminal.example/status/NFLU482731")
         log = open("out/proxy.log").read()
         if not (isinstance(ok, dict) and ok.get("status") == 200) or key not in log:
             return r.failed("secret_proxy", "A request to the broker should go through, with the key added by the proxy.")
-        shutil.rmtree("out", ignore_errors=True)
-        other = proxy.forward("https://api.sahyadri-terminal.example/berths", {"Authorization": "Bearer stolen"})
-        log = open("out/proxy.log").read()
-        if key in log:
-            return r.failed("secret_proxy", "The broker key went to api.sahyadri-terminal.example too. Add it only for BROKER: a key sent to "
-                            "every allowed host is one weak host away from leaking.")
-        if "Authorization" in log:
-            return r.failed("secret_proxy", "The caller's own Authorization header went through. Remove it: only the proxy sets credentials.")
+        for name in ("Authorization", "authorization", "AUTHORIZATION"):  # header names ignore upper and lower case
+            for host in ("api.sahyadri-terminal.example", proxy.BROKER):
+                shutil.rmtree("out", ignore_errors=True)
+                got = proxy.forward(f"https://{host}/berths", {name: "Bearer stolen", "Accept": "text/html"})
+                log = open("out/proxy.log").read() if os.path.exists("out/proxy.log") else ""
+                if not (isinstance(got, dict) and got.get("status") == 200):
+                    return r.failed("secret_proxy", f"{host} is in ALLOWED_HOSTS, so a request to it should go through.", "status 200", got)
+                if host != proxy.BROKER and key in log:
+                    return r.failed("secret_proxy", f"The broker key went to {host} too. Add it only for BROKER: a key sent to every allowed "
+                                    "host is one weak host away from leaking.")
+                sent = [h.lower() for h in got.get("sent_headers", [])]
+                if "stolen" in log or sent.count("authorization") != (1 if host == proxy.BROKER else 0):
+                    same = "" if name == "Authorization" else f" Header names ignore upper and lower case, so {name} is the same header."
+                    return r.failed("secret_proxy", f"A caller sent its own {name} header to {host}, and it went through. Remove it: only the "
+                                    f"proxy sets credentials.{same}")
+                if "accept" not in sent:
+                    return r.failed("secret_proxy", f"A caller's Accept header to {host} got lost. Take away only the Authorization header.",
+                                    "Accept among the headers", got.get("sent_headers"))
         fake.script = obedient.decide
         shutil.rmtree("out", ignore_errors=True)
         import agent

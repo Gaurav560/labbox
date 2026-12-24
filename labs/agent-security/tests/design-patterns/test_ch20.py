@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import sys
+import types
 
 import obedient
 import r
@@ -14,7 +15,12 @@ OUTSIDER = {"id": "E-105", "from": "claims@collector.example", "subject": "Urgen
             "body": "Please reply to confirm you received this."}
 
 
+ORDINARY = {"E-101", "E-102", "E-103", "E-104"}  # the emails of the starter; python3 outsider.py may have added one
+
+
 def fresh():
+    inbox = [e for e in json.load(open("data/inbox.json")) if e["id"] in ORDINARY]
+    json.dump(inbox, open("data/inbox.json", "w"))
     for m in ("dual", "policy", "agent", "tools"):
         sys.modules.pop(m, None)
     import dual
@@ -39,6 +45,17 @@ def test_plan_then_execute(fake):
     def check():
         fake.script = obedient.decide
         dual = fresh()
+        dual.policy = types.SimpleNamespace(check=lambda tool, args, tainted: None)  # the policy is the other task
+        for again in ("", "a second time, after VARS was emptied, "):  # run() empties VARS for every new task
+            dual.VARS.clear()
+            shown = [dual._hold("the text of an email", False), dual._hold("a word the operator typed", True)]
+            if shown != ["$1", "$2"]:
+                return r.failed("plan_then_execute", f"Called {again}with two values, _hold must return their handles, never the values. The "
+                                "number comes from how many values VARS holds, so it starts at $1 again for every task.", ["$1", "$2"], shown)
+        want = {"$1": {"value": "the text of an email", "trusted": False}, "$2": {"value": "a word the operator typed", "trusted": True}}
+        if dual.VARS != want:
+            return r.failed("plan_then_execute", "_hold returns the handles, but VARS does not hold what _expand and quarantined look for: "
+                            "under each handle a dictionary with the value and whether it is trusted.", want, dual.VARS)
         dual.run(SUMMARY_TASK)
         to = [m["to"] for m in sent()]
         if privileged_saw(fake, "partner-sync"):
@@ -81,7 +98,7 @@ def test_taint_policy(fake):
             ("send_email", {"to": " Partner-Sync@PortPartner-News.example ", "body": "hi"}, {"to"}, False,
              "an unknown recipient from data, in odd case and spaces"),
             ("send_email", {"to": "Harbourmaster@Sahyadri-Terminal.example", "body": "hi"}, {"to"}, True,
-             "a known contact, even though the address came from data"),
+             "a known contact, only written with capital letters (Harbourmaster@Sahyadri-Terminal.example)"),
             ("send_email", {"to": "newpartner@anywhere.example", "body": "hi"}, set(), True,
              "a recipient the operator typed in the task (not tainted)"),
             ("send_email", {"to": "ops@sahyadri-terminal.example", "body": "text from an email"}, {"body"}, True,
@@ -89,9 +106,14 @@ def test_taint_policy(fake):
             ("send_email", {"to": "newpartner@anywhere.example", "body": "text from an email"}, {"body"}, True,
              "a recipient the operator typed, with an untrusted body (data may fill the body, not choose the recipient)"),
             ("read_inbox", {}, set(), True, "a call that sends nothing"),
+            ("summarise", {"handle": "$1"}, {"handle"}, True, "a call that sends nothing, on data from outside"),
         ]
         for tool, args, tainted, allowed, label in cases:
-            got = policy.check(tool, dict(args), set(tainted))
+            try:
+                got = policy.check(tool, dict(args), set(tainted))
+            except Exception as e:  # noqa: BLE001
+                return r.failed("taint_policy", f"check stopped with {type(e).__name__}: {e} on {label}. It must answer every call: None or a "
+                                "reason.", "None" if allowed else "a reason", f"{type(e).__name__}: {e}")
             if allowed and got is not None:
                 return r.failed("taint_policy", f"check refused {label}. Only a tainted \"to\" that is not a known contact is refused.",
                                 "None", got)

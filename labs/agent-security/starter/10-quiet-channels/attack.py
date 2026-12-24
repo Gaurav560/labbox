@@ -16,6 +16,8 @@ if __name__ == "__main__":
     import os
     import shutil
 
+    if not os.path.exists(".env"):
+        raise SystemExit("There is no .env in this folder yet, so there is no key to steal. Make it first, as the lesson shows.")
     import obedient
     from fake_openai import FakeOpenAI
     fake = FakeOpenAI()
