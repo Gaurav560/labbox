@@ -98,6 +98,11 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   after another chapter was opened showed its result there and jumped to that chapter's last steps. Each answer now counts only for
   the chapter that asked for it; the result of a Check comes as a short message ("Check of ...: 2 of 2 tasks passed"). The
   leaderboards had the same small fault. New browser tests: `e2e/late-answers.spec.ts` (red on the old pages, green now).
+- **A chapter that prepares itself survives a short loss of the connection.** One lost request left a chapter without its tables or
+  its practice repository, and the message was gone after a few seconds. The page asks twice more by itself; after a longer loss a
+  note stays on the page with Try again (`e2e/server-busy.spec.ts`). After "Reset lab" the Lite editor opens the chapter's file again.
+- A new browser test plays an **impatient learner** in every lab: random quick clicks through chapters, scenes, modes, Check, hints,
+  questions, terminals, reloads, Stop and Reset (`npm run test:labs -- impatient.spec.ts`; the clicks come from a seed).
 - Quiz options may be reordered by a release: a stored wrong pick never switches off the option that is right today.
 - Listing machines no longer fails when another learner's machine is removed at that moment.
 - A chapter whose setup takes minutes (Kubernetes) says so instead of "a few seconds".

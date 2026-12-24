@@ -44,7 +44,7 @@ async function request<T>(method: string, path: string, body?: unknown, again = 
 
   // A read that finds no network for a moment (a phone moving from Wi-Fi to mobile data), or the server just starting
   // again after a release (502, 504), is asked twice more before the page says so. A change is never sent twice, unless
-  // sending it twice does nothing more (`again`: starting a machine that runs already).
+  // sending it twice does nothing more (`again`: starting a machine that runs already, a chapter that prepares itself once).
   const waits = again ? [400, 1500] : [];
   let res: Response;
   for (let i = 0; ; i++) {
@@ -301,7 +301,7 @@ export const api = {
   stepCode: (labId: string, chapterId: string, step: number) =>
     request<StepCode>("GET", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/steps/${step}/code`),
   chapterSetup: (labId: string, chapterId: string) =>
-    request<SetupResult>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/setup`),
+    request<SetupResult>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/setup`, undefined, true),
   /** origin and login: the preview's own address and its one-minute sign-in link (empty: the app's address). */
   machineActive: (labId: string) => request<void>("POST", `/api/labs/${q(labId)}/active`),
   previewTicket: (labId: string) => request<{ ports: PreviewPort[]; origin?: string; login?: string }>("POST", `/api/labs/${q(labId)}/preview/ticket`),

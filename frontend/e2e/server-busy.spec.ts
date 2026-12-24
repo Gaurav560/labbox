@@ -45,3 +45,27 @@ test("no network when the machine starts: asked again by itself, and after that 
   await expect(banner).toHaveCount(0);
   await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
 });
+
+test("no network when a chapter prepares itself: asked again by itself, and after that the page says so with Try again", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic")));
+  let lost = 2;
+  await page.route("**/api/labs/git-without-fear/chapters/*/setup", (route) => (lost-- > 0 ? route.abort("internetdisconnected") : route.continue()));
+  const r = await page.request.post("/api/auth/signup", { data: { username: `prep${Date.now() % 1_000_000_000}`, password: "secret123" } });
+  const { token } = await r.json();
+  await page.goto("/");
+  await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
+  const ready = page.locator(".toast").filter({ hasText: "This chapter's machine is ready" });
+  await page.goto("/labs/git-without-fear"); // a blink of the connection: the practice repository is built all the same
+  await expect(ready.first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator(".busy-banner")).toHaveCount(0);
+
+  lost = 1000; // a longer loss
+  await page.locator("#chapter-select").selectOption("history");
+  const banner = page.locator(".busy-banner");
+  await expect(banner).toContainText("This chapter is not ready on your machine: LabBox could not be reached", { timeout: 30_000 });
+  await expect(ready).toHaveCount(0, { timeout: 15_000 });
+  lost = 0;
+  await banner.getByRole("button", { name: "Try again" }).click();
+  await expect(ready.first()).toBeVisible({ timeout: 90_000 });
+  await expect(banner).toHaveCount(0);
+});
