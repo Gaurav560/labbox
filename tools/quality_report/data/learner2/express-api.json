@@ -1,0 +1,455 @@
+{
+  "lab": "express-api",
+  "chapters": [
+    {
+      "id": "npm-and-packages",
+      "clarity": 4,
+      "depth": 4,
+      "interest": 4,
+      "task": 4,
+      "compared_with": "The npm docs (semantic versioning, package-lock.json), nodejs.org's introduction to npm and The Odin Project's npm lesson. The left-pad story, the integrity line and 'throw node_modules away and rebuild it' are told better here; npx (promised in a title), and what ^ means below version 1.0.0, are missing.",
+      "problems": [
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/03-npm-and-packages.md:350",
+          "quote": "Go deeper: dev dependencies, npx, updates and supply chains",
+          "what_happens": "The title promises npx, and neither this step nor any other chapter says a word about it. I read the step twice to find it.",
+          "fix": "Two sentences: npx runs a package's command without adding the package to the project; here it could only run what the lab holds. Or take npx out of the title."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/03-npm-and-packages.md:239",
+          "quote": "`package.json` says `\"express\": \"^5.3.0\"`. Express 6.0.0 comes out next year. You run `npm install` on a fresh copy",
+          "what_happens": "The question names only package.json. With that alone 'the newest 5.x of that day' is the right answer, as the explanation itself admits, so a learner who reads exactly is marked wrong.",
+          "fix": "Say 'a fresh copy of the project, with its package.json and its package-lock.json'."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/03-npm-and-packages.md:91",
+          "quote": "`version`: its own version (the next step explains the three numbers).",
+          "what_happens": "The next step is the task about scripts. The three numbers come two steps later.",
+          "fix": "Name the step: (the step Version numbers and ranges explains the three numbers)."
+        },
+        {
+          "kind": "output differs",
+          "severity": "low",
+          "where": "chapters/03-npm-and-packages.md:192",
+          "quote": "Leave it running, change the welcome text in `app.js`, and save: Hivelog starts again by itself.",
+          "what_happens": "It does, but Node 26 also wipes the first terminal at every restart and prints two lines the lesson does not show: Change detected in '/workspace/03-npm-and-packages/app.js' and Restarting 'server.js'. The first time it looks as if something broke, and it happens in every later chapter.",
+          "fix": "Show the two lines and say that the screen is cleared at every restart."
+        },
+        {
+          "kind": "wrong fact",
+          "severity": "low",
+          "where": "chapters/03-npm-and-packages.md:175",
+          "quote": "any other script runs as `npm run NAME`",
+          "what_happens": "npm test, npm stop and npm restart also run without 'run', and the list of slips 24 lines further down uses plain `npm test`.",
+          "fix": "'start is one of npm's four special names (start, test, stop, restart); any other script runs as npm run NAME'."
+        },
+        {
+          "kind": "wrong fact",
+          "severity": "low",
+          "where": "chapters/03-npm-and-packages.md:53",
+          "quote": "released npm in January 2010, a year after Node itself",
+          "what_happens": "Node's first release was on 27 May 2009 and npm's on 12 January 2010: less than eight months.",
+          "fix": "'less than a year after Node itself'."
+        },
+        {
+          "kind": "output differs",
+          "severity": "low",
+          "where": "chapters/03-npm-and-packages.md:358",
+          "quote": "`npm outdated` lists packages with newer versions",
+          "what_happens": "A curious learner who tries the deep dive here gets ENOTCACHED from npm outdated, and 'found 0 vulnerabilities' from npm audit (line 362) although the lab has no internet and nobody was asked: a false all-clear.",
+          "fix": "One sentence: both ask the registry, so try them on your own machine; in this lab npm audit says 0 without having looked."
+        }
+      ],
+      "commands": {
+        "ran": 18,
+        "worked": 17,
+        "model_calls": 0
+      },
+      "tasks": [
+        {
+          "id": "npm_script",
+          "first_try": true,
+          "tries": 1,
+          "why_failed": "",
+          "fault": "",
+          "used_hints": false
+        },
+        {
+          "id": "read_semver",
+          "first_try": true,
+          "tries": 1,
+          "why_failed": "",
+          "fault": "",
+          "used_hints": false
+        }
+      ],
+      "different_answer": {
+        "task": "read_semver",
+        "what": "npm install express without a version, and npm install express@5.3.0: both write ^5.3.0 and both pass. For npm_script the text must match the task to the letter: node ./server.js and node server are refused, with a message that shows the wanted text; the task does name the exact commands, so I count that as fair.",
+        "accepted": true,
+        "message": "express ^5.3.0 in dependencies, and the exact 5.3.0 written in package-lock.json: any 5.x for the range, one version for the lock."
+      },
+      "wrong_answer": {
+        "task": "npm_script",
+        "what": "A comma after the last script. Also refused with fitting messages: single quotes, a missing comma, node server.js --watch, start on app.js, --save-exact, ~5.3.0, the dependency typed by hand without npm install.",
+        "refused": true,
+        "message": "Not yet: 03-npm-and-packages/package.json is not valid JSON: Expected double-quoted property name in JSON at position 219 (line 9 column 3). A missing comma or an extra one after the last item is the usual cause.",
+        "helps": true
+      }
+    },
+    {
+      "id": "request-and-response",
+      "clarity": 5,
+      "depth": 4,
+      "interest": 4,
+      "task": 5,
+      "compared_with": "The Express 5 guide and API reference (req.query, res) and MDN's Express tutorial. Easier than both on first reading, with a tested answer for every claim. Thinner on cookies, and it does not warn that Express 5 no longer turns ?filter[status]=weak into an object, which older tutorials show. Tasks and Check compared with freeCodeCamp's Express exercises and Exercism: clearer and fairer.",
+      "problems": [
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/05-request-and-response.md:205",
+          "quote": "Check says: DELETE /hives/5 should answer 204, but it answered 404 (404 usually means the route is missing, or its path is spelt differently).",
+          "what_happens": "That is the answer to a learner who wrote h.id === req.params.id, the text-against-number trap of this very chapter. The route exists and its path is right, so the message sends them to the wrong place.",
+          "fix": "When the 404 carries Hivelog's own {\"error\":\"hive not found\"}, say: the route ran and found no hive 5; req.params.id is text, compare with Number(req.params.id)."
+        },
+        {
+          "kind": "check too loose",
+          "severity": "low",
+          "where": "chapters/05-request-and-response.md:102",
+          "quote": "An empty list is a good answer to a question about a list. It is not a 404.",
+          "what_happens": "A GET /hives that answers 404 {\"error\":\"no hives\"} when nothing fits passes Check, against what the step before the task teaches.",
+          "fix": "Ask once for something that fits no hive, such as /hives?apiaryId=2&status=weak, and expect 200 with []."
+        },
+        {
+          "kind": "typo",
+          "severity": "low",
+          "where": "starter/05-request-and-response/app.js:6",
+          "quote": "reads JSON request bodies into req.body (chapter 5 explains it)",
+          "what_happens": "Chapter 4 explains it (chapters/04-routes.md:35 and 166), and the comment also stands in chapter 4's own file. In chapter 5 the learner looks for an explanation that is not there.",
+          "fix": "'(chapter 4 explains it)' in both files."
+        }
+      ],
+      "commands": {
+        "ran": 10,
+        "worked": 10,
+        "model_calls": 0
+      },
+      "tasks": [
+        {
+          "id": "read_query",
+          "first_try": true,
+          "tries": 1,
+          "why_failed": "",
+          "fault": "",
+          "used_hints": false
+        },
+        {
+          "id": "set_status",
+          "first_try": true,
+          "tries": 1,
+          "why_failed": "",
+          "fault": "",
+          "used_hints": false
+        }
+      ],
+      "different_answer": {
+        "task": "read_query",
+        "what": "One filter with three conditions and String(hive.apiaryId) instead of Number; also a loop over the three keys. For set_status: app.route().delete with find and indexOf and res.sendStatus(204); the array emptied and refilled in place; let instead of const with hives = hives.filter(...); a console.log(req.query) left in the route.",
+        "accepted": true,
+        "message": "req.query read, texts turned into numbers where needed, and filters that combine: one route, many questions."
+      },
+      "wrong_answer": {
+        "task": "read_query",
+        "what": "h.apiaryId === apiaryId without Number. Also refused, each with a message about the real slip: only the first filter counts, filters joined with or, a missing bracket (with line number and line), no check for -1, status without end(), hives = hives.filter on a const, 200 with the hive.",
+        "refused": true,
+        "message": "Not yet: GET /hives?apiaryId=1 should give the hives MR-01,MR-02,MR-03. req.query values are text: compare with Number(apiaryId).",
+        "helps": true
+      }
+    },
+    {
+      "id": "rest-design",
+      "clarity": 4,
+      "depth": 3,
+      "interest": 4,
+      "task": 4,
+      "compared_with": "Google's API design guide (AIP), Microsoft's REST API guidelines, and the CRUD chapters of the usual Express courses. Pagination, stable order and 409 are explained as well as there, with better examples; updating a record, sorting by a parameter and a standard error format (RFC 9457) are missing or get a line.",
+      "problems": [
+        {
+          "kind": "unclear",
+          "severity": "medium",
+          "where": "chapters/10-rest-design.md:285",
+          "quote": "**PUT and PATCH.** `PUT /hives/3` with a whole hive replaces it",
+          "what_happens": "Three lines in a deep dive are all there is: no lesson and no starter file in the 21 chapters has a PUT or PATCH route. Yet chapter 2 and this chapter's own Check yourself (line 69) call PATCH /hives/3 the REST way to mark a hive weak, and the recap says the learner can choose between the two. Somebody finishes a REST course able to create, read and delete, but has never written an update or met its questions (a partly filled body, an empty one, a field that may not change).",
+          "fix": "Make PATCH /hives/:id a task, here or in chapter 12 where it becomes one SQL UPDATE: HiveInput.partial(), 400 for an empty body, 404, 200 with the changed hive."
+        },
+        {
+          "kind": "unclear",
+          "severity": "medium",
+          "where": "chapters/10-rest-design.md:156",
+          "quote": "Check says: Not yet: Send page, perPage, total and pages as numbers.",
+          "what_happens": "The same message for three different slips, and none is about numbers: Math.ceil forgotten (pages 4.8), Math.floor instead (pages 4), and total counted from the items of the page. All four fields were numbers each time. The learner hunts for quotes that are not there.",
+          "fix": "Compare the fields one by one and name the wrong one: 'pages should be 5 (24 inspections, 5 a page), and it is 4.8: round up with Math.ceil'."
+        },
+        {
+          "kind": "output differs",
+          "severity": "low",
+          "where": "chapters/10-rest-design.md:190",
+          "quote": "page 2 shows 14 to 10, and Check shows those ids next to the right ones.",
+          "what_happens": "Check names only the right ones: 'Page 2 of 5 a page, newest first (by date, then by id), should hold inspections 19, 18, 17, 16 and 15.' The learner's own ids are not in it.",
+          "fix": "Best: add '... and it holds 14, 13, 12, 11 and 10' to the message. Or change the sentence."
+        },
+        {
+          "kind": "check too strict",
+          "severity": "low",
+          "where": "chapters/10-rest-design.md:155",
+          "quote": "Leave the stored list as it is.",
+          "what_happens": "Sorting one copy when the file is loaded, instead of at every request, gives the right pages for everything a learner can do in this chapter, and Check refuses it, because it adds a 25th inspection while Hivelog runs. The message does say 'inside the route', so nobody is stuck, but the task text never hints at it.",
+          "fix": "Add to the task: new inspections keep coming in, so sort inside the route."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/10-rest-design.md:247",
+          "quote": "Check says: the same name once it is trimmed: compare the checked name, not the one in req.body",
+          "what_happens": "The answer to a.name.toLowerCase() === name. Only one side is in small letters, which passes the lesson's own try with 'manghar ridge'; the message then talks about trimming and req.body, which are not the mistake.",
+          "fix": "Send 'TAPOLA LAKESIDE' first, with its own message: turn both sides into small letters."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/10-rest-design.md:54",
+          "quote": "**Lowercase, words joined by hyphens or camelCase, consistently**",
+          "what_happens": "The rule says lowercase and its own good example, perPage, is not. It mixes two rules, one for paths and one for names in the query and in JSON. I read the row twice.",
+          "fix": "Two rows: paths in lowercase with hyphens; names in the query and in JSON all in one style, camelCase here."
+        }
+      ],
+      "commands": {
+        "ran": 7,
+        "worked": 7,
+        "model_calls": 0
+      },
+      "tasks": [
+        {
+          "id": "paginate",
+          "first_try": true,
+          "tries": 1,
+          "why_failed": "",
+          "fault": "",
+          "used_hints": false
+        },
+        {
+          "id": "conflict_409",
+          "first_try": true,
+          "tries": 1,
+          "why_failed": "",
+          "fault": "",
+          "used_hints": false
+        }
+      ],
+      "different_answer": {
+        "task": "paginate",
+        "what": "toSorted with an if instead of localeCompare and ||, and the page cut out with a filter on the position instead of slice. Also accepted: reverse() of the oldest first, dates subtracted as Date objects, strictObject, the schema in schemas.js. For conflict_409: a for loop, localeCompare with sensitivity, res.set(\"Location\", ...), the stored name in the error.",
+        "accepted": true,
+        "message": "One page at a time, newest first, with the numbers a client needs to draw page buttons: page, perPage, total and pages."
+      },
+      "wrong_answer": {
+        "task": "paginate",
+        "what": "[...inspections] forgotten, so sort changes the stored list. Also refused: page * perPage, no sorting, sorted by id only, no tie-break, no upper limit, z.number() without coerce, slice(start, perPage); for conflict_409: exact comparison, 400 instead of 409, no Location, req.body after safeParse.",
+        "refused": true,
+        "message": "Not yet: The stored list itself has changed its order: sort a copy, [...inspections], because every other route reads the same list.",
+        "helps": true
+      }
+    },
+    {
+      "id": "security",
+      "clarity": 4,
+      "depth": 4,
+      "interest": 5,
+      "task": 5,
+      "compared_with": "Express's own 'Production best practices: security', the OWASP Node.js cheat sheet and the login chapter of nodebestpractices; for the fun of it, PortSwigger's Web Security Academy. The measured attacks (2,000 guesses a minute, eight guesses through a forged X-Forwarded-For, locking yourself out) beat the first three. They go further on logins: one counter per address and one per account.",
+      "problems": [
+        {
+          "kind": "wrong fact",
+          "severity": "medium",
+          "where": "chapters/16-security.md:121",
+          "quote": "**For changing requests, the browser asks first.**",
+          "what_happens": "Changing or not is not what decides it. From a page on another address I sent a form POST to /login in Chrome: Hivelog's log shows POST /login 415 and no OPTIONS before it. The request arrived; only chapter 6's requireJson refused it. A GET with an Authorization header, which changes nothing, did get an OPTIONS first. A learner leaves believing that CORS keeps other sites from writing, which is how cross-site request forgery gets in.",
+          "fix": "'Before a request that an HTML form could not send (a JSON body, an Authorization header, PUT, PATCH, DELETE), the browser asks first.' Then: a form POST goes straight through, which is one more reason for requireJson."
+        },
+        {
+          "kind": "broken",
+          "severity": "medium",
+          "where": "chapters/16-security.md:156",
+          "quote": "Then open the Preview tab: the table fills again,",
+          "what_happens": "True while Preview lives on the same web address as the lab page: I opened it in Chrome through the platform's own proxy code and the table filled. The platform is also built to give Preview an address of its own (IDE_ORIGIN; the project's notes say it waits for a DNS record). With that on, the learner who has just done the task right sees 'refused to connect': helmet's X-Frame-Options: SAMEORIGIN and frame-ancestors 'self' pass through backend/app/preview.py, and Chrome blocks the frame (ERR_BLOCKED_BY_RESPONSE). The same goes for chapters 17 to 21, whose starters already use helmet().",
+          "fix": "Before IDE_ORIGIN goes on, let the preview proxy drop X-Frame-Options and the frame-ancestors part of the app's policy (the second address already adds its own), with a test that uses helmet's headers."
+        },
+        {
+          "kind": "unclear",
+          "severity": "medium",
+          "where": "chapters/16-security.md:171",
+          "quote": "For logins this is decisive: a script",
+          "what_happens": "Decisive only against one address. The lesson does not say that somebody with a thousand addresses still has 480,000 guesses a day at ravi's account, nor that keepers behind one address (the office network, a mobile carrier) share the five tries, so five typos lock everybody out, right password included. Check then praises: 'guessing a password is now hopeless'.",
+          "fix": "Say both in two sentences, and show in the deep dive a second limiter that counts per account (keyGenerator on the email). Soften the praise in Check."
+        },
+        {
+          "kind": "wrong fact",
+          "severity": "low",
+          "where": "chapters/16-security.md:269",
+          "quote": "save any file of the chapter, or stop Hivelog with **Ctrl + C** and start it again.",
+          "what_happens": "node --watch restarts only for files that Hivelog has loaded with require. I saved public/dashboard.js, public/index.html (the files of the task before) and package.json: no restart, still 429. Saving routes/hives.js restarted it.",
+          "fix": "'save app.js, or stop Hivelog ...'."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/16-security.md:105",
+          "quote": "them and, if they differ, hides the answer from the page.",
+          "what_happens": "The lesson shows Chrome's words for the refused inline script, but never the CORS message, the one every web developer ends up searching for: 'has been blocked by CORS policy: The Access-Control-Allow-Origin header has a value https://office.hivelog.example that is not equal to the supplied origin.'",
+          "fix": "Quote it here, as the helmet step does for its own message."
+        },
+        {
+          "kind": "unexplained word",
+          "severity": "low",
+          "where": "chapters/16-security.md:196",
+          "quote": "RateLimit-Policy: \"10-in-1min\"; q=10; w=60; pk=:YmIwY2Q1MTM2YWU1:",
+          "what_happens": "q, w, r and t are explained right below; pk is not, here or in the second output (line 261).",
+          "fix": "'pk stands for the client: a short fingerprint of its address'."
+        }
+      ],
+      "commands": {
+        "ran": 9,
+        "worked": 9,
+        "model_calls": 0
+      },
+      "tasks": [
+        {
+          "id": "helmet_cors",
+          "first_try": true,
+          "tries": 1,
+          "why_failed": "",
+          "fault": "",
+          "used_hints": false
+        },
+        {
+          "id": "rate_limit",
+          "first_try": true,
+          "tries": 1,
+          "why_failed": "",
+          "fault": "",
+          "used_hints": false
+        }
+      ],
+      "different_answer": {
+        "task": "helmet_cors",
+        "what": "helmet and cors in one app.use above the logger, the origin given as a list; also the origin as a function, cors below the static files, the script in the head with defer or type=module. For rate_limit: the limiter inside routes/login.js, app.post(\"/login\", limiter), handler instead of message, max instead of limit, draft-6, draft-7 or true for the headers.",
+        "accepted": true,
+        "message": "helmet's safety headers on every response, no X-Powered-By, CORS for the office site only, and a dashboard whose script lives in its own file."
+      },
+      "wrong_answer": {
+        "task": "helmet_cors",
+        "what": "app.use(helmet()) below express.static. Also refused, nearly all with the exact cause: cors() without options, a slash at the end of the origin, no https://, the inline script left in, <script> tags copied into dashboard.js, the policy switched off; for rate_limit: 15 * 60, a limiter without a path, the old line still above, limit 6.",
+        "refused": true,
+        "message": "Not yet: GET /hives/3 has helmet's headers, and GET / (the dashboard, the page that needs them most) does not: express.static sends the files before helmet gets its turn. Move app.use(helmet()) above it.",
+        "helps": true
+      }
+    },
+    {
+      "id": "config-logging",
+      "clarity": 4,
+      "depth": 4,
+      "interest": 4,
+      "task": 4,
+      "compared_with": "The Twelve-Factor App (Config, Logs), the configuration and logging chapters of nodebestpractices, and pino's own docs. Checked settings with a clear stop, and the request id carried by a child logger, are taught better here. Missing: that logs go to standard output for the platform to collect, and pino-http, the ready-made form of this middleware.",
+      "problems": [
+        {
+          "kind": "check too loose",
+          "severity": "medium",
+          "where": "chapters/18-config-logging.md:240",
+          "quote": "**Every log line** about the request carries it, in a field called `reqId`.",
+          "what_happens": "I kept req.log = log and added reqId by hand to the 'request' line only. Check passes and says 'in every log line', while the error line, the one with the stack that Monday's story is about, has no id: {\"level\":50,...,\"err\":{...},\"msg\":\"request failed\"}. The learner believes the mystery is solved, and it is not.",
+          "fix": "Look for reqId in the level 50 line too, with a message: the error line has no reqId; give req.log a child logger, so that every line gets it."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/18-config-logging.md:101",
+          "quote": "lists every problem as `NAME: what is wrong`, as the scales did above.",
+          "what_happens": "The lesson's own pattern cannot always do that. zod skips a refine when a field could not be read at all: NODE_ENV=production PORT=abc names only PORT, and the missing secret shows up at the next start. (Check does not ask for it, so nobody is refused.)",
+          "fix": "One sentence at line 59: zod asks this question only when every single field could be read."
+        },
+        {
+          "kind": "check too loose",
+          "severity": "low",
+          "where": "chapters/18-config-logging.md:237",
+          "quote": "8 to 64 letters, digits and dashes, and",
+          "what_happens": "Patterns that also keep a one-letter id or an underscore pass, and so does one that knows small letters only and throws Phone-7F3A-2026 away.",
+          "fix": "Send a three-letter id, one with an underscore and one with capital letters."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/18-config-logging.md:62",
+          "quote": "We also gave it two wrong sets of variables,",
+          "what_happens": "It does not say which, so the two printed lists cannot be compared with anything. (SCALE_SECONDS=5 SCALE_ALARM=loud, and SCALE_ALARM=on alone, print exactly these.)",
+          "fix": "Show the two command lines above the output."
+        },
+        {
+          "kind": "unexplained word",
+          "severity": "low",
+          "where": "chapters/18-config-logging.md:190",
+          "quote": "Log tools (and `grep`, and `jq`) can now filter by any",
+          "what_happens": "jq is not explained and not installed in the lab, and no step ever searches a log: 'one search for one id' (line 282) is told, and the learner only looks at the terminal.",
+          "fix": "Let them do it once: npm start > hivelog.log, the broken request, then grep with its id. Say what jq is, or leave it out."
+        }
+      ],
+      "commands": {
+        "ran": 13,
+        "worked": 13,
+        "model_calls": 0
+      },
+      "tasks": [
+        {
+          "id": "config_env",
+          "first_try": true,
+          "tries": 1,
+          "why_failed": "",
+          "fault": "",
+          "used_hints": false
+        },
+        {
+          "id": "request_id",
+          "first_try": true,
+          "tries": 1,
+          "why_failed": "",
+          "fault": "",
+          "used_hints": false
+        }
+      ],
+      "different_answer": {
+        "task": "config_env",
+        "what": "The rule for the secret chosen before the schema is built, no refine, and the problems one per line instead of joined by semicolons. Also accepted: superRefine, a default in the schema, PORT through transform and pipe, a console.log left in. For request_id: a loop over the characters instead of a pattern, a middleware file of its own, the global crypto, requestId read back from the header.",
+        "accepted": true,
+        "message": "Settings read once, checked, typed and defaulted: a wrong PORT or a missing production secret stops Hivelog at start-up with a clear message."
+      },
+      "wrong_answer": {
+        "task": "request_id",
+        "what": "A pattern without ^ and $. Also refused with fitting messages: any id copied, the example's pattern reused, the wrong field name in the log, the header set too late, no id in the 500 body; for config_env: no coerce, no production rule, no path, only the first problem, printing instead of throwing, a secret of any length. One wrong answer got through: see the first problem.",
+        "refused": true,
+        "message": "Not yet: A good id with something behind it was kept. The pattern must fit the whole text: ^ at its start and $ at its end.",
+        "helps": true
+      }
+    }
+  ],
+  "best_thing": "What the pages print is what the machine prints, and Check reads like a good teacher. Every command the five chapters ask for worked, all ten tasks passed on my first try without a hint, and every 'we tried it' I repeated came out the same (guesses through a forged address, the refused inline script, the eleventh download). I pressed Check about 120 times: every right answer that the task text allows was accepted, also with other library calls, in other files and with console.log lines left in, and the messages for wrong ones nearly always name the actual slip ('The window is 1 second long, and 15 minutes are 900 seconds').",
+  "weakest_thing": "The REST course never builds an update: no PUT or PATCH route in 21 chapters, only three lines in a deep dive. In the security chapter one bold sentence about CORS is wrong ('For changing requests, the browser asks first'), and the login limit is praised as decisive without saying what it does not stop.",
+  "world_class": "almost",
+  "why": "Clear, honest and tested: a learner who reads the lesson and writes sensible code is not refused, and no command it asks for fails. It is not yet at the level of the best because a REST course without an update route has a hole in the middle, one security rule is taught wrongly, and Check lets the log line that matters most go without its id. All of that is repair, not a rewrite."
+}

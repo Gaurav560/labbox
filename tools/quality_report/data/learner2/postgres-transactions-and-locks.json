@@ -1,0 +1,463 @@
+{
+ "lab": "postgres-transactions-and-locks",
+ "chapters": [
+  {
+   "id": "configuration",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "PostgreSQL manual chapter 19 (Setting Parameters, Resource Consumption) and the configuration module of Postgres Professional's DBA1 course",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/04-configuration.md:248 (task at 252-281)",
+     "quote": "`session`: what you changed with `SET` in this session (none here).",
+     "what_happens": "The step before the task shows five sources and says that session has no rows here. A learner who leaves out the three that do appear (default, client, override) gets exactly the 28 rows printed in the task, in the same order, and Check refuses them: 'Leave out the settings your own connection made (sources client, session, override) and the defaults.' The extra rows come from Check itself: seen with pg_stat_statements, it runs SET LOCAL statement_timeout and SET TRANSACTION READ ONLY before the learner's query, and those settings then have the source session.",
+     "fix": "Ignore rows with source session in the comparison, or give Check's connection its timeout and read-only mode as connection options, so that the learner's query sees what the learner saw."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/04-configuration.md:349 (also the mission, line 19)",
+     "quote": "list everything changed on an unknown server.",
+     "what_happens": "pg_settings shows only what applies to your own connection. After both tasks, settings.sql run as postgres still prints 28 rows with work_mem 4096 from the command line: the learner's own ALTER ROLE reports SET work_mem, made two steps earlier, is not in the list, and neither would any other role's or database's setting be. The task text says 'the role you connect as'; the mission and the recap say everything. On a real server that is the change people miss.",
+     "fix": "After the task add one short step: psql -c '\\drds' (or chapter 3's query on pg_db_role_setting) shows the settings made for other roles and databases; run it and find your own work_mem there. Then the recap is true."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-configuration.md:217-221",
+     "quote": "The usual slips, each with its own message from Check",
+     "what_happens": "The most natural beginner's slip is not in the list: SET work_mem = '32MB'; in memory.sql, which ends with psql. Check answers only 'For the reports role the statement still sorts on disk (2 sort(s): external merge)', the symptom the learner already sees.",
+     "fix": "Name the slip in the lesson, and let Check say that SET lasts only for the psql that ran the file."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-configuration.md:253-275",
+     "quote": "every setting that **somebody changed on this server**",
+     "what_happens": "The mission asks where each change was made. The four columns cannot say it: the teammate's two lines in postgresql.auto.conf (random_page_cost, log_temp_files) stand among 13 lines that the installation wrote into postgresql.conf, all with the source 'configuration file'. The useful fifth column, sourcefile, is mentioned and not wanted by Check.",
+     "fix": "Ask for sourcefile too, or end with a query that lists only postgresql.auto.conf, so the learner finds the two changes the story is about."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/04-configuration.md:43-48 and 298-308",
+     "quote": "only after a restart (`shared_buffers`, `max_connections`)",
+     "what_happens": "Reload and restart are only read about. The learner never runs pg_reload_conf() in this chapter and never sees pending_restart turn true, although it works here (ALTER SYSTEM SET max_connections = 120, reload, pending_restart = t).",
+     "fix": "One small try step: change one sighup and one postmaster setting, reload, look at both in pg_settings, then ALTER SYSTEM RESET them."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "work_mem_fix",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "setting_source",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "setting_source",
+    "what": "WHERE source != 'default' AND source != 'client' AND source != 'override', which prints the lesson's 28 rows exactly. (Two other variants were accepted: a positive list of sources with ORDER BY 4, 1; and for work_mem_fix ALTER ROLE reports IN DATABASE gridpay SET work_mem TO '20MB'.)",
+    "accepted": false,
+    "message": "Not yet: Leave out the settings your own connection made (sources client, session, override) and the defaults."
+   },
+   "wrong_answer": {
+    "task": "work_mem_fix",
+    "what": "SET work_mem = '32MB'; in memory.sql, which lasts only for that psql. (ALTER SYSTEM and ALTER DATABASE were refused too, with messages that explain the reason very well; 8MB with the same message as here.)",
+    "refused": true,
+    "message": "Not yet: For the reports role the statement still sorts on disk (2 sort(s): external merge).",
+    "helps": false
+   }
+  },
+  {
+   "id": "index-kinds",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Use The Index, Luke (partial and function-based indexes) and Egor Rogov's PostgreSQL 14 Internals (the BRIN and GIN chapters); reading BRIN's own entries, the late-readings measurement and the skip scan go beyond the first",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/07-index-kinds.md:374",
+     "quote": "| BRIN | 24 kB | 199 ms | 0.92 ms |",
+     "what_happens": "The first task taught \\di+ for looking at an index's size. \\di+ readings_read_at_brin shows 48 kB, twice the table's number, because it adds the free space map; pg_relation_size gives 24 kB.",
+     "fix": "Say which command measured it, or print the pg_relation_size query in the task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-index-kinds.md:333-335",
+     "quote": "The correlation still said 0.9997, so it does not warn you here.",
+     "what_happens": "True and excellent (repeated here: 2,304 pages, 0.99976). But the learner is left with the problem: nothing says what to do when 1% of the rows come late. minmax_multi, the obvious candidate, helps little here (1,792 pages).",
+     "fix": "One sentence: partition by time (chapter 9), so that a late reading goes into its own day's partition."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/07-index-kinds.md:248",
+     "quote": "brin_page_items(get_raw_page('sms_log_sent_brin', 2), 'sms_log_sent_brin')",
+     "what_happens": "Why page 2? The learner cannot repeat this on another index without knowing it.",
+     "fix": "Add: page 0 describes the index, page 1 is the map of the ranges, the entries start on page 2."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-index-kinds.md:94",
+     "quote": "ON meter_events ((payload->>'type'), at DESC)",
+     "what_happens": "An index on an expression, with its double parentheses, is used 290 lines before the step that explains it.",
+     "fix": "Half a sentence there: an index can also be on a computed value, in its own parentheses; more on that below."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-index-kinds.md:133",
+     "quote": "the query's WHERE must **imply** the index's WHERE",
+     "what_happens": "The trap that follows from this rule in real applications is missing: with WHERE status = $1 and a generic plan the partial index is not used (tried: Seq Scan).",
+     "fix": "One line in Go deeper, with plan_cache_mode or a literal in the query as the way out."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-index-kinds.md:156",
+     "quote": "`CREATE INDEX IF NOT EXISTS ...` is handy here",
+     "what_happens": "Chapter 5 taught with force that a plain build stops every recharge while it runs. Here the learner builds on recharges with a plain CREATE INDEX and nobody says a word about it.",
+     "fix": "Add: on a live table write CREATE INDEX CONCURRENTLY IF NOT EXISTS (chapter 5). Check accepts it already."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/07-index-kinds.md:510-511",
+     "quote": "Most of tonight's kinds came from that openness.",
+     "what_happens": "Partial, expression and covering indexes are features of the ordinary B-tree, not added kinds; GIN and BRIN went into the core. That is two of five at best.",
+     "fix": "Say that GiST, GIN and BRIN came from that openness."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "partial_index",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "brin_readings",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "partial_index",
+    "what": "(created_at DESC) INCLUDE (id, meter_id, amount_paise) WHERE status = 'failed', an index-only scan of 1.6 MB. Also accepted: ascending created_at with WHERE status IN ('failed'), (status, created_at DESC) with the same WHERE, another name, CONCURRENTLY; and for the BRIN task pages_per_range = 32, minmax_multi and two columns.",
+    "accepted": true,
+    "message": "The refund queue has its own small index: the failed recharges only, under a megabyte."
+   },
+   "wrong_answer": {
+    "task": "partial_index",
+    "what": "A full index on (status, created_at DESC). (WHERE status <> 'success', an index on id, a B-tree on read_at and a BRIN index on meter_id were refused too, each with its own exact message.)",
+    "refused": true,
+    "message": "Not yet: Fast, but recharges_failed_idx holds all million recharges (30 MB) to serve the 4% that failed. Give the index a WHERE of its own, so that it holds only those, and drop the full one.",
+    "helps": true
+   }
+  },
+  {
+   "id": "01-all-or-nothing",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Designing Data-Intensive Applications, chapter 7, for the ideas; the PostgreSQL manual's chapters on transactions and PL/pgSQL for the practice",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/10-all-or-nothing.md:304 and 346",
+     "quote": "when either meter has no wallet, the function stops with the error `no wallet for meter ...`",
+     "what_happens": "A function with one FOUND check, after the second UPDATE only, gets the green tick 'bad ones change nothing at all'. With it, SELECT transfer(50001, 1, 500) succeeds: meter 50001 has no wallet, meter 1 gets 500 paise from nowhere (the sum of all wallets went from 3747170975 to 3747171475) and transfers records it. Check tries a missing wallet only as the receiver. In a chapter about money that vanishes, a function that makes money passes.",
+     "fix": "Let Check also call transfer(50001, 1, 500) and expect an error and an unchanged total; put that call among the tries at lines 311-318."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/10-all-or-nothing.md:302-304 and 185",
+     "quote": "with that meter's number",
+     "what_happens": "Check never reads the error: RAISE EXCEPTION 'oops' passes, and so does a message with the wrong meter ('no wallet for meter 1' when 50001 has none), which would send a support agent to the wrong consumer. A function that forgets updated_at passes, and so does a constraint without the name the task asks for.",
+     "fix": "Expect the missing meter's number in the message, and look at updated_at. If the constraint's name does not matter, say so."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/10-all-or-nothing.md:218",
+     "quote": "**`FOUND`** is a variable that PL/pgSQL sets after every statement",
+     "what_happens": "Not after every one. Tried: after an EXECUTE whose UPDATE matched no row, FOUND was still true from the UPDATE before it. The manual lists the statements that set it, and EXECUTE is not among them.",
+     "fix": "Say: set by SELECT INTO, PERFORM, INSERT, UPDATE, DELETE and a few more, not by EXECUTE; test it directly after the statement you mean."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-all-or-nothing.md:255-256",
+     "quote": "The meter exists, so the foreign key of `transfers` to `meters` is satisfied, and the wallet does not.",
+     "what_happens": "I had to read it twice: the sentence ends with 'the wallet does not' after 'is satisfied'.",
+     "fix": "The meter exists, so the foreign key is satisfied. Its wallet does not exist, and nothing in the database says so."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-all-or-nothing.md:58",
+     "quote": "Put the ₹800 back into the old wallet, so that you can move it properly later",
+     "what_happens": "Later never comes. The good transfer of the task moves 1,500 paise, and Ojas's new meter stays without his money. The story that opens the chapter so well has no end.",
+     "fix": "Make the good transfer the real one: SELECT transfer(2210, 41877, 80000), and say that his meter switches on again."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-all-or-nothing.md:289 and 329",
+     "quote": "CONTEXT:  SQL statement \"UPDATE wallets SET balance_paise = balance_paise - p_amount, updated_at = now() WHERE meter_id = p_from\"",
+     "what_happens": "The quiz before the task, and the task's own sample output, print the first statement of the solution.",
+     "fix": "Cut the CONTEXT lines in both places, with a remark that psql prints more."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "no_negative",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "atomic_transfer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "atomic_transfer",
+    "what": "Look for the missing wallet first, INSERT the record, then one UPDATE of both rows with CASE and GET DIAGNOSTICS ROW_COUNT = 2, error text built with format(). Also accepted: PERFORM ... FOR UPDATE with $body$ quoting, a helper function change_wallet() in the same file, 'No wallet for meter 50001.' with other capitals; for wallets NOT VALID followed by VALIDATE.",
+    "accepted": true,
+    "message": "Good transfers move money and log it; bad ones change nothing at all."
+   },
+   "wrong_answer": {
+    "task": "atomic_transfer",
+    "what": "One FOUND check only, after the second UPDATE, so a payer without a wallet is not noticed. (No FOUND check at all, RAISE NOTICE instead of EXCEPTION, no row in transfers, and a corrected file that was not loaded again were all refused, with very good messages.)",
+    "refused": false,
+    "message": "PASS: Good transfers move money and log it; bad ones change nothing at all.",
+    "helps": false
+   }
+  },
+  {
+   "id": "connections",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the PgBouncer manual (usage, configuration, feature map) and Crunchy Data's articles on pooling",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/15-connections.md:260",
+     "quote": "PgBouncer reads its file only when it starts, so restart it after every change",
+     "what_happens": "False, and Go deeper says the opposite 95 lines later (RELOAD, 're-read the file without dropping clients'). Tried here: default_pool_size from 10 to 3, kill -HUP $(cat pgbouncer.pid), the log says 'got SIGHUP, re-reading config', and 50 clients then ran on 3 server connections. SHOW CONFIG marks pool_mode and default_pool_size as changeable. A learner who believes it restarts a pooler in front of a live database and drops every client.",
+     "fix": "Teach kill -HUP $(cat pgbouncer.pid) after a change, and keep the restart for listen_addr and listen_port. PgBouncer's usage page describes SIGHUP and RELOAD."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/15-connections.md:239-240",
+     "quote": "tail -1 pgbouncer.log",
+     "what_happens": "pgbouncer -d returns before its log is written. On my very first start I saw 'tail: cannot open 'pgbouncer.log' for reading: No such file or directory' instead of 'process up', although PgBouncer ran. Counted on a busy computer: 2 of 12 first starts gave this error, and 3 of 5 restarts showed an earlier line ('listening on 0.0.0.0:6432'). The lesson says that the log tells whether it is up, so the learner looks for a fault that is not there.",
+     "fix": "Put sleep 1 between the two commands."
+    },
+    {
+     "kind": "broken",
+     "severity": "low",
+     "where": "chapters/15-connections.md:264",
+     "quote": "kill $(cat pgbouncer.pid); sleep 1; pgbouncer -d pgbouncer.ini",
+     "what_happens": "With one client still connected (a psql left open on port 6432 in another terminal) this PgBouncer waits for it after the kill. The new one answers 'FATAL unix socket is in use, cannot continue', the old one ends when the client leaves, and then nothing listens on 6432. The lesson explains only the pidfile message.",
+     "fix": "The reload above removes the need. For a real restart, add: close your psql on port 6432 first."
+    },
+    {
+     "kind": "broken",
+     "severity": "low",
+     "where": "chapters/15-connections.md:354",
+     "quote": "With `admin_users` set, `psql -p 6432 pgbouncer` opens its console",
+     "what_happens": "In this machine PGHOST is db, so the line as printed tries the database server's port 6432: 'connection to server at \"db\" (10.88.9.194), port 6432 failed: Connection refused'. With PGHOST=127.0.0.1 PGUSER=recharge_api in front it works.",
+     "fix": "Print the full line, and the admin_users line to add. SHOW POOLS while the 200 clients run would make a fine try step."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-connections.md:318 and 370-371",
+     "quote": "PgBouncer 1.21 adds prepared statements in transaction mode.",
+     "what_happens": "The recap promises to know what transaction mode breaks. The question every application developer asks, whether the driver's prepared statements survive it, gets one line in a timeline.",
+     "fix": "Two sentences in the pool_mode step: drivers prepare statements behind your back; since 1.21 PgBouncer keeps track of them (max_prepared_statements, 200 here), and before that they were the usual reason why transaction mode broke an application."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/15-connections.md:211",
+     "quote": "PgBouncer does the same SCRAM password exchange as",
+     "what_happens": "SCRAM is explained in chapter 19, four chapters later.",
+     "fix": "Add: (Postgres's password check, in which the password itself never travels; chapter 19)."
+    }
+   ],
+   "commands": {
+    "ran": 15,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "conn_limit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "use_pooler",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "conn_limit",
+    "what": "Limit 5, and end only the 65 surplus sessions (ORDER BY backend_start OFFSET 5), so that the tool keeps five of its own. Also accepted for use_pooler: pool_mode and pool_size on the gridpay line of [databases], and a pool of 5.",
+    "accepted": true,
+    "message": "The report tool can never take more than 5 connections again."
+   },
+   "wrong_answer": {
+    "task": "conn_limit",
+    "what": "ALTER ROLE reports CONNECTION LIMIT 5 and nothing else. (For use_pooler, session mode, the default size and statement mode were refused, each with its own reason.)",
+    "refused": true,
+    "message": "Not yet: The limit applies to new connections: the report tool still holds 70 it opened before. End them.",
+    "helps": true
+   }
+  },
+  {
+   "id": "pitr",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "PostgreSQL manual chapter 25.3 (Continuous Archiving and Point-in-Time Recovery) and the pgBackRest user guide; the drill before the accident, the witness table and finding the transaction with pg_waldump make this more practical than both",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/17-pitr.md:441 (and Check's message)",
+     "quote": "| 50,000 wallets, but a lower total | The last recharges are missing: the copy is still replaying (ask again in a second), or the target is too early |",
+     "what_happens": "The third cause is the easiest slip of the whole task: no recovery.signal. Tried: the copy starts without any complaint, pg_is_in_recovery() says f, and it has 50,000 wallets with the total 3747317905, because it replays only the WAL inside base and ignores the target. The table and Check name the other two causes, so the learner moves the target again and again and nothing changes.",
+     "fix": "Add to that row, and to Check's message: or recovery.signal was missing when it started; then restore.log has no line 'starting point-in-time recovery'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/17-pitr.md:259",
+     "quote": "cat >> drill/postgresql.auto.conf <<'EOF'",
+     "what_happens": "Chapter 4 says of this very file: never edit it by hand. A careful learner stops here.",
+     "fix": "One sentence: that rule is for a running server; this copy has not started yet, and pg_basebackup -R writes its lines into the same file."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/17-pitr.md:517-523",
+     "quote": "31 tx:        724",
+     "what_happens": "A learner who followed the drill sees two transactions with 31 deletes, not one: holiday_tariffs is dropped twice, in the drill and when it is put away (line 332).",
+     "fix": "Show both lines, or say 'the ones with 31'."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/17-pitr.md:212",
+     "quote": "`receivewal.log` says `requested WAL segment ... has already been removed`",
+     "what_happens": "With old files in front of a brand-new database server the log said something else: 'requested starting point 0/0D000000 is ahead of the WAL flush position of this server'. (I made this case by copying old files into a new machine; the cleaning block below repairs it as well.)",
+     "fix": "Mention both messages, or say 'an error about the starting point or a removed segment'."
+    }
+   ],
+   "commands": {
+    "ran": 19,
+    "worked": 19,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "archive_on",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "recover_point",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "recover_point",
+    "what": "Stop before the transaction (recovery_target_xid from pg_waldump, inclusive = off), settings on pg_ctl's command line, leave the copy paused and read-only, and move the rows with COPY ... TO STDOUT | COPY ... FROM STDIN. Also accepted for archive_on: absolute paths, --synchronous, nohup alone, a base backup without WAL (-X none). A break in the middle and night.sql run twice were judged fairly too.",
+    "accepted": true,
+    "message": "Recovered to the second before the DELETE, and every wallet is back, to the paisa."
+   },
+   "wrong_answer": {
+    "task": "recover_point",
+    "what": "touch restore/recovery.signal forgotten, rows copied back with the lower total. (For archive_on no --slot, a tar backup, a backup older than the archive and an archive that ended with its command were each refused with an exact message.)",
+    "refused": true,
+    "message": "Not yet: gridpay's wallets are back, but not as they were just before the DELETE (the support log recorded the total). Either you copied them while the recovered server was still replaying (pg_is_in_recovery() must say f), or its target is not between 'before bulk fix' and 'bulk fix done'. Empty gridpay's wallets (TRUNCATE wallets) before you copy again.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "Chapter 17: a harmless drill first, then the real accident with its own witness table, and a Check that accepts every right way to recover and names the exact mistake in the wrong ones. In all five chapters the lesson's outputs matched mine almost line for line.",
+ "weakest_thing": "Small gaps between what the lesson or Check says and what is true: Check refuses a settings list identical to the lesson's (chapter 4), passes a transfer that makes money from nothing (chapter 10), and chapter 15 says that PgBouncer cannot reload its file.",
+ "world_class": "almost",
+ "why": "All ten tasks passed on the first try from the lesson alone, and the explanations, measurements and failure messages are at the level of the best material I know on Postgres operations. It is not a yes yet because one sensible answer is refused, one wrong function gets a green tick, and one production habit is taught wrongly. Each is a repair of a few lines."
+}

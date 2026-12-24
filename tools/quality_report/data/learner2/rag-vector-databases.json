@@ -1,0 +1,415 @@
+{
+ "lab": "rag-vector-databases",
+ "chapters": [
+  {
+   "id": "embeddings",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Jay Alammar's The Illustrated Word2vec, the semantic search chapter of the Hugging Face LLM course, and the sentence-transformers documentation (from memory, not opened again). The lesson is better on reading scores honestly (unrelated texts score 0.42, closed against open scores 0.83). It is thinner on how the words of a text become one vector (tokens, layers, pooling), and those sources draw the space, this one does not.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/02-embeddings.md:154",
+     "quote": "Give it a generator, and it does not complain: it packs the generator itself into an array, whose shape is then the empty `()`.",
+     "what_happens": "True only without dtype. The same paragraph teaches dtype=np.float32, so the likely beginner's line is np.array(model().embed(texts), dtype=np.float32), and that does complain: TypeError: float() argument must be a string or a real number, not 'generator'. The sign the task step tells the learner to look for (line 193, If it prints `()`) then never appears. Check shows the TypeError and the line, so the learner gets out, but the screen contradicts the lesson.",
+     "fix": "Name both signs at 154 and 193: without dtype the shape is (); with dtype=np.float32 NumPy stops with TypeError ... not 'generator'. The cure is the same: list(...) first."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-embeddings.md:32",
+     "quote": "An embedding: a text as a point in space",
+     "what_happens": "The step promises points in space and line 270 says Picture each vector as an arrow, but there is no picture of points or of arrows, only rows of numbers and a table of angles. This is the one picture every good course on embeddings has.",
+     "fix": "Draw the lab's own sentences (or the 31 sections) as points on a flat map, and the three arrows of the worked example, [3, 4], [4, 3] and [-4, 3], with their angles."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-embeddings.md:433",
+     "quote": "**Local or API.** bge-small runs on a laptop processor and costs nothing per text.",
+     "what_happens": "Two things a learner needs when changing the model are missing here and in the whole course: how the words of a text become one vector, and that many models want questions and documents marked differently (a query: or passage: prefix, or an input type setting). Whoever swaps the model into embed(), which treats both alike, gets worse results without any error.",
+     "fix": "Add two short paragraphs to this deep dive: from word pieces to one vector, and questions and documents may need different settings, read the model's page."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-embeddings.md:51",
+     "quote": "every embedding model has a fixed size, but each model has its own.",
+     "what_happens": "The table below lists text-embedding-3-small as 1,536, but chapter 7 (line 424) says you can ask that model for fewer numbers, and this chapter's own deep dive (line 443) says some models allow it. Taught as a rule here, taken back twice later.",
+     "fix": "Say most models have a fixed size, and that a few newer ones let you ask for fewer numbers (deep dive)."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-embeddings.md:145",
+     "quote": "NumPy's `np.array` makes a matrix from a list of rows",
+     "what_happens": "This is the first time NumPy is named in the course. before_you_start says it is not required and explained where it is used, but nobody says what NumPy is or that np is its short name.",
+     "fix": "One sentence: NumPy is Python's library for tables of numbers; the file imports it as np."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/02-embeddings.md:329",
+     "quote": "| `cosine([1, 1], [2, 2])` | 1.0 | the same direction; the lengths do not count |",
+     "what_happens": "The formula written in the usual way gives 0.9999999999999998 for this row. The lesson says try three rows of the table and does not say why the fourth is left out. Check accepts it, but a careful learner who tries it thinks something is wrong.",
+     "fix": "Add half a sentence: this one may print 0.9999999999999998, a rounding error in the last place, and that is fine."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-embeddings.md:328",
+     "quote": "| `cosine([3, 4], [4, 3])` | 0.96 | the one we did by hand |",
+     "what_happens": "Check's messages for cosine name the call but not what came back. Two learners who do divide by both lengths read Divide by both lengths (brackets forgotten: the call gives about 8) or Dot product divided by the product of the two lengths (result rounded to 3 places, as similar.py prints it) and see nothing to change.",
+     "fix": "Add the value: cosine([1, 1], [2, 2]) gave 8.0, and it must be 1.0."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/02-embeddings.md:160",
+     "quote": ">>> embed([\"A tiger crossed the path.\"])[0][:8]",
+     "what_happens": "Written as a Python session, but the real session prints array([-0.01946, -0.01331822, ...], dtype=float32), not a list with three decimals.",
+     "fix": "Show the real output, or say the numbers are rounded here."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "embed_texts",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cosine",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "cosine",
+    "what": "Pure Python: one loop with three running sums and ** 0.5, no NumPy at all. Also tried: both vectors normalized first, then @ and .item(). For embed: a prepared np.zeros matrix filled row by row, and one text at a time with np.vstack.",
+    "accepted": true,
+    "message": "Cosine similarity: how alike two directions are, whatever the lengths. Every search by meaning in this course ranks by it."
+   },
+   "wrong_answer": {
+    "task": "cosine",
+    "what": "Brackets forgotten round the two lengths: np.dot(a, b) / np.linalg.norm(a) * np.linalg.norm(b)",
+    "refused": true,
+    "message": "Not yet: Divide by both lengths: [1, 1] and [2, 2] point the same way, so their cosine is 1.0 whatever their size. cosine([1, 1], [2, 2])",
+    "helps": true
+   }
+  },
+  {
+   "id": "ivf",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The IVF part of Pinecone's Faiss: The Missing Manual, the FAISS wiki's guidelines and the pgvector README, from memory (its changelog, which I opened, of 8 December 2026, confirms the lesson's sentence about the new default for probes). Building the index by hand on 100,000 vectors goes further than those; training on a sample, and a measured choice of the number of lists, are thinner.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/05-ivf.md:102",
+     "quote": "`build_lists` should give three arrays: `[0, 2]`, `[1, 3]` and an empty one.",
+     "what_happens": "A usual beginner's version, append the rows to Python lists and return [np.array(rows) for rows in lists], prints exactly the three lines the lesson shows and passes Check. But np.array([]) holds decimal numbers, so in the next task the lesson's own command (lines 200 to 212, nprobe=3) crashes inside a correct ivf_search: IndexError: arrays used as indices must be of integer (or boolean) type. Both tasks still show PASS, so the learner looks for the fault in the wrong function. Plain Python lists pass Check and crash the same way.",
+     "fix": "Let Check run this small case with its empty third list and refuse an empty list that is not an array of whole numbers: The empty list must hold whole numbers too: np.array(rows, dtype=int), or np.flatnonzero. Or say it in one line under the table."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/05-ivf.md:140",
+     "quote": "and below\nit the real recall you will measure:",
+     "what_happens": "Recall is the yardstick of this chapter and the next ones. The learner meets it in this sentence, in the picture (1: 52%, 4: 74%), in Check's message and in the output of ivf_bench.py, and it is explained only at line 271, two steps after the benchmark, because the history step stands between the run and the step that reads the results.",
+     "fix": "Explain it here at first use (of the true 10 nearest, the share the index returned), and put the step Recall against speed directly after the task, before the history."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-ivf.md:24",
+     "quote": "It is already written for you in `train_centroids`, and it repeats two\nsimple moves:",
+     "what_happens": "The step opens lines 156 to 168, but np.add.at, np.bincount and counts[moved, None] are never explained, although before_you_start promises that each NumPy operation is explained where it is used. And after two simple moves come four numbered points.",
+     "fix": "Explain the three calls in one line each, and write: it starts, then repeats two simple moves."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-ivf.md:189",
+     "quote": "| `nprobe` is the number of lists | exactly the brute-force answer |",
+     "what_happens": "np.argpartition(-(centroids @ query), nprobe)[:nprobe], a very usual slip, is refused with ValueError: kth(=50) out of bounds (50) and the line, but not with when it happens. Chapter 7 explains the same slip very well (With every row on the shortlist ... places are counted from 0).",
+     "fix": "Use chapter 7's kind of message here: with every list probed (50 of 50), your function stopped with ..."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "build_lists",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "ivf_search",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "ivf_search",
+    "what": "Row by row with a generator and heapq.nlargest, no top_k and no concatenate. Also tried: the k best of each list, then merged; straight-line distance in place of the dot product with cosine per row; np.take and argsort. build_lists with argsort and np.split, and with Python lists and dtype=int.",
+    "accepted": true,
+    "message": "IVF: look only in the nearest lists. nprobe is the dial between speed and recall."
+   },
+   "wrong_answer": {
+    "task": "ivf_search",
+    "what": "Returned the positions among the candidates in place of the rows of the full matrix",
+    "refused": true,
+    "message": "Not yet: Those are positions among the candidates, not rows of the full matrix. The score at position i belongs to row candidates[i].",
+    "helps": true
+   }
+  },
+  {
+   "id": "quantization",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Hugging Face's article on binary and scalar embedding quantization and Qdrant's vector quantization guide (both from memory). Same ideas, but here the learner builds them, measures the loss (99.2%, 57.2%, 99.8%), sees why this lab's bit search is slower than floats, and gets a real server price with the date it was looked up. It also has TurboQuant (Qdrant 1.18, May 2026), which I checked.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/07-quantization.md:111",
+     "quote": "- `scales` has one number per column and the type `np.float32`.",
+     "what_happens": "Chapter 3 teaches keepdims=True as what lets a division take each row by its own number (03-vector-search.md:58). A learner who does the same per column, np.abs(m).max(axis=0, keepdims=True), has a function that works: the lesson's command prints the same codes and values (only double brackets round the scales), and quant_bench.py gives the same 99.2%. Check refuses it: Not yet: One float32 scale per column: m has 3 columns here. Three scales for 3 columns is what the function returned, so the message does not say what to change. The same message comes for scales in float64 and for scales worked out per row.",
+     "fix": "Accept a single row of scales, or say what differs: your scales have the shape (1, 3), one flat row of 3 numbers is needed, leave keepdims out. Give the wrong type and axis=1 messages of their own."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/07-quantization.md:185",
+     "quote": "A ranger works the same way who wants to know which of five camps she reaches first.",
+     "what_happens": "I had to read it twice.",
+     "fix": "A ranger who wants to know which of five camps she can reach first works the same way."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/07-quantization.md:118",
+     "quote": "| -0.2, 0.1, 0.4 | 0.4 / 127 = 0.00315 | -64, 32, 127: it has its own scale, so it uses all the levels too |",
+     "what_happens": "-0.2 lies exactly half way between two levels. A learner who types this column without dtype=np.float32 gets -63 with the usual code, not -64. Check accepts both, but the table looks broken.",
+     "fix": "Use a value that is not a tie, for example -0.3 (code -95)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-quantization.md:261",
+     "quote": "cd /workspace/07-quantization && python quant_bench.py",
+     "what_happens": "The benchmark is run at the end of the task, the history step comes next, and only then the step that explains the numbers.",
+     "fix": "Put Smaller vectors, measured directly after the task, and the history after it."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "quantize_int8",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "binary_rescore",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "binary_rescore",
+    "what": "np.bitwise_count on codes ^ query in place of hamming, sorted() by (distance, row), scores with @, a loop for the pairs. Also tried: argsort and one np.dot per row. quantize_int8 with a loop over the columns and np.rint, with np.where and np.clip in float64, with floor(x + 0.5), and with the zero column's scale 1/127.",
+    "accepted": true,
+    "message": "32 times less memory for the search, and nearly all of the accuracy back by rescoring a shortlist: this is binary quantization, as Qdrant and others offer it."
+   },
+   "wrong_answer": {
+    "task": "quantize_int8",
+    "what": "No rounding: (m / scales).astype(np.int8), which cuts the fraction off",
+    "refused": true,
+    "message": "Not yet: 0.7 divided by its scale is 88.90, and the nearest whole number is 89. It was cut, not rounded: round first, and only then change the type to np.int8.",
+    "helps": true
+   }
+  },
+  {
+   "id": "hybrid",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Chapter 11 of Introduction to Information Retrieval (Manning, Raghavan, Schuetze), Elastic's Practical BM25 series and Qdrant's hybrid search articles, all from memory. Those explain BM25 as well or in more theory; none of them lets you compute it by hand, fuse it, and then shows with ranks and arithmetic on 26 questions that hybrid search is worse at first place (15 against 20).",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/09-hybrid.md:170",
+     "quote": "was introduced at the TREC-3 evaluation in **1994**, where it was among the best.",
+     "what_happens": "TREC is explained only in chapter 12 (line 184).",
+     "fix": "Add: TREC, a yearly contest for search systems."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "bm25_scores",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "rrf_fuse",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "bm25_scores",
+    "what": "Chunk by chunk in place of word by word, with collections.Counter, dict.fromkeys and np.log. Also tried: whole NumPy columns per word in float32, skipping words no chunk has. rrf with a defaultdict and reverse=True, and with a set of all ids and ranking.index, which turns ties round (the lesson says that is right, and Check agrees). Debug prints left in do no harm.",
+    "accepted": true,
+    "message": "BM25, the default ranking formula of Lucene and Elasticsearch: exact words, rare ones counted most."
+   },
+   "wrong_answer": {
+    "task": "rrf_fuse",
+    "what": "enumerate(ranking) without start=1, so the first place has rank 0",
+    "refused": true,
+    "message": "Not yet: rrf([['a', 'b', 'c'], ['c', 'd', 'b']], k=1): the first place has rank 1, not 0. b gets 1/3 + 1/4 here, more than a's 1/2 (enumerate starts at 0 unless you say start=1).",
+    "helps": true
+   }
+  },
+  {
+   "id": "rerank",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Pinecone's Rerankers and Two-Stage Retrieval and the Retrieve and Re-Rank page of the sentence-transformers documentation, both from memory. As good on the idea and better on the measured price (hybrid 6 ms, both stages about half a second). Thinner on what goes into the model and how much of it is read. The gain in quality is measured only in chapter 12.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-rerank.md:28",
+     "quote": "| reads | the question alone, the chunk alone | the question and the chunk **together** |",
+     "what_happens": "Nothing says that this model reads a limited length, question and chunk together, and cuts the rest off without a word. I tried it: a text of about 1,000 words whose last sentence holds the answer scored -10.1, the sentence alone 8.6. Fieldbook's chunks are short, but the first long chunk in the learner's own project fails silently.",
+     "fix": "One more row in this table: how much it reads, 512 tokens for the question and the chunk together; the rest is cut off."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/10-rerank.md:162",
+     "quote": "Stage 1 only has to get the right chunk **into** the 20 (its hit rate at 20)",
+     "what_happens": "Hit rate is explained in chapter 12. It comes back in the answer to the last quiz (line 264).",
+     "fix": "Say: the share of questions whose right chunk is among the 20, called the hit rate at 20."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-rerank.md:87",
+     "quote": "| the chunks you were given | unchanged |",
+     "what_happens": "Copies returned correctly, but the caller's list put in order with chunks.sort(...): refused, which is fair, with Your function wrote into the chunks it was given. Return copies. The learner did return copies and finds nothing to repair.",
+     "fix": "A message of its own for this case: your function re-ordered the list it was given; use sorted(...), which makes a new list."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/10-rerank.md:174",
+     "quote": "Its `hybrid` method does stage 1, and it takes the number of chunks you want as `k`.",
+     "what_happens": "Stage 1 written out with index.dense, index.keyword and rrf gives the same candidates on the real index, but Check stops with AttributeError: 'Stub' object has no attribute 'chunks'. The text does name hybrid, so refusing is fair; a message about a Stub the learner never made is not.",
+     "fix": "Say it in the lesson's words: use index.hybrid(question, k=first) for stage 1."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/10-rerank.md:300",
+     "quote": "Here, each candidate cost about 70 ms on two CPUs.",
+     "what_happens": "The notes page still shows 70 ms; the chapter says 25 ms everywhere. The caption corrects it, but the page is what a learner keeps.",
+     "fix": "Replace the page when lesson pictures may be made again."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "rerank",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "two_stage",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "rerank",
+    "what": "One question and chunk at a time, title and text joined by hand with an f-string, heapq.nlargest and {**chunk, \"rerank\": score}. Also tried: chunk.copy() with sort(key=...), and sorted(zip(scores, chunks), reverse=True).",
+    "accepted": true,
+    "message": "A cross-encoder reads the question and each chunk together, so it sees what a single vector cannot: which chunk answers."
+   },
+   "wrong_answer": {
+    "task": "rerank",
+    "what": "np.argsort(scores)[:top_n] without turning the order round: the five worst chunks",
+    "refused": true,
+    "message": "Not yet: Those are the worst chunks, worst first: turn the order around, the highest score comes first.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The numbers are true and used honestly. I measured again the scores, recalls, ranks and percentiles these five chapters state, and they came out the same; the outputs match line by line except for times. The lessons say when a method loses: IVF slower than brute force at nprobe 64, hybrid search losing the jeep question, bits slower than floats in this lab's code. Check's messages name the actual mistake.",
+ "weakest_thing": "Chapter 2. It calls a text a point in space and a vector an arrow without one picture of either, does not say how the words of a text become one vector, and is wrong about what np.array does with a generator once dtype is given.",
+ "world_class": "almost",
+ "why": "All ten tasks passed at the first try from the lesson alone, and every command ran. Of 36 other right versions Check accepted 35 and refused one (int8 scales kept as one row with keepdims=True, the habit chapter 3 teaches), and one usual version of build_lists passes Check and then crashes the lesson's next command. Hybrid search and quantization are as good as anything I know on the subject; the distance to world class is these two checks, recall used before it is explained, and an embeddings chapter that needs its picture and a little more on how the model works."
+}

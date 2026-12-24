@@ -1,0 +1,513 @@
+{
+ "lab": "java-basics",
+ "chapters": [
+  {
+   "id": "02-variables-and-types",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "University of Helsinki, Java Programming I, part 1 (Variables, Calculating with numbers), and Core Java Volume I, chapter 3. This chapter is deeper on integer division, overflow, money and formatting; thinner on naming and on variables without a value.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/03-variables-and-types.md:11 and :189",
+     "quote": "By the end of this chapter you will know exactly why ... With no room left, the number wraps around to the most negative `int`.",
+     "what_happens": "The chapter opens with the question why adding 1 makes a number negative. The answer given later is only that it wraps around. The picture used for it, a car's counter that goes from 99999 to 00000, would give 0 and not a negative number. The learner reaches the end and still cannot say why it is negative.",
+     "fix": "Show it once with a box of 4 bits: 0111 is 7; add 1 and it becomes 1000; the first bit counts as minus 8, so 1000 is -8. An int does the same with 32 bits. Or promise less in line 11."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/03-variables-and-types.md:34",
+     "quote": "`int borrowed = 7;` creates a **variable**: a name (`borrowed`) for a value (`7`), with a **type** (`int`).",
+     "what_happens": "No chapter says how a variable may be named (no spaces, not starting with a digit, the habit of writing stillOut), or that it needs a value before it is used. I tried both beginner slips: `int still out = 3;` answers only `error: ';' expected`, and printing an `int books;` that has no value answers `variable books might not have been initialized`. The lesson explains neither. The Helsinki course has a whole section on names.",
+     "fix": "Four lines after the table of types: what a name may contain, the habit already used in Today.java (stillOut, fineRupees), and the words `might not have been initialized` with their meaning."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-variables-and-types.md:117",
+     "quote": "The average of two marks, rounded to one decimal place:",
+     "what_happens": "The average of two whole numbers always ends in .0 or .5, so the rounding line changes nothing in any of the three examples. A learner who takes it out sees the same answers and does not learn why the task needs it.",
+     "fix": "Average three marks: 70, 71 and 71 give 70.666..., shown as 70.7."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-variables-and-types.md:58",
+     "quote": "`String` has a capital S: it is a class (chapter 9 explains why)",
+     "what_happens": "Chapter 9 never explains it. It lists `String` next to `int` as a type that Java comes with, and says nothing about the capital letter.",
+     "fix": "Say it here: names of classes start with a capital letter, by habit, and String is a class. Or add that sentence to chapter 9."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/03-variables-and-types.md:196",
+     "quote": "integer maths is always exact",
+     "what_happens": "This comes a few lines after the reader learned that 7 / 2 is 3 and that an int can silently overflow, so it contradicts the chapter itself.",
+     "fix": "Say: adding and subtracting whole paise is exact, as long as the total fits in the type."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/03-variables-and-types.md:210",
+     "quote": "ask the number's class: `Integer.parseInt(\"42\") + 1` is `43`",
+     "what_happens": "The same chapter says that `int` is not made from a class. What `Integer` is, and how it differs from `int`, comes only in chapter 11.",
+     "fix": "Add: `Integer`, with a capital I, is a helper class that belongs to `int` (chapter 11 says more)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-variables-and-types.md:224",
+     "quote": "`%d` is a whole number, `%f` a decimal",
+     "what_happens": "The most common slip, a double under `%d`, stops the program with `IllegalFormatConversionException: d != java.lang.Double`. The lesson does not mention it, and Check only passes these words on.",
+     "fix": "One line in the lesson: `%d` refuses a double, and this is what the message looks like. The same sentence in Check's answer."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/03-variables-and-types.md:175",
+     "quote": "`scored / total * 100` without a cast gives `0`",
+     "what_happens": "`percent` gives back a double, so the program prints `0.0`.",
+     "fix": "Write `0.0`."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-variables-and-types.md:178 and :193",
+     "quote": "`9.223372036854776E17` ... exactly as in Python",
+     "what_happens": "`E17` is not explained, and a reader for whom this is the first language gets nothing from the comparison with Python.",
+     "fix": "Say that E17 means times 10 to the power 17, and leave Python out."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/03-variables-and-types.md:262",
+     "quote": "Another way that works: `String.format(\"₹%.2f\", paise / 100.0)`",
+     "what_happens": "The task text prints a complete answer to its own task. A learner in a hurry copies it, and Check accepts it.",
+     "fix": "Move the sentence to Check's message after the pass, or to the recap."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "percent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "I saw the hints of this task by accident while reading lab.yaml, before I wrote the code. I did not need them."
+    },
+    {
+     "id": "format_rupees",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "Hints seen by accident in the same way; not needed."
+    }
+   ],
+   "different_answer": {
+    "task": "percent and format_rupees",
+    "accepted": true,
+    "what": "Five clearly different versions: 1000.0 first and a ternary, with other parameter names, no `public` and an if for the zero; the formatter doing the rounding; BigDecimal; parameters changed to double and long; whole-number maths only in a file with `void main()` and no class.",
+    "message": "PASS percent: Right, including 0 out of 0. PASS format_rupees: Spot on: the paise always have two digits, so 5 paise shows as 0.05."
+   },
+   "wrong_answer": {
+    "task": "percent and format_rupees",
+    "refused": true,
+    "helps": true,
+    "what": "No cast; no zero check; cast after dividing; dividing by 10 and not 10.0; not rounded; `\"₹\" + paise / 100 + \".\" + paise % 100`; no rupee sign; `%d` with a double; printing in place of returning; a missing semicolon.",
+    "message": "Not yet: percent(1, 3) gave 33.0, but it should be 33.3. The decimal is gone: after Math.round, divide by 10.0 and not by 10. / Not yet: formatRupees(5) gave \"₹0.5\", but it should be \"₹0.05\". The paise need two digits, always: %02d puts a 0 in front of a single one."
+   }
+  },
+  {
+   "id": "finding-bugs",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Think Java, the appendix on debugging, and the debugging part of CS50 week 2. As clear as both and livelier (the real logbook page, loud bugs against quiet ones, jshell as a way to question one method). Those two go further with a real debugger and with bugs that you cannot see by reading.",
+   "problems": [
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/06-finding-bugs.md:141 and :212",
+     "quote": "Do not guess. Print `i` and the fine on every lap, as in the worked example, and run the file.",
+     "what_happens": "Both bugs are visible at a glance in a method of four lines (`int i = 1` and `room >= 0`). Each repair is one character, the TODO gives the wrong and the right answer, and the steps name the part to look at. I never needed the println, so the skill of the chapter is described but not really tested.",
+     "fix": "Add a third bug that reading does not show: a wrong total that comes from a second method. Ask which method is the first to give a wrong number."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-finding-bugs.md:178",
+     "quote": "jshell> Fines.totalFines(new int[] {10, 20, 30})",
+     "what_happens": "In the file the same call is written without `Fines.`. In jshell that answers `cannot find symbol` (I tried it), and the lesson does not say why the class name is needed here.",
+     "fix": "Add: jshell stands outside the class, so you say which class the method belongs to."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-finding-bugs.md:52",
+     "quote": "here is a curious difference: Python prints its error messages with the newest call at the **bottom**",
+     "what_happens": "The course asks for no other language. For such a reader this sentence, and the same remark in the diagram, is about something they have never seen.",
+     "fix": "Move it to the deep dive."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check's message for fix_can_borrow",
+     "quote": "At the limit there is no room left: room is 0. Print room and look at the comparison.",
+     "what_happens": "For the slip that the lesson itself names, `return borrowed <= limit;`, there is no `room` in the learner's code to print.",
+     "fix": "Say what works for both: at the limit, 5 books of 5, your comparison is still true."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_total_fines",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_can_borrow",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "fix_total_fines and fix_can_borrow",
+    "accepted": true,
+    "what": "Three versions: a for-each loop and `borrowed < limit`; a while loop from the end with an if/else and `room >= 1`; a stream sum and `!(borrowed >= limit)`. My debugging println left in the loop was accepted too.",
+    "message": "PASS fix_total_fines: Found it: the loop started at position 1 and skipped the first fine. PASS fix_can_borrow: Fixed: at the limit there is no room left."
+   },
+   "wrong_answer": {
+    "task": "fix_total_fines and fix_can_borrow",
+    "refused": true,
+    "helps": true,
+    "what": "`<=` to be safe; starting the total at `fines[0]`; starting the total at 10 so that the example gives 60; stopping one early; `borrowed <= limit`; `room == 1`; an if for 5 and 5 only; the comparison turned around.",
+    "message": "Not yet: totalFines([10, 20, 30]) stopped with ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3 (Fines.java line 5). Positions start at 0, and the last one is the length minus 1. / Not yet: canBorrow(0, 5) gave false, but it should be true. There is still room for 5."
+   }
+  },
+  {
+   "id": "08-interfaces",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "University of Helsinki, Java Programming II, part 9 (Interfaces), and Head First Java, chapters 7 and 8. The explanation of polymorphism, extends and Object is as good; Helsinki's exercises make the learner write the implementing classes, these do not.",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/10-interfaces.md:52 and :166, starter 10-interfaces/Shapes.java:7",
+     "quote": "And `main` puts both kinds in **one** list of `Lendable` ... `List<Shape> plan = List.of(new Rect(2, 3), new Circle(1));`",
+     "what_happens": "`List`, `List.of` and the angle brackets appear here for the first time in the course; lists are taught in chapter 11. A learner who uses the counting loop of chapters 5 and 8 writes `shapes.length` and `shapes[i]`, and it does not compile. Check then sends them in a circle. For `shapes.length` it says: For a String, length() is a method: write it with brackets. For `shapes.length()` it says: An array has length without brackets. Neither is true for a list, and nobody mentions `size()` and `get(i)`.",
+     "fix": "Two sentences before the task: a `List<Shape>` holds many shapes and is not an array; walk through it with `for (Shape s : shapes)`, or with `shapes.size()` and `shapes.get(i)`. And let Check look at the compiler's line `location: variable shapes of type List<Shape>` before it talks about Strings."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/10-interfaces.md:346 (tasks at :145 and :178)",
+     "quote": "Write an interface and classes or records that `implements` it, with `@Override`.",
+     "what_happens": "The recap says the learner can do this, but no task asks for it, here or in any later chapter. `implements Shape`, `@Override`, the constructor and the line of the method are all in the starter. What is left to write is width times height, pi times the radius squared, and a sum.",
+     "fix": "Let the learner write one class from an empty file, for example a triangle, that keeps the promise of `Shape`. Check already works with any class that has an area."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-interfaces.md:115",
+     "quote": "This is how real projects are built, by hand or by a tool (chapter 17), so from here on you do it this way too.",
+     "what_happens": "It is not so. Two steps later this lesson runs `java Members.java` and `java Anything.java`, and chapters 11, 12 and 14 run single files again.",
+     "fix": "Say: from here on you do it this way when a program has several files."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/10-interfaces.md:198",
+     "quote": "static class Member {",
+     "what_happens": "`static` in front of a class appears for the first time and is not explained. So far the learner knows it only in front of methods.",
+     "fix": "One sentence: these classes sit inside the class `Members`; `static` means they do not need a `Members` object."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-interfaces.md:190",
+     "quote": "we tried four shapes that way and got `27.990000000000002`",
+     "what_happens": "The four shapes are not named, so the reader cannot see it happen.",
+     "fix": "Give an example that can be typed: three shapes of 1.004 square metres are 3.01 together, but rounded one by one they give 3.0."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check's message for total_area",
+     "quote": "totalArea([a shape of 12.0, a shape of 3.141592653589793]) gave 15.0, but it should be 15.14.",
+     "what_happens": "This is what a learner gets for `int total = 0; total += shape.area();`. It compiles and quietly cuts every area. The message gives the numbers but not the reason, while all other slips get a reason.",
+     "fix": "Add: is `total` a double? An int drops everything after the point."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "areas",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "total_area",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "areas and total_area",
+    "accepted": true,
+    "what": "Rect and Circle as records with Math.pow, an index loop with size() and get(i), rounding through String.format; a stream over any collection of shapes; a default method added to Shape; a second method added to Shape and written in both classes; an unfinished class of my own in the folder.",
+    "message": "PASS areas: Both shapes know their own area: each class answers in its own way. PASS total_area: One method for every Shape, including shapes nobody has written yet. That is the power of an interface."
+   },
+   "wrong_answer": {
+    "task": "total_area",
+    "refused": true,
+    "helps": false,
+    "what": "The list treated as an array, with `shapes.length` and `shapes[i]`. This is the one slip whose message misleads. The others got a message that helps: the way around the circle for its area, rounding inside the loop, no rounding, `public` left out.",
+    "message": "Not yet: Shapes.java does not compile yet. Line 5: cannot find symbol (variable length). For a String, length() is a method: write it with brackets. (An array has length without them.)"
+   }
+  },
+  {
+   "id": "generics-records-enums",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Core Java Volume I, chapter 8 (generics), and University of Helsinki, Java Programming II (type parameters and enumerated types). Records that check their values, sealed types and switch on types are as good or better than there; generics are much thinner.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/12-generics-records-enums.md:117",
+     "quote": "A `Genre` variable can only ever hold `FANTASY`, `HISTORY` or `CHILDREN`.",
+     "what_happens": "It can also hold `null`. The starter of this chapter's own second task gives back null from `Genre.fromText`, and line 192 says that right now both lines print `null`. With null, `loanDays` crashes inside the switch with a NullPointerException (I ran it). The learner is told something the next task contradicts.",
+     "fix": "Say: it holds one of the three, or `null` when nobody gave it a value, but never a misspelt genre."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/12-generics-records-enums.md:299 (the lesson at :18 to :49)",
+     "quote": "Read and write generic types and methods: `Two<A, B>`, `<T> T firstOr(...)`.",
+     "what_happens": "The learner writes no generic code in this chapter or in any later task. The lesson also does not show the problem that generics solve: before them a list gave back an `Object`, you wrote a cast, and a wrong cast crashed while the program ran. What remains is one dense step about a pair that Shelf never uses.",
+     "fix": "Show the old way in four lines, with its crash. Then a small third task: write `static <T> T lastOr(List<T> items, T fallback)`."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/12-generics-records-enums.md:47",
+     "quote": "With nothing in the list to show its type, the code says the type itself.",
+     "what_happens": "It is not needed. With plain `List.of()` the file compiles and prints the same (I ran it), because Java takes the type from the fallback. The learner is taught a rare way of writing with a reason that is not right.",
+     "fix": "Use `List.of()` in Pair.java and drop the sentence."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/12-generics-records-enums.md:283",
+     "quote": "whose objects are made once, at start-up, and never again",
+     "what_happens": "They are made when the enum is first used. In my test `main` printed a line first, and only then did the constructors of the enum run. The Java language rules say the same.",
+     "fix": "Write: made once, the first time the enum is used."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-generics-records-enums.md:211",
+     "quote": "Now a switch can ask which kind it has, and unpack it in the same breath",
+     "what_happens": "The code gives the book a name, `Book b`, and then calls `b.title()`. Nothing is unpacked. Java can really unpack, with `case Book(String title, int pages)`, and the lesson does not show it.",
+     "fix": "Write one arm that way, or say: and give it a name in the same breath."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-generics-records-enums.md:63",
+     "quote": "you can **replace** a value (`title = title.strip();`)",
+     "what_happens": "Chapters 9 and 10 write `this.title = title` in every constructor. Here that habit does not compile: `cannot assign a value to final variable title`. The lesson does not warn, and Check only repeats the compiler.",
+     "fix": "Add it to the usual slips: no `this.` here, because Java stores the values itself at the end."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/12-generics-records-enums.md:8 to :10",
+     "quote": "**generics**, so one piece of code can work with any type ... **enums** ... so `Fantsy` becomes a compile error",
+     "what_happens": "The story asks how a typo can be stopped, and the first thing that follows is a pair of two types. The answer to the story comes six steps later.",
+     "fix": "Start with the enum, then the record that checks itself, then generics."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/12-generics-records-enums.md:43, :132, :196, :235",
+     "quote": "(we tried it)",
+     "what_happens": "This remark stands about 16 times in the five chapters I read, four times in this one. It talks about the authors and not about Java, and after the third time it only slows the reading.",
+     "fix": "Keep the message and drop the remark."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "loan_record",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "genre_enum",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "loan_record and genre_enum",
+    "accepted": true,
+    "what": "Two versions of each: a full constructor with `this.title = ...` and one combined condition without a message; a compact constructor with a helper method and a constant; a loop over values() with equalsIgnoreCase; an enum with a field and an extra genre, with a switch on the tidied text.",
+    "message": "PASS loan_record: Your Loan refuses nonsense the moment it is made. PASS genre_enum: Typed text becomes a real Genre, or a loud refusal."
+   },
+   "wrong_answer": {
+    "task": "loan_record and genre_enum",
+    "refused": true,
+    "helps": true,
+    "what": "`title.strip();` not stored; `days >= 60`; `&&` in place of `||`; printing in place of throwing; `.replace(\" \", \"_\")`; strip forgotten; null for an unknown genre; FANTASY for an unknown genre.",
+    "message": "Not yet: new Loan(\"Emma\", 60) was refused, but it is allowed: from 1 to 60 days, both ends included. / Not yet: fromText(\"  science   fiction \") stopped with IllegalArgumentException: No enum constant Genre.SCIENCE___FICTION. Every single space became an underscore: split at runs of spaces first, then join the words with one."
+   }
+  },
+  {
+   "id": "packages-and-maven",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Maven project's own Getting Started guide, and Core Java Volume I on packages and jar files. Packages, the folder rule and the manifest are taught better here; the guide explains groupId, artifactId and version and shows how to add a library, this chapter does not.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/16-packages-and-maven.md:160, starter 16-packages-and-maven/pom.xml:8 to :10",
+     "quote": "Its `<dependencies>` section is Maven's superpower: write a library's name and version, and Maven downloads it",
+     "what_happens": "The superpower is never shown. `groupId` and `artifactId` stand at the top of the learner's own pom.xml and are not explained in any chapter. The next chapter uses JUnit, but its lesson does not show the `<dependency>` block either. A learner finishes the course without knowing how to add a library, which is the thing people do most with Maven.",
+     "fix": "Show the five lines for one library and say what the three names mean: who made it, what it is called, which version."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/16-packages-and-maven.md:138",
+     "quote": "[ERROR] /workspace/16-packages-and-maven/src/main/java/shelf/App.java:[4,21] cannot access shelf.catalog.Catalog",
+     "what_happens": "This is the lesson's picture of the slip it warns about: moved, but no package line. The real output starts with another error, `Catalog.java:[6,8] duplicate class: Catalog` (seen twice, once on a clean copy). The lesson leaves it out without a word. A learner who starts at the first error looks for a second Catalog that does not exist.",
+     "fix": "Show that line too, and say what it means: Java met the same file twice, once in Maven's list and once while looking for `shelf.catalog.Catalog`."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/16-packages-and-maven.md:44",
+     "quote": "You have used `import java.util.List;` since chapter 8",
+     "what_happens": "Chapter 8 imports `java.util.Arrays`. `java.util.List` first appears in the files of chapter 10.",
+     "fix": "Write: you have used `import java.util.Arrays;` since chapter 8, and `Arrays` lives in the package `java.util`."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-packages-and-maven.md:4",
+     "quote": "How does Java know which `Report` you mean?",
+     "what_happens": "The chapter opens with two classes of the same name, but never says what to do when one file needs both.",
+     "fix": "One line: import one of them, and write the full name of the other, `shelf.reports.Report`."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-packages-and-maven.md:113",
+     "quote": "A class used from another package must also be `public`, and so must the methods it calls.",
+     "what_happens": "I read this twice: `it` seems to be the class itself, but the methods meant are the ones that the other package calls.",
+     "fix": "Write: and so must every method that the other package calls."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "Check of runnable_jar",
+     "quote": "Not yet: the jar starts, but it should print \"Shelf 1.0: 2 books\".",
+     "what_happens": "A learner who added a third book to try the project out has a jar that runs, which is the goal of the task, and is refused. The task text does name the exact line and the message is clear, so it costs little.",
+     "fix": "Accept any output that starts with `Shelf 1.0:`."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "package_catalog",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "runnable_jar",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "package_catalog and runnable_jar",
+    "accepted": true,
+    "what": "The package line after the comments with odd spaces and a remark behind it; a private field renamed; the main class kept in a property of the pom; `Main-Class` written through `manifestEntries`; App with the full name `shelf.catalog.Catalog` in the code and no import.",
+    "message": "PASS package_catalog: Catalog has a proper address now: package shelf.catalog in shelf/catalog/, and Maven builds the project. PASS runnable_jar: java -jar target/shelf.jar starts Shelf by itself: the manifest knows the main class."
+   },
+   "wrong_answer": {
+    "task": "package_catalog and runnable_jar",
+    "refused": true,
+    "helps": true,
+    "what": "Moved without the package line; the package line without the move; a folder called `shelf.catalog`; the class name in the package line; `package catalog;`; `App`, `shelf.App.java` and `shelf.catalog.Catalog` as the main class. (A copy left behind in the old place is accepted, with the tip to delete it, which is fair.)",
+    "message": "Not yet: Catalog.java is in src/main/java/shelf.catalog/. One folder per dot: a folder catalog inside the folder shelf, so shelf/catalog/. / Not yet: <mainClass> says App, and java -jar cannot find a class with that name. That is only the short name. A class in a package has a longer full name: its package comes first."
+   }
+  }
+ ],
+ "best_thing": "Trust. All 26 commands did what the lesson says, down to the line numbers in the crashes, and almost every error message quoted is the real one. Check accepted 17 clearly different right answers and refused about 40 wrong ones, nearly always with a sentence about the exact mistake.",
+ "weakest_thing": "The practice misses the heart of three chapters. The learner never writes an interface, a generic method or a Maven dependency; the starter has them or the lesson only mentions them, and most tasks are one to three lines.",
+ "world_class": "almost",
+ "why": "Nothing that a learner types from these five chapters fails, and no answer that does what its task asks was refused. One common mistake, looping over a list as if it were an array, gets a hint from Check that leads in a circle. The explanations are clear, honest and often better than the well-known books. To be the best the course needs tasks that make the learner build the thing each chapter is named after, and the missing pieces on names, generics and dependencies."
+}

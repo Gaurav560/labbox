@@ -1,0 +1,407 @@
+{
+ "lab": "fastapi-first-api",
+ "chapters": [
+  {
+   "id": "http-basics",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "MDN's 'Overview of HTTP' and 'Evolution of HTTP', Julia Evans' HTTP zine, and the official FastAPI tutorial, which has no chapter on HTTP at all. Better than those because every line of the request and the answer is the learner's own. Thinner: no request body is ever seen, and 'HTTP is plain text' is said but never proven, for example by typing a request by hand.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/02-http.md:26",
+     "quote": "no status codes: the server sends the page or nothing",
+     "what_happens": "Not true. The server sent an error as an ordinary page of text. The original specification (w3.org/Protocols/HTTP/AsImplemented.html) says: 'Error responses are supplied in human readable text in HTML syntax. There is no way to distinguish an error response from a satisfactory response except for the content of the text.' MDN says the same.",
+     "fix": "'...and no status codes: an error comes back as an ordinary page, and a program cannot tell it from the real one.' That is also the best reason for the real 404 of chapter 1."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-http.md:146",
+     "quote": "Our captures also show the names exactly as Uvicorn prints them: ... and for 422, `HTTP/1.1 422 Unprocessable Entity`",
+     "what_happens": "I went back to look for that capture. This chapter shows a 200 and a 405, but no 422.",
+     "fix": "Let the learner make it: add `curl -s -i localhost:8000/items/abc` to this step (I ran it, and it prints exactly this line)."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-http.md:27-30 and 147; 02-http.md:271",
+     "quote": "HTTP/1.0 (RFC 1945) ... a proxy in front of Uvicorn",
+     "what_happens": "RFC is used four times in this chapter, and again in chapters 8 and 16, and it is never explained. What a proxy does is said only in a table of chapter 21.",
+     "fix": "At the first use: 'an RFC is a numbered document in which an internet standard is written down'; 'a proxy, a program that stands in front of the server and passes requests on'."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/02-http.md:57",
+     "quote": "The lines that matter (we cut curl's own notes about connecting)",
+     "what_happens": "In the machine one of the notes that were cut says `connect to ::1 port 8000 ... failed: Connection refused`. A beginner reads that as an error, although the next line connects.",
+     "fix": "One sentence: 'One of them says Connection refused: curl tries the newer kind of address first, and then the one that works.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-http.md:168-185, the message of Check for health",
+     "quote": "Not yet: GET /health should give back the status and how many items there are.",
+     "what_happens": "I got this for `\"status\": \"OK\"` and for `\"items\": [...]`. Both answers do give the status and the items, so the message does not say what is wrong.",
+     "fix": "Show both: 'expected {\"status\": \"ok\", \"items\": 4}, got {\"status\": \"OK\", \"items\": 4}'."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "health",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "passed at once. By accident I had seen this task's hints before I started, because I printed the first lines of lab.yaml; I did not need them",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "stations",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "passed at once. By accident I had seen this task's hints before I started, because I printed the first lines of lab.yaml; I did not need them",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "stations",
+    "what": "a helper function with a loop and `if place not in names`, then sort(), in an async route with a return type; also dict.fromkeys with sorted, and for health a Pydantic model with sum(1 for ...)",
+    "accepted": true,
+    "message": "Stations worked out from the data on every request, each once, sorted: the answer can never go stale."
+   },
+   "wrong_answer": {
+    "task": "stations",
+    "what": "square brackets instead of curly braces, so Riverside comes twice (10 other wrong answers were refused too, for example the number 4 written by hand, a count made once at the top of the file, and a list by hand)",
+    "refused": true,
+    "message": "Not yet: a station appears more than once. Riverside has two items, but it is one station: a set keeps each once.",
+    "helps": true
+   }
+  },
+  {
+   "id": "response-models",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "the official FastAPI pages 'Response Model - Return Type' and 'Extra Models'. Deeper on what happens when the answer does not fit (500, with the real terminal lines, which I reproduced to the letter). Thinner elsewhere: nothing on giving back a Response, on response_model=None, on exclude_unset, or on why inheritance also keeps the editor content.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/07-responses.md:165",
+     "quote": "Extra fields are dropped, not refused. Only a **missing** required field causes a 500.",
+     "what_happens": "A value of the wrong type causes a 500 as well: with `status: str`, the answer `\"status\": 5` gave 500, and so did `\"id\": \"abc\"`. The diagram of the same chapter says it correctly ('with the right type'), and the slip in lines 205 to 207 is a third way to a 500.",
+     "fix": "'Extra fields are dropped, not refused. A 500 comes when a required field is missing or has the wrong type.'"
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/07-responses.md:169-208 (both tasks) and 283",
+     "quote": "Use `ReportPublic` as its response model; the body of the function can stay as it is.",
+     "what_happens": "The whole work of the chapter is `-> ReportPublic` and then `-> list[ReportPublic]`: two annotations, one minute, and the second repeats the first. The recap says 'Design separate input, stored and public shapes for one thing', but the learner never designs one: all models are given.",
+     "fix": "Let the learner write a model. For example take ReportPublic out of the starter and describe it in the task, or add a third shape: the desk's own list, with the contact but without the details."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/07-responses.md:94-95",
+     "quote": "a user's password hash, stored but never, ever sent",
+     "what_happens": "Hash is explained nine chapters later, in chapter 16.",
+     "fix": "'a user's password, which is stored only in scrambled form and never sent'."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "public_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "report_list_public",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "public_report and report_list_public",
+    "what": "response_model= in both decorators with `-> dict`; also async routes with other names that build ReportPublic(**stored) themselves, and typing.List",
+    "accepted": true,
+    "message": "A response model as a filter: the contact stays in your data and never reaches the public."
+   },
+   "wrong_answer": {
+    "task": "public_report",
+    "what": "REPORTS[report_id].pop(\"contact\", None) before the return (8 other wrong answers were refused too, for example one model on the list route, -> ReportIn, and a lost 404)",
+    "refused": true,
+    "message": "Not yet: the answer hides the contact, but report 1 lost it in REPORTS too: now the desk cannot call the passenger. Do not change REPORTS; let the response model leave the contact out of the answer.",
+    "helps": true
+   }
+  },
+  {
+   "id": "forms-and-files",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the official FastAPI pages 'Header Parameters', 'Form Data' and 'Request Files', and the OWASP File Upload Cheat Sheet. On safety it goes deeper than the official pages: the client's file name, 415 and 413, the first bytes, and the new max_body_size of 0.164 (all tried here, all true). It leaves out several files at once, optional files and seek(), which the official page has.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/10-files.md:176-183, the message of Check for upload_photo",
+     "quote": "Not yet: the answer should say which item, the uploaded name, where it was saved and its size in bytes.",
+     "what_happens": "This one sentence is the reply to at least five different mistakes, among them the one that the chapter is about: saving under `photo.filename`. My answer was {\"item_id\":1,\"filename\":\"umbrella.png\",\"saved_as\":\"photos/umbrella.png\",\"size\":77}. It does say all four things, so the message reads as if Check were wrong. The same sentence came for size 0, for another key name, for the size as a text, and for an absolute path.",
+     "fix": "Name the value that differs: 'saved_as should be photos/1.png, yours is photos/umbrella.png: that is the client's name', and 'size should be 1000, yours is 0'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/10-files.md:110",
+     "quote": "| `await photo.read()` | the bytes |",
+     "what_happens": "Nothing says that a file can be read only once. With `if len(await photo.read()) > MAX_PHOTO_BYTES:` and later `data = await photo.read()`, the server answers 200 with \"size\":0 and saves an empty photo, without any error. The message of Check does not explain it either. The official page tells it, and shows seek(0).",
+     "fix": "One line under the table: 'Read once and keep the bytes in a variable. A second read() goes on where the first one stopped, and gives nothing.' And a message of its own when the size is 0."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/10-files.md:176-183, the message of Check for a photo without the type UploadFile",
+     "quote": "It looked for photo after the ?. FastAPI reads a parameter from the body only when its type is a Pydantic model.",
+     "what_happens": "I got this for `photo: bytes`, `photo: str` and `photo` without a type. In this chapter it is not true: Form() fields, File() and UploadFile all come from the body. It sends the learner off to write a Pydantic model for a photo.",
+     "fix": "For a file: 'An uploaded file needs the type UploadFile. Without it, FastAPI looks for photo after the ?.'"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/10-files.md:180",
+     "quote": "anything but `image/jpeg` or `image/png` gives **415**",
+     "what_happens": "A route that never looks at content_type, and only asks whether the file's name ends in .png or .jpg, passes.",
+     "fix": "One more upload in the check: the name photo.png with the type text/plain, which must give 415."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/10-files.md:100",
+     "quote": "A file cannot travel in a URL-encoded form; it is bytes, not text.",
+     "what_happens": "It can: I sent umbrella.png with curl --data-urlencode, 77 bytes became 183 on the way, and the same file came out. The real reasons are the waste, and that browsers put only the file's name into such a form.",
+     "fix": "'A URL-encoded form is made for short texts: a byte of a photo would often take three characters. So browsers and curl -F send files as multipart/form-data.'"
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "desk_header",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "upload_photo",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "upload_photo",
+    "what": "a plain def with photo.file.read(), photo.size and open(); also reading in chunks with File(), shutil.copyfileobj, a 201 answer, a check of the first bytes and max_body_size as in the deep dive, and read() twice with seek(0) in between. For the key: alias, an empty default, request.headers, secrets.compare_digest",
+    "accepted": true,
+    "message": "An UploadFile with its checks: type, size, and a predictable name on disk. Never trust the client's name."
+   },
+   "wrong_answer": {
+    "task": "upload_photo",
+    "what": "saves under the client's name: PHOTOS / photo.filename (about 25 other wrong answers were tried: all but one refused, most with a message that names the mistake, for example 'a photo of exactly 2 MB was refused. Only more than 2 MB is too large')",
+    "refused": true,
+    "message": "Not yet: the answer should say which item, the uploaded name, where it was saved and its size in bytes.",
+    "helps": false
+   }
+  },
+  {
+   "id": "bigger-apps",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 3,
+   "task": 4,
+   "compared_with": "the official FastAPI pages 'Bigger Applications - Multiple Files' and 'Metadata and Docs URLs'. The chapter is better on mistakes (the duplicate warnings, a missing include, circular imports: all true here). The official page has more: a prefix given at include_router (how real APIs get /api/v1), one router under two prefixes, a router in a router, name collisions, and the entrypoint in pyproject.toml.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/14-bigger-app.md:91-92 and 153-188",
+     "quote": "so `\"/{item_id}\"` becomes `/items/{item_id}`, and `\"\"` becomes `/items` itself",
+     "what_happens": "The lesson never says what `\"/\"` does, and `\"/\"` is what FastAPI's own page uses with a prefix, so it is what many learners (and AI helpers) write. Then the lesson's curl prints nothing but 307, which chapter 2 only lists in a table, and Check says: 'POST /reports is not in app/routers/reports.py yet. Three routes have to move.' They have moved. The learner looks for the mistake in the wrong place.",
+     "fix": "In the lesson: 'Not \"/\": that would be /reports/, with a slash at the end, and a request for /reports would get only a 307 redirect.' And a message of its own in Check: 'your route is /reports/; write \"\" instead of \"/\"'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/14-bigger-app.md:159, the message of Check",
+     "quote": "AttributeError: module 'app.routers.reports' has no attribute '_contains_router'",
+     "what_happens": "The usual slip `app.include_router(reports)`, the module instead of its router, gets the right line, but a reason that nobody can read.",
+     "fix": "Add: 'include_router wants the router, not the file: reports.router'."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/14-bigger-app.md:156-157",
+     "quote": "with a router that has the prefix `/reports` and the tag `reports`",
+     "what_happens": "Two names are demanded that the task does not mention. A router called reports_router is refused ('has no variable called router', a clear message). A path parameter called {number} instead of {report_id} is refused with 'GET /reports/{report_id} is not in app/routers/reports.py yet', although the answers are the same.",
+     "fix": "Say it in step 1: 'Call it router, as in items.py, and take the routes over as they are.' Or compare the paths without the parameter's name."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "reports_router",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "app_metadata",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "reports_router",
+    "what": "absolute imports (from app.database import ...), other function names, another order, response_model= in the decorators, and `from .routers.reports import router as reports_router` in main.py; also the tag on each route, a loop over the modules, old imports left in main.py, title and more arguments from constants",
+    "accepted": true,
+    "message": "A router per subject, included with a prefix and a tag: main.py stays short however much Lostdesk grows."
+   },
+   "wrong_answer": {
+    "task": "reports_router",
+    "what": "`\"/\"` instead of `\"\"` as the path in the router (about 16 other wrong answers were refused too, nearly all with a message that names the mistake, for example the old copy left in main.py, one dot instead of two, the lost lifespan)",
+    "refused": true,
+    "message": "Not yet: POST /reports is not in app/routers/reports.py yet. Three routes have to move.",
+    "helps": false
+   }
+  },
+  {
+   "id": "middleware-and-settings",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "the official FastAPI pages 'Middleware', 'CORS' and 'Settings and Environment Variables', and MDN's CORS guide. The curl part, where the learner plays the browser and sees that both sites get the items, is better than all of them. MDN explains which requests need a preflight, and FastAPI's page explains allow_credentials and why * fails with tokens; both are missing here. The task got a 5 against the official pages, which have no tasks, and Exercism, whose tests only say expected and got: here Check measures a route that waits 80 ms, starts the app twice with different variables, and sends a preflight.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/19-settings.md:211-212",
+     "quote": "Before some requests, a browser asks for permission first",
+     "what_happens": "It never says before which requests, and the example asks about a GET. A plain GET like the one shown is not preflighted (MDN: 'Since this is a simple GET request, it is not preflighted'). The learner leaves with the wrong picture, and will not understand why a POST with JSON from a web page fails while a GET works.",
+     "fix": "One sentence: 'A simple GET or a web form goes straight out. The browser asks first when the request carries JSON, a header like chapter 17's Authorization, or a method like PUT, PATCH or DELETE.'"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/19-settings.md:71-75 (diagram fastapi-middleware), explained at 161-165",
+     "quote": "1. in through CORS: CORSMiddleware looks at the Origin header. The request goes on in any case.",
+     "what_happens": "The first box of the first picture uses CORS, the Origin header and an allowed site, four steps before they are explained. 'In any case' is also not right: lines 243 to 245 show that a preflight is answered there and never goes on.",
+     "fix": "Before the picture: 'The outer one, CORS, comes later in this chapter. For now it is only another middleware.' In the box: 'An ordinary request goes on in any case.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-settings.md:280",
+     "quote": "`station` reads `DESK_STATION`",
+     "what_happens": "The field has small letters, and the variable has capitals. Nothing says that capitals do not matter here (for headers the lesson does say it).",
+     "fix": "Add '(small letters or capitals, that does not matter)'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-settings.md:19-25",
+     "quote": "Start this chapter's Lostdesk there",
+     "what_happens": "The service that is 'about to run in three places' has two routes and one item written into the code. The database, the routers and the sign-in of chapters 12 to 17 are gone, and nothing says why. Chapter 14 does explain it for its own file.",
+     "fix": "One sentence: 'To keep the file short, this Lostdesk has only two routes. The capstone puts everything together.'"
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/19-settings.md:127 and 259",
+     "quote": "The internet standards advise against it since 2012 / every environment variable is a text, also `5`",
+     "what_happens": "Small slips of language.",
+     "fix": "'have advised against it since 2012' and 'even `5`'."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "timing_header",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "settings_env",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "timing_header",
+    "what": "a class built on BaseHTTPMiddleware; also the timer laid around CORS instead of inside it, time.time(), perf_counter_ns() with whole milliseconds. For the settings: Settings in a file of its own, validation_alias instead of the prefix, get_settings() with lru_cache, os.environ in a plain class",
+    "accepted": true,
+    "message": "One middleware, every response timed: the first thing to look at when an API feels slow."
+   },
+   "wrong_answer": {
+    "task": "timing_header",
+    "what": "seconds with ms behind them, the 1000 forgotten (17 other wrong answers were refused too, each with a message that fits)",
+    "refused": true,
+    "message": "Not yet: a route that waits for 80 ms gets X-Process-Time: 0.08 ms. perf_counter counts in seconds. A second has 1000 milliseconds.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "What the lesson promises is what happens. All 29 command blocks of the five chapters worked and printed what the page shows, down to the line numbers of the errors. All ten tasks passed on the first try. Check accepted more than 30 differently written correct answers, and it refused all but one of about 80 wrong ones, mostly with a sentence that names the real mistake, for example: 'the right key in X-Desk-Key still gives 401: your route reads the header desk-key'.",
+ "weakest_thing": "The lessons stop one sentence before three traps that people really fall into: \"/\" instead of \"\" in a router, reading an uploaded file twice, and which requests a browser preflights. For the first two, Check's message does not name the mistake either. And the two tasks of chapter 7 are one annotation each, so the learner never designs a response model.",
+ "world_class": "almost",
+ "why": "Nobody who reads these five chapters and writes sensible code from them is stopped: nothing was broken, and no command failed. The headers and files chapter and the middleware chapter are as good as anything I know on these subjects, and more honest about mistakes than the official tutorial. It is not a full yes because chapter 7 asks for too little work, chapter 14 is thinner than the official page on the same subject, and three common traps are left for the learner to find alone."
+}

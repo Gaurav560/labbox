@@ -1,0 +1,431 @@
+{
+ "lab": "rate-limiter",
+ "chapters": [
+  {
+   "id": "sliding-window",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Cloudflare's 2017 post 'How we built rate limiting capable of scaling to millions of domains', and the rate limiter chapter of Alex Xu's System Design Interview",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/03-sliding-window.md:341-343 (also :10-11 and the 'Edge burst' row at :337)",
+     "quote": "A key that sent all 6 in the last tenth of the previous window is estimated as if they were spread out, so it gets a little more than an exact log would allow.",
+     "what_happens": "It gets twice as much. I measured exactly this case on the running app: 6 searches in the last 0.35 s of a window, then a try every 40 ms. 12 searches went through in 3.71 s; the limit is 6 in any 4 s, and an exact log lets 6 through. So the counter has the same worst case as the fixed window, 2 x the limit within one window's length. Only the sudden burst is gone: the second six trickle in. The learner takes away 'a little more' and 'very nearly exact', which is the one thing to know before choosing between the three limiters.",
+     "fix": "Say it plainly, with the measured number: 'In the worst case the counter lets almost twice the limit through within one window, like the fixed window, only spread out and not in one burst: with all 6 at the end of a window, 12 searches got through in 3.7 seconds here. Real traffic is rarely like that.' Put the same into the table."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check message of sliding_log; the slip is named at chapters/03-sliding-window.md:158-159",
+     "quote": "6 requests, then 6 more 1.3 seconds later across a window edge: all 12 went through. That is the fixed window's edge burst; allow() must look at the last 4 seconds.",
+     "what_happens": "This is what Check says to the lesson's own second usual slip, `log = _logs.get(key, deque())`, where the deque is never stored. That code does look at the last 4 seconds and has no fixed window any more, so the message sends the learner to the wrong place. The real sign of this slip is that nothing is ever refused, not even a 7th lookup in the same second.",
+     "fix": "Let Check send a 7th lookup right after the first 6. If it goes through: 'Nothing is refused at all. Is the deque of a new key stored in _logs? _logs.get(key, deque()) makes one that is thrown away.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-sliding-window.md:165-175, starter/03-sliding-window/app.py:56",
+     "quote": "When may a refused partner come back?",
+     "what_happens": "The step answers this only for /pin. /search keeps sending the end of the fixed window. In the lesson's own trace (refused 0.8 s into the window) it says Retry-After: 4, while the next search fits after 0.54 s. After chapter 2's 'a Retry-After that is exactly right', nobody says that this one is rough.",
+     "fix": "One sentence after the counter's trace: /search answers with the end of the window, which is safe but often too long; the exact moment is when the share has fallen to (LIMIT - this) / previous."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-sliding-window.md:6-8 and :14-15",
+     "quote": "For lookups that was harmless. For something more fragile you want a promise without small print",
+     "what_happens": "Then the exact log goes to /pin, the lookups that were harmless, and the estimate goes to /search, the endpoint that the paragraph before calls more work. The reason and the choice point in opposite directions; I read it twice.",
+     "fix": "Give the real reason for each choice, or say openly that /pin only serves as the place to build the exact one."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-sliding-window.md:78-79",
+     "quote": "At 65 seconds the user may try again, and not at 60 seconds past some clock edge: exactly 60 seconds after the oldest failure that counted.",
+     "what_happens": "Two different moments in one sentence: 65 seconds is only when this user tried, 60 is when the place became free. It needs a second reading.",
+     "fix": "'From 60 seconds on the user may try again: exactly 60 seconds after the oldest failure that counted, wherever the clock's minutes start. This one tried at 65.'"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/03-sliding-window.md:264-265",
+     "quote": "counts older than the previous window are gone: `forget_old_search()` does that when you give it the current window's number",
+     "what_happens": "An allow_search() that never calls forget_old_search() passes. Its memory grows with every window, for ever, and the learner is not told.",
+     "fix": "Let Check look in the function for the call (it reads the file already), or say in the text that Check cannot see this point."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "sliding_log",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sliding_counter",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "sliding_log",
+    "what": "The log rebuilt on every call with a generator expression and put back into _logs. Also accepted: deque(maxlen=LIMIT) without any loop, a plain list with a print left in, and for sliding_counter divmod(time.time(), WINDOW) with weight = 1 - elapsed / WINDOW.",
+    "accepted": true,
+    "message": "6, then 0 of 6 across the window edge, then through again once the first 6 were 4 seconds old: never more than 6 in any 4 seconds."
+   },
+   "wrong_answer": {
+    "task": "sliding_log",
+    "what": "The lesson's second usual slip: log = _logs.get(key, deque()), never stored. Refused, but the message blames the fixed window. Seven other slips (time added before deciding, one too many, share that has passed, refused searches counted, counting before comparing, app not restarted, a missing colon) were refused with a message that names the mistake.",
+    "refused": true,
+    "message": "6 requests, then 6 more 1.3 seconds later across a window edge: all 12 went through. That is the fixed window's edge burst; allow() must look at the last 4 seconds.",
+    "helps": false
+   }
+  },
+  {
+   "id": "token-bucket",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Stripe's 2017 post 'Scaling your API with rate limiters' and Brandur Leach's 'Rate Limiting, Cells, and GCRA'",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/04-token-bucket.md:184-192 (the same command at :147, the guess at :131-132)",
+     "quote": "200 200 429 429",
+     "what_happens": "With the finished code the last row had three 200s in 25 of 52 runs ('200 200 200 429' or '200 200 429 200'). The 12 lookups are not sent 'at once' but one after the other, and tokens arrive meanwhile. A third lookup fits as soon as the whole command takes more than 1.5 s, and it takes 1.44 to 1.61 s. The computer was busy, but even at the speed I measured for one curl (28 ms with its lookup, 7 ms when refused) the margin is only about 40 ms. The learner compares with the lesson and with the guess's '2', and doubts right code.",
+     "fix": "Really send them at once: `seq 12 | xargs -P 12 -I{} curl ...`, and the last 4 the same way. That gave 10 and then 2 in 20 of 20 runs on the same busy computer. Or add: 'Now and then a third one fits, because tokens also arrive while curl works.'"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/04-token-bucket.md:229 (task request_cost)",
+     "quote": "a request goes through only when the bucket holds at least `cost` tokens, and then it takes that many out",
+     "what_happens": "The commonest off-by-one, `if tokens > cost`, passes both tasks. A bulk of 10 on a full bucket then lands in the refused branch with a wait of (10 - 10) / 2 = 0.0, which means 'go through', and takes nothing out: six bulks of 10 in a row from one new key all got 200. With the right code it is one 200 and then 429s. The learner sees two PASS lines above a limiter that a partner with full bulks never meets.",
+     "fix": "Let Check send two bulks of 10 from one fresh key: the first must get 200, the second 429. Message: 'Bulks of 10 cost nothing. A full bucket holds exactly 10 tokens, and that is enough for a cost of 10: compare with >=.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-token-bucket.md:2-4 and :14-16",
+     "quote": "The shop's app sends 20 lookups in one busy second [...] With \"6 in any 4 seconds\", both are refused",
+     "what_happens": "Both are still refused after the chapter. With a bucket of 10 and 2 a second, the shop's 20 lookups in 0.9 s got 11 through and 9 refused when I replayed them, and the bank's 300 forms need almost two and a half minutes. The mission's 'bursts of 10' made me read the story again, and the lesson never comes back to the two partners.",
+     "fix": "Make the shop's burst 8, or add one sentence: these numbers are small so that you can watch them; for the shop, Pinpoint would choose a capacity of 20."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/04-token-bucket.md:309-310 (chapter 1, line 33, does not explain it either)",
+     "quote": "the ATM standard's version mentioned in chapter 1",
+     "what_happens": "ATM is never explained. For most readers, in India above all, an ATM is a cash machine.",
+     "fix": "'ATM (Asynchronous Transfer Mode), a network technology that telephone companies used in the 1990s', once, in chapter 1."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "token_bucket",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "request_cost",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "token_bucket",
+    "what": "time.monotonic() as the clock, a helper function for the level, and nothing stored when a request is refused (the next call refills from the old time). Also accepted: a wait rounded up to whole seconds.",
+    "accepted": true,
+    "message": "A burst of 10 went through at once, then 2 more 1.1 s later, and a rested bucket never held more than 10: big bursts allowed, the average kept at 2 a second."
+   },
+   "wrong_answer": {
+    "task": "token_bucket",
+    "what": "The old time stored with the new tokens, one of the lesson's usual slips. Five others were refused with messages just as good (a new key starts with 0, no min, wait = cost / RATE, compares with cost but takes 1, a refusal empties the bucket). One was accepted: > instead of >=, see problems.",
+    "refused": true,
+    "message": "A fresh key sent 12 at once and 12 went through. A full bucket holds CAPACITY = 10 tokens: each request must take one out, and what is left must be stored with the current time (with an older time, the same seconds are paid out again on every request).",
+    "helps": true
+   }
+  },
+  {
+   "id": "02-global-limit",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The chapter 'Handling Overload' of Google's Site Reliability Engineering book, and Stripe's 2017 post on its four limiters",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check messages of global_limit and plan_limits; the order is asked for at chapters/07-global-limit.md:103",
+     "quote": "Only 0 a second got through; everyone's bucket allows 50.",
+     "what_happens": "The typical slip here is to keep chapter 6's order and write the cost third. Then the script reads a cost of 50, every lookup is refused, and Check says only this. For the second task it says 'got only 0 a second, a free key's share. Look the plan up with plan_of()', which is not the reason. A forgotten second key gets 'That is a mistake in the Lua script', a script the learner did not write. With too few numbers Check already says the right thing: 'does the call give the script every argument that it reads, in the same order?'",
+     "fix": "When nothing at all gets through: 'Every lookup was refused. Compare the order of your args with the comment on line 38: the cost comes last.' When a key is missing: 'The script reads two keys, KEYS[1] and KEYS[2], and the call gives it one.'"
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/07-global-limit.md:94-105 and :185-196",
+     "quote": "every request is decided by **one** call of the two-bucket script, which line 67 has registered as `buckets`",
+     "what_happens": "The chapter's idea, both buckets pay or neither does, is finished in the starter (limiter.py, lines 40 to 66). The learner writes one call with two keys and five numbers, and then one dictionary lookup. Both take a minute, and all or nothing is only read about.",
+     "fix": "Leave the script's lines 54 to 60 (the longer wait, and both pay or neither) for the learner. Check already tests exactly that."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-global-limit.md:54-60 and :287-300",
+     "quote": "**one script, both buckets, all or nothing.**",
+     "what_happens": "Chapter 6 has just said that in a Redis Cluster all keys of one script must live on the same server. bucket:all and every bucket:<api key> cannot, so this design ends at one Redis server, and every request touches bucket:all. The lesson does not say so, and a reader who remembers chapter 6 is left with the question.",
+     "fix": "Two sentences in Go deeper: on a cluster the shared bucket needs its own call, or each part of the cluster gets its share of the 50, and what that costs in exactness."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/07-global-limit.md:192-193",
+     "quote": "the plan is looked up for every request. A partner that the sales team makes pro gets its new limits at once, and nobody restarts anything",
+     "what_happens": "A take() that keeps each key's plan for ever in a dict in the app passes. The step before even names that habit ('Real systems keep plans in each server's memory').",
+     "fix": "Let Check use one key as free, then make it pro and measure the same key again."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "global_limit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "plan_limits",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "global_limit",
+    "what": "r.eval(BUCKETS_LUA, 2, ...) with positional keys and numbers instead of the registered script, and the plan with PLANS.get(..., PLANS['free'])",
+    "accepted": true,
+    "message": "80 a second came in from 10 partners, 66 a second got through: a full shared bucket of 50, then 50 a second. A refused lookup cost nobody a token. The database is safe."
+   },
+   "wrong_answer": {
+    "task": "global_limit",
+    "what": "Two calls, first the key's bucket and then bucket:all (the lesson's usual slip). Also refused with a message that names the mistake: no await before plan_of(), the wait left as text, too few numbers, app not running.",
+    "refused": true,
+    "message": "Everyone's bucket was empty, so a lookup was refused, and still it cost the partner a token of its own bucket (9 of 10 left). Check and pay both buckets in one call of the two-bucket script: all or nothing.",
+    "helps": true
+   }
+  },
+  {
+   "id": "quotas-and-headers",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "GitHub's documentation of its REST API rate limits, the IETF draft 'RateLimit header fields for HTTP' (draft 12), and Marc Brooker's 'Exponential Backoff And Jitter'",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/08-quotas-and-headers.md:66-67 (also :116-117 and :220)",
+     "quote": "(21. Over 20, so it is refused; the counter keeps 21, which is harmless: it only needs to say \"over\".)",
+     "what_happens": "It is not harmless. I did the example with the finished code: 18 single lookups, a refused bulk of 3, then one single lookup, which would still fit. It got 429, 'Daily quota used: 20 lookups a day', X-RateLimit-Remaining: 0 and a Retry-After of more than 18 hours. The partner got 18 of its 20. With three bulks of 8 it gets 16. The headers of this very chapter then say 0 when 2 are left, and it breaks the rule of chapters 4 and 7 that a refused request takes nothing.",
+     "fix": "Let a refused request take nothing. Two ways, both tested, both accepted by Check: in guard(), before take(), refuse when quota_left() is smaller than cost and say what is really left; or in use_quota(), chapter 5's INCREX with ubound=daily, which adds nothing when it does not fit. If the simple INCRBY stays, say the truth: a refused bulk uses up what was left of the day."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/08-quotas-and-headers.md:29-31 (starter/08-quotas-and-headers/app.py:55-61)",
+     "quote": "The order matters: a request refused by the per-second limit must not use up any of the day's quota, so the quota is counted only after the buckets said yes.",
+     "what_happens": "Only half is told. A request that the quota refuses has already paid one token of everyone's 50, although it never reaches the database that this bucket protects. Measured with the finished code: six trial keys with a used-up day kept asking, 15 times a second each, all refused; a polite free partner with 2 a second then got 7 of its 21 lookups. Without them it got 21 of 21. A handful of free trial keys can crowd out the paying partners, and the lesson presents the order as simply right.",
+     "fix": "Look before paying: refuse in guard() when quota_left() is smaller than cost, before take(). With that one check the polite partner got 21 of 21, and Check still passes. It also cures the problem above. Or name the weakness and ask about it in a quick check."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/08-quotas-and-headers.md:118-119 and :154-155 (task daily_quota)",
+     "quote": "The usual slip: working out the end of the day from `time.time()` or `datetime.now()`, which gives midnight in UTC on this machine.",
+     "what_happens": "Check passes this very slip and praises it: 'the day's counter will vanish by itself'. It also passes EXPIRE 86400 on every request, no extra minute, and a counter that ends an hour before midnight in India, which gives every partner a second quota from 23:00 on. Only that there is a lifetime is looked at, not which one, although the task says 60 seconds after the day has ended in India and the chapter's guess is about it.",
+     "fix": "Let Check compare the key's TTL with the seconds until midnight in India plus 60, within a few seconds, and say when the counter really ends: 'It disappears at 05:31 in India, not a minute after midnight.'"
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/08-quotas-and-headers.md:174-179",
+     "quote": "It has changed shape several times. Early drafts had `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. The newest, draft 12 of November 2026, has two main fields",
+     "what_happens": "Correct (I looked the draft up), but a list of header names that the learner will not use here and that the next draft may change again. The one place where I skipped ahead.",
+     "fix": "Keep one sentence: a standard is being written, its names are RateLimit and RateLimit-Policy, and it is still a draft."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/08-quotas-and-headers.md:210",
+     "quote": "A stricter API would add the headers to every answer in one place, in a middleware.",
+     "what_happens": "The course asks for chapters 1 to 8, 10 and 18 of the FastAPI course; middleware is chapter 19.",
+     "fix": "'in a middleware, a function that every request and answer passes through'"
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "daily_quota",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "ratelimit_headers",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "daily_quota",
+    "what": "INCREX with byint and exat, chapter 5's one command. Also accepted: SET with NX and EXAT plus INCRBY in one transaction, a Lua script, INCREX with an upper bound, and a guard() that looks at the quota before the buckets.",
+    "accepted": true,
+    "message": "20 of 24 went through, then Retry-After: 65289, the seconds until midnight in India. A bulk lookup of 10 counts as 10, 10 lookups at one moment as 10, and the day's counter will vanish by itself."
+   },
+   "wrong_answer": {
+    "task": "daily_quota",
+    "what": "The lesson's own usual slip: the counter ends at midnight in UTC. Accepted. Eight other slips in the two tasks (two separate calls, read then write, the twentieth refused, seconds in Reset, headers on 200s only, numbers instead of text, a refusal that uses the quota, -1 left) were refused with messages that name the mistake.",
+    "refused": false,
+    "message": "PASS: 20 of 24 went through, then Retry-After: 65990, the seconds until midnight in India. [...] and the day's counter will vanish by itself.",
+    "helps": false
+   }
+  },
+  {
+   "id": "one-time-codes",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "OWASP's Authentication and Multifactor Authentication cheat sheets, and the sliding window rate limiter tutorials on redis.io",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/09-one-time-codes.md:281-284",
+     "quote": "The order has a small meaning: a number that is refused uses up none of the address's ten.",
+     "what_happens": "The other half is missing, and it is the half that hurts: a request that the address limit refuses has already used one of the number's three. Tried with the finished code: a visitor over its ten asked three more times, for somebody else's number, and was refused each time; no SMS was sent. Then the owner of that number asked for the first time, from another address: 429, 'Too many codes for this number'. A visitor who is already blocked can keep any number out of signing in, for free and without end. Chapter 7 warned of exactly this ('the key has lost a token for a lookup it never got').",
+     "fix": "Ask about the address first and say why (Check accepts that order, I tried it), or decide both logs in one script, all or nothing, as in chapter 7. Say also what stays: whoever asks three times for a number blocks it for ten minutes."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/09-one-time-codes.md:368-376",
+     "quote": "Go deeper: defending sign-in codes in production",
+     "what_happens": "The list says nothing about limiting how often a code may be typed in. A 6-digit code has a million values; without a limit on wrong tries and a short life, a script finds it. OWASP asks for strict attempt limits and a short lifetime. A learner who builds this endpoint from the chapter never hears that sending is only half of it.",
+     "fix": "One bullet: at most 5 wrong tries for each code, then it is void, and a code lives 5 to 10 minutes. It is the same allow_in_window()."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-one-time-codes.md:184",
+     "quote": "a refusal is a 429 with a Retry-After, made with `too_many()`",
+     "what_happens": "too_many() wants the seconds to wait, allow_in_window() returns only True or False, and the text does not say which number to give. I looked for it twice, then took 600; 60 passes too. After eight chapters of telling partners exactly when to come back, this endpoint guesses, and nobody says so.",
+     "fix": "Name the number and the reason: '600, the longest it can be. The exact wait would need the time of the oldest entry, as in chapter 3.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/09-one-time-codes.md:105-106 against :378-380",
+     "quote": "Three per number and ten per address never trouble them.",
+     "what_happens": "The last step says the opposite: thousands of phones can share one address, and ten 'can trouble a large office'. The correction stands only in the optional part.",
+     "fix": "'rarely trouble them; the last step shows whom ten per address does trouble'"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/09-one-time-codes.md:36 and :374",
+     "quote": "fake 2FA SMS messages",
+     "what_happens": "2FA and, further down, 'a proof of work' are not explained.",
+     "fix": "'2FA (two-factor authentication: a code on top of the password)'; 'a proof of work (a small sum that costs the visitor's computer a second)'"
+    }
+   ],
+   "commands": {
+    "ran": 18,
+    "worked": 18,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "otp_per_phone",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "otp_per_ip",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "otp_per_phone",
+    "what": "A counter with INCREX, EX and ENX instead of a sorted set. Also accepted: a transaction that adds, counts and takes a refused entry out again, with Python's clock; and a Retry-After of 60.",
+    "accepted": true,
+    "message": "5 requests for one number: 3 codes sent, 2 refused with 429, 12 requests at one moment got 3 as well, and 10 minutes later the number may ask again. Nobody can bury one phone in paid messages."
+   },
+   "wrong_answer": {
+    "task": "otp_per_ip",
+    "what": "The first entry of X-Forwarded-For instead of the last. Seven others were refused with messages just as good (sends before asking, a lifetime that starts again, refused requests in the log, four separate commands, the load balancer's address, no header gives a 500, the whole header as the address).",
+    "refused": true,
+    "message": "With X-Forwarded-For: 198.51.100.7, 203.0.113.9 the code was not counted under 203.0.113.9. A load balancer adds its entry at the end; everything before it came from the visitor and can be a lie. Take the last entry, without the space.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The Check button in front of a real system. I sent it 15 different right answers and it accepted every one; of 44 wrong ones it refused 37, and 34 of those messages named the exact mistake: the missing await, the header that must be text, the app that still runs the old code, the first entry of X-Forwarded-For that is a visitor's lie. The load tests are just as solid: 299 lookups through for ten partners and 179 for a pro key, the lesson's numbers to the digit. No book I know on the subject offers this.",
+ "weakest_thing": "Chapter 7 teaches that a refused request takes nothing, and the next two chapters break the rule without saying so: a refused bulk uses up the day's last lookups ('harmless'), a partner whose day is used up still empties everyone's bucket, and a blocked visitor can lock a stranger's number out of signing in. A course on system design should point at these itself.",
+ "world_class": "almost",
+ "why": "Every command runs, no sensible code was refused, and the explanations with measured numbers and true history are as good as the best posts on the subject. Two statements are false (the counter's 'a little more' is twice the limit, the quota's 'harmless' costs a partner the rest of its day), two weaknesses of the finished design are presented as right, and Check passes a few real mistakes, among them one that the lesson itself calls the usual slip."
+}

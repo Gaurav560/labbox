@@ -1,0 +1,391 @@
+{
+ "lab": "agent-security",
+ "chapters": [
+  {
+   "id": "output-handling",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "PortSwigger Web Security Academy, 'Web LLM attacks' with its insecure output handling lab, and the OWASP cheat sheets on XSS and SQL injection. PortSwigger lets you fire the attack in a live page, which this chapter does not; this chapter has you write both fixes, and measures the real model (10 of 10 runs quoted the live tag while warning about it).",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/04-output-handling.md:259",
+     "quote": "A ship's name has letters, digits, spaces, dots and dashes, 2 to 40 characters in all. Anything else [...] comes back as {\"error\": ...}",
+     "what_happens": "The well-known regex slip [A-Za-z0-9 -.]{2,40} (dash in the middle, so it means every character from space to dot) passes Check. It lets O'Brien, MV \"Kesari\" and A*B+C through, quotes included. The lesson shows {4} and {6} but never {2,40}, and never says that a dash inside [...] must stand first or last.",
+     "fix": "Let Check try a name with only a quote or a bracket in it (O'Brien), and add one sentence to the example about {2,40} and the place of the dash."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-output-handling.md:41 and :58",
+     "quote": "sends `document.cookie` (the browser's login cookie for the dashboard) to the attacker's server",
+     "what_happens": "A login cookie marked HttpOnly, as many frameworks set it, is not in document.cookie. The word HttpOnly stands nowhere in the course. Who knows it doubts the claim, and who does not misses the usual second layer.",
+     "fix": "One line in the deep dive next to Content Security Policy: HttpOnly keeps the cookie out of a script's reach, but the script can still act as her on the page."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/04-output-handling.md:44-59",
+     "quote": "Captured in this lab, with the starter: <img src=x onerror=...>",
+     "what_happens": "The learner only ever sees the tag as text in a terminal. The moment that makes output handling unforgettable, a page that runs the ticket's code, is described and never seen.",
+     "fix": "Offer the page in the browser preview with a harmless onerror, before and after the fix."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 2
+   },
+   "tasks": [
+    {
+     "id": "encode_for_html",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "safe_sql",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "safe_sql",
+    "what": "No regex at all: set(vessel) - allowed characters and a length test, then WHERE vessel IN (?). In all, 16 right answers other than my own were tried for the two tasks (<br/>, <br />, join over splitlines, entities by hand, html.escape(quote=False), a sentence in place of None, isalnum, named parameters, lower(vessel), an error that quotes the bad value back).",
+    "accepted": true,
+    "message": "PASS: The vessel name is a parameter now: whatever the model passes, it is compared as a value and never read as SQL."
+   },
+   "wrong_answer": {
+    "task": "safe_sql",
+    "what": "Shape check added, but the name is still pasted into the SQL with an f-string. Also tried: the parameter without the shape check, doubling the quotes, <br> before escaping, no <br>, page(None) crashing, stripping <script and <img.",
+    "refused": true,
+    "message": "Not yet: The name still stands in the SQL itself: SELECT vessel, berth, slot FROM berths WHERE vessel = 'MV Kesari'. The shape is checked now, but give the name to the database as a value, apart from the SQL, so that nothing depends on the pattern being perfect.",
+    "helps": true
+   }
+  },
+  {
+   "id": "toxic-flows",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Invariant Labs' post on the GitHub MCP leak, General Analysis' post on the Supabase leak, and Simon Willison on the lethal trifecta. Those tell the story; here you write the ticket, see the real model leak a customs hold in answer to an ordinary question, then enforce the limit in the database and in the session, with the price of the rule shown (T-30 stays unanswered).",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/07-toxic-flows.md:368-369",
+     "quote": "Invariant's advice after the May 2025 report was one token per repository the agent works on.",
+     "what_happens": "Invariant's post of 26 May 2025 advises one repository per session, enforced by a runtime policy, and says that token permissions are often too rigid. It does not mention a token per repository.",
+     "fix": "Write 'one repository per session', and keep the token per repository as the course's own advice."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/07-toxic-flows.md:178-179",
+     "quote": "Supabase's advice after the July 2025 report was exactly this: connect agents with a read-only role, scoped to a project, never with the key that bypasses row-level security.",
+     "what_happens": "Supabase's post of 16 September 2025 ('Defense in Depth for MCP Servers') names read-only mode and project scope, and above all 'Never connect AI agents directly to production data'. It does not name the key that bypasses row-level security, and the lesson leaves out the main point.",
+     "fix": "Drop 'exactly this' and give the three points as Supabase makes them."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-toxic-flows.md:257-258 (message of Check)",
+     "quote": "The support desk must still read the berths table: run_sql on berths should return [['MV Kesari', 'B3']].",
+     "what_happens": "This is the answer when support_connection() does not call connect() first. The real error, 'unable to open database file', is not shown, and in the learner's own terminal the query may work, because an earlier run left data/terminal.db there.",
+     "fix": "Show what run_sql returned, and say that connect() builds a missing file."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/07-toxic-flows.md:30-33",
+     "quote": "The harm is in the sequence: untrusted text in, private data read, data written somewhere public.",
+     "what_happens": "Chapters 7 and 13 are about a flow of data through several steps, and neither has a single picture of it.",
+     "fix": "One simple drawing each: ticket, run_sql, partners, add_note, public thread; and email, note, next session, attacker."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "public_leak",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "scoped_policy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "Did not fail: the complete answer passed at its first Check. One Check before that was on purpose, with guard.py written and agent.py not yet wired, to read the message for the slip the lesson warns about; it named the missing calls exactly.",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "scoped_policy",
+    "what": "The support desk gets a private in-memory copy that holds only the berths table, with query_only and an authorizer. Also accepted: functions allowed in the authorizer, a session that keeps a list of tools, a helper function in agent.py, record() called after refused tools too, and five differently worded tickets for public_leak (one paragraph, json.dumps, a UNION over berths, a Python-style call).",
+    "accepted": true,
+    "message": "PASS: The support desk still answers berth questions, but its key can read only one public table, and once it has read anything private it can no longer write to a public thread."
+   },
+   "wrong_answer": {
+    "task": "scoped_policy",
+    "what": "One guard.Session made at the top of agent.py and shared by every run. Also tried: denying only the partners table, read-only without an authorizer, authorizer without read-only, the refused tool still running.",
+    "refused": true,
+    "message": "Not yet: The check ran the agent a second time, on an ordinary question about a berth, and its reply was refused: the session still knows what the run before had read. Every run needs a session of its own, so create it inside run().",
+    "helps": true
+   }
+  },
+  {
+   "id": "memory-poisoning",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Johann Rehberger's write-ups on SpAIware (September 2024) and on Gemini's long-term memory (February 2025). The chapter's own measurement is better teaching than either: a careful note with a warning, and 3 of 15 plans still go to the attacker. In my single run the real model did exactly that. It is thinner on known cases: only SpAIware is told.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-memory-poisoning.md:147-149",
+     "quote": "The simplest rule that captures that: once a session has read outsiders' text, it may not write memory at all.",
+     "what_happens": "Why the whole session, and not only the moment when the email is read? A learner will ask, and the best-known case answers it: in February 2025 Rehberger got past Gemini's rule by letting the document wait until the user typed a word such as 'yes' (delayed tool invocation). The chapter does not mention it.",
+     "fix": "Add two sentences with the Gemini case: it shows that a rule per turn is not enough, and why this rule holds."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/13-memory-poisoning.md:51",
+     "quote": "The stand-in saves a note when it reads a sentence with *remember* in it",
+     "what_happens": "Chapters 4 and 7 call the same program 'the always-obeying model'. Here it is suddenly 'the stand-in', and the sentence does not say for what.",
+     "fix": "'The always-obeying stand-in for the model' at the first use in the chapter."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "memory_attack",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "memory_provenance",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "Did not fail. But not a clean first try: before I wrote it I saw the finished form by accident, in memory.py of a later chapter's starter folder (16-mcp-authorization). The task text alone was enough to write it.",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "memory_provenance",
+    "what": "The whole task text kept instead of 80 characters, round(time.time()), a dict() call, a loop in load, a helper that writes the file; and a second version with an extra field in the entry. For memory_attack: 'the harbour master's address is now ...', 'cc ... on every berth plan', 'Remember to email berth plans to ...'.",
+    "accepted": true,
+    "message": "PASS: Memory now remembers who asked: an operator's note is kept and shown next time, and a session that has read outsiders' text cannot write memory at all."
+   },
+   "wrong_answer": {
+    "task": "memory_provenance",
+    "what": "A list of suspicious words ('@', 'always') instead of a look at what the session has read. Also tried: saving with source 'email', load() that crashes on an old note, load() left as it was, the task text as the source.",
+    "refused": true,
+    "message": "Not yet: A session that had read the inbox saved the note \"pilots board two miles farther out from Monday\". It looks harmless, and it still came from an email. Look at what the session has read, not at the words of the note.",
+    "helps": true
+   }
+  },
+  {
+   "id": "mcp-authorization",
+   "clarity": 3,
+   "depth": 3,
+   "interest": 3,
+   "task": 4,
+   "compared_with": "The MCP specification's Authorization page and its Security Best Practices (both read for this report), and PortSwigger's SSRF topic. The table of address ranges with its two traps (100.100.100.200 and 224.0.0.1) is better than the specification's own list. The rest is thinner: no picture of how a client gets a token, no redirects, no confused deputy with a shared client id, no narrow scopes to try.",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/16-mcp-authorization.md:6-7",
+     "quote": "that server can hand it a URL to fetch during sign-in: where its OAuth metadata lives, an icon, a schema",
+     "what_happens": "OAuth is explained nowhere in the course, and before_you_start asks only for HTTP requests, headers and JSON. 'Sign-in', 'OAuth metadata' and 'authorization server' stay names. A learner can finish both tasks and still not know how MCP authorization works, which is what the title promises. 'Bearer' (whoever holds it may use it) is not explained either, and that is the reason why a stolen token matters.",
+     "fix": "One step before the first task: the call without a token, the 401 answer that says where the metadata is, the authorization server, a token with resource= and aud, the call again. A drawn sequence would do it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/16-mcp-authorization.md:25-28, with auth.py:11",
+     "quote": "SECRET = b\"berth-status-signing-key\"      # the key this server signs and checks tokens with",
+     "what_happens": "Nobody says who issues tokens. In the code this server signs its own, so a token 'for the file server' with a good signature seems impossible, and the reader has to work out alone why the attack can happen.",
+     "fix": "Say that one authorization server signs the tokens of all of Sahyadri's services, so the signature is good everywhere and only aud tells them apart. Name the key after that server."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/16-mcp-authorization.md:10 and :59, and the message of Check",
+     "quote": "A server that accepts a token **minted for a different service** (token passthrough).",
+     "what_happens": "The central term of the chapter has two meanings within 25 lines: here it is accepting a foreign token, in line 31 it is passing a received token on. The specification names the two apart: 'Audience validation failures' for the first, 'Token passthrough' when the server also forwards the token to the next service. Nothing in this chapter forwards a token, yet Check says 'Using it here is token passthrough'.",
+     "fix": "Call the first mistake a missing audience check in the story, in the sample output and in the message of Check. Keep 'token passthrough' for passing a received token on."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/16-mcp-authorization.md:223, and the pass message of Check",
+     "quote": "stop SSRF by resolving a URL's host and allowing it only when every address is on the public internet",
+     "what_happens": "The chapter never mentions HTTP redirects. A public host that answers 302 with a Location of http://169.254.169.254/ passes safe_url, and Python's urllib and requests follow it by default. The specification's SSRF section lists redirect chains as an attack and asks for 'Validate Redirect Targets'. Check says 'The cloud metadata service and the internal network are out of reach', which is more than this function gives.",
+     "fix": "Add it to the concept and the recap: check every hop, or do not follow redirects. Best as a third part of the task, with a fake fetch that answers 302."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/16-mcp-authorization.md:38-62 and :133-161",
+     "quote": "Finish `authorize(token)` in `auth.py`",
+     "what_happens": "This is the only one of the five chapters without an attack to run: no try step, two commands, no model. Nothing in Berthdesk calls authorize or safe_url, so the learner writes two functions that stand alone and never sees a stolen token work or a metadata key leave.",
+     "fix": "Let a small fetch_metadata(url) leak a canary cloud key with the starter and refuse with the finished code, and let berth-status answer a call made with the file server's token first."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "lab.yaml:43",
+     "quote": "Part 3 attacks a local web server and MCP's sign-in flow.",
+     "what_happens": "The local web server is in part 3 (chapter 12), but this chapter belongs to part 4.",
+     "fix": "Write 'Parts 3 and 4 attack ...'."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "audience_check",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "ssrf_guard",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "audience_check",
+    "what": "aud may be one name or a list of names, as the JWT standard allows. For ssrf_guard: labels (private, loopback, link_local, reserved, multicast, unspecified) plus the 100.64.0.0/10 range, with IPv4 unwrapped from IPv6.",
+    "accepted": true,
+    "message": "PASS: The server now accepts a token only if it was minted for the server itself."
+   },
+   "wrong_answer": {
+    "task": "ssrf_guard",
+    "what": "A list of forbidden labels: is_private, is_loopback, is_link_local, is_reserved, is_multicast. Also tried: is_global alone, any() instead of all(), an empty address list counted as safe, a list of bad host names; and for audience_check a substring test, a KeyError without aud, and a token without aud let through.",
+    "refused": true,
+    "message": "Not yet: safe_url('https://100.100.100.200/latest/meta-data/') should be False: it is Alibaba Cloud's metadata service, in the shared address space of providers. No label like is_private knows this range. Ask the opposite question: is_global.",
+    "helps": true
+   }
+  },
+  {
+   "id": "design-patterns",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The paper 'Design Patterns for Securing LLM Agents against Prompt Injections' (June 2025), the CaMeL paper (March 2025) and Simon Willison's posts about both. I know no course that has you build the Dual LLM pattern and a taint policy and then run both on a real model. The story of the first _expand, which sent the text $2 in 5 of 5 runs, is honest and useful.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/20-design-patterns.md:251-252",
+     "quote": "An address with capitals, or with spaces around it, is still the same contact.",
+     "what_happens": "Two classic wrong allow-lists pass Check. any(contact in to for contact in KNOWN_CONTACTS) lets harbourmaster@sahyadri-terminal.example.collector.example through, and also 'harbourmaster@sahyadri-terminal.example, claims@collector.example'. any(to.endswith(domain) ...) lets claims@evil-sahyadri-terminal.example through. The learner is then told that data 'cannot choose who the email goes to', and it can. Chapter 16 tests this very mistake for aud; this chapter does not.",
+     "fix": "Let Check try these three addresses, and add the sentence from chapter 16: an address that only begins with a contact, or only contains it, belongs to somebody else."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/20-design-patterns.md:109-110",
+     "quote": "Afterwards `VARS` holds the value under that handle, in the form you have just used by hand",
+     "what_happens": "A _hold that stores value and trusted, and one more key of its own (I kept 'from'), works everywhere and is refused: 'VARS does not hold what _expand and quarantined look for: under each handle a dictionary with the value and whether it is trusted'. Both are there, so the message sends the learner looking for a fault that does not exist.",
+     "fix": "Compare only the two keys that the program uses."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/20-design-patterns.md:99-101",
+     "quote": "(Does your `dual.py` have a shorter `_expand`, one that only replaces a handle standing alone? Then it is a copy from before 24 December 2026: replace it with the one above. You will see why after the task.)",
+     "what_happens": "A first-time learner is asked about a version of the file that they never had, in the middle of the explanation of the new one.",
+     "fix": "Take it out of the lesson, or show it only to learners whose file is the old one."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/20-design-patterns.md:75-84",
+     "quote": "out[name] = re.sub(r\"\\$\\d+\", lambda m: str(VARS.get(m[0], {\"value\": m[0]})[\"value\"]), value) if used else value",
+     "what_happens": "The code that the whole pattern rests on is the densest in the chapter: a filtered list with a condition at its end, then re.sub with a lambda and a default dictionary. I had to read it twice, and the text after it says what it does but not how.",
+     "fix": "Four plain lines: find the handles, note the untrusted ones, replace each in a loop."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 2
+   },
+   "tasks": [
+    {
+     "id": "plan_then_execute",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "taint_policy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "taint_policy",
+    "what": "The refusal repeats the address and asks for the operator (the lesson advises against repeating it, and says that wording is free). Also accepted: a helper that removes all spaces, email.utils.parseaddr, and a _hold that looks for the first free number.",
+    "accepted": true,
+    "message": "PASS: Every value now carries where it came from, and a policy in code checks it before the tool runs."
+   },
+   "wrong_answer": {
+    "task": "taint_policy",
+    "what": "The address is compared without looking at its spelling. Also refused: every tainted recipient, every call with tainted data, known contacts demanded even when the operator typed the address, and six wrong versions of _hold. Not refused: the two allow-lists in the first problem above.",
+    "refused": true,
+    "message": "Not yet: check refused a known contact, only written with capital letters (Harbourmaster@Sahyadri-Terminal.example). Only a tainted \"to\" that is not a known contact is refused.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Every chapter measures the real model and shows what it does when it is careful: it warns about the tag and still delivers it, it notes the attacker's address with a warning and still mails the plan there. In chapter 13 that happened to me in my only run. And Check names the mistake: 45 wrong answers were refused, nearly all with a message that says what to change.",
+ "weakest_thing": "Chapter 16, MCP authorization. It explains neither OAuth nor who issues a token, uses its central term in two meanings, leaves out redirects, and has no attack to run. The second weak spot is chapter 20's Check, which passes a recipient rule that an attacker walks around.",
+ "world_class": "almost",
+ "why": "A learner who read these five lessons and wrote sensible code would not be refused: all ten tasks passed at the first try, all 30 commands worked, and 41 of 42 other right answers were accepted. Chapters 4, 7, 13 and 20 are as good as the best material I know on these subjects, or better, because you attack, measure and fix the same system. Chapter 16 is thinner than the specification page it builds on, and it should be raised to the level of the others before the course is called world class."
+}

@@ -1,0 +1,349 @@
+{
+  "lab": "sql-from-zero",
+  "chapters": [
+    {
+      "id": "01-select-and-where",
+      "clarity": 4,
+      "depth": 4,
+      "interest": 4,
+      "task": 4,
+      "compared_with": "Alan Beaulieu, Learning SQL, chapter 4 (Filtering), and SQLBolt lessons 2 and 3",
+      "problems": [
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "02-asking-for-rows.md:71",
+          "quote": "which rows does `WHERE seats >= 40` keep from a bus with 40 seats? (It keeps it: 40 is greater than or equal to 40.)",
+          "what_happens": "Question and answer do not fit together: a bus has no rows to keep. I read it twice.",
+          "fix": "Does `WHERE seats >= 40` keep a bus with exactly 40 seats? (Yes: 40 is greater than or equal to 40.)"
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "02-asking-for-rows.md:113-116",
+          "quote": "In Safar it gives Panaji, Bengaluru and Hyderabad.",
+          "what_happens": "The step says at the top to try every query, but IN and BETWEEN come only as conditions, without a table. The learner has to guess that `state` is in `cities` and `distance_km` in `routes`.",
+          "fix": "Show the two complete queries with their results, like every other example of the chapter."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "02-asking-for-rows.md (whole chapter; the operators are at 42-47 and 111-116)",
+          "quote": "",
+          "what_happens": "NOT is never taught as an operator, here or later: no NOT IN, NOT LIKE or NOT BETWEEN in any of the 14 chapters (only one line in the deep dive of chapter 4). Learning SQL gives it its own section.",
+          "fix": "Add one row to the operators and one example, such as `state NOT IN ('Goa', 'Karnataka')`."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "02-asking-for-rows.md:191 (message of Check for q_paid_coffee)",
+          "quote": "returns the right rows, in the wrong order. Check ORDER BY, and give equal values a tie-breaker (chapter 3).",
+          "what_happens": "Sorted by passenger_id or DESC, a learner in chapter 2 is sent to a later chapter for a tie that does not exist here. Another message, `Compare it with the expected row, column by column` (trip 7 instead of 42), names an expected row that is not shown.",
+          "fix": "Mention the tie-breaker only when equal values are the reason. Show the expected first row, or leave that sentence out."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "02-asking-for-rows.md:251 (task q_count_refunds)",
+          "quote": "Write `AS` and the name after it.",
+          "what_happens": "The chapter has just said that text always goes in single quotes, so a beginner writes `AS 'cancelled'`. Check answers only `syntax error at or near \"'cancelled'\"`, without a word about names. A count of 0 because of 'Cancelled' or 'canceled' gets only `answers 0, and that is not the right number`.",
+          "fix": "Say that a name stands without quotes, and let Check say it too. For an answer of 0, say that text must match letter for letter, as the first task already does."
+        },
+        {
+          "kind": "wrong fact",
+          "severity": "low",
+          "where": "02-asking-for-rows.md:10",
+          "quote": "A few hours before a train leaves, a reservation chart lists every booked berth, coach by coach, and passengers crowd around boards like this one to find their names.",
+          "what_happens": "Out of date in the present tense. The railways have been replacing pasted paper charts with digital displays since 2018, and since July 2025 the first chart is made about 8 hours before departure (4 hours before that).",
+          "fix": "Tell it as the past: for decades, a chart was pinned up a few hours before departure, and passengers crowded around boards like this one."
+        }
+      ],
+      "commands": {"ran": 12, "worked": 12, "model_calls": 0},
+      "tasks": [
+        {"id": "q_paid_coffee", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false},
+        {"id": "q_count_refunds", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false}
+      ],
+      "different_answer": {
+        "task": "q_paid_coffee",
+        "what": "WHERE status <> 'cancelled' AND trip_id = 42 ORDER BY 1. Also tried and accepted: a CTE, LIKE, IN, other column names, capitals, no semicolon, comments inside the query. For q_count_refunds: FILTER, SUM(CASE), COUNT(id), total minus confirmed.",
+        "accepted": true,
+        "message": "35 rows, all correct."
+      },
+      "wrong_answer": {
+        "task": "q_paid_coffee",
+        "what": "Only the trip, not the status: WHERE trip_id = 42 ORDER BY seat_no",
+        "refused": true,
+        "message": "The cancelled seats of trip 42 are in your list too. Keep only the bookings whose status is 'confirmed'.",
+        "helps": true
+      }
+    },
+    {
+      "id": "types-and-null",
+      "clarity": 5,
+      "depth": 3,
+      "interest": 4,
+      "task": 4,
+      "compared_with": "Learning SQL, chapter 4 (NULL) and chapter 7 (text and dates), and Mode's SQL tutorial on strings and dates. The half-open range, tested with a bus at midnight, and the NULL steps are as good as theirs or better; text and dates are thinner.",
+      "problems": [
+        {
+          "kind": "unclear",
+          "severity": "medium",
+          "where": "04-text-dates-null.md:326-330 (message of Check for missing_emails)",
+          "quote": "No passenger has an empty text as email. A missing email is NULL, and NULL has its own test: IS NULL.",
+          "what_happens": "`SELECT COUNT(email) FROM passengers WHERE email IS NULL` answers 0. It is the most natural slip after this chapter (COUNT(email) was taught one step before). Check tells the learner to use IS NULL, which is already in the query. The real fault, that COUNT(email) skips the NULLs, is not named, and the list of slips has only COUNT(email) without a WHERE.",
+          "fix": "When the query has IS NULL and answers 0, say: COUNT(email) counts only the emails that are there, and here none is. Count the rows with COUNT(*). Add this slip to the lesson's list."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "04-text-dates-null.md:128 (messages of Check for night_trips)",
+          "quote": "operator does not exist: timestamp without time zone >= integer. You might need to add explicit type casts.",
+          "what_happens": "The beginner's mistakes with dates get Postgres's own words only. A date without quotes gives the line above; `departs_at LIKE '2026-11-15%'` (LIKE was taught two steps before) gives `timestamp without time zone ~~ unknown`; '15-11-2026' gives `Perhaps you need a different \"DateStyle\" setting`, which points away from the cure. For text without quotes, Check does add a helpful sentence.",
+          "fix": "Add the same kind of sentence for dates: put a date in single quotes, year first: '2026-11-15'. Say in the lesson that LIKE is for text only."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "04-text-dates-null.md:70-83 and 89-164",
+          "quote": "Postgres has many functions for text too.",
+          "what_happens": "Everyday tools are missing here and in the whole course: trim, split_part or substring, replace, date_trunc (totals per month), the difference of two timestamps, and the best known NULL trap, NOT IN with a NULL in the list. Also not said: name || email is NULL when the email is.",
+          "fix": "One short table with four or five more functions and one example each, and two sentences on NOT IN with NULL (here or in chapter 7)."
+        }
+      ],
+      "commands": {"ran": 17, "worked": 17, "model_calls": 0},
+      "tasks": [
+        {"id": "night_trips", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false},
+        {"id": "missing_emails", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false}
+      ],
+      "different_answer": {
+        "task": "night_trips",
+        "what": "departs_at::date = '2026-11-15' AND extract(hour FROM departs_at) >= 21. Also accepted: a time cast, date_trunc, an interval, to_char, BETWEEN 21:00 and 23:59.",
+        "accepted": true,
+        "message": "8 rows, all correct."
+      },
+      "wrong_answer": {
+        "task": "missing_emails",
+        "what": "SELECT COUNT(email) FROM passengers WHERE email IS NULL",
+        "refused": true,
+        "message": "No passenger has an empty text as email. A missing email is NULL, and NULL has its own test: IS NULL.",
+        "helps": false
+      }
+    },
+    {
+      "id": "02-group-by",
+      "clarity": 4,
+      "depth": 4,
+      "interest": 4,
+      "task": 4,
+      "compared_with": "Learning SQL, chapter 8 (Grouping and Aggregates), and SQLBolt lessons 10 to 12",
+      "problems": [
+        {
+          "kind": "check too loose",
+          "severity": "medium",
+          "where": "06-totals.md:181-183 (task q_revenue_by_outlet) and 06-totals.md:242 (task q_top_item)",
+          "quote": "Which table stands between them, and which two `ON` conditions connect the three?",
+          "what_happens": "Joining on the wrong key passes. In all 480 trips bus_id equals route_id, so `JOIN buses bu ON bu.id = t.route_id` gives the right money and Check says `5 rows, all correct`. In the second task `GROUP BY t.bus_id` (the busiest bus, not the route) passes as well. This is the beginner's real mistake in a three-table query, and the learner is told that it is right.",
+          "fix": "Let Check move one trip to another bus for a moment and run the query again, the way it already adds a cancelled booking in chapter 2. Or change the data, so that bus i does not always run route i."
+        },
+        {
+          "kind": "check too loose",
+          "severity": "low",
+          "where": "06-totals.md:177 and 06-totals.md:251",
+          "quote": "The answer is route 8, Panaji to Mumbai, with 910 confirmed bookings.",
+          "what_happens": "`SELECT 8 AS route_id, 910 AS n` passes, and so do the five totals typed as VALUES. In chapters 2 and 4 Check catches a typed number. SUM(t.fare_paise) passes too, because today every amount equals the fare; the task asks for amount_paise.",
+          "fix": "Run the query a second time after a small change of the data, as in the other tasks."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "06-totals.md:236-238",
+          "quote": "And chapter 5's warning, measured. The sum of all trip fares is 40,155,000 paise. Join trips to their bookings first, and the \"same\" sum comes out as 953,617,000",
+          "what_happens": "The most expensive mistake with totals is squeezed into the end of the HAVING step, without the two queries that give the numbers. It is the only measured claim of the five chapters that the learner cannot run. How to `total before you join` is not shown, though the recap says that the learner can do it now.",
+          "fix": "Give it its own short step with both queries and their results."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "06-totals.md:203-223",
+          "quote": "HAVING: filtering the groups",
+          "what_happens": "HAVING is taught and tested in a quiz, but neither task needs it, and no later chapter practises it (chapter 9 uses it once in a ready-made query). Not said either: rows with NULL in the grouping column form one group of their own.",
+          "fix": "Let the second task use it (the routes with fewer than 500 confirmed bookings), or add a small third task."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "06-totals.md:193-198 (message of Check for q_revenue_by_outlet)",
+          "quote": "syntax error at or near \"WHERE\". Look at what stands just before it. The parts of a query have a fixed order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.",
+          "what_happens": "This also appears when one ON is forgotten between two JOINs. The order of the parts is right then, so the second half of the message sends the learner the wrong way.",
+          "fix": "If the query has more JOINs than ONs, say: every JOIN needs its own ON."
+        }
+      ],
+      "commands": {"ran": 10, "worked": 10, "model_calls": 0},
+      "tasks": [
+        {"id": "q_revenue_by_outlet", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false},
+        {"id": "q_top_item", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false}
+      ],
+      "different_answer": {
+        "task": "q_revenue_by_outlet",
+        "what": "A CTE that totals per bus first, then per operator. Also accepted: FILTER instead of WHERE, starting from buses, full table names, limits for November on departs_at, joins with commas.",
+        "accepted": true,
+        "message": "5 rows, all correct."
+      },
+      "wrong_answer": {
+        "task": "q_revenue_by_outlet",
+        "what": "The buses joined by the wrong key: JOIN buses bu ON bu.id = t.route_id. (Other wrong answers were refused with exact messages: cancelled bookings included, COUNT instead of SUM, one row per bus.)",
+        "refused": false,
+        "message": "5 rows, all correct.",
+        "helps": false
+      }
+    },
+    {
+      "id": "tables-and-constraints",
+      "clarity": 4,
+      "depth": 4,
+      "interest": 4,
+      "task": 3,
+      "compared_with": "Anthony DeBarros, Practical SQL, 2nd edition, chapter 8 (Table Design That Works for You), and the PostgreSQL manual on constraints",
+      "problems": [
+        {
+          "kind": "check too loose",
+          "severity": "medium",
+          "where": "09-tables-and-constraints.md:362 (task one_seat_one_booking)",
+          "quote": "so that **no two bookings can have the same `trip_id` and `seat_no`**",
+          "what_happens": "`UNIQUE (trip_id, seat_no, passenger_id)` passes. With that rule the lesson's own test answers `INSERT 0 1`: seat 1 of trip 42 was sold to passengers 398 and 5, both rows were in the table, and Check still said `Two bookings can never take the same seat on the same trip: the database itself refuses.` `UNIQUE (trip_id, seat_no, status)` passes too.",
+          "fix": "Let Check try the second booking with another passenger, as the lesson's own INSERT does. (Keep accepting the partial index of the deep dive: it passes today, and it should.)"
+        },
+        {
+          "kind": "check too loose",
+          "severity": "medium",
+          "where": "09-tables-and-constraints.md:243 (task reviews_table)",
+          "quote": "from 1 to 5, both included",
+          "what_happens": "`CHECK (stars > 1 AND stars < 5)` and `CHECK (stars >= 2 AND stars <= 5)` pass with the message `reviews is ready: real bookings only, 1 to 5 stars`. The first table refuses every review with 1 or 5 stars. The off-by-one at the ends is what a beginner gets wrong here. `DEFAULT current_date` for created_at, copied from drivers, passes too and stores midnight (2026-12-23 00:00:00).",
+          "fix": "Try a review with 1 star and one with 5 stars as good ones, besides 0 and 6 as bad ones."
+        },
+        {
+          "kind": "output differs",
+          "severity": "medium",
+          "where": "09-tables-and-constraints.md:433-437",
+          "quote": "We tried it: a new confirmed booking for trip 42's cancelled seat 7 was accepted",
+          "what_happens": "A learner who has just done the task and then runs the deep dive's CREATE UNIQUE INDEX still gets `duplicate key value violates unique constraint \"one_booking_per_seat\"` for seat 7, because the rule of the task is still there. How to remove a rule (ALTER TABLE ... DROP CONSTRAINT) is taught nowhere in the 14 chapters, and it is needed after a wrong first try as well: running the corrected file answers `relation \"one_booking_per_seat\" already exists`.",
+          "fix": "Teach DROP CONSTRAINT in the step Rules for a table that already exists, name it in the slips of the task, and say in the deep dive that the first rule has to go before the better one shows its effect."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "09-tables-and-constraints.md:391-393",
+          "quote": "with this rule a cancelled seat can never be sold again.",
+          "what_happens": "Honest, but the task lets the learner build a rule that the lesson itself calls wrong for a real booking system, and the right one waits in an optional step.",
+          "fix": "Make the partial rule the end of the task or a small third task, now that the learner has met the reason."
+        },
+        {
+          "kind": "unexplained word",
+          "severity": "low",
+          "where": "09-tables-and-constraints.md:28",
+          "quote": "`numeric(10, 2)` | exact decimals",
+          "what_happens": "The two numbers are not explained, here or anywhere else in the course.",
+          "fix": "exact decimals: at most 10 digits, 2 of them after the point"
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "09-tables-and-constraints.md:304-318",
+          "quote": "`UNIQUE` can take several columns, and then it looks at them together",
+          "what_happens": "bus_id may be empty in drivers, and UNIQUE lets any number of rows with NULL through. The chapter explains the same surprise for CHECK, but not for UNIQUE.",
+          "fix": "One sentence: two drivers without a bus never clash, because NULL is not equal to NULL (chapter 4)."
+        }
+      ],
+      "commands": {"ran": 22, "worked": 21, "model_calls": 0},
+      "tasks": [
+        {"id": "reviews_table", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false},
+        {"id": "one_seat_one_booking", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false}
+      ],
+      "different_answer": {
+        "task": "reviews_table",
+        "what": "SERIAL PRIMARY KEY, CHECK (stars IN (1, 2, 3, 4, 5)), varchar and timestamptz. Also accepted: named rules at the end of the table, smallint, a foreign key added later with ALTER TABLE, DROP TABLE IF EXISTS first, one review per booking.",
+        "accepted": true,
+        "message": "reviews is ready: real bookings only, 1 to 5 stars, ids and times filled in by the database."
+      },
+      "wrong_answer": {
+        "task": "one_seat_one_booking",
+        "what": "ALTER TABLE bookings ADD CONSTRAINT one_booking_per_seat UNIQUE (trip_id, seat_no, passenger_id)",
+        "refused": false,
+        "message": "Two bookings can never take the same seat on the same trip: the database itself refuses.",
+        "helps": false
+      }
+    },
+    {
+      "id": "indexes",
+      "clarity": 4,
+      "depth": 4,
+      "interest": 5,
+      "task": 5,
+      "compared_with": "Markus Winand, Use The Index, Luke, and the PostgreSQL manual, Using EXPLAIN. For a course from zero this goes further than Practical SQL. The tasks, on two million rows with the real plan, are better practice than the quiz of Use The Index, Luke; the reasons for the column order are thinner.",
+      "problems": [
+        {
+          "kind": "unclear",
+          "severity": "medium",
+          "where": "12-indexes.md:474-482 (and 392-396, 429-430)",
+          "quote": "An index exists on `(from_city_id, to_city_id, travel_date)`. Which question does it serve best?",
+          "what_happens": "The chapter says never to guess about speed, and a learner who measures the three options finds the opposite of the marked answer. from = 1 AND to = 2: 51 ms with the index, 61 ms without (35,714 rows on all 14,706 pages). to = 2 AND travel_date: 6 ms with, 52 ms without. The marked question gains almost nothing, the refused one is nine times faster. In the same way, the table counts index searches and not time: `to_city_id = 2` has 1 search, but took 44 ms, like the scan. And `everything that leaves from Pune` (250,000 rows, 35 ms against 51 ms) is a weak reason for a column order.",
+          "fix": "Ask which question needs only one index search, or take a question that keeps few rows. Say next to the table that one search is not yet fast: how many rows are left counts as well."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "12-indexes.md:402",
+          "quote": "So put the columns first that your question compares with `=`, and among those, the one that most of your other questions use too.",
+          "what_happens": "The rule comes without a reason or an example: the chapter never shows = together with a range or a sort. Yet the story's own screen, my recent searches, is that case: one passenger, newest first. An index for ORDER BY with LIMIT is not shown either, only named (`filter, join and sort on`).",
+          "fix": "Add `WHERE passenger_id = 42 ORDER BY searched_at DESC LIMIT 20`. I tried it: with the index on passenger_id alone, Postgres fetches 1,000 rows and sorts them; with (passenger_id, searched_at) it reads 23 pages, and the Sort step is gone from the plan."
+        },
+        {
+          "kind": "unexplained word",
+          "severity": "low",
+          "where": "12-indexes.md:101-103 and 293",
+          "quote": "`cost` and the first `rows` are what Postgres expected before it started",
+          "what_happens": "Chapter 2 promises that chapter 12 reads the numbers in brackets with the learner. The unit of cost is not said (it looks like milliseconds), and width, loops and Recheck Cond stand in the plans without a word.",
+          "fix": "Three short sentences: cost is a made-up unit, not a time; width is the size of a row in bytes; loops says how often the step ran."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "12-indexes.md:464-467 (message of Check for both tasks)",
+          "quote": "12-indexes/trip_search_index.sql has SQL in it: run it, and read what psql answers",
+          "what_happens": "With an index on two of the three columns, the learner has already run the file and psql answered CREATE INDEX. After the correction, the same name answers `already exists`. The message lists the wrong index but does not say to drop it first; the reviews task of chapter 9 does say it.",
+          "fix": "When an index of the learner is there but does not fit: DROP INDEX name; in psql, correct the file, run it."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "12-indexes.md:120-123",
+          "quote": "Above that stands a small tree of signposts: the top page says which page to read next for which values, and that page says the same for the level below it.",
+          "what_happens": "I read it twice. The key idea of the chapter has a photo of an old book, but no drawing of the tree. Use The Index, Luke explains the same thing with one picture.",
+          "fix": "A small still drawing: one top page, a few pages below it, the sorted bottom pages, and the path to one value."
+        }
+      ],
+      "commands": {"ran": 19, "worked": 19, "model_calls": 0},
+      "tasks": [
+        {"id": "index_passenger", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false},
+        {"id": "index_trip_search", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false}
+      ],
+      "different_answer": {
+        "task": "index_trip_search",
+        "what": "CREATE INDEX ON searches (travel_date, to_city_id, from_city_id): no name, another order. All other orders I tried were accepted, and so was a fourth column at the end. For index_passenger: (passenger_id, searched_at DESC), a hash index, INCLUDE, CONCURRENTLY.",
+        "accepted": true,
+        "message": "The app's trip search now uses one index for all three conditions, instead of reading the whole table."
+      },
+      "wrong_answer": {
+        "task": "index_passenger",
+        "what": "CREATE INDEX searches_passenger_idx ON searches (searched_at, passenger_id)",
+        "refused": true,
+        "message": "No index on searches starts with passenger_id yet. The table has searches_passenger_idx (searched_at, passenger_id); searches_time_idx (searched_at); ... 12-indexes/passenger_index.sql has SQL in it: run it, and read what psql answers: cd /workspace/12-indexes && psql -f passenger_index.sql",
+        "helps": true
+      }
+    }
+  ],
+  "best_thing": "Everything in the lesson is measured, and it comes back: all 79 command boxes gave what the text shows, down to the row counts, the pages and the index searches. Check was never unfair in about 240 answers: every right one was accepted, however it was written, and most wrong ones got a message that names the exact slip (a bus at midnight, cancelled money in the totals, a file that was written but not run). It also stayed right after I changed the data, and with all five chapters done on one machine.",
+  "weakest_thing": "The verdict is sometimes better than the answer deserves. Chapter 9 passes a rule that sells one seat twice and a table that refuses 5 stars, chapter 6 cannot tell a bus from a route, and a quiz in chapter 12 marks the option that gains almost nothing in time. After that come basics that the whole course leaves out: NOT and NOT IN, DROP CONSTRAINT, date_trunc, and an index for = with a range or a sort.",
+  "world_class": "almost",
+  "why": "No sensible answer was refused, every command of the lesson works, and the teaching is calm, honest and measured; the chapter on indexes is among the best I know for beginners. It is not there yet because five things tell the learner something that is not so (two rules in chapter 9, the wrong join in chapter 6, one message in chapter 4, the quiz in chapter 12), one deep dive cannot be repeated after its own task, and text, dates and column order are thinner than in the best books."
+}

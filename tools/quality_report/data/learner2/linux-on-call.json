@@ -1,0 +1,415 @@
+{
+ "lab": "linux-on-call",
+ "chapters": [
+  {
+   "id": "files",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The Linux Command Line (W. Shotts), chapter 4, Manipulating Files and Directories",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/02-files.md:207 (task tidy_folder); cause: backend/app/checker.py:70-71",
+     "quote": "Check could not finish this task: the program stopped before it was done. The reason is in Output.",
+     "what_happens": "Tidy with one thing missing and press Check: 'star chart.pdf' left behind (I moved only invoice-*.pdf), or the .tmp files not deleted yet, or one .jpg left or in the wrong folder. Every time the learner reads that the program stopped, as if the site were broken. The real, helpful message exists ('invoices should hold every .pdf file, and nothing else. Names with spaces need quotes, or a * pattern.') but only as a raw JSON line in Output. Cause, tested: the result carries `expected` and `actual` as lists, the platform accepts only text or a number there, and throws the whole result away.",
+     "fix": "In the platform, accept any JSON value in expected and actual and turn it into text (a list joined with ', '), so no lab can lose a message this way; or, in this lab's check, send joined text instead of lists. Add a test with a list in `expected`."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/02-files.md:215-216",
+     "quote": "Check with `ls downloads` and `ls downloads/*`.",
+     "what_happens": "The task says 'In /workspace/02-files/downloads', counts one `cd`, and shows `mv *.pdf invoices`, so the learner stands inside downloads. From there both commands answer 'ls: cannot access 'downloads': No such file or directory', right after moving and deleting files: a beginner thinks the folder is lost.",
+     "fix": "Write: Check with `ls` and `ls *` (you are still inside downloads)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/02-files.md:334 (and the whole course)",
+     "quote": "Go deeper: safer habits, and what a file really is",
+     "what_happens": "Symbolic links are never explained, in this chapter or in any of the 15 (`ln -s`, `->` and 'symlink' do not appear; hard links get two lines in chapter 9). The learner meets them at once: `ls -l /bin` prints `lrwxrwxrwx ... /bin -> usr/bin`, a first letter that chapter 1's table does not have. The book named above teaches links in this same chapter. The step's title promises 'what a file really is' and only says that endings are names.",
+     "fix": "Add a short part with one run box: `ln -s targets/tonight.txt tonight`, `ls -l`, `cat tonight`, and what happens when the original is removed."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-files.md:101 and :335",
+     "quote": "what does `mv old.txt new.txt` do when `new.txt` does not exist?",
+     "what_happens": "The dangerous half of the question is never answered in the main text: when new.txt does exist, mv and cp replace it without a word. Only 'ask before they overwrite' in the deep dive hints at it, while rm gets a strong warning.",
+     "fix": "Add one sentence and one box: `mv` onto an existing file replaces it silently; `mv -i` or `mv -n` protects it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-files.md:18 and :296",
+     "quote": "make an exact copy of the `targets` folder",
+     "what_happens": "`cp -r` gives every copied file a new date (tested: 2026-11-01 08:00 became the time of the copy, and `diff -r` still prints nothing). For a backup the usual command is `cp -a`, which keeps dates and permissions. `cp -a` appears nowhere in the course (tar comes in chapter 14, rsync is only named in chapter 15), although chapter 9 is about permissions lost in a careless copy.",
+     "fix": "Keep the task, and add to the deep dive: `cp -a` also keeps dates and permissions, so use it for real backups."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-files.md:40",
+     "quote": "Folders need one more word.",
+     "what_happens": "I read it twice: which word? It means the options -p and -r that follow.",
+     "fix": "Write: With folders you often need an option."
+    }
+   ],
+   "commands": {
+    "ran": 18,
+    "worked": 18,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "tidy_folder",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "backup_copy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "tidy_folder",
+    "what": "From 02-files: mkdir downloads/{invoices,photos}, a for loop for the PDFs, cp then rm for the photos, rm with cache-?.tmp. For backup_copy also: mkdir plus cp -r targets/*, cp -a, and a targets folder I had changed first.",
+    "accepted": true,
+    "message": "Tidy: invoices, photos, notes.txt, and no junk. A few commands with * handled thirteen files."
+   },
+   "wrong_answer": {
+    "task": "tidy_folder",
+    "what": "mv invoice-*.pdf invoices, so 'star chart.pdf' stays behind",
+    "refused": true,
+    "message": "Check could not finish this task: the program stopped before it was done. The reason is in Output.",
+    "helps": false
+   }
+  },
+  {
+   "id": "pipes",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Linux Command Line (W. Shotts), chapter 6, Redirection: as deep, and it adds why the order of 2>&1 matters, exit codes, and that all parts run at once",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/04-pipes.md:287 (target_list) and :128 (errors_only); cause: backend/app/checker.py:70-71",
+     "quote": "Check could not finish this task: the program stopped before it was done. The reason is in Output.",
+     "what_happens": "The same fault as in chapter 2, on the likeliest mistakes. target_list: `sort targets.txt | uniq -c > tonight-targets.txt` (the worked example's own pipeline, so the counts stay in the file), or nine targets in the wrong order. errors_only: `./build.sh 2>&1 | grep error > errors.txt`. The real messages ('The right targets, but not in alphabetical order.') stay hidden in raw JSON in Output. The other wrong answers I tried (both streams, stream 1 only, >> twice, no sort, sort only, output into its own input file) got excellent messages.",
+     "fix": "In the platform, accept any JSON value in expected and actual and turn it into text (a list joined with ', '), so no lab can lose a message this way; or, in this lab's check, send joined text instead of lists. Add a test with a list in `expected`. Also give the `uniq -c` case its own sentence: the counts are still in front of the names."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/04-pipes.md:144",
+     "quote": "the data flows straight through, a line at a time",
+     "what_happens": "Data moves in blocks, not lines. Tested in the lab: `(echo first; sleep 2; echo second) | grep \"\" | while read -r l; do ...` delivered both lines together after 2 seconds. This is why `tail -f app.log | grep ERROR | cut ...` seems to hang on a real server.",
+     "fix": "Write 'as soon as it is ready', and add to the deep dive that many tools hold their output back in a pipe, with `grep --line-buffered` as the cure."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-pipes.md:7",
+     "quote": "There is no single Linux command for either job.",
+     "what_happens": "The same chapter later says that `sort -u` does the second job alone (lines 283 and 294).",
+     "fix": "Say that the commands you know so far cannot do either job."
+    }
+   ],
+   "commands": {
+    "ran": 15,
+    "worked": 15,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "errors_only",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "target_list",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "target_list",
+    "what": "awk '!seen[$0]++' targets.txt | sort > tonight-targets.txt, and sort -u -o tonight-targets.txt targets.txt. For errors_only also: 2>&1 >/dev/null | tee errors.txt, and grep -E '^(warning|error):' on both streams.",
+    "accepted": true,
+    "message": "9 targets, each once, in order. sort -u (or sort | uniq) did 64 lines."
+   },
+   "wrong_answer": {
+    "task": "target_list",
+    "what": "sort targets.txt | uniq -c > tonight-targets.txt (counts left in the file)",
+    "refused": true,
+    "message": "Check could not finish this task: the program stopped before it was done. The reason is in Output.",
+    "helps": false
+   }
+  },
+  {
+   "id": "processes",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The Linux Command Line, chapter 10, Processes, and UNIX and Linux System Administration Handbook (Nemeth and others), chapter 4, Process Control. Deeper than the first on TERM, wait, KILL, on nohup and on load average; thinner on the columns and state letters of ps, and without nice",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/08-processes.md:444 (task run_background)",
+     "quote": "`> report.log` alone: that is only stream 1. What the report writes to stream 2 goes somewhere else.",
+     "what_happens": "Not in the learner's terminal. With `nohup ./slow-report.sh > report.log &` nohup says 'nohup: redirecting stderr to stdout', and the lesson's own try commands show all four lines in report.log, the warning included. Check then refuses the script: 'report.log has the results, but not the problems ... that went somewhere else.' The learner has just seen the opposite. (The refusal itself is right: nohup only does this when stream 2 is a terminal, so under cron the problems are lost.)",
+     "fix": "Say so in the lesson and in the check's message: 'In your terminal nohup sends stream 2 along by itself; started by cron, a service or this check, it does not. Write 2>&1.'"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/08-processes.md:285 (task stop_hog)",
+     "quote": "It must never stop itself, or a process with another name.",
+     "what_happens": "A stop.sh without -x (`pkill \"$1\"`, `pgrep \"$1\"`, `pkill -KILL \"$1\"`) passes. In the terminal `pkill hogger` also stopped my `hogger-monitor`. The check's bystander process has a name that does not contain the target's name, so it never sees this, the main danger of pkill.",
+     "fix": "Give the bystander a name that contains the target's name, such as hog123-monitor, and say so in the message."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/08-processes.md:282 (task stop_hog)",
+     "quote": "does not wait longer than needed: as soon as none is left, it is done",
+     "what_happens": "TERM, a fixed `sleep 3`, then KILL passes. That is the script which wait_for.sh and the lesson (lines 206 to 208) teach the learner not to write.",
+     "fix": "Add a run with only a polite process, and expect the script back in well under 3 seconds."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/08-processes.md:273-274",
+     "quote": "That is what makes KILL the last resort: it always works",
+     "what_happens": "Not always: a process in uninterruptible sleep (state D, waiting for a dead disk or network drive) does not end on KILL until the wait is over, and a zombie cannot be killed at all. Someone on call who meets this will doubt the command, not look at the disk.",
+     "fix": "Write 'the program cannot refuse it', and add state D to the deep dive, next to zombies and the slow-disk load average."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/08-processes.md:86-103",
+     "quote": "USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND",
+     "what_happens": "`ps aux` is the command everyone types first, but aux, VSZ, RSS, TTY and the state letters (Ss, S+, R+) are not explained; only R and S come later, for top.",
+     "fix": "A small table: RSS is the memory really in use; STAT letters R, S, D, Z, T, and + for the foreground."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/08-processes.md:488 (and :100)",
+     "quote": "(`pstree` draws the tree of parents and children.)",
+     "what_happens": "In this lab it prints only `docker-init---sleep`: neither the learner's shell nor its children, because the terminal is not started by process 1 here (its PPID is 0).",
+     "fix": "Suggest `pstree -p $$`, which shows the shell and what it started."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/08-processes.md:344",
+     "quote": "its output goes to a file because there will be no terminal to show it on",
+     "what_happens": "Typed in the terminal, the pattern leaves 'nohup: ignoring input' as the first line of the log, and without a redirection nohup makes a file nohup.out. Both surprise a beginner; neither is mentioned.",
+     "fix": "One sentence about each."
+    }
+   ],
+   "commands": {
+    "ran": 24,
+    "worked": 24,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "stop_hog",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "run_background",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "stop_hog",
+    "what": "Saved PIDs with a kill -0 loop; timeout 3 pidwait; killall -q -w; a function with three one-second tries. For run_background also: setsid, trap '' HUP, exec > report.log, >> report.log. All accepted.",
+    "accepted": true,
+    "message": "TERM first, KILL only for the stubborn one, and the process called keeper untouched (3.0 s)."
+   },
+   "wrong_answer": {
+    "task": "stop_hog",
+    "what": "pkill, pgrep and pkill -KILL without -x, which also stops processes whose name only contains the word. (pkill -f, only KILL, only TERM, and TERM and KILL at once were all refused with very good messages.)",
+    "refused": false,
+    "message": "PASS: TERM first, KILL only for the stubborn one, and the process called keeper untouched (3.1 s).",
+    "helps": false
+   }
+  },
+  {
+   "id": "02-disk-and-permissions",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "UNIX and Linux System Administration Handbook (filesystems and logrotate) and How Linux Works (B. Ward), chapter 4: as deep on this one incident, and the live demonstration with lsof +L1 is better than in either",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/09-disk-full.md:212-219 (task free_disk)",
+     "quote": "tells you how to put an empty one back with `touch`",
+     "what_happens": "After `rm debug.log` and the `touch` that Check itself suggests, it answers PASS: 'the app can keep writing to the same file'. That is false after rm and touch, and it is the wrong answer of the quiz just before (line 199). No app holds the log in the task, so the chapter's main lesson is explained and shown but not practised.",
+     "fix": "Let tiny_app.sh hold the log during the task, or change the PASS text to: 'debug.log is empty. On the real server only truncate or > keeps the file that the app has open.'"
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/09-disk-full.md:215",
+     "quote": "`ls -l server/var/log/app` should show `debug.log` at 0 bytes.",
+     "what_happens": "The task says 'In /workspace/09-disk-full/server/var/log/app'. From there this command, and the `touch server/var/log/app/debug.log` of Check's message, answer 'No such file or directory'.",
+     "fix": "Use full paths in both, or name /workspace/09-disk-full as the place to stand."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/09-disk-full.md:78 and :236",
+     "quote": "The tool `ncdu` does the walk interactively.",
+     "what_happens": "ncdu and logrotate are not in the lab machine ('command not found'), and the lesson does not say so. Chapter 11 does say it for its tools.",
+     "fix": "Add '(not installed here)', or install them; ncdu is tiny."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/09-disk-full.md:237-247",
+     "quote": "`app.log` becomes `app.log.1`), compresses old ones (`app.log.2.gz`)",
+     "what_happens": "The rule shown has `compress` without `delaycompress`, so the newest old log is compressed at once and is called app.log.1.gz.",
+     "fix": "Add `delaycompress` to the rule, or change the names in the text."
+    }
+   ],
+   "commands": {
+    "ran": 16,
+    "worked": 16,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "free_disk",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_perms",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "fix_perms",
+    "what": "find ... -exec chmod u=rwx,go=rx; cd \"$1\" with a for loop; for d in \"$@\"; chmod u+x, +x and 700; a usage test and chmod 700 on config. All accepted. For free_disk also > debug.log and : > debug.log.",
+    "accepted": true,
+    "message": "Scripts run, only their owner can change them, and secrets stay secret. Works on any server folder."
+   },
+   "wrong_answer": {
+    "task": "fix_perms",
+    "what": "chmod 755 \"$1/bin/*.sh\", the pattern inside the quotes. Also refused, each with its own clear message: $1 without quotes, two named scripts, 777, server written into the script, secrets 644 and 400.",
+    "refused": true,
+    "message": "bin/deploy.sh is still not executable. The * stood inside the quotes, and there it is an ordinary character. Close the quotes before the pattern. The error was: chmod: cannot access 'srv/bin/*.sh': No such file or directory",
+    "helps": true
+   }
+  },
+  {
+   "id": "environment",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The Linux Command Line, chapter 11, The Environment (as deep on export, PATH and startup files; it lacks `set` and the line between shell and environment variables); for the tasks, the Bash track of Exercism, whose tests show expected and actual output but not the reason",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/12-environment.md:36-49",
+     "quote": "Some are set for you: echo $HOME, echo $SHELL ... `printenv` (or `env`) lists them all.",
+     "what_happens": "SHELL is not in the list that follows, and `printenv SHELL` prints nothing here (exit 1): in this terminal it is a variable of bash itself, not exported. So the second example of an environment variable is not one, in the chapter whose rule is 'stays in the shell until you export it'. The lesson explains the missing USER, but not this.",
+     "fix": "Use `echo $LANG` as the second example, or use SHELL on purpose to show a shell variable that is not in printenv."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-environment.md:332-333",
+     "quote": "That is also why your own folder goes at the **front**: your version wins.",
+     "what_happens": "The danger that comes with it is missing: a folder that others can write to, or `.`, at the front of PATH lets somebody else's `ls` run as you. Good books say it at this point.",
+     "fix": "One sentence: only folders that you alone can change, and never `.`."
+    }
+   ],
+   "commands": {
+    "ran": 15,
+    "worked": 15,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "env_defaults",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "path_tool",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "path_tool",
+    "what": "export PATH=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)/bin:$PATH\"; also $PWD/bin, no export, two lines, a helper variable, a slash at the end. For env_defaults: if [ -z ... ] with printf, :=, ${PORT-8080}, Python. All accepted.",
+    "accepted": true,
+    "message": "tara-status runs from any folder, and every other command still works."
+   },
+   "wrong_answer": {
+    "task": "path_tool",
+    "what": "export PATH=\"bin:$PATH\". Also refused with a fitting reason: only the new folder, single quotes, spaces around =, the file instead of the folder, the end of the list, ~ in quotes.",
+    "refused": true,
+    "message": "After source env.sh, tara-status is still not found from another folder. The PATH has only the relative name bin, which means another folder as soon as you cd away. It needs the full path, starting with /.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "It holds up when you do it. All 88 run boxes of the five chapters worked and showed what the lesson shows, apart from numbers that depend on the machine and the moment. All ten tasks passed on the first try, without hints. I gave Check 57 right answers, many written very differently from the lesson, and it accepted every one; most of the 60 wrong ones got a message that names the exact slip.",
+ "weakest_thing": "One technical fault hides the check's own message on likely mistakes in chapters 2 and 4: ten of my 60 wrong answers were told that 'the program stopped' instead of what was wrong. For the content: symbolic links are missing from the whole course, as are cp -a and nice.",
+ "world_class": "almost",
+ "why": "The explanations are plain, exact and tested on the machine itself, and the disk chapter is better than the books I know. What keeps it from yes: the lost check messages, a stop.sh check that passes two things the lesson warns against, and symbolic links, which a Linux course cannot leave out."
+}

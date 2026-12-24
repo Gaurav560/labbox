@@ -12,7 +12,8 @@ interface Props {
 export default function PreviewPane({ labId, ports, visible }: Props) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
-  const [port, setPort] = useState(ports[0]?.port ?? 0);
+  const [app, setApp] = useState(0); // its place in the list: two entries may share a port (Spring AI's Atlas and its lobby screen)
+  const port = ports[app]?.port ?? 0;
   const [path, setPath] = useState(ports[0]?.path ?? "/");
   const [draft, setDraft] = useState(path);
   const [reloads, setReloads] = useState(0);
@@ -41,11 +42,10 @@ export default function PreviewPane({ labId, ports, visible }: Props) {
     setReloads((n) => n + 1);
   }
 
-  function pickPort(p: number) {
-    const info = ports.find((x) => x.port === p);
-    setPort(p);
-    setPath(info?.path ?? "/");
-    setDraft(info?.path ?? "/");
+  function pickApp(i: number) {
+    setApp(i);
+    setPath(ports[i]?.path ?? "/");
+    setDraft(ports[i]?.path ?? "/");
   }
 
   return (
@@ -54,9 +54,9 @@ export default function PreviewPane({ labId, ports, visible }: Props) {
         {ports.length > 1 && (
           <>
             <label className="sr-only" htmlFor="preview-port">App</label>
-            <select id="preview-port" value={port} onChange={(e) => pickPort(Number(e.target.value))}>
-              {ports.map((p) => (
-                <option key={p.port} value={p.port}>{p.name} ({p.port})</option>
+            <select id="preview-port" value={app} onChange={(e) => pickApp(Number(e.target.value))}>
+              {ports.map((p, i) => (
+                <option key={p.name} value={i}>{p.name} ({p.port})</option>
               ))}
             </select>
           </>

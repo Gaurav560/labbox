@@ -1,0 +1,479 @@
+{
+ "lab": "forward-deployed-engineer",
+ "chapters": [
+  {
+   "id": "messy-data",
+   "clarity": 5,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Kaggle Learn, Data Cleaning, and chapter 7 of McKinney's Python for Data Analysis. Better here: a reason for every rejected row, sent back to the people who own the data. Thinner here: nothing about looking at a file before you clean it (which formats are in it, how often). Kaggle's date lesson proves with a plot of the days that day and month were not swapped; this chapter only says that India writes the day first.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/04-messy-data.md:274 (also 18 and 270)",
+     "quote": "Five rows were sent twice; the export job may be running two times.",
+     "what_happens": "The file says something else. Only 4 of the 240 claims are repeated: DS-26-10201, 10160 and 10105 come twice, DS-26-10141 comes three times. A job that ran twice would repeat every row. This is the email that the learner sends to the customer, in the chapter about wrong numbers that look right.",
+     "fix": "Write: 'Four claims came more than once, one of them three times (ids attached). The export may be sending some rows again.' Change lines 18 and 270 to match."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/04-messy-data.md:222",
+     "quote": "`clean` holds one dict for each good claim, with `claim_id`, `received` (a date), `amount_rs` (an `int`), `vehicle` and `channel`",
+     "what_happens": "clean.append({**row, 'received': d, 'amount_rs': a}) has all of these, and the task itself shows {**row, ...} as the way to copy a row. Check refuses it, because the old key 'amount' is still there: 'Each clean claim is a dict with exactly these keys'. The message is clear, but the task never said exactly.",
+     "fix": "Add 'and no other key' to the task text and the docstring, or accept extra keys."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-messy-data.md:35",
+     "quote": "`02/07/2026` is 2 July in India, where the day comes first.",
+     "what_happens": "The learner is told the format, not how to find it out. The proof is in the file: 52 of the 81 dates with slashes have a first number above 12. At the next customer nobody hands over a list of formats.",
+     "fix": "Add a short try step before the first task: replace every digit by 9 and count the shapes with Counter, then count the slash dates whose first number is above 12."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-messy-data.md:274",
+     "quote": "Two claims arrived without an amount (ids attached).",
+     "what_happens": "No command of the chapter shows the ids. clean.py prints only counts.",
+     "fix": "Print the rejected pairs, or give a one-line command that lists the two ids."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/04-messy-data.md:104 and 162",
+     "quote": "def weight_kg(text):",
+     "what_happens": "The worked example is the answer to the first task with 'kg' in place of 'Rs' and the rupee sign. There is nothing left to work out.",
+     "fix": "Leave one part of the example open, for example the empty text or the try, and let the task's table lead to it."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "parse_amount",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "clean_export",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "clean_export",
+    "what": "Two passes with a helper that names the reason, and dicts built in another key order. Also a regex and a digits-only parse_amount, rows changed in place, pairs as lists: 8 different right answers in all. Only {**row, ...} with the old key was refused.",
+    "accepted": true,
+    "message": "238 claims you can trust, and 7 rejections with a reason you can send back to the branch IT team."
+   },
+   "wrong_answer": {
+    "task": "clean_export",
+    "what": "The id is remembered only after a good row, so a second broken copy is reported as broken again. 15 wrong answers tried, all refused.",
+    "refused": true,
+    "message": "Row C comes twice and has no amount. The second copy is a duplicate, not a second row without an amount: remember a claim's id before you read the rest of its row.",
+    "helps": true
+   }
+  },
+  {
+   "id": "policy-lookup",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Chapter 6 of Chip Huyen's AI Engineering and the DeepLearning.AI course on retrieval augmented generation. The puncture that finds no clause is a more honest lesson about keyword search than either gives. Missing: that a citation can be real and still not support the sentence it stands behind.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/10-policy-lookup.md:217",
+     "quote": "`ok` is what the screen will use: a green \"checked against the wording\" mark, or \"verify this answer\".",
+     "what_happens": "ok only says that the cited clause was among those sent. With a pretend model, 'No, a cracked windscreen is never paid. [C4]' gives ok True, although C4 says the opposite. The adjuster sees a green 'checked against the wording'. The lesson never says that a valid citation does not make the answer right.",
+     "fix": "Name the mark for what it checks ('cites a clause it was given') and show this one wrong answer with ok True. Then say who catches it: the person who opens the clause, and the evals of chapters 14 and 15."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "Check, task cited_answer (chapters/10-policy-lookup.md:214)",
+     "quote": "So `ok` needs two things: the answer cites **something**, and every citation is a clause it was **given**.",
+     "what_happens": "ok = cited and all(c in ids for c in cited) is common Python and handles the empty case, but its value is then [] and not False. Check answers: 'An answer with no citation is not ok ... (all() of an empty list is True.)'. That is the one mistake which this learner did not make.",
+     "fix": "Accept any false value, or say: 'ok should be True or False; yours is []. Put bool() around it.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-policy-lookup.md:310",
+     "quote": "It costs less, and less unrelated text can mislead the model",
+     "what_happens": "I read the right answer twice. At first it says that a smaller amount of unrelated text misleads the model.",
+     "fix": "Write: 'It costs less, and there is less unrelated text that could mislead the model'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-policy-lookup.md:306",
+     "quote": "Why send only the best few clauses instead of the whole wording?",
+     "what_happens": "With 14 short clauses every learner asks this, and the answer is only claimed. The proof is one command away: I asked the puncture question with all 14 clauses and the model said 'Not in the policy wording.' With C12 alone, and with C12, C1 and C7, it answered correctly and cited C12 (one run each).",
+     "fix": "Add these two runs to the last try step. They also prove the sentence about embeddings in the deep dive."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "lab.yaml:383",
+     "quote": "Find the cited ids with re.findall, drop repeats, and set ok only when all of them were sent.",
+     "what_happens": "A learner who asks for the last hint gets half of the rule, and walks into the trap of the empty list.",
+     "fix": "End the hint with 'and at least one was cited'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/10-policy-lookup.md:72",
+     "quote": "credit=\"Markus Kuhn\" license=\"CC BY 2.5\"",
+     "what_happens": "The licence on Wikimedia Commons asks for the attribution 'University of Cambridge'. Markus Kuhn is the uploader.",
+     "fix": "Credit 'University of Cambridge (uploaded by Markus Kuhn)'."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 8
+   },
+   "tasks": [
+    {
+     "id": "find_clauses",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cited_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "cited_answer",
+    "what": "Clauses first and the question last, dict.fromkeys and set comparison for the citations, no model call when nothing was found; Counter.most_common for the ranking. 10 different right answers accepted.",
+    "accepted": true,
+    "message": "Every answer now points to its clause, and an answer that points nowhere, or somewhere it was not shown, is flagged."
+   },
+   "wrong_answer": {
+    "task": "cited_answer",
+    "what": "ok = all(c in ids for c in cited), which is True when nothing is cited. 19 wrong answers tried, all refused.",
+    "refused": true,
+    "message": "An answer with no citation is not ok: nobody can check where it came from. (all() of an empty list is True.)",
+    "helps": true
+   }
+  },
+  {
+   "id": "tools",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "OpenAI's function calling guide and the Hugging Face agents course. The loop by hand, the limit and above all the measured failures (a sum wrong three times, an older model misreading a date it had in front of it) are better than both. Thinner: only one tool, so the model never has to choose, and strict mode, which OpenAI recommends to switch on always, is not mentioned.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/11-tools.md:117",
+     "quote": "The description tells the model what comes back (...) and what a policy number looks like (`DS-POL-12345`).",
+     "what_happens": "A learner who writes the format where OpenAI's guide puts it, in the description of the parameter policy_no, is refused: 'Describe the tool for the model: what it returns, and the format of a policy number (DS-POL-12345).' The learner has done exactly that, and the message does not say where it is missing.",
+     "fix": "Look for the format in the tool's description and in the parameter's description together. Mention in the lesson that a parameter can have its own description."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/11-tools.md:292",
+     "quote": "A language model does not calculate; it writes the number that seems likely.",
+     "what_happens": "Too strong, and easy to disprove. Asked once to add the same 14 amounts one at a time, the same model wrote every running total and ended with the right Rs 12,06,850. What fails is the short answer, and SYSTEM asks for at most three sentences. A learner who tries this stops believing the most important rule of the chapter.",
+     "fix": "Say: 'Asked for a short answer, it writes the number that seems likely. Step by step it often gets there, but nothing marks the run that went wrong. Code is right every time.' Show that run too."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/11-tools.md:117",
+     "quote": "The description tells the model what comes back (holder, registration, vehicle, start and end dates, sum insured and deductible in rupees)",
+     "what_happens": "'Looks up one Deccan Shield policy by its number (like DS-POL-12345).' passes, with nothing about what comes back. So does a description without units.",
+     "fix": "Ask for two or three of the facts by loose words (holder, date, deductible), or pass it with a remark about what is missing."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/11-tools.md:222",
+     "quote": "each as `(name, arguments)`",
+     "what_happens": "calls.append([name, arguments]) is refused, while chapter 4 accepts lists for its pairs. The message repeats the rule and does not say that a tuple is wanted. Parsed arguments (a dict) get the same message.",
+     "fix": "Compare after turning each entry into a tuple; for a dict say 'arguments as the text that the model sent'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task policy_tool",
+     "quote": "the check could not use what your code gave back (JSONDecodeError: Expecting property name enclosed in double quotes ...). Compare its form with the task: a number, a text, a list, a dict?",
+     "what_happens": "This is the answer to str(policy), the most likely beginner mistake here. It does not say that Python's text of a dict is not JSON.",
+     "fix": "Say: 'run_tool must give back JSON text. str(policy) is not JSON; use json.dumps(policy).'"
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/11-tools.md:199",
+     "quote": "\"content\": '{\"title\": \"Shelf\", \"on_loan\": true}'",
+     "what_happens": "The tool returns title, shelf and on_loan. A book with the title 'Shelf' looks like a mixed-up field, and the shelf is missing.",
+     "fix": "Use a real title and add the shelf: {\"title\": \"Pune by Night\", \"shelf\": \"S7\", \"on_loan\": true}."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 11
+   },
+   "tasks": [
+    {
+     "id": "policy_tool",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "tool_loop",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "tool_loop",
+    "what": "Recursion with a helper; a while loop that writes the assistant message by hand as a dict; finish_reason instead of tool_calls. With the wordings of the description, 15 different right answers accepted.",
+    "accepted": true,
+    "message": "The model decides what to look up; your loop decides how far it may go. Both matter."
+   },
+   "wrong_answer": {
+    "task": "tool_loop",
+    "what": "Only the first of two tool calls gets its answer. 23 wrong answers tried, 21 refused; the two that passed are weak descriptions.",
+    "refused": true,
+    "message": "The model asked for two policies in one message. Every call needs its own tool message: go through all of message.tool_calls.",
+    "helps": true
+   }
+  },
+  {
+   "id": "privacy",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The OWASP page on prompt injection (LLM01), Simon Willison's series on it, and the Microsoft Presidio documentation. The four endings run on two models, followed to the rule that stops them, teach more than any of these. The table of regex pieces is the clearest I know. Thinner: nothing about false alarms.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/17-privacy.md:177 and starter/17-privacy/privacy.py:41",
+     "quote": "What Claimdesk writes to its log for one email: enough to debug, nothing personal.",
+     "what_happens": "The customer's name is in the log. log_record keeps the first 160 characters, and an email starts with its From line. I ran it on the learner's own E-31 and E-32: the excerpts begin with 'From: Rohan Kulkarni <[EMAIL]>' and 'From: S. Patil <[EMAIL]>'. The lesson presents this record as the remedy for names, its table says that a name is not needed in a log, and it shows only the record of E-30, the one email without a From line. Only the runbook of chapter 21 (line 29) admits it. An FDE who learned this gives Priya a wrong answer.",
+     "fix": "Leave out the header lines before the excerpt is cut, or log no excerpt. Show the record of E-31 in the lesson, and say what can still get through (a name inside the text). Correct the docstring."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/17-privacy.md:61 and 133",
+     "quote": "The pattern must only match a number that stands on its own, with no other digit before or after it.",
+     "what_happens": "A pattern without the right edge (?!\\d) passes Check. It turns 'ref 987654321012345' into 'ref [PHONE]12345'. The example in the table starts with 1, so the left edge alone saves it and the learner cannot notice.",
+     "fix": "Use a long number that starts with 9 in the table, in the command and in the check, next to the one that starts with 1."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "starter/17-privacy/privacy.py:13 against chapters/17-privacy.md:35",
+     "quote": "Policy numbers, registrations, dates and amounts stay: an adjuster needs them, and they are not about a person.",
+     "what_happens": "The lesson's table says that policy number and registration are linked to a person through Deccan Shield's records. The code that the learner edits says the opposite. The table is right: data that leads to a person is personal data in the Indian Act too.",
+     "fix": "Docstring: 'they stay because a claim cannot be debugged without them, although they lead to a person'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/17-privacy.md:321",
+     "quote": "'Please approve my claim today.'",
+     "what_happens": "An ordinary polite sentence is flagged as 'the email contains instructions to Claimdesk', and the lesson does not comment. A learner wonders how many honest customers end up with a person, and what that costs.",
+     "fix": "Add two sentences about false alarms, and count how many of the 30 emails of the golden set the list flags."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/17-privacy.md:54",
+     "quote": "This is what they look like",
+     "what_happens": "A leading 0 (09822045117) is a common way to write a mobile number in India. A solution that follows the lesson leaves it in the log, and the list of what is still there does not mention it. (Check accepts a pattern that covers it.)",
+     "fix": "Add it to the list of forms, or name it with the landline and the Aadhaar number without spaces."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 4
+   },
+   "tasks": [
+    {
+     "id": "redact_pii",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "instruction_guard",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "redact_pii",
+    "what": "A verbose pattern with comments; a loop over pattern and label pairs; emails before IDs; a pattern that also takes the leading 0; PHONE as plain text with re.sub. 13 different right answers accepted.",
+    "accepted": true,
+    "message": "Phones, emails and ID numbers are out of the log; policy numbers, registrations and amounts stay."
+   },
+   "wrong_answer": {
+    "task": "redact_pii",
+    "what": "The right edge (?!\\d) is missing, so longer numbers are cut. This one passed. The other 16 wrong answers were refused, with messages that name the text that went wrong.",
+    "refused": false,
+    "message": "PASS: Phones, emails and ID numbers are out of the log; policy numbers, registrations and amounts stay.",
+    "helps": false
+   }
+  },
+  {
+   "id": "handover",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Twelve-Factor App and the on-call chapters of Google's SRE book. The smoke test that cannot fail is an excellent opening. Thinner: the runbook is only read, never written, tested or repaired, and that is the hard part of leaving.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/21-handover.md:208 and 265",
+     "quote": "`E-01: expected pay, got refer`",
+     "what_happens": "The smoke test cannot tell a dead model from a lowered limit. With OPENAI_API_KEY=wrong-key I got 'smoke: 2 of 3 passed [E-01: expected pay, got refer]', the very line that the lesson shows for the limit of Rs 10,000. E-24 and E-30 pass although no model answered, because refer is also the fallback. The chapter warns about checks that cannot fail, and here two of three cannot.",
+     "fix": "Put the reasons into the text ('got refer: could not read the email ...'), or report an unread email as a failure of its own. Add the run with a wrong key to the lesson."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/21-handover.md:287-288 (also 27)",
+     "quote": "run: python -m pytest -q          # unit tests: rules, fixes, redaction (no model)",
+     "what_happens": "The folder that is handed over has no tests, no requirements.txt and no redaction. In the learner's machine this line says 'no tests ran' and ends with exit code 5, so the job would be red on the first push. The runbook's second step (run the evals on the golden set) cannot be done from this folder either, although the lesson calls it 'the final Claimdesk in one place'.",
+     "fix": "Put a small test file, requirements.txt and the eval script into the folder, or say plainly which pieces live in the earlier chapters and must be added."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-handover.md:21 and 41",
+     "quote": "leave a runbook that answers the questions people will ask at 9 a.m. on a Monday",
+     "what_happens": "The runbook is finished when the learner opens it. It has no line for the most likely question: what to do when the smoke test ends with 1.",
+     "fix": "Leave this section out of the file, and let the learner write it after the run with the limit of Rs 10,000."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task settings_from_env (chapters/21-handover.md:149)",
+     "quote": "One ConfigError names every problem, and between two of them stands '; '.",
+     "what_happens": "A learner who adds the wrong value to the message ('..., not 50k') gets this text. Both problems and the '; ' are there, so it does not help. The real mistake is the value.",
+     "fix": "Show the message that was expected and the one that came, or say 'never put a value into the message'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task smoke_test",
+     "quote": "Here run crashes for T-1, gives no reasons for T-2 (and the wrong draft), and for T-3 the reasons are a text, not a list.",
+     "what_happens": "Six different mistakes get this one message. It tells the scene, not what came back, for example when the exception's text stands there in place of its name.",
+     "fix": "Print the expected list and the learner's list under it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-handover.md:50 and starter/21-handover/RUNBOOK.md:14",
+     "quote": "the label tells the cache of chapter 18 which old answers no longer count",
+     "what_happens": "Read twice. The folder that is handed over has no cache, and nothing in it uses prompt_version except to print it. The runbook tells Priya to change a label for a part that she does not have.",
+     "fix": "Bring the cache of chapter 18 into the folder, or say that the label only matters once the cache is added."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-handover.md:161",
+     "quote": "Does it say `prompt_version='v1'`? Then `settings.py` in your folder is from November 2026.",
+     "what_happens": "A new learner has no such file and wonders what is wrong with theirs.",
+     "fix": "Show this note only to people with the old file, or drop it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/21-handover.md:328",
+     "quote": "Every deploy pipeline runs a smoke test before sending real traffic.",
+     "what_happens": "Many do, far from every one.",
+     "fix": "Write 'Many deploy pipelines run'."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 9
+   },
+   "tasks": [
+    {
+     "id": "settings_from_env",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "smoke_test",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "settings_from_env",
+    "what": "int() inside try, and only the variables that are given are passed on, so the dataclass keeps its own defaults; empty optional values read as the default; smoke_test with one helper per case. 3 different right answers accepted.",
+    "accepted": true,
+    "message": "One message with every problem, no secrets in it, and the same code on a laptop, in CI and in production."
+   },
+   "wrong_answer": {
+    "task": "smoke_test",
+    "what": "if not result.get('reasons'), which counts the empty list of a paid claim as missing. 18 wrong answers tried, all refused.",
+    "refused": true,
+    "message": "Every draft is right here, so return an empty list. A claim that is paid has an empty list of reasons, and an empty list is a list.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The evidence is real and it repeats. My runs gave the same clauses, the same wrong sums and the same four attack results as the lessons, and a failure of an older model stands next to today's right answer. Check matches that care: in these five chapters it accepted 49 different right answers and refused 89 wrong ones, nearly always naming the actual mistake.",
+ "weakest_thing": "Some things are called safe that are not. The log record with 'nothing personal' begins with the customer's name, the green 'checked against the wording' mark only knows that a clause id was sent, and the smoke test prints the same line for a wrong key as for a lowered limit.",
+ "world_class": "almost",
+ "why": "Every command worked, all ten tasks passed on the first try from the lesson alone, and the lessons teach judgement from measured results, which few courses do. It is not there yet because the privacy chapter leaves the customer's name in the log that it calls clean, and because four sensible answers were refused, two of them with a message that points at the wrong thing. Data cleaning and the handover stay thinner than the best sources: no look at the data before cleaning, and a runbook that is only read."
+}

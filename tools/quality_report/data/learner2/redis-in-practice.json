@@ -1,0 +1,423 @@
+{
+ "lab": "redis-in-practice",
+ "chapters": [
+  {
+   "id": "03-hashes-and-lists",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Redis University RU101 (data structures) and the hash and list pages of the Redis documentation",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-hashes-and-lists.md:155",
+     "quote": "L commands work on the **left** end (the front), R commands on the **right** (the back).",
+     "what_happens": "The same step then uses LRANGE, LLEN and LTRIM, where L means list and not left (LTRIM in the example even cuts on the right). I read the paragraph twice.",
+     "fix": "Say: LPUSH and LPOP work on the left, RPUSH and RPOP on the right; in LRANGE, LLEN and LTRIM the L only means list."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "lab.yaml:200 (task customer_profile, Check's message)",
+     "quote": "Asha's profile is not right yet (7 orders, plus the one she just placed). HSET overwrites a wrong field, HDEL removes one.",
+     "what_happens": "The same sentence for name asha, for tier Gold, for 9 orders and for no order added at all. It never says which field is wrong, so the learner compares three fields by eye.",
+     "fix": "Name the first field that differs, with what it holds and what was expected (for example: tier is Gold, it should be gold)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-hashes-and-lists.md:216 (task order_queue, Check's message)",
+     "quote": "The queue should hold the two newest orders, newest first.",
+     "what_happens": "With O1 O2 O3 in capital letters the list shows O3, O2 and looks right to the learner; the message does not say what differs. After pushing o3 o2 o1 on the left and RPOP, the message says 'went in and came out at the same end', which is not what happened.",
+     "fix": "Print the list that Check found next to the one it wants, and say 'or they were pushed in another order' in the second message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-hashes-and-lists.md:184",
+     "quote": "`LLEN deliveries` now answers `(integer) 2`, and `RPOP` on an empty list answers `(nil)`.",
+     "what_happens": "Two things the best courses say here are missing: the key itself disappears when the last entry is taken (EXISTS answers 0), and HGETALL or LRANGE 0 -1 on a very large value is slow for everybody, although chapter 2 says that each command must be quick.",
+     "fix": "Two sentences in the deep dive: empty lists and hashes are removed by Redis itself; taking from the ends is always quick, reading everything costs as much as there is."
+    }
+   ],
+   "commands": {
+    "ran": 31,
+    "worked": 31,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "menu_hash",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "customer_profile",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "order_queue",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "order_queue",
+    "what": "Three single pushes and the oldest taken with BRPOP; in a second run LMOVE orders:pending orders:packing RIGHT LEFT from the deep dive",
+    "accepted": true,
+    "message": "First in, first out: o1 is being packed, o2 and o3 wait their turn."
+   },
+   "wrong_answer": {
+    "task": "order_queue",
+    "what": "LPUSH in, LPOP out (the same end)",
+    "refused": true,
+    "message": "o3 was taken out, the newest order. The oldest one waits at the other end. To start over: DEL orders:pending.",
+    "helps": true
+   }
+  },
+  {
+   "id": "05-redis-from-python",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "the redis-py documentation, Real Python's Redis guide, and the pipeline chapter of Redis in Action",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "chapters/06-redis-from-python.md:204",
+     "quote": "If it is empty, raise `HTTPException(status_code=404, detail=...)`.",
+     "what_happens": "A right answer is refused when its 404 says 'Not Found', or when detail is left out (FastAPI then writes the same words). Line 209 even tells the learner that customer 7 should get `404 Not Found`. Check then says: 'GET /customers/926500 does not exist in the app on port 8000: is another chapter's app running? Stop it (Ctrl+C) and start this one'. That is untrue (bulk_import passes in the same run), a restart changes nothing, and the three hints do not help. Seen 4 of 4 times. 'Not found', 'Customer not found' and 'No such customer' pass.",
+     "fix": "Do not take the text 'Not Found' as proof of a missing route. Ask /openapi.json whether /customers/{cid} exists, or look for the wrong app only when the customer that Check has just created gets the 404."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "lab.yaml:272 (task profile_api, Check's message)",
+     "quote": "The profile is not right (orders must be a number, not text).",
+     "what_happens": "The same message when orders is already right and something else is wrong: id left out, id as text, tier left out, or always reading customer:42. The learner stares at `orders`, which is fine.",
+     "fix": "Name the field that differs and show both values; keep the hint about text for the case where orders is a string."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-redis-from-python.md:219",
+     "quote": ":::step{type=concept title=\"Round trips: the hidden cost\" file=\"06-redis-from-python/app.py\" line=\"25-33\"}",
+     "what_happens": "The first task adds lines above, so lines 25 to 33 of the learner's file are now the end of customer() and only the head of import_sales(). The loop the step talks about is not marked.",
+     "fix": "Let the page follow the learner's edits (find the starter's lines in the learner's file), or mark a function by its name instead of by numbers."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/06-redis-from-python.md:119",
+     "quote": "open a **second terminal** (the + button) to call it",
+     "what_happens": "`curl` appears here for the first time in the course and is never introduced; -X, -H and -d (chapter 7, line 179) are not explained either. Only -i, -sS and -w are.",
+     "fix": "One sentence: curl sends a web request from the terminal and prints the answer; -X names the method, -H adds a header, -d sends a body."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/06-redis-from-python.md:388",
+     "quote": "hgetall gives () if missing",
+     "what_happens": "The picture shows {} (right); its alternative text, which a screen reader reads aloud, says ().",
+     "fix": "Write: hgetall gives {} if missing (or 'an empty dict')."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "profile_api",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "bulk_import",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "profile_api",
+    "what": "The same endpoint with `raise HTTPException(status_code=404)` and no text, and with detail=\"Not Found\". (EXISTS and HMGET, three HGETs, and spreading the dict all pass when the text is another one; for bulk_import one HSET with a mapping and chunks of 500 pass.)",
+    "accepted": false,
+    "message": "GET /customers/925371 does not exist in the app on port 8000: is another chapter's app running? Stop it (Ctrl+C) and start this one: cd /workspace/06-redis-from-python && uvicorn app:app --host 0.0.0.0 --port 8000 --reload"
+   },
+   "wrong_answer": {
+    "task": "bulk_import",
+    "what": "The pipeline executed inside the loop",
+    "refused": true,
+    "message": "Redis had to read from the network about 2000 times for this import, so your app waited about 2000 times. At 0.5 ms each in production, that is 1.0 s.",
+    "helps": true
+   }
+  },
+  {
+   "id": "06-caching-for-real",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "AWS's caching strategies pages and Redis University's course for Python developers; for interest, the AWS pages: they only describe the stale value, here the learner sees it on their own app before the cure",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/07-caching.md:209",
+     "quote": "One line is enough, right after line 38.",
+     "what_happens": "Line 38 is right only in the untouched starter. The task before this one adds lines above, so in my file line 38 was the docstring of set_price() and the catalogue update was line 41. Taken literally, the delete lands before the check for an unknown item and before the update: the wrong order (Check accepts it). Line 172 has the same number, and the marked range 33 to 40 leaves out the very line it talks about.",
+     "fix": "Name the line by its text: right after `PRICES[item] = body.price`, in both places."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/07-caching.md:156",
+     "quote": "(keep the 404 for unknown items)",
+     "what_happens": "With `r.set(key, found, ex=60)` placed before the test for None, GET /price/caviar ends in 500 Internal Server Error (redis-py cannot store None). Check never asks for an unknown item and says PASS.",
+     "fix": "Ask for one unknown item and expect 404, or drop the requirement from the text."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-caching.md:195",
+     "quote": "so a bug in your update code can never leave a wrong value cached",
+     "what_happens": "The best-known trap of cache-aside with delete is missing here and in chapters 8 and 9: a read that asked the slow system before the change can store the old price after the delete, and only the lifetime ends it. A careful learner leaves with 'deleting is always right'. (In this lab the window is tiny, because the catalogue looks the price up after its 1.5 s wait.)",
+     "fix": "Three sentences in the deep dive: the race, that the 60 seconds limit it, and what big sites do about it (leases, versions)."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "price_cache",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "price_invalidate",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "price_cache",
+    "what": "SET followed by EXPIRE, one return at the end, other names, and a 404 without a text; also setex with := and a truthiness test. For price_invalidate, writing the new price with ex=60 passes too.",
+    "accepted": true,
+    "message": "First call 1.52 s, second 2 ms: about 621 times faster."
+   },
+   "wrong_answer": {
+    "task": "price_cache",
+    "what": "Stored without a lifetime",
+    "refused": true,
+    "message": "price:atta must expire within 60 seconds, so price changes show up.",
+    "helps": true
+   }
+  },
+  {
+   "id": "08-distributed-locks",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the Redis documentation page 'Distributed Locks with Redis' and Martin Kleppmann's article 'How to do distributed locking'",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/11-locks.md:141",
+     "quote": "Only the request that holds the lock `lock:booking:slot:<slot>` may look at the slot and book it.",
+     "what_happens": "A version that looks at the slot first and takes the lock afterwards still double-books: with 30 customers arriving over 0.12 s, 14 of 120 rounds had more than one winner (the right version: 0 of 80). Check says '30 at once, exactly one booking' (5 of 5 runs), and the lesson's own race looks perfect too. This is the bug the chapter is about.",
+     "fix": "Look at the order of the commands, as Check already does for safe_unlock (the slot must be read after the lock was taken), or send the 30 requests spread over a tenth of a second, for several rounds."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/11-locks.md:155",
+     "quote": "One mistake Check cannot see, so watch for it yourself: a release outside `finally`.",
+     "what_happens": "It misses more than one. A lock that is never released passes (the lesson's race then shows 0 winners in rounds 2 and 3), and so does ex=2000, a lock of 33 minutes, although the task asks for 2 seconds at most.",
+     "fix": "After the race, look whether the lock key is gone, and compare its lifetime with 2 seconds while it is held. Both can be read from Redis."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-locks.md:326",
+     "quote": "name the limits of a single Redis lock: expiry during slow work, failover, and paused processes.",
+     "what_happens": "The recap says the learner can do this, and the design review (lines 311 to 316) asks for it, but the chapter never explains two of the three. Replicas come five chapters later, and what a database can do against a paused server is explained nowhere in the course. There is no deep dive here, although nearly every other chapter has one. A beginner can only guess.",
+     "fix": "A short deep dive before the review: a lock that expires during slow work, a failover that loses it, a process that pauses and wakes up, and a growing number that the database checks (a fencing token), with one small example each."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-locks.md:273",
+     "quote": "On a server that has it, this one line replaces the script.",
+     "what_happens": "The chapter never says that redis-py has this lock ready made, `r.lock(name, timeout=2, blocking=False)`, which is what the learner will meet in real code. (Check accepts it.)",
+     "fix": "One sentence and two lines of code after the closing step."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-locks.md:159",
+     "quote": ":::step{type=concept title=\"Release only your own lock\" file=\"11-locks/app.py\" line=\"35-41\"}",
+     "what_happens": "After the first task these lines are the class Release and only the first line of release_lock(). The code the step talks about is not marked.",
+     "fix": "The same cure as in chapter 6: follow the learner's edits, or mark by name."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "book_once",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "safe_unlock",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "book_once",
+    "what": "redis-py's ready-made lock, r.lock(..., timeout=2) with acquire(blocking=False), and the same as a with-block; also ex=2 with str(uuid4()) and `is None`. For safe_unlock: DELEX with IFEQ, r.eval with a script written the other way round, and WATCH with MULTI all pass.",
+    "accepted": true,
+    "message": "30 at once, exactly one booking, everyone else told politely."
+   },
+   "wrong_answer": {
+    "task": "safe_unlock",
+    "what": "GET in Python, compare, then a second command to delete",
+    "refused": true,
+    "message": "Only the owner's token works, but your app reads the lock with GET and deletes it with a second command. In between, the lock can expire and belong to somebody else. Compare and delete in one step.",
+    "helps": true
+   }
+  },
+  {
+   "id": "12-scaling",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Redis University's 'Running Redis at Scale' and the Redis documentation on replication and on scaling with a cluster",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/16-replication-and-clusters.md:306",
+     "quote": "Both names must contain `customer:42`, and they must land in the **same slot**.",
+     "what_happens": "`customer:{42}:cart` and `customer:{42}:wishlist` are a sensible pair: same tag, same slot, right types, right endings, and exactly what hint 3 asks for. Check refuses them with 'Create customer 42's cart (a hash) and wishlist (a set), with key names that end in :cart and :wishlist', which the learner has just done. Nothing says that the brace in the middle is the reason. `{customer}:42:cart` (one tag for all customers, the mistake the lesson warns about) gets the same empty message.",
+     "fix": "Accept a tag that holds only the number, or say in the message that customer:42 must stand in the name in one piece and that the found name has a brace in it. Give the one-tag-for-everybody mistake its own message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-replication-and-clusters.md:195",
+     "quote": "And if the primary dies? Then somebody sends the replica `REPLICAOF NO ONE`",
+     "what_happens": "The chapter opens with 'What if the Redis server itself dies?', but the learner never does the answer: the promotion is described and then forbidden ('Do not send it now'). How an app talks to a cluster (the MOVED answer, a cluster client) is not mentioned anywhere in the course.",
+     "fix": "A try step after both tasks: promote the replica, write to it, then make it a replica again. Two sentences about MOVED and redis.cluster.RedisCluster in the deep dive."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/16-replication-and-clusters.md:259",
+     "quote": "redis-cli -h localhost -p 7002 CLUSTER ADDSLOTSRANGE 0 16383",
+     "what_happens": "Run the step a second time and the first answer is '(error) ERR Slot 0 is already busy' instead of OK, because /tmp/nodes.conf remembers the slots. It works all the same, but the lesson does not say so.",
+     "fix": "Add `rm -f /tmp/nodes.conf` to the start command, or one sentence about the second run."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-replication-and-clusters.md:271",
+     "quote": "since version 8.12 Redis wants to hear that nobody else can reach it.",
+     "what_happens": "I read this sentence twice. (The fact is right: without the option, 8.12.2 refuses to start.)",
+     "fix": "Say: since version 8.12 a cluster server does not start unless that second port is protected with certificates, or you say with this option that only trusted machines can reach it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-replication-and-clusters.md:117",
+     "quote": "There is one slip here, and it is a dangerous one: sending the command to the main Redis",
+     "what_happens": "There is a worse one: `redis-cli REPLICAOF replica 6379`. After about six seconds the main Redis is empty. Check gives the right cure for the direction, but does not say that the keys are gone, and the next step then shows (nil) where the lesson shows \"Basket\".",
+     "fix": "Add to that message: its keys were replaced by the empty server's; SET shop:name Basket again."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "replica_sync",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "hash_tags",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "hash_tags",
+    "what": "Another prefix, more entries and no quotes: basket:{customer:42}:cart and basket:{customer:42}:wishlist. For replica_sync the old command SLAVEOF passes too.",
+    "accepted": true,
+    "message": "Both keys hash to slot 4672: a cluster keeps customer 42 together."
+   },
+   "wrong_answer": {
+    "task": "hash_tags",
+    "what": "Plain names, customer:42:cart and customer:42:wishlist",
+    "refused": true,
+    "message": "In a Redis Cluster, customer:42:cart goes to slot 10688 and customer:42:wishlist to slot 6132: different servers, no commands across both.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Every command from the lessons works and shows what the lesson prints, and the learner sees each problem on their own app (2000 waits, a stale price, thirty winners for one slot) before the cure. When the app does not start, Check names the line and the reason.",
+ "weakest_thing": "Check on the profile endpoint of chapter 6 refuses a right 404 whose text is 'Not Found' and sends the learner after an app that is not running. Next: the locks chapter examines the learner on limits it never teaches, and its Check passes code that still double-books.",
+ "world_class": "almost",
+ "why": "The teaching is plain, exact and measured, and I passed all eleven tasks on the first try from the lesson alone. It is not there yet because one likely right answer is refused with a misleading message, the line numbers in the text go wrong after the first task of a chapter, and locks and clusters stop earlier than the best sources do. All of these are small repairs."
+}
