@@ -1,7 +1,7 @@
 // Every route under /hives. The SQL lives in repos/hives.js; routes check input and choose status codes.
 const express = require("express");
 const hives = require("../repos/hives");
-const { HiveInput, HiveQuery, details, idFrom } = require("../schemas");
+const { HiveInput, HiveUpdate, HivePatch, HiveQuery, details, idFrom } = require("../schemas");
 
 const router = express.Router();
 
@@ -40,6 +40,30 @@ router.post("/", async (req, res) => {
     throw err;
   }
 });
+
+// Changing a hive: PUT sends all four fields, PATCH only the ones that change.
+async function change(schema, req, res) {
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "invalid hive", details: details(parsed.error) });
+  }
+  const id = idFrom(req.params.id);
+  try {
+    const hive = id ? await hives.update(id, parsed.data) : null;
+    if (!hive) {
+      return res.status(404).json({ error: "hive not found" });
+    }
+    res.json(hive);
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(409).json({ error: `a hive called ${parsed.data.name} already exists` });
+    }
+    throw err;
+  }
+}
+
+router.put("/:id", (req, res) => change(HiveUpdate, req, res));
+router.patch("/:id", (req, res) => change(HivePatch, req, res));
 
 router.delete("/:id", async (req, res) => {
   const id = idFrom(req.params.id);

@@ -1,7 +1,7 @@
 // Every route under /hives. app.js mounts this router with app.use("/hives", hivesRouter).
 const express = require("express");
 const { apiaries, hives } = require("../data");
-const { HiveInput, HiveQuery, details } = require("../schemas");
+const { HiveInput, HiveUpdate, HivePatch, HiveQuery, details } = require("../schemas");
 
 const router = express.Router();
 
@@ -39,6 +39,23 @@ router.post("/", (req, res) => {
   hives.push(hive);
   res.status(201).location(`/hives/${hive.id}`).json(hive);
 });
+
+// Changing a hive: the same work for both methods, only the schema differs.
+function change(schema, req, res) {
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "invalid hive", details: details(parsed.error) });
+  }
+  const hive = hives.find((h) => h.id === Number(req.params.id));
+  if (!hive) {
+    return res.status(404).json({ error: "hive not found" });
+  }
+  Object.assign(hive, parsed.data); // copies every field of the checked body onto the hive, and leaves the others
+  res.json(hive);
+}
+
+router.put("/:id", (req, res) => change(HiveUpdate, req, res));
+router.patch("/:id", (req, res) => change(HivePatch, req, res));
 
 router.delete("/:id", (req, res) => {
   const index = hives.findIndex((h) => h.id === Number(req.params.id));

@@ -3,18 +3,19 @@
 const express = require("express");
 const { z } = require("zod");
 const pool = require("../db");
-const { details } = require("../schemas");
+const { MAX_ID, details } = require("../schemas");
 const { requireAuth } = require("../auth/middleware");
+const { ownHive } = require("../auth/ownership");
 
 const router = express.Router();
 
 const HarvestInput = z.object({
-  hiveId: z.number().int().positive(),
+  hiveId: z.number().int().positive().max(MAX_ID),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a date like 2026-11-28"),
   kg: z.number().positive().max(30),
 });
 
-router.post("/", requireAuth, async (req, res) => {
+router.post("/", requireAuth, ownHive((req) => req.body?.hiveId), async (req, res) => {
   const parsed = HarvestInput.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "invalid harvest", details: details(parsed.error) });

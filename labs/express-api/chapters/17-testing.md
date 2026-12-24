@@ -83,9 +83,10 @@ GET /health 200 11.6ms
 ...
 ```
 
-`npm test` runs `node --test --test-concurrency=1`, and Node looks for the tests by itself: in a folder called `test` it
-runs every `.js` file, one after another. `helpers.js` is such a file too. It holds no test, so Node counts the file itself
-as one that passed. The lines in between (`GET /health 200 ...`) come from Hivelog's logger: the app is really answering.
+`npm test` runs `node --test --test-concurrency=1`, and Node looks for the tests by itself: in a folder called `test`
+it runs every `.js` file, one after another. `helpers.js` is such a file too. It holds no test, so Node counts the
+file itself as one that passed. The lines in between (`GET /health 200 ...`) come from Hivelog's logger: the app is
+really answering.
 :::
 
 :::step{type=concept title="A database for the tests" file="17-testing/test/helpers.js" line="1-32"}
@@ -139,7 +140,8 @@ Each of your tests should have its ✔, and near the end it should say `ℹ fail
 
 **Now prove that your tests work.** A test that cannot fail guards nothing, so break Hivelog on purpose. Open
 `routes/hives.js` and find the route for one hive, `GET /:id`. Change its line
-`return res.status(404).json({ error: "hive not found" });` into `return res.json(null);`, save, and run `npm test` again:
+`return res.status(404).json({ error: "hive not found" });` into `return res.json(null);`, save, and run `npm test`
+again:
 
 ```text
 ...
@@ -187,8 +189,8 @@ on every change. Build servers run them on every push (chapter 20), so a broken 
 
 :::step{type=task task=test_errors title="Your turn: tests for the rules" file="17-testing/test/auth.test.js" line="18-21"}
 A request that changes something needs two more pieces. `.set(...)` adds headers to a supertest request, and
-`.send(object)` sends the object as a JSON body with the right `Content-Type`. This is how Ravi would record a harvest in a
-test:
+`.send(object)` sends the object as a JSON body with the right `Content-Type`. This is how Ravi would record a harvest
+in a test:
 
 ```js
 const res = await request(app).post("/harvests").set(authAs("keeper")).send({ hiveId: 4, date: "2026-11-28", kg: 6.5 });
@@ -197,7 +199,7 @@ assert.equal(res.status, 201);
 
 Add three tests to `test/auth.test.js`, which already tests that a stranger gets 401 for a new hive and for a new apiary:
 
-- `POST /hives` as a keeper answers 201; name the hive `MR-05`;
+- `POST /hives` as a keeper answers 201; name the hive `MR-05`, and put it in apiary 1, which is Ravi's;
 - the same with `frames: 12` answers 400;
 - `DELETE /hives/1` as a keeper answers 403.
 
@@ -207,7 +209,8 @@ Run them:
 cd /workspace/17-testing && npm test
 ```
 
-Every test in both files should pass, with `ℹ fail 0` near the end.
+Every test in both files should pass, with `ℹ fail 0` near the end. (Would you like a fourth? Ravi and a hive for
+apiary 3, which is Meera's. Chapter 15's `auth/ownership.js` has to answer 403. Check does not ask for this one.)
 
 Check plants three bugs this time: a new hive answering 200 instead of 201, `requireRole` letting everyone through (a
 keeper may delete), and the schema accepting more than 10 frames. Each must make at least one of your tests fail.
@@ -228,7 +231,8 @@ Why does Check plant bugs instead of just running your tests on the correct code
 - [ ] Two runs on the same code would give the same result twice
 :::explain
 An empty test file passes on any code. A test that passes on correct code and fails on broken code has shown that it
-guards something. The method is called **mutation testing**: change the program a little and see whether the tests notice.
+guards something. The method is called **mutation testing**: change the program a little and see whether the tests
+notice.
 :::
 :::
 
@@ -250,9 +254,9 @@ fails tomorrow for no visible reason.
 **integration tests** like this chapter's (the app with a real database), and a handful of **end-to-end tests** that
 drive a real browser (LabBox's own suite uses Playwright).
 
-**Coverage.** `node --test --experimental-test-coverage` reports which lines your tests ran (in Node 26 the option still has
-"experimental" in its name). Low coverage shows untested code; high coverage does not prove the asserts are good, which is
-why mutation testing exists.
+**Coverage.** `node --test --experimental-test-coverage` reports which lines your tests ran (in Node 26 the option
+still has "experimental" in its name). Low coverage shows untested code; high coverage does not prove the asserts are
+good, which is why mutation testing exists.
 
 **Testing time and randomness.** Code that reads the clock or random numbers is hard to test; pass them in as
 parameters, or use `node:test`'s `mock.timers` to move time forward in a test (useful for token expiry).

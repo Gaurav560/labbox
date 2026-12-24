@@ -53,9 +53,10 @@ psql -c 'SELECT * FROM hives LIMIT 2'
 
 The tables keep chapter 8's rules as **constraints**, so even a program that skips Hivelog cannot break them: `frames`
 has `CHECK (frames BETWEEN 0 AND 10)`, `species` and `status` a `CHECK` with the allowed values, `apiary_id` a foreign
-key to `apiaries`, and `name` is `UNIQUE`. (`psql -c '\d hives'` shows them all.) Three things are new and still wait
-for their chapter: the column `honey_kg`, the honey a hive has given this season, and the table `harvests` (both chapter
-12), and the table `keepers`, the people who may sign in (chapter 15).
+key to `apiaries`, and `name` is `UNIQUE`. (`psql -c '\d hives'` shows them all.) Four things are new and still wait
+for their chapter: the column `honey_kg`, the honey a hive has given this season, and the table `harvests` (both
+chapter 12); the table `keepers`, the people who may sign in, and the column `keeper_id` of `apiaries`, which says who
+looks after an apiary (both chapter 15).
 
 The records now stay, whatever you do to them. When you want the starting ones back, run the script that made them. Your
 code stays as it is:
@@ -120,7 +121,8 @@ columns; `rowCount` says how many rows were returned or changed. The route is `a
 fails, Express 5 sends the error to chapter 9's handler.
 
 :::diagram{name="ex-pg-pool"}
-GET /hives/3 borrows a connection, sends the SQL and the value 3 separately, and returns the connection when the row is back.
+GET /hives/3 borrows a connection, sends the SQL and the value 3 separately, and returns the connection when the row
+is back.
 :::
 
 Open `routes/apiaries.js` and `routes/inspections.js`: they already run on Postgres and are worth reading as examples.
@@ -158,6 +160,31 @@ common and damaging security holes in the world, and the cure is always the same
 sent, it pushes the value into `values` and adds a condition that uses the placeholder for that position,
 `` `status = $${values.length}` `` (the first `$` is a character, `${...}` is the template's slot). With
 `?status=weak&apiaryId=1`, `values` becomes `["weak", 1]` and the conditions `status = $1` and `apiary_id = $2`.
+
+PATCH has optional values too: chapter 10's rule was that a field which was not sent stays as it was. Try it on Postgres,
+with a zero, because every frame of BO-02 has gone into another box:
+
+```bash run
+curl -X PATCH localhost:3000/hives/5 -H "Content-Type: application/json" -d '{"frames":0}'
+```
+
+```text
+{"id":5,"apiaryId":2,"name":"BO-02","species":"Apis cerana","frames":0,"status":"queenless"}
+```
+
+One statement does it, for PUT and PATCH alike (lines 71 to 98 of `routes/hives.js`):
+
+```js
+UPDATE hives SET name = coalesce($2, name), species = coalesce($3, species),
+  frames = coalesce($4, frames), status = coalesce($5, status)
+WHERE id = $1
+RETURNING id, apiary_id AS "apiaryId", name, species, frames, status
+```
+
+The three fields that did not come are `undefined` in JavaScript, and pg sends `undefined` as `NULL`. `coalesce(a, b)`
+gives the first of its values that is not `NULL`: the new one when there is one, otherwise what the column already
+has. The `0` is a value, not `NULL`, so it is written. When no row comes back, there is no hive with this id, and the
+route answers 404.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -183,7 +210,8 @@ Write `GET /hives/:id` on Postgres, in place of the three TODO lines: one hive a
   camelCase. Add the part that picks one hive.
 - The id comes from the client, so it travels as a parameter.
 - `idFrom(text)`, in `schemas.js`, turns the text of the path into a whole number above 0, or into `null` when it is
-  something else. There is no hive with the id `null`.
+  something else: a word, `-1`, or a number that is too big for Postgres's type `integer` (its largest is 2147483647, and
+  a bigger one would be an error). There is no hive with the id `null`.
 - `routes/apiaries.js` has the same kind of route for one apiary. Read it, then write yours.
 
 Save, and try it:
@@ -327,6 +355,12 @@ which builds parameterised SQL from method calls, or an **ORM** (Prisma, Sequeli
 tables to objects. All of them use parameters underneath. Plain SQL keeps you close to what Postgres really does, which
 pays off when a query is slow.
 
+**Why not MongoDB?** Many Node courses use it, so you will meet it. MongoDB keeps **documents**, objects much like
+JSON, in collections instead of rows in tables, and a package called Mongoose gives them a fixed shape. That suits
+records that stand alone. Hivelog's records hang together: a hive stands in an apiary, a harvest belongs to a hive,
+and the treasurer wants sums across all of them. Foreign keys and joins are made for this. The rest of this course,
+from routes to tests, would look the same with MongoDB behind it.
+
 **How big a pool?** Each Postgres connection is a process with its own memory, and Postgres allows 100 by default.
 Ten copies of Hivelog with pools of 20 would ask for 200. Teams keep pools small, and with many app copies they put a
 pooler such as PgBouncer in front of Postgres.
@@ -342,6 +376,7 @@ You can now:
 - explain why records belong in a database, and read Hivelog's tables and their constraints;
 - query Postgres from Node with a shared `pg` pool, configured by environment variables;
 - pass every value as a parameter (`$1`, `$2`), build optional filters safely, and explain SQL injection;
+- change only the columns whose fields were sent, with one `UPDATE` and `coalesce`;
 - handle what comes back: camelCase names, casts for numeric, bigint and date, and error codes like 23505.
 
 Next, chapter 12: a data layer, and changes that must happen together, in one transaction.

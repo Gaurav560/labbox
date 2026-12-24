@@ -32,7 +32,7 @@ app.get("/health", async (req, res) => {
   res.json({ status: "ok", hives: rows[0].hives });
 });
 
-// At most 5 login attempts per 15 minutes from one address: guessing passwords becomes hopeless.
+// At most 5 login attempts per 15 minutes from one address: a script gets 480 guesses a day, not millions.
 const loginLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,

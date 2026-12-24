@@ -3,7 +3,7 @@ const express = require("express");
 const { apiaries, hives } = require("./data");
 
 const app = express();
-app.use(express.json()); // reads JSON request bodies into req.body (chapter 5 explains it)
+app.use(express.json()); // reads JSON request bodies into req.body (chapter 4 explains it)
 
 app.get("/", (req, res) => {
   res.send("Hivelog is running. Try /health, /apiaries and /hives");

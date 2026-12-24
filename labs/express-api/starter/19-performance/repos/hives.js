@@ -33,9 +33,20 @@ async function create({ apiaryId, name, species, frames }) {
   return rows[0];
 }
 
+// Changes the fields that were sent. The others are undefined, which pg sends as NULL, and coalesce keeps the old value.
+async function update(id, { name, species, frames, status }) {
+  const { rows } = await pool.query(
+    `UPDATE hives SET name = coalesce($2, name), species = coalesce($3, species),
+       frames = coalesce($4, frames), status = coalesce($5, status)
+     WHERE id = $1 RETURNING ${COLUMNS}`,
+    [id, name, species, frames, status],
+  );
+  return rows[0] ?? null;
+}
+
 async function remove(id) {
   const result = await pool.query("DELETE FROM hives WHERE id = $1", [id]);
   return result.rowCount > 0;
 }
 
-module.exports = { list, findById, create, remove };
+module.exports = { list, findById, create, update, remove };

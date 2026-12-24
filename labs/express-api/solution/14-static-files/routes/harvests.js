@@ -3,12 +3,12 @@
 const express = require("express");
 const { z } = require("zod");
 const pool = require("../db");
-const { details } = require("../schemas");
+const { MAX_ID, details } = require("../schemas");
 
 const router = express.Router();
 
 const HarvestInput = z.object({
-  hiveId: z.number().int().positive(),
+  hiveId: z.number().int().positive().max(MAX_ID),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a date like 2026-11-28"),
   kg: z.number().positive().max(30),
 });

@@ -35,7 +35,7 @@ app.get("/health", async (req, res) => {
 // TODO (task health_check): two routes for the machines that run Hivelog: GET /healthz ("are you alive?") and
 //   GET /readyz ("can you do real work right now?"). The table in the lesson says what each of them answers, and when.
 
-// At most 5 login attempts per 15 minutes from one address: guessing passwords becomes hopeless.
+// At most 5 login attempts per 15 minutes from one address: a script gets 480 guesses a day, not millions.
 const loginLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,

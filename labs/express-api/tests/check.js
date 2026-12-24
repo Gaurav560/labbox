@@ -271,10 +271,16 @@ async function call(app, method, url, body, headers = {}) {
   }
 }
 
+/** For a 404 that nobody expected. Express's own page and Hivelog's "no route for ..." mean that no route fitted. Any other
+ *  404 was sent by a route that did run, and its own words say why. */
+function whose404(res) {
+  if (/Cannot [A-Z]+ \/|"no route for /.test(res.text ?? "")) return " No route answered: it is missing, or its method or path is spelt differently.";
+  return ` One of your routes ran and sent this 404 itself, ${res.text ? `with the body ${oneLine(res.text, 120)}` : "without a body"}: look for the reason inside that route.`;
+}
 function expectStatus(res, want, what) {
   if (res.status !== want) {
-    const hint = res.status === 404 && want !== 404 ? " (404 usually means the route is missing, or its path is spelt differently)" : "";
-    fail(`${what} should answer ${want}, but it answered ${res.status}${hint}.${res.status === 500 ? because(res) : ""}`, want, res.status);
+    const hint = res.status === 404 && want !== 404 ? whose404(res) : "";
+    fail(`${what} should answer ${want}, but it answered ${res.status}.${hint}${res.status === 500 ? because(res) : ""}`, want, res.status);
   }
 }
 
@@ -463,9 +469,13 @@ chapter("request-and-response", "05-request-and-response", {
       ["/hives?apiaryId=1", "MR-01,MR-02,MR-03"],
       ["/hives?apiaryId=3&status=strong", "TL-01"],
       ["/hives", "MR-01,MR-02,MR-03,BO-01,BO-02,TL-01,TL-02"],
+      ["/hives?apiaryId=2&status=weak", ""],
     ];
     for (const [url, want] of cases) {
       const res = await call(app, "GET", url);
+      if (want === "" && (res.status !== 200 || show(res.body) !== "[]")) {
+        fail(`GET ${url} asks for the weak hives at apiary 2, and today there are none. "None" is a good answer to a question about a list: 200 with an empty list, [].`, "200 []", `${res.status} ${res.text}`);
+      }
       expectStatus(res, 200, `GET ${url}`);
       const got = names(res);
       if (got !== want) {
@@ -480,6 +490,10 @@ chapter("request-and-response", "05-request-and-response", {
     const app = await loadApp(f);
     const res = await call(app, "DELETE", "/hives/5");
     if (res.status === 404 && /Cannot DELETE/.test(res.text)) fail("There is no app.delete route for /hives/:id yet.", 204, 404);
+    if (res.status === 404) {
+      fail('DELETE /hives/5 answered 404, but hive 5 exists. Your route ran and did not find it. req.params.id is the text "5", and the ids in the array are numbers: ' +
+        "compare with Number(req.params.id).", 204, `404 ${res.text}`);
+    }
     expectStatus(res, 204, "DELETE /hives/5");
     if (res.text) fail("A 204 has no body at all: end it with res.status(204).end().", "no body", res.text);
     const gone = await call(app, "GET", "/hives/5");
@@ -714,12 +728,29 @@ chapter("rest-design", "10-rest-design", {
     if (!Array.isArray(b.items)) fail('The answer should be an object with the page in "items": {"items":[...],"page":2,...}.', '{"items":[...],"page":2,"perPage":5,"total":24,"pages":5}', res.text);
     const ids = b.items.map((i) => i.id).join(",");
     if (ids !== "19,18,17,16,15") {
-      const hint = ids === "6,7,8,9,10" ? " These are the oldest first: sort newest first (by date, then by id), before slicing." : "";
-      fail("Page 2 of 5 a page, newest first (by date, then by id), should hold inspections 19, 18, 17, 16 and 15." + hint, "19,18,17,16,15", ids);
+      const days = b.items.map((i) => i.date).join(",");
+      const hint = ids === "6,7,8,9,10" ? " These are the oldest first: sort newest first (by date, then by id), before slicing."
+        : ids === "14,13,12,11,10" ? " That is one page too far: positions count from 0, so page 2 begins at (page - 1) * perPage."
+        : b.items.length > 5 ? ' More than 5 came. Everything in req.query is text, and 5 + "5" is "55": use the checked numbers, from parsed.data.'
+        : days === "2026-11-23,2026-11-19,2026-11-19,2026-11-19,2026-11-16" ? " The dates are in order. When two inspections share a date, the higher id comes first."
+        : "";
+      const got = ids ? ids.replace(/,/g, ", ").replace(/, (\d+)$/, " and $1") : "nothing";
+      fail(`Page 2 of 5 a page, newest first (by date, then by id), should hold inspections 19, 18, 17, 16 and 15, and yours holds ${got}.${hint}`, "19,18,17,16,15", ids || "none");
     }
-    if (b.page !== 2 || b.perPage !== 5 || b.total !== 24 || b.pages !== 5) fail("Send page, perPage, total and pages as numbers.", '"page":2,"perPage":5,"total":24,"pages":5', JSON.stringify({ page: b.page, perPage: b.perPage, total: b.total, pages: b.pages }));
+    const says = {
+      page: "which page was asked for",
+      perPage: "how many items a page the client asked for",
+      total: "how many inspections there are in all. Count the whole list, not the items of this page",
+      pages: "how many pages that makes. 24 inspections, 5 a page, fill 4 pages, and the 4 that are left over need a page too: divide and round up, with Math.ceil",
+    };
+    for (const [field, want] of Object.entries({ page: 2, perPage: 5, total: 24, pages: 5 })) {
+      if (b[field] === want) continue;
+      const got = field in b ? JSON.stringify(b[field]) : "missing";
+      const hint = typeof b[field] === "string" ? "That is a text, in quotes. Send the checked number, from parsed.data." : `It says ${says[field]}.`;
+      fail(`For ?page=2&perPage=5, "${field}" should be the number ${want}, and it is ${got}. ${hint}`, `"${field}":${want}`, field in b ? `"${field}":${got}` : `no field "${field}"`);
+    }
     const even = await call(app, "GET", "/inspections?perPage=8");
-    if (even.body?.pages !== 3) fail("24 inspections, 8 a page, make exactly 3 pages: Math.ceil(total / perPage).", 3, even.body?.pages);
+    if (even.body?.pages !== 3) fail(`24 inspections, 8 a page, fill exactly 3 pages, and "pages" is ${show(even.body?.pages)}: Math.ceil(total / perPage) adds no page when nothing is left over.`, 3, even.body?.pages);
     const first = require(path.join(W, f, "data.js")).inspections[0];
     if (first.id !== 1) fail("The stored list itself has changed its order: sort a copy, [...inspections], because every other route reads the same list.", "inspection 1 stays first in data.js", `inspection ${first.id} is first now`);
     const list = require(path.join(W, f, "data.js")).inspections;
@@ -749,6 +780,11 @@ chapter("rest-design", "10-rest-design", {
     const dup = await call(app, "POST", "/apiaries", { name: "manghar ridge", village: "Manghar" });
     expectStatus(dup, 409, 'POST /apiaries for "manghar ridge" (Manghar Ridge already exists, capital letters aside)');
     if (!/already exists/.test(dup.body?.error || "")) fail('The 409 should say {"error":"an apiary called ... already exists"}.', "an apiary called manghar ridge already exists", dup.text);
+    const loud = await call(app, "POST", "/apiaries", { name: "TAPOLA LAKESIDE", village: "Tapola" });
+    if (loud.status === 201) {
+      fail('POST /apiaries for "manghar ridge" got its 409, and "TAPOLA LAKESIDE" was let in as a second Tapola Lakeside. Only one of the two names you compare is in small letters: turn both sides into small letters.', 409, 201);
+    }
+    expectStatus(loud, 409, 'POST /apiaries for "TAPOLA LAKESIDE" (Tapola Lakeside already exists, capital letters aside)');
     const spaces = await call(app, "POST", "/apiaries", { name: "  Tapola Lakeside ", village: "Tapola" });
     expectStatus(spaces, 409, 'POST /apiaries for "  Tapola Lakeside " (the same name once it is trimmed: compare the checked name, not the one in req.body)');
     const bad = await call(app, "POST", "/apiaries", { name: "W" });
@@ -871,6 +907,10 @@ chapter("data-layer", "12-data-layer", {
     if ((await repo.remove(made.id)) !== false) fail("remove(id) should give false when there was no such hive (rowCount 0).", false, "something else");
     const src = codeOf(f, "routes/hives.js");
     if (/pool\.query/.test(src)) fail("routes/hives.js still runs SQL itself (pool.query). Let it call the functions in repos/hives.js.");
+    const changes = /\.update\(/.test(src); // a workspace from before December 2026 has no PUT and PATCH
+    if (changes && typeof repo.update !== "function") {
+      fail("routes/hives.js calls hives.update for PUT and PATCH, and repos/hives.js does not export it any more. Export all five: list, findById, create, update and remove.", "list, findById, create, update, remove", Object.keys(repo).join(", "));
+    }
     const app = await loadApp(f);
     const res = await call(app, "GET", "/hives?name=mr&status=weak");
     if (names(res) !== "MR-03") fail("GET /hives should still filter, through the repository (every call of a repository function needs an await).", "MR-03", names(res));
@@ -889,6 +929,11 @@ chapter("data-layer", "12-data-layer", {
       fail("POST /hives should still send the new hive, and its address in the Location header.", "MR-05, /hives/<its id>", `${post.body?.name}, ${post.headers.location}`);
     }
     await still("DELETE", `/hives/${post.body.id}`, 204);
+    if (changes) {
+      await still("PATCH", "/hives/99", 404, { frames: 5 });
+      const patched = await still("PATCH", "/hives/2", 200, { frames: 0 });
+      if (patched.body?.frames !== 0 || patched.body?.name !== "MR-02") fail('PATCH /hives/2 with {"frames":0} should send back the changed hive: 0 frames, and still called MR-02.', '"name":"MR-02", "frames":0', patched.text);
+    }
   },
   async harvest_tx(f) {
     await freshDb();
@@ -1183,7 +1228,7 @@ chapter("auth", "15-auth", {
 
 // ---------- chapter 16: security headers, CORS and rate limits ----------
 PASS.helmet_cors = "helmet's safety headers on every response, no X-Powered-By, CORS for the office site only, and a dashboard whose script lives in its own file.";
-PASS.rate_limit = "Five tries, then 429 for fifteen minutes, with RateLimit headers that say so: guessing a password is now hopeless.";
+PASS.rate_limit = "Five tries from one address, then 429 for fifteen minutes, with RateLimit headers that say so: one computer gets 480 guesses a day instead of millions.";
 chapter("security", "16-security", {
   async helmet_cors(f) {
     await freshDb();
@@ -1292,6 +1337,13 @@ function testerTask(task) {
       const dir = fs.mkdtempSync(path.join(base, "run-"));
       fs.cpSync(path.join(__dirname, BUGS[task].ref || "ref17"), dir, { recursive: true });
       fs.copyFileSync(mine, path.join(dir, "test", file));
+      if (!/ownership/.test(codeOf(f, "routes/hives.js"))) {
+        // A workspace from before chapter 15 asked whose hive it is: there every keeper may change every hive.
+        for (const r of ["routes/hives.js", "routes/harvests.js"]) {
+          const text = fs.readFileSync(path.join(dir, r), "utf8");
+          fs.writeFileSync(path.join(dir, r), text.replace(/ own(?:Hive|Apiary)\(\(req\) => [^)]+\),/g, ""));
+        }
+      }
       if (bug) {
         const target = path.join(dir, bug[1]);
         const text = fs.readFileSync(target, "utf8");
@@ -1409,6 +1461,12 @@ chapter("config-logging", "18-config-logging", {
     if (kept.headers["x-request-id"] !== "phone-7f3a-2026") fail("An id the caller sent (8 to 64 letters, digits and dashes) should be kept and sent back.", "phone-7f3a-2026", kept.headers["x-request-id"]);
     const odd = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": "drop table; <script>" });
     if (!uuid.test(odd.headers["x-request-id"] || "")) fail("An id that does not look sane must be replaced by a new one, never copied into logs and headers.", "a new uuid", odd.headers["x-request-id"]);
+    const capitals = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": "Phone-7F3A-2026" });
+    if (capitals.headers["x-request-id"] !== "Phone-7F3A-2026") fail("The id Phone-7F3A-2026 is sane (15 letters, digits and dashes), and it was replaced. Capital letters are letters too: A-Z next to a-z.", "Phone-7F3A-2026", capitals.headers["x-request-id"]);
+    for (const [id, what] of [["abc", "has only 3 characters, and a sane id has at least 8"], ["phone_7f3a_2026", "has an underscore, and a sane id has only letters, digits and dashes"], ["a".repeat(65), "has 65 characters, and a sane id has at most 64"]]) {
+      const r = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": id });
+      if (!uuid.test(r.headers["x-request-id"] || "")) fail(`The id ${id.length > 20 ? "aaaa..." : id} was kept. It ${what}: such an id gets a new one instead.`, "a new uuid", r.headers["x-request-id"]);
+    }
     const tail = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": "phone-7f3a-2026; <script>" });
     if (!uuid.test(tail.headers["x-request-id"] || "")) fail("A good id with something behind it was kept. The pattern must fit the whole text: ^ at its start and $ at its end.", "a new uuid", tail.headers["x-request-id"]);
     await sql("ALTER TABLE inspections RENAME TO inspections_gone");
@@ -1419,11 +1477,21 @@ chapter("config-logging", "18-config-logging", {
       fail("The 500 body should include requestId, the same id as the X-Request-Id header, so a keeper can quote it.", `"requestId":"${crash.headers["x-request-id"]}"`, crash.text);
     }
     // The log lines: pino writes them straight to the terminal, so the app runs in a program of its own for this.
-    const lines = logLinesOf(f, 'await request(app).get("/hives/3").set("X-Request-Id", "phone-7f3a-2026");');
+    await sql("ALTER TABLE inspections RENAME TO inspections_gone");
+    const lines = logLinesOf(f, 'for (const url of ["/hives/3", "/inspections"]) await request(app).get(url).set("X-Request-Id", "phone-7f3a-2026");');
+    await sql("ALTER TABLE inspections_gone RENAME TO inspections");
     const about = lines.filter((l) => l.url === "/hives/3");
     if (!about.length) fail("GET /hives/3 wrote no log line with its url. Keep the req.log.info(...) that runs when the answer has been sent.", '{"reqId":"phone-7f3a-2026","method":"GET","url":"/hives/3",...}', lines.length ? JSON.stringify(lines[0]).slice(0, 160) : "no lines");
     if (about.some((l) => l.reqId !== "phone-7f3a-2026")) {
       fail("The id is in the header, and the log line does not have it, so nobody can find the request in the log. Give req.log a logger that adds reqId to every line: log.child({ ... }).", '"reqId":"phone-7f3a-2026"', JSON.stringify(about[0]).slice(0, 200));
+    }
+    // The line that matters most: the error, with its stack. The error handler in app.js writes it.
+    const errors = lines.filter((l) => l.level >= 50);
+    if (!errors.length) fail("The 500 wrote no error line. Keep the req.log.error({ err }, \"request failed\") in the error handler of app.js: it holds the stack.", '{"level":50,"reqId":"phone-7f3a-2026","err":{...},"msg":"request failed"}', "no line of level 50");
+    if (errors.some((l) => l.reqId !== "phone-7f3a-2026")) {
+      const { err, ...rest } = errors.find((l) => l.reqId !== "phone-7f3a-2026");
+      fail("The line of the request has its reqId, and the line of the error, the one with the stack, has none: a search for the id finds no error. Do not add the id to one line by hand. Make req.log a logger that adds it to every line: log.child({ ... }).",
+        '{"level":50,"reqId":"phone-7f3a-2026","err":{...},"msg":"request failed"}', JSON.stringify({ level: rest.level, reqId: rest.reqId, err: err && "{...}", msg: rest.msg }));
     }
   },
 });

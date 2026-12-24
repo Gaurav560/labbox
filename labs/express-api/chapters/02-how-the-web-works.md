@@ -32,7 +32,7 @@ The **method** says what the client wants to do with the path. Five methods do a
 | `GET` | read, change nothing | `GET /hives`: the list of hives |
 | `POST` | create something new | `POST /hives`: add a hive (chapter 4) |
 | `PUT` | replace something whole | `PUT /hives/3`: replace hive 3 (chapter 10) |
-| `PATCH` | change part of something | `PATCH /hives/3`: change only its status |
+| `PATCH` | change part of something | `PATCH /hives/3`: change only its status (chapter 10 too) |
 | `DELETE` | remove something | `DELETE /hives/3` (chapter 5) |
 
 The **status code** is the response's short answer, a three-digit number. The first digit tells you the kind:

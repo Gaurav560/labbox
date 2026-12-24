@@ -36,13 +36,13 @@
  ],
  "fixed": [
   {
-   "where": "starter/15-auth/routes/apiaries.js:15, solution/21-capstone/routes/apiaries.js:17, chapters/15-auth.md:16, tests/check.js:1158",
+   "where": "starter/15-auth/routes/apiaries.js:15, solution/21-capstone/routes/apiaries.js:17, chapters/15-auth.md:16, tests/check.js:1203",
    "was": "POST /apiaries without a token answered 201 in the starters and solutions of chapters 15 to 21, also in the finished capstone, and no lesson said so.",
    "now": "requireAuth stands on the route in all 14 folders and in tests/ref17 and tests/ref21. Chapter 15 names the route in its rules and lets the learner see the 401 for a stranger; Check sends the request without a token (and tells learners with an older workspace which two lines to add); chapter 17 ships a given test for it; the closing table of chapter 21 is true now.",
    "kind": "other"
   },
   {
-   "where": "starter/15-auth/auth/passwords.js:9, chapters/15-auth.md:133, tests/check.js:1128",
+   "where": "starter/15-auth/auth/passwords.js:9, chapters/15-auth.md:134, tests/check.js:1173",
    "was": "Login gave the same words for an unknown email and a wrong password, but not the same time (3 to 6 ms against 45 to 79 ms), so a stopwatch told which emails are real.",
    "now": "The password is always verified, with a fixed DUMMY_HASH when there is no keeper. The chapter shows the times of twelve logins, six before and six after, measured in the lab, and Check counts the scrypt calls (no clock).",
    "kind": "other"
@@ -66,7 +66,7 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/15-auth.md:348, chapters/16-security.md, chapters/21-capstone.md:207",
+   "where": "chapters/15-auth.md:355, chapters/16-security.md, chapters/21-capstone.md:207",
    "was": "The learner had to paste a token by hand (chapter 15), and chapter 21 used $TOKEN without saying where it comes from.",
    "now": "Each block that needs a token fetches it itself. The lesson says that the login limit of chapter 16 (five in 15 minutes) counts these logins too, and that a restart empties the counter.",
    "kind": "stuck"
@@ -84,19 +84,19 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/07-routers.md:115, chapters/12-data-layer.md:159, chapters/18-config-logging.md:110",
+   "where": "chapters/07-routers.md:115, chapters/12-data-layer.md:163, chapters/18-config-logging.md:119",
    "was": "Three tasks (hives_router, repository, config_env) had no command that calls the learner's own code before Check.",
    "now": "New practice file try-router.js (the router alone, at another path); commands for list, create and remove; the settings printed with node -p.",
    "kind": "stuck"
   },
   {
-   "where": "tests/check.js:1462, chapters/19-performance.md:114",
+   "where": "tests/check.js:1530, chapters/19-performance.md:114",
    "was": "unblock_loop had a fixed limit of 120 ms: right code was refused 6 times in 36 on a busy computer, and so was a file that only named scryptSync(...) in a comment.",
    "now": "No clock: Check counts calls of scryptSync and looks whether setImmediate gets its turn while verifyPassword works. With 0.2 CPU 3 of 3 right and 3 of 3 wrong answers were judged correctly, with 0.25 CPU 15 of 15 and 15 of 15.",
    "kind": "check too strict"
   },
   {
-   "where": "tests/check.js:1784",
+   "where": "tests/check.js:1852",
    "was": "A middleware that forgets next() got \"Every path through the code must end the response: res.end(...), res.send(...)\", which sends the learner the wrong way.",
    "now": "The message ends with \"or, in a middleware, call next()\" (all chapters).",
    "kind": "check too strict"
@@ -108,13 +108,13 @@
    "kind": "check too strict"
   },
   {
-   "where": "tests/check.js:1150",
+   "where": "tests/check.js:1195",
    "was": "require_role accepted only the exact header WWW-Authenticate: Bearer, and the lesson's code refused \"bearer\" in small letters.",
    "now": "Every value that begins with Bearer is accepted (RFC 6750 writes realm=... behind it). The solution compares the word in one case, the lesson says so, and Check tries it.",
    "kind": "check too strict"
   },
   {
-   "where": "tests/check.js:1063",
+   "where": "tests/check.js:1108",
    "was": "csv_export compared the text of each line, so a file with every value in quotes, or 6.50 for 6.5, was refused although both are right CSV.",
    "now": "Check reads each line as a spreadsheet does and compares the values.",
    "kind": "check too strict"
@@ -126,127 +126,127 @@
    "kind": "check too strict"
   },
   {
-   "where": "tests/check.js:1578, tests/stop-probe.js:1",
+   "where": "tests/check.js:1646, tests/stop-probe.js:1",
    "was": "graceful_shutdown used fixed waits, so a slow computer could refuse right code.",
    "now": "It waits for what happens (the port refuses, the login is answered, the process ends), and tells apart: no handler, process.once, process.exit outside the callback, the pool left open, SIGINT forgotten, no time limit.",
    "kind": "check too strict"
   },
   {
-   "where": "tests/check.js:474, tests/check.js:1725, tests/check.js:1743",
+   "where": "tests/check.js:484, tests/check.js:1793, tests/check.js:1811",
    "was": "Refusals without the cause: else if between the filters (read_query); a column without AS and a sum without coalesce in the season report, which said that Bhilar Orchard is missing.",
    "now": "Each message names its cause.",
    "kind": "check too strict"
   },
   {
-   "where": "tests/check.js:318 (task first_run)",
+   "where": "tests/check.js:324 (task first_run)",
    "was": "A typed 7 passed.",
    "now": "Check adds an eighth hive and asks again.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:352 (task status_codes)",
+   "where": "tests/check.js:358 (task status_codes)",
    "was": "405 for POST only passed.",
    "now": "DELETE /hives must get it too.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:445 (task create_order)",
+   "where": "tests/check.js:451 (task create_order)",
    "was": "hives.length + 1 as the new id passed (two hives share an id after a delete).",
    "now": "Check removes a hive and adds one more.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:531 (task log_middleware)",
+   "where": "tests/check.js:545 (task log_middleware)",
    "was": "req.path (the query is lost) passed.",
    "now": "A request with a query is checked.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:544 (task middleware_order)",
+   "where": "tests/check.js:558 (task middleware_order)",
    "was": "Only POST was tried.",
    "now": "PUT and PATCH must be stopped, DELETE must get through.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:615 (task validate_hive)",
+   "where": "tests/check.js:629 (task validate_hive)",
    "was": "No upper length, no whole numbers, no lower limit passed.",
    "now": "A name of 27 characters, apiary 1.5, -1 and 7.5 frames are tried.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:699 (task error_handler)",
+   "where": "tests/check.js:713 (task error_handler)",
    "was": "A handler that sends the message of a thrown 503 to the client passed.",
    "now": "Such an error must get the 500 with the fixed message.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:730 (task paginate)",
+   "where": "tests/check.js:761 (task paginate)",
    "was": "Sorting by id, or changing the stored list, passed.",
    "now": "An inspection with an old date and a high id is added; the stored list must keep its order.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:818 (task pool_query, no_injection)",
+   "where": "tests/check.js:854 (task pool_query, no_injection)",
    "was": "Values glued into the SQL and escaped by hand passed.",
    "now": "The values must travel as parameters: Check reads the queries that were sent.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:880 (task repository)",
+   "where": "tests/check.js:920 (task repository)",
    "was": "Routes that lost their 404, 409 or 400 passed.",
    "now": "All codes are tried again after the move.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:907 (task harvest_tx)",
+   "where": "tests/check.js:952 (task harvest_tx)",
    "was": "Nothing looked for a transaction that stays open: a missing ROLLBACK before the 404 passed.",
    "now": "Check asks Postgres for connections that are idle in a transaction.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:988 (task first_migration)",
+   "where": "tests/check.js:1033 (task first_migration)",
    "was": "A runner without a transaction, or one that swallows the error, passed.",
    "now": "Check adds a migration that fails and looks at what is left.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:1205 (task helmet_cors)",
+   "where": "tests/check.js:1250 (task helmet_cors)",
    "was": "helmet() below express.static passed: the dashboard itself had no headers.",
    "now": "GET / is checked too.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:1234 (task rate_limit)",
+   "where": "tests/check.js:1279 (task rate_limit)",
    "was": "Only the presence of the RateLimit headers was looked at: a window of 15 seconds passed.",
    "now": "The window must be 900 seconds.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:1254 (task test_routes, test_errors, report_tests)",
+   "where": "tests/check.js:1299 (task test_routes, test_errors, report_tests)",
    "was": "A test of GET /hives/3 that never looks at the body passed, and so did one of POST /hives that never asks for 201.",
    "now": "One more planted bug in both tasks of chapter 17 (three now), and every message names the bug and the kind of test that would catch it.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:1390 (task config_env)",
+   "where": "tests/check.js:1442 (task config_env)",
    "was": "PORT=70000, NODE_ENV=staging, a short secret, and two wrong settings at once were not tried.",
    "now": "Each wrong value of the table is tried, and two at once must both be named.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:1413 (task request_id)",
+   "where": "tests/check.js:1471 (task request_id)",
    "was": "A pattern without ^ and $ passed, and so did an id that never reached the log.",
    "now": "Both are checked; the log is read from a run of its own.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:1497 (task etag)",
+   "where": "tests/check.js:1565 (task etag)",
    "was": "The header set with router.use (so GET /apiaries/1/hives carries it too), or before the query (so errors are cached), passed.",
    "now": "The other routes and the 500 must not carry it.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:1759 (task season_report)",
+   "where": "tests/check.js:1827 (task season_report)",
    "was": "Years 2150 and 2026.5, and a missing second order, passed.",
    "now": "All are tried.",
    "kind": "check too loose"
@@ -294,7 +294,7 @@
    "kind": "untrue"
   },
   {
-   "where": "starter/12-data-layer/routes/harvests.js:24, chapters/12-data-layer.md:249",
+   "where": "starter/12-data-layer/routes/harvests.js:24, chapters/12-data-layer.md:253",
    "was": "Error code 22007 was handled in chapters 12 to 21 although zod's pattern never lets such a date through.",
    "now": "Only 22008, the one that happens (30 February).",
    "kind": "untrue"
@@ -330,7 +330,7 @@
    "kind": "task"
   },
   {
-   "where": "chapters/01-welcome.md:318, chapters/21-capstone.md:102, chapters/15-auth.md:415, starter/01-welcome/data.js:10",
+   "where": "chapters/01-welcome.md:318, chapters/21-capstone.md:102, chapters/15-auth.md:407, starter/01-welcome/data.js:10",
    "was": "Not explained: the three colons in :::3000, why a.name may stand beside GROUP BY a.id, the cost of scrypt against OWASP's advice, why MR-03 is weak with nine frames.",
    "now": "One or two plain sentences each, where the word first appears.",
    "kind": "other"
@@ -340,6 +340,237 @@
    "was": "The right option was the longest in 61 of 63 questions and stood second in 54.",
    "now": "Every option rewritten: places 21, 21, 21; the longest in 19 (30%), the shortest in 23. No explanation names an option by its place.",
    "kind": "quiz"
+  },
+  {
+   "where": "chapters/10-rest-design.md:74, starter/10-rest-design/routes/hives.js:58, starter/11-postgres/routes/hives.js:101, starter/12-data-layer/repos/hives.js:15, starter/10-rest-design/schemas.js:22",
+   "was": "(Learner, medium.) No PUT or PATCH route in 21 chapters, although the recap claimed the skill.",
+   "now": "New step in chapter 10, with both routes in the starter code: the learner changes a hive with PATCH, sees a PUT with one field refused, sees a PUT with an old copy overwrite the news, and sees why a PATCH schema must not have defaults. Chapter 11 does the same with one UPDATE and coalesce, chapter 12 moves it into the data layer, chapter 15 protects it. No new task.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:738, tests/check.js:720",
+   "was": "(Learner, medium.) paginate said \"Send page, perPage, total and pages as numbers\" when a number was only wrong.",
+   "now": "Check compares the four fields one by one and names the wrong one, what it should be and why (Math.ceil forgotten, Math.floor, total counted from the items of the page, text instead of a number). 17 answers tried for the two tasks of the chapter.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-security.md:139, chapters/16-security.md:133",
+   "was": "(Learner, medium.) \"For changing requests, the browser asks first\" is not true: a form POST from another site goes out with no OPTIONS.",
+   "now": "Corrected with a table of three real requests in Chrome 159 (JSON POST: only OPTIONS came; GET with Authorization: only OPTIONS; form POST: it arrived, 415). The lesson says what protects Hivelog: requireJson and a token that no browser adds by itself. Chrome's own CORS message is quoted.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-security.md:197, chapters/16-security.md:490, solution/16-security/app.js:35, tests/check.js:1231",
+   "was": "(Learner, medium.) The login limit was called decisive and guessing \"hopeless\".",
+   "now": "The lesson says what it does not stop (many addresses: 480,000 guesses a day with a thousand; an office behind one address shares the five tries), Go deeper has a second limiter for each account and its own danger (Ravi himself was locked out when we ran it), and the praise of Check and the comments in the code are modest now.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:1493",
+   "was": "(Learner, medium.) request_id passed when the error line, the one with the stack, had no reqId.",
+   "now": "The level 50 line must carry it, with a message that names the slip. 13 answers tried.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-npm-and-packages.md:373",
+   "was": "(Learner, low.) npx stood in a title and nowhere else.",
+   "now": "Explained with a command that the learner runs here (autocannon --version), and with the warning about misspelt names.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-npm-and-packages.md:254",
+   "was": "(Learner, low.) The quiz about npm install named only package.json, so \"the newest 5.x\" was right too.",
+   "now": "It names both files.",
+   "kind": "quiz",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-npm-and-packages.md:91",
+   "was": "(Learner, low.) \"The next step explains the three numbers\": it is two steps later.",
+   "now": "The step is named by its title. The same mistake in chapter 4 (a pointer to its own second task) is repaired as well.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-npm-and-packages.md:193",
+   "was": "(Learner, low.) node --watch clears the terminal at every restart, and the lesson did not say so.",
+   "now": "The two lines it prints are shown, with what is watched and what is not, and nodemon in one sentence.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-npm-and-packages.md:175",
+   "was": "(Learner, low.) \"Any other script runs as npm run NAME\".",
+   "now": "start, test, stop and restart are named.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-npm-and-packages.md:53",
+   "was": "(Learner, low.) npm \"a year after Node itself\".",
+   "now": "January 2010 and May 2009: less than a year.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-npm-and-packages.md:391",
+   "was": "(Learner, low.) npm outdated fails here, and npm audit says 0 without having asked anybody.",
+   "now": "Both facts stand in the lesson: try them at home.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:276",
+   "was": "(Learner, low.) h.id === req.params.id got \"the route is missing, or its path is spelt differently\".",
+   "now": "When the 404 carries Hivelog's own error, Check says that the route ran and found nothing, because req.params.id is text. This holds for every chapter with an id in the path.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:477",
+   "was": "(Learner, low.) read_query passed when an empty result was a 404.",
+   "now": "Check asks once for something that fits no hive, and wants 200 with [].",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "starter/05-request-and-response/app.js:6, starter/04-routes/app.js:6",
+   "was": "(Learner, low.) The comment at express.json() pointed to chapter 5.",
+   "now": "Chapter 4, in the starters and solutions of both chapters.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:738, chapters/10-rest-design.md:281",
+   "was": "(Learner, low.) The lesson promised that Check shows the learner's own ids next to the right ones.",
+   "now": "It does now.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-rest-design.md:246",
+   "was": "(Learner, low.) Sorting one copy when the file is loaded was refused, and the task did not say why.",
+   "now": "The task says that new inspections keep coming in, so the route sorts for every request.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:783",
+   "was": "(Learner, low.) conflict_409 with only one side in small letters got a message about trimming and req.body.",
+   "now": "\"TAPOLA LAKESIDE\" is sent first, with a message of its own.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-rest-design.md:55",
+   "was": "(Learner, low.) One rule mixed the spelling of paths with that of names in the query and in JSON.",
+   "now": "Two rows.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-security.md:298",
+   "was": "(Learner, low.) \"Save any file of the chapter\" does not restart Hivelog.",
+   "now": "Save app.js; and why a file in public/ is not enough. The same sentence in chapter 4 is repaired too.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-security.md:232",
+   "was": "(Learner, low.) pk in the header RateLimit-Policy was not explained.",
+   "now": "Explained where the output shows it.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-config-logging.md:79, chapters/18-config-logging.md:63",
+   "was": "(Learner, low, two problems.) The two wrong sets of variables were not shown, and zod skips a refine when one field could not be read, which the lesson did not say.",
+   "now": "Both command lines stand above their output, and a third run shows the skipped question.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:1471",
+   "was": "(Learner, low.) request_id accepted patterns that keep a one-letter id or an underscore, or throw capital letters away.",
+   "now": "Ids of 3 and 65 characters, with an underscore and with capital letters are sent.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-config-logging.md:303",
+   "was": "(Learner, low.) jq was named, not explained and not installed, and nobody ever searched a log.",
+   "now": "jq is gone. The learner writes the log into a file, causes Monday's error, and finds it with grep and its id. The lesson says that a server only prints and the platform collects, and names pino-http.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "starter/11-postgres/schemas.js:6, solution/21-capstone/schemas.js:6",
+   "was": "(Found by me.) An id bigger than Postgres's integer (GET /hives/3000000000, ?apiaryId=3000000000, POST /hives and POST /harvests with such a number) gave a 500 in chapters 11 to 21.",
+   "now": "MAX_ID in schemas.js of all starters and solutions 11 to 21: 404 for a path, 400 for a body or a query.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:912, lab.yaml:381",
+   "was": "(Follows from the new routes.) A data layer that loses update would have passed or failed with an unclear message.",
+   "now": "repository names the missing function, and tries PATCH /hives/99 (404) and a change to 0 frames (200) after the move. Older workspaces without PUT and PATCH still pass. 9 answers tried.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:1340",
+   "was": "(Follows from the new rule.) A learner whose chapter 17 was opened before today has no ownership check in the routes; their tests run against our copy of Hivelog, which has one.",
+   "now": "Check takes the rule out of its copy for such a workspace. Tried with old and new workspaces, with a test that posts into Meera's apiary.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-errors.md:226",
+   "was": "Debugging with breakpoints was never taught (4 of 5 compared courses teach it).",
+   "now": "New step: node inspect in the terminal, a breakpoint in the filters of GET /hives, the values before and after one line, the log line of the request that waited 11.8 seconds; VS Code and Chrome as short how-tos; a warning about port 9229.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-static-files.md:276, starter/14-static-files/photos.js:1",
+   "was": "File uploads were never mentioned.",
+   "now": "New step with a small practice server: a PNG as the raw body, a size limit, the first bytes, an own name, an own folder; a web page that calls itself a picture gets 415, 6 MB get 413; the learner reads a real multipart body. I chose the raw body because Express has no parser for multipart and Node's own formData() is deprecated for what strangers send. multer 2.5.0 is a how-to for the own computer, and I ran it.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-auth.md:392, starter/15-auth/auth/ownership.js:1, starter/15-auth/routes/apiaries.js:25, setup/hivelog.sql:19",
+   "was": "Any signed-in keeper could change any hive and record honey for it (first on OWASP's API list), and the lesson left it open.",
+   "now": "New step: Ravi changes Meera's hive (200), the learner puts ownHive and ownApiary into three routes (403), then closes POST /harvests alone. Apiaries have a keeper_id now (image v3 built again for the setup), and chapters 16 to 21 and the finished capstone have the rule. Chapter 17 suggests a test for it.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-auth.md:489, starter/15-auth/jwt.js:1",
+   "was": "The standard token was one sentence in Go deeper; revoking got half a sentence.",
+   "now": "New step: a real JWT made with node:crypto, a forged one with alg none that a trusting check lets in, what a library checks, jose 6.3.1 as a how-to for the own computer (I ran it with four bad tokens), and a token of Asha that still deletes a hive after she has lost the role, with three ways to end it sooner.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-security.md:313, starter/16-security/sessions.js:1",
+   "was": "Cookies and sessions had three lines in Go deeper, CSRF was never named.",
+   "now": "New step with a small practice server: sign in with a cookie, forge a request, stop it with SameSite and a look at where the request comes from, sign out; four real tries with forms in Chrome 159; a table that compares it with tokens; express-session with connect-pg-simple as a how-to for the own computer (I ran it).",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-static-files.md:472, chapters/11-postgres.md:358, chapters/05-request-and-response.md:294, chapters/10-rest-design.md:378",
+   "was": "Streams stood in one sentence; MongoDB, brackets in a query (Express 5 changed them) and sorting by a parameter were not named.",
+   "now": "Four paragraphs in Go deeper: streaming with the memory we measured (139 MB against 365 MB for a file of 300 MB), why Hivelog uses Postgres and not MongoDB, what ?filter[status]=weak gives in Express 5 (tried), and a list of allowed names for ?sort=.",
+   "kind": "other",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -355,8 +586,20 @@
   },
   {
    "where": "learners' existing workspaces",
-   "what": "A workspace is topped up, never overwritten, so a learner who already opened chapters 15 to 21 keeps the open POST /apiaries, no DUMMY_HASH and no pool.on(\"error\") line.",
-   "why": "By design of the platform. Check's messages (and the lesson) say exactly which lines to add."
+   "what": "A workspace is topped up, never overwritten. A learner who already opened chapters 15 to 21 keeps the open POST /apiaries, no DUMMY_HASH and no pool.on(\"error\") line; and (round 2) PUT and PATCH, the ownership check and the limit for too big ids appear only in chapters that are opened from now on.",
+   "why": "By design of the platform. New files (jwt.js, sessions.js, photos.js, auth/ownership.js) do arrive. Check accepts the older workspaces: it never asks for PUT, PATCH or ownership, and its messages say exactly which lines to add for the open route."
+  },
+  {
+   "round": 2,
+   "where": "chapters/15-auth.md:392",
+   "what": "The ownership step has no Check, so a learner who skips it goes on without having written the rule.",
+   "why": "No new tasks were allowed. Two requests in the step show the learner whether it worked, and the starters of chapters 16 to 21 have the rule in place. It would make a good third task of chapter 15."
+  },
+  {
+   "round": 2,
+   "where": "chapters/15-auth.md",
+   "what": "With 14 steps and 60 minutes it is the longest chapter of the course.",
+   "why": "Ownership and JWT belong here, before chapter 16 builds on them. If the owner adds the planned chapter on sign-in, both steps can move there."
   }
  ],
  "report_was_wrong": [
@@ -373,13 +616,24 @@
   {
    "file": "frontend/src/lesson/Diagrams.tsx (ex-event-loop)",
    "change": "None needed: its numbers (five logins, /health after about 160 ms or 25 ms) are still in the measured range. Only if somebody redraws it: the chapter now also has 20 keepers, 615 ms and 11 ms."
+  },
+  {
+   "round": 2,
+   "file": "backend/app/preview.py",
+   "change": "(Learner's problem 18.) When Preview has an address of its own (IDE_ORIGIN), helmet's X-Frame-Options and frame-ancestors block the Preview tab from chapter 16 on. The coordinator repairs it on the platform side."
+  },
+  {
+   "round": 2,
+   "file": "COURSE_GAPS.md",
+   "change": "Two entries of this lab are closed (file uploads, debugging with breakpoints), and most of the first one (ownership, a standard JWT, cookie sessions with CSRF). TypeScript, an ORM and going online stay open."
   }
  ],
  "tests": {
   "validate": "✓ express-api / 1 of 1 labs valid (strict)",
-  "test_lab": "✓ express-api: starter fails every task, solution passes every task (21 chapters: every starter 0/2, every solution 2/2, at a load average of 34 to 40)",
-  "cmds": "express-api: 157 commands; need the real model 0; to look at 4; lost folder 0; shown output lines matched 326/379 = 86%. The 4 are meant to fail: curl -m 5 at a handler that never answers (chapter 2), a migration with a wrong type (chapter 13), two wrong settings (chapter 18). I read every other difference: dates, times, tokens, ids, load test numbers, places marked with ..., steps that the lesson shows before the repair or with a planted bug (the tool has the finished code by then), and chapter 13, where the tool already has migration 002.",
-  "answers_tried_by_hand": "277 answers written by hand, in all 21 chapters, with the final check.js: 60 right ones (other ways to write it) accepted, 217 wrong ones refused, each with its cause. 265 lines left at the bottom of a file that stop it or fail later (202 generic, 63 realistic): Check names that line and the error's own text. unblock_loop with 0.25 CPU: 15 of 15 right and 15 of 15 wrong answers judged correctly; with 0.2 CPU 3 of 3 and 3 of 3."
+  "test_lab": "Round 2, whole lab: ✓ express-api: starter fails every task, solution passes every task (21 chapters, every starter 0/2, every solution 2/2). After a last repair of the two practice servers, chapters 14 and 16 again: ✓ express-api: starter fails every task, solution passes every task",
+  "cmds": "Round 2, whole lab: express-api: 187 commands; need the real model 0; to look at 4; lost folder 0; shown output lines matched 380/451 = 84%. Chapters 14 and 16 again after the last repair: express-api: 29 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 63/71 = 89%. The 4 are meant to fail, the same as in round 1: curl -m 5 at a handler that never answers (chapter 2), a migration with a wrong type (chapter 13), two wrong settings (chapter 18). I read every other difference: dates, times, random ids and tokens, load test numbers, places marked with ..., and steps that the lesson shows before the repair (the tool has the finished code by then). The run found one real fault, in my own practice servers: they said \"listening\" although the port was taken; repaired.",
+  "by_hand_round_2": "In a real terminal, because the tool cannot do it: node inspect with its commands (chapter 9), the ownership step in the learner's order (200 before, 403 after, chapter 15), the log file with grep (chapter 18). In headless Chrome 159: forms and fetch calls from another website (chapter 16). In a container of my own with the packages from npm: jose 6.3.1, express-session 1.19.0 with connect-pg-simple 10.0.0, multer 2.5.0.",
+  "answers_tried_by_hand": "Round 1: 277 answers written by hand, in all 21 chapters, with the final check.js: 60 right ones (other ways to write it) accepted, 217 wrong ones refused, each with its cause. 265 lines left at the bottom of a file that stop it or fail later (202 generic, 63 realistic): Check names that line and the error's own text. unblock_loop with 0.25 CPU: 15 of 15 right and 15 of 15 wrong answers judged correctly; with 0.2 CPU 3 of 3 and 3 of 3. Round 2: 55 more for the checks that changed (read_query, set_status, paginate, conflict_409, repository, csv_export, test_routes, test_errors, request_id), with the final check.js: other right ways and older workspaces accepted, wrong ones refused with their cause."
  },
  "quiz": {
   "questions": 63,

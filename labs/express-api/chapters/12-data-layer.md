@@ -30,9 +30,9 @@ together or not at all.
 :::
 :::
 
-:::step{type=concept title="A data layer: SQL in one place" file="12-data-layer/repos/hives.js" line="1-19"}
-First see Friday's accident with your own eyes. Start this chapter's Hivelog in the first terminal (stop chapter 11's with
-**Ctrl + C** first):
+:::step{type=concept title="A data layer: SQL in one place" file="12-data-layer/repos/hives.js" line="1-31"}
+First see Friday's accident with your own eyes. Start this chapter's Hivelog in the first terminal (stop chapter 11's
+with **Ctrl + C** first):
 
 ```bash run
 cd /workspace/12-data-layer && npm run dev
@@ -73,7 +73,7 @@ speaks SQL (building queries, renaming columns). Mixing them makes each harder t
 when another route needs a hive.
 
 A **data layer** (also called a **repository**) is a module whose functions are the only code that talks to the
-database about one thing. Open `repos/hives.js`; one function is already there as an example:
+database about one thing. Open `repos/hives.js`. Two functions are there already, as examples. The short one:
 
 ```js
 const COLUMNS = `id, apiary_id AS "apiaryId", name, species, frames, status, honey_kg::float AS "honeyKg"`;
@@ -101,12 +101,16 @@ router.get("/:id", async (req, res) => {
 `honey_kg::float` casts the numeric column so that `honeyKg` arrives as the number `6.5`, not the text `"6.50"`
 (chapter 11's table).
 
+The other function, `update`, holds chapter 11's `UPDATE`, for PUT and PATCH. `routes/hives.js` calls it already (lines
+79 to 101), so you can read there how a route works with the data layer: it checks the body, calls the function, and
+turns a `null` into a 404 and an error code of Postgres into a 409.
+
 **Check yourself:** where should the check "a hive's frames are between 0 and 10" live: the route, the data layer or
 the database? (In the schema at the edge, zod in the route, and as a `CHECK` in the database; the data layer just runs
 SQL.)
 :::
 
-:::step{type=task task=repository title="Your turn: repos/hives.js" file="12-data-layer/repos/hives.js" line="13-19"}
+:::step{type=task task=repository title="Your turn: repos/hives.js" file="12-data-layer/repos/hives.js" line="25-31"}
 Move the rest of the hive SQL into `repos/hives.js` as three more functions, and make `routes/hives.js` call them.
 
 | Function | Gives back |
@@ -123,17 +127,17 @@ Move the rest of the hive SQL into `repos/hives.js` as three more functions, and
   that is taken apart: `function label({ name, village } = {})` can be called as `label()`, and both names are
   `undefined` then.
 - `pool.query` says in `rowCount` how many rows a statement changed. That tells `remove` which of the two to return.
-- Export all four functions.
+- Export all five functions: your three, and the two that were there.
 
 **In `routes/hives.js`:**
 
-- Require the module as `hives`, as in the route above, and let every route call it. All four functions are `async`, so
-  every call needs an `await`.
+- Line 4 already requires the module, as `hives`. Let the other routes call it too: `GET /hives/:id` as shown above, then
+  the list, POST and DELETE. Every function is `async`, so every call needs an `await`.
 - Keep the `try/catch` with the error codes 23503 and 23505 here: choosing a status code is HTTP's job.
 - In the end the file needs neither `HIVE` nor the pool.
 
 Every route should answer as before, with one field more: `honeyKg`, which the column list in `repos/hives.js` already
-has. Ask each of the four functions something. `findById` answers for one hive:
+has. Ask each route that changed. `findById` answers for one hive:
 
 ```bash run
 curl localhost:3000/hives/3
@@ -175,8 +179,8 @@ HTTP/1.1 204 No Content
 ...
 ```
 
-Check calls your four functions directly, on its own database, then asks the routes, and makes sure `routes/hives.js` has
-no `pool.query` left.
+Check calls `list`, `findById`, `create` and `remove` directly, on its own database, then asks the routes, and makes sure
+`routes/hives.js` has no `pool.query` left.
 
 The usual slips:
 
@@ -252,9 +256,9 @@ transaction.
 - No such hive (the UPDATE changed no rows): `ROLLBACK` and **404** `{"error":"hive not found"}`.
 - The connection goes back to the pool in every case.
 
-The two statements themselves are right and stay as they are. What changes is who sends them, and what stands around them:
-the pattern in the step before the quiz. Watch the early way out for a missing hive. It leaves the `try` with a `return`,
-so nobody but you sends its `ROLLBACK`.
+The two statements themselves are right and stay as they are. What changes is who sends them, and what stands around
+them: the pattern in the step before the quiz. Watch the early way out for a missing hive. It leaves the `try` with a
+`return`, so nobody but you sends its `ROLLBACK`.
 
 Save, then send Friday's two requests again, the good one first:
 

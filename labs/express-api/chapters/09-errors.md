@@ -123,9 +123,9 @@ Safer, but still HTML, still not what a JSON client can read. You still want you
 :::
 
 :::step{type=task task=not_found title="Your turn: a JSON 404 for unknown paths" file="09-errors/app.js" line="27-28"}
-After the routers, in place of the two TODO lines, add a middleware that answers every request no route answered: **404**
-with `{"error":"no route for GET /queens"}`, where the message holds the request's own method and path (`req.path`, without
-the query).
+After the routers, in place of the two TODO lines, add a middleware that answers every request no route answered:
+**404** with `{"error":"no route for GET /queens"}`, where the message holds the request's own method and path
+(`req.path`, without the query).
 
 It is an ordinary middleware, registered for every path. The only new thing is its place: Express reaches it only when
 nothing before it answered. It is the end of the road, so it has no use for `next`.
@@ -157,9 +157,9 @@ You write the error handler as `app.use((err, req, res) => { ... })`, with three
 - [ ] It works as before, because its first parameter is called `err`
 - [ ] Node refuses to start, because an error handler needs `next`
 :::explain
-Express counts the parameters. With three, it is a normal middleware, and errors skip those. The fourth parameter, `next`,
-is how Express recognises an error handler, even if you never call it. We tried it: the 500 came back as the old HTML
-page, and normal requests still worked, so the mistake hides until something fails.
+Express counts the parameters. With three, it is a normal middleware, and errors skip those. The fourth parameter,
+`next`, is how Express recognises an error handler, even if you never call it. We tried it: the 500 came back as the
+old HTML page, and normal requests still worked, so the mistake hides until something fails.
 :::
 :::
 
@@ -173,9 +173,9 @@ rules:
 - anything else: log it with `console.error(err)`, and answer **500**
   `{"error":"something went wrong on our side"}`. Never the error's own message.
 
-The three rules are three ways out of one function, and each sends exactly one answer. Check them in this order. An error
-without a status, like the one from the notebook, must end in the last rule, and so must an error that brings a 5xx of its
-own.
+The three rules are three ways out of one function, and each sends exactly one answer. Check them in this order. An
+error without a status, like the one from the notebook, must end in the last rule, and so must an error that brings a
+5xx of its own.
 
 Save, and try the failing read:
 
@@ -223,6 +223,108 @@ The usual slips:
 Press **Check**.
 :::
 
+:::step{type=try title="Stop inside a route: the debugger" file="09-errors/routes/hives.js" line="8-19"}
+An error is honest: its stack names the file and the line. The harder kind of mistake makes no noise. The answer is a
+200, and it is not what you expected. Then you want to see what the code sees. Many people add a `console.log`, look,
+and add the next one. A **debugger** does it better. It stops the program at a line that you choose, a **breakpoint**,
+shows you every variable as it is at that moment, and goes on step by step.
+
+Node has a debugger built in. Try it on the filters of chapter 8. In the first terminal, stop Hivelog with **Ctrl + C**
+and start it with one word more:
+
+```bash run
+cd /workspace/09-errors && node inspect server.js
+```
+
+Node stops at the first line of `server.js` that does something, and `debug>` waits for your commands:
+
+```text
+Break on start in server.js:2
+  1 // Starts Hivelog: run it with  node server.js  (stop it with Ctrl + C).
+> 2 const app = require("./app");
+  3
+  4 const PORT = process.env.PORT || 3000;
+debug>
+```
+
+Type two commands there. `sb` sets a breakpoint, here at line 15 of `routes/hives.js`, the first filter. `cont` lets the
+program continue:
+
+```text
+debug> sb('routes/hives.js', 15)
+Warning: script 'routes/hives.js' was not loaded yet.
+debug> cont
+< Hivelog listening on http://localhost:3000
+```
+
+(The warning is fine: at that moment Node had not read the file yet. A `<` stands before everything that Hivelog itself
+prints.) Now ask for the weak hives of apiary 3, in the second terminal:
+
+```bash run
+curl "localhost:3000/hives?status=weak&apiaryId=3"
+```
+
+curl waits, because Hivelog has stopped in the middle of the route. Look at the first terminal:
+
+```text
+break in routes/hives.js:15
+ 13   const { status, species, apiaryId } = parsed.data;
+ 14   let result = hives;
+>15   if (status) result = result.filter((h) => h.status === status);
+ 16   if (species) result = result.filter((h) => h.species === species);
+ 17   if (apiaryId) result = result.filter((h) => h.apiaryId === apiaryId);
+```
+
+You can now ask for anything that the route knows. `p` prints the value of an expression:
+
+```text
+debug> p req.query
+{ status: 'weak', apiaryId: '3' }
+debug> p parsed.data
+{ status: 'weak', apiaryId: 3 }
+debug> p result.length
+7
+```
+
+There is the work of chapter 8, before your eyes: the text `'3'` came in, and the schema made the number `3` of it. All
+seven hives are still in the list. `next` goes one step further. Line 15 has two steps, the question and the filter, so
+type it twice, and look again:
+
+```text
+debug> next
+debug> next
+debug> p result.map((h) => h.name)
+[ 'MR-03', 'TL-02' ]
+```
+
+Two weak hives are left, and the filter for the apiary is still to come. Let the request finish with `cont`. curl gets
+its answer, TL-02, and Hivelog's log says how long it had to wait for you:
+
+```text
+debug> cont
+< GET /hives?status=weak&apiaryId=3 200 11846.3ms
+```
+
+`.exit` ends the debugger and Hivelog with it. These commands are enough for most hunts:
+
+| Type | What it does |
+|---|---|
+| `sb('routes/hives.js', 15)` | sets a breakpoint; `cb('routes/hives.js', 15)` takes it away |
+| `cont` | goes on to the next breakpoint |
+| `next` | goes one step on, in this function |
+| `step`, `out` | goes into the function that is called here, and comes out again |
+| `p something` | prints a value |
+| `bt` | prints the calls that led here: you will find `logger` and `requireJson` of chapter 6 among them |
+
+**On your own computer** you click instead of typing. In VS Code, press **Ctrl + Shift + P**, choose **Debug: Create
+JavaScript Debug Terminal**, and start Hivelog in the terminal that opens. A click to the left of line 15 sets a
+breakpoint, a red dot, and the variables stand in a panel at the side. Chrome can do it too: start `node --inspect
+server.js`, and open `chrome://inspect`.
+
+One warning: whoever reaches the debugger can run any code in your program. So Node opens it only for its own machine, at
+`127.0.0.1:9229`. Leave it that way, and never use it on a server that others can reach.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 In Express 5, an `async` route awaits a function that throws. What reaches the error handler?
@@ -252,8 +354,9 @@ the exact log line.
 
 :::step{type=deep-dive title="Go deeper: error classes, and errors you did not expect"}
 **Your own error class.** Routes often want to say "404, hive not found" from deep inside a helper. A tiny class makes
-that one line: `class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }`,
-then `throw new HttpError(404, "hive not found")` anywhere, and the handler's 4xx rule answers it.
+that one line:
+`class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }`, then
+`throw new HttpError(404, "hive not found")` anywhere, and the handler's 4xx rule answers it.
 
 **An error after the answer has begun.** When a route fails halfway through a long response, the status line has left
 already, and a second answer is impossible. Careful handlers start with `if (res.headersSent) return next(err);`, and
@@ -274,7 +377,8 @@ You can now:
 - explain how errors travel: thrown or rejected, they skip to the first four-parameter error handler;
 - add a JSON 404 for unknown paths, after every router;
 - write one error handler that keeps 4xx statuses, hides 500 details from clients and logs them;
-- explain what Express 5 changed for async routes, and why three parameters is a silent bug.
+- explain what Express 5 changed for async routes, and why three parameters is a silent bug;
+- stop Hivelog in the middle of a route with `node inspect`, look at its variables, and go on step by step.
 
 Next, chapter 10: designing the API as a whole: names, status codes, pages and conflicts.
 :::

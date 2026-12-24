@@ -1,7 +1,7 @@
 // Every route under /hives, reading and writing Postgres.
 const express = require("express");
 const pool = require("../db");
-const { HiveInput, HiveQuery, details, idFrom } = require("../schemas");
+const { HiveInput, HiveUpdate, HivePatch, HiveQuery, details, idFrom } = require("../schemas");
 
 const router = express.Router();
 
@@ -67,6 +67,38 @@ router.post("/", async (req, res) => {
     throw err;
   }
 });
+
+// Changing a hive: PUT sends all four fields, PATCH only the ones that change.
+async function change(schema, req, res) {
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "invalid hive", details: details(parsed.error) });
+  }
+  const { name, species, frames, status } = parsed.data;
+  try {
+    // A field that a PATCH left out is undefined here, and pg sends undefined as NULL. coalesce gives the first of its
+    // values that is not NULL, so the column then keeps what it has.
+    const { rows } = await pool.query(
+      `UPDATE hives SET name = coalesce($2, name), species = coalesce($3, species),
+         frames = coalesce($4, frames), status = coalesce($5, status)
+       WHERE id = $1
+       RETURNING id, apiary_id AS "apiaryId", name, species, frames, status`,
+      [idFrom(req.params.id), name, species, frames, status],
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "hive not found" });
+    }
+    res.json(rows[0]);
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(409).json({ error: `a hive called ${name} already exists` });
+    }
+    throw err;
+  }
+}
+
+router.put("/:id", (req, res) => change(HiveUpdate, req, res));
+router.patch("/:id", (req, res) => change(HivePatch, req, res));
 
 router.delete("/:id", async (req, res) => {
   const id = idFrom(req.params.id);

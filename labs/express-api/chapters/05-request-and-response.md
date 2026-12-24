@@ -170,7 +170,8 @@ Press **Check**.
 :::
 
 :::step{type=concept title="Everything a response can say"}
-The response side has its own toolkit. Each method returns `res`, so they chain (`res.status(201).location(...).json(...)`):
+The response side has its own toolkit. Each method returns `res`, so they chain
+(`res.status(201).location(...).json(...)`):
 
 | Method | Does | Example |
 |---|---|---|
@@ -289,6 +290,10 @@ client cannot exhaust the server's memory with one giant request. `express.json(
 
 **Other body formats.** `express.urlencoded()` reads HTML form posts (`name=MR-05&frames=3`), `express.text()` plain
 text, `express.raw()` raw bytes. Each reads only requests whose `Content-Type` matches it.
+
+**Brackets in a query.** Older tutorials ask for `?filter[status]=weak` and find an object, `req.query.filter.status`.
+That was Express 4. In Express 5 the same address gives one plain field with the long name `filter[status]`. Flat names,
+as in Hivelog's `?status=weak`, work everywhere.
 
 **Content negotiation.** `req.accepts("json")` checks what the client said it can read in its `Accept` header (curl
 sends `*/*`, "anything"). `res.format({ json: ..., html: ... })` answers in the format the client prefers.

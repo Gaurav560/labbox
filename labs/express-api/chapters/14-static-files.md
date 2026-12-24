@@ -157,8 +157,8 @@ Two small pieces of JavaScript do the work. Here they are with notes about villa
 'they say "the lake"'.replaceAll('"', '""');       // they say ""the lake""
 ```
 
-`/[",\n\r]/` is a regular expression, a pattern for text. The brackets mean "any one of these characters": a double quote,
-a comma, or one of the two characters that end a line. `replaceAll` puts two quotes where there was one.
+`/[",\n\r]/` is a regular expression, a pattern for text. The brackets mean "any one of these characters": a double
+quote, a comma, or one of the two characters that end a line. `replaceAll` puts two quotes where there was one.
 
 The names have to come from other tables, because a row in `harvests` holds only `hive_id`. A `JOIN` brings them in. This
 one lists the inspections of hive 3 with the hive's name:
@@ -218,8 +218,9 @@ id,hive,apiary,date,kg
 - **Columns.** The first line names them: `id,hive,apiary,date,kg`. `hive` and `apiary` are names, not ids, so the query
   needs both tables.
 - **Order.** The oldest harvest first. Harvests of the same day follow their ids.
-- **Quoting.** By the rules above: a value that holds a comma, a double quote or a line break stands in double quotes, and
-  every double quote inside it is doubled. A small function above the route, used for every value, keeps the route short.
+- **Quoting.** By the rules above: a value that holds a comma, a double quote or a line break stands in double quotes,
+  and every double quote inside it is doubled. A small function above the route, used for every value, keeps the route
+  short.
 - **Lines** end with `\r\n`.
 - **Headers.** The type is `text/csv`, and the browser saves the answer as `harvests.csv`.
 
@@ -272,6 +273,164 @@ quotes`.
 Press **Check**.
 :::
 
+:::step{type=try title="A photo from the field: file uploads" file="14-static-files/photos.js" line="17-31"}
+Files also travel in the other direction. Meera finds a strange comb, takes a photo, and wants it in Hivelog. A photo is
+not JSON: it is a long row of bytes, and the server has to take it in, look at it and keep it. `photos.js` is a small
+server that does this. It is for practice, and not a part of Hivelog. Stop Hivelog with **Ctrl + C**, and start this one
+in its place:
+
+```bash run
+cd /workspace/14-static-files && node photos.js
+```
+
+```text
+Practice server listening on http://localhost:3100
+```
+
+In the second terminal, make a picture to send. This one is a PNG of a single yellow dot, 69 bytes, written here as text
+(base64). `od` shows the first eight bytes of the file, in hex:
+
+```bash run
+echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4ukEeAARiAcU4RiflAAAAAElFTkSuQmCC" | base64 -d > /tmp/comb.png
+od -An -tx1 -N8 /tmp/comb.png
+```
+
+```text
+ 89 50 4e 47 0d 0a 1a 0a
+```
+
+Every PNG file begins with these eight bytes, and every JPEG file with `ff d8 ff`. The server will use that. Now send
+the file. `--data-binary @/tmp/comb.png` makes it the body of the request, byte for byte:
+
+```bash run
+curl -i -X POST localhost:3100/photos -H "Content-Type: image/png" --data-binary @/tmp/comb.png
+```
+
+```text
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Location: /photos/72451c6e-d13a-43b6-8fd9-af6472400d78.png
+...
+
+{"photo":"/photos/72451c6e-d13a-43b6-8fd9-af6472400d78.png","bytes":69}
+```
+
+(Your picture has another name.) Read the route in the editor, from top to bottom:
+
+- **`express.raw`** (line 18) is a sister of `express.json`. It reads the body and changes nothing in it: `req.body` is
+  then a **Buffer**, Node's type for a row of bytes. It takes only the kinds in the list `type`. For any other
+  `Content-Type`, `req.body` stays `undefined`, and line 21 answers 415.
+- **The first bytes** (lines 23 to 25) tell what the file is. The header `Content-Type` tells only what the sender wrote.
+- **Our own name** (line 27). `randomUUID()` makes a long random name, and the ending comes from our own list. A name
+  that the sender chose could be `../app.js`, and `writeFile` would replace our code with it. Or `comb.html`, and our
+  server would show everybody a web page that a stranger wrote.
+- **A folder of its own** (lines 28 and 29): `uploads/`, and not `public/`, which holds what we wrote ourselves.
+
+Line 33 sends the pictures out again, with the same `express.static` as the dashboard:
+
+```bash run
+cd /workspace/14-static-files && ls uploads
+curl -I localhost:3100/photos/$(ls uploads | head -1)
+```
+
+```text
+72451c6e-d13a-43b6-8fd9-af6472400d78.png
+HTTP/1.1 200 OK
+...
+Content-Type: image/png
+Content-Length: 69
+...
+```
+
+Now play the stranger. First send a web page that calls itself a picture, then six million empty bytes:
+
+```bash run
+curl -X POST localhost:3100/photos -H "Content-Type: image/png" -d "<h1>Sign in again</h1>"
+```
+
+```text
+{"error":"Content-Type says picture, and the file is none"}
+```
+
+```bash run
+head -c 6000000 /dev/zero | curl -X POST localhost:3100/photos -H "Content-Type: image/png" --data-binary @-
+```
+
+```text
+{"error":"a picture may have 5 MB at most"}
+```
+
+The second answer comes from `limit: "5mb"` in line 18. `express.raw` holds the whole picture in memory, so a hundred
+uploads at the same moment can already take 500 MB. (Without this option, Express stops at 100 KB, too little for a
+photo.) One question is still open here: who is sending? In Hivelog, this route belongs behind the sign-in of chapter 15.
+
+**Forms send files in another shape.** The JavaScript of a page can send a file just as curl did:
+`fetch("photos", { method: "POST", body: file })`. An HTML form needs the attribute `enctype="multipart/form-data"`
+(without it, a form sends only the **name** of the file). It then packs all its fields and files into one body. curl does
+the same with `-F`. The route `/echo` sends such a body back to us, so let us read one, with a small text file in the
+place of the photo:
+
+```bash run
+echo "queen seen, 6 frames" > /tmp/note.txt
+curl localhost:3100/echo -F "comment=two queen cells" -F "photo=@/tmp/note.txt"
+```
+
+```text
+--------------------------UFvZObQHo8aemPKj8GDTGc
+Content-Disposition: form-data; name="comment"
+
+two queen cells
+--------------------------UFvZObQHo8aemPKj8GDTGc
+Content-Disposition: form-data; name="photo"; filename="note.txt"
+Content-Type: text/plain
+
+queen seen, 6 frames
+
+--------------------------UFvZObQHo8aemPKj8GDTGc--
+```
+
+Two **parts**, each with small headers of its own, and between them a line that the sender made up, the **boundary**.
+Express has nothing that takes this apart. Node has something, the method `formData()` of `fetch`'s `Request`, but its
+documentation marks it as deprecated: it keeps the whole body in memory, and it is meant only for answers from servers
+that you trust. What strangers send needs a parser that reads piece by piece and stops at a limit, and that is a
+package. So we took the plain body above: one picture for each request, and nothing to install.
+
+**On your own computer: multer**, the Express team's package for such forms. (The machine of this lab has no internet,
+so `npm install` cannot fetch it here.)
+
+```bash
+npm install multer
+```
+
+```js
+const multer = require("multer");
+const upload = multer({ dest: "uploads/", limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
+
+app.post("/photos", upload.single("photo"), (req, res) => {
+  res.status(201).json({ file: req.file.filename, bytes: req.file.size, comment: req.body.comment });
+});
+```
+
+`"photo"` is the name of the file field in the form. We ran it with multer 2.5.0 and sent
+`-F "comment=two queen cells" -F "photo=@comb.png"`:
+
+```text
+{"file":"a93a0d003be83ef8ddecd9174018397c","bytes":69,"comment":"two queen cells"}
+```
+
+multer makes the random name for you. Three things stay your work. Set `limits`: without them, a file may have any size.
+Look at the first bytes: `req.file.mimetype` is again only what the sender wrote. And answer its errors: for a file that
+is too big, the error handler gets an error with the `code` `LIMIT_FILE_SIZE` and no `status`, so chapter 9's handler
+would answer 500 instead of 413.
+
+**Where do the pictures live?** As long as Hivelog runs once, a folder on its disk is fine. A second copy of Hivelog
+(chapter 20) has another disk, and it answers 404 for a photo that the first copy saved. Then the files move to an
+**object storage**, a service that keeps files for all copies; Amazon S3 is the best known. In both cases Postgres keeps
+only what somebody will ask for: which hive, which file, how big, and when.
+
+Stop the practice server with **Ctrl + C**, and start Hivelog again with `npm run dev`.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does the dashboard's JavaScript ask for `hives` rather than `/hives`?
@@ -299,20 +458,24 @@ text. The header asks it to download, under a sensible name.
 :::
 
 :::step{type=deep-dive title="Go deeper: big files, front ends and caching"}
-**Names are text, not HTML.** See what `textContent` does for the page. With Hivelog running, add a hive with an HTML tag in
-its name:
+**Names are text, not HTML.** See what `textContent` does for the page. With Hivelog running, add a hive with an HTML
+tag in its name:
 
 ```bash run
 curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{"name":"<b>MR-04</b>","apiaryId":1}'
 ```
 
-Reload the Preview tab: the last row says `<b>MR-04</b>`, letter by letter. With `innerHTML` it said MR-04 in bold when we
-tried it: the browser had obeyed the tag. Making a page obey somebody else's tags is an attack with a name,
+Reload the Preview tab: the last row says `<b>MR-04</b>`, letter by letter. With `innerHTML` it said MR-04 in bold
+when we tried it: the browser had obeyed the tag. Making a page obey somebody else's tags is an attack with a name,
 **cross-site scripting** (XSS), and chapter 16 adds a second lock against it.
 
-**Streaming.** For a hundred thousand harvests, building one big text in memory is wasteful. Node can **stream**: write
-each line to `res` as it is read from Postgres (`res.write(line)`, then `res.end()`), with a cursor or the
-`pg-query-stream` package, so memory stays small whatever the size.
+**Streaming.** `express.static` never loads a whole file into memory. It reads a piece, sends it, and reads the next one.
+We put a film of 300 MB into `uploads/` and fetched it from the practice server `photos.js`: its memory went from 70 MB
+up to 139 MB. A route that reads the whole file first (`fs.readFile`, then `res.send`) went up to 365 MB for one visitor,
+and to 948 MB for three at the same time. Sending something piece by piece is called **streaming**, and a long answer of
+your own can do it too: write every line to `res` as it comes from Postgres (`res.write(line)`, and `res.end()` after the
+last one), with a cursor or the `pg-query-stream` package. A hundred thousand harvests then need hardly more memory than
+ten.
 
 **Front ends.** Real dashboards are usually built with a front-end framework (React, Vue, Svelte) into a folder of
 static files, which Express (or a CDN) serves exactly like `public/` here. The API and the page stay separate programs.
@@ -331,7 +494,9 @@ You can now:
 - serve a folder of static files with `express.static`, and know why the folder must be an absolute path;
 - explain the caching headers `express.static` sets (`ETag`, `Last-Modified`, `Cache-Control`);
 - write correct CSV: a header line, `\r\n` endings, and quoting by RFC 4180;
-- send a download with `res.type` and `res.attachment`.
+- send a download with `res.type` and `res.attachment`;
+- take in a file: the raw body, a size limit, a look at the first bytes, a name of your own, and what a form sends
+  instead.
 
 That completes Part 3. Next, Part 4 starts with chapter 15: who is calling, with passwords and signed tokens.
 :::

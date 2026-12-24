@@ -59,19 +59,28 @@ if (!result.success) console.log(result.error.issues.map((i) => `${i.path.join("
 - `.refine(fn, { message, path })` adds a rule about several fields at once: when the alarm is on, there must be a phone
   number. `path` says which setting the problem belongs to.
 
-With nothing set, the program gets `{ SCALE_SECONDS: 60, SCALE_ALARM: 'off' }`. We also gave it two wrong sets of variables,
-and it printed:
+With nothing set, the program gets `{ SCALE_SECONDS: 60, SCALE_ALARM: 'off' }`. With
+`SCALE_SECONDS=5 SCALE_ALARM=loud` it printed two problems:
 
 ```text
 [
   'SCALE_SECONDS: Too small: expected number to be >=10',
   'SCALE_ALARM: Invalid option: expected one of "on"|"off"'
 ]
+```
+
+and with `SCALE_ALARM=on` alone, the one that the `refine` looks for:
+
+```text
 [ 'SCALE_PHONE: needed when the alarm is on' ]
 ```
 
-One mistake no schema can see: a misspelt name. `PROT=8080` sets a variable that nobody reads, and Hivelog simply starts on
-its default port. That is why its first log line says which port and which environment it uses.
+zod asks the question of a `refine` only when it could read every single field. With
+`SCALE_SECONDS=often SCALE_ALARM=on` it complained about the seconds alone. The missing phone came up at the next
+start, once the seconds were right.
+
+One mistake no schema can see: a misspelt name. `PROT=8080` sets a variable that nobody reads, and Hivelog simply
+starts on its default port. That is why its first log line says which port and which environment it uses.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -100,8 +109,8 @@ Rewrite `config.js` so that it checks `process.env` with zod, once, when the fil
 - **When a setting is wrong, Hivelog must not start.** Throw an error. Its message begins with
   `Hivelog's settings are wrong:` and lists every problem as `NAME: what is wrong`, as the scales did above.
 - **When all is well, export an object** with `env`, `port`, `logLevel` and `secret`, as the file does now.
-  `auth/tokens.js` and `server.js` already read them from there. When no secret is set, and this is not production, `secret`
-  is the development secret that stands in the file.
+  `auth/tokens.js` and `server.js` already read them from there. When no secret is set, and this is not production,
+  `secret` is the development secret that stands in the file.
 
 Save, and look at what your file gives, in the second terminal. First with nothing set, so every default is used.
 `node -p` runs one line of JavaScript and prints its value; this line loads `config.js`, as `server.js` does:
@@ -187,11 +196,14 @@ The first terminal now holds two lines, one for the start and one for the reques
 ```
 
 `level` 30 means info (pino's numbers: 20 debug, 30 info, 40 warn, 50 error); `time` is milliseconds since 1970;
-`pid` and `hostname` say which process and machine wrote it. Log tools (and `grep`, and `jq`) can now filter by any
-field: every line with `"status":500`, or `"ms"` above 1000.
+`pid` and `hostname` say which process and machine wrote it. Log tools can now filter by any field: every line with
+`"status":500`, or `"ms"` above 1000.
 
-`LOG_LEVEL` decides what is written: started with `LOG_LEVEL=warn npm run dev`, Hivelog writes no line at all for these two,
-only warnings and errors.
+Hivelog only **prints** its lines. It does not know any file or log service, and that is on purpose: on a server,
+Docker or the cloud platform collects what a program prints, keeps it and makes it searchable.
+
+`LOG_LEVEL` decides what is written: started with `LOG_LEVEL=warn npm run dev`, Hivelog writes no line at all for
+these two, only warnings and errors.
 
 The black box of an aircraft records the flight continuously so that, after an incident, investigators can replay
 exactly what happened. Good logs are a server's black box.
@@ -207,10 +219,11 @@ requests at once interleaves them. A **request id** ties them together: a unique
 line about it, sent back to the client in the `X-Request-Id` header, and put into the error body. A keeper reads it from
 the error screen; the team searches the log for it and finds exactly that request's lines.
 
-`crypto.randomUUID()`, from `node:crypto`, makes a random id such as `1a6598e2-e404-4122-863e-4a37e4b54586` (a **UUID**: 122
-of its 128 bits are random, so two are practically never the same). When a request arrives with its own `X-Request-Id` (a proxy or another service
-made one), Hivelog keeps it, so the id follows the request across systems. But only if it looks sane: a header is input,
-and a value like `drop table; <script>` must not travel into logs and responses.
+`crypto.randomUUID()`, from `node:crypto`, makes a random id such as `1a6598e2-e404-4122-863e-4a37e4b54586` (a
+**UUID**: 122 of its 128 bits are random, so two are practically never the same). When a request arrives with its own
+`X-Request-Id` (a proxy or another service made one), Hivelog keeps it, so the id follows the request across systems.
+But only if it looks sane: a header is input, and a value like `drop table; <script>` must not travel into logs and
+responses.
 
 The logger has a method for this. `log.child({ ... })` makes a new logger that adds the given fields to every line it
 writes. Stored as `req.log`, it can be used by every route and by the error handler. Here is a middleware that does all
@@ -226,16 +239,17 @@ app.use((req, res, next) => {
 });
 ```
 
-`/^[0-9.]{3,12}$/` describes a sane version: three to twelve characters, each a digit or a dot. `^` is the start of the text
-and `$` its end, and they matter: without them, it is enough that such a piece stands somewhere in the text, and
-`4.12.0; <b>` would pass. With them, `4.12.0` was kept and `4.12.0; <b>` became `unknown` when we tried both.
+`/^[0-9.]{3,12}$/` describes a sane version: three to twelve characters, each a digit or a dot. `^` is the start of
+the text and `$` its end, and they matter: without them, it is enough that such a piece stands somewhere in the text,
+and `4.12.0; <b>` would pass. With them, `4.12.0` was kept and `4.12.0; <b>` became `unknown` when we tried both.
 :::
 
 :::step{type=task task=request_id title="Your turn: an id for every request" file="18-config-logging/middleware/logger.js" line="1-20"}
 Give every request an id in `middleware/logger.js`, and name it in the 500 body, which is made at the end of `app.js`.
 
-- **The id.** A request that brings its own `X-Request-Id` keeps it when it is sane: 8 to 64 letters, digits and dashes, and
-  nothing else. Every other request gets a new one from `crypto.randomUUID()`. The rest of the code finds it in `req.id`.
+- **The id.** A request that brings its own `X-Request-Id` keeps it when it is sane: 8 to 64 letters, digits and
+  dashes, and nothing else. Every other request gets a new one from `crypto.randomUUID()`. The rest of the code finds
+  it in `req.id`.
 - **The answer** carries it in the header `X-Request-Id`, also when the answer is an error.
 - **Every log line** about the request carries it, in a field called `reqId`.
 - **The 500 body** says it too: `{"error":"something went wrong on our side","requestId":"..."}`.
@@ -260,29 +274,49 @@ curl -si -H "X-Request-Id: phone-7f3a-2026" localhost:3000/hives/99 | grep -i x-
 X-Request-Id: phone-7f3a-2026
 ```
 
-Now Monday's error. Take the inspections table away for a moment, ask for it, and put it back:
+Now Monday's error, the way the team meets it: in a log file. Stop Hivelog with **Ctrl + C** and start it like this. The
+`>` sends everything that it prints into the file, so the terminal stays empty:
+
+```bash run
+cd /workspace/18-config-logging && node server.js > /tmp/hivelog.log
+```
+
+In the second terminal, take the inspections table away for a moment, send seven requests, one of them for the
+inspections, and put the table back:
 
 ```bash run
 psql -qc "ALTER TABLE inspections RENAME TO inspections_old"
-curl -s localhost:3000/inspections
+for path in hives hives/3 apiaries; do curl -s -o /dev/null localhost:3000/$path; done
+curl -w "\n" -H "X-Request-Id: phone-monday-10-02" localhost:3000/inspections
+for path in hives/7 apiaries hives; do curl -s -o /dev/null localhost:3000/$path; done
 psql -qc "ALTER TABLE inspections_old RENAME TO inspections"
 ```
 
 ```text
-{"error":"something went wrong on our side","requestId":"0b2a5454-c8e2-4be8-9ffa-df21b232f6f3"}
+{"error":"something went wrong on our side","requestId":"phone-monday-10-02"}
 ```
 
-The first terminal has two lines with that id: the error, with its stack, and the request (shortened here with "...").
+The keeper reads the id to you from the error screen. One search finds everything that belongs to it, among nine lines as
+well as among nine million:
+
+```bash run
+grep phone-monday-10-02 /tmp/hivelog.log
+```
 
 ```text
-{"level":50,...,"reqId":"0b2a5454-c8e2-4be8-9ffa-df21b232f6f3","err":{"type":"DatabaseError","message":"relation \"inspections\" does not exist",...},"msg":"request failed"}
-{"level":30,...,"reqId":"0b2a5454-c8e2-4be8-9ffa-df21b232f6f3","method":"GET","url":"/inspections","status":500,"ms":2.9,"msg":"request"}
+{"level":50,...,"reqId":"phone-monday-10-02","err":{"type":"DatabaseError","message":"relation \"inspections\" does not exist",...},"msg":"request failed"}
+{"level":30,...,"reqId":"phone-monday-10-02","method":"GET","url":"/inspections","status":500,"ms":27.1,"msg":"request"}
 ```
 
-Monday's mystery is now one search for one id.
+The error, with its stack, and the request (shortened here with "..."). That was Monday's mystery. (Afterwards, stop
+Hivelog and start it with `npm run dev` again. Then its log is back in the terminal.)
 
-The usual slip: **copying any incoming id**. Check sends `drop table; <script>` as the id, and then a good id with
-something behind it, and expects a fresh UUID back both times.
+The usual slips:
+
+- **Copying any incoming id.** Check sends `drop table; <script>` as the id, and then a good id with something behind
+  it, and expects a fresh UUID back both times.
+- **Writing `reqId` by hand into the line of the request.** The line of the error, the one with the stack, then has none.
+  `log.child` puts it into every line that goes through `req.log`.
 
 Press **Check**.
 :::
@@ -302,7 +336,8 @@ shows, the closer it is to its cause and the cheaper it is to fix.
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Which line is easier to find among a million: `GET /inspections 500 3ms` or `{"reqId":"f683...","status":500,"url":"/inspections"}`?
+Which line is easier to find among a million: `GET /inspections 500 3ms` or
+`{"reqId":"f683...","status":500,"url":"/inspections"}`?
 :::
 - [x] The second, because a tool can search it by each field
 - [ ] The first, because a shorter line is quicker to read
@@ -325,6 +360,10 @@ option blanks chosen fields (`redact: ["req.headers.authorization"]`) so they ne
 **Levels in practice.** `info` in production, `debug` while hunting a bug, and a way to change it without a redeploy.
 Too much logging costs money: log services often bill by the gigabyte.
 
+**The ready-made form.** The package `pino-http` does what your `middleware/logger.js` does: a line for every request,
+and a logger with the request's id in `req.log`. Its own ids are only a counter (1, 2, 3), so you give it a function,
+`genReqId`, and you know now what belongs in there.
+
 **Tracing.** Across many services, request ids grow into **distributed tracing** (OpenTelemetry): every service adds
 its own span to one trace, and a tool draws the whole journey of one request with timings.
 :::
@@ -335,7 +374,8 @@ You can now:
 - keep configuration in environment variables, read once in `config.js`, checked with zod and coerced to the right types;
 - stop at start-up with a clear message for a wrong setting or a missing production secret;
 - write structured JSON logs with pino, and choose what is written with a log level;
-- give every request an id, carried in a header, in every log line (`log.child`) and in the 500 body.
+- give every request an id, carried in a header, in every log line (`log.child`) and in the 500 body, and find its lines
+  in a log file with one search.
 
 Next, chapter 19: performance, and the event loop that one slow line can freeze.
 :::

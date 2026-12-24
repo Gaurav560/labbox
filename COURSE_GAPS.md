@@ -209,12 +209,12 @@ In total: 68 steps in existing chapters, 88 chapters, and 6 subjects that need s
 
 ### Express, a real API (`express-api`): 81% of the core topics
 
-- [ ] **Sign-in the way real projects do it: a standard JWT library or cookie sessions with CSRF protection, and a check that a person may change only their own records** (a chapter). All four courses with sign-in use one of these. Ours teaches a hand-made token, lets any signed-in keeper add a harvest to any hive, and leaves POST /apiaries open to strangers to the end of the course. A missing check on each record is the first item on OWASP's list of API risks (2023 edition).
+- [x] **Sign-in the way real projects do it: a standard JWT library or cookie sessions with CSRF protection, and a check that a person may change only their own records** (a chapter). All four courses with sign-in use one of these. Ours teaches a hand-made token, lets any signed-in keeper add a harvest to any hive, and leaves POST /apiaries open to strangers to the end of the course. A missing check on each record is the first item on OWASP's list of API risks (2023 edition). **Added 24 December**: as steps in chapters 15 (whose hive is it, the standard token JWT) and 16 (a session cookie, and CSRF).
 - [ ] **Express with TypeScript** (a chapter). Three of five courses teach it, and the API course from 2025 is in TypeScript throughout. Ours has one paragraph in the last Go deeper step, and no other lab teaches TypeScript.
 - [ ] **One ORM or query builder in code (Drizzle or Prisma), next to the SQL** (a chapter). Four of five courses teach or show one. Ours only lists names.
 - [ ] **Putting the API online: build the image, run the tests on push, deploy** (a chapter). Four of five courses put the app on a real host. Ours shows an image recipe that is not run.
-- [ ] **File uploads: multipart bodies, size and type limits, where files live** (a step). A common need in real APIs, taught in both of the broadest courses, and never mentioned in ours.
-- [ ] **Debugging with breakpoints (node --inspect, the editor's debugger)** (a step). Four of five courses teach it. Ours never shows how to stop inside a route and look.
+- [x] **File uploads: multipart bodies, size and type limits, where files live** (a step). A common need in real APIs, taught in both of the broadest courses, and never mentioned in ours. **Added 24 December**: as a step in chapter 14.
+- [x] **Debugging with breakpoints (node --inspect, the editor's debugger)** (a step). Four of five courses teach it. Ours never shows how to stop inside a route and look. **Added 24 December**: as a step in chapter 9.
 
 ### SQL from zero (`sql-from-zero`): 76% of the core topics
 

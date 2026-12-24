@@ -22,7 +22,11 @@ router.post("/", requireAuth, async (req, res) => {
   if (taken.rowCount > 0) {
     return res.status(409).json({ error: `an apiary called ${name} already exists` });
   }
-  const { rows } = await pool.query("INSERT INTO apiaries (name, village) VALUES ($1, $2) RETURNING id, name, village", [name, village]);
+  // Whoever adds an apiary looks after it: requireAuth has put the caller into req.keeper.
+  const { rows } = await pool.query(
+    "INSERT INTO apiaries (name, village, keeper_id) VALUES ($1, $2, $3) RETURNING id, name, village",
+    [name, village, req.keeper?.id],
+  );
   res.status(201).location(`/apiaries/${rows[0].id}`).json(rows[0]);
 });
 

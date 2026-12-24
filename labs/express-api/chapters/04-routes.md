@@ -33,8 +33,8 @@ A router does the clerk's job: read the method and the path, and send the reques
 it. Two more lines in this file are new:
 
 - `app.use(express.json());` (line 6) adds a step that runs **before** every route: when a request carries a JSON
-  body, it reads the text and turns it into an object in `req.body`. Chapter 5 looks at it closely, and chapter 6
-  explains `app.use`.
+  body, it reads the text and turns it into an object in `req.body`. Your second task in this chapter uses it, and
+  chapter 6 explains `app.use`.
 - `app.get("/hives", ...)` (lines 20 to 22) sends the whole hives array, like `/apiaries`.
 
 Start it in the first terminal. If chapter 3's Hivelog is still running there, stop it with **Ctrl + C** first:
@@ -49,8 +49,8 @@ Then ask for the list in the second terminal:
 curl localhost:3000/hives
 ```
 
-`npm run dev` is the script from chapter 3: `node --watch server.js`, which restarts Hivelog every time you save a
-file. So you start it once per chapter; after that you edit, save, and simply ask again. When curl ever says
+`npm run dev` is the script from chapter 3: `node --watch server.js`, which restarts Hivelog every time you save one of
+its files. So you start it once per chapter; after that you edit, save, and simply ask again. When curl ever says
 `Failed to connect to localhost port 3000`, look at the first terminal: a typing mistake has stopped Hivelog, and the
 error is waiting for you there.
 :::
@@ -258,7 +258,7 @@ curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{"name
 {"error":"name and the id of a real apiary are required"}
 ```
 
-Every time you save a file, Hivelog restarts and forgets hive 8: memory is wiped on every restart.
+Every time you save `app.js`, Hivelog restarts and forgets hive 8: memory is wiped on every restart.
 
 The usual slips:
 
