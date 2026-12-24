@@ -15,7 +15,7 @@ track: ai
 listed: true
 tags: [java, spring-boot, ai, mcp, security]
 level: advanced
-estimated_minutes: 545
+estimated_minutes: 585
 cover_scene: A data centre aisle at dawn, server racks with green status lights, and a release checklist on a clipboard with every box ticked.
 before_you_start:
   summary: Opsdesk as the first MCP course leaves it. This course starts from that code, explains what each part does in
@@ -31,7 +31,7 @@ before_you_start:
     where: chapters 0 to 11
 cover: cover.svg
 cover_credit: { by: "Logos: java,spring-ai", source: "devicon (MIT)" }
-image: labbox/mcp-servers:v2
+image: labbox/mcp-servers:v3
 resources: m
 workspace:
   mount_path: /workspace
@@ -161,7 +161,7 @@ chapters:
 - id: long-jobs
   title: Jobs that take time
   file: chapters/05-long-jobs.md
-  minutes: 45
+  minutes: 60
   folder: 05-long-jobs
   tasks:
   - id: job_handle
@@ -187,11 +187,11 @@ chapters:
       one.
     examples:
     - call: cancel_job during a 24-hour export
-      gives: it stops before its next hour; job_status then says cancelled
+      gives: it stops before its next hour; job_status says how it ended
 - id: oauth
   title: Signing in with OAuth
   file: chapters/06-oauth.md
-  minutes: 55
+  minutes: 60
   folder: 06-oauth
   part: Who may do what
   tasks:
@@ -219,7 +219,7 @@ chapters:
 - id: scopes-and-tenants
   title: Scopes and teams
   file: chapters/07-scopes-and-tenants.md
-  minutes: 50
+  minutes: 60
   folder: 07-scopes-and-tenants
   tasks:
   - id: tool_scopes
@@ -301,7 +301,7 @@ chapters:
 - id: observability
   title: Traces for every tool call
   file: chapters/10-observability.md
-  minutes: 50
+  minutes: 60
   folder: 10-observability
   part: Running in production
   tasks:
@@ -311,7 +311,7 @@ chapters:
     hints:
     - Spring records HTTP requests, and to Spring every tool call is the same POST /mcp. No code of Opsdesk starts a span for a tool.
     - Do for every tool what the Stopwatch does for two, in ToolTracing. In place of the clock you start a span, and finish(...) ends it.
-    - A Result is finished at once. For a Streaming, return a new stream and call finish in its body. And keep every trace, with a probability of 1.0.
+    - A Result is finished at once, and its result() is the outcome for finish. For a Streaming, return a new stream whose body does it all, inside withSpan. And keep every trace, with a probability of 1.0.
     examples:
     - call: get_incident INC-9999
       gives: span tools/call get_incident, status ERROR, error.type tool_error
@@ -322,8 +322,8 @@ chapters:
     xp: 20
     hints:
     - A request brings the caller's traceparent in _meta, and the tool's span still stands in the trace of the HTTP request.
-    - Only parent(meta) has to change. OpenTelemetry's propagator reads trace context from any map, and META tells it how.
-    - It is the way back of inject, from the same propagator. Start from the current context, and give it meta and META.
+    - Only spanBuilder(meta) has to change. The propagator reads trace context from any box of keys and values, and META tells it how.
+    - It is the way back of inject, from the same propagator. Give it meta and META, and it answers with a builder.
     examples:
     - call: search_incidents with _meta.traceparent 00-4bf92f...-00f067aa0ba902b7-01
       gives: the tool span in trace 4bf92f..., parent 00f067aa0ba902b7

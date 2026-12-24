@@ -30,7 +30,7 @@ Opsdesk gets the same two layers: scopes decide which kinds of request get in at
 which incidents and drafts a request may touch.
 :::
 
-:::step{type=concept title="Scopes per tool, and step-up" file="07-scopes-and-tenants/src/main/java/com/opsdesk/SecurityConfig.java" line="1-48"}
+:::step{type=concept title="Scopes per tool, and step-up" file="07-scopes-and-tenants/src/main/java/com/opsdesk/SecurityConfig.java" line="1-52"}
 Opsdesk has three scopes. The sign-in service decides who may have which:
 
 | Scope | Allows | Given to |
@@ -116,7 +116,7 @@ WWW-Authenticate: Bearer error="insufficient_scope", scope="metrics:write"
    request needed.
 :::
 
-:::step{type=task task=tool_scopes title="Your turn: scopes" file="07-scopes-and-tenants/src/main/java/com/opsdesk/SecurityConfig.java" line="17-48"}
+:::step{type=task task=tool_scopes title="Your turn: scopes" file="07-scopes-and-tenants/src/main/java/com/opsdesk/SecurityConfig.java" line="21-52"}
 In `SecurityConfig`, let the scope decide:
 
 | Request | Needs |
@@ -137,7 +137,8 @@ A request without its scope gets **403** and a `WWW-Authenticate` header with th
 - `resource_metadata="..."`, the same link to the metadata as in chapter 6's 401. You can build it from `request.getScheme()`,
   `getServerName()` and `getServerPort()`.
 
-Add a short JSON body for people who read along. And the metadata lists Opsdesk's scopes: there are three now.
+Add a short JSON body for people who read along. Leave the metadata as it is, with `incidents:read` only. It names the scope to begin
+with, and your 403 names the others when somebody needs them.
 
 Press **Check**. It reads with a read token, tries each write tool with it (with the plain name, and with the wrapped one), reads
 with a token that has no read scope, and tries the switch with an engineer's token and with the lead's.
@@ -177,22 +178,41 @@ WWW-Authenticate: Bearer error="insufficient_scope", scope="incidents:write", re
 {"error":"This needs the scope incidents:write. Ask the sign-in service for a token with it."}
 ```
 
-A client that reads this knows what to ask the sign-in service for. The assistant asks, and the sign-in service says no. The
-engineer on call for payments may have the scope. `as.sh` signs in as the client that you name and calls one tool:
+A client that reads this knows what to ask the sign-in service for. The assistant asks, and the sign-in service says no:
 
 ```bash run
-cd /workspace/07-scopes-and-tenants
-bash token.sh "incidents:read incidents:write"
-bash as.sh payments-oncall acknowledge_incident '{"id":"INC-2041","engineer":"meera"}'
+cd /workspace/07-scopes-and-tenants && bash token.sh "incidents:read incidents:write"
 ```
 
 ```text
 The sign-in service gave no token: {"error":"invalid_scope"}
-isError false: INC-2041 acknowledged by meera.
 ```
 
-The scope is right, so the call reaches the tool. But nothing stops this engineer from acknowledging another team's incidents too.
-That is the next question.
+For Meera the answer is yes. She is an engineer of the payments team, and her assistant signs her in as in chapter 6. It begins with
+the right to read and runs into the 403. It takes the missing scope out of the header, and sends her to the sign-in service once
+more. That is the whole step-up:
+
+```bash run
+cd /workspace/07-scopes-and-tenants && export OPSDESK_TOKEN=$(bash person.sh 2> /dev/null)
+ACK='{"name":"acknowledge_incident","arguments":{"id":"INC-2041","engineer":"meera"}}'
+SCOPE=$(bash modern.sh tools/call "$ACK" acknowledge_incident 2>&1 | grep -o ' scope="[^"]*' | cut -d'"' -f2)
+echo "missing: $SCOPE"
+export OPSDESK_TOKEN=$(bash person.sh "incidents:read $SCOPE" 2> /tmp/steps.txt)
+tail -1 /tmp/steps.txt
+bash modern.sh tools/call "$ACK" acknowledge_incident | jq -r '.result.content[0].text'
+```
+
+```text
+missing: incidents:write
+5. The assistant sends the code and the verifier, and gets a token for incidents:read incidents:write.
+INC-2041 acknowledged by meera.
+```
+
+It asks for both scopes, the old one and the new one. A token has only the scopes that were asked for this time, and without
+`incidents:read` Meera could no longer read. She sees the sign-in service again, so she notices that her assistant wants more now.
+
+The scope is right, so the call reaches the tool. But nothing stops Meera from acknowledging another team's incidents too. That is
+the next question.
 :::
 
 :::step{type=concept title="Teams and owners" file="07-scopes-and-tenants/src/main/java/com/opsdesk/Caller.java" line="1-27"}
@@ -237,7 +257,7 @@ Check yourself: a token with no `team` claim (the assistant) asks to acknowledge
 happen? (Refused: no team, no incidents. Here the scope check already stops it, and the team rule would too: two locks.)
 :::
 
-:::step{type=task task=team_isolation title="Your turn: each team its own" file="07-scopes-and-tenants/src/main/java/com/opsdesk/RollbackDrafts.java" line="50-70"}
+:::step{type=task task=team_isolation title="Your turn: each team its own" file="07-scopes-and-tenants/src/main/java/com/opsdesk/RollbackDrafts.java" line="51-71"}
 Teach the tools the three rules. Every refusal is a `Results.error`, and changes nothing:
 
 | Where | Refuse when | The answer says |
@@ -259,7 +279,7 @@ Restart Opsdesk in the second terminal (**Ctrl+C**, then the same command):
 rm -rf /tmp/opsdesk-shared && cd /workspace/07-scopes-and-tenants && mvn -q -o spring-boot:run
 ```
 
-In the third terminal, be both engineers:
+In the third terminal, be both engineers. `as.sh` signs in as the client that you name, and calls one tool:
 
 ```bash run
 cd /workspace/07-scopes-and-tenants
@@ -296,6 +316,123 @@ isError true: No draft rb_PuqDCVdgDVR2uyUi-4jB1g. Drafts last 10 minutes; make a
 To growth, the draft does not exist: not to read, and not to carry out.
 :::
 
+:::step{type=try title="Try it: who changed what?" file="07-scopes-and-tenants/src/main/java/com/opsdesk/AuditLog.java" line="46-94"}
+Chapter 6 began with a question that Opsdesk could not answer: who rolled back checkout on Tuesday? Now Opsdesk knows its callers, so
+it can write them down. This is an **audit record**: who did what, when, and how it ended. After an incident it is one of the first
+things that people ask for.
+
+`AuditLog` is in your folder already, and it was at work in the last step. It puts a layer around every tool that does not call itself
+read-only. So nobody can add a tool that changes something and forget the record. (In chapter 10 you write such a layer yourself.)
+Every call becomes one line of JSON in the file that the setting `opsdesk.audit-file` names. Let growth roll back its own service, with
+the script from chapter 3, and look into the file:
+
+```bash run
+cd /workspace/07-scopes-and-tenants
+export OPSDESK_TOKEN=$(OPSDESK_CLIENT=growth-oncall bash token.sh "incidents:read incidents:write")
+bash rollback.sh draft SEARCH "INC-2044 old prices" > /dev/null
+bash rollback.sh ask > /dev/null
+bash rollback.sh answer yes > /dev/null
+jq -c 'select(.tool == "rollback_deploy") | {time, who, result, answer}' /tmp/opsdesk-audit.jsonl
+```
+
+```text
+{"time":"2026-12-24T03:36:22Z","who":"growth-oncall","result":"refused","answer":"No draft rb_MIG6bIbpx-K4pnkkRCYNNw. Drafts last 10 minutes; make a new one with draft_rollback."}
+{"time":"2026-12-24T03:36:23Z","who":"growth-oncall","result":"asked","answer":null}
+{"time":"2026-12-24T03:36:23Z","who":"growth-oncall","result":"ok","answer":"search rolled back from v151 to v150."}
+```
+
+The first line is growth's try with the draft of the payments team. Refused calls belong in the record too. The second is Opsdesk's
+question to the engineer (chapter 3), and the third is the rollback.
+
+Where does `who` come from? Look at the acknowledgements, and at the name that each caller gave:
+
+```bash run
+jq -c 'select(.tool == "acknowledge_incident") | {who, said: .arguments.engineer, result}' /tmp/opsdesk-audit.jsonl
+```
+
+```text
+{"who":"meera","said":"meera","result":"ok"}
+{"who":"growth-oncall","said":"arjun","result":"refused"}
+{"who":"payments-oncall","said":"meera","result":"ok"}
+```
+
+`said` is an argument. A model wrote it, and it can write any name there. `who` comes from the token, and the sign-in service has
+signed it. Only `who` is evidence. Two more things to see:
+
+- **The token is not in the file.** The handle of a draft is, because it works only for its owner now. A token works for everybody who
+  holds it.
+- **`growth-oncall` is a program.** Several engineers use it, and the record cannot say which of them it was. `meera` is a person. So
+  for changes in production, let people sign in themselves, as Meera did, and not programs that share one secret.
+
+The file also has a weakness: whoever breaks into Opsdesk can change it. In production every line goes at once to a log store that
+takes new lines and lets nobody change the old ones. And a call that your scope rule refuses never reaches a tool, so it is not in
+here. If you want those calls too, your `accessDeniedHandler` is the place for it.
+:::
+
+:::step{type=try title="Try it: a caller that does not stop" file="07-scopes-and-tenants/src/main/java/com/opsdesk/CallerLimit.java" line="38-66"}
+People get tired, programs do not. A model that does not understand an answer often asks again, and a client with a bug can ask
+hundreds of times a minute. Then everybody else waits, and one of them may be the engineer in the middle of an incident. So MCP's
+specification says that a server must limit how often its tools are called.
+
+Opsdesk knows its callers now, so each of them gets a count of their own. `CallerLimit` is a filter that runs after Spring Security.
+For every caller (the `sub` of the token) it keeps the times of the last minute's requests. When there are too many, it answers
+**429**, "Too Many Requests", and says in `Retry-After` how many seconds to wait. The setting allows 120 requests a minute. So that you
+can reach the limit, start a second copy of Opsdesk in a fourth terminal, on port 8081. It allows only 5:
+
+```bash run
+cd /workspace/07-scopes-and-tenants && mvn -q -o spring-boot:run -Dspring-boot.run.arguments="--server.port=8081 --opsdesk.allowed-hosts=localhost:8081 --opsdesk.requests-per-minute=5"
+```
+
+In the third terminal, let the assistant ask the new copy seven times. Then the payments engineer asks it once, and the assistant asks
+the first copy:
+
+```bash run
+cd /workspace/07-scopes-and-tenants && export OPSDESK_TOKEN=$(bash token.sh)
+ask() {
+  MCP_URL=http://localhost:$1/mcp bash modern.sh tools/call '{"name":"search_incidents","arguments":{"service":"SEARCH"}}' search_incidents |
+    jq -r '.error // .result.content[0].text'
+}
+for i in 1 2 3 4 5 6 7; do ask 8081; done
+echo "== another caller"; MCP_URL=http://localhost:8081/mcp bash as.sh payments-oncall search_incidents '{"service":"SEARCH"}'
+echo "== the first copy"; ask 8080
+```
+
+```text
+INC-2044 SEV4 open: Search shows yesterday's prices for some products (team growth, since 2026-12-03T11:05)
+INC-2044 SEV4 open: Search shows yesterday's prices for some products (team growth, since 2026-12-03T11:05)
+INC-2044 SEV4 open: Search shows yesterday's prices for some products (team growth, since 2026-12-03T11:05)
+INC-2044 SEV4 open: Search shows yesterday's prices for some products (team growth, since 2026-12-03T11:05)
+INC-2044 SEV4 open: Search shows yesterday's prices for some products (team growth, since 2026-12-03T11:05)
+HTTP/1.1 429 
+Retry-After: 60
+Too many requests. Opsdesk takes 5 a minute from each caller.
+HTTP/1.1 429 
+Retry-After: 60
+Too many requests. Opsdesk takes 5 a minute from each caller.
+== another caller
+isError false: INC-2044 SEV4 open: Search shows yesterday's prices for some products (team growth, since 2026-12-03T11:05)
+== the first copy
+INC-2044 SEV4 open: Search shows yesterday's prices for some products (team growth, since 2026-12-03T11:05)
+```
+
+Five answers, and then the door is closed for this caller. The payments engineer is not held up: a loop costs only the one who is in
+it. (Stop the second copy now, with **Ctrl+C**.)
+
+Why a 429, and not an `isError` answer from the tool? Look at who reads it:
+
+| Answer | Who reads it | What happens |
+|---|---|---|
+| 429 with `Retry-After` | the client, a program | it can wait by itself, and the model never hears of it |
+| `isError` with a text | the model | it reads the text, and perhaps calls again at once. Every round costs tokens |
+
+So this limit stands in front of the tools, and not in them. Two things to know before you choose a number:
+
+- The count is in the memory of **one copy** of Opsdesk, and the last line shows it: the first copy still answers. With two copies behind
+  one address, a caller gets up to twice as much. One count for all copies needs a store that they share, for example Redis.
+- Look at the real traffic first (chapter 10 counts the calls). Then set the limit well above the busiest honest caller. A limit that
+  stops an engineer in the middle of an incident does more harm than the loop.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 A scope rule compares the `Mcp-Name` header, as it came, with the names of the write tools. A caller with a read token wraps
@@ -326,10 +463,11 @@ The same idea as chapter 2's unknown handles and `runbook_file`'s path errors: a
 - **Per-user tool lists.** A read-only caller still sees write tools in `tools/list` and is refused when it calls them.
   You could filter the list per caller instead; then the list depends on who asks, and its cache scope must be
   `private`.
-- **Rate limits per caller.** With identities, limits can be per subject or per team (so one runaway agent cannot use up
-  the archive's capacity). A bucket per subject in a shared store (Redis) works across copies. Opsdesk has no such limit yet.
-- **Audit.** Log who did what (`subject`, `team`, the tool, the incident), not the token. Chapter 10 records every tool call as
-  a trace; the subject is a good thing to add there.
+- **Limits by weight.** Every request counts the same here, but a log export is far more work than a status. A limit can count the work
+  instead: a heavy tool takes ten from the caller's minute, a light one takes one.
+- **An audit record is not a trace.** Chapter 10 records tool calls as traces. They look alike, but a trace helps to find out why
+  something was slow or failed. It may be thrown away after some days, and often only one in ten is kept. The audit record keeps every
+  change, for as long as the company must be able to answer for it.
 - **Where rules live.** Coarse rules (scopes) in the filter chain; rules about data in the service code, close to the
   data, and tested (MCP client tests can carry tokens too, with Spring Security's test support).
 - **The approval pages.** The change manager's pages are still open; in production they sit behind the company's
@@ -345,7 +483,9 @@ You can now:
 - give each tool a scope, and check it before MCP runs using the 2026 `Mcp-Name` header, read as MCP reads it;
 - answer a missing scope with 403 `insufficient_scope` naming the scope, so clients can step up;
 - read the caller's subject and team from the token inside a tool;
-- isolate teams and owners in the data rules, and refuse without leaking what exists.
+- isolate teams and owners in the data rules, and refuse without leaking what exists;
+- keep an audit record of who changed what, with the name from the token and not from an argument;
+- give every caller a limit of their own, and answer 429 with `Retry-After` when it is used up.
 
 That ends Part 2. Next, Part 3, chapter 8: measuring whether a model uses Opsdesk's tools well, and making it better.
 :::

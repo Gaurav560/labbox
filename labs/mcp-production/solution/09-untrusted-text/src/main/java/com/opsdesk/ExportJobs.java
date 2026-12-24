@@ -104,7 +104,7 @@ public class ExportJobs {
 
     @McpTool(name = "cancel_job", title = "Cancel a job",
             annotations = @McpTool.McpAnnotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false),
-            description = "Asks a working job to stop. It stops before its next hour; job_status then says cancelled.")
+            description = "Asks a working job to stop. It stops before its next hour; job_status says the outcome.")
     public CallToolResult cancelJob(@McpToolParam(description = "The job id, from start_log_export") String id) {
         var found = mine(id);
         if (found.isEmpty()) {
@@ -114,6 +114,6 @@ public class ExportJobs {
             return Results.ok("Job " + id + " already " + found.get().status() + "; nothing to cancel.");
         }
         jobs.requestCancel(id);
-        return Results.ok("Cancelling job " + id + ": it stops before its next hour. job_status will say cancelled.");
+        return Results.ok("Cancelling job " + id + ": it stops before its next hour. job_status says how it ended.");
     }
 }

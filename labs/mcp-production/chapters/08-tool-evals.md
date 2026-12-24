@@ -42,7 +42,7 @@ A golden set is Opsdesk's eye chart: the same questions every time, so this week
 week's, and a change to a description can be measured instead of argued about.
 :::
 
-:::step{type=concept title="How the evaluation works" file="08-tool-evals/src/main/java/com/opsdesk/ToolEval.java" line="33-153"}
+:::step{type=concept title="How the evaluation works" file="08-tool-evals/src/main/java/com/opsdesk/ToolEval.java" line="34-161"}
 `ToolEval` runs when Opsdesk starts with `--opsdesk.eval.run=true`, and stops Opsdesk when it is done. The script `eval.sh` starts it
 that way for you. For each case in `src/main/resources/evals/golden.yaml`:
 
@@ -65,9 +65,9 @@ A case in the golden set looks like this:
 ```
 
 `tool` is one name, or a list when several tools would be right. `args` has only the arguments that matter: here the service must be
-right, and whether the model also asks for a severity does not count.
+right, and whether the model also asks for a severity does not count. Write a day as the model sends it: `args: {from: 2026-12-02}`.
 
-Three things to know before you run it:
+Four things to know before you run it:
 
 - **It uses your tokens.** All 17 tools go along with each question. A run with 12 questions costs about 18,000 tokens, and you have
   50,000 a day, for all labs and the tutor together. So plan two full runs for this chapter. To ask only some questions,
@@ -75,6 +75,8 @@ Three things to know before you run it:
 - **The day is fixed.** The system prompt says that today is 3 December 2026. "This morning" must mean the same in every run, or this
   month's score cannot be compared with last month's. (In production, the prompt gives the real day.)
 - **It waits a second after each question,** because you may send 60 requests a minute.
+- **With your own key it needs one setting more.** The gateway switches the model's thinking off (chapter 1). In your own project, set
+  `spring.ai.openai.chat.reasoning-effort=none`: while the model thinks, OpenAI takes no tools in this API.
 
 Check yourself: why must a question never contain the tool's name? (The model would copy it. Engineers do not know tool names. A
 question in their words measures the descriptions, and that is the point.)
@@ -99,7 +101,10 @@ Good cases:
    is INC-2043, on checkout; the question does not say so). A name that it must find: what the runbooks say about card gateway timeouts
    (look into the folder `runbooks`).
 3. **Accept every right answer.** For "Anything wrong with payments?" we first expected only `search_incidents`. The model asked
-   `service_status` every time, which is just as good. The case was wrong, not the model: now it lists both.
+   `service_status` every time, which is just as good. The case was wrong, not the model: now it lists both. The coupons fooled us in
+   the same way. "Is somebody already working on it?" is a question that `service_status` answers too, because it lists the open
+   incidents of a service, each with its title and its status. If this case accepts only one of the two, a good model fails it every few
+   runs, and you start to repair a description that is fine.
 4. **Expect only what the model can know.** For "Give leadership a three-sentence update on the settlement problem" we first expected
    `summarise_incident` with INC-2038. The model searched payments-api's incidents first, and it was right: nobody had told it the id.
 
@@ -123,10 +128,10 @@ Your report has your questions. This is what ours said about the three of our 12
 FAIL Which incidents did we have in November?
      expected incident_history{}, got incidents_between{from=2026-11-01, to=2026-11-30}
 FAIL Is somebody already working on the coupon problem in the app?
-     expected search_incidents{service=CHECKOUT}, got search_incidents{service=STOREFRONT}
+     expected search_incidents or service_status{service=CHECKOUT}, got search_incidents{service=STOREFRONT}
 FAIL What do the runbooks say about card gateway timeouts?
      expected runbook_file{name=checkout-gateway-timeouts.md}, got runbook_file{name=payments-api-settlement.md}
-9 of 12 right (75%). The tool list: 17 tools, 1355 prompt tokens with every question. This run: 17729 tokens.
+9 of 12 right (75%). The tool list: 17 tools, 1355 prompt tokens with every question. This run: 17736 tokens.
 ```
 
 For each `FAIL` of your own, ask first: is the expectation right? If it is, keep the case. The next run overwrites the report, so put
@@ -239,10 +244,10 @@ Ours, with our finished descriptions, now said this about the three cases:
 PASS Which incidents did we have in November?
      expected incident_history{}, got incident_history{service=CHECKOUT}
 PASS Is somebody already working on the coupon problem in the app?
-     expected search_incidents{service=CHECKOUT}, got search_incidents{service=CHECKOUT}
+     expected search_incidents or service_status{service=CHECKOUT}, got search_incidents{service=CHECKOUT}
 PASS What do the runbooks say about card gateway timeouts?
      expected runbook_file{name=checkout-gateway-timeouts.md}, got runbook_file{name=checkout-gateway-timeouts.md}
-12 of 12 right (100%). The tool list: 17 tools, 1453 prompt tokens with every question. This run: 18879 tokens.
+12 of 12 right (100%). The tool list: 17 tools, 1453 prompt tokens with every question. This run: 18881 tokens.
 ```
 
 Compare the two reports of your own set. Lines with `<` are from before, lines with `>` from now:
@@ -259,10 +264,16 @@ the questions ten times each, with the old and with the new descriptions:
 | November | 0 of 10 | 10 of 10 |
 | the coupon problem | 0 of 10 | 10 of 10 |
 | card gateway timeouts | 0 of 10 | 10 of 10 |
-| an update for leadership on the settlement problem | 5 of 10 | 9 of 10 |
+| an update for leadership on the settlement problem | 8 of 10 | 10 of 10 |
 
-The last one had passed in both of our full runs. It did not look like a problem, and still it went wrong every second time. If you have
-tokens left today (this needs about 8,000), ask one of your own questions five times:
+The last one is worth a second look. We made three full runs with the old descriptions: it passed in two and failed in one. Had we made
+only one, we would have believed whatever that one said. The rate shows what is really going on: in two of the ten runs, the model asked
+`incidents_between` for all incidents of the last three days.
+
+Is that pick wrong? The settlement problem is in that list too, among five others, so you can argue for both. Our case expects a tool
+that looks at the one service. Decide such things when you write the case, not when you see the score.
+
+If you have tokens left today (this needs about 8,000), ask one of your own questions five times:
 
 ```bash run
 cd /workspace/08-tool-evals && bash eval.sh coupon 5
@@ -270,9 +281,12 @@ cd /workspace/08-tool-evals && bash eval.sh coupon 5
 
 ```text
 5 of 5 Is somebody already working on the coupon problem in the app?
-     expected search_incidents{service=CHECKOUT}, got 5x search_incidents{service=CHECKOUT}
+     expected search_incidents or service_status{service=CHECKOUT}, got 3x search_incidents{service=CHECKOUT}, 2x service_status{service=CHECKOUT}
 5 of 5 right (100%). The tool list: 17 tools, 1453 prompt tokens with every question. This run: 7925 tokens.
 ```
+
+Two of the five picks were `service_status`, and they are as good as the others. With a case that accepts only `search_incidents`, this
+run would say 3 of 5.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

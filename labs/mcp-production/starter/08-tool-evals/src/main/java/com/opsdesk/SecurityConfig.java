@@ -54,7 +54,7 @@ public class SecurityConfig {
                         .protectedResourceMetadata(m -> m.protectedResourceMetadataCustomizer(b -> b
                                 .resource(RESOURCE)
                                 .authorizationServer(issuer)
-                                .scope("incidents:read").scope("incidents:write").scope("opsdesk:admin")
+                                .scope("incidents:read")
                                 .resourceName("Opsdesk, Kaveri Cloud's incident desk")
                                 .tlsClientCertificateBoundAccessTokens(false))))
                 .build();

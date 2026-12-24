@@ -5,12 +5,17 @@
 #   bash stdio.sh server/discover
 #   bash stdio.sh tools/list
 #   bash stdio.sh tools/call '{"name":"search_incidents","arguments":{"service":"CHECKOUT"}}'
+# START is the command that starts Opsdesk. Set it to start something else, for example the image, on a computer with Docker:
+#   START="docker run -i -e OPSDESK_STATE_SECRET opsdesk:1.1.0" bash stdio.sh server/discover
 M=$1; P=${2:-'{}'}
-JAR=$(find target -maxdepth 1 -name 'opsdesk-*.jar' -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d' ' -f2)
-[ -n "$JAR" ] || { echo "There is no jar in target yet. Build it: mvn -q -o package -DskipTests"; exit 1; }
+if [ -z "${START:-}" ]; then
+  JAR=target/opsdesk-$(grep -A 1 '<artifactId>opsdesk</artifactId>' pom.xml | sed -n 's/.*<version>\(.*\)<\/version>.*/\1/p').jar
+  [ -e "$JAR" ] || { echo "There is no $JAR yet. Build it: mvn -q -o package -DskipTests" >&2; exit 1; }
+  START="java -jar $JAR --spring.profiles.active=stdio"
+fi
 META='{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"stdio.sh","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}'
 BODY=$(jq -cn --arg m "$M" --argjson p "$P" --argjson meta "$META" '{jsonrpc:"2.0",id:1,method:$m,params:($p + {_meta:$meta})}') || exit 1
-coproc HOST { exec java -jar "$JAR" --spring.profiles.active=stdio; }
+coproc HOST { exec $START; }
 PID=$HOST_PID; IN=${HOST[1]}
 printf '%s\n' "$BODY" >&"$IN"
 ANSWERED=

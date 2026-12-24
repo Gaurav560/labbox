@@ -1,5 +1,6 @@
 package com.opsdesk;
 
+import org.springframework.ai.mcp.annotation.McpResource;
 import org.springframework.stereotype.Component;
 
 /** The desk overview: every service at a glance, for the dashboard in an engineer's MCP host. */

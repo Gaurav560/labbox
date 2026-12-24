@@ -33,7 +33,8 @@ class Ch18Check {
         r.add("opsdesk.allowed-hosts", () -> "127.0.0.1:" + PORT + ",localhost:" + PORT);
     }
 
-    static final Pattern HANDLE = Pattern.compile("\\b(rb[-_][A-Za-z0-9_-]+)");
+    /** A handle as it stands in the answer, also with the signs of ordinary base64 (+, / and =) that do not belong there. */
+    static final Pattern HANDLE = Pattern.compile("\\brb[-_][A-Za-z0-9_+/=-]+");
     static final Pattern TIME = Pattern.compile("[+-]?\\d{4,10}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(:\\d\\d(\\.\\d+)?)?(Z|[+-]\\d\\d:\\d\\d)");
 
     @LocalServerPort
@@ -45,20 +46,39 @@ class Ch18Check {
     @Autowired
     DraftStore drafts;
 
-    static String handle(String text) {
+    static String whole(String text) {
         Matcher m = HANDLE.matcher(text);
-        return m.find() ? m.group(1) : null;
+        return m.find() ? m.group() : null;
     }
 
-    /** The first ISO time in an answer, null when there is none; a time too far away to read counts as the end of time. */
-    static Instant time(String text) {
-        Matcher m = TIME.matcher(text);
-        if (!m.find()) return null;
-        try {
-            return OffsetDateTime.parse(m.group()).toInstant();
-        } catch (Exception e) {
-            return Instant.MAX;
+    /** The handle without the = signs at its end, if it has any. */
+    static String handle(String text) {
+        String all = whole(text);
+        return all == null ? null : all.replaceAll("=+$", "");
+    }
+
+    /** All ISO times in an answer; a time too far away to read counts as the end of time. */
+    static List<Instant> times(String text) {
+        var all = new ArrayList<Instant>();
+        for (Matcher m = TIME.matcher(text); m.find();) {
+            try {
+                all.add(OffsetDateTime.parse(m.group()).toInstant());
+            } catch (Exception e) {
+                all.add(Instant.MAX);
+            }
         }
+        return all;
+    }
+
+    /** Are the handles made with Java's ordinary base64? It writes + and /, but only in about every second handle, so the code is read too. */
+    static boolean ordinaryBase64() throws Exception {
+        try (var files = Files.walk(Path.of("src/main/java"))) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                String code = Files.readString(p).replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//.*", " ");
+                if (code.contains("rb_") && (code.contains("Base64.getEncoder(") || code.contains("Base64.getMimeEncoder("))) return true;
+            }
+        }
+        return false;
     }
 
     /** Do two handles have most of their characters in common? Random ones do not; a counter or a clock in 16 bytes does. */
@@ -89,14 +109,22 @@ class Ch18Check {
             String first = "";
             Instant asked = Instant.now();
             Instant answered = asked;
+            String signs = null;
             for (int i = 0; i < 3; i++) {
                 var r = m.tool("draft_rollback", Map.of("service", "STOREFRONT", "reason", "check draft " + i)).result();
                 String text = Modern.text(r);
+                if (String.valueOf(handle(text)).matches(".*[+/].*")) signs = handle(text);
                 if (i == 0) {
                     first = text;
                     answered = Instant.now();
                 }
                 handles.add(handle(text));
+            }
+            if (signs != null || ordinaryBase64()) {
+                R.fail("draft_handle", "this is ordinary base64, which also uses the signs + and /. In a web address or a script they mean something else, "
+                        + "so the handle breaks there. Base64url uses - and _ instead: Base64.getUrlEncoder().", "only letters, digits, - and _",
+                        signs != null ? signs : handles.toString());
+                return;
             }
             if (handles.contains(null)) {
                 R.fail("draft_handle", "draft_rollback should answer with the draft's handle, like rb_...", "Draft rb_...", first);
@@ -132,19 +160,24 @@ class Ch18Check {
                         "SecureRandom", weak);
                 return;
             }
-            Instant until = time(first);
-            if (!first.toLowerCase().contains("valid until") || until == null) {
-                R.fail("draft_handle", "say until when the draft can be carried out (\"valid until\" and the time), so the model knows it expires.",
+            // Any wording will do, as long as the time is there: "valid until ...", "it expires at ...", "carry it out before ...".
+            var times = times(first);
+            Instant from = asked.plusSeconds(3), to = answered.plusSeconds(6);
+            if (times.isEmpty()) {
+                R.fail("draft_handle", "say until when the draft can be carried out, with the time, so that the model knows it expires.",
                         "The draft is valid until " + asked.plusSeconds(5).truncatedTo(java.time.temporal.ChronoUnit.SECONDS) + ".", first);
                 return;
             }
-            if (until.isBefore(asked.plusSeconds(3)) || until.isAfter(answered.plusSeconds(6))) {
+            if (times.stream().allMatch(t -> t.isBefore(from) || t.isAfter(to))) {
                 R.fail("draft_handle", "drafts last opsdesk.draft-ttl (ttl in the class), which is 5 seconds in this check. This draft was made at "
                         + asked.truncatedTo(java.time.temporal.ChronoUnit.SECONDS) + " and says something else.",
                         "valid until about " + asked.plusSeconds(5).truncatedTo(java.time.temporal.ChronoUnit.SECONDS), first);
                 return;
             }
-            R.pass("draft_handle", "Three drafts, three unguessable handles (like " + handles.get(0) + "), each with an expiry; storefront still runs v302.");
+            String remark = Pattern.compile("T\\d\\d:\\d\\d:\\d\\d\\.\\d").matcher(first).find()
+                    ? " One small thing: the time still has parts of a second. truncatedTo(ChronoUnit.SECONDS) makes it easier to read." : "";
+            R.pass("draft_handle", "Three drafts, three unguessable handles (like " + handles.get(0) + "), each with an expiry; storefront still runs v302."
+                    + remark);
         });
     }
 
@@ -164,18 +197,18 @@ class Ch18Check {
                         + "Take the lifetime from ttl, and give it in seconds when it is shorter than a minute.", "Drafts last 5 seconds", none);
                 return;
             }
-            String h = handle(Modern.text(m.tool("draft_rollback", Map.of("service", "SEARCH", "reason", "check expiry")).result()));
+            String h = whole(Modern.text(m.tool("draft_rollback", Map.of("service", "SEARCH", "reason", "check expiry")).result()));
             var fresh = m.tool("draft_status", Map.of("handle", String.valueOf(h))).result();
             String good = Modern.text(fresh);
             if (h == null || fresh.path("isError").asBoolean(false) || !good.contains("v151") || !good.contains("v150")) {
                 R.fail("handle_checks", "a fresh draft's status should say what it would do (search from v151 to v150).", "v151 ... v150", good);
                 return;
             }
-            if (time(good) == null) {
+            if (times(good).isEmpty()) {
                 R.fail("handle_checks", "a good draft's status should also say until when the draft is valid.", "... Valid until 2026-...", good);
                 return;
             }
-            String h2 = handle(Modern.text(m.tool("draft_rollback", Map.of("service", "SEARCH", "reason", "check used")).result()));
+            String h2 = whole(Modern.text(m.tool("draft_rollback", Map.of("service", "SEARCH", "reason", "check used")).result()));
             drafts.use(h2);
             var used = m.tool("draft_status", Map.of("handle", String.valueOf(h2))).result();
             if (!used.path("isError").asBoolean(false) || !Modern.text(used).contains("draft_rollback")) {

@@ -3,6 +3,7 @@ package com.opsdesk;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,8 +66,15 @@ public class ToolEval implements ApplicationRunner {
             List<Map<String, Object>> raw = new Yaml().load(in);
             return raw.stream().map(m -> new Case((String) m.get("question"),
                     m.get("tool") instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.of(String.valueOf(m.get("tool"))),
-                    (Map<String, Object>) m.getOrDefault("args", Map.of()))).toList();
+                    daysAsText((Map<String, Object>) m.getOrDefault("args", Map.of())))).toList();
         }
+    }
+
+    /** YAML reads 2026-12-02 as a moment in time. The model sends the day as text, so the case needs text too. */
+    private static Map<String, Object> daysAsText(Map<String, Object> args) {
+        var text = new LinkedHashMap<String, Object>(args);
+        text.replaceAll((name, v) -> v instanceof Date d ? d.toInstant().toString().replace("T00:00:00Z", "") : v);
+        return text;
     }
 
     /** Opsdesk's tools as the model sees them: name, description, input schema. */

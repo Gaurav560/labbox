@@ -2,11 +2,16 @@ package com.opsdesk.check;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import io.modelcontextprotocol.modern.McpSchema;
 import io.modelcontextprotocol.modern.server.McpSyncResponse;
 import io.modelcontextprotocol.modern.server.feature.McpSyncTool;
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
@@ -30,6 +35,10 @@ class Ch27Check {
     static final int PORT = Ports.free();
     static final FakeAuth AUTH = new FakeAuth();
     static final InMemorySpanExporter SPANS = InMemorySpanExporter.create();
+    /** For OpenTelemetry's own API: the span that was current while a tool of this check did its work. */
+    static final Map<String, String> CURRENT = new ConcurrentHashMap<>();
+    /** The tools whose exception came out of the learner's wrapper again. */
+    static final Set<String> THROWN = ConcurrentHashMap.newKeySet();
 
     @TestConfiguration
     static class Collect {
@@ -38,9 +47,12 @@ class Ch27Check {
             return SPANS;
         }
 
-        /** Two tools that break, one at once and one inside its stream. They are there before Opsdesk is ready, so they get wrapped too. */
+        /**
+         * Two tools that break, and two whose work Spring records with a span of its own: of each pair, one at once and one
+         * inside its stream. They are there before Opsdesk is ready, so they get wrapped too.
+         */
         @Bean
-        SmartInitializingSingleton checkTools(InMemorySyncToolRepository tools) {
+        SmartInitializingSingleton checkTools(InMemorySyncToolRepository tools, ObservationRegistry spring) {
             return () -> {
                 tools.add(McpSyncTool.of(tool("check_breaks"), (ctx, request) -> {
                     throw new IllegalStateException("this tool breaks on purpose");
@@ -48,7 +60,17 @@ class Ch27Check {
                 tools.add(McpSyncTool.of(tool("check_breaks_later"), (ctx, request) -> McpSyncResponse.streaming(notifier -> {
                     throw new IllegalStateException("this tool breaks on purpose");
                 })));
+                tools.add(McpSyncTool.of(tool("check_works"), (ctx, request) -> McpSyncResponse.result(work("check_works", spring))));
+                tools.add(McpSyncTool.of(tool("check_works_later"), (ctx, request) ->
+                        McpSyncResponse.streaming(notifier -> work("check_works_later", spring))));
             };
+        }
+
+        /** As a call to a model does it: Spring records a span for this work, wherever Spring thinks that it is. */
+        static McpSchema.CallToolOutcome work(String tool, ObservationRegistry spring) {
+            CURRENT.put(tool, Span.current().getSpanContext().getSpanId());
+            return Observation.createNotStarted("check.work", spring).contextualName("the work of " + tool).observe(() ->
+                    McpSchema.CallToolResult.builder().content(List.of(McpSchema.TextContent.builder("done").build())).isError(false).build());
         }
 
         static McpSchema.Tool tool(String name) {
@@ -72,6 +94,34 @@ class Ch27Check {
     @Autowired
     SdkTracerProvider tracing;
 
+    @Autowired
+    InMemorySyncToolRepository tools;
+
+    /** Notes whether an exception comes out of the tool as the learner wrapped it. */
+    void watch(String name) {
+        McpSyncTool wrapped = tools.find(null, name);
+        tools.remove(name);
+        tools.add(McpSyncTool.of(wrapped.definition(), wrapped.requiredCapabilities(), (ctx, request) -> {
+            try {
+                var response = wrapped.handler().call(ctx, request);
+                if (response instanceof McpSyncResponse.Streaming<McpSchema.CallToolOutcome> later) {
+                    return McpSyncResponse.streaming(notifier -> {
+                        try {
+                            return later.body().run(notifier);
+                        } catch (RuntimeException e) {
+                            THROWN.add(name);
+                            throw e;
+                        }
+                    });
+                }
+                return response;
+            } catch (RuntimeException e) {
+                THROWN.add(name);
+                throw e;
+            }
+        }));
+    }
+
     Modern client() {
         var m = new Modern(PORT);
         m.extraHeaders.put("Authorization", "Bearer " + AUTH.token("http://localhost:8080/mcp",
@@ -80,8 +130,12 @@ class Ch27Check {
     }
 
     List<SpanData> toolSpans(String tool) {
+        return spans("tools/call " + tool);
+    }
+
+    List<SpanData> spans(String name) {
         tracing.forceFlush().join(5, java.util.concurrent.TimeUnit.SECONDS);
-        return SPANS.getFinishedSpanItems().stream().filter(s -> s.getName().equals("tools/call " + tool)).toList();
+        return SPANS.getFinishedSpanItems().stream().filter(s -> s.getName().equals(name)).toList();
     }
 
     static String attr(SpanData s, String key) {
@@ -125,13 +179,13 @@ class Ch27Check {
             var s = spans.get(0);
             if (!"tools/call".equals(attr(s, "mcp.method.name")) || !"search_incidents".equals(attr(s, "gen_ai.tool.name"))
                     || !"execute_tool".equals(attr(s, "gen_ai.operation.name"))) {
-                R.fail("otel_spans", "set the MCP attributes on the span: mcp.method.name, gen_ai.operation.name and gen_ai.tool.name.",
+                R.fail("otel_spans", "three facts belong on the span as tags: mcp.method.name, gen_ai.operation.name and gen_ai.tool.name.",
                         "tools/call, execute_tool, search_incidents", s.getAttributes().toString());
                 return;
             }
             if (s.getKind() != SpanKind.SERVER || !"2026-07-28".equals(attr(s, "mcp.protocol.version"))) {
-                R.fail("otel_spans", "two things about the span: its kind is SpanKind.SERVER, and its attribute mcp.protocol.version is the version of this "
-                        + "request (ctx.protocolVersion()).", "SERVER, 2026-07-28", s.getKind() + ", " + attr(s, "mcp.protocol.version"));
+                R.fail("otel_spans", "two things about the span: its kind is SERVER (Span.Kind.SERVER), and its tag mcp.protocol.version is the version of "
+                        + "this request (ctx.protocolVersion()).", "SERVER, 2026-07-28", s.getKind() + ", " + attr(s, "mcp.protocol.version"));
                 return;
             }
             var bad = toolSpans("get_incident");
@@ -152,8 +206,32 @@ class Ch27Check {
                         + "response, and the work follows in its body: end the span there.", "480 ms or more", millis + " ms");
                 return;
             }
+            for (String name : List.of("check_works", "check_works_later")) {
+                boolean later = name.endsWith("later");
+                m.tool(name, Map.of());
+                var own = toolSpans(name);
+                var inner = spans("the work of " + name);
+                if (own.isEmpty() || inner.isEmpty()) {
+                    R.fail("otel_spans", "a tool of this check that " + (later ? "answers with a Streaming" : "answers at once") + " has no span, or its work was never done.",
+                            "a span tools/call " + name + ", and its work under it", seen());
+                    return;
+                }
+                String id = own.get(0).getSpanId();
+                if (id.equals(inner.get(0).getParentSpanId())) continue;
+                if (id.equals(CURRENT.get(name))) {
+                    R.fail("otel_spans", "what Spring records while a tool works, such as a call to a model, stands beside the tool's span, not under it. Spring does not see "
+                            + "a span that OpenTelemetry's makeCurrent() made current. Use Spring's tracer: tracer.withSpan(span).", "the tool's work under the tool's span",
+                            "the work is under another span");
+                } else {
+                    R.fail("otel_spans", (later ? "the body of a Streaming ran outside the tool's span" : "a tool did its work outside its span") + ". Then nobody can see "
+                            + "what the tool spent its time on. Make the span the current one while the " + (later ? "body" : "original handler") + " runs: withSpan(span), in a try.",
+                            "the tool's work under the tool's span", "the work is under another span");
+                }
+                return;
+            }
             for (String name : List.of("check_breaks", "check_breaks_later")) {
                 boolean later = name.endsWith("later");
+                watch(name);
                 var answer = m.tool(name, Map.of());
                 var broken = toolSpans(name);
                 String what = later ? "a tool threw an exception inside its stream" : "a tool threw an exception";
@@ -168,9 +246,9 @@ class Ch27Check {
                             "status " + x.getStatus().getStatusCode() + (x.getEvents().isEmpty() ? ", no exception" : ", and " + x.getEvents().get(0).getName()));
                     return;
                 }
-                if (answer.error().isMissingNode() && !answer.result().path("isError").asBoolean()) {
-                    R.fail("otel_spans", what + ", but the caller got an answer as if all was well. Throw the exception again after you recorded it.",
-                            "an error for the caller", answer.last().toString());
+                if (!THROWN.contains(name)) {
+                    R.fail("otel_spans", what + ", and your wrapper kept it for itself. Throw it again after you recorded it: what the caller hears about it is not the "
+                            + "wrapper's business.", "the exception goes on", "the wrapper answered: " + answer.last().path("result"));
                     return;
                 }
             }
@@ -199,8 +277,8 @@ class Ch27Check {
             }
             var s = spans.get(spans.size() - 1);
             if (!trace.equals(s.getTraceId()) || !parent.equals(s.getParentSpanId())) {
-                R.fail("trace_context", "the request carried a traceparent in _meta, but its tool span is in another trace. parent(...) should take "
-                        + "the caller's context out of meta.", "trace " + trace + ", parent " + parent,
+                R.fail("trace_context", "the request carried a traceparent in _meta, but its tool span is in another trace. spanBuilder(meta) should "
+                        + "take the caller's trace out of meta.", "trace " + trace + ", parent " + parent,
                         "trace " + s.getTraceId() + ", parent " + s.getParentSpanId());
                 return;
             }
@@ -212,8 +290,8 @@ class Ch27Check {
                 return;
             }
             if (!io.opentelemetry.api.trace.SpanId.isValid(plain.get(0).getParentSpanId())) {
-                R.fail("trace_context", "a call without a traceparent should stay inside the trace of its own HTTP request, as before: then parent(...) is "
-                        + "the current context.", "a parent span in Opsdesk", "no parent");
+                R.fail("trace_context", "a call without a traceparent should stay inside the trace of its own HTTP request, as before: then the parent is "
+                        + "the span that is current.", "a parent span in Opsdesk", "no parent");
                 return;
             }
             R.pass("trace_context", "A call carrying _meta.traceparent was recorded inside the caller's trace, as a child of the caller's span.");

@@ -80,6 +80,15 @@ class Ch23Check {
                         "401, WWW-Authenticate: Bearer resource_metadata=\".../.well-known/oauth-protected-resource\"", none.statusCode() + " " + www);
                 return;
             }
+            // Spring opens a session only for a caller that would take a web page, as curl does (Accept: */*). So knock like that.
+            var knock = HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + "/mcp")).timeout(Duration.ofSeconds(20))
+                    .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+            String cookie = knock.headers().firstValue("Set-Cookie").orElse("");
+            if (!cookie.isEmpty()) {
+                R.fail("resource_metadata", "the 401 sets a cookie: Spring still opens a session for every caller. Here each request brings its own token, so "
+                        + "say that there are none: sessionCreationPolicy(SessionCreationPolicy.STATELESS).", "no Set-Cookie header", cookie);
+                return;
+            }
             // What a client does next (RFC 9728): follow the link, and use the document only if it is about the address it called.
             var link = LINK.matcher(www);
             String url = link.find() ? link.group(1) : "";
@@ -101,9 +110,15 @@ class Ch23Check {
                         + "(@Value), not a written address.", AUTH.issuer(), meta.statusCode() + " " + meta.body());
                 return;
             }
-            String scopes = m.path("scopes_supported").toString();
-            if (!scopes.contains("\"incidents:read\"") || !scopes.contains("\"incidents:write\"")) {
-                R.fail("resource_metadata", "the metadata should list both scopes, incidents:read and incidents:write, each as an entry of its own.", "incidents:read, incidents:write", m.toString());
+            JsonNode scopes = m.path("scopes_supported");
+            if (!scopes.toString().contains("\"incidents:read\"")) {
+                R.fail("resource_metadata", "the metadata should name the scope that a client begins with, incidents:read (scope(...)).",
+                        "scopes_supported: [incidents:read]", m.toString());
+                return;
+            }
+            if (scopes.size() > 1) {
+                R.fail("resource_metadata", "the metadata names more than the scope to begin with. A client asks for everything on this list, and the assistant, "
+                        + "which may only read, would then get no token at all. Name incidents:read only.", "[incidents:read]", scopes.toString());
                 return;
             }
             if (!m.path("resource_name").asString("").contains("Opsdesk")) {
@@ -130,7 +145,7 @@ class Ch23Check {
                 return;
             }
             R.pass("resource_metadata", "No token: 401 with a link; the document there is about " + resource + " and names the sign-in service and the "
-                    + "scopes; a token from the sign-in service gets in.");
+                    + "scope to begin with; a token from the sign-in service gets in.");
         });
     }
 

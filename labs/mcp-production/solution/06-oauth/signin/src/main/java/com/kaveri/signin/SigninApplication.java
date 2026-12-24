@@ -6,7 +6,7 @@ import java.util.Set;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
-import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientCredentialsAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationGrantAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 
@@ -28,8 +28,8 @@ public class SigninApplication {
     @Bean
     OAuth2TokenCustomizer<JwtEncodingContext> audienceFromResource() {
         return ctx -> {
-            if (ctx.getAuthorizationGrant() instanceof OAuth2ClientCredentialsAuthenticationToken cc
-                    && cc.getAdditionalParameters().get("resource") instanceof String r && RESOURCES.contains(r)) {
+            if (ctx.getAuthorizationGrant() instanceof OAuth2AuthorizationGrantAuthenticationToken grant
+                    && grant.getAdditionalParameters().get("resource") instanceof String r && RESOURCES.contains(r)) {
                 ctx.getClaims().audience(List.of(r));
             }
         };

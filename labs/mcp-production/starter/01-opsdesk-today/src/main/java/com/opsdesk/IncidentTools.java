@@ -182,7 +182,7 @@ public class IncidentTools {
             return Results.error(service.id() + " runs " + from + ", its only version. There is nothing to roll back to.");
         }
         String to = deploys.previous(service.id()).get();
-        var approval = deploys.frozen(service.id()) ? approvals.approved(service.id()) : java.util.Optional.<ApprovalStore.Approval>empty();
+        var approval = deploys.frozen(service.id()) ? approvals.approved(service.id(), from, to) : java.util.Optional.<ApprovalStore.Approval>empty();
         if (deploys.frozen(service.id()) && approval.isEmpty()) {
             return askForApproval(ctx, service, from, to, reason);
         }
@@ -208,6 +208,10 @@ public class IncidentTools {
                 }
             }
         }
+        if (!deploys.current(service.id()).equals(from)) {  // somebody else was faster while the question was open
+            return Results.error("Not rolled back: " + service.id() + " runs " + deploys.current(service.id()) + " by now, not "
+                    + from + ". The engineer said yes to another change than this one.");
+        }
         String now = deploys.rollBack(service.id(), reason);
         approval.ifPresent(a -> approvals.use(a.id()));
         return Results.ok(service.id() + " rolled back from " + from + " to " + now + "."
@@ -216,8 +220,7 @@ public class IncidentTools {
 
     /** During a freeze: open an approval request, and send the engineer to its page if the client can open URLs. */
     private CallToolResult askForApproval(McpSyncRequestContext ctx, Service service, String from, String to, String reason) {
-        var a = approvals.request(service.id(), "roll " + service.id() + " back from " + from + " to " + to + " (" + reason + ")",
-                ctx.sessionId());
+        var a = approvals.request(service.id(), from, to, reason, ctx.sessionId());
         String url = approvals.url(a);
         var elicitation = ctx.clientCapabilities() == null ? null : ctx.clientCapabilities().elicitation();
         if (elicitation == null || elicitation.url() == null) {

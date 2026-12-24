@@ -24,6 +24,10 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch28Check {
 
+    /** Ways to say that a name is the old one. */
+    static final Pattern OLD = Pattern.compile("(?i)\\b(deprecated|obsolete|outdated|legacy|retired|superseded|replaced|renamed|no longer|any ?more|is old"
+            + "|(be|is|gets) removed|(old|older|former|previous) (name|tool))\\b");
+
     static final int PORT = Ports.free();
     static final FakeAuth AUTH = new FakeAuth();
 
@@ -306,9 +310,10 @@ class Ch28Check {
                         "service, severity, status, title and team of one incident", dNew.isEmpty() ? "(nothing)" : dNew);
                 return;
             }
-            if (!d.toLowerCase().startsWith("deprecated")) {
-                R.fail("deprecated_alias", "a model or a person who looks at get_incident cannot see that it is the old name. Its description begins with the word Deprecated.",
-                        "Deprecated: ...", d.isEmpty() ? "(nothing)" : d);
+            // The first sentence is the one that a person and a model read first. Any word for "old" will do there.
+            if (!OLD.matcher(d.split("(?<=[.;:!])\\s", 2)[0]).find()) {
+                R.fail("deprecated_alias", "a model or a person who looks at get_incident cannot see at once that this is the old name. Its description should begin with "
+                        + "that, for example with the word Deprecated.", "Deprecated: ...", d.isEmpty() ? "(nothing)" : d);
                 return;
             }
             if (!d.contains("incident_details") || !d.contains("2.0.0")) {

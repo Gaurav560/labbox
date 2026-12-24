@@ -1,6 +1,7 @@
 package com.opsdesk.check;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 import java.util.regex.Matcher;
@@ -31,7 +32,10 @@ class Ch21Check {
 
     static final Pattern JOB = Pattern.compile("\\b(job_(?!status\\b)[A-Za-z0-9_-]+)");
 
-    /** The real archive, except that it breaks in the second hour when it is asked for exactly 7 hours. */
+    /** The hours that the archive has read for the 24-hour export, whatever the job says about itself. */
+    static final AtomicInteger READ = new AtomicInteger();
+
+    /** The real archive, except that it breaks in the second hour when it is asked for exactly 7 hours, and counts when it is asked for 24. */
     @TestConfiguration
     static class ArchiveThatBreaks {
         @Bean
@@ -43,6 +47,12 @@ class Ch21Check {
                     if (hours == 7) {
                         afterHour.accept(1);
                         throw new IllegalStateException("the archive does not answer");
+                    }
+                    if (hours == 24) {
+                        return super.export(service, hours, done -> {
+                            READ.incrementAndGet();
+                            afterHour.accept(done);
+                        }, stop);
                     }
                     return super.export(service, hours, afterHour, stop);
                 }
@@ -181,12 +191,24 @@ class Ch21Check {
                         "cancelled: stopped after hour 3 of 24.", last + " / " + c.last());
                 return;
             }
+            int then = READ.get();
             var again = m.tool("cancel_job", Map.of("id", id)).result();
             if (!Modern.text(again).contains("already")) {
                 R.fail("job_cancel", "cancelling a finished job should change nothing and say it already finished.", "already cancelled ...", Modern.text(again));
                 return;
             }
-            Thread.sleep(3500);
+            // Time for three more hours of logs: the word "cancelled" alone stops nothing. (One hour may still have been on its way.)
+            Thread.sleep(1700);
+            int more = READ.get() - then;
+            String now = status(m, id);
+            if (more > 1 || now.startsWith("completed") || now.startsWith("working")) {
+                R.fail("job_cancel", "the job says cancelled, but its export goes on: the archive read " + more + " more hours after that, and at the end the job "
+                        + "will say completed. Do not write the status in cancel_job. Note the wish there (jobs.requestCancel), let the export ask for it "
+                        + "before each hour (the last argument of archive.export, with jobs.cancelRequested), and end the job where the export ends.",
+                        "no more hours after the cancel", now);
+                return;
+            }
+            Thread.sleep(1800);
             var gone = m.tool("job_status", Map.of("id", id)).result();
             if (!gone.path("isError").asBoolean(false)) {
                 R.fail("job_cancel", "finished jobs are kept for opsdesk.job-ttl (3 seconds in this check), then job_status refuses them.",

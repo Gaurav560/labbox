@@ -158,11 +158,6 @@ class Ch24Check {
                 R.fail("tool_scopes", "the change manager's approval pages must stay open: /approvals/** comes first, and needs nothing.", "200", "refused");
                 return;
             }
-            if (!get("/.well-known/oauth-protected-resource", null).body().contains("\"opsdesk:admin\"")) {
-                R.fail("tool_scopes", "Opsdesk has a third scope now, and its metadata should list it: opsdesk:admin.", "scopes_supported with opsdesk:admin",
-                        get("/.well-known/oauth-protected-resource", null).body());
-                return;
-            }
             R.pass("tool_scopes", "Read tokens read. All four write tools refuse them with 403 and name incidents:write, also when the tool's name comes "
                     + "wrapped in base64. The switch needs opsdesk:admin.");
         });

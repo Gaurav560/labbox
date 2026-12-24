@@ -180,7 +180,7 @@ error -32602: Unknown tool: rollback_deploy
 Opsdesk has a status resource per service, `opsdesk://status/{service}`, public with a 30-second TTL. Read checkout's:
 
 ```bash run
-bash modern.sh resources/read '{"uri":"opsdesk://status/checkout"}' opsdesk://status/checkout | jq -c '.result | {text: .contents[0].text, ttlMs, cacheScope}'
+cd /workspace/04-live-lists && bash modern.sh resources/read '{"uri":"opsdesk://status/checkout"}' opsdesk://status/checkout | jq -c '.result | {text: .contents[0].text, ttlMs, cacheScope}'
 ```
 
 ```text

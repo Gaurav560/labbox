@@ -1,5 +1,9 @@
 package com.opsdesk;
 
+import java.util.Set;
+
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -40,7 +44,7 @@ public class SecurityConfig {
                         .protectedResourceMetadata(m -> m.protectedResourceMetadataCustomizer(b -> b
                                 .resource(RESOURCE)
                                 .authorizationServer(issuer)
-                                .scope("incidents:read").scope("incidents:write")
+                                .scope("incidents:read")
                                 .resourceName("Opsdesk, Kaveri Cloud's incident desk")
                                 .tlsClientCertificateBoundAccessTokens(false))))
                 .build();

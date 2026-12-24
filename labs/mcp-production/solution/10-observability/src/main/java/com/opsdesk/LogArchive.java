@@ -1,8 +1,15 @@
 package com.opsdesk;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -13,9 +20,20 @@ import org.springframework.stereotype.Component;
 public class LogArchive {
 
     private final LogStore logs;
+    /** One second for each hour of logs is twice the usual time. After three tries without an answer: a break of 30 seconds. */
+    private final Patience patience = new Patience("the log archive", Duration.ofSeconds(1), Duration.ofSeconds(30));
+    /** How the archive behaves in the lab: ok, or slow (every fourth hour hangs at the first try), or down (every try hangs). */
+    private final String behaviour;
+    private final Set<String> hung = ConcurrentHashMap.newKeySet();
 
     public LogArchive(LogStore logs) {
+        this(logs, "ok");
+    }
+
+    @Autowired
+    public LogArchive(LogStore logs, @Value("${opsdesk.archive:ok}") String behaviour) {
         this.logs = logs;
+        this.behaviour = behaviour;
     }
 
     /**
@@ -29,13 +47,14 @@ public class LogArchive {
             if (stop.getAsBoolean()) {
                 return null;
             }
+            int hour = h;
+            List<String> found;
             try {
-                Thread.sleep(500); // the archive is slow
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return null;
+                found = patience.ask(() -> read(service, hour));
+            } catch (CancellationException e) {
+                return null; // somebody interrupted this thread
             }
-            for (String line : logs.hour(service, h)) {
+            for (String line : found) {
                 lines++;
                 if (!Redact.cards(line).equals(line)) {
                     masked++;
@@ -45,5 +64,12 @@ public class LogArchive {
         }
         return "Exported " + lines + " lines of " + service + " logs (the last " + hours + " hours of 3 December); "
                 + masked + " card numbers masked.";
+    }
+
+    /** Reads one hour back. This is the slow part, and the part that can hang. */
+    private List<String> read(String service, int hour) throws InterruptedException {
+        boolean hangs = behaviour.equals("down") || behaviour.equals("slow") && hour % 4 == 0 && hung.add(service + hour);
+        Thread.sleep(hangs ? 60_000 : 500);
+        return logs.hour(service, hour);
     }
 }

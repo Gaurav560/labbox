@@ -1,0 +1,399 @@
+{
+ "lab": "mcp-production",
+ "chapters": [
+  {
+   "id": "handles",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "MCP specification 2026-07-28, Tools (section Stateful Tools) and Security Best Practices (State Handle Hijacking), and the OWASP Session Management Cheat Sheet",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "02-handles.md:155",
+     "quote": "one sentence more, for example `The draft is valid until 2026-12-24T09:10:31Z.`",
+     "what_happens": "The table calls this sentence an example, but Check wants the words \"valid until\" themselves. Three other sentences with the right time were refused: \"It expires at <time>, so carry it out before then.\", \"You can carry it out until <time>.\" and \"It expires at <time>.\" The message says which words to use, so nobody is stuck, but right code is called wrong.",
+     "fix": "Accept every sentence that holds the draft's expiry time (look for the time itself, not for two words). Or say in the table that the answer must contain \"valid until\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "02-handles.md:153",
+     "quote": "in base64url without padding: 22 characters",
+     "what_happens": "With Base64.getEncoder() instead of getUrlEncoder(), the usual slip here, Check's message changes from run to run, because + and / turn up by chance. Once it said \"draft_rollback should answer with the draft's handle, like rb_...\" although the answer had one, and twice it spoke of a counter (rb-1, rb-2) that was not there.",
+     "fix": "When a handle holds + or /, say so: these signs come from ordinary base64, use Base64.getUrlEncoder()."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "02-handles.md:186",
+     "quote": "it said `No value present`, twice",
+     "what_happens": "The lesson points out that the text stands there twice and never says why. I read the paragraph again to find the reason.",
+     "fix": "Say where the second copy comes from, or leave out \"twice\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "02-handles.md:90",
+     "quote": "16 bytes (128 bits) from",
+     "what_happens": "The specification's own example of a good handle is a UUIDv4. The lesson never mentions UUID.randomUUID(), which most Java programmers would take, so they cannot tell whether it is wrong or only another choice.",
+     "fix": "One sentence: UUID.randomUUID() is safe too (122 random bits from a secure generator); we write our own because 22 characters are shorter."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "draft_handle",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "handle_checks",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "draft_handle",
+    "what": "The same draft with the expiry told in other words: \"It expires at <time>, so carry it out before then.\" (also \"You can carry it out until <time>.\" and \"It expires at <time>.\"). In the same file handle_checks was solved differently too (Optional.map and orElseGet, other wording, a lifetime in \"min\" and \"sec\"), and that was accepted.",
+    "accepted": false,
+    "message": "Not yet: say until when the draft can be carried out (\"valid until\" and the time), so the model knows it expires."
+   },
+   "wrong_answer": {
+    "task": "draft_handle",
+    "what": "java.util.Random instead of SecureRandom. Also tried and refused with a helpful message: padding left on, \"10 minutes\" written into the code, an expiry that nobody looks at, Instant.MAX saved.",
+    "refused": true,
+    "message": "Not yet: your code uses java.util.Random in RollbackDrafts.java. Its numbers can be predicted, so its handles can too. Use a SecureRandom.",
+    "helps": true
+   }
+  },
+  {
+   "id": "long-jobs",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The MCP Tasks extension's specification (ext-tasks) and Java Concurrency in Practice, chapter 7 (cancellation)",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "05-long-jobs.md:191",
+     "quote": "ask `jobs` to stop it, and say that it stops before its next hour",
+     "what_happens": "A cancel_job that only writes the status (jobs.finish(id, \"cancelled\", ...)) and never stops the work passes, with the praise \"A 24-hour export was cancelled while working\". Live, job_status then said \"cancelled: stopped after hour 5 of 24.\", then hour 9, 15 and 20, and at the end \"completed: Exported 1536 lines\". This is the mistake that the task is about, and the learner is told that it works.",
+     "fix": "After the cancel, let two more hours of work pass, then check that the count of hours stands still and that the status is still cancelled."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "05-long-jobs.md:222",
+     "quote": "it stops before its next hour. job_status will say cancelled.",
+     "what_happens": "Not when the cancel comes during the last hour: the archive asks whether to stop only before an hour, so the export completes and job_status says completed. (Read in the starter's LogArchive.java, not run.) The lesson never says that a cancel can come too late.",
+     "fix": "One sentence in the concept or the deep dive: a cancel can lose this race, and then completed is the honest answer."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "job_handle",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "job_cancel",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "job_handle",
+    "what": "The work in a Runnable class of its own, handed over with execute instead of submit, the job ended in a finally block, progress written as \"0/4 hours\", and Results.error for a second cancel.",
+    "accepted": true,
+    "message": "start_log_export answered in 5 ms with job_Przk...; job_status said \"working: checkout 0/4 hours\" and then \"completed: Exported 300 lines of checkout logs (the last 4 h...\"; when the archive broke, it said failed."
+   },
+   "wrong_answer": {
+    "task": "job_cancel",
+    "what": "cancel_job only writes the status cancelled and never tells the running export to stop. Refused as they should be, each with a helpful message: no catch around the work, the work done inside the call, an expiry that nobody looks at, a stopped export reported as completed, a second cancel that does not say \"already\".",
+    "refused": false,
+    "message": "A 24-hour export was cancelled while working (\"cancelled: stopped after hour 2 of 24.\"), a second cancel changed nothing, and the finished job expired after its time.",
+    "helps": false
+   }
+  },
+  {
+   "id": "oauth",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "MCP specification 2026-07-28, Authorization and Security Best Practices, and the Spring Security reference, OAuth 2.0 Resource Server JWT",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "06-oauth.md:117",
+     "quote": "public MetricsSecurity(@Value(",
+     "what_happens": "The worked example prints no imports, and the starter SecurityConfig.java (lines 3 to 7) lacks the three that the task needs: Value, Customizer and SessionCreationPolicy. A learner who writes the chain as shown gets \"the project does not compile: com/opsdesk/SecurityConfig.java:[19,28] cannot find symbol\" as the first answer from Check. The lab's editor colours Java but has no extension that could add an import (judged by the installed extensions).",
+     "fix": "Put the three imports into the starter file, as chapters 2 and 5 do with theirs, or print them above the example."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "06-oauth.md:176",
+     "quote": "| the scopes | `incidents:read` and `incidents:write` |",
+     "what_happens": "The lesson (line 49, \"scopes the resource knows\") and Check want every scope in scopes_supported. The MCP specification says that this field is \"intended to represent the minimal set of scopes necessary for basic functionality\", and its security guide puts \"Publishing all possible scopes in `scopes_supported`\" first in its list of common mistakes. It also tells clients to ask for all of them when the 401 names no scope, as here. I did that as the assistant, and the sign-in service gave no token: {\"error\":\"invalid_scope\"}. Chapter 7 does not correct it.",
+     "fix": "Publish incidents:read only and let chapter 7's 403 ask for incidents:write; or keep both and put scope=\"incidents:read\" into the 401. Say why in one sentence."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "06-oauth.md:363",
+     "quote": "explain token passthrough and the confused deputy",
+     "what_happens": "The confused deputy is named three times (lines 249, 353 and 363) and never explained, so the learner cannot do what the recap says. The specification's guide uses the name for an attack on MCP servers that sign in at another service for their users, and for a danger of passing tokens on. The replay in line 248 is what it calls an audience validation failure.",
+     "fix": "One sentence, for example: a confused deputy is a trusted server that is tricked into using its rights for somebody else. Or take the word out of the recap."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "06-oauth.md:276",
+     "quote": "Opsdesk lets it in so far. Try it if you like",
+     "what_happens": "The command of the next step then prints only HTTP/1.1 400. It means that the door let the token in and that the empty message {} was refused behind it, but the lesson does not say so, and 400 looks like a refusal.",
+     "fix": "Add: you see 400 and not 401, because the token was accepted and only the empty message was refused."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "06-oauth.md:173",
+     "quote": "| CSRF protection and sessions | none |",
+     "what_happens": "Without sessionCreationPolicy(STATELESS) Check still passes. Live, each 401 then sets a JSESSIONID cookie, so there are sessions.",
+     "fix": "Let Check look for a Set-Cookie header in the 401."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "06-oauth.md:49",
+     "quote": "scopes the resource knows",
+     "what_happens": "\"Scopes\" comes here for the first time without a word of explanation. It becomes clear only at line 267.",
+     "fix": "Write: scopes (names for what a token allows, like incidents:read)."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "06-oauth.md:44",
+     "quote": "that the MCP specification requires of HTTP servers",
+     "what_happens": "Authorization is optional in MCP (\"Authorization is OPTIONAL for MCP implementations\"). The document is a must only for servers that use it.",
+     "fix": "Write: requires of every server that asks for a token."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "resource_metadata",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "The project does not compile: SecurityConfig.java:[19,28] cannot find symbol. The imports for Value, Customizer and SessionCreationPolicy are neither in the starter nor in the example.",
+     "fault": "lesson",
+     "used_hints": false
+    },
+    {
+     "id": "audience_check",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "resource_metadata",
+    "what": "The issuer as a parameter of the bean method, the chain written as separate statements, both scopes through scopes(...), and the audience as audiences[0]=.",
+    "accepted": true,
+    "message": "No token: 401 with a link; the document there is about http://localhost:8080/mcp and names the sign-in service and the scopes; a token from the sign-in service gets in."
+   },
+   "wrong_answer": {
+    "task": "resource_metadata",
+    "what": "A resource server with Spring's default document, without a customizer. Also tried and refused with a helpful message: a resource without /mcp, approval pages closed, the promise about TLS certificates left in, the key filter kept, the issuer written into the code, both scopes in one string, an audience without /mcp.",
+    "refused": true,
+    "message": "Not yet: the 401 points to http://127.0.0.1:46605/.well-known/oauth-protected-resource, and the document there says that it is about http://127.0.0.1:46605. Clients call http://localhost:8080/mcp, and RFC 9728 tells them not to use a document about another address. Name the resource in the metadata.",
+    "helps": true
+   }
+  },
+  {
+   "id": "tool-evals",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Anthropic's engineering article Writing effective tools for agents, and its tool evaluation cookbook",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "08-tool-evals.md:59",
+     "quote": "A case in the golden set looks like this:",
+     "what_happens": "No example has a date, and YAML turns an unquoted from: 2026-12-02 into a Date object (starter ToolEval.java, line 65, takes the file as it is). Check accepts the case (\"every expected tool and argument real\"), and the paid run then marks a right pick as wrong: \"expected incidents_between{from=Wed Dec 02 00:00:00 GMT 2026, to=Thu Dec 03 00:00:00 GMT 2026}, got incidents_between{from=2026-12-02, to=2026-12-03}\". It happened in my first run: 8 of 12, where 9 was fair. A learner has tokens for only two full runs a day.",
+     "fix": "In golden(), turn Date values back into text like 2026-12-02, or let Check refuse an unquoted date and say that it needs quotes. Add one line to the lesson."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "08-tool-evals.md:273",
+     "quote": "expected search_incidents{service=CHECKOUT}, got 5x search_incidents{service=CHECKOUT}",
+     "what_happens": "With the improved descriptions I got 3 of 5: \"got 3x search_incidents{service=CHECKOUT}, 2x service_status{service=CHECKOUT}\". All five picks are right, because service_status lists checkout's open incidents with title and status too. The lesson's own rule 3 (line 101, \"Accept every right answer\") says that such a case must name both tools. A learner who copies the expectation of lines 126 and 273 believes that the model fails two times in five, and starts to repair a description that is fine.",
+     "fix": "Expect [search_incidents, service_status] for the coupon question, in the lesson's outputs and in the golden set, and tell it as one more example of rule 3."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "08-tool-evals.md:106",
+     "quote": "Take the questions about November, the coupons and the card gateway into your set.",
+     "what_happens": "A set without these three questions passes Check. The second task then improves three descriptions that no case of the learner measures, and the second paid run shows no gain.",
+     "fix": "Let Check ask for the three questions, or for the three answers that they expect."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 32
+   },
+   "tasks": [
+    {
+     "id": "golden_set",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "better_tools",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "better_tools",
+    "what": "A golden set in YAML's block style with other questions, and descriptions in other words: a text block, \"nothing before December 1st, 2026\", \"Starts on 1 Dec 2026\", \"from December 2026 on\".",
+    "accepted": true,
+    "message": "The three descriptions now carry what the model was missing: the days incidents_between covers, what each service is for, and the runbook files."
+   },
+   "wrong_answer": {
+    "task": "golden_set",
+    "what": "service: payments-api, the name that engineers use, instead of PAYMENTS_API. Also tried and refused with a helpful message: a question that names the tool, a tool that does not exist, a wrong argument name, broken YAML, the services explained in the tool's text instead of the parameter's, only the coupons added, no first day named.",
+    "refused": true,
+    "message": "Not yet: the case \"Show me the error rate of payments-api over the last day.\" expects service: payments-api. The model can only send one of [CHECKOUT, PAYMENTS_API, NOTIFICATIONS, SEARCH, STOREFRONT], so this case would fail every time.",
+    "helps": true
+   }
+  },
+  {
+   "id": "observability",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "The OpenTelemetry Java documentation, OpenTelemetry's semantic conventions for MCP, and Spring's guide to OpenTelemetry with Spring Boot",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "high",
+     "where": "10-observability.md:158",
+     "quote": "| the end | `finish(span, outcome)`, when the work is really done |",
+     "what_happens": "For most tools the outcome sits inside a McpSyncResponse.Result, and nothing says how to get it out. Line 117 names the type, the worked example hands such an answer on unopened, and neither the starter nor any of the three hints names the accessor result(). I guessed outcome(), got \"cannot find symbol\", opened every hint in vain, and found the name only with javap in the library's jar. The machine has no internet and its editor no Java completion, so a learner is stuck here. ctx.protocolVersion() (line 154) is not named in the lesson either; only a failed Check gives it away.",
+     "fix": "Name both in the task's table: for a McpSyncResponse.Result<CallToolOutcome> result, call finish(span, result.result()); and ctx.protocolVersion()."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "10-observability.md:141",
+     "quote": "A span that starts in there becomes its child, without",
+     "what_happens": "True for spans made with OpenTelemetry's own API, false for Spring's spans, and those are the ones in this project. With a right wrapper (Check green) the model's spans of summarise_incident stand beside tools/call summarise_incident, not under it. When the call brings a traceparent in _meta, they even stay in the HTTP request's trace while the tool's span is in the caller's. Spring's tracing (Micrometer) keeps its own note of the current span and looks there first. So the one tool that calls a model does not show where its time went, which is what the story promises (line 7).",
+     "fix": "Start the tool's span with Spring's own tracer: the beans io.micrometer.tracing.Tracer and io.micrometer.tracing.propagation.Propagator are there, and try (var ignored = tracer.withSpan(span)) makes it current for Spring too. I tried it: the model's spans then stand under the tool, with and without _meta, and Check passes both tasks. Or keep OpenTelemetry's API, say plainly that Spring's own spans do not see it, and show the trace of summarise_incident."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "10-observability.md:157",
+     "quote": "stands on the span, which gets the status `ERROR` and ends; then it goes on to the caller",
+     "what_happens": "Check accepts a wrapper that swallows the exception and answers with an ordinary error. It also accepts work that runs outside the span (line 156), for both kinds of answer. Each breaks a row of the task's table, and the learner hears that all is well.",
+     "fix": "Look whether the exception arrives at the caller, and let a test tool compare Span.current() with the span that was recorded for it."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "10-observability.md:154",
+     "quote": "the three names in the table two steps back",
+     "what_happens": "The table is three steps back. Two steps back is the stopwatch example, which has no table.",
+     "fix": "Write: the table in \"What belongs on a tool's span\"."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 2
+   },
+   "tasks": [
+    {
+     "id": "otel_spans",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "Did not compile: cannot find symbol, method outcome() on McpSyncResponse.Result. The accessor is result(), and no lesson, starter file or hint names it. Found with javap.",
+     "fault": "lesson",
+     "used_hints": true
+    },
+    {
+     "id": "trace_context",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "otel_spans",
+    "what": "An ApplicationRunner instead of the event listener, another tracer name, the attributes from an Attributes builder, W3CTraceContextPropagator used directly. Later also a version with Spring's own Micrometer Tracer and Propagator.",
+    "accepted": true,
+    "message": "Each tool call has its span, named and tagged with the MCP conventions. The failed lookup is marked tool_error, and the export's span lasts as long as its work."
+   },
+   "wrong_answer": {
+    "task": "otel_spans",
+    "what": "The span ended in finally right after the handler, also for streamed answers. Also tried and refused with a helpful message: the sampling setting forgotten, no catch, an exception inside the stream that leaves the span open, the required capabilities forgotten, the kind left out, Context.root() for calls without a traceparent.",
+    "refused": true,
+    "message": "Not yet: export_logs worked for about half a second, but its span ended after 0 ms. The handler only returns a Streaming response, and the work follows in its body: end the span there.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The evaluation chapter: real numbers decide, not opinions. Four questions are asked ten times each with the old and the new tool descriptions (0 of 10 becomes 10 of 10), the lesson shows its own mistakes, and my run failed on exactly the three cases that it had predicted. Close behind are Check's messages, which nearly always name the cause and the next step.",
+ "weakest_thing": "In two of the ten tasks the lesson leaves out names that the code cannot do without (three imports in oauth, the accessor result() in observability). And some checks look at words or at the status only, so they refuse right sentences and accept a cancel that cancels nothing.",
+ "world_class": "almost",
+ "why": "All 34 commands ran, nearly every output matched, eight of ten tasks passed on the first try, and the explanations are deep, honest and checked against the current specification. But one task cannot be finished from the lesson alone, one sentence about tracing is not true for this project, one piece of advice on scopes goes against the specification, and one check refuses right wording. These are small repairs, and with them I would say yes."
+}

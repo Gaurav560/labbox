@@ -59,6 +59,12 @@ Now `application.properties`, top to bottom:
 | 32 | `allowed-hosts` | a request addressed to another host name gets 421. A host includes its port |
 | 34 | `api-key` | every path except the approval pages needs `Authorization: Bearer <key>`, or it gets 401. The key comes from the environment variable `OPSDESK_API_KEY`, which your lab machine sets. If the variable is empty, Opsdesk refuses to start: a request without a key would then have the right one |
 
+`ai-chat` is the gateway's name for OpenAI's `gpt-6-luna`. This model thinks before it answers unless somebody switches that off, and
+the gateway does so for you, without a word. In a project of your own, with your own key, write the model's real name in line 14,
+add `spring.ai.openai.chat.reasoning-effort=none`, and call the limit in line 15 `max-completion-tokens`. While the model thinks,
+OpenAI's Chat Completions API, the one that Spring AI calls here, takes no tools: an assistant like the one in chapter 8 would get
+an error instead of an answer.
+
 Lines 17 and 18 are there because a person is waiting. We pointed Opsdesk at a model that was down: two calls, half a second
 apart, and 1.2 seconds after the question the tool answered with the incident's own timeline instead of a summary.
 
@@ -92,7 +98,7 @@ a request whose header disagrees with its body. The gateway must read the header
 arrive encoded. Chapter 7 shows what goes wrong otherwise.)
 :::
 
-:::step{type=concept title="Resources, and how long they may be reused" file="01-opsdesk-today/src/main/java/com/opsdesk/OverviewResource.java" line="1-20"}
+:::step{type=concept title="Resources, and how long they may be reused" file="01-opsdesk-today/src/main/java/com/opsdesk/OverviewResource.java" line="1-21"}
 Tools are chosen by a model during a conversation. **Resources** are documents a host or a person attaches: they have a
 URI, a MIME type and content, and reading one changes nothing. Opsdesk's are in `OpsdeskResources`; look at the first:
 
@@ -131,13 +137,14 @@ public String onCallNow() {
 }
 ```
 
-1. A Markdown table is plain text that a host can show as a table and a model can read as it is.
+1. `@McpResource` needs one import: `org.springframework.ai.mcp.annotation.McpResource`. The text is a Markdown table: plain text
+   that a host can show as a table and a model can read as it is.
 2. Spring AI puts the hint on the read result, next to `contents` (`"ttlMs":300000,"cacheScope":"public"`), so every
    client sees how long this answer stays good.
 3. Five minutes here, because a shift changes rarely; your overview changes more often, so it gets one minute.
 :::
 
-:::step{type=task task=desk_overview title="Your turn: the desk overview" file="01-opsdesk-today/src/main/java/com/opsdesk/OverviewResource.java" line="15-19"}
+:::step{type=task task=desk_overview title="Your turn: the desk overview" file="01-opsdesk-today/src/main/java/com/opsdesk/OverviewResource.java" line="16-20"}
 In `OverviewResource.java`, replace the TODO with a method that gives the platform team its overview. The worked example has
 the shape. These are the values:
 
@@ -192,7 +199,7 @@ bash modern.sh resources/read '{"uri":"opsdesk://overview"}' opsdesk://overview 
 ```
 :::
 
-:::step{type=concept title="Code that can never run" file="01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java" line="164-236"}
+:::step{type=concept title="Code that can never run" file="01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java" line="164-239"}
 Look at what Opsdesk printed when it started, in the first terminal. Two lines are warnings (`WARN`). One says that no key is
 configured for request state: that is chapter 3's subject, and nothing uses it yet. The other one is about our code (its
 beginning, the time and the names, is left out here):
@@ -219,8 +226,8 @@ cannot run anyway, and while it stays, the code says Opsdesk can do something it
 ever need to read it again.)
 :::
 
-:::step{type=task task=clean_start title="Your turn: a clean start" file="01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java" line="164-236"}
-The editor shows lines 164 to 236: the TODO, `rollback_deploy` and its helper `askForApproval`.
+:::step{type=task task=clean_start title="Your turn: a clean start" file="01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java" line="164-239"}
+The editor shows lines 164 to 239: the TODO, `rollback_deploy` and its helper `askForApproval`.
 
 1. Delete those lines, and no more. The comment that comes next, `The incident's details, plus a link ...`, belongs to
    `withRunbookLink`, which `get_incident` needs.
@@ -276,6 +283,10 @@ data, is `PRIVATE`.
 - **Follow one request.** Pick one tool and trace it from the HTTP filter (`ApiKeyFilter`) to the method and the store.
   That one path shows where every later change will go.
 - **Delete with confidence.** Version control keeps everything. Code that cannot run is a cost, not a backup.
+- **A page in place of a table.** Each host draws your overview in its own way. With the extension **MCP Apps**, a server brings a page of
+  its own: a resource whose address begins with `ui://`, written in HTML and JavaScript. A tool names it, and the host shows it inside the
+  chat, in a closed frame. A click there can call one of the server's tools. Claude, VS Code and some other hosts can do this. All others
+  show the tool's normal answer, so that must always make sense alone.
 - **Spec and docs:** MCP specification 2026-07-28, "Overview", "Caching" and "Resources"; Spring AI reference, "MCP
   2026-07-28 (Modern) Servers" and "MCP Annotations".
 :::

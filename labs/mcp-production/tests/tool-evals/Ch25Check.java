@@ -85,6 +85,17 @@ class Ch25Check {
                         cases.size() + " cases, " + used.size() + " tools");
                 return;
             }
+            String forgotten = cases.stream().noneMatch(c -> c.tools().contains("incident_history"))
+                    ? "the question about November (or another one about incidents before December), which expects incident_history"
+                    : cases.stream().noneMatch(c -> c.question().toLowerCase().contains("coupon") && "CHECKOUT".equalsIgnoreCase(String.valueOf(c.args().get("service"))))
+                    ? "the question about the coupons, which expects service: CHECKOUT"
+                    : cases.stream().noneMatch(c -> FILES.get(1).equals(c.args().get("name")))
+                    ? "the question about card gateway timeouts, which expects name: " + FILES.get(1) : null;
+            if (forgotten != null) {
+                R.fail("golden_set", "your cases are sound, and one that the second half of the chapter works on is still missing: " + forgotten + ". Without it, your "
+                        + "second run cannot show whether the better description helps.");
+                return;
+            }
             R.pass("golden_set", cases.size() + " cases over " + used.size() + " tools, in engineers' words, every expected tool and argument real.");
         });
     }

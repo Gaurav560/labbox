@@ -14,7 +14,7 @@ uses it. It records HTTP requests without any code of yours. It knows nothing ab
 
 :::mission
 Record a span for every tool call, named and tagged with OpenTelemetry's rules for MCP, with failed calls marked; then continue the
-caller's trace when a request brings its trace context in `_meta`.
+caller's trace when a request brings its trace context in `_meta`. At the end, read the numbers of all tools in one table, with an alert.
 :::
 :::
 
@@ -58,7 +58,7 @@ Two things are given:
 - `finish(span, outcome)` in `ToolTracing` looks at a tool's answer, marks an `isError` with `tool_error`, and ends the span.
 
 Check yourself: why mark an `isError` answer as an error, when the HTTP request got a 200? (The engineer and the model saw a failure, and
-the HTTP layer cannot know. A dashboard that counts failed tool calls needs it on the span.)
+the HTTP layer cannot know. Whoever searches for failed calls later needs it on the span.)
 :::
 
 :::step{type=example title="Worked example: when is a tool done?"}
@@ -87,14 +87,18 @@ public class Stopwatch {
         tools.remove(name);
         tools.add(McpSyncTool.of(original.definition(), original.requiredCapabilities(), (ctx, request) -> {
             long start = System.currentTimeMillis();
-            McpSyncResponse<CallToolOutcome> response = original.handler().call(ctx, request);
+            McpSyncResponse<McpSchema.CallToolOutcome> response = original.handler().call(ctx, request);
             log.info("{}: the handler returned after {} ms", name, System.currentTimeMillis() - start);
-            if (response instanceof McpSyncResponse.Streaming<CallToolOutcome> streaming) {
+            if (response instanceof McpSyncResponse.Streaming<McpSchema.CallToolOutcome> streaming) {
                 return McpSyncResponse.streaming(notifier -> {
-                    CallToolOutcome outcome = streaming.body().run(notifier);
+                    McpSchema.CallToolOutcome outcome = streaming.body().run(notifier);
                     log.info("{}: the work was done after {} ms", name, System.currentTimeMillis() - start);
                     return outcome;
                 });
+            }
+            if (response instanceof McpSyncResponse.Result<McpSchema.CallToolOutcome> result) {
+                McpSchema.CallToolOutcome outcome = result.result();
+                log.info("{}: the work was done by then, with a {}", name, outcome.getClass().getSimpleName());
             }
             return response;
         }));
@@ -106,56 +110,72 @@ We called both, and asked the export for 12 hours of logs:
 
 ```text
 get_incident: the handler returned after 0 ms
-export_logs: the handler returned after 1 ms
-export_logs: the work was done after 498 ms
+get_incident: the work was done by then, with a CallToolResult
+export_logs: the handler returned after 0 ms
+export_logs: the work was done after 492 ms
 ```
 
 1. **Out and in again.** `find` gives the tool, `remove` takes it out, `add` puts the new one in its place. The new tool has the same
    definition and the same required capabilities, so clients notice nothing. (Without the second one, `rollback_deploy` would forget that
    it needs a client that can show a form.)
 2. **The handler** is the code that runs for a call. The new one calls the original and hands its answer on.
-3. **There are two kinds of answer.** Most tools answer with a `Result`: here is the outcome, the work is done. Tools that report their
-   progress, such as `export_logs`, answer with a `Streaming`. That is not the work, it is a **body** that MCP runs afterwards. After 1 ms
-   the handler had returned, and nothing was exported yet.
-4. So the wrapper returns a new stream. Its body runs the original body, and then the work really is done.
+3. **There are two kinds of answer.** Most tools answer with a `Result`: the work is done, and `result()` gives you the **outcome**, the
+   thing that the caller will see. Tools that report their progress, such as `export_logs`, answer with a `Streaming`. That is not the work,
+   it is a **body** that MCP runs afterwards. After 0 ms the handler had returned, and nothing was exported yet.
+4. So the wrapper returns a new stream. Its body runs the original body. When that comes back with the outcome, the work really is done.
 :::
 
 :::step{type=example title="Worked example: one span"}
-And this is how OpenTelemetry's Java library records a span, here around the reading of a runbook. Also only to read:
+And this is how a span is recorded, here around the reading of a runbook file. Also only to read:
 
 ```java
-Span span = tracer.spanBuilder("read runbook").setAttribute("runbook.name", "checkout").startSpan();
-try (Scope ignored = span.makeCurrent()) {
-    return read("checkout.md");
-} catch (RuntimeException e) {
-    span.recordException(e);
-    span.setStatus(StatusCode.ERROR);
-    throw e;
-} finally {
-    span.end();
+String runbook(String name) {
+    Span span = tracer.spanBuilder().name("read runbook").tag("runbook.name", name).start();
+    try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {
+        return read(name);
+    } catch (RuntimeException e) {
+        span.error(e);
+        throw e;
+    } finally {
+        span.end();
+    }
 }
 ```
 
-1. The **builder** takes everything that is known at the start: the name, attributes, and with `setSpanKind(...)` and `setParent(...)` also
-   the kind and the parent. Without `setParent`, the parent is the span that is current right now.
-2. `makeCurrent()` makes this span the current one, until the `try` block ends. A span that starts in there becomes its child, without
-   being told.
-3. An exception is written on the span, and then thrown on. The caller must still see it.
-4. A span that nobody ends is never recorded. Here `finally` is the right place, because the work is over when this method returns. You
+We called it twice, the second time with the name of a file that does not exist. `SpanLog` wrote (the parent is all zeros, because nothing
+else was going on):
+
+```text
+span name="read runbook" trace=28150d92fdfc3b06ac0a70689396edf2 span=dfdd16391ea776e4 parent=0000000000000000 ms=3 status=UNSET attributes=ReadOnlyArrayMap{runbook.name=checkout-gateway-timeouts.md}
+span name="read runbook" trace=f046f605ec8e269a731d42d6a300eed7 span=97c985b0fbfbf782 parent=0000000000000000 ms=8 status=ERROR attributes=ReadOnlyArrayMap{runbook.name=checkout.md}
+```
+
+1. The **tracer** is Spring's own, from its library Micrometer Tracing. OpenTelemetry's library works behind it, so these are OpenTelemetry's
+   spans. One word is different: what OpenTelemetry calls an attribute is a **tag** here.
+2. The **builder** takes everything that is known at the start: the name, the tags, and with `kind(...)` the kind. The new span's parent is
+   the span that is current right now.
+3. `withSpan(span)` makes this span the **current** one until the `try` block ends. Whatever starts a span in there gets this one as its
+   parent, without being told. That is true for your code, and also for what Spring records by itself, such as a call to a model.
+4. `error(e)` writes the exception on the span and sets the status `ERROR`. Then the exception is thrown on. The caller must still see it.
+5. A span that nobody ends is never recorded. Here `finally` is the right place, because the work is over when this method returns. You
    have just seen a case where it is not.
+
+OpenTelemetry's own API for Java does the same with other names, and you will meet it in its documentation. One of them is a trap in a
+Spring application: `makeCurrent()`. Spring does not look there. We tried it in Opsdesk, and the spans of a model call stood **beside** the
+tool's span and not under it. Then the tool looks slow, and nothing under it says why.
 :::
 
-:::step{type=task task=otel_spans title="Your turn: a span per tool call" file="10-observability/src/main/java/com/opsdesk/ToolTracing.java" line="39-58"}
+:::step{type=task task=otel_spans title="Your turn: a span per tool call" file="10-observability/src/main/java/com/opsdesk/ToolTracing.java" line="37-56"}
 In `ToolTracing`, wrap **every** tool when Opsdesk is ready, so that each call leaves exactly one span:
 
 | What | How it should be |
 |---|---|
-| name and kind | `tools/call `, then the tool's name; `SpanKind.SERVER` |
-| attributes | the three names in the table two steps back, and `mcp.protocol.version`, which `ctx` knows |
-| parent | what `parent(request.meta())` answers. That method is there already; for now it gives the current span |
-| the tool's work | runs inside the span, for both kinds of answer |
-| an exception | stands on the span, which gets the status `ERROR` and ends; then it goes on to the caller |
-| the end | `finish(span, outcome)`, when the work is really done |
+| builder | the one that `spanBuilder(request.meta())` answers with. That method is there already; for now its parent is the current span |
+| name and kind | `tools/call `, then the tool's name; `Span.Kind.SERVER` |
+| tags | the three names from "What belongs on a tool's span", and `mcp.protocol.version` with `ctx.protocolVersion()` |
+| the tool's work | runs inside the span, for both kinds of answer, so that what Spring records meanwhile stands under it |
+| an exception | stands on the span, and the span ends; then the exception goes on to the caller |
+| the end | `finish(span, outcome)`, when the work is really done. For a `Result`, the outcome is `result.result()`; for a `Streaming`, it is what the body returns |
 
 `tools.list(null, null).tools()` gives you the definitions of all tools. For clients, nothing may change.
 
@@ -164,7 +184,7 @@ a busy server, and puzzling in a lab: the first time, we called three tools and 
 `management.tracing.sampling.probability`, the share of traces to keep, from 0.0 to 1.0. Keep them all.
 
 Press **Check**. It calls `search_incidents` three times, looks up an incident that does not exist, exports 12 hours of logs, and collects
-the spans in memory.
+the spans in memory. It also brings four small tools of its own: two do a bit of work, and two break on purpose.
 :::
 
 :::step{type=try title="Try it: read a trace"}
@@ -180,7 +200,7 @@ Then Opsdesk, in the second terminal. This time its log also goes into a file, s
 rm -rf /tmp/opsdesk-shared && cd /workspace/10-observability && mvn -q -o spring-boot:run | tee /tmp/opsdesk.log
 ```
 
-In the third, call three tools. The second call asks for an incident that does not exist:
+In the third, call four tools. The second call asks for an incident that does not exist, and the last one lets a model write a summary:
 
 ```bash run
 cd /workspace/10-observability && export OPSDESK_TOKEN=$(bash token.sh)
@@ -188,12 +208,14 @@ bash modern.sh tools/list | jq '.result.tools | length'
 bash modern.sh tools/call '{"name":"search_incidents","arguments":{"service":"CHECKOUT"}}' search_incidents | jq .result.isError
 bash modern.sh tools/call '{"name":"get_incident","arguments":{"id":"INC-9999"}}' get_incident | jq .result.isError
 bash modern.sh tools/call '{"name":"export_logs","arguments":{"service":"CHECKOUT","hours":12}}' export_logs | jq .result.isError
+bash modern.sh tools/call '{"name":"summarise_incident","arguments":{"id":"INC-2041"}}' summarise_incident | jq .result.isError
 ```
 
 ```text
 18
 false
 true
+false
 false
 ```
 
@@ -204,52 +226,68 @@ sleep 6; grep -o 'span name="tools/call get_incident.*' /tmp/opsdesk.log | tail 
 ```
 
 ```text
-span name="tools/call get_incident" trace=1cc2cae14f7d7d23d35abe383863bcae span=d156bd9958ea3fbc parent=cc373c06543384e1 ms=5 status=ERROR attributes=ReadOnlyArrayMap{error.type=tool_error,gen_ai.operation.name=execute_tool,gen_ai.tool.name=get_incident,mcp.method.name=tools/call,mcp.protocol.version=2026-07-28}
+span name="tools/call get_incident" trace=cf377a169e0795aeb656c335b6b3cf85 span=571bf9d7cc9b1ab1 parent=0a873fc3be05d75a ms=61 status=ERROR attributes=ReadOnlyArrayMap{error.type=tool_error,gen_ai.operation.name=execute_tool,gen_ai.tool.name=get_incident,mcp.method.name=tools/call,mcp.protocol.version=2026-07-28}
 ```
 
-`parent` is the id of the span around it. `spans.sh` reads all lines, puts each span under its parent, and shows the last three traces:
+`parent` is the id of the span around it. `spans.sh` reads all lines, puts each span under its parent, and shows the last traces, here
+four of them:
 
 ```bash run
-cd /workspace/10-observability && bash spans.sh
+cd /workspace/10-observability && bash spans.sh 4
 ```
 
 ```text
-trace 05c5abaf30e500dad3f442a904ce1a34
-  http post /mcp  46 ms
-    security filterchain before  5 ms
+trace 5fbc1840f6922f8b1792ef4e7267c363
+  http post /mcp  47 ms
+    security filterchain before  3 ms
+      authenticate bearertoken  2 ms
+      authorize request  0 ms
+    secured request  42 ms
+      tools/call search_incidents  21 ms
+    security filterchain after  0 ms
+trace cf377a169e0795aeb656c335b6b3cf85
+  http post /mcp  76 ms
+    security filterchain before  11 ms
+      authenticate bearertoken  9 ms
+      authorize request  0 ms
+    secured request  63 ms
+      tools/call get_incident  61 ms  ERROR tool_error
+    security filterchain after  0 ms
+trace e294752843bb62562c185ebc3da705aa
+  http post /mcp  548 ms
+    security filterchain before  2 ms
       authenticate bearertoken  1 ms
       authorize request  0 ms
-    secured request  39 ms
-      tools/call search_incidents  19 ms
-    security filterchain after  0 ms
-trace 1cc2cae14f7d7d23d35abe383863bcae
-  http post /mcp  43 ms
-    security filterchain before  17 ms
-      authenticate bearertoken  8 ms
-      authorize request  0 ms
-    secured request  15 ms
-      tools/call get_incident  5 ms  ERROR tool_error
-    security filterchain after  2 ms
-trace f11d31a8d5679ad782f5a19be172819a
-  http post /mcp  626 ms
-    security filterchain before  8 ms
-      authenticate bearertoken  3 ms
-      authorize request  2 ms
-    secured request  591 ms
-      tools/call export_logs  567 ms
-    security filterchain after  6 ms
-    security filterchain before  2 ms
-      authorize request  0 ms
-    secured request  6 ms
+    secured request  533 ms
+      tools/call export_logs  526 ms
     security filterchain after  1 ms
+    security filterchain before  1 ms
+      authorize request  0 ms
+    secured request  0 ms
+    security filterchain after  0 ms
+trace f261aafe65ee5182e3c602ccb20e5e8b
+  http post /mcp  2421 ms
+    security filterchain before  8 ms
+      authenticate bearertoken  4 ms
+      authorize request  0 ms
+    secured request  2412 ms
+      tools/call summarise_incident  2407 ms
+        spring_ai chat_client  2392 ms
+          tool _calling   2390 ms
+            call  2388 ms
+              chat ai-chat  2362 ms
+                POST  1584 ms
+    security filterchain after  0 ms
 ```
 
-Now "slow at what?" has an answer. In the last trace, the export itself took almost all of the time. In the second, the failed lookup says
-`ERROR tool_error`, although its HTTP request was a success. The other spans are Spring's: the request, and Spring Security's work on it. (A
-streamed answer passes Spring Security once more at its end.)
+Now "slow at what?" has an answer. In the third trace, the export itself took almost all of the time. In the last one it was not Opsdesk at
+all: it waited for the model. The spans under `summarise_incident` are Spring AI's own, from the question to the model (`chat ai-chat`) down
+to its HTTP request (`POST`). They stand there because your span was the current one. In the second trace, the failed lookup says
+`ERROR tool_error`, although its HTTP request was a success. The other spans are Spring's too: the request, and Spring Security's work on it.
+(A streamed answer passes Spring Security once more at its end.)
 :::
 
-:::step{type=concept title="Joining the caller's trace" file="10-observability/src/main/java/com/opsdesk/ToolTracing.java" line="53-69"}
+:::step{type=concept title="Joining the caller's trace" file="10-observability/src/main/java/com/opsdesk/ToolTracing.java" line="51-64"}
 A trace is most useful when it holds the whole story: the engineer's question, the assistant, the model's choice, Opsdesk's work. For that,
 the caller's trace id must travel with the request. The W3C standard **Trace Context** writes it as one string, the `traceparent`:
 
@@ -265,34 +303,33 @@ headers, and a gateway in between may not pass them on. So OpenTelemetry's rules
 the MCP specification of 2026-07-28 names the keys: `traceparent`, `tracestate` and `baggage`. The client writes them, and the server takes
 them out and continues the trace.
 
-You do not have to build or parse that string. OpenTelemetry's **propagator** does it, for any kind of box that has keys and values. This is
-the client's side, an assistant that is about to call a tool. (Only to read; it is not in your project.)
+You do not have to build or parse that string. A **propagator** does it, for any kind of box that has keys and values. This is the client's
+side, an assistant that is about to call a tool. (Only to read; it is not in your project.)
 
 ```java
 Map<String, Object> meta = new HashMap<>();
-otel.getPropagators().getTextMapPropagator()
-        .inject(Context.current(), meta, (map, key, value) -> map.put(key, value));
+propagator.inject(tracer.currentSpan().context(), meta, (map, key, value) -> map.put(key, value));
 ```
 
-`inject` takes the context to write, the box to write into, and a small function that says how to put a key into such a box. We ran it, and
-then `meta` held this:
+`inject` takes the ids of a span (its `context()`), the box to write into, and a small function that says how to put a key into such a box.
+We ran it, and then `meta` held this:
 
 ```text
-{traceparent=00-dd770881ba6a54a6f8877a885edd7206-673371694a300536-03}
+{traceparent=00-519eadac1b62c8f52d9c75f6f41fd3f2-f24ebd1c72f47835-03}
 ```
 
 (The flags are `03` here: yes, recorded, and also "the trace id is random", a newer flag.)
 
-A server needs the way back. It is called `extract`: it takes a context to start from, the box, and an object that knows how to **read** keys
-from such a box. It returns the context with the caller's span as the current one. If the box has no `traceparent`, you get back the context
-that you gave.
+A server needs the way back. It is called `extract`: it takes the box, and an object that knows how to **read** keys from such a box. It
+answers with a span **builder**, like the one from `tracer.spanBuilder()`, with one difference: its parent is the caller's span, the one that
+`traceparent` names. If the box has no `traceparent`, there is no difference, and the parent is the current span as before.
 
 Check yourself: a request has a `traceparent` in the HTTP header and another one in `_meta`. Which one should the tool's span follow? (The one
 in `_meta`. The MCP client wrote it for exactly this MCP request. The header may be from a proxy in between.)
 :::
 
-:::step{type=task task=trace_context title="Your turn: continue the trace" file="10-observability/src/main/java/com/opsdesk/ToolTracing.java" line="53-69"}
-Make `parent(meta)` answer with the right context for a tool's span:
+:::step{type=task task=trace_context title="Your turn: continue the trace" file="10-observability/src/main/java/com/opsdesk/ToolTracing.java" line="51-64"}
+Make `spanBuilder(meta)` answer with a builder that puts the tool's span where it belongs:
 
 | The request | The span belongs |
 |---|---|
@@ -321,16 +358,16 @@ bash spans.sh
 
 ```text
 false
-trace ceea24a99feb18b5455aeb67610ea556
-  http post /mcp  302 ms
-    security filterchain before  129 ms
-      authenticate bearertoken  110 ms
-      authorize request  2 ms
-    secured request  150 ms
-    security filterchain after  2 ms
+trace 9e9a371d3958e9fbf5cdc1513f354908
+  http post /mcp  176 ms
+    security filterchain before  82 ms
+      authenticate bearertoken  72 ms
+      authorize request  1 ms
+    secured request  83 ms
+    security filterchain after  0 ms
 trace 4bf92f3577b34da6a3ce929d0e0e4736
   (the caller's span 00f067aa0ba902b7)
-    tools/call search_incidents  43 ms
+    tools/call search_incidents  31 ms
 ```
 
 There are two traces now. The HTTP request has one of its own, because it brought no header. The tool's span is in the caller's: the trace id
@@ -338,6 +375,74 @@ and the parent are the ones from `_meta`. In a tracing system that both programs
 
 The caller also decides **whether** it is recorded. End the `traceparent` with `-00` and call again: the tool answers as before, and there is
 no span for it, although Opsdesk keeps all of its own traces.
+:::
+
+:::step{type=try title="Try it: numbers for every tool, and one alert" file="10-observability/src/main/java/com/opsdesk/ToolNumbers.java" line="40-73"}
+A trace tells you what happened in **one** call. Other questions are about many calls. How often is each tool used? How many of its calls
+fail? Is it slower than last week? Nobody reads thousands of traces for that. You could not even count them, because a busy server keeps only
+some.
+
+For such questions there are **metrics**: numbers that grow with every call and need no more room for a million calls than for ten.
+`ToolNumbers` is given. It wraps every tool, as your `ToolTracing` does, but with a clock in place of the span: a `Timer` from Micrometer,
+the library behind Spring's numbers. For each tool and each kind of error, the timer keeps how many calls there were, how long they took in
+all, and how long the slowest one took. OpenTelemetry's rules have a name for this too: `mcp.server.operation.duration`, with the tags that
+you know from your spans.
+
+Spring Boot shows its numbers under the address `/actuator/metrics`. (`spring-boot-starter-actuator` is new in this chapter's `pom.xml`, and
+`application.properties` opens the pages `health` and `metrics`. Like everything in Opsdesk, they want a token.) Ask for one tool:
+
+```bash run
+cd /workspace/10-observability && export OPSDESK_TOKEN=$(bash token.sh)
+curl -s -H "Authorization: Bearer $OPSDESK_TOKEN" "http://localhost:8080/actuator/metrics/mcp.server.operation.duration?tag=gen_ai.tool.name:search_incidents" | jq -c '.baseUnit, .measurements[]'
+```
+
+```text
+"seconds"
+{"statistic":"COUNT","value":1.0}
+{"statistic":"TOTAL_TIME","value":0.030731986}
+{"statistic":"MAX","value":0.030731986}
+```
+
+The times are in seconds. Opsdesk has counted one call of this tool since you restarted it. If you tried the `-00` of the last step, it is
+two: the numbers count every call, also those that leave no trace.
+
+`numbers.sh` asks for every tool and makes a table. First give it something to count: an assistant that gets five ids wrong, and then one
+right.
+
+```bash run
+cd /workspace/10-observability && export OPSDESK_TOKEN=$(bash token.sh)
+for N in 9001 9002 9003 9004 9005 2041; do bash modern.sh tools/call "{\"name\":\"get_incident\",\"arguments\":{\"id\":\"INC-$N\"}}" get_incident | jq .result.isError; done
+bash numbers.sh
+```
+
+```text
+true
+true
+true
+true
+true
+false
+tool                    calls  failed     average     slowest
+get_incident                6       5        3 ms       13 ms  ALERT: 83% of the calls failed
+search_incidents            1       0       31 ms       31 ms
+```
+
+These columns are the first **dashboard** that an MCP server needs. On Tuesday evening, the platform team could see that `/mcp` was slow. Here
+they would see which tool. The last column is an **alert**: a rule over the numbers that calls a person. This one says "at least 5 calls, and
+more than 20% of them failed". Each part has its reason:
+
+- **A share, and not a number.** Ten failed calls out of five thousand are an ordinary day. Ten out of ten are a broken tool.
+- **At least 5 calls.** One failed call out of one is 100% too. Nobody should be woken up for one wrong id.
+- **Average and slowest, side by side.** (For a rule about time.) If only the slowest grows, a few calls are in trouble, and a trace shows
+  you why. If the average grows, the whole tool is slow. `ToolNumbers` forgets the slowest call after ten minutes, so that one bad moment in
+  the morning does not stand on the dashboard all day.
+
+An alert says "look here". It does not say "Opsdesk is broken". In our case the tool did its work, and the assistant asked for incidents that
+do not exist. If that happens every day, the reason may be the tool's description, and you know from chapter 8 how to find out.
+
+`numbers.sh` counts from the moment Opsdesk started, and each copy of Opsdesk counts for itself. In production a system such as Prometheus
+collects the numbers from every copy several times a minute, adds them up and draws them over time. It checks the rule over the last few
+minutes, so that yesterday's failures do not ring today.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -371,19 +476,23 @@ of the next tool, and the tools' own code stays about incidents. Chapter 7 had t
   traces in any tracing tool. `SpanLog` is for learning.
 - **Log lines know their trace.** Since this chapter, every line that Opsdesk logs for a request has the trace id and the span id in
   brackets. So you can go from a slow trace to its log lines, and back.
+- **One trace in ten.** We sent Opsdesk twenty calls at a time, without a pause, for 75 seconds. With every trace kept, its log grew to 407 MB. With one
+  in ten it was 43 MB. The calls were about as fast in both cases. What you save is room, and the money for it.
 - **What not to record.** Arguments and results can hold customers' data (card numbers in exported logs). Record tool names, ids, outcomes
   and times. Record arguments only after you have decided that they are safe.
 - **Who.** With the caller on the span (`enduser.id`, from the token's subject), "who ran the slow export?" is a search and not a guess. Weigh
   it against your company's privacy rules.
 - **A link between the two traces.** When the caller sends its context in `_meta`, the conventions want the span of the HTTP request as a
-  **link** on the tool's span (`addLink` on the builder). Then you can still get from one trace to the other.
-- **Numbers.** Calls, errors and durations per tool are the first dashboard that an MCP server needs. The conventions have a name for the
-  durations: `mcp.server.operation.duration`. Spring Boot sends its own numbers to a collector once a minute. The lab has none, so
-  `application.properties` switches that off (`management.otlp.metrics.export.enabled`).
+  **link** on the tool's span (`addLink(new Link(...))` on the builder). Then you can still get from one trace to the other.
+- **Send the numbers somewhere, too.** The same collector takes them: Spring Boot sends all its numbers there once a minute. The lab has no
+  collector, so `application.properties` switches that off (`management.otlp.metrics.export.enabled`). If your company uses Prometheus, add
+  `io.micrometer:micrometer-registry-prometheus` to the `pom.xml` and `prometheus` to the pages that are open. Then
+  `/actuator/prometheus` shows all numbers in the form that Prometheus collects.
 - **Less noise.** `management.observations.enable.spring.security=false` switches Spring Security's spans off. Then a tool's span stands
   directly under its HTTP request.
 - **Spec and docs:** MCP specification 2026-07-28, "Deprecated features"; OpenTelemetry's "Semantic conventions for Model Context Protocol",
-  now in its own GenAI repository; W3C, "Trace Context"; Spring Boot reference, "Tracing".
+  now in its own GenAI repository; W3C, "Trace Context"; Spring Boot reference, "Tracing" and "Metrics"; Micrometer Tracing, "Using
+  Micrometer Tracing Directly".
 :::
 
 :::step{type=recap}
@@ -392,7 +501,8 @@ You can now:
 - explain traces and spans, and why a web server's own numbers cannot tell tool calls apart;
 - wrap every MCP tool once with a span, named and tagged with the MCP conventions, also for tools that stream;
 - mark tool errors on spans, and choose knowingly how many traces to keep;
-- continue a caller's trace from `traceparent` in `_meta`.
+- continue a caller's trace from `traceparent` in `_meta`;
+- count calls, failures and times per tool, read them with `curl`, and write an alert rule that rings for a good reason.
 
 Next, chapter 11: shipping Opsdesk. A registry entry, a container image, and renaming a tool without breaking anyone.
 :::

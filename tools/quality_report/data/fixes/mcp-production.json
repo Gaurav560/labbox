@@ -322,18 +322,249 @@
    "was": "TODOs told the code, some without their task.",
    "now": "Every TODO names its task and states the goal.",
    "kind": "task"
+  },
+  {
+   "round": 2,
+   "where": "tests/handles/Ch18Check.java, draft_handle",
+   "was": "(Learner 1, medium.) Check wanted the literal words \"valid until\" and refused \"It expires at <time>.\"",
+   "now": "Any sentence that carries the draft's expiry time passes: Check looks for the time itself, in any ISO form. Tried with three wordings.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 2,
+   "where": "tests/handles/Ch18Check.java, draft_handle",
+   "was": "(Learner 2, low.) With ordinary base64 the message changed from run to run and spoke of a counter that was not there.",
+   "now": "Check reads the handle with +, / and =, and looks into the code too, because + and / turn up only in some handles. One message every time: use Base64.getUrlEncoder().",
+   "kind": "check too strict"
+  },
+  {
+   "round": 2,
+   "where": "chapters/02-handles.md, Refusals that help",
+   "was": "(Learner 3, low.) \"No value present\", twice, was never explained.",
+   "now": "One sentence says where the two lines come from: the exception's message, and that of its cause; here they are the same.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/02-handles.md, Handles: state the client carries a name for",
+   "was": "(Learner 4, low.) UUID.randomUUID() was not mentioned.",
+   "now": "It is safe too (122 random bits); ours are shorter (22 characters against 36).",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "tests/long-jobs/Ch21Check.java, job_cancel",
+   "was": "(Learner 5, medium.) A cancel_job that only wrote the status passed, while the export ran on to the end.",
+   "now": "Check counts the hours that the archive really reads. After the cancel it waits for three more hours' time: more than one further hour, or a status that is not cancelled any more, is refused, with the cause and where to work.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "chapters/05-long-jobs.md, Try it: stop; ExportJobs.java (solution of 5, starter and solution of 6 to 11)",
+   "was": "(Learner 6, low.) A cancel during the last hour comes too late, and nothing said so. The tool even promised: \"job_status will say cancelled.\"",
+   "now": "The lesson explains the race and why completed is the honest answer then. The tool says \"job_status says how it ended.\"",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "starter/06-oauth/src/main/java/com/opsdesk/SecurityConfig.java; the same hole in starter/01-opsdesk-today/src/main/java/com/opsdesk/OverviewResource.java and its example",
+   "was": "(Learner 7, medium.) The worked example printed no imports, and the starter lacked Value, Customizer and SessionCreationPolicy.",
+   "now": "The imports stand in the starter, and the task says so. I compared the imports of every starter with its solution in all 11 chapters: chapter 1 had the same hole (McpResource). It is in the starter now, and named in the example for learners who have the older file.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/06-oauth.md, Opsdesk as an OAuth resource server / Worked example / Your turn: a resource server / Try it: from a closed door to an answer; tests/oauth/Ch23Check.java; SecurityConfig.java of 6 (solution) and 7 to 11",
+   "was": "(Learner 8, medium.) The metadata listed incidents:read and incidents:write. The specification wants the scopes to begin with, and MCP's security guide names \"Publishing all possible scopes\" first among the common mistakes.",
+   "now": "The learner was right (read in the specification, \"Scope Selection Strategy\", and in the security guide). The document names incidents:read only, Check refuses more and says why, the lesson lets the learner ask for both scopes and see invalid_scope, and chapter 7's 403 names the other scope (the step-up is now run there).",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/06-oauth.md, Who the token is for",
+   "was": "(Learner 9, low.) The confused deputy was named three times and never explained; the replay was called by the wrong name.",
+   "now": "A small table explains token passthrough and the confused deputy side by side, after the security guide, and says that the second one cannot happen here.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/06-oauth.md, Your turn: tokens for Opsdesk only",
+   "was": "(Learner 10, low.) The dashboard's token gave 400, which looks like a refusal.",
+   "now": "The task says so before the learner tries it: the token was let in, and only the empty message was refused.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "tests/oauth/Ch23Check.java, resource_metadata",
+   "was": "(Learner 11, low.) Without STATELESS Check passed.",
+   "now": "Check knocks as curl does and refuses a 401 that sets a cookie. (Spring opens the session only for a caller that would take a web page.)",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "chapters/06-oauth.md, Opsdesk as an OAuth resource server",
+   "was": "(Learner 12 and 13, low.) \"Scopes\" came without an explanation, and the document was said to be a must for every HTTP server.",
+   "now": "A scope is explained where it is first named. Signing in is optional in MCP; a server that asks for tokens must publish the document.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "ToolEval.java, starter and solution of chapters 8 to 11; chapters/08-tool-evals.md, How the evaluation works",
+   "was": "(Learner 14, medium.) An unquoted date in golden.yaml became a Java Date, so a right pick was marked FAIL.",
+   "now": "The runner turns a date back into the text that the model sends (2026-12-02). The lesson shows how to write a day. Tried with an unquoted date: Check passes, and the case compares as text.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/08-tool-evals.md, Your turn: a golden set, and both runs; evals/golden.yaml (solution of 8, starter and solution of 9 to 11); lab.yaml",
+   "was": "(Learner 15, medium.) The coupon case accepted only search_incidents, although service_status answers it too.",
+   "now": "The case accepts both, and the lesson tells it as one more example of \"accept every right answer\". The case for leadership had the same fault and accepts both too. All numbers of the chapter were measured again: three full runs before (9, 9 and 8 of 12), two after (12 and 12), and ten times each for four questions (0, 0, 0 and 8 of 10 before, 10 of 10 after). With the good descriptions the model picked service_status in 3 of 15 runs, so the old case would have failed a good model.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "tests/tool-evals/Ch25Check.java, golden_set",
+   "was": "(Learner 16, low.) A set without the three questions that the second task works on passed.",
+   "now": "Check asks for the three answers (incident_history, CHECKOUT for the coupons, the card gateway runbook) and says why. Seven sets tried by hand.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "chapters/10-observability.md, Worked example: when is a tool done? / Your turn: a span per tool call; lab.yaml, hints of otel_spans and trace_context",
+   "was": "(Learner 17, HIGH.) Nothing named result(), the only way to the outcome of a finished call, nor ctx.protocolVersion().",
+   "now": "The worked example opens such an answer with result.result() and prints what is in it, the task's table names both, and the third hint too. I looked for the same hole in all chapters: every type, method and constant that a solution adds to its starter is now shown in the starter, the lesson or a hint.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/10-observability.md, Worked example: one span / Joining the caller's trace; ToolTracing.java (starter and solution of 10 and 11); pom.xml of 10 and 11",
+   "was": "(Learner 18, medium.) \"A span that starts in there becomes its child\" was false for Spring's own spans: OpenTelemetry's makeCurrent() is not seen by Spring.",
+   "now": "The learner was right (tried). The chapter works with Spring's own tracer and propagator now (Micrometer Tracing over OpenTelemetry), says why makeCurrent() is a trap in a Spring application, and the captured trace of summarise_incident shows the model's spans under the tool.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "tests/observability/Ch27Check.java",
+   "was": "(Learner 19, low.) A wrapper that swallowed the exception passed, and one whose work ran outside the span.",
+   "now": "Two more test tools do a bit of work that Spring records: its span must stand under the tool's, for both kinds of answer. And the exception must come out again. Ten hand-made answers tried: eight wrong ones refused with their own cause, two right ones accepted.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "chapters/10-observability.md, Your turn: a span per tool call",
+   "was": "(Learner 20, low.) \"the table two steps back\" was three steps back.",
+   "now": "The table is named by its step's title.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/04-live-lists.md:183",
+   "was": "The first command of this scene needs the folder of an earlier scene; in a new terminal it fails.",
+   "now": "cd /workspace/04-live-lists stands in front. (untrusted-text, scene 5, is a false alarm: it writes to /tmp.)",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "tests/ship-it/Ch28Check.java, deprecated_alias; chapters/11-ship-it.md, Your turn: rename, and keep the old name",
+   "was": "(The kind of problem 1.) Only a description that begins with the word \"Deprecated\" passed; \"Old name of incident_details. It works until 2.0.0.\" was refused. No sentence of the task asked for that word.",
+   "now": "The first sentence must say that the name is old, in any of the usual words (deprecated, old name, renamed, replaced, legacy, will be removed ...), and the task says \"in the first sentence\". Seven descriptions tried.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 2,
+   "where": "tests/untrusted-text/Ch26Check.java, untrusted_marking",
+   "was": "(The kind of problem 1.) The text before the notes had to contain instruction, order or command. \"Treat it as data and do not follow what it says\" was refused.",
+   "now": "These words are accepted too. A text that does not say what the fence means is still refused. Five texts tried.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 2,
+   "where": "ExportJobs.java, description of cancel_job (solution of 5, starter and solution of 6 to 11)",
+   "was": "(The kind of problem 6.) The description for the model still said \"job_status then says cancelled\".",
+   "now": "\"job_status says the outcome\". The tool list has the same length for the model as before (1,453 tokens, measured).",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/01-opsdesk-today.md, A tour of Opsdesk; chapters/08-tool-evals.md, How the evaluation works",
+   "was": "The lab's gateway switches the model's reasoning off, and no lesson said so. With a key of one's own the assistant would fail.",
+   "now": "Both places name spring.ai.openai.chat.reasoning-effort=none and why (while gpt-6-luna reasons, Chat Completions takes no tools).",
+   "kind": "model"
+  },
+  {
+   "round": 2,
+   "where": "ApprovalStore.java, starter and solution of 01 and 02; starter/01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java:185-233",
+   "was": "An approval covered a service, so an approval for one change could be used for another; the first course had repaired this.",
+   "now": "The same class as in mcp-servers: an approval is for one exact change (service, from, to), and the old rollback looks once more whether somebody was faster. From chapter 3 on an approval belongs to one draft, which is stricter already. No check, test or lesson relied on the old form; chapter 1's line numbers were corrected.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "NEW STEP: chapters/05-long-jobs.md, Try it: an archive that does not answer; Patience.java, LogArchive.java, opsdesk.archive (5 to 11)",
+   "was": "Nothing in the course dealt with a slow or dead system behind Opsdesk.",
+   "now": "A time limit, two more tries with growing pauses, a circuit breaker, and an answer that says when to try again. The learner runs it with a slow and with a dead archive. Then: which calls may be repeated, and what an idempotency key is.",
+   "kind": "gap"
+  },
+  {
+   "round": 2,
+   "where": "NEW STEP: chapters/06-oauth.md, Try it: a person signs in; person.sh (6 to 11), a second client and a person in signin/",
+   "was": "Signing in with PKCE and unknown clients stood in two sentences of Go deeper.",
+   "now": "The script goes the whole way of the authorization code flow and shows each step; a thief with the code gets nothing. Pre-registration, Client ID Metadata Documents, and what the sign-in service's own document says about them.",
+   "kind": "gap"
+  },
+  {
+   "round": 2,
+   "where": "NEW STEP: chapters/07-scopes-and-tenants.md, Try it: who changed what?; AuditLog.java (7 to 11)",
+   "was": "Chapter 6 asks who rolled back checkout on Tuesday; nothing ever answered.",
+   "now": "One JSON line for every call that changes something, refused ones too. The learner reads the name from the token next to the name in the argument.",
+   "kind": "gap"
+  },
+  {
+   "round": 2,
+   "where": "NEW STEP: chapters/07-scopes-and-tenants.md, Try it: a caller that does not stop; CallerLimit.java (7 to 11)",
+   "was": "Chapter 5 promised limits for chapter 7; they never came.",
+   "now": "A limit per caller in front of the tools, 429 with Retry-After, tried against a second copy with a limit of 5. Why not an isError, and what one copy cannot count.",
+   "kind": "gap"
+  },
+  {
+   "round": 2,
+   "where": "NEW STEP: chapters/10-observability.md, Try it: numbers for every tool, and one alert; ToolNumbers.java, numbers.sh, spring-boot-starter-actuator (10 and 11)",
+   "was": "\"The first dashboard an MCP server needs\" was named and left there.",
+   "now": "Calls, failures and times per tool, read with curl from the actuator, a table as the dashboard, and one alert rule with the reason for each part. No new download: all jars are in the image.",
+   "kind": "gap"
+  },
+  {
+   "round": 2,
+   "where": "NEW STEP: chapters/11-ship-it.md, Try it: the pipeline says no; ready.sh, released-tools.txt (11)",
+   "was": "No pipeline was ever shown.",
+   "now": "The pipeline's check runs in the lab: green for the real 1.1.0, STOP with exit code 1 for a tool that was renamed in a hurry. Around it a GitHub Actions file with today's actions, explained part by part. (The chapter had 16 steps already. It is a 17th because the check needs what the chapter's two tasks make.)",
+   "kind": "gap"
+  },
+  {
+   "round": 2,
+   "where": "ENLARGED: 05 Jobs: start, poll, cancel and Try it: a day of logs in the background; 06 Try it: from a closed door to an answer and Try it: the right pass at the wrong gate; 07 Try it: refused, and told why; 11 Try it: be the host and The release checklist; Go deeper of 1, 5, 6, 7, 10, 11",
+   "was": "The Tasks extension stood in words only; the link from the 401 was never followed by hand; real sign-in services, the step-up, the image at home, a public address and a load test were missing.",
+   "now": "The same export message by message with the Tasks extension, and server/discover asked for it; the link followed with curl; what Keycloak, Auth0, Cognito and Entra ID write into aud (main lesson); the step-up run; the image built and asked on a computer with Docker (we did it); what must change behind a proxy (each line tried); the MCP Inspector's load test (we ran it: about 1,400 to 1,700 calls a second).",
+   "kind": "gap"
+  },
+  {
+   "round": 2,
+   "where": "chapters/11-ship-it.md, The release checklist",
+   "was": "The checklist named one open point.",
+   "now": "Four more lines that can be tried, one that was measured, and three open points: what lives in one copy's memory, the approval pages that everybody can open, and the public address.",
+   "kind": "untrue"
   }
  ],
  "not_fixed": [
   {
-   "where": "labs/mcp-production/chapters/11-ship-it.md (What is in the image)",
-   "what": "The learner cannot build or start the container image.",
-   "why": "The lab machine has no Docker, and a new runtime for this lab is the owner's decision. The learner starts the same jar with the same command (stdio.sh); we built and ran the image once ourselves."
+   "where": "labs/mcp-production/chapters/11-ship-it.md (Try it: be the host)",
+   "what": "The learner cannot build or start the container image in the lab.",
+   "why": "The lab machine has no Docker, and another runtime is the owner's decision. The learner starts the same jar with the same command, and gets the exact commands for a computer with Docker. We ran those ourselves."
   },
   {
    "where": "labs/mcp-production (whole course)",
-   "what": "No limit per caller, and the change stop, the jobs and the acknowledgements live in the memory of one copy.",
-   "why": "Each would be a chapter or a task of its own. The promises are gone, and the release checklist of chapter 11 names both points as open."
+   "what": "The change stop, the jobs, the acknowledgements and the count behind the limit live in the memory of one copy, and the approval pages have no sign-in.",
+   "why": "A shared store and a browser sign-in are chapters of their own (COURSE_GAPS.md, the owner's decision). The release checklist of chapter 11 names both as open."
   },
   {
    "where": "labs/mcp-production/tests/ship-it/Ch28Check.java",
@@ -344,23 +575,15 @@
    "where": "labs/mcp-production/tests/tool-evals/Ch25Check.java",
    "what": "Check cannot tell whether a new description really helps the model, only that the missing fact is in it.",
    "why": "Checks never call a real model. The lesson says so and lets the learner measure (eval.sh)."
+  },
+  {
+   "where": "learners who did chapters 6 or 10 before today",
+   "what": "If they press Check again, two old answers are refused: a metadata document with both scopes (6), and makeCurrent() around the tool's work (10).",
+   "why": "Both were wrong, and Check tells what to change. All other old answers of chapters 5 to 11 were tried with the new files: they compile, start and pass."
   }
  ],
  "report_was_wrong": [],
- "outside": [
-  {
-   "file": "labs/mcp-servers/{starter,solution}/*/src/main/java/com/opsdesk/ApprovalController.java",
-   "change": "page() writes the id from the address and a.change() into HTML without escaping: use HtmlUtils.htmlEscape, as mcp-production does now."
-  },
-  {
-   "file": "labs/mcp-servers/{starter,solution}/14-whole-team/src/main/java/com/kaveri/assistant/Assistant.java:39",
-   "change": "ChatClient's toolCallbacks(...) is deprecated in Spring AI 2.1.1; use tools(...)."
-  },
-  {
-   "file": "labs/mcp-servers/{starter,solution}/*/src/main/java/com/opsdesk/TimelineStore.java:52,77",
-   "change": "INC-2041 and INC-2038 have the status OPEN, but their timelines say \"Acknowledged by the payments on-call engineer.\" In mcp-production the line is now \"The payments on-call engineer starts to look into it.\" (The first course shows the old line in chapters 5, 6, 8 and 14, so it needs new captures there.)"
-  }
- ],
+ "outside": [],
  "decisions": [
   "Drafts, approvals and running versions live in a shared folder (opsdesk.shared-dir, /tmp/opsdesk-shared), a stand-in for a database, so that two copies can really finish each other's work. The start command of each chapter empties it.",
   "An approval belongs to one draft, and rolling back is compare-and-change in one step.",
@@ -383,10 +606,22 @@
   ]
  },
  "tests": {
-  "validate": "✓ mcp-production, 1 of 1 labs valid (strict)",
-  "test_lab": "✓ mcp-production: starter fails every task, solution passes every task (whole lab on labbox/mcp-servers:v2 as rebuilt at 02:30; all 11 chapters: starter 0/2, solution 2/2; chapter 3 once more after the last change of a message, same result)",
-  "cmds": "93 commands; to look at 0; lost folder 0; shown output lines matched 194/215 = 90%. No command fails. After each of the 11 chapters Check says: all 2 tasks pass (the jars that the lessons built were still there). What differs are ids, times, token counts and the model's wording, and two places by design: the first evaluation of chapter 8 and the second probe of chapter 9 stand before the next task, and the tool runs them with the whole chapter finished. The lessons show what they print with only the first task done.",
-  "answers_tried_by_hand": "135 different answers over all 11 chapters (10, 8, 15, 10, 8, 11, 10, 7, 10, 15, 31): 116 wrong ones, all refused with a message that names the mistake, and 19 right ones written another way, all accepted."
+  "validate": "Round 2: ✓ mcp-production, 1 of 1 labs valid (strict)",
+  "test_lab": "Round 2, all 11 chapters, with the final checks and files: ✓ mcp-production: starter fails every task, solution passes every task",
+  "cmds": "Round 2, whole lab: mcp-production: 111 commands; need the real model 4; to look at 0; lost folder 0; shown output lines matched 253/290 = 87%. No command fails, and after each of the 11 chapters Check says: all 2 tasks pass. What differs are ids, times, tokens and the model's wording. While it ran, the description of cancel_job and the word lists of the checks of chapters 9 and 11 were changed, each before the run reached those chapters. After it, only texts changed.",
+  "answers_tried_by_hand": "Round 2: 51 different answers in chapters 1, 2, 5, 6, 8, 9, 10 and 11: 27 wrong ones, all refused with a message that names the mistake, and 24 right ones, all accepted. The projects of learners who did chapters 5 to 11 before were tried with the new files too.",
+  "validate_round_1": "✓ mcp-production, 1 of 1 labs valid (strict)",
+  "test_lab_round_1": "Round 2, all 11 chapters, with the final checks and files: ✓ mcp-production: starter fails every task, solution passes every task",
+  "cmds_round_1": "Round 2, whole lab: mcp-production: 111 commands; need the real model 4; to look at 0; lost folder 0; shown output lines matched 253/290 = 87%. No command fails, and after each of the 11 chapters Check says: all 2 tasks pass. What differs are ids, times, tokens and the model's wording. After this run only texts, the word lists of two checks and one sentence of an example changed.",
+  "answers_tried_by_hand_round_1": "135 different answers over all 11 chapters (10, 8, 15, 10, 8, 11, 10, 7, 10, 15, 31): 116 wrong ones, all refused with a message that names the mistake, and 19 right ones written another way, all accepted."
  },
- "model_spend_note": "1.72 million tokens of gpt-6-luna in 1,632 calls, 19 cents by the gateway's own count (budget: 40 cents). Most of it went into the measured rates of chapters 8 and 9. No check calls a model."
+ "model_spend_note": "Both rounds: 2.12 million tokens of gpt-6-luna in 1,967 calls, 23 cents by the gateway's own count (budget: 40 cents). Round 2 alone: about 0.40 million tokens, 4 cents, most of it for the measured rates of chapter 8. No check calls a model.",
+ "decisions_round_2": [
+  "Six new steps, the most the brief allows, and no new task, chapter, image or package. Everything else that was missing enlarged a step or went into Go deeper.",
+  "The four whole chapters of COURSE_GAPS.md stay open. Parts of all four are in the lessons now: the time limit and safe repeats (5), the client's way through the sign-in (6 and 7), the image and what a platform needs (11), and which data must be shared (11, the checklist). The two entries marked \"(a step)\" are done.",
+  "The leadership case expects a tool that looks at the one service. The model sometimes asked for all incidents of three days, which has the answer too. The lesson says that both views can be argued, and that such things are decided when a case is written.",
+  "Prometheus and Grafana are named with the exact dependency and address only: no rule in their language, because we could not run one here.",
+  "The three points about labs/mcp-servers from round 1 (escaping in ApprovalController, toolCallbacks, the timeline text) are repaired there by now, so 'outside' is empty.",
+  "Changed given files do not reach learners who have the chapter's folder already (files are never overwritten); new files do. The old projects run with the new files (tried for chapters 5 to 11)."
+ ]
 }

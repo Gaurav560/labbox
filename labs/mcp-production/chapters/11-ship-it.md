@@ -39,7 +39,8 @@ The **MCP Registry** (registry.modelcontextprotocol.io) is the official catalogu
 them: for each release one file, `server.json`. The file says what the server is, and where to get it. The program itself lies in a package
 registry, such as npm, PyPI or a registry for container images. Or it runs already, and the entry gives its address.
 
-The way from a release to the first answer is long, and five parties take part in it:
+The way from a release to the first answer is long, and five parties take part in it. The first one, the **pipeline**, is a list of steps that
+a server runs by itself when the code changes: build it, check it, publish it. (At the end of this chapter, you see one say no.)
 
 :::trace{title="From a release to the first answer"}
 | step | who | what happens |
@@ -217,6 +218,18 @@ read: why 23? Because `${OPSDESK_STATE_SECRET}` in `application.properties` has 
 itself as the key. That is what `environmentVariables` in your entry saves people from.
 
 The second answer is the safe one: nobody has signed in, so nobody is in the payments team.
+
+**The image itself, on your own computer.** This part is for later, and only if your computer has Docker, Java 25 and Maven. Copy this folder
+there. Then build the image, make a secret, and let `stdio.sh` start a container in place of the jar:
+
+```bash
+mvn -q clean package && docker build -t opsdesk .
+export OPSDESK_STATE_SECRET=$(openssl rand -hex 32)
+START="docker run -i -e OPSDESK_STATE_SECRET opsdesk" bash stdio.sh tools/call '{"name":"search_incidents","arguments":{"service":"CHECKOUT"}}' | jq -r '.result.content[0].text'
+```
+
+`-i` keeps the container's standard input open, so that the request gets in. `-e` hands it the secret, by its name. We did this with the
+finished project, and got the same two incidents as above, from inside the container.
 :::
 
 :::step{type=concept title="Renaming without breaking" file="11-ship-it/src/main/java/com/opsdesk/IncidentTools.java" line="57-69"}
@@ -275,7 +288,8 @@ From release 1.1.0 on, the tool `get_incident` is called `incident_details`:
 
 - `incident_details` does everything that `get_incident` did, and has the description that it had;
 - `get_incident` works on until 2.0.0, and nobody who calls it notices a difference;
-- whoever reads its description learns that it is old, what to use instead, and until when it works. Its title is up to you;
+- whoever reads its description learns in the first sentence that it is old, and then what to use instead and until when it works. Its title is
+  up to you;
 - this release is 1.1.0, in all four places.
 
 Press **Check**. It lists the tools, asks both names for an open incident, a resolved one and one that does not exist, compares the answers and the
@@ -295,8 +309,8 @@ Then Opsdesk, in the second terminal:
 rm -rf /tmp/opsdesk-shared && cd /workspace/11-ship-it && mvn -q -o spring-boot:run
 ```
 
-In the third, look at the two tools. Then be an old client that still calls `get_incident`, ask Opsdesk for its version, and last call a name that does
-not exist:
+In the third, look at the two tools. Then be an old client that still calls `get_incident`, ask Opsdesk for its version, and call a name that does
+not exist. The last command shows the numbers from chapter 10:
 
 ```bash run
 cd /workspace/11-ship-it && export OPSDESK_TOKEN=$(bash token.sh)
@@ -304,6 +318,7 @@ bash modern.sh tools/list | jq -c '.result.tools[] | select(.name == "get_incide
 bash modern.sh tools/call '{"name":"get_incident","arguments":{"id":"INC-2036"}}' get_incident | jq -r '.result.content[0].text'
 bash modern.sh server/discover | jq -c '.result._meta'
 bash modern.sh tools/call '{"name":"incident_info","arguments":{"id":"INC-2036"}}' incident_info | jq -c '.error'
+bash numbers.sh
 ```
 
 ```text
@@ -315,9 +330,12 @@ Team: platform. Opened: 2026-12-02T19:48.
 {"io.modelcontextprotocol/serverInfo":{"name":"opsdesk","version":"1.1.0"}}
 HTTP/1.1 400 
 {"code":-32602,"message":"Unknown tool: incident_info"}
+tool                    calls  failed     average     slowest
+get_incident                1       0       24 ms       24 ms
 ```
 
-The old client got its answer. The last line is what it would have got if you had only changed the name.
+The old client got its answer. The error about `incident_info` is what it would have got if you had only changed the name. And the table at the
+end answers a question for later: as long as `get_incident` stands in it, somebody still uses the old name.
 
 One user of the old name sits in your own project: the golden set of chapter 8. Open `src/main/resources/evals/golden.yaml`. Two questions
 still expect `get_incident`, so they would count the new name as a mistake. Write `incident_details` there. Then ask the model one of them five
@@ -346,22 +364,133 @@ release is not a feeling, it is a list of answers:
 | Can a change happen by mistake? | a person confirms, and Opsdesk looks again before it acts | 3 | an old form changes nothing after somebody else rolled back |
 | Can we stop all changes? | the tools for changes leave the list | 4 | `listen.sh` shows `notifications/tools/list_changed` at once |
 | What about long work? | jobs with a status and a way to cancel | 5 | a cancelled job stops |
+| And if a system behind Opsdesk does not answer? | a time limit, two more tries, then a break, and an answer that says when to try again | 5 | `--opsdesk.archive=down` |
 | Who is calling? | tokens from the sign-in service, made for Opsdesk | 6 | a token for another service gets 401 |
 | Who may do what? | a scope for each tool, a team for each incident, an owner for each draft and job | 7 | a token for reading gets 403, and the name of the missing scope |
+| Who changed what? | an audit record of every change, with the name from the token | 7 | `tail -n 1 /tmp/opsdesk-audit.jsonl` |
+| What if a caller does not stop? | a limit for each caller | 7 | `--opsdesk.requests-per-minute=5`: the sixth call gets 429, and the time to wait |
 | Does a model find the right tool? | descriptions that were measured | 8 | `eval.sh`: no fewer right answers than in the last release |
 | Can a stranger's text fool a model? | outside text stands in a fence, and a name comes from the token | 9 | `probe.sh`: the forged note is not believed, and no action carries another person's name |
 | What happened last Tuesday? | a span for each tool call, in the caller's trace | 10 | `spans.sh` |
+| Does anybody notice when calls fail? | numbers for each tool, and a rule for an alert | 10 | `numbers.sh` |
+| How much can one copy take? | about 1,400 to 1,700 searches a second on two processors, and 99 of 100 are answered within 48 ms | 11 | the load test in "Go deeper" |
 | Can others find it, and trust it? | one entry, one version, an image with its owner's label, and the old name still there | 11 | **Check** |
 
 `eval.sh` and `probe.sh` ask a real model, which costs a little and does not always answer the same. Run them before a release, and read the result.
-Everything else gives the same result every time, so a pipeline can do it after each change.
+Everything else gives the same result every time.
 
-An honest list also has the lines that are **still open**. Opsdesk has two. It does not limit how many calls one caller may make (chapter 7). And the
-change stop, the jobs and the acknowledgements live in the memory of one copy (chapters 4 and 5). Before Kaveri Cloud starts three copies, they need
-a place that all three share, as the drafts have since chapter 3.
+An honest list also has the lines that are **still open**. Opsdesk has three:
+
+- **The memory of one copy.** The change stop, the jobs, the acknowledgements and the count behind the limit live there (chapters 4, 5 and 7).
+  With three copies, the switch would stop the changes on one of them, and the other two would go on. Before Kaveri Cloud starts three, all this
+  needs a place that the copies share, as the drafts have since chapter 3.
+- **The approval pages.** Everybody who can reach Opsdesk's address can open them and press the button (chapter 7). They belong behind the company's
+  own sign-in page, with a role for change managers. Until then, an approval proves only that somebody pressed a button.
+- **The public address.** The entry promises `https://opsdesk.kaveri.cloud/mcp`, and Opsdesk still calls itself `localhost:8080`. "Go deeper" lists
+  what has to change.
 
 Check yourself: somebody improved a description, and now `eval.sh` finds 10 of 12 questions right, where the last release had all 12. Release it?
 (No. Look at the two questions first: the new words probably take calls away from another tool. Repair the description and run the set again.)
+:::
+
+:::step{type=try title="Try it: the pipeline says no" file="11-ship-it/ready.sh" line="10-28"}
+A list that people have to remember is forgotten on the day when everybody is in a hurry. So the lines that a program can decide belong in a
+**pipeline**. It runs the same steps after every change, on a fresh computer. When one of them fails, it stops, and nothing is published. (You will
+also hear the name CI, for continuous integration.)
+
+`ready.sh` is such a step. It needs no network, no token and no model, and it looks at three things: the four places with a version, whether the jar
+starts with the image's command, and whether every tool of the last release is still there with the same arguments. That list stands in
+`released-tools.txt`, as 1.0.0 had it. Build the jar, and ask:
+
+```bash run
+cd /workspace/11-ship-it && mvn -q -o package -DskipTests && bash ready.sh
+```
+
+```text
+ok    one version everywhere: 1.1.0
+ok    the jar starts as it does in the image, and answers over standard input and output
+ok    all 18 tools of the last release are still there. New: incident_details(id)
+```
+
+Now somebody is in a hurry and changes the name without a second thought. Do it in a copy of the project:
+
+```bash run
+rm -rf /tmp/hurry && cp -r /workspace/11-ship-it /tmp/hurry && cd /tmp/hurry
+sed -i 's/"get_incident"/"incident_info"/' src/main/java/com/opsdesk/IncidentTools.java
+mvn -q -o package -DskipTests && bash ready.sh; echo "exit code $?"
+```
+
+```text
+ok    one version everywhere: 1.1.0
+ok    the jar starts as it does in the image, and answers over standard input and output
+STOP  gone since the last release: get_incident(id). Whoever calls it gets an error. Keep it for now, or call this release 2.0.0.
+exit code 1
+```
+
+The code compiles, the jar starts, and whoever reads the change sees one better word. The list of the last release is what remembers the callers. The
+**exit code** is how a script answers a pipeline: 0 means go on, anything else means stop.
+
+And this is the pipeline around it. GitHub, for example, runs what stands in the folder `.github/workflows` of a repository. Your lab machine has no
+internet, so here you only read it. In a repository of your own, it is the file `.github/workflows/release.yml`:
+
+```yaml
+name: release
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      OPSDESK_STATE_SECRET: only-for-this-check-and-nothing-else
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "25" }
+      - run: mvn -q package && bash ready.sh
+
+  publish:
+    needs: check
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "25" }
+      - uses: docker/login-action@v4
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: the image
+        run: |
+          IMAGE=$(jq -r '.packages[0].identifier' server.json)
+          mvn -q package && docker build -t "$IMAGE" . && docker push "$IMAGE"
+      - name: the entry
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_PRIVATE_KEY }}
+        run: |
+          mcp-publisher login dns --domain=kaveri.cloud --registry=https://registry.kaveri.cloud
+          mcp-publisher publish
+```
+
+1. **When.** `on` names three moments: a push to `main`, a pull request, and a tag such as `v1.1.0`.
+2. **`check`** builds the jar and asks `ready.sh`, each time. So a mistake is found minutes after somebody made it, and not on the day of the
+   release.
+3. **`publish`** runs only for a tag, and only when `check` was green (`needs`). A release is two commands, `git tag v1.1.0` and
+   `git push origin v1.1.0`. Nobody pushes an image from a laptop.
+4. **The image's address** comes out of `server.json`, so the entry and the image cannot disagree.
+5. **The entry** goes to a registry of Kaveri Cloud's own (`--registry`), because Opsdesk is not public. `mcp-publisher` has to be installed in a step
+   before. The registry's documentation shows how, and how to check that the download is the real one.
+6. **The secrets** are kept in the repository's settings, and not in the file. GitHub makes `GITHUB_TOKEN` for this one run. The key for
+   the registry is yours, and whoever may change this file can use it. So a second person should read such a change.
+
+`eval.sh` and `probe.sh` are missing here on purpose. They cost money, and a model does not answer the same way each time. An alarm that is wrong now
+and then is soon ignored. A person runs them before setting the tag, and reads the result.
+
+Check yourself: one day `released-tools.txt` has to change. When? (As soon as 1.1.0 is out, to the 19 tools of 1.1.0. From then on, `incident_details`
+is a promise too.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -383,22 +512,63 @@ You want to remove `get_incident` in 2.0.0. How do you find out whether anybody 
 :::
 - [ ] Its description has said "Deprecated" for long enough now
 - [ ] The registry's entry shows how often each tool is called
-- [x] You look for spans named `tools/call get_incident`
+- [x] Opsdesk's own numbers show whether it still gets calls
 :::explain
-A description tells people something. It does not tell you whether they have read it. Every call of the old name leaves a span (chapter 10), and a
-registry never sees a call. If there are spans, talk to those callers first. And remember that a busy server keeps only a share of its traces: for this
-question, count the calls in your metrics, or keep every trace for a while.
+A description tells people something. It does not tell you whether they have read it. Opsdesk counts every call of the old name (chapter 10), and a
+registry never sees a call. If there are calls, find out who makes them, and talk to those teams first. Do not count the spans for this: a busy server
+keeps only a share of its traces.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: shipping in practice"}
+**From `localhost` to a public address.** On a platform, a proxy stands in front of Opsdesk. It ends HTTPS, and passes plain HTTP on. We sent
+Opsdesk requests such as this proxy sends them, to see what has to change:
+
+| What happens there | What Opsdesk needs |
+|---|---|
+| requests come for `opsdesk.kaveri.cloud` | this name in `opsdesk.allowed-hosts`, and the new address as the `resource` in `SecurityConfig` and in `audiences` |
+| the proxy says in the header `X-Forwarded-Proto` that the outside is HTTPS | `server.forward-headers-strategy=framework`. Without it, the link in the 401 begins with `http://` |
+| every few seconds, the platform asks whether Opsdesk is well | `/actuator/health/**` open without a token (`permitAll()`). Otherwise the answer is 401. The platform takes Opsdesk for dead, and starts it again and again |
+| more than one copy runs | the same `OPSDESK_STATE_SECRET` for all of them, and a place that they share for the rest |
+
+**How much can one copy take?** Find out before your users do. The MCP project has a tool for looking into servers, the **MCP Inspector**, and it can
+also send the same call again and again, many at the same time. It needs Node and the internet, so this is for your own computer. Start the sign-in
+service there, and Opsdesk with `--opsdesk.requests-per-minute=1000000`. Then:
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --protocol-era modern \
+  --header "Authorization: Bearer $(bash token.sh)" --method tools/call --tool-name search_incidents --tool-arg service=CHECKOUT \
+  --load --load-concurrency 20 --load-duration 15 --load-warmup 10 --format text
+```
+
+We sent it to the finished Opsdesk, in a lab machine with two processors:
+
+```text
+Load test `search_incidents` (concurrency 20, duration 15s)
+  Requests:   20946 in 15.01s (1395.02/s, 1395.02/s ok)
+  Outcomes:   20946 ok, 0 tool errors, 0 errors
+  Error rate: 0.00%
+  Latency:    min 3.99 / mean 14.09 / p50 10.92 / p90 24.7 / p95 30.14 / p99 47.63 / p99.9 97.5 / max 194 ms
+  Warm-up:    10.00814s, 11263 calls excluded (11263 ok, 0 failed)
+```
+
+- **Read `p99`, not the average.** `p99 47.63` says that 99 of 100 calls were answered within 48 ms. People remember the slowest calls.
+- **Warm up, and repeat.** Right after its start, Opsdesk managed only 744 calls a second. Java turns the busy parts of a program into fast machine
+  code while it runs. After that, three runs in a row gave 1406, 1704 and 1395. So a change of a tenth proves nothing.
+- **Test the slow tools too,** with few calls at a time. `summarise_incident` waits two seconds for a model, and each call costs money.
+- **With the limit of chapter 7 in place** the Inspector soon gives up, and prints what it was told: `Rate limited by the server (HTTP 429) on
+  tools/call. The server asked to retry after 59s.` So a client that we did not write understands our answer.
+
+**And for the release itself:**
+
 - **Publishing.** The official registry has a command-line tool, `mcp-publisher`. `login` proves who you are (GitHub, a DNS record or a file on your
   website), `validate` looks for mistakes in `server.json`, `publish` sends it. Other catalogues copy the registry from time to time, for example
   once an hour.
 - **Tries before a release.** Versions such as `1.2.0-1` and `1.2.0-2` sort before `1.2.0`. That is useful when you want to publish an entry several
   times until everything is right, and the final one last.
 - **A tag can be moved.** Somebody can push another image under the same tag. An address with a digest (`...@sha256:` and a checksum) always means
-  exactly one image, and the registry takes that too.
+  exactly one image, and the registry takes that too. The `@v7` behind an action in a pipeline is such a tag as well. Careful teams write the
+  commit's checksum there.
 - **One image, many places.** The image is the same in the test system and in production. Addresses, keys and allowed hosts come from the
   environment. Spring Boot reads each setting from there too: `OPSDESK_ALLOWEDHOSTS` sets `opsdesk.allowed-hosts`.
 - **Images age.** The Java and the Linux in the image get repairs every few weeks. Build it anew regularly, and let a scanner tell you what is
@@ -416,12 +586,14 @@ You can now:
 - say what belongs in an image and what must stay out, and prove with a label whose it is;
 - keep one version in the build, the server, the entry and the image;
 - rename a tool without breaking anybody: add, deprecate, measure, and remove only in a major release;
-- decide on a release with a list of things that you can try, and write down what is still open.
+- decide on a release with a list of things that you can try, and write down what is still open;
+- let a pipeline check every change, and stop a release that would break somebody.
 
 **The whole journey.** You started with an MCP server that worked, and made it one that others can rely on. Its state lives in handles and sealed forms
 and not in sessions. Its lists change while clients listen, and long work runs in the background. Callers bring tokens, and see and change only
-what is theirs. You measured how a real model reads your tools, marked what comes from outside and learned what a mark cannot do. You can look up what
-every call did. And you changed a name without anybody noticing.
+what is theirs. Every change is written down with a name, and no caller can keep Opsdesk busy alone. You measured how a real model reads your tools,
+marked what comes from outside and learned what a mark cannot do. You can look up what every call did, and a table shows which tool is in trouble. And
+you changed a name without anybody noticing.
 
 Where next: a system of your own. Take the one that your team asks about most often, give it three tools that only read, and walk through the checklist
 before anybody else connects to it.

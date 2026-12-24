@@ -31,7 +31,7 @@ An access token is that pass. One authority issues it; the guards who read it ch
 for, what it allows, **where** it is valid, and until when. A pass for Paris is no use at another gate.
 :::
 
-:::step{type=concept title="Opsdesk as an OAuth resource server" file="06-oauth/src/main/java/com/opsdesk/SecurityConfig.java" line="1-25"}
+:::step{type=concept title="Opsdesk as an OAuth resource server" file="06-oauth/src/main/java/com/opsdesk/SecurityConfig.java" line="1-28"}
 The roles, as MCP's authorization specification names them:
 
 | Role | Here |
@@ -41,12 +41,12 @@ The roles, as MCP's authorization specification names them:
 | resource server | Opsdesk: it checks tokens, nothing else |
 
 How does a client that has never seen Opsdesk learn where to sign in? With **Protected Resource Metadata** (RFC 9728), a small
-JSON document that the MCP specification requires of HTTP servers:
+JSON document. Signing in is optional in MCP, but a server that asks for tokens must publish this document:
 
 1. The client calls `http://localhost:8080/mcp` without a token and gets **401** with
    `WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"`.
 2. It follows that link. The document names the **resource** it is about, the **authorization servers** to sign in at, and the
-   scopes the resource knows.
+   **scopes** to begin with. A scope is a name for what a token allows, like `incidents:read`.
 3. It signs in at that authorization server, asking for a token **for this resource**, and calls again.
 
 Between steps 2 and 3 the client must check one thing: the `resource` in the document has to be exactly the address that it
@@ -71,7 +71,8 @@ Metadata is a promise to clients. You will write one that is true.
 
 Opsdesk also stops using sessions and CSRF protection (CSRF is an attack in which another web page makes a signed-in browser
 send a request; Spring stops it with a secret in every form). Here every request carries its own token, and a browser does not
-add tokens by itself. The change manager's approval pages stay open for now (`/approvals/**`); chapter 7 is about people.
+add tokens by itself. The change manager's approval pages (`/approvals/**`) stay open in this course. They need a sign-in for the browser, and
+the release checklist in chapter 11 has this on its list of open points.
 
 Check yourself: why must Opsdesk never ask the client for the user's password? (The sign-in service is the only place
 passwords go. A resource server that handles passwords becomes a second place to steal them from.)
@@ -148,9 +149,12 @@ WWW-Authenticate: Bearer resource_metadata="http://localhost:3000/.well-known/oa
 2. `oauth2ResourceServer(o -> o.jwt(...))` makes this a resource server. JWT is the token's format: a signed piece of JSON.
 3. `protectedResourceMetadataCustomizer` gets a builder `b`. Each call on it becomes one entry of the document. Compare the two.
 4. The issuer comes from the settings, so it is written down in one place only.
+5. `scope` names the scope to **begin with**, and nothing more. When the 401 names no scope, as here, MCP tells a client to ask for
+   **every** scope on this list. The dashboard has another one, for deleting numbers. It is not on the list, so nobody asks for it
+   without need. MCP's security guide puts "Publishing all possible scopes" first in its list of common mistakes.
 :::
 
-:::step{type=task task=resource_metadata title="Your turn: a resource server" file="06-oauth/src/main/java/com/opsdesk/SecurityConfig.java" line="13-25"}
+:::step{type=task task=resource_metadata title="Your turn: a resource server" file="06-oauth/src/main/java/com/opsdesk/SecurityConfig.java" line="16-28"}
 Tokens replace the shared key. There are three things to do.
 
 **1. The key goes.** Delete `ApiKeyFilter.java`, and in `application.properties` the setting `opsdesk.api-key` with its comment:
@@ -173,11 +177,12 @@ the sign-in service does: it fetches the keys when the first token comes.)
 | CSRF protection and sessions | none |
 | the resource | the address that MCP clients call: `http://localhost:8080/mcp` |
 | the authorization server | the issuer from the settings |
-| the scopes | `incidents:read` and `incidents:write` |
+| the scope to begin with | `incidents:read` |
 | the name | `Opsdesk, Kaveri Cloud's incident desk` |
 | tokens bound to TLS certificates | no |
 
-The libraries are in `pom.xml` already (`spring-boot-starter-security` and `spring-boot-starter-oauth2-resource-server`).
+The libraries are in `pom.xml` already (`spring-boot-starter-security` and `spring-boot-starter-oauth2-resource-server`), and the
+imports that you need are at the top of `SecurityConfig.java`.
 
 Press **Check**. It runs Opsdesk with a stand-in for the sign-in service. It knocks without a token, follows the link in your
 401 as a client does, and reads your document. Then it comes back with a token.
@@ -211,15 +216,40 @@ WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oa
     "http://localhost:9090"
   ],
   "scopes_supported": [
-    "incidents:read",
-    "incidents:write"
+    "incidents:read"
   ],
   "resource_name": "Opsdesk, Kaveri Cloud's incident desk"
 }
 ```
 
-The `resource` is the address we called, so the document counts. `token.sh` does the next step of the client: it signs in as the
-assistant and asks for a token for Opsdesk. `modern.sh` sends the token that it finds in the variable `OPSDESK_TOKEN`:
+The `resource` is the address we called, so the document counts, and it sends us to the sign-in service. Go on by hand. Ask there
+where the tokens come from. Then be the assistant, with its name and secret, and ask for one. Ask a second time for more than the
+assistant may have:
+
+```bash run
+SIGNIN=$(curl -s http://localhost:8080/.well-known/oauth-protected-resource | jq -r '.authorization_servers[0]')
+TOKENS=$(curl -s $SIGNIN/.well-known/oauth-authorization-server | jq -r .token_endpoint)
+echo "tokens come from $TOKENS"
+ask() {
+  curl -s -u assistant:lab-only-assistant-secret $TOKENS -d grant_type=client_credentials -d "scope=$1" -d resource=http://localhost:8080/mcp |
+    jq -c 'if .access_token then .access_token |= .[:20] + "..." else . end'
+}
+ask "incidents:read"
+ask "incidents:read incidents:write"
+```
+
+```text
+tokens come from http://localhost:9090/oauth2/token
+{"access_token":"eyJraWQiOiJiYzJhYjA1...","scope":"incidents:read","token_type":"Bearer","expires_in":299}
+{"error":"invalid_scope"}
+```
+
+The first answer is a token (we cut it short), with its scope and its lifetime in seconds. The second is the reason for your short
+list of scopes. A client that asks for more than it may have gets **no token at all**, not a smaller one. With `incidents:write` on
+the list, every client without another hint would ask for both, and the assistant would stand outside.
+
+`token.sh` is the first of these two requests as a script. `modern.sh` sends the token that it finds in the variable
+`OPSDESK_TOKEN`:
 
 ```bash run
 cd /workspace/06-oauth && export OPSDESK_TOKEN=$(bash token.sh)
@@ -245,9 +275,17 @@ A token is checked in four ways, all from settings:
 
 The last is the one teams forget, and MCP's specification insists on it. Kaveri Cloud's metrics dashboard
 (`http://localhost:3000`) accepts tokens from the same sign-in service. Without an audience check, a token the
-assistant got for the dashboard works at Opsdesk too; worse, a malicious server that receives a user's token could
-replay it against Opsdesk (the "confused deputy" and "token passthrough" problems in the specification's security
-guidance).
+assistant got for the dashboard works at Opsdesk too. And whoever breaks into the dashboard can take the tokens that arrive there
+and use them at Opsdesk.
+
+MCP's security guide names two more mistakes with tokens. Their names sound alike, so here they are side by side:
+
+| Mistake | What goes wrong | The rule |
+|---|---|---|
+| **token passthrough** | a server hands the token that it received on to the next system. That system cannot tell the server from its caller, and its logs name the wrong one | a server gets a token of its own for every system that it calls |
+| **confused deputy** | a server with rights of its own is tricked into using them for somebody else. In MCP: a server signs in at another company **for** its users, always under the same name. A user agreed to that name once, and the other company does not ask again. Now an attacker's program comes through the same server, and nobody asks the user | such a server asks the user itself, for every new program, before it sends them on |
+
+Opsdesk signs in nowhere for its users, so the second one cannot happen here. Remember the name for the day when a server of yours does.
 
 The fix has two halves. The client asks for a token **for a resource** (RFC 8707: `resource=http://localhost:8080/mcp`),
 and the sign-in service writes that into the token's `aud` claim (the `audienceFromResource` customizer in `signin/`). A
@@ -274,7 +312,8 @@ gets its own token for that service.)
 
 :::step{type=task task=audience_check title="Your turn: tokens for Opsdesk only" file="06-oauth/src/main/resources/application.properties" line="50-53"}
 A token for the dashboard has the right signature, the right issuer and time left. Opsdesk lets it in so far. Try it if you like:
-the command is in the next step.
+the command is in the next step. You will see **400**, and that is not a refusal at the door. The token was accepted, and only then
+did Opsdesk look at the message, `{}`, and find nothing in it. A refused token gives 401.
 
 Spring checks the audience only if you tell it which one to expect. The setting stands next to the two you have,
 `spring.security.oauth2.resourceserver.jwt.audiences`. Give it the value that a token for Opsdesk carries. You have just seen
@@ -305,6 +344,107 @@ WWW-Authenticate: Bearer error="invalid_token", error_description="An error occu
 
 The token is genuine, and Opsdesk says what is wrong with it: `The aud claim is not valid`. The link to the metadata is there
 again, so the client can find out which token it needs.
+
+**And with a real sign-in service?** Kaveri Cloud's is a small program in your folder. At work it will be Microsoft Entra ID, Auth0,
+Keycloak or another one. Opsdesk needs no new code for it, because your three settings name it. Open
+`https://<its address>/.well-known/openid-configuration` in a browser, and copy `issuer` and `jwks_uri` from there, letter by letter.
+What differs is how such a service fills `aud`:
+
+| Service | `aud` in a token for Opsdesk |
+|---|---|
+| Keycloak | it does not look at `resource`, unless you start it with `--features=resource-indicators` (still experimental there). Without that, give the scope an **Audience** mapper with Opsdesk's address |
+| Auth0 | it has a parameter of its own, `audience`. It takes `resource` too, once you switch on the "Resource Parameter Compatibility Profile" in its settings |
+| Amazon Cognito | the address from `resource`, as here, but only when a **person** signs in on Cognito's own page. A program's token (client credentials) cannot be made for a resource |
+| Microsoft Entra ID | in its v2.0 tokens always the client ID of Opsdesk's registration there, not Opsdesk's address. So this ID goes into `audiences`. The scopes stand in the claim `scp`, which Spring reads as well |
+
+So get one real token first, take it apart as you did above, and only then write `audiences`. (This is for your own project: the lab
+machine cannot reach these services.)
+:::
+
+:::step{type=try title="Try it: a person signs in" file="06-oauth/person.sh" line="16-57"}
+So far a program signed in, with a secret of its own. Most people meet Opsdesk through an assistant on their own computer, in an
+editor or a chat program. Such an assistant cannot keep a secret: everybody who installs the program could read it there. And it must
+never see the person's password.
+
+For this, OAuth has the **authorization code flow**. The assistant opens the browser, and the person signs in on the sign-in service's
+own page. Then the browser comes back to the assistant with a **code**, and the assistant changes the code into a token. The code
+travels in the browser's address, where other programs on the computer may read it. So MCP asks every client for one more protection,
+**PKCE** (Proof Key for Code Exchange, spoken "pixy"):
+
+| Part | What it is | Who sees it |
+|---|---|---|
+| verifier | a long random text, new for every sign-in | the assistant keeps it to itself |
+| challenge | the SHA-256 of the verifier | goes out in the browser's address: anybody may see it |
+| code | proof that the person has signed in. It works once, for a few minutes | comes back in the browser's address |
+| the verifier again | goes with the code, straight to the sign-in service, which computes its SHA-256 and compares | only the sign-in service |
+
+Nobody can compute the verifier from the challenge. So the code alone is worth nothing. Our sign-in service knows such an assistant,
+`laptop-assistant`, and one person, Meera, an engineer in the payments team. There is no browser in the lab machine, so the script
+`person.sh` plays both the assistant and Meera's browser. It shows the steps, and it follows the link from the 401 as you did:
+
+```bash run
+cd /workspace/06-oauth && export OPSDESK_TOKEN=$(bash person.sh)
+claims() { jq -Rc 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson'; }
+claims <<< "$OPSDESK_TOKEN" | jq -c '{sub, aud, scope}'
+bash modern.sh tools/call '{"name":"search_incidents","arguments":{"service":"CHECKOUT"}}' search_incidents | jq -r '.result.content[0].text'
+```
+
+```text
+1. Opsdesk answers 401, and its document sends the assistant to http://localhost:9090. The assistant will ask for incidents:read.
+2. The assistant makes up the verifier and keeps it to itself. The challenge is its SHA-256: AufrG673V7_zKI1edO8kTmNM-SHO_FExYEK0Fcehhck
+3. It opens the browser: http://localhost:9090/oauth2/authorize?response_type=code&client_id=laptop-assistant&scope=incidents:read&state=55Jc4aRyc3Ob&code_challenge=AufrG673V7_zKI1edO8kTmNM-SHO_FExYEK0Fcehhck&code_challenge_method=S256&resource=http://localhost:8080/mcp&redirect_uri=http://127.0.0.1:7777/callback
+   The sign-in service shows its own login page. Meera types her password there, and nowhere else.
+4. The browser comes back: http://127.0.0.1:7777/callback?code=Sez_JMwAmol7...&state=55Jc4aRyc3Ob
+5. The assistant sends the code and the verifier, and gets a token for incidents:read.
+{"sub":"meera","aud":"http://localhost:8080/mcp","scope":["incidents:read"]}
+INC-2041 SEV2 open: Card payments time out for some shops (team payments, since 2026-12-03T09:12)
+INC-2043 SEV3 acknowledged: Coupon codes rejected on the mobile app (team growth, since 2026-12-03T10:40)
+```
+
+Look at the long address in step 3: the challenge is in it, the verifier is not. The `state` is a random text too. The assistant
+compares it when the browser comes back, so that it does not take the answer to somebody else's sign-in.
+
+`sub` is `meera` now, and no longer `assistant`. Opsdesk knows which person is asking, and you changed nothing for it: Opsdesk checks a
+token, however its owner came by it. Now somebody else reads the code on its way back, and is faster than the assistant:
+
+```bash run
+cd /workspace/06-oauth && bash person.sh thief 2>&1 | tail -2
+```
+
+```text
+4. The browser comes back: http://127.0.0.1:7777/callback?code=NIJzQxZP7crU...&state=mEWXXQbhlxRA
+5. A thief has the code, but not the verifier. The answer: {"error":"invalid_grant"}
+```
+
+The code was genuine. Without the verifier the sign-in service gives nothing for it.
+
+**How did the sign-in service know this assistant?** Somebody wrote it into its settings, together with the one address that its codes
+may go to (`signin/src/main/resources/application.properties`, lines 12 to 17). This is called **pre-registration**, and it works
+as long as you know every assistant. For one that nobody has registered, MCP has **Client ID Metadata Documents**: the client's id
+is a web address, and at this address is a document about the client:
+
+```json
+{
+  "client_id": "https://notes.example.com/oauth/client.json",
+  "client_name": "Notes, an assistant for engineers",
+  "redirect_uris": ["http://127.0.0.1:7777/callback"]
+}
+```
+
+The sign-in service fetches it, and checks that `client_id` is exactly the address that it fetched, and that the address for the code
+is in the list. A sign-in service that can do this says so in its own document. Ask ours:
+
+```bash run
+curl -s localhost:9090/.well-known/oauth-authorization-server | jq -c '{code_challenge_methods_supported, client_id_metadata_document_supported}'
+```
+
+```text
+{"code_challenge_methods_supported":["S256"],"client_id_metadata_document_supported":null}
+```
+
+PKCE it knows (`S256` is the SHA-256 from the table). A client must stop when this entry is missing. The other entry is missing here,
+so at Kaveri Cloud somebody registers each assistant by hand. The older way, in which a client registers itself with a request
+(Dynamic Client Registration), is deprecated since the 2026-07-28 revision.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -335,23 +475,23 @@ service would work everywhere, and one leaked token would open every service.
 :::
 
 :::step{type=deep-dive title="Go deeper: OAuth for MCP in practice"}
-- **People, not only programs.** The assistant here uses client credentials (a program signing in as itself). For an
-  engineer using an assistant, clients use the authorization code flow with PKCE, in a browser; Opsdesk's side is the
-  same: check the token.
-- **Client registration.** Our sign-in service knows its client in advance (pre-registration). For clients nobody knows, the
-  2026-07-28 revision wants Client ID Metadata Documents: the client's id is a web address with a document about it. Dynamic
-  client registration, the older way, is deprecated and stays only for old clients and servers.
 - **Short tokens, refresh elsewhere.** Five-minute tokens limit the damage of a leak; the client refreshes them with
   the sign-in service, never with Opsdesk.
+- **Sign-in managed by the company.** People at Kaveri Cloud also use MCP servers of other companies, and each of those has a sign-in
+  service of its own. Must everybody say yes at every one of them? Not with MCP's extension **Enterprise-Managed Authorization**. A
+  person signs in to the assistant once, with the company account. For each server, the assistant asks the **company's** sign-in service
+  for a signed note: this is Meera, and she may use that server. It takes the note to the server's own sign-in service, and gets the
+  access token there. So the company decides in one place who may use what, and ends it in one place when somebody leaves.
 - **`mcp-server-security`.** The Spring AI community project `mcp-security` packages these settings for MCP servers (and API
   keys). Knowing the plain Spring Security setup first makes it easy to read.
 - **Behind a proxy.** Clients call the public address, for example `https://opsdesk.kaveri.cloud/mcp`. That address, not
   `localhost`, then belongs into `resource` and `audiences`.
 - **HTTPS.** Tokens are bearer credentials: anyone holding one can use it until it expires. Outside localhost, only over
   TLS.
-- **Spec and docs:** MCP specification 2026-07-28, "Authorization", "Authorization Server Discovery" and "Security best
-  practices" (token passthrough, confused deputy); RFC 9728 (Protected Resource Metadata, section 3.3 for the `resource`
-  rule); RFC 8707 (Resource Indicators); Spring Security, "OAuth 2.0 Resource Server JWT".
+- **Spec and docs:** MCP specification 2026-07-28, "Authorization" ("Scope Selection Strategy" for the short list), "Authorization
+  Server Discovery", "Client Registration" and "Security best practices" (token passthrough, confused deputy, scope minimization); RFC
+  9728 (Protected Resource Metadata, section 3.3 for the `resource` rule); RFC 8707 (Resource Indicators); RFC 7636 (PKCE); Spring
+  Security, "OAuth 2.0 Resource Server JWT".
 :::
 
 :::step{type=recap}
@@ -359,9 +499,10 @@ You can now:
 
 - describe MCP's OAuth roles: authorization server, client, resource server;
 - make a Spring server a resource server, and serve Protected Resource Metadata from Spring Security;
-- point every 401 to the metadata, and keep the metadata truthful, first of all its `resource`;
+- point every 401 to the metadata, and keep the metadata truthful: its `resource`, and only the scope to begin with;
 - validate signature, issuer, expiry and audience, and explain token passthrough and the confused deputy;
-- get a token for a resource with RFC 8707's `resource` parameter.
+- follow the link from a 401 by hand, and get a token for a resource with RFC 8707's `resource` parameter;
+- explain how a person signs in for an assistant with a code and PKCE, and how a sign-in service gets to know an assistant.
 
 Next, chapter 7: what each caller may do (scopes), and what each team may see.
 :::

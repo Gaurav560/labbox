@@ -37,11 +37,31 @@ The pattern has three operations:
 | `job_status(id)` | reads the job | `working` (hour N of M), `completed` (the result), `failed`, or `cancelled` |
 | `cancel_job(id)` | marks the job to stop | at once; the work stops at its next check |
 
-These status names are not invented here. MCP's **Tasks extension** (`io.modelcontextprotocol/tasks`, from the ext-tasks
-repository) standardises exactly this: a request may return a task id instead of a result, and clients call `tasks/get`
-and `tasks/cancel`, with the statuses `working`, `input_required`, `completed`, `failed` and `cancelled`. We searched the
-lab's libraries: neither the MCP Java SDK 2.2.1 nor Spring AI 2.1.1 implements it yet. So Opsdesk offers the same shape as
-ordinary tools, which every client can already call; moving to the extension later changes the wire, not the design.
+These status names are not invented here. They come from MCP's **Tasks extension** (`io.modelcontextprotocol/tasks`), which makes jobs
+a part of the protocol. This is how an export would go with it:
+
+:::trace{title="The same export with the Tasks extension"}
+| step | who | what happens |
+|---|---|---|
+| 1 | the client | calls `export_logs`, and says in its `clientCapabilities` that it knows the extension |
+| 2 | Opsdesk | answers at once with `resultType: "task"`, a `taskId`, the status `working` and a `pollIntervalMs` |
+| 3 | the client | sends `tasks/get` with the `taskId`, no more often than `pollIntervalMs` says |
+| 4 | Opsdesk | answers with the status. At the end it is `completed`, and the tool's whole `result` stands next to it |
+| 5 | the model | reads the result. It never saw the waiting |
+:::
+
+Compare it with Opsdesk's three tools:
+
+- **Who asks.** With tools, the model has to call `job_status` again and again, and every round costs tokens. With the extension, the
+  client asks, a program.
+- **Cancelling** is the same: `tasks/cancel` asks for it, and the server stops when it can.
+- **What `failed` means.** An export that went wrong is `failed` in Opsdesk. In the extension it is `completed`, with a result that says
+  `isError: true`. There, `failed` is only for errors of the protocol itself.
+- **One status more,** `input_required`: the task waits for a person's answer, and the client sends it with `tasks/update`.
+
+Both sides must know the extension. We searched the lab's libraries: neither the MCP Java SDK 2.2.1 nor Spring AI 2.1.1 has it yet. So
+Opsdesk offers the same shape as ordinary tools, which every client can already call. Moving to the extension later changes the
+messages, not the design.
 
 Four rules make jobs safe:
 
@@ -179,6 +199,24 @@ completed: Exported 1719 lines of checkout logs (the last 24 hours of 3 December
 ```
 
 The first line came at once. In the thirteen seconds after it, this terminal could have done something else.
+
+Could a client use the Tasks extension here? A server lists what it can do in its answer to `server/discover`. Ask, and then try one of
+the extension's messages all the same:
+
+```bash run
+cd /workspace/05-long-jobs
+bash modern.sh server/discover | jq -c .result.capabilities
+bash modern.sh tasks/get '{"taskId":"job_1"}' | jq -c .error
+```
+
+```text
+{"completions":{},"prompts":{"listChanged":true},"resources":{"subscribe":true,"listChanged":true},"tools":{"listChanged":true}}
+HTTP/1.1 404 
+{"code":-32601,"message":"Method not found: tasks/get"}
+```
+
+A server that knows the extension has it in this list, under `extensions`. Opsdesk's list has no such entry, and `tasks/get` is a method
+that it has never heard of. So a client knows before it calls: from this server, no answer will ever be a task.
 :::
 
 :::step{type=task task=job_cancel title="Your turn: cancel, and forget" file="05-long-jobs/src/main/java/com/opsdesk/ExportJobs.java" line="51-54"}
@@ -219,12 +257,96 @@ ask cancel_job "{\"id\":\"$JOB\"}"
 ```
 
 ```text
-Cancelling job job_qbztCVT3ToFlw8poqPs7dQ: it stops before its next hour. job_status will say cancelled.
+Cancelling job job_qbztCVT3ToFlw8poqPs7dQ: it stops before its next hour. job_status says how it ended.
 cancelled: stopped after hour 4 of 24.
 Job job_qbztCVT3ToFlw8poqPs7dQ already cancelled; nothing to cancel.
 ```
 
 The last line is a second cancel. It changes nothing, and says so.
+
+A cancel can also come too late. During the last hour the export does not look again whether it should stop: it finishes, and
+`job_status` says `completed`. That is the honest answer, because the work was done. So the answer of `cancel_job` promises nothing
+about the end, and sends you to `job_status`.
+:::
+
+:::step{type=try title="Try it: an archive that does not answer" file="05-long-jobs/src/main/java/com/opsdesk/Patience.java" line="50-79"}
+So far the archive was slow, but it always answered. One day it will not: the network breaks, a disk is full, somebody restarts it.
+An export that waits for ever stays `working` for ever, and keeps one of the two workers. Two such exports, and nobody at Kaveri
+Cloud can export anything.
+
+That is why `LogArchive` asks the archive through `Patience.java`, which is open in the editor. It makes four decisions:
+
+1. **A time limit.** Reading one hour of logs takes half a second, so one try may take one second. A limit that is too short gives up
+   on good answers. One that is too long fills the workers.
+2. **Two more tries.** Many failures are over in a moment. The pauses between the tries grow (about 200 ms, then 600 ms), and each has a
+   small random part, the **jitter**. If a hundred programs came back at the same moment, they would knock over an archive that has
+   just got up. Spring's `RetryTemplate` does all this. It came with Spring 7.
+3. **Only questions that change nothing.** Reading twice does no harm. Doing something twice can.
+4. **A break.** After three tries without an answer, nobody asks the archive for 30 seconds. New exports fail at once, instead of
+   taking a worker for four seconds each, and the archive has time to recover. This is called a **circuit breaker**.
+
+The setting `opsdesk.archive` makes the archive misbehave. Begin with `slow`: every fourth hour hangs at the first try. Restart
+Opsdesk in the first terminal:
+
+```bash run
+rm -rf /tmp/opsdesk-shared && cd /workspace/05-long-jobs && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--opsdesk.archive=slow
+```
+
+In the second terminal, export six hours, and ask every two seconds:
+
+```bash run
+cd /workspace/05-long-jobs
+ask() { bash modern.sh tools/call "{\"name\":\"$1\",\"arguments\":$2}" "$1" | jq -r '.result.content[0].text'; }
+JOB=$(ask start_log_export '{"service":"CHECKOUT","hours":6}' | grep -o 'job_[A-Za-z0-9_-]\{22\}')
+for pause in 2 2 2; do sleep $pause; ask job_status "{\"id\":\"$JOB\"}"; done
+```
+
+```text
+working: checkout, hour 2 of 6. Ask again in a few seconds.
+working: checkout, hour 5 of 6. Ask again in a few seconds.
+completed: Exported 450 lines of checkout logs (the last 6 hours of 3 December); 90 card numbers masked.
+```
+
+One hour hung, and the export is complete all the same. It only took a second longer. The first terminal knows why: a line there ends
+with `the log archive: no answer within 1000 ms`.
+
+Now `down`: the archive never answers.
+
+```bash run
+rm -rf /tmp/opsdesk-shared && cd /workspace/05-long-jobs && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--opsdesk.archive=down
+```
+
+Start one export, and look at it after five seconds. Then start another one, and look at it after one second:
+
+```bash run
+cd /workspace/05-long-jobs
+ask() { bash modern.sh tools/call "{\"name\":\"$1\",\"arguments\":$2}" "$1" | jq -r '.result.content[0].text'; }
+for wait in 5 1; do
+  JOB=$(ask start_log_export '{"service":"CHECKOUT","hours":6}' | grep -o 'job_[A-Za-z0-9_-]\{22\}')
+  sleep $wait
+  ask job_status "{\"id\":\"$JOB\"}"
+done
+```
+
+```text
+failed: The export failed: the log archive does not answer: three tries, 1000 ms each. Try again after 2026-12-24T03:11:46Z.
+failed: The export failed: the log archive did not answer a moment ago, so it was not asked again. Try again after 2026-12-24T03:11:46Z.
+```
+
+The first export needed about four seconds to give up. The second one never asked. Read both answers as a model does: they say what is
+wrong, and from when on another try makes sense. Without the time, a model would try again at once, and again.
+
+**May an assistant repeat a call?** The same question comes back between the assistant and Opsdesk. An answer gets lost on the way, and
+the assistant does not know whether its call arrived. Three of Opsdesk's tools, three answers:
+
+| Called twice | What happens | So |
+|---|---|---|
+| `job_status`, `cancel_job` | nothing more than after one call | repeat it. Their annotations say so (`readOnlyHint`, `idempotentHint`), and a client may read them |
+| `start_log_export` | a second job does the same work again | a waste. The client could send a key of its own with the start; the server keeps it, and answers with the same job when the key comes again |
+| `rollback_deploy` | the second call is refused | safe. The draft's handle works only once (chapters 2 and 3), so it already is such a key |
+
+Such a key, one name for one piece of work, is called an **idempotency key**. (Idempotent means: doing it twice changes no more than
+doing it once.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -261,10 +383,14 @@ status of its own for them ("queued"), and refuse new jobs when the queue is lon
   has the same key. That changes in the next chapters, and from chapter 7 on a job belongs to the engineer who started it.
 - **Polling politely.** Tell clients how often to ask (the Tasks extension has a suggested interval). Or let them listen:
   a job could have a status resource with `resources/updated` (chapter 4).
-- **The Tasks extension** also covers `input_required` during a task (a confirmation half way) via `tasks/update`, and
-  durable task ids across client restarts.
+- **When the client crashes.** The Tasks extension wants a task to be stored before its id goes out. Then a client can keep the id, start
+  again an hour later, and ask on. Opsdesk's jobs outlive a client in the same way, but not a restart of Opsdesk.
+- **Patience elsewhere.** Opsdesk's call to its own model has a time limit and one more try too: look for `chat.timeout` and
+  `chat.max-retries` in `application.properties`. For a system that you call over HTTP, set `spring.http.clients.connect-timeout` and
+  `spring.http.clients.read-timeout`. For a method of your own, Spring 7 has the annotation `@Retryable`. Circuit breakers with more
+  settings are in the library Resilience4j.
 - **Spec and docs:** MCP Tasks extension (ext-tasks, `io.modelcontextprotocol/tasks`); MCP specification 2026-07-28,
-  "Cancellation"; Java, `java.util.concurrent.ExecutorService`.
+  "Cancellation"; Java, `java.util.concurrent.ExecutorService`; Spring Framework reference, "Resilience Features".
 :::
 
 :::step{type=recap}
@@ -273,7 +399,8 @@ You can now:
 - turn slow work into a job: start at once, run in the background, follow by id;
 - report `working`, `completed`, `failed` and `cancelled`, the statuses of MCP's Tasks extension;
 - cancel cooperatively, at a safe point;
-- bound background work with a fixed pool, end every job, and expire old results.
+- bound background work with a fixed pool, end every job, and expire old results;
+- ask a slow system with a time limit, repeat only what may be repeated, and leave it alone for a while when it is down.
 
 That ends Part 1. Next, Part 2, chapter 6: signing in with OAuth, so Opsdesk knows **who** is calling.
 :::

@@ -88,7 +88,8 @@ Without sessions, a server has two ways to keep state from one request to the ne
 A handle is safe only if three things hold:
 
 1. **Unguessable.** It must be random enough that nobody can find someone else's: 16 bytes (128 bits) from
-   `java.security.SecureRandom`, not a counter and not `java.util.Random` (which is predictable).
+   `java.security.SecureRandom`, not a counter and not `java.util.Random` (which is predictable). `UUID.randomUUID()` would be safe
+   too: it has 122 random bits, also from a secure generator. We make our own because 22 characters are shorter than its 36.
 2. **Short-lived.** It expires. A rollback draft from yesterday describes yesterday's versions.
 3. **Checked every time.** Unknown, expired or already used: refused, with a message that tells the model what to do.
 
@@ -184,8 +185,9 @@ looks at the time.
 
 :::step{type=concept title="Refusals that help" file="02-handles/src/main/java/com/opsdesk/RollbackDrafts.java" line="53-65"}
 You asked the colleague's `draft_status` for `rb-9`, and it said `No value present`, twice. Those are Java's own words: the code
-calls `orElseThrow()`, and when a tool method throws, Spring AI puts the exception's message into the answer. A model that reads
-"No value present" has no idea what to do next.
+calls `orElseThrow()`, and when a tool method throws, Spring AI answers with two lines: the exception's message, and the message of
+the exception that caused it. This one has no other cause, so both lines are the same. A model that reads "No value present" has no
+idea what to do next.
 
 The answer should say what happened and what to do instead. The specification asks for the same: an expired or unknown handle
 gets a tool error that says so, so that the model can recover and make a new one. `Results.error` makes such an error:
