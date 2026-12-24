@@ -464,7 +464,8 @@ rm my.key my.pub question.txt answer.sig
 Signature Verification Failure
 ```
 
-The old answer is worth nothing. That is, in short, what `ssh` does each time you sign in.
+The old answer is worth nothing. That is, in short, what `ssh` does each time you sign in. (What you sign there also holds a
+number that belongs to this one connection, so your answer is good for this connection and no other.)
 
 **On your own computer.** Linux, macOS and Windows have `ssh` (on Windows, in PowerShell). We ran this from a laptop to a practice
 server; put your own user name and server in place of ours.

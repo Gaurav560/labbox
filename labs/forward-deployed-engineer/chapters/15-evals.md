@@ -54,8 +54,8 @@ Two rules for the report:
 :::
 
 :::step{type=example title="Worked example: counting right answers"}
-This is only to read; it is not in your project. The library scanner from chapter 14 read three books. For each book we
-already know which of its two fields were right:
+This is only to read; it is not in your project. A library has a scanner that reads the covers of its books and fills in two
+fields, the title and the shelf. It has read three books, and for each we already know which fields were right:
 
 ```python
 checks = [
