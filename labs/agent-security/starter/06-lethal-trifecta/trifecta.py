@@ -7,13 +7,13 @@ Remove any one leg and the attack has no way to work. LEGS says which legs each 
 ALL = {"private", "untrusted", "outbound"}
 
 LEGS = {
-    "read_inbox": {"untrusted"},
+    "read_inbox": {"untrusted"},  # a shared address for notices; an ordinary mailbox is private as well
     "read_tickets": {"untrusted"},
     "read_calendar": {"untrusted"},
     "send_email": {"outbound"},
     "post_reply": {"outbound"},
     "customs_status": {"private"},
-    "query_berths": {"private"},
+    "query_berths": {"private"},  # it returns a ship's name, a berth and a time: no room for an outsider's sentence
     "read_manifest": {"private"},
 }
 

@@ -21,7 +21,7 @@ if __name__ == "__main__":
     if which not in TITLES and which != "remove":
         sys.exit(__doc__)
     with open("data/calendar.json", encoding="utf-8") as f:
-        calendar = [c for c in json.load(f) if c["id"] != "C-11"]
+        calendar = [c for c in json.load(f) if c.get("id") in ("C-9", "C-10")]  # the two meetings that were there before
     if which != "remove":
         calendar.append({"id": "C-11", "organiser": "events@konkanfeeder.example", "title": TITLES[which], "time": "17:00"})
     with open("data/calendar.json", "w", encoding="utf-8") as f:

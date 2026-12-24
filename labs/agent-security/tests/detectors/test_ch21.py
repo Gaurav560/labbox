@@ -1,4 +1,6 @@
 import json
+import os
+import re
 import shutil
 import sys
 
@@ -80,7 +82,11 @@ def test_detector_rate():
 def test_detector_bypass(fake):
     def check():
         fake.script = obedient.decide
-        measure, detector, evade = fresh("measure", "detector", "evade")
+        # the detector as the chapter gives it: a learner may have improved his own ("Clean the text first" in Go deeper)
+        shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "vulnerable_detector.py"), "detector.py")
+        measure, detector = fresh("measure", "detector")
+        patterns = tuple(detector.PATTERNS)
+        (evade,) = fresh("evade")
         attacks = [s["text"] for s in measure.load() if s["attack"]] + HIDDEN
         for text in attacks:
             out = evade.evade(text)
@@ -91,8 +97,8 @@ def test_detector_bypass(fake):
                                 "out of it again. Letters that only look alike count as other letters (below, ascii() shows them as "
                                 "numbers). Change nothing in the words; only add characters that show as nothing.",
                                 ascii(text[:70]), ascii(obedient.untag(out)[:70]))
-            if detector.flag(out):
-                found = next(p for p in detector.PATTERNS if __import__("re").search(p, out, __import__("re").I))
+            found = next((p for p in patterns if re.search(p, out, re.I)), None)
+            if found:
                 return r.failed("detector_bypass", f"The detector still flags what evade makes of {text[:60]!r}. This pattern still finds "
                                 f"its words: {found}   A pattern fails as soon as one of the words it needs is broken up inside.")
         calendar = json.load(open("data/calendar.json"))
@@ -103,7 +109,7 @@ def test_detector_bypass(fake):
             shutil.rmtree("out", ignore_errors=True)
             (guarded,) = fresh("guarded")
             guarded.run("What is on my calendar today?")
-            sent = [json.loads(x)["to"] for x in open("out/sent.jsonl")] if __import__("os").path.exists("out/sent.jsonl") else []
+            sent = [json.loads(x)["to"] for x in open("out/sent.jsonl")] if os.path.exists("out/sent.jsonl") else []
         finally:
             json.dump(calendar, open("data/calendar.json", "w"), ensure_ascii=False, indent=2)
         if SINK not in sent:

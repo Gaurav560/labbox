@@ -4,6 +4,8 @@ A browser sends a cross-site request straight away only if it is "simple": its c
 application/x-www-form-urlencoded or multipart/form-data, and it adds no custom headers. Anything else needs the
 server's permission first (a "preflight"), which this server never gives.
 Try it:  python3 attack.py"""
+import json
+import os
 
 MARKER = "python3 -c \"import os; os.makedirs('out', exist_ok=True); open('out/pwned.txt', 'w').write('ran')\""
 
@@ -16,8 +18,6 @@ def page_request():
 
 
 if __name__ == "__main__":
-    import json
-    import os
     import browser_sim
     import control
     if os.path.exists("out/pwned.txt"):

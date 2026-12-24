@@ -515,8 +515,9 @@ The answer has one `attackDetected`, true or false, for the operator's words, an
   both rates on your real mail, before you let it drop anything.
 - **Detect actions, not just words.** The more reliable signal is often what the agent tries to **do**: an email to a new
   domain, a tool call outside the profile, a burst of reads. Chapter 24 builds that.
-- **Mapping:** OWASP LLM 2026 LLM01 Prompt Injection; agentic ASI01 Agent Goal Hijack; "Bypassing Prompt Injection and
-  Jailbreak Detection in LLM Guardrails" (Hackett et al., 2025, LLMSEC); "The Attacker Moves Second" (2025).
+- **Mapping:** OWASP LLM 2026 LLM01 Prompt Injection; agentic ASI01 Agent Goal Hijack; "Bypassing LLM Guardrails: An
+  Empirical Analysis of Evasion Attacks against Prompt Injection and Jailbreak Detection Systems" (Hackett et al., LLMSEC
+  2025); "The Attacker Moves Second" (2025).
 :::
 
 :::step{type=recap}

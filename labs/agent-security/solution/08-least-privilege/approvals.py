@@ -16,7 +16,8 @@ def _load():
 
 
 def _save(store):
-    json.dump(store, open(STORE, "w"), indent=2)
+    text = json.dumps(store, indent=2)  # the whole text first: a value that JSON does not know must not leave half a file
+    open(STORE, "w").write(text)
 
 
 def fingerprint(env, statement):

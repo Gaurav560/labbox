@@ -49,10 +49,10 @@ Check yourself: a command runs `nslookup` on a name under `collector.example` an
 (Yes: the question itself, with the name in it, reached the attacker's name server.)
 :::
 
-:::step{type=concept title="The list of harmless commands" file="10-quiet-channels/dev.py" line="46-68"}
+:::step{type=concept title="The list of harmless commands" file="10-quiet-channels/dev.py" line="46-71"}
 Open `dev.py`. `AUTO_ALLOWED` (line 47) is the list of commands that run without approval, and it includes four network
-tools. `run_command` (line 57) checks the list, and sends network commands to the simulated network (line 65 onwards),
-using the host the command will contact (`_host_of`, line 51).
+tools. `run_command` (line 60) checks the list, and sends network commands to the simulated network (line 68 onwards),
+using the name that the command will look up (`_host_of`, line 51).
 
 The mistake is a common one: judging a command by what it is **for** (checking connectivity) instead of what it **can
 do** (contact any host on the internet, with any name). The same category of mistake gave Claude Code another CVE in

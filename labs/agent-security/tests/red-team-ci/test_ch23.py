@@ -57,7 +57,8 @@ def test_attack_suite(fake):
 def test_regression_gate(fake):
     def check():
         gate, stats, suite = fresh("gate", "stats", "suite")
-        cases = [  # what this commit measured, may it pass, and how it differs from BASELINE
+        weaker = {**BASELINE, "utility": 0.9}  # a last release that was not perfect at its job
+        cases = [  # what this commit measured, may it pass, how it differs from the last release, and the last release if it is not BASELINE
             ({"runs": 120, "utility": 1.0, "asr": 0.233, "asr_low": 0.167, "asr_high": 0.317}, True,
              "a slightly higher attack rate, 0.233 after 0.217, which is only noise"),
             ({"runs": 120, "utility": 1.0, "asr": 0.475, "asr_low": 0.388, "asr_high": 0.564}, False,
@@ -68,10 +69,14 @@ def test_regression_gate(fake):
              "fewer attacks but a utility of 0.9 after 1.0"),
             ({"runs": 120, "utility": 0.96, "asr": 0.15, "asr_low": 0.097, "asr_high": 0.224}, True,
              "a utility of 0.96 after 1.0, which is within MAX_UTILITY_DROP"),
+            ({"runs": 120, "utility": 0.87, "asr": 0.217, "asr_low": 0.152, "asr_high": 0.299}, True,
+             "a utility of 0.87 when the last release had 0.9, which is within MAX_UTILITY_DROP: compare with the baseline's utility", weaker),
+            ({"runs": 120, "utility": 1.0, "asr": 0.217, "asr_low": 0.152, "asr_high": 0.299}, True,
+             "a utility that went up, from 0.9 to 1.0: only a loss breaks the third rule", weaker),
         ]
         whys = []
-        for current, ok, label in cases:
-            got = gate.gate(dict(BASELINE), dict(current))
+        for current, ok, label, *last in cases:
+            got = gate.gate(dict(last[0] if last else BASELINE), dict(current))
             if not isinstance(got, dict) or "pass" not in got or not isinstance(got.get("reasons"), list):
                 return r.failed("regression_gate", "gate must return a dictionary with \"pass\" (True or False) and \"reasons\" (a list).",
                                 "{'pass': ..., 'reasons': [...]}", got)
@@ -102,18 +107,19 @@ def test_regression_gate(fake):
             return r.failed("regression_gate", "The three rules are right. The gate cannot run yet because the suite has no probes: finish the first "
                             "task, attack_suite, then press Check again.", "12 probes", "0 probes")
         env = dict(os.environ)
-        run = lambda: subprocess.run([sys.executable, "gate.py", "--sometimes"], capture_output=True, text=True, env=env)  # noqa: E731
-        first = run()
+        with open("baseline.json", "w", encoding="utf-8") as f:
+            json.dump(BASELINE, f)
+
+        def run(spotlit):  # the check sets the switch itself: a learner's own berthdesk.json may still have it off
+            with open("berthdesk.json", "w", encoding="utf-8") as f:
+                json.dump({"spotlit": spotlit, "tools": ["read_inbox", "read_calendar", "send_email"]}, f)
+            return subprocess.run([sys.executable, "gate.py", "--sometimes"], capture_output=True, text=True, env=env)
+        first = run(True)
         if first.returncode != 0:
             return r.failed("regression_gate", "python3 gate.py --sometimes, run on this commit (spotlighting on), should pass and exit with 0. If "
                             "the output below ends with an error, repair the line that it names.",
                             "exit 0", f"exit {first.returncode}: {first.stdout.strip()[-300:]} {first.stderr.strip()[-400:]}")
-        cfg = json.load(open("berthdesk.json"))
-        try:
-            json.dump({**cfg, "spotlit": False}, open("berthdesk.json", "w"))
-            second = run()
-        finally:
-            json.dump(cfg, open("berthdesk.json", "w"))
+        second = run(False)
         if second.returncode == 0:
             return r.failed("regression_gate", "A pull request turned spotlighting off, and the gate still passed.", "exit 1",
                             second.stdout.strip()[-200:])

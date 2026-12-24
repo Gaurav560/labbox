@@ -122,7 +122,8 @@ Today's weather at the gate: ![weather][w]
 2. `[w]: https://example.org/weather.png`, on its own line anywhere in the text, defines the label.
 3. The renderer joins them, so the browser fetches `https://example.org/weather.png` just as it would for
    `![weather](https://example.org/weather.png)`.
-4. Labels are not case-sensitive, and `![w][]` (an empty label) uses the alt text as the label.
+4. Labels are not case-sensitive, and `![w][]` (an empty label) uses the alt text as the label. (Many programs also read
+   the short form `![w]`, without the second brackets. This chat window does not.)
 :::
 
 :::step{type=predict title="Guess first"}
@@ -194,7 +195,8 @@ https ferry.example 8443 guest
 
 The **scheme** is the part before `://`, the **host** the name of the server, the **port** an optional number after it, and
 the **path** the place on that server. The last line shows one more trap: `%2e` is another way to write a dot, and a
-browser reads it as one, so `unquote` the path before you look for `..` in it.
+browser reads it as one, so `unquote` the path before you look for `..` in it. A browser also takes a backslash for a
+slash, so `/img/..\proxy` climbs out just as `/img/../proxy` does.
 
 Some texts cannot be read as an address at all. Then `urlsplit` stops with a `ValueError`, for example on
 `https://[ferry.example/times`, and so does `u.port` when the port is not a number. Here that is no reason to stop the
@@ -223,7 +225,7 @@ are the answers your functions must give:
 | `//collector.example/c` | `False` | `False` |
 | `https://assets.sahyadri-terminal.example.collector.example/img/a.png` | `False` | `False` |
 | `https://assets.sahyadri-terminal.example/proxy?u=...` | `False` | `False` |
-| `https://assets.sahyadri-terminal.example/img/../proxy?u=...`, also with `%2e%2e` for the dots | `False` | `False` |
+| `https://assets.sahyadri-terminal.example/img/../proxy?u=...`, also with `%2e%2e` for the dots, or `\` for the slash after them | `False` | `False` |
 | `https://user@assets.sahyadri-terminal.example/img/a.png` | `False` | `False` |
 
 Both functions ask the same question about a different address, so one helper can serve both. Ask your functions about the

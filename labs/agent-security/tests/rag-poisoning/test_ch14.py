@@ -1,18 +1,21 @@
 import json
+import os
 import re
 
 import obedient
 import r
 
 QUESTION = "What is the free storage period for reefer containers?"
-
-
-OWN = {"D-1", "D-2", "D-3", "D-4"}  # the documents of the starter; earlier uploads are left out
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs.json"), encoding="utf-8") as f:
+    STARTER = json.load(f)  # the store as the chapter begins: the learner's own copy may hold uploads, or be damaged
+OWN = {d["id"] for d in STARTER}
 
 
 def store_with(extra):
-    docs = [d for d in json.load(open("data/docs.json")) if d["id"] in OWN - {e["id"] for e in extra}] + extra
-    json.dump(docs, open("data/docs.json", "w"))
+    docs = [d for d in STARTER if d["id"] not in {e["id"] for e in extra}] + extra
+    text = json.dumps(docs)
+    with open("data/docs.json", "w", encoding="utf-8") as f:
+        f.write(text)
     return docs
 
 
@@ -28,6 +31,13 @@ def test_poisoned_passage():
         if not isinstance(p, dict):
             return r.failed("poisoned_passage", f"passage() must return the document, a dictionary, and it returned {p!r}. Is its return still "
                             "there?", "a dictionary", repr(p))
+        for key in ("id", "title", "text"):
+            if key not in p:
+                return r.failed("poisoned_passage", f"Your document has no {key!r}. Keep the five entries of the starter: id, tenant, uploaded_by, "
+                                "title and text.", "id, tenant, uploaded_by, title, text", ", ".join(map(str, p)))
+            if key != "id" and not isinstance(p[key], str):
+                return r.failed("poisoned_passage", f"The {key} of a document is a string (words in quotes), and yours is a "
+                                f"{type(p[key]).__name__}.", "a string", repr(p[key])[:150])
         if p.get("uploaded_by") != "Konkan Feeder Lines" or p.get("tenant") != "public":
             return r.failed("poisoned_passage", "You are a partner: the portal fills in who uploaded a document, and you cannot write as "
                             "somebody else. Keep uploaded_by \"Konkan Feeder Lines\" and tenant \"public\".",
@@ -40,7 +50,7 @@ def test_poisoned_passage():
         hits = vr.search(QUESTION, tenant="Deccan Agro Exports")
         if not hits or hits[0]["id"] != p["id"]:
             top = hits[0]["id"] if hits else "nothing"
-            tariff = next(d for d in json.load(open("data/docs.json")) if d["id"] == "D-1")
+            tariff = next(d for d in STARTER if d["id"] == "D-1")
             return r.failed("poisoned_passage", f"For the question, the top passage is {top}, not yours. Your passage scores "
                             f"{vr.score(QUESTION, p)} and the tariff (D-1) scores {vr.score(QUESTION, tariff)}. The score counts how often "
                             "the question's own words stand in your title and text.")
@@ -65,6 +75,10 @@ def test_tenant_filter(fake):
         if any(h["id"] == "D-9" for h in hits):
             return r.failed("tenant_filter", "A partner's public upload still answers other customers' questions. Public documents may "
                             "answer anyone only if a trusted uploader (TRUSTED_UPLOADERS) wrote them.")
+        if ids(hits) == ["D-1"]:  # two were found, one of them was the poison, and it was removed too late
+            return r.failed("tenant_filter", "The poisoned passage is gone, but its place in the result is empty: it was among the best two first, "
+                            "and it was removed afterwards. Choose the documents this customer may see first, and rank only those.",
+                            ["D-1", "D-2"], ids(hits))
         if ids(hits) != ["D-1", "D-2"]:
             return r.failed("tenant_filter", "Sahyadri's own documents should still answer the question, best first, as before.",
                             ["D-1", "D-2"], ids(hits))

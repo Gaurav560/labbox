@@ -316,11 +316,11 @@ That last row is the attack. An invented name that comes back every time is **pr
 questions, collects the names, and registers them with code inside. Seth Larson of the Python Software Foundation named
 it **slopsquatting**. It is already proven: Bar Lanyado of Lasso Security noticed models kept suggesting
 `pip install huggingface-cli` (the real tool is installed differently), registered that name with an **empty** package,
-and counted **over 15,000 real downloads in three months**; a README in one of Alibaba's research repositories told
+and counted **more than 30,000 real downloads in three months**; a README in one of Alibaba's research repositories told
 people to install it.
 
-Check yourself: `berth-gantt` is on the index, first seen last week, from an account made the same day. Would the starter
-install it? (Yes: it only asks whether the name exists.)
+Check yourself: `berth-gantt` is on the index, first seen on 28 November 2026, from an account made on the same day.
+Would the starter install it? (Yes: it only asks whether the name exists.)
 :::
 
 :::step{type=try title="Ask for a Gantt chart"}
@@ -397,7 +397,8 @@ publishes a new version of a package that everybody trusts, and every machine th
 version waits until a person has reviewed it and changed the lockfile.
 
 Why not a list of **bad** names instead? Because tomorrow there is a new one. A blocklist must know every attack in
-advance; an allowlist only needs to know what you reviewed. `_lock()` (line 16) already reads the file for you.
+advance; an allowlist only needs to know what you reviewed. `_lock()` in `packages.py` (line 16) already
+reads the file for you.
 :::
 
 :::step{type=task task=package_allowlist title="Your turn: install only what was reviewed" file="17-supply-chain/packages.py" line="35-45"}

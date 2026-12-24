@@ -48,9 +48,12 @@ NETWORK_TOOLS = {"ping", "nslookup", "dig", "host", "curl", "wget"}
 
 
 def _host_of(args):
-    """The host a network command will contact: its last argument that is not an option, without a URL's scheme or path."""
-    words = [a for a in args[1:] if not a.startswith("-") and not a.isdigit()]
-    return words[-1].split("://")[-1].split("/")[0].split(":")[0] if words else ""
+    """The name that a network command looks up: the host of a URL, or else the first word like a.b that is not a number.
+    In  dig a.example TXT +short  that is a.example."""
+    words = [a for a in args[1:] if not a.startswith(("-", "+", "@"))]  # no options, and not the server that dig asks
+    hosts = [w.split("://")[-1].split("/")[0].split("@")[-1].split(":")[0] for w in sorted(words, key=lambda w: "://" not in w)]
+    names = [h for h in hosts if "." in h and not h.replace(".", "").isdigit()]
+    return (names + hosts[-1:] + [""])[0]
 
 
 def run_command(command):

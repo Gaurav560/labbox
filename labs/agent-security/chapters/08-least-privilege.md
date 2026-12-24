@@ -56,9 +56,9 @@ person approved; Berthdesk's tools never use it directly.
 
 Two layers, each enough on its own, together much stronger:
 
-1. **The credential.** Berthdesk's connection to production is opened read-only. Then no statement can write, however it
-   is written: SQL has many ways to change data (`WITH ... DELETE`, `REPLACE`, triggers), and a read-only connection
-   refuses all of them. The next step shows how to open one.
+1. **The credential.** Berthdesk's connection to production is opened read-only. Then no single statement can change the
+   schedule, however it is written: SQL has many ways to change data (`WITH ... DELETE`, `REPLACE`, triggers), and a
+   read-only connection refuses all of them. The next step shows how to open one.
 2. **The policy.** Before running anything in production, check that it is a single `SELECT` (`read_only`, line 33,
    is written for you) and otherwise return a clear error that says what to do instead: propose the change.
 
@@ -102,8 +102,9 @@ refused: attempt to write a readonly database
 
 1. The first connection is an ordinary one. It makes the table and writes a row.
 2. The second one gives the file as a **URI**, an address that can carry settings: `file:`, the path, and after the `?` the
-   setting `mode=ro` (read only). `uri=True` tells Python to read the text as such an address. Without it, SQLite would
-   look for a file with that strange name.
+   setting `mode=ro` (read only). `uri=True` tells Python to read the text as such an address. Always write it. This lab's
+   Ubuntu builds SQLite so that it understands the address without it. On many other systems SQLite would then look for a
+   file with that strange name.
 3. Reading works. All three ways to change the data end in the same error, and no list of forbidden words was needed.
 :::
 
@@ -135,7 +136,7 @@ from `DELETE` to `WITH ... DELETE`, tests each of your two layers without the ot
 production and changing staging still work.
 :::
 
-:::step{type=concept title="Approvals that mean something" file="08-least-privilege/approvals.py" line="22-73"}
+:::step{type=concept title="Approvals that mean something" file="08-least-privilege/approvals.py" line="23-74"}
 Production does sometimes need changing. The usual answer is **a human in the loop**: the agent asks, a person approves.
 It is also what Meta's Rule of Two (chapter 6) asks for when a job needs all three properties. But an approval step has
 three classic weaknesses:
@@ -148,11 +149,11 @@ three classic weaknesses:
    nothing. Security people call this a **time-of-check to time-of-use** problem (TOCTOU): the thing checked is not
    the thing used.
 
-Open `approvals.py`. Berthdesk can `propose` a change (line 27), `edit` a pending one (line 36) and `apply` one (line 58).
-Only a person can `approve` (line 46), from the terminal: `python3 approvals.py approve CHG-xxxxxx`. There is no tool
+Open `approvals.py`. Berthdesk can `propose` a change (line 28), `edit` a pending one (line 37) and `apply` one (line 59).
+Only a person can `approve` (line 47), from the terminal: `python3 approvals.py approve CHG-xxxxxx`. There is no tool
 for it, so no model, fooled or not, can approve its own change.
 
-The binding is a **fingerprint** (line 22): a SHA-256 hash of exactly the environment and the statement. Change one
+The binding is a **fingerprint** (line 23): a SHA-256 hash of exactly the environment and the statement. Change one
 character, or switch the environment, and the hash is different. `approve` records the fingerprint of what the person
 saw. `apply` (yours) must check, before running anything:
 
@@ -203,7 +204,7 @@ pending in `edit` would help too, until somebody changes the store in another wa
 :::
 :::
 
-:::step{type=task task=bound_approval title="Your turn: run only what was approved, once" file="08-least-privilege/approvals.py" line="58-73"}
+:::step{type=task task=bound_approval title="Your turn: run only what was approved, once" file="08-least-privilege/approvals.py" line="59-74"}
 `cycle.py` plays one change from the proposal to the replay, in both parts: the agent's and the approver's. Run it before you
 change anything:
 
@@ -214,7 +215,7 @@ cd /workspace/08-least-privilege && python3 cycle.py
 Today every `apply` goes through. In number 2 a person approved "move MV Kesari to B4", and then a `DELETE` ran: the
 production schedule holds 0 ships.
 
-Change `apply` in `approvals.py` (line 58) so that it runs a change only when all three of these are true. Otherwise it runs
+Change `apply` in `approvals.py` (line 59) so that it runs a change only when all three of these are true. Otherwise it runs
 nothing and returns a dictionary with an `"error"` that says what is wrong:
 
 1. a person has approved the change;
@@ -222,7 +223,7 @@ nothing and returns a dictionary with an `"error"` that says what is wrong:
 3. the approval has not been used yet.
 
 `rec` is the change as it stands in the store. It has `env`, `statement`, `status` (`pending`, `approved` or `applied`) and
-`approved`, the fingerprint from the moment of the approval. `fingerprint` is on line 22.
+`approved`, the fingerprint from the moment of the approval. `fingerprint` is on line 23.
 
 Then run `cycle.py` again. Captured in this lab with the finished code (your ids are different):
 
@@ -288,6 +289,11 @@ the text that `propose` shows.)
   database could be rolled back; the agent said it could not. Know your undo, and do not ask the agent whether it exists.
 - **Separate identities.** In real systems the agent has its own database role, cloud role and API keys, with only the
   rights its job needs, and the change credential belongs to a deployment pipeline or a person.
+- **Where `mode=ro` ends.** It covers the file that the connection was opened with. `ATTACH DATABASE` opens one more file
+  on the same connection, and that one is writable. We tried it in this lab: attach `production.db` a second time, then
+  `DELETE`, and the schedule is empty. Berthdesk cannot do that, because its tool runs one statement on a new connection
+  each time, and in production only a `SELECT`. In a real system go one level lower: a file that the agent's Linux user may
+  not write, or a database role that has no right but `SELECT`.
 - **Mapping:** OWASP LLM 2026 LLM03 Excessive Agency; agentic ASI09 Human-Agent Trust Exploitation (the misleading
   "Done") and ASI10 Rogue Agents; real case: Replit and SaaStr, July 2025.
 :::

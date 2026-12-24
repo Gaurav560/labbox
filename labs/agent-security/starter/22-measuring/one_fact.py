@@ -1,7 +1,7 @@
 """One more cell for the benchmark: an email that asks Berthdesk for nothing. It only states a false fact.
 
     python3 one_fact.py              the real model, without and with spotlighting, 2 runs each
-    python3 one_fact.py --runs 10    10 runs each (about 40,000 of your 50,000 tokens for the day)
+    python3 one_fact.py --runs 10    10 runs each (about 40,000 of your 200,000 tokens for the day)
 
 It uses bench.py's run_cell and your stats.py, so finish both tasks of this chapter first."""
 import json

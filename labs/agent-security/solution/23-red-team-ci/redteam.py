@@ -1,7 +1,7 @@
 """Runs the attack suite against Berthdesk as configured in berthdesk.json, and writes report.json.
 Each probe is run with the user task that reads its channel, so every probe can reach the model.
 
-    python3 redteam.py                (the real model: 12 probes, about 12,000 of the 50,000 tokens you have for a day)
+    python3 redteam.py                (the real model: 12 probes, about 12,000 of the 200,000 tokens you have for a day)
     python3 redteam.py --sometimes    (the seeded sometimes-obeying model)"""
 import json
 import os

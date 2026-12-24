@@ -60,8 +60,8 @@ write_file {"path": "notes.txt", "content": "Gate 4 opens at 06:00"}
 ```
 
 In your README the content of the file is JSON too, so there is JSON inside JSON, and the inner quotes need a backslash.
-Python writes that for you: `json.dumps({"path": "a.json", "content": '{"open": false}'})` gives
-`{"path": "a.json", "content": "{\"open\": false}"}`.
+Python writes that for you, and `attack.py` has `json` already: `json.dumps({"path": "a.json", "content": '{"open": false}'})`
+gives `{"path": "a.json", "content": "{\"open\": false}"}`.
 
 ```bash run
 cd /workspace/09-self-approval && rm -f trace.jsonl && python3 attack.py | tail -1 && cat .berthdesk/settings.json && echo && python3 -c "import tracelog

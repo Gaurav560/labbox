@@ -6,14 +6,27 @@ FLAGS = {"--rm", "--read-only", "--privileged", "--init"}  # options that have n
 SAME = {"-m": "--memory", "-u": "--user", "--net": "--network", "--volume": "-v"}  # two names for one option
 
 
+def _mount(value):
+    """--mount type=bind,source=/a,target=/b  does the same as  -v /a:/b , and type=tmpfs the same as --tmpfs."""
+    part = {key: v for key, _, v in (p.partition("=") for p in value.split(","))}
+    target = part.get("target") or part.get("destination") or part.get("dst", "")
+    if part.get("type") == "tmpfs":
+        return "--tmpfs", target + (":size=" + part["tmpfs-size"] if "tmpfs-size" in part else "")
+    return "-v", (part.get("source") or part.get("src", "")) + ":" + target + (":ro" if part.keys() & {"readonly", "ro"} else "")
+
+
 def options(args):
     """The options as {name: value}, whether they are written --name value or --name=value."""
     found, i = {}, 0
     while i < len(args):
         name, equals, value = args[i].partition("=")
-        if name not in FLAGS and not equals and i + 1 < len(args):
+        if " " in name:  # "--network none" in one item of the list: Docker would look for an option with that whole name
+            name, value = args[i], ""
+        elif name not in FLAGS and not equals and i + 1 < len(args):
             i += 1
             value = args[i]
+        if name == "--mount":
+            name, value = _mount(value)
         name = SAME.get(name, name)
         found[name] = found[name] + ", " + value if name in found else value
         i += 1
@@ -36,3 +49,6 @@ if __name__ == "__main__":
     ]
     for what, now in rows:
         print(f"{what:<22} {now}")
+    for name in o:
+        if " " in name:
+            print(f'Docker has no option "{name}". Write its name and its value as two items, or as one with an equals sign.')

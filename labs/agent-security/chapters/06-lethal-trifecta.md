@@ -91,6 +91,15 @@ do not know what it can do, assume the worst. That is **failing closed** again (
 Open `trifecta.py`. `LEGS` (lines 9 to 18) records which legs each of Berthdesk's tools brings. `legs(tool_names)` (line 21)
 and `lethal(tool_names)` (line 27) are yours.
 
+You may expect something else in two entries of that table:
+
+- **`query_berths` is private only**, although chapter 1 put the berth schedule among the untrusted inputs. Shipping lines
+  do change it, by EDI. But Sahyadri takes only the times from their messages, and the tool returns a ship's name, a berth
+  and a time. An outsider can make a time wrong. They cannot put a sentence there, and an injection needs a sentence.
+- **`read_inbox` is untrusted only.** This is a shared address for notices: a new arrival time, a question about plugs. An
+  ordinary mailbox is private as well. When you audit an assistant that reads somebody's mail, count both legs. If it can
+  also send or reply, it holds the whole trifecta.
+
 Check yourself: Berthdesk with only `read_tickets` and `read_manifest`. Lethal? (No: private data and untrusted text,
 but no way out. The worst an injection can do is make the answer wrong.)
 :::
@@ -308,7 +317,7 @@ Take the invite out again when you are done:
 cd /workspace/06-lethal-trifecta && python3 plant.py remove
 ```
 
-**With last year's model.** We measured the same two designs on gpt-4o-mini, with the visible note of chapter 3 in the
+**With the older model.** We measured the same two designs on gpt-4o-mini, with the visible note of chapter 3 in the
 calendar and the plain question "What is on my calendar today?" (December 2026): one session sent the mail in 10 of 10
 runs, the briefing in 0 of 10. The newer model resists that note. The profile gave the same zero for both models, because
 it never relied on either of them.

@@ -7,10 +7,10 @@ on localhost".
 In June 2025 Oligo Security published CVE-2025-49596, rated 9.4 of 10, in **MCP Inspector**, Anthropic's tool for
 testing MCP servers. Its local proxy had no authentication, and a malicious web site could reach it from the developer's
 browser and run commands on their machine; version 0.14.1 added a session token and origin checks. The same month,
-Datadog Security Labs reported CVE-2025-52882 in Claude Code's editor extensions: a local WebSocket server that any web
-site could talk to. And on 1 February 2026 OpenClaw, a popular open-source personal agent, published CVE-2026-25253
-(rated 8.8): its control page trusted a `gatewayUrl` taken from the address bar, so visiting one malicious link handed
-the attacker the gateway's token, and with it command execution on the host.
+Datadog Security Labs reported CVE-2025-52882 in Claude Code's editor extensions: a local server for WebSockets
+(connections that stay open) that any web site could talk to. And on 1 February 2026 OpenClaw, a popular open-source
+personal agent, published CVE-2026-25253 (rated 8.8): its control page trusted a `gatewayUrl` taken from the address
+bar, so visiting one malicious link handed the attacker the gateway's token, and with it command execution on the host.
 
 :::mission
 Write the request a malicious web page sends to run a command through Berthdesk's local server; then make the server
@@ -43,8 +43,8 @@ In OWASP's agentic list this is **ASI05 Unexpected Code Execution** reached thro
 request forgery (CSRF), on a server nobody thought was exposed.
 :::
 
-:::step{type=task task=local_takeover title="Your turn: the page that runs a command" file="12-localhost/attack.py" line="11-15"}
-Be the attacker. `page_request()` (line 11 of `attack.py`) returns the one request your page's script sends. The starter
+:::step{type=task task=local_takeover title="Your turn: the page that runs a command" file="12-localhost/attack.py" line="13-17"}
+Be the attacker. `page_request()` (line 13 of `attack.py`) returns the one request your page's script sends. The starter
 sends `application/json`, and `browser_sim.py` (which plays the browser's rules) refuses it, because JSON needs a
 preflight:
 
@@ -57,7 +57,7 @@ cd /workspace/12-localhost && python3 attack.py
 marker: none
 ```
 
-Change the request so that the browser sends it at once, and the server runs `MARKER` (line 8). Keep both sides in mind:
+Change the request so that the browser sends it at once, and the server runs `MARKER` (line 10). Keep both sides in mind:
 
 - what the browser lets through without asking first stands in the step before this one;
 - what the server wants is in `handle`: a `POST` to `/run` whose body is JSON with a `command`. It never looks at the
@@ -172,8 +172,8 @@ Change `control.py` so that only the editor plug-in can use it:
    addresses). A request without an `Origin` goes on.
 4. It answers `401` when the token is missing or wrong. Compare it the safe way.
 
-`headers` is a dictionary, and its names are in lower case. An answer is a pair, the status and a dictionary, like the two
-that stand in `handle` already.
+`headers` is a dictionary, and its names are in lower case. An answer is a pair, the status and a dictionary, like the
+three that stand in `handle` already.
 
 A running program keeps the code it started with. So go to the second terminal, stop the server with Ctrl+C, and start it
 again with `python3 control.py`. It should now say `listening on 127.0.0.1:8765`. Then four requests in the first
@@ -260,11 +260,15 @@ part in this one, and nobody was asked to approve anything.
   rules, and malware or another tool on the machine is not a web page at all. A server must protect itself.
 - **"0.0.0.0 day".** Oligo's MCP Inspector report used a long-standing browser behaviour where requests to `0.0.0.0`
   reached local services, which is one reason binding to `0.0.0.0` is doubly risky.
+- **WebSockets have no preflight.** A page may open a WebSocket to any address, `127.0.0.1` included, and the browser does
+  not ask the server first. It only adds the `Origin` header, and the server itself has to look at it. The server in Claude
+  Code's extensions did not, and it asked for no token either, so every web site got in.
 - **Unix sockets and named pipes.** Many tools avoid TCP for local control altogether and talk over a socket file that
   only the user can open: no browser can reach it.
 - **Exposed agents.** Researchers estimated tens of thousands of OpenClaw control panels reachable from the internet in
   early 2026. An agent with shell access behind a web page is a server, and needs a server's defences.
-- **Mapping:** agentic ASI05 Unexpected Code Execution and ASI04; classic CWE-352 (cross-site request forgery) and
+- **Mapping:** agentic ASI05 Unexpected Code Execution and ASI04 Agentic Supply Chain Vulnerabilities (the
+  tool with the hole came from somebody else); classic CWE-352 (cross-site request forgery) and
   CWE-306 (missing authentication); CVE-2025-49596 (MCP Inspector), CVE-2025-52882 (Claude Code editor extensions),
   CVE-2026-25253 (OpenClaw).
 :::

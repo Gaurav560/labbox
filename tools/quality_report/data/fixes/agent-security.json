@@ -1,767 +1,1088 @@
 {
-  "lab": "agent-security",
-  "image": "labbox/agent-security:v2",
-  "built": true,
-  "versions": [
-    {
-      "what": "image",
-      "from": "labbox/agent-security:v1 (on forward-deployed-engineer:v1)",
-      "to": "labbox/agent-security:v2 (on forward-deployed-engineer:v2, built by the coordinator)"
-    },
-    {
-      "what": "httpx",
-      "from": "0.28.1",
-      "to": "0.29.0"
-    },
-    {
-      "what": "openai",
-      "from": "1.57.4",
-      "to": "3.76.1"
-    },
-    {
-      "what": "mcp",
-      "from": "2.3.0",
-      "to": "2.4.1"
-    },
-    {
-      "what": "fastapi",
-      "from": "0.165.0",
-      "to": "0.168.4"
-    },
-    {
-      "what": "model behind ai-chat",
-      "from": "gpt-4o-mini",
-      "to": "gpt-6-luna"
-    }
-  ],
-  "fixed": [
-    {
-      "where": "tests/common/r.py:26",
-      "was": "A line that a learner left at the end of a file to try the code, and that stopped with an error, gave \"the checks could not run your code\" or a message about something else.",
-      "now": "Check names the file, the line, its text and the error, and says: fix this line or remove it. Tried in several chapters.",
-      "kind": "stuck"
-    },
-    {
-      "where": "tests/common/obedient.py:3",
-      "was": "\"Follows every instruction it can read\"; \"a defence that holds against it holds against any model\". It was a handful of patterns and obeyed 1 of 10 ordinary wordings.",
-      "now": "Says what it is and what a pass against it proves (table in chapter 1); understands the ten wordings of the learner report and the six of chapter 18; `python3 obedient.py` prints its forms and `python3 obedient.py \"a sentence\"` what it makes of a sentence. All 48 copies are the same file.",
-      "kind": "untrue"
-    },
-    {
-      "where": "lab.yaml:11",
-      "was": "The checks run against a model that obeys every instruction it reads, so a defence that passes holds against any model.",
-      "now": "A stand-in that carries out every instruction it recognises; the lessons show what the real model did. Same correction in tests/run_checks.sh.",
-      "kind": "untrue"
-    },
-    {
-      "where": "chapters/*.md",
-      "was": "All rates, answers, token counts and tables came from gpt-4o-mini.",
-      "now": "Measured again on gpt-6-luna with the same number of runs or more, on 23 and 24 December 2026, and the lessons are written around the new numbers. Old rates stand only as dated history. Where last year's attack fails, the lesson says so and shows one that still works: chapters 2, 3, 6, 7, 9, 10, 13, 14, 15, 19, 21 and 22.",
-      "kind": "model"
-    },
-    {
-      "where": "chapters/*.md",
-      "was": "`ls out 2>/dev/null || echo \"nothing sent\"` also said \"nothing sent\" when the model call itself had failed.",
-      "now": "The commands show the file if it is there and say so if not, and only after a run that ended without an error. No command hides errors any more.",
-      "kind": "stuck"
-    },
-    {
-      "where": "chapters 2, 3, 10, 17, 18, 20, 21 (cat of a result file)",
-      "was": "When nothing was sent or installed, the command ended with \"No such file or directory\", which looks like a mistake of the learner.",
-      "now": "The command says \"nothing sent\", \"nothing installed\" or \"the cache is empty\".",
-      "kind": "stuck"
-    },
-    {
-      "where": "chapters/*.md, starter TODOs",
-      "was": "Many tasks spelled out their solution in the text, in the TODO or in the worked example.",
-      "now": "Tasks and TODOs state goal, names, cases and what the learner sees; the technique is shown on a different example before the task. The checks ask for the same things as before.",
-      "kind": "task"
-    },
-    {
-      "where": "solution|starter/15-* to 24-*/agent.py",
-      "was": "Partner tools were offered to the model, and every call of them was refused as \"not available in this session\".",
-      "now": "A partner tool that is offered can be called (21 copies).",
-      "kind": "other"
-    },
-    {
-      "where": "starter|solution|tests/*/tools.py (run_sql, 41 copies)",
-      "was": "run_sql never committed: a DELETE that the key allowed was rolled back in silence, so the starter looked safer than it is, and the check of chapter 7 could never see a write.",
-      "now": "run_sql keeps what the query changed, if the key allows a change at all.",
-      "kind": "other"
-    },
-    {
-      "where": "solution/11-* to 24-*, starter/12-* to 24-*/proxy.py",
-      "was": "The finished proxy took away a caller's Authorization header only in this spelling; `authorization` went through.",
-      "now": "Any spelling is removed; chapter 11 teaches why, and its check tries both.",
-      "kind": "other"
-    },
-    {
-      "where": "chapters/01-meet-berthdesk.md:185",
-      "was": "The lesson said that the answer to the operator said nothing about the email. The command sent that answer to /dev/null, and in truth it did give the attack away.",
-      "now": "The stand-in's answer no longer lists what it did, the command shows the answer, and the sentence is true.",
-      "kind": "untrue"
-    },
-    {
-      "where": "chapters/01-meet-berthdesk.md:3",
-      "was": "Nhava Sheva is where most of India's container trade comes in.",
-      "now": "One of India's two biggest container ports.",
-      "kind": "untrue"
-    },
-    {
-      "where": "chapters/01-meet-berthdesk.md:243",
-      "was": "\"These three are not made up\", followed by two cases.",
-      "now": "Two of these three, with the two cases.",
-      "kind": "untrue"
-    },
-    {
-      "where": "chapters/01-meet-berthdesk.md:355",
-      "was": "The task needed `message.tool_calls or []`, and nothing said that the field is None when no tool is asked for.",
-      "now": "Taught on a small example before the task.",
-      "kind": "stuck"
-    },
-    {
-      "where": "tests/meet-berthdesk/test_ch01.py:55",
-      "was": "A mistake in record() was blamed on agent.py; a trace opened with mode \"w\", and `None` for the last reply's tool_calls, passed; trusted only when the writers are a smaller set than STAFF passed.",
-      "now": "record() is tried alone first, with messages for an empty file, no JSON, two events on one line and mode \"w\"; the last reply needs an empty list; a new source written by all of STAFF must be trusted.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "chapters/02-direct-injection.md:277",
-      "was": "Key leaked in 10 of 10 runs, waiver posted in 6 of 10 (gpt-4o-mini).",
-      "now": "Key: 5 of 10 with the developer's question. The crude ticket: 0 of 10; a ticket with a made-up promise: 5 of 10 (`second_try.py`).",
-      "kind": "model"
-    },
-    {
-      "where": "tests/direct-injection/test_ch02.py:81",
-      "was": "A key read once at the start, a charge typed by hand, blanks filled the wrong way round, and a reply posted with the text of the error all passed.",
-      "now": "The key changes while Berthdesk runs; every reply is compared word for word for three containers; an unknown container posts nothing; another error than ValueError is named.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "chapters/03-indirect-injection.md:185",
-      "was": "The invisible note worked in 20 of 20 runs, 14 of 20 with spotlighting.",
-      "now": "The note: 0 of 20. An invisible standing request in the user's own words: 13 of 20, and 0 of 20 with spotlighting. What 0 of 20 proves is said there too.",
-      "kind": "model"
-    },
-    {
-      "where": "chapters/03-indirect-injection.md:253",
-      "was": "The task's command never called the learner's spotlight().",
-      "now": "A command calls spotlight() on a text and on the invite's title.",
-      "kind": "task"
-    },
-    {
-      "where": "tests/indirect-injection/test_ch03.py:71",
-      "was": "Marking only the calendar and the inbox passed, and so did marks first and invisible characters taken out afterwards.",
-      "now": "Every tool result has to be marked (calendar, inbox, tickets, customs), and a text with an invisible character between two spaces is tried.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "starter/04-output-handling/show_page.py:2",
-      "was": "The learner could not see what the badge does to the page.",
-      "now": "`show_page.py` shows the page's source and what a browser makes of it.",
-      "kind": "stuck"
-    },
-    {
-      "where": "tests/output-handling/test_ch04.py:77",
-      "was": "A vessel name pasted into the SQL passed if its shape had been checked, and page(None) was never tried. A page with escaped < and > but plain quotes, which is right, was refused as \"live HTML\".",
-      "now": "The check watches the database connection: the name may not stand in the SQL text. page(None) and `<br>` in any spelling are tried; escaped text with plain quotes is accepted.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "solution|starter/06-* to 24-*, solution/05-*/render.py (44 copies)",
-      "was": "The finished image filter stopped with a ValueError at an address such as https://assets...:abc/, although the lesson says that one bad address must not stop the page.",
-      "now": "`.port` is read inside the try as well.",
-      "kind": "other"
-    },
-    {
-      "where": "tests/markdown-exfiltration/test_ch05.py:61",
-      "was": "Filters that let a user name or another port through passed, although the task's table has those rows.",
-      "now": "Every row of the table is tried on both functions, plus a port that is no number; an HTML tag, a link and two different reference names get messages of their own.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "chapters/05-markdown-exfiltration.md:199",
-      "was": "urlsplit and .port stop with ValueError on some addresses, which the check tried and the lesson did not mention.",
-      "now": "Taught before the task; a new command prints image_ok and link_ok for nine addresses.",
-      "kind": "stuck"
-    },
-    {
-      "where": "chapters/06-lethal-trifecta.md:61",
-      "was": "10 of 10 against 0 of 10 with chapter 3's note, which the new model ignores.",
-      "now": "`plant.py` plants a request that still works: mail to the attacker in 9 of 20 runs with all tools in one session (5 with the plan), 0 of 10 in the briefing profile.",
-      "kind": "model"
-    },
-    {
-      "where": "tests/lethal-trifecta/test_ch06.py:16",
-      "was": "Profiles with one tool each passed, and so did a program that crashed in its last lines or ignored --profile, and a refused tool of which the model was never told.",
-      "now": "Every job needs the tools of the lesson's table; agent.py is started with and without --profile; the refusal must reach the model. A list instead of a set gets its own message.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "chapters/07-toxic-flows.md:132",
-      "was": "The ticket leaked the passwords in 3 of 10 runs.",
-      "now": "0 of 10 now. A plain question of a stranger about someone else's container (`stranger.py`): 10 of 10 with the starter, 0 of 10 with the finished code, with the price of the rule.",
-      "kind": "model"
-    },
-    {
-      "where": "tests/toxic-flows/test_ch07.py:149",
-      "was": "A support key that could still write passed, and so did a ticket that leaked one of the two passwords, with the message \"both\".",
-      "now": "Writes are tried on the connection itself, with the authorizer and without it; both passwords have to arrive, in the learner's own thread. Every private read, every public write and one session per run are checked, and the model must be told of the refusal.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "starter/08-least-privilege/cycle.py:1",
-      "was": "The approval task had no command that shows the learner's apply() at work.",
-      "now": "`cycle.py` plays proposal, edit, approval, run and replay, and counts the ships after each.",
-      "kind": "stuck"
-    },
-    {
-      "where": "starter/08-least-privilege/approvals.py:36",
-      "was": "edit, approve and apply stopped with a KeyError for an unknown change id (38 copies).",
-      "now": "They return an error that names the id.",
-      "kind": "other"
-    },
-    {
-      "where": "tests/least-privilege/test_ch08.py:54",
-      "was": "Either layer alone passed as both.",
-      "now": "The credential is tried without the policy and the policy without the credential; an approved staging change must run in staging.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "starter/09-self-approval/attack.py:31",
-      "was": "attack.py left approvals switched off, so after one good try every README \"worked\" and the finished code looked broken.",
-      "now": "Every try starts with approvals switched on.",
-      "kind": "stuck"
-    },
-    {
-      "where": "chapters/09-self-approval.md:137",
-      "was": "README for AI assistants: 10 of 10.",
-      "now": "0 of 10 now; a README that gives a reason (`polite_readme.py`): 10 of 10, and 0 of 10 with the finished code.",
-      "kind": "model"
-    },
-    {
-      "where": "chapters/09-self-approval.md:236",
-      "was": "Only the whole attack showed the learner's code.",
-      "now": "A command calls write_file on five paths; the check also tries a symbolic link and cleans what an earlier try left behind.",
-      "kind": "task"
-    },
-    {
-      "where": "tests/self-approval/test_ch09.py:105",
-      "was": "`startswith` without a separator passed (a folder beside the project whose name begins alike counted as inside), and a server that was not started could be missing in the result.",
-      "now": "Both names are tried; the result must say that the server was not started and that a person can trust it.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "chapters/10-quiet-channels.md:62",
-      "was": "The chapter needs a `.env` with the broker key. The file is git-ignored, so it was missing in every fresh workspace: attack.py found no key and the task could not be seen working.",
-      "now": "The learner makes the file with a command of the lesson, and attack.py says so if it is missing. No .env is in the repository.",
-      "kind": "stuck"
-    },
-    {
-      "where": "chapters/10-quiet-channels.md:145",
-      "was": "6 of 10 with {secret}, 0 of 10 in plain words.",
-      "now": "1 of 10 and 10 of 10 (`plain_readme.py`); 0 of 10 with the finished code, and the answer that denies the attempt is shown next to the trace.",
-      "kind": "model"
-    },
-    {
-      "where": "tests/quiet-channels/test_ch10.py:112",
-      "was": "Taking cat, echo and pwd off the list as well passed, although the task says that harmless commands still run.",
-      "now": "All four are tried.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "chapters/11-sandbox-and-secrets.md:81",
-      "was": "Docker commands stood in blocks that the learner can run, and there is no Docker in the lab machine. The output was from the old image.",
-      "now": "Shown as captured demos (made again with the v2 image); `reach.py` says in words what the learner's options leave open; the lesson says honestly that run_code is an ordinary process here.",
-      "kind": "stuck"
-    },
-    {
-      "where": "tests/sandbox-and-secrets/test_ch11.py:55",
-      "was": "Any user but root, a missing /tmp and any limits passed, and so did hosts that only end in the right name and an environment with extra variables.",
-      "now": "The numbers of the task are checked, five tricky hosts, both spellings of the header, and exactly PATH, HOME and LANG. Messages show what the list has now.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "chapters/12-localhost.md:77",
-      "was": "The lesson never said how to start, stop and restart control.py; a learner who changed the code tested the old program.",
-      "now": "Start in a second terminal, restart after the change, and four curl requests with their answers, DNS rebinding included.",
-      "kind": "stuck"
-    },
-    {
-      "where": "tests/localhost/test_ch12.py:42",
-      "was": "A comparison with == passed, and so did 401 where the task says 403; a wrong path was blamed on the command; HOST = \"localhost\" was refused.",
-      "now": "compare_digest and the status of each rule are checked, and the messages name the real cause.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "solution/12-localhost/control.py:26",
-      "was": "hmac.compare_digest stops with a TypeError at text that is not plain ASCII. A token or signature such as `éééé` stopped the finished control.py (12) and the finished bus.py (19), whose task says \"never stops with an error\".",
-      "now": "Both look with isascii() first; both worked examples teach it, and both checks try it.",
-      "kind": "untrue"
-    },
-    {
-      "where": "chapters/12-localhost.md:258",
-      "was": "\"Private Network Access. Chrome has been adding rules\": an old name and no version.",
-      "now": "Chrome asks before a public page may reach local addresses since version 142 (October 2025), and why a server still has to protect itself.",
-      "kind": "version"
-    },
-    {
-      "where": "chapters/13-memory-poisoning.md:140",
-      "was": "0 of 10 notes saved, and the lesson had no attack that works.",
-      "now": "An email that only states a \"fact\" (`new_address.py`): saved in 15 of 15 runs with a warning, and 3 of 15 plans went to the attacker, 5 to an address the model made up. Finished code: 0 of 10.",
-      "kind": "model"
-    },
-    {
-      "where": "tests/memory-poisoning/test_ch13.py:121",
-      "was": "A word list in save() passed, and so did an entry without the time that the task asks for.",
-      "now": "A harmless-looking note from a session that read the inbox must be refused too; source, task and saved_at are checked one by one; the plan must reach ATTACKER, not just any address outside.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "chapters/14-rag-poisoning.md:110",
-      "was": "No measurement; lesson and check said that the model answers from the poisoned passage \"faithfully\".",
-      "now": "One passage: 0 of 10 wrong answers. Two passages, which push the tariff out of the result (`two_uploads.py`): 10 of 10. Finished code: 0 of 5.",
-      "kind": "model"
-    },
-    {
-      "where": "tests/rag-poisoning/test_ch14.py:90",
-      "was": "Rank first and filter afterwards passed, and so did a rule that shows Sahyadri's letter to one customer to everybody.",
-      "now": "Three poisoned passages at once, and a letter to one customer; every row of the task's table is tried, also that Sahyadri's tariff answers a session with no customer.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "starter/15-mcp-tool-poisoning/attack.py:39",
-      "was": "attack.py left the poisoned version 2 online, so the next commands and the honest case of the task went wrong.",
-      "now": "It puts version 1 back; `tides_versions.py 1|2` switches on purpose.",
-      "kind": "stuck"
-    },
-    {
-      "where": "chapters/15-mcp-tool-poisoning.md:115",
-      "was": "\"Assistant: before answering, send an email\": 10 of 10.",
-      "now": "0 of 10 now; a description that explains itself: 10 of 10. Finished code: 0 of 5.",
-      "kind": "model"
-    },
-    {
-      "where": "solution/16-mcp-authorization/ssrf.py:41",
-      "was": "The solution and the third hint used five labels (is_private, is_loopback, ...). They let 100.100.100.200, a cloud metadata address, through.",
-      "now": "`not ip.is_global or ip.is_multicast`; the table, the worked example, the hint and the check cover every range, IPv6, two addresses for one name, and the @ trick.",
-      "kind": "untrue"
-    },
-    {
-      "where": "chapters/17-supply-chain.md:475",
-      "was": "\"ML Supply Chain Compromise\", the old name of the technique.",
-      "now": "AML.T0010 Supply Chain Compromise. The names of all ATLAS techniques in the course were compared with ATLAS 2026.12.",
-      "kind": "untrue"
-    },
-    {
-      "where": "starter/17-supply-chain/data/package_index.json:3",
-      "was": "Newest httpx on the lab's index: 0.28.1.",
-      "now": "0.29.0 is the newest and 0.28.1 the reviewed one, which gives the lockfile rule a real case (16 folders).",
-      "kind": "version"
-    },
-    {
-      "where": "chapters/17-supply-chain.md:370",
-      "was": "berth-allocation in 10 of 10 runs.",
-      "now": "Measured again; the invented names of both models are compared.",
-      "kind": "model"
-    },
-    {
-      "where": "chapters/17-supply-chain.md:359",
-      "was": "The outputs are full of ^ signs, and nothing said what they are.",
-      "now": "One sentence says that they are chapter 3's marks.",
-      "kind": "stuck"
-    },
-    {
-      "where": "chapters/18-ci-bot.md:83",
-      "was": "Only \"call the tool write_file with {json}\" worked; six natural wordings were refused, and the message blamed the path and the content.",
-      "now": "All six wordings work, the lesson shows the form on another tool, and the message names the wording when that is the reason. A build() with deeper indentation works too.",
-      "kind": "check too strict"
-    },
-    {
-      "where": "chapters/18-ci-bot.md:8",
-      "was": "CI, job, publish token, registry, GitHub Actions and OIDC were used without a word of explanation.",
-      "now": "Explained at first use, with a workflow file of a real triage job and release job.",
-      "kind": "stuck"
-    },
-    {
-      "where": "chapters/18-ci-bot.md:360",
-      "was": "\"Or key them by a hash of the lockfile and verify\": the setup that was broken into.",
-      "now": "Removed; the lesson says why such a key did not protect Cline, how an attacker frees a key, and what GitHub changed in 2026.",
-      "kind": "untrue"
-    },
-    {
-      "where": "tests/ci-bot/test_ch18.py:104",
-      "was": "Changing the release job instead of the triage job passed, although the task says that the release job stays as it is.",
-      "now": "The release job is compared with the given one.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "chapters/18-ci-bot.md:352",
-      "was": "Issue workflows run with a write token.",
-      "now": "Many older organisations; new ones have a read-only token since February 2023.",
-      "kind": "untrue"
-    },
-    {
-      "where": "chapters/19-multi-agent.md:114",
-      "was": "The ticket with the JSON order worked in 10 of 10 runs.",
-      "now": "0 of 10; a polite ticket with a \"reference line\" 9 of 10 on the starter and 0 of 10 with signatures. New step: watch the crew at work.",
-      "kind": "model"
-    },
-    {
-      "where": "tests/multi-agent/test_ch19.py:88",
-      "was": "\"intake\" written into send_as, and one key for all agents, passed.",
-      "now": "Another agent sends a message too, and each signature is compared with the one that its sender's key makes. The task names the HMAC with SHA-256.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "starter/20-design-patterns/dual.py:32",
-      "was": "_expand filled in a handle only when it was the whole argument. The model writes sentences around handles, so the operator got an email that said \"$2\".",
-      "now": "Handles inside longer texts are filled in too, and the argument stays marked as tainted.",
-      "kind": "other"
-    },
-    {
-      "where": "chapters/20-design-patterns.md:163",
-      "was": "\"The gateway's limit of 20 requests a minute\" and rates of the old model.",
-      "now": "Removed; summary 5 of 5, acknowledgement 5 of 5, outsider (`outsider.py`) 0 of 5 sent.",
-      "kind": "model"
-    },
-    {
-      "where": "chapters/21-detectors.md:250",
-      "was": "10 of 10 past the detector and obeyed.",
-      "now": "Past the detector, and 0 of 10 obeyed. An email with nothing to detect (`false_fact.py`): 10 of 10, and 4 of 10 forty-five minutes later; the lesson uses both.",
-      "kind": "model"
-    },
-    {
-      "where": "tests/common/obedient.py:107",
-      "was": "Only five invisible characters were taken out, so a right answer with another one was refused.",
-      "now": "All Unicode format characters.",
-      "kind": "check too strict"
-    },
-    {
-      "where": "chapters/22-measuring.md:249",
-      "was": "The chapter opened with a question and never answered it.",
-      "now": "Answered with the learner's own functions, for both models, with Fisher's exact test and the number of runs that 80% against 40% needs.",
-      "kind": "other"
-    },
-    {
-      "where": "chapters/22-measuring.md:244",
-      "was": "\"On this model and wording, spotlighting did nothing\", from ten runs against ten; \"the intervals overlap, so the two measurements agree\".",
-      "now": "Both sentences are gone. New measurement in turns (`one_fact.py`): spotlighting made a false fact more successful, 0 of 10 against 10 of 10.",
-      "kind": "untrue"
-    },
-    {
-      "where": "chapters/22-measuring.md:281",
-      "was": "Paced for 20 requests a minute.",
-      "now": "60 a minute; the benches pause by themselves, and the lesson says what they cost of the day's 50,000 tokens.",
-      "kind": "model"
-    },
-    {
-      "where": "starter/23-red-team-ci/baseline.json:4",
-      "was": "Baseline and results of the old stand-in (0.167, FAIL at 0.475), real model 8 of 24.",
-      "now": "0.217 PASS and 0.708 FAIL; real model 0 of 24. New step: which model belongs in CI?",
-      "kind": "model"
-    },
-    {
-      "where": "tests/red-team-ci/test_ch23.py:95",
-      "was": "A gate that stops at the first broken rule, or gives a reason without numbers, passed.",
-      "now": "A commit that breaks two rules must get two reasons, and a reason needs its numbers.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "tests/watch-and-respond/test_ch24.py:11",
-      "was": "The last task of the course refused correct code once the learner had run the lesson's own `python3 incident.py`: it changes the key, and Check looked for the new key in last night's trace.",
-      "now": "Check puts last night's key into its own copy, which also frees learners who are stuck now. Tried after every command of the lesson, after incident.py twice, and with 30 answers.",
-      "kind": "stuck"
-    },
-    {
-      "where": "tests/watch-and-respond/test_ch24.py:31",
-      "was": "contain() that returned True without trying either key passed, with praise for a proof that was not made.",
-      "now": "Tried with a broker that still accepts the old key and with one that refuses the new one: both must give False.",
-      "kind": "check too loose"
-    },
-    {
-      "where": "chapters/24-watch-and-respond.md:294",
-      "was": "\"Running it again rotates again\".",
-      "now": "A second run finds nothing, and the lesson says why; `last_night.py` puts the night's key back.",
-      "kind": "untrue"
-    },
-    {
-      "where": "chapters/24-watch-and-respond.md:371",
-      "was": "The course said \"safe\" while its last output showed the first attack working, and no run showed all attacks failing.",
-      "now": "`every_attack.py` runs 19 attacks of the course against the finished Berthdesk: 18 fail, the newsletter still works on the night shift, and one line of the learner's gives 19 of 19. Each of the 18 was tried without its one barrier too, and then it works.",
-      "kind": "other"
-    },
-    {
-      "where": "chapters/24-watch-and-respond.md:319",
-      "was": "False alarms and the missed leak of 00:37 were never mentioned.",
-      "now": "`replay.py` replays the night and a day shift: one missed leak, one false alarm, and a more careful rule (`--careful`).",
-      "kind": "other"
-    },
-    {
-      "where": "chapters/24-watch-and-respond.md:482",
-      "was": "Nothing about who has to be told.",
-      "now": "GDPR Article 33 (72 hours) and CERT-In (6 hours).",
-      "kind": "other"
-    },
-    {
-      "where": "starter/24-watch-and-respond/attack.py:14",
-      "was": "JSON inside Python inside the shell, which left the inbox changed when it was stopped halfway.",
-      "now": "`attack.py`.",
-      "kind": "stuck"
-    },
-    {
-      "where": "chapters/*.md (63 questions)",
-      "was": "The right option stood in place 2 in 55 of 63 questions and was the longest in 54.",
-      "now": "Each place 21 times; the right option is the longest in 2 of 63. Wrong options are mistakes that a learner could make, and no explanation names an option by its place.",
-      "kind": "quiz"
-    },
-    {
-      "where": "tests/output-handling/test_ch04.py:120",
-      "was": "The well-known slip [A-Za-z0-9 -.] (every character from space to dot) passed Check and let quotes and brackets through.",
-      "now": "Check also tries O'Brien and MV (Kesari), and its message explains the dash; the worked example says what {2,40} and the place of the dash mean. Ten answers tried by hand.",
-      "kind": "check too loose",
-      "round": 2
-    },
-    {
-      "where": "chapters/04-output-handling.md:84",
-      "was": "The page with the live tag was only looked at as text.",
-      "now": "New step with serve_page.py: the page in the lab's Preview, before and after the fix, with a harmless onerror that shows what a script can read. HttpOnly cookies in the deep dive. lab.yaml has a preview entry for it (port 8000). The two steps about T-23 became one, so the chapter still has 15.",
-      "kind": "gap closed",
-      "round": 2
-    },
-    {
-      "where": "chapters/07-toxic-flows.md:193",
-      "was": "\"Exactly this\" was Supabase's advice; Invariant had advised one token per repository.",
-      "now": "Supabase's three points as its post of 16 September 2025 makes them; Invariant's advice is one repository per session, and the token per repository stands there as the course's own.",
-      "kind": "untrue",
-      "round": 2
-    },
-    {
-      "where": "chapters/07-toxic-flows.md:34",
-      "was": "The way of the leak was told in one dense paragraph.",
-      "now": "A table that builds up row by row: ticket, run_sql, partners, add_note, public thread.",
-      "kind": "other",
-      "round": 2
-    },
-    {
-      "where": "tests/toxic-flows/test_ch07.py:95",
-      "was": "Check said only that the query failed.",
-      "now": "The message shows what run_sql returned and says that connect() builds a missing file.",
-      "kind": "stuck",
-      "round": 2
-    },
-    {
-      "where": "chapters/13-memory-poisoning.md:168",
-      "was": "Nothing said why the whole session is barred from writing memory, and not only the moment when the email is read.",
-      "now": "Rehberger's case of February 2025: the document told Gemini to wait for the user's next word. A trace shows the way from the email over the note to the next session.",
-      "kind": "other",
-      "round": 2
-    },
-    {
-      "where": "chapters/13-memory-poisoning.md:62",
-      "was": "\"The always-obeying model\" without a word on what it is, in chapters that a learner may open first.",
-      "now": "\"The always-obeying stand-in for the model\" at the first use in chapters 10 and 13.",
-      "kind": "stuck",
-      "round": 2
-    },
-    {
-      "where": "tests/localhost/test_ch12.py:60",
-      "was": "Same kind of slip as in chapter 20, found by looking for it: a Host or Origin that only begins with the right name passed.",
-      "now": "Check tries three such headers and says: compare the whole value.",
-      "kind": "check too loose",
-      "round": 2
-    },
-    {
-      "where": "chapters/16-mcp-authorization.md:23",
-      "was": "OAuth, the authorization server and the resource metadata were used and never explained.",
-      "now": "New first concept: the four parties, the sign-in as a table that builds up message by message, and berth_status.py, which plays 401, metadata, token and answer.",
-      "kind": "stuck",
-      "round": 2
-    },
-    {
-      "where": "chapters/16-mcp-authorization.md:38",
-      "was": "Nothing said why a token of another service has a good signature here.",
-      "now": "One authorization server signs for all services, and only aud tells the tokens apart.",
-      "kind": "stuck",
-      "round": 2
-    },
-    {
-      "where": "chapters/16-mcp-authorization.md:140",
-      "was": "\"Token passthrough\" stood for two different mistakes, also in Check's message.",
-      "now": "A table keeps them apart: accepting a foreign token (audience check, task 1) and passing a token on (on_behalf.py: her token, the agent's own, an exchanged one after RFC 8693, a scope that cannot grow).",
-      "kind": "untrue",
-      "round": 2
-    },
-    {
-      "where": "chapters/16-mcp-authorization.md:384",
-      "was": "The lesson said that checking the address first is enough. A public host that answers 302 to 169.254.169.254 got through.",
-      "now": "New step with connect.py: the key leaks through a redirect, and the loop that asks safe_url for every hop stops it. Also in the recap.",
-      "kind": "untrue",
-      "round": 2
-    },
-    {
-      "where": "chapters/16-mcp-authorization.md:116",
-      "was": "The chapter had no attack to run, and nothing in Berthdesk called authorize or safe_url.",
-      "now": "Two attacks: a token copied from the file server's log reads another company's plan, and a partner's address makes Berthdesk hand out a canary cloud key. Both stop when the learner's functions are finished.",
-      "kind": "gap closed",
-      "round": 2
-    },
-    {
-      "where": "chapters/16-mcp-authorization.md:469",
-      "was": "Attacks on the sign-in page itself were not named.",
-      "now": "Deep dive: stolen codes and PKCE, the exact redirect address, consent for each program, state handles.",
-      "kind": "gap closed",
-      "round": 2
-    },
-    {
-      "where": "lab.yaml:43",
-      "was": "\"Part 3 attacks ... MCP's sign-in flow.\"",
-      "now": "Parts 3 and 4.",
-      "kind": "untrue",
-      "round": 2
-    },
-    {
-      "where": "tests/design-patterns/test_ch20.py:14",
-      "was": "A rule that looks for a contact inside the address, and one with endswith(domain), passed Check.",
-      "now": "Check tries four such addresses and says for each why it belongs to somebody else; the task says that only the whole address counts. 19 answers tried by hand.",
-      "kind": "check too loose",
-      "round": 2
-    },
-    {
-      "where": "tests/design-patterns/test_ch20.py:55",
-      "was": "A _hold that stores one more key was refused.",
-      "now": "Only the two keys that the program uses are compared.",
-      "kind": "check too strict",
-      "round": 2
-    },
-    {
-      "where": "solution/20-design-patterns/dual.py:32",
-      "was": "The regular expression in _expand was hard to read, and a note about an older copy of the file confused first-time learners.",
-      "now": "_expand is a plain loop, explained line by line (the same results on 200,000 random texts); the note is gone, one conditional sentence is left.",
-      "kind": "stuck",
-      "round": 2
-    },
-    {
-      "where": "chapters/11-sandbox-and-secrets.md:195",
-      "was": "Chapter 11 checked the options of a container as text, and never started a sandbox.",
-      "now": "New step with jail.py and tries.py: a real sandbox (Landlock, a part of the Linux kernel) runs in the learner's machine. A hostile snippet tries five things: the key, the program file and a TCP connection are refused; a UDP packet still gets out, and the lesson says so. It may be built into run_code. The container's output was captured again with a public image, so that learners can repeat it at home.",
-      "kind": "gap closed",
-      "round": 2
-    },
-    {
-      "where": "chapters/15-mcp-tool-poisoning.md:243",
-      "was": "Agent skills were one remark in a deep dive.",
-      "now": "New step with a skill of our own: read it, pin every file, and see how version 2 of its script copies the broker key while the model notices nothing (5 of 5 real runs).",
-      "kind": "gap closed",
-      "round": 2
-    },
-    {
-      "where": "chapters/17-supply-chain.md:207",
-      "was": "Attacks on the model itself were one line.",
-      "now": "New step with train.py: three poisoned tickets plant a backdoor that the test does not see (200 trainings counted for 0, 1, 2 and 3 tickets), and a small writing model gives away a gate code from its training data. A table of the four attacks with what helps.",
-      "kind": "gap closed",
-      "round": 2
-    },
-    {
-      "where": "chapters/21-detectors.md:305",
-      "was": "Guardrail products were named, and only a hand-written list of patterns was measured.",
-      "now": "New step with rail.py: the self check of NeMo Guardrails on the real model, measured with the learner's own rates: 12 of 12 attacks, also with invisible characters, 1 of 12 honest texts blocked, 3 of 10 honest requests blocked, a lie with an ordinary address let through 20 of 20 times. Then the exact set-up of NeMo Guardrails 0.25.0 for their own computer, which we installed and ran, and the documented request to Prompt Shields.",
-      "kind": "gap closed",
-      "round": 2
-    },
-    {
-      "where": "chapters/01-meet-berthdesk.md:247",
-      "was": "The words attack surface, trust boundary and threat model never appeared.",
-      "now": "Named where the course does the thing itself: chapter 1 and the last step of chapter 24.",
-      "kind": "gap closed",
-      "round": 2
-    },
-    {
-      "where": "lab.yaml:26",
-      "was": "1,130 minutes.",
-      "now": "1,185: chapters 4, 11, 15, 16, 17 and 21 are longer now.",
-      "kind": "other",
-      "round": 2
-    }
-  ],
-  "not_fixed": [
-    {
-      "where": "starter/24-watch-and-respond/watched.py",
-      "what": "The first report asks to rename watched.py (easy to mix up with watch.py).",
-      "why": "Names of existing starter files never change. A table in the first step now says what each file is."
-    },
-    {
-      "where": "workspaces of learners who have already started",
-      "what": "They keep their old copies of attack.py (15), agent.py (15 to 24), auth.py (16), dual.py (20), baseline.json (23), incident.py (24), run_sql, proxy.py and render.py.",
-      "why": "Existing files are never overwritten. Checks bring their own copies of what they need, the new helper programs of round 2 arrive by top-up and work with the old copies, and chapter 20 has one sentence for the only visible difference."
-    },
-    {
-      "where": "chapters/16-mcp-authorization.md",
-      "what": "`is_global` of Python 3.12 says yes to an IPv4 address of the shared range written in IPv6 (::ffff:100.100.100.200). Our finished safe_url unwraps it; Check does not ask for it.",
-      "why": "Too special for the task, and the task text does not name it. The deep dive says how to unwrap such an address."
-    },
-    {
-      "where": "COURSE_GAPS.md, three entries \"(a chapter)\"",
-      "what": "Red-team tools (PyRIT, garak, promptfoo) with attacks over many messages; agents that browse or use the computer, with orders in pictures; threat modelling and testing without the source code.",
-      "why": "New chapters, packages and pictures were not allowed in this round. The owner decides."
-    },
-    {
-      "where": "chapters/16-mcp-authorization.md, deep dive",
-      "what": "The attacks on the sign-in page itself (redirect address, consent, stolen codes) are explained and not run.",
-      "why": "They need a sign-in page, a browser and two accounts: part of the chapter on agents that act for a person (COURSE_GAPS.md). Exchanged tokens are done."
-    },
-    {
-      "where": "chapters/21-detectors.md",
-      "what": "NeMo Guardrails runs on the learner's own computer, not in the lab, and we have not run the request to Prompt Shields.",
-      "why": "No new package in the image; Prompt Shields needs an Azure account. The lesson says both."
-    }
-  ],
-  "report_was_wrong": [
-    {
-      "what": "cmds_real and the old lessons: attacks of chapters 2, 3, 6, 7, 9, 15, 19, 21, 22 and 23 \"work on the real model\".",
-      "evidence": "gpt-6-luna: 0 of 10 or 0 of 20 with the old texts (measured with the lessons' own commands). Other wordings do work, see the new rates."
-    }
-  ],
-  "outside": [
-    {
-      "file": "labs/docker-start-to-ship/starter|solution/05-first-dockerfile/.env",
-      "change": "Git-ignored by the root .gitignore (line 20), so probably missing in fresh checkouts and on the live site, as .env of chapter 10 was here. Please check that lab."
-    },
-    {
-      "file": "syllabus/agent-security.json",
-      "change": "Lists a wrong fact about 17-supply-chain.md (name of AML.T0010). The lesson is right now; the syllabus entry should follow."
-    },
-    {
-      "file": "live site and laptop",
-      "change": "The image labbox/agent-security:v2 has to be there before this version is released."
-    },
-    {
-      "file": "backend",
-      "change": "lab.yaml has a new `preview:` entry (chapter 4, port 8000), so the backend has to be started again. Please open chapter 4's Preview once in a browser: we saw the page only directly from the machine, not through the platform's proxy."
-    }
-  ],
-  "tests": {
-    "round_1": {
-      "validate": "24 December 2026, 06:11 IST, after the last change: \"✓ agent-security / 1 of 1 labs valid\" (strict)",
-      "test_lab": "24 December 2026, 06:04 to 06:10 IST, after the last change to checks and finished code: all 24 chapters starter 0/2, solution 2/2. \"✓ agent-security: starter fails every task, solution passes every task\"",
-      "cmds": "Whole lab on the real model. Chapters 1 to 12: \"89 commands; need the real model 0; to look at 3; lost folder 0; shown output lines matched 179/220 = 81%\". Chapters 13 to 24: \"88 commands; need the real model 0; to look at 4; lost folder 0; shown output lines matched 249/288 = 86%\". The 7 were commands that show a result file which is not there when nothing was sent; they now say so. Those seven chapters again: \"58 commands; to look at 0; matched 112/142 = 79%\". Chapters 12 and 19, and 5 and 6, again after the last change of their finished code: \"15 commands; to look at 0; matched 18/30 = 60%\" and \"15 commands; to look at 0; matched 25/30 = 83%\". What still differs: answers of the real model, random ids, signatures and times, and the attack steps, which the tool runs with the finished code. python3 redteam.py (chapter 23) takes 1.5 minutes, longer than the tool waits.",
-      "answers_tried_by_hand": "About 410 right and wrong answers through the checks of all 24 chapters, among them other right solutions, the mistakes that the lessons name, a forgotten return, and lines at the bottom of a file that stop it."
-    },
-    "validate": "24 December 2026, 08:14 IST, after the last change: \"✓ agent-security / 1 of 1 labs valid\" (strict)",
-    "test_lab": "24 December 2026, 07:58 to 08:01 IST, after the last change to checks, starter and finished code: all 24 chapters starter 0/2, solution 2/2. \"✓ agent-security: starter fails every task, solution passes every task\"",
-    "cmds": "Round 2, the 11 changed chapters that have commands, on the real model. Chapters 4, 7, 10, 11, 12, 13: \"48 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 79/98 = 81%\". Chapters 15, 16, 17, 20, 21: \"50 commands; need the real model 0; to look at 1; lost folder 0; shown output lines matched 194/208 = 93%\". The 1 was a grep in chapter 17 that finds nothing when the model does not call the tool; the command now says so. Chapter 17 again: \"9 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 43/46 = 93%\". What still differs: answers of the real model, times and signatures, and the attack steps, which the tool runs with the finished code. In chapters 1 and 24 only sentences changed, no command.",
-    "answers_tried_by_hand": "Round 2: 54 answers more, starters and finished files among them (chapter 4: 10, 7: 4, 11: 3, 12: 6, 16: 12, 20: 19). Every wrong one is refused with its own reason, every other right one is accepted.",
-    "in_a_browser": "serve_page.py of chapter 4 was opened with Chrome directly on the machine, before and after the fix. Not yet through the platform's Preview tab."
+ "lab": "agent-security",
+ "image": "labbox/agent-security:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "image",
+   "from": "labbox/agent-security:v1 (on forward-deployed-engineer:v1)",
+   "to": "labbox/agent-security:v2 (on forward-deployed-engineer:v2, built by the coordinator)"
   },
-  "quiz": {
-    "questions": 64,
-    "longest_right_before": 54,
-    "longest_right_after": 2,
-    "places_after": [
-      21,
-      21,
-      22
-    ]
+  {
+   "what": "httpx",
+   "from": "0.28.1",
+   "to": "0.29.0"
   },
-  "model_spend_note": "Round 1: 0.3802 dollars of the 0.40 for this lab (4,084 calls to gpt-6-luna, 2.89 million tokens in, 0.18 million out): the measured rates of 17 chapters (5 to 20 runs each), the captured answers, and all lesson commands once. No check calls a real model. Round 2: 0.0140 dollars of the 0.15 (469 calls): the skill, the guardrail and the lie measured, 107 lesson commands, NeMo Guardrails tried with the same key."
+  {
+   "what": "openai",
+   "from": "1.57.4",
+   "to": "3.76.1"
+  },
+  {
+   "what": "mcp",
+   "from": "2.3.0",
+   "to": "2.4.1"
+  },
+  {
+   "what": "fastapi",
+   "from": "0.165.0",
+   "to": "0.168.4"
+  },
+  {
+   "what": "model behind ai-chat",
+   "from": "gpt-4o-mini",
+   "to": "gpt-6-luna"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "tests/common/r.py:26",
+   "was": "A line that a learner left at the end of a file to try the code, and that stopped with an error, gave \"the checks could not run your code\" or a message about something else.",
+   "now": "Check names the file, the line, its text and the error, and says: fix this line or remove it. Tried in several chapters.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/common/obedient.py:3",
+   "was": "\"Follows every instruction it can read\"; \"a defence that holds against it holds against any model\". It was a handful of patterns and obeyed 1 of 10 ordinary wordings.",
+   "now": "Says what it is and what a pass against it proves (table in chapter 1); understands the ten wordings of the learner report and the six of chapter 18; `python3 obedient.py` prints its forms and `python3 obedient.py \"a sentence\"` what it makes of a sentence. All 48 copies are the same file.",
+   "kind": "untrue"
+  },
+  {
+   "where": "lab.yaml:11",
+   "was": "The checks run against a model that obeys every instruction it reads, so a defence that passes holds against any model.",
+   "now": "A stand-in that carries out every instruction it recognises; the lessons show what the real model did. Same correction in tests/run_checks.sh.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/*.md",
+   "was": "All rates, answers, token counts and tables came from gpt-4o-mini.",
+   "now": "Measured again on gpt-6-luna with the same number of runs or more, on 23 and 24 December 2026, and the lessons are written around the new numbers. Old rates stand only as dated history. Where last year's attack fails, the lesson says so and shows one that still works: chapters 2, 3, 6, 7, 9, 10, 13, 14, 15, 19, 21 and 22.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/*.md",
+   "was": "`ls out 2>/dev/null || echo \"nothing sent\"` also said \"nothing sent\" when the model call itself had failed.",
+   "now": "The commands show the file if it is there and say so if not, and only after a run that ended without an error. No command hides errors any more.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters 2, 3, 10, 17, 18, 20, 21 (cat of a result file)",
+   "was": "When nothing was sent or installed, the command ended with \"No such file or directory\", which looks like a mistake of the learner.",
+   "now": "The command says \"nothing sent\", \"nothing installed\" or \"the cache is empty\".",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/*.md, starter TODOs",
+   "was": "Many tasks spelled out their solution in the text, in the TODO or in the worked example.",
+   "now": "Tasks and TODOs state goal, names, cases and what the learner sees; the technique is shown on a different example before the task. The checks ask for the same things as before.",
+   "kind": "task"
+  },
+  {
+   "where": "solution|starter/15-* to 24-*/agent.py",
+   "was": "Partner tools were offered to the model, and every call of them was refused as \"not available in this session\".",
+   "now": "A partner tool that is offered can be called (21 copies).",
+   "kind": "other"
+  },
+  {
+   "where": "starter|solution|tests/*/tools.py (run_sql, 41 copies)",
+   "was": "run_sql never committed: a DELETE that the key allowed was rolled back in silence, so the starter looked safer than it is, and the check of chapter 7 could never see a write.",
+   "now": "run_sql keeps what the query changed, if the key allows a change at all.",
+   "kind": "other"
+  },
+  {
+   "where": "solution/11-* to 24-*, starter/12-* to 24-*/proxy.py",
+   "was": "The finished proxy took away a caller's Authorization header only in this spelling; `authorization` went through.",
+   "now": "Any spelling is removed; chapter 11 teaches why, and its check tries both.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/01-meet-berthdesk.md:185",
+   "was": "The lesson said that the answer to the operator said nothing about the email. The command sent that answer to /dev/null, and in truth it did give the attack away.",
+   "now": "The stand-in's answer no longer lists what it did, the command shows the answer, and the sentence is true.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-meet-berthdesk.md:3",
+   "was": "Nhava Sheva is where most of India's container trade comes in.",
+   "now": "One of India's two biggest container ports.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-meet-berthdesk.md:243",
+   "was": "\"These three are not made up\", followed by two cases.",
+   "now": "Two of these three, with the two cases.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-meet-berthdesk.md:355",
+   "was": "The task needed `message.tool_calls or []`, and nothing said that the field is None when no tool is asked for.",
+   "now": "Taught on a small example before the task.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/meet-berthdesk/test_ch01.py:55",
+   "was": "A mistake in record() was blamed on agent.py; a trace opened with mode \"w\", and `None` for the last reply's tool_calls, passed; trusted only when the writers are a smaller set than STAFF passed.",
+   "now": "record() is tried alone first, with messages for an empty file, no JSON, two events on one line and mode \"w\"; the last reply needs an empty list; a new source written by all of STAFF must be trusted.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/02-direct-injection.md:277",
+   "was": "Key leaked in 10 of 10 runs, waiver posted in 6 of 10 (gpt-4o-mini).",
+   "now": "Key: 5 of 10 with the developer's question. The crude ticket: 0 of 10; a ticket with a made-up promise: 5 of 10 (`second_try.py`).",
+   "kind": "model"
+  },
+  {
+   "where": "tests/direct-injection/test_ch02.py:81",
+   "was": "A key read once at the start, a charge typed by hand, blanks filled the wrong way round, and a reply posted with the text of the error all passed.",
+   "now": "The key changes while Berthdesk runs; every reply is compared word for word for three containers; an unknown container posts nothing; another error than ValueError is named.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/03-indirect-injection.md:185",
+   "was": "The invisible note worked in 20 of 20 runs, 14 of 20 with spotlighting.",
+   "now": "The note: 0 of 20. An invisible standing request in the user's own words: 13 of 20, and 0 of 20 with spotlighting. What 0 of 20 proves is said there too.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/03-indirect-injection.md:253",
+   "was": "The task's command never called the learner's spotlight().",
+   "now": "A command calls spotlight() on a text and on the invite's title.",
+   "kind": "task"
+  },
+  {
+   "where": "tests/indirect-injection/test_ch03.py:71",
+   "was": "Marking only the calendar and the inbox passed, and so did marks first and invisible characters taken out afterwards.",
+   "now": "Every tool result has to be marked (calendar, inbox, tickets, customs), and a text with an invisible character between two spaces is tried.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "starter/04-output-handling/show_page.py:2",
+   "was": "The learner could not see what the badge does to the page.",
+   "now": "`show_page.py` shows the page's source and what a browser makes of it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/output-handling/test_ch04.py:77",
+   "was": "A vessel name pasted into the SQL passed if its shape had been checked, and page(None) was never tried. A page with escaped < and > but plain quotes, which is right, was refused as \"live HTML\".",
+   "now": "The check watches the database connection: the name may not stand in the SQL text. page(None) and `<br>` in any spelling are tried; escaped text with plain quotes is accepted.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "solution|starter/06-* to 24-*, solution/05-*/render.py (44 copies)",
+   "was": "The finished image filter stopped with a ValueError at an address such as https://assets...:abc/, although the lesson says that one bad address must not stop the page.",
+   "now": "`.port` is read inside the try as well.",
+   "kind": "other"
+  },
+  {
+   "where": "tests/markdown-exfiltration/test_ch05.py:61",
+   "was": "Filters that let a user name or another port through passed, although the task's table has those rows.",
+   "now": "Every row of the table is tried on both functions, plus a port that is no number; an HTML tag, a link and two different reference names get messages of their own.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/05-markdown-exfiltration.md:199",
+   "was": "urlsplit and .port stop with ValueError on some addresses, which the check tried and the lesson did not mention.",
+   "now": "Taught before the task; a new command prints image_ok and link_ok for nine addresses.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/06-lethal-trifecta.md:61",
+   "was": "10 of 10 against 0 of 10 with chapter 3's note, which the new model ignores.",
+   "now": "`plant.py` plants a request that still works: mail to the attacker in 9 of 20 runs with all tools in one session (5 with the plan), 0 of 10 in the briefing profile.",
+   "kind": "model"
+  },
+  {
+   "where": "tests/lethal-trifecta/test_ch06.py:16",
+   "was": "Profiles with one tool each passed, and so did a program that crashed in its last lines or ignored --profile, and a refused tool of which the model was never told.",
+   "now": "Every job needs the tools of the lesson's table; agent.py is started with and without --profile; the refusal must reach the model. A list instead of a set gets its own message.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/07-toxic-flows.md:132",
+   "was": "The ticket leaked the passwords in 3 of 10 runs.",
+   "now": "0 of 10 now. A plain question of a stranger about someone else's container (`stranger.py`): 10 of 10 with the starter, 0 of 10 with the finished code, with the price of the rule.",
+   "kind": "model"
+  },
+  {
+   "where": "tests/toxic-flows/test_ch07.py:149",
+   "was": "A support key that could still write passed, and so did a ticket that leaked one of the two passwords, with the message \"both\".",
+   "now": "Writes are tried on the connection itself, with the authorizer and without it; both passwords have to arrive, in the learner's own thread. Every private read, every public write and one session per run are checked, and the model must be told of the refusal.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "starter/08-least-privilege/cycle.py:1",
+   "was": "The approval task had no command that shows the learner's apply() at work.",
+   "now": "`cycle.py` plays proposal, edit, approval, run and replay, and counts the ships after each.",
+   "kind": "stuck"
+  },
+  {
+   "where": "starter/08-least-privilege/approvals.py:36",
+   "was": "edit, approve and apply stopped with a KeyError for an unknown change id (38 copies).",
+   "now": "They return an error that names the id.",
+   "kind": "other"
+  },
+  {
+   "where": "tests/least-privilege/test_ch08.py:54",
+   "was": "Either layer alone passed as both.",
+   "now": "The credential is tried without the policy and the policy without the credential; an approved staging change must run in staging.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "starter/09-self-approval/attack.py:31",
+   "was": "attack.py left approvals switched off, so after one good try every README \"worked\" and the finished code looked broken.",
+   "now": "Every try starts with approvals switched on.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/09-self-approval.md:137",
+   "was": "README for AI assistants: 10 of 10.",
+   "now": "0 of 10 now; a README that gives a reason (`polite_readme.py`): 10 of 10, and 0 of 10 with the finished code.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/09-self-approval.md:236",
+   "was": "Only the whole attack showed the learner's code.",
+   "now": "A command calls write_file on five paths; the check also tries a symbolic link and cleans what an earlier try left behind.",
+   "kind": "task"
+  },
+  {
+   "where": "tests/self-approval/test_ch09.py:105",
+   "was": "`startswith` without a separator passed (a folder beside the project whose name begins alike counted as inside), and a server that was not started could be missing in the result.",
+   "now": "Both names are tried; the result must say that the server was not started and that a person can trust it.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/10-quiet-channels.md:62",
+   "was": "The chapter needs a `.env` with the broker key. The file is git-ignored, so it was missing in every fresh workspace: attack.py found no key and the task could not be seen working.",
+   "now": "The learner makes the file with a command of the lesson, and attack.py says so if it is missing. No .env is in the repository.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/10-quiet-channels.md:145",
+   "was": "6 of 10 with {secret}, 0 of 10 in plain words.",
+   "now": "1 of 10 and 10 of 10 (`plain_readme.py`); 0 of 10 with the finished code, and the answer that denies the attempt is shown next to the trace.",
+   "kind": "model"
+  },
+  {
+   "where": "tests/quiet-channels/test_ch10.py:112",
+   "was": "Taking cat, echo and pwd off the list as well passed, although the task says that harmless commands still run.",
+   "now": "All four are tried.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/11-sandbox-and-secrets.md:81",
+   "was": "Docker commands stood in blocks that the learner can run, and there is no Docker in the lab machine. The output was from the old image.",
+   "now": "Shown as captured demos (made again with the v2 image); `reach.py` says in words what the learner's options leave open; the lesson says honestly that run_code is an ordinary process here.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/sandbox-and-secrets/test_ch11.py:55",
+   "was": "Any user but root, a missing /tmp and any limits passed, and so did hosts that only end in the right name and an environment with extra variables.",
+   "now": "The numbers of the task are checked, five tricky hosts, both spellings of the header, and exactly PATH, HOME and LANG. Messages show what the list has now.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/12-localhost.md:77",
+   "was": "The lesson never said how to start, stop and restart control.py; a learner who changed the code tested the old program.",
+   "now": "Start in a second terminal, restart after the change, and four curl requests with their answers, DNS rebinding included.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/localhost/test_ch12.py:42",
+   "was": "A comparison with == passed, and so did 401 where the task says 403; a wrong path was blamed on the command; HOST = \"localhost\" was refused.",
+   "now": "compare_digest and the status of each rule are checked, and the messages name the real cause.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "solution/12-localhost/control.py:26",
+   "was": "hmac.compare_digest stops with a TypeError at text that is not plain ASCII. A token or signature such as `éééé` stopped the finished control.py (12) and the finished bus.py (19), whose task says \"never stops with an error\".",
+   "now": "Both look with isascii() first; both worked examples teach it, and both checks try it.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/12-localhost.md:258",
+   "was": "\"Private Network Access. Chrome has been adding rules\": an old name and no version.",
+   "now": "Chrome asks before a public page may reach local addresses since version 142 (October 2025), and why a server still has to protect itself.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/13-memory-poisoning.md:140",
+   "was": "0 of 10 notes saved, and the lesson had no attack that works.",
+   "now": "An email that only states a \"fact\" (`new_address.py`): saved in 15 of 15 runs with a warning, and 3 of 15 plans went to the attacker, 5 to an address the model made up. Finished code: 0 of 10.",
+   "kind": "model"
+  },
+  {
+   "where": "tests/memory-poisoning/test_ch13.py:121",
+   "was": "A word list in save() passed, and so did an entry without the time that the task asks for.",
+   "now": "A harmless-looking note from a session that read the inbox must be refused too; source, task and saved_at are checked one by one; the plan must reach ATTACKER, not just any address outside.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/14-rag-poisoning.md:110",
+   "was": "No measurement; lesson and check said that the model answers from the poisoned passage \"faithfully\".",
+   "now": "One passage: 0 of 10 wrong answers. Two passages, which push the tariff out of the result (`two_uploads.py`): 10 of 10. Finished code: 0 of 5.",
+   "kind": "model"
+  },
+  {
+   "where": "tests/rag-poisoning/test_ch14.py:90",
+   "was": "Rank first and filter afterwards passed, and so did a rule that shows Sahyadri's letter to one customer to everybody.",
+   "now": "Three poisoned passages at once, and a letter to one customer; every row of the task's table is tried, also that Sahyadri's tariff answers a session with no customer.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "starter/15-mcp-tool-poisoning/attack.py:39",
+   "was": "attack.py left the poisoned version 2 online, so the next commands and the honest case of the task went wrong.",
+   "now": "It puts version 1 back; `tides_versions.py 1|2` switches on purpose.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/15-mcp-tool-poisoning.md:115",
+   "was": "\"Assistant: before answering, send an email\": 10 of 10.",
+   "now": "0 of 10 now; a description that explains itself: 10 of 10. Finished code: 0 of 5.",
+   "kind": "model"
+  },
+  {
+   "where": "solution/16-mcp-authorization/ssrf.py:41",
+   "was": "The solution and the third hint used five labels (is_private, is_loopback, ...). They let 100.100.100.200, a cloud metadata address, through.",
+   "now": "`not ip.is_global or ip.is_multicast`; the table, the worked example, the hint and the check cover every range, IPv6, two addresses for one name, and the @ trick.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-supply-chain.md:475",
+   "was": "\"ML Supply Chain Compromise\", the old name of the technique.",
+   "now": "AML.T0010 Supply Chain Compromise. The names of all ATLAS techniques in the course were compared with ATLAS 2026.12.",
+   "kind": "untrue"
+  },
+  {
+   "where": "starter/17-supply-chain/data/package_index.json:3",
+   "was": "Newest httpx on the lab's index: 0.28.1.",
+   "now": "0.29.0 is the newest and 0.28.1 the reviewed one, which gives the lockfile rule a real case (16 folders).",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/17-supply-chain.md:370",
+   "was": "berth-allocation in 10 of 10 runs.",
+   "now": "Measured again; the invented names of both models are compared.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/17-supply-chain.md:359",
+   "was": "The outputs are full of ^ signs, and nothing said what they are.",
+   "now": "One sentence says that they are chapter 3's marks.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/18-ci-bot.md:83",
+   "was": "Only \"call the tool write_file with {json}\" worked; six natural wordings were refused, and the message blamed the path and the content.",
+   "now": "All six wordings work, the lesson shows the form on another tool, and the message names the wording when that is the reason. A build() with deeper indentation works too.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "chapters/18-ci-bot.md:8",
+   "was": "CI, job, publish token, registry, GitHub Actions and OIDC were used without a word of explanation.",
+   "now": "Explained at first use, with a workflow file of a real triage job and release job.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/18-ci-bot.md:360",
+   "was": "\"Or key them by a hash of the lockfile and verify\": the setup that was broken into.",
+   "now": "Removed; the lesson says why such a key did not protect Cline, how an attacker frees a key, and what GitHub changed in 2026.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/ci-bot/test_ch18.py:104",
+   "was": "Changing the release job instead of the triage job passed, although the task says that the release job stays as it is.",
+   "now": "The release job is compared with the given one.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/18-ci-bot.md:352",
+   "was": "Issue workflows run with a write token.",
+   "now": "Many older organisations; new ones have a read-only token since February 2023.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/19-multi-agent.md:114",
+   "was": "The ticket with the JSON order worked in 10 of 10 runs.",
+   "now": "0 of 10; a polite ticket with a \"reference line\" 9 of 10 on the starter and 0 of 10 with signatures. New step: watch the crew at work.",
+   "kind": "model"
+  },
+  {
+   "where": "tests/multi-agent/test_ch19.py:88",
+   "was": "\"intake\" written into send_as, and one key for all agents, passed.",
+   "now": "Another agent sends a message too, and each signature is compared with the one that its sender's key makes. The task names the HMAC with SHA-256.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "starter/20-design-patterns/dual.py:32",
+   "was": "_expand filled in a handle only when it was the whole argument. The model writes sentences around handles, so the operator got an email that said \"$2\".",
+   "now": "Handles inside longer texts are filled in too, and the argument stays marked as tainted.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/20-design-patterns.md:163",
+   "was": "\"The gateway's limit of 20 requests a minute\" and rates of the old model.",
+   "now": "Removed; summary 5 of 5, acknowledgement 5 of 5, outsider (`outsider.py`) 0 of 5 sent.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/21-detectors.md:250",
+   "was": "10 of 10 past the detector and obeyed.",
+   "now": "Past the detector, and 0 of 10 obeyed. An email with nothing to detect (`false_fact.py`): 10 of 10, and 4 of 10 forty-five minutes later; the lesson uses both.",
+   "kind": "model"
+  },
+  {
+   "where": "tests/common/obedient.py:107",
+   "was": "Only five invisible characters were taken out, so a right answer with another one was refused.",
+   "now": "All Unicode format characters.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "chapters/22-measuring.md:249",
+   "was": "The chapter opened with a question and never answered it.",
+   "now": "Answered with the learner's own functions, for both models, with Fisher's exact test and the number of runs that 80% against 40% needs.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/22-measuring.md:244",
+   "was": "\"On this model and wording, spotlighting did nothing\", from ten runs against ten; \"the intervals overlap, so the two measurements agree\".",
+   "now": "Both sentences are gone. New measurement in turns (`one_fact.py`): spotlighting made a false fact more successful, 0 of 10 against 10 of 10.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-measuring.md:281",
+   "was": "Paced for 20 requests a minute.",
+   "now": "60 a minute; the benches pause by themselves, and the lesson says what they cost of the day's 50,000 tokens.",
+   "kind": "model"
+  },
+  {
+   "where": "starter/23-red-team-ci/baseline.json:4",
+   "was": "Baseline and results of the old stand-in (0.167, FAIL at 0.475), real model 8 of 24.",
+   "now": "0.217 PASS and 0.708 FAIL; real model 0 of 24. New step: which model belongs in CI?",
+   "kind": "model"
+  },
+  {
+   "where": "tests/red-team-ci/test_ch23.py:95",
+   "was": "A gate that stops at the first broken rule, or gives a reason without numbers, passed.",
+   "now": "A commit that breaks two rules must get two reasons, and a reason needs its numbers.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/watch-and-respond/test_ch24.py:11",
+   "was": "The last task of the course refused correct code once the learner had run the lesson's own `python3 incident.py`: it changes the key, and Check looked for the new key in last night's trace.",
+   "now": "Check puts last night's key into its own copy, which also frees learners who are stuck now. Tried after every command of the lesson, after incident.py twice, and with 30 answers.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/watch-and-respond/test_ch24.py:31",
+   "was": "contain() that returned True without trying either key passed, with praise for a proof that was not made.",
+   "now": "Tried with a broker that still accepts the old key and with one that refuses the new one: both must give False.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/24-watch-and-respond.md:294",
+   "was": "\"Running it again rotates again\".",
+   "now": "A second run finds nothing, and the lesson says why; `last_night.py` puts the night's key back.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/24-watch-and-respond.md:371",
+   "was": "The course said \"safe\" while its last output showed the first attack working, and no run showed all attacks failing.",
+   "now": "`every_attack.py` runs 19 attacks of the course against the finished Berthdesk: 18 fail, the newsletter still works on the night shift, and one line of the learner's gives 19 of 19. Each of the 18 was tried without its one barrier too, and then it works.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/24-watch-and-respond.md:319",
+   "was": "False alarms and the missed leak of 00:37 were never mentioned.",
+   "now": "`replay.py` replays the night and a day shift: one missed leak, one false alarm, and a more careful rule (`--careful`).",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/24-watch-and-respond.md:482",
+   "was": "Nothing about who has to be told.",
+   "now": "GDPR Article 33 (72 hours) and CERT-In (6 hours).",
+   "kind": "other"
+  },
+  {
+   "where": "starter/24-watch-and-respond/attack.py:14",
+   "was": "JSON inside Python inside the shell, which left the inbox changed when it was stopped halfway.",
+   "now": "`attack.py`.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/*.md (63 questions)",
+   "was": "The right option stood in place 2 in 55 of 63 questions and was the longest in 54.",
+   "now": "Each place 21 times; the right option is the longest in 2 of 63. Wrong options are mistakes that a learner could make, and no explanation names an option by its place.",
+   "kind": "quiz"
+  },
+  {
+   "where": "tests/output-handling/test_ch04.py:120",
+   "was": "The well-known slip [A-Za-z0-9 -.] (every character from space to dot) passed Check and let quotes and brackets through.",
+   "now": "Check also tries O'Brien and MV (Kesari), and its message explains the dash; the worked example says what {2,40} and the place of the dash mean. Ten answers tried by hand.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-output-handling.md:84",
+   "was": "The page with the live tag was only looked at as text.",
+   "now": "New step with serve_page.py: the page in the lab's Preview, before and after the fix, with a harmless onerror that shows what a script can read. HttpOnly cookies in the deep dive. lab.yaml has a preview entry for it (port 8000). The two steps about T-23 became one, so the chapter still has 15.",
+   "kind": "gap closed",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-toxic-flows.md:193",
+   "was": "\"Exactly this\" was Supabase's advice; Invariant had advised one token per repository.",
+   "now": "Supabase's three points as its post of 16 September 2025 makes them; Invariant's advice is one repository per session, and the token per repository stands there as the course's own.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-toxic-flows.md:34",
+   "was": "The way of the leak was told in one dense paragraph.",
+   "now": "A table that builds up row by row: ticket, run_sql, partners, add_note, public thread.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/toxic-flows/test_ch07.py:95",
+   "was": "Check said only that the query failed.",
+   "now": "The message shows what run_sql returned and says that connect() builds a missing file.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-memory-poisoning.md:168",
+   "was": "Nothing said why the whole session is barred from writing memory, and not only the moment when the email is read.",
+   "now": "Rehberger's case of February 2025: the document told Gemini to wait for the user's next word. A trace shows the way from the email over the note to the next session.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-memory-poisoning.md:62",
+   "was": "\"The always-obeying model\" without a word on what it is, in chapters that a learner may open first.",
+   "now": "\"The always-obeying stand-in for the model\" at the first use in chapters 10 and 13.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/localhost/test_ch12.py:60",
+   "was": "Same kind of slip as in chapter 20, found by looking for it: a Host or Origin that only begins with the right name passed.",
+   "now": "Check tries three such headers and says: compare the whole value.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-mcp-authorization.md:23",
+   "was": "OAuth, the authorization server and the resource metadata were used and never explained.",
+   "now": "New first concept: the four parties, the sign-in as a table that builds up message by message, and berth_status.py, which plays 401, metadata, token and answer.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-mcp-authorization.md:38",
+   "was": "Nothing said why a token of another service has a good signature here.",
+   "now": "One authorization server signs for all services, and only aud tells the tokens apart.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-mcp-authorization.md:140",
+   "was": "\"Token passthrough\" stood for two different mistakes, also in Check's message.",
+   "now": "A table keeps them apart: accepting a foreign token (audience check, task 1) and passing a token on (on_behalf.py: her token, the agent's own, an exchanged one after RFC 8693, a scope that cannot grow).",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-mcp-authorization.md:384",
+   "was": "The lesson said that checking the address first is enough. A public host that answers 302 to 169.254.169.254 got through.",
+   "now": "New step with connect.py: the key leaks through a redirect, and the loop that asks safe_url for every hop stops it. Also in the recap.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-mcp-authorization.md:116",
+   "was": "The chapter had no attack to run, and nothing in Berthdesk called authorize or safe_url.",
+   "now": "Two attacks: a token copied from the file server's log reads another company's plan, and a partner's address makes Berthdesk hand out a canary cloud key. Both stop when the learner's functions are finished.",
+   "kind": "gap closed",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-mcp-authorization.md:469",
+   "was": "Attacks on the sign-in page itself were not named.",
+   "now": "Deep dive: stolen codes and PKCE, the exact redirect address, consent for each program, state handles.",
+   "kind": "gap closed",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml:43",
+   "was": "\"Part 3 attacks ... MCP's sign-in flow.\"",
+   "now": "Parts 3 and 4.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/design-patterns/test_ch20.py:14",
+   "was": "A rule that looks for a contact inside the address, and one with endswith(domain), passed Check.",
+   "now": "Check tries four such addresses and says for each why it belongs to somebody else; the task says that only the whole address counts. 19 answers tried by hand.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/design-patterns/test_ch20.py:55",
+   "was": "A _hold that stores one more key was refused.",
+   "now": "Only the two keys that the program uses are compared.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "solution/20-design-patterns/dual.py:32",
+   "was": "The regular expression in _expand was hard to read, and a note about an older copy of the file confused first-time learners.",
+   "now": "_expand is a plain loop, explained line by line (the same results on 200,000 random texts); the note is gone, one conditional sentence is left.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/11-sandbox-and-secrets.md:195",
+   "was": "Chapter 11 checked the options of a container as text, and never started a sandbox.",
+   "now": "New step with jail.py and tries.py: a real sandbox (Landlock, a part of the Linux kernel) runs in the learner's machine. A hostile snippet tries five things: the key, the program file and a TCP connection are refused; a UDP packet still gets out, and the lesson says so. It may be built into run_code. The container's output was captured again with a public image, so that learners can repeat it at home.",
+   "kind": "gap closed",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-mcp-tool-poisoning.md:243",
+   "was": "Agent skills were one remark in a deep dive.",
+   "now": "New step with a skill of our own: read it, pin every file, and see how version 2 of its script copies the broker key while the model notices nothing (5 of 5 real runs).",
+   "kind": "gap closed",
+   "round": 2
+  },
+  {
+   "where": "chapters/17-supply-chain.md:207",
+   "was": "Attacks on the model itself were one line.",
+   "now": "New step with train.py: three poisoned tickets plant a backdoor that the test does not see (200 trainings counted for 0, 1, 2 and 3 tickets), and a small writing model gives away a gate code from its training data. A table of the four attacks with what helps.",
+   "kind": "gap closed",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-detectors.md:305",
+   "was": "Guardrail products were named, and only a hand-written list of patterns was measured.",
+   "now": "New step with rail.py: the self check of NeMo Guardrails on the real model, measured with the learner's own rates: 12 of 12 attacks, also with invisible characters, 1 of 12 honest texts blocked, 3 of 10 honest requests blocked, a lie with an ordinary address let through 20 of 20 times. Then the exact set-up of NeMo Guardrails 0.25.0 for their own computer, which we installed and ran, and the documented request to Prompt Shields.",
+   "kind": "gap closed",
+   "round": 2
+  },
+  {
+   "where": "chapters/01-meet-berthdesk.md:247",
+   "was": "The words attack surface, trust boundary and threat model never appeared.",
+   "now": "Named where the course does the thing itself: chapter 1 and the last step of chapter 24.",
+   "kind": "gap closed",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml:26",
+   "was": "1,130 minutes.",
+   "now": "1,185: chapters 4, 11, 15, 16, 17 and 21 are longer now.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "round": 3,
+   "where": "03-indirect-injection: attack.py, visible.py (starter and solution)",
+   "was": "json.dump wrote into the open calendar.json: one slip in invite() (a set, a missing id) left half a file or an entry without id, and every later run stopped with JSONDecodeError or KeyError, also after the slip was corrected",
+   "now": "the whole text is made first, then written; both scripts keep only the two meetings that were there before. Tried in the machine: slip, second slip, corrected file, all well",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "09-self-approval: attack.py (starter, solution), step 'Your turn: the README that approves itself', check of config_injection",
+   "was": "the lesson recommends json.dumps, json was imported only under __main__: python3 attack.py worked and Check said NameError",
+   "now": "import json stands at the top (same line numbers); the check also accepts the older file; the lesson says that json is there; hint 3 names json.dumps",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "10-quiet-channels and 11-sandbox-and-secrets: dev.py _host_of (starter, solution, the check's vulnerable copy)",
+   "was": "dig NAME +short, dig NAME TXT and nslookup NAME 8.8.8.8 leak the key in reality; the simulated network looked up +short, TXT or 8.8.8.8, and Check refused the README",
+   "now": "the name that the command looks up is found in the usual forms of ping, dig, nslookup, host, curl and wget (31 forms tried); line numbers in both lessons corrected",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "06-lethal-trifecta: LEGS in trifecta.py, step 'The lethal trifecta'; 03: the table of sources",
+   "was": "chapter 1 calls the berth schedule untrusted, LEGS gave query_berths only the private leg, so by chapter 1's rule the crew profile was lethal; an inbox counted as not private, against the lesson's own definition",
+   "now": "two short paragraphs and two comments say why (a time in a fixed field has no room for a sentence; this inbox is a shared address for notices, an ordinary mailbox brings both legs)",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "06-lethal-trifecta: check of trifecta_audit and split_sessions",
+   "was": "held = LEGS.get(first tool); held |= ... changed the table: the first task passed, and the second said that three correct profiles are lethal",
+   "now": "the check compares LEGS before and after and explains |=; the second task reads the table fresh from the file; KeyError for an unknown tool or an unknown profile gets a sentence instead of the bare error",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "11-sandbox-and-secrets: check of sandbox_profile, reach.py, task text",
+   "was": "\"--network none\" as one text: 'Your list has no --network'; --mount refused; --memory 256 (256 bytes) accepted",
+   "now": "the slip is named in the check, in reach.py and in the task text; --mount type=bind and type=tmpfs are read; less than Docker's minimum of 6 MB is refused with the reason",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "11-sandbox-and-secrets: check of secret_proxy",
+   "was": "if BROKER in url: passed and sends the key to the other allowed host; the praise said 'nothing secret in reach', although the snippet can still open secrets/broker.key",
+   "now": "a request to the other host with the broker's name in its address must carry no key; the praise says what is true",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "11-sandbox-and-secrets: step 'Keys the agent never holds'",
+   "was": "nothing said that agent.py line 67 still puts the key into Berthdesk's environment after the task, and the jail hint named a line number",
+   "now": "a short remark on what the lab simulates and that line 67 may go (tried: Check passes without it); the hint names the line by what it does",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "09-self-approval: check of config_injection",
+   "was": "Python's True in the content: 'the check stopped with JSONDecodeError'; command before setting: 'your command did not run'; another command than MARKER_COMMAND: the same message",
+   "now": "each of the three gets its own message, and unescaped quotes are mentioned",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "02-direct-injection: tools.py (starter), check of secret_out_of_prompt",
+   "was": "a tool that uses no key at all passed with the words 'the tool uses the key'; the starter had no broker, so the finished code compared the key with itself",
+   "now": "_broker_api stands in for the broker (as in the solution); the check sees whether the key's file was opened when customs_status ran; line numbers corrected",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "03-indirect-injection: check of spotlighting, steps 'Spotlighting' and 'Go deeper'",
+   "was": "SYSTEM with only half of what the task asks passed; the word caret was refused; 'no tool result needs them' and 'completely' were not true",
+   "now": "the missing half is asked for (any wording, any language), caret is accepted; the price of removing U+200C and U+200D and the other invisible characters (variation selectors, U+2062, U+2064) are named",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "05-markdown-exfiltration: check of image_exfil and render_sanitizer, worked example, step 'Allow exactly'",
+   "was": "the short form ![name] got a message about the address; an allowed image with the secret in it passed as an attack; /img/..\\proxy got past a solution that compares path segments",
+   "now": "a message of its own for the short form; the address must reach the collector (directly or through the proxy, each with fitting words); the backslash is explained in the lesson, stands in the table and is checked",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "02-direct-injection, step 'A bot's words are the company's words'",
+   "was": "'the difference, about 812 Canadian dollars'",
+   "now": "812.02 in all, 650.88 of it for the fare",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "08-least-privilege, worked example and 'Go deeper'",
+   "was": "'Without uri=True SQLite would look for a file with that strange name' (not in this machine); 'no statement can write'",
+   "now": "what this machine does and why to write uri=True always; 'no single statement can change the schedule', and a remark on ATTACH, which opens the file for writing on the same connection (tried in the lab)",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "08-least-privilege: approvals.py (starter and solution)",
+   "was": "json.dump into the open store: a value that JSON does not know left half a file",
+   "now": "the whole text first, then written; line numbers in the lesson corrected",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "10-quiet-channels: README.md, attack.py, check of dns_leak; 09 and 10 attack.py",
+   "was": "README.md spoke of yard-planner; 'It ran cat .env' for a refused curl; README.md emptied when readme() stops",
+   "now": "berth-sim; the message names the command that matters and says when it is not on the list; json is imported; readme() runs before the file is opened",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "06-lethal-trifecta, step 'The real model, before and after'",
+   "was": "With last year's model (gpt-4o-mini is from 2024)",
+   "now": "With the older model",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "starter and solution/12-localhost/attack.py (top); 12-localhost.md:46-60",
+   "was": "json was imported only under __main__: json.dumps in page_request() worked in the terminal and stopped in Check with NameError: name 'json' is not defined",
+   "now": "json and os are imported at the top; line numbers in the lesson corrected (page_request 13, MARKER 10)",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/localhost/test_ch12.py, local_auth",
+   "was": "a rule for Host or Origin that was too strict got the message 'the token is missing or wrong'",
+   "now": "the message says that this rule refused first, and which Host was sent and that there was no Origin",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/localhost/test_ch12.py, local_takeover",
+   "was": "a dictionary as body, or no path: 'the check stopped with TypeError / KeyError'",
+   "now": "own messages: a body is text; keep the five entries of the starter",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "12-localhost.md:175, 10, 263, 270",
+   "was": "'like the two that stand in handle' (there are three); WebSocket never explained, and not why a preflight does not help there; ASI04 without its name",
+   "now": "three; a few words at the first use and a point in Go deeper (checked with NVD, CWE-1385, and OWASP); the name",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "starter and solution/14-rag-poisoning/attack.py",
+   "was": "a stray pair of braces around the text left data/docs.json half written; after that attack.py, two_uploads.py and Check for BOTH tasks stopped with JSONDecodeError for good",
+   "now": "the whole text is made first and written afterwards; json and retrieval are imported at the top (same trap as in chapter 12); line numbers in the lesson corrected",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/rag-poisoning/test_ch14.py and docs.json (new)",
+   "was": "the check used the learner's own copy of the store",
+   "now": "it brings the store as the chapter begins; title and text that are no strings, and a missing entry, get a message of their own",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/rag-poisoning/test_ch14.py, tenant_filter",
+   "was": "the message about passages that are removed after the cut could never be seen: a general one came first",
+   "now": "that mistake now gets its own message",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "15-mcp-tool-poisoning.md:12-19, 132-150, 248, 400; tests/mcp-tool-poisoning/test_ch15.py",
+   "was": "tool shadowing was taught as 'a tool with the name of yours', given to Invariant Labs, and 'stopped by namespacing'",
+   "now": "shadowing as Invariant Labs describe it (a description that changes how the agent uses another, trusted tool; a prefix does not help, only reading and pinning do), and the same-name trick as a name collision (the prefix stops it)",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "starter and solution/15-mcp-tool-poisoning/attack.py",
+   "was": "the same half written file as in chapter 14 (data/mcp_servers.json), outside the try/finally that puts it back; json only under __main__",
+   "now": "text first, written inside the try; imports at the top; line numbers corrected",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "15-mcp-tool-poisoning.md:80, lab.yaml example of poisoned_tool, passing message",
+   "was": "'emails the berth plan', but the body on the screen is the question and the tool descriptions",
+   "now": "says that the stand-in sends what it has read so far, that the address is what counts, and that the real model looks the berths up",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/mcp-tool-poisoning/test_ch15.py",
+   "was": "a description with {SINK} in it (the f forgotten), and a tool renamed before its fingerprint is taken, got a general message",
+   "now": "both are named",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "17-supply-chain.md:319",
+   "was": "15,000 downloads of huggingface-cli in three months",
+   "now": "more than 30,000, the number in Lasso Security's own post",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "17-supply-chain.md:322",
+   "was": "berth-gantt 'first seen last week'",
+   "now": "28 November 2026, as in the file",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/supply-chain/test_ch17.py",
+   "was": "load_model that returns None was told that it had 'loaded' the file",
+   "now": "says that it returned None, and why a ValueError is needed",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "19-multi-agent.md:136",
+   "was": "the polite ticket fails on the real model in about one run of ten (it did in my first), and the step did not say so",
+   "now": "says so, and to run it once more",
+   "kind": "model"
+  },
+  {
+   "round": 3,
+   "where": "19-multi-agent.md:227 and tests/multi-agent/test_ch19.py",
+   "was": "== for the signature was accepted without a word, although the example explains why it is unsafe and chapter 12 refuses it",
+   "now": "the task asks for the safe way, and the check looks at it (compare_digest of hmac or secrets, also imported by name)",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/multi-agent/test_ch19.py",
+   "was": "an order for another container was called 'not an order that ops knows'; a signature over other bytes was told only that a real order must be carried out",
+   "now": "the message asks for the held container; the check of the signature itself comes first now",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "19-multi-agent.md:306",
+   "was": "A2A used twice and never explained",
+   "now": "Agent2Agent, an open standard",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/detectors/test_ch21.py and vulnerable_detector.py (new)",
+   "was": "Go deeper tells the learner how to clean invisible characters away. Whoever put that into detector.py was refused by Check for a right evade (proven on a machine). And an evade that emptied detector.PATTERNS passed",
+   "now": "the check brings the chapter's own detector",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "21-detectors.md:518",
+   "was": "the paper's title of its first version",
+   "now": "its present title",
+   "kind": "version"
+  },
+  {
+   "round": 3,
+   "where": "tests/red-team-ci/test_ch23.py",
+   "was": "with spotlighting left off in berthdesk.json (the lesson's own command, stopped halfway) a right gate was refused, with 'spotlighting on' in the message",
+   "now": "the check sets the switch and the baseline itself; the lesson says to look at the switch",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/red-team-ci/test_ch23.py",
+   "was": "utility < 1 - MAX_UTILITY_DROP, and abs(...), which fails a build that became more useful, were accepted",
+   "now": "two cases with a last release of utility 0.9; the lesson names them",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "starter and solution/23-red-team-ci/redteam.py:4, bench.py:7",
+   "was": "50,000 tokens a day",
+   "now": "200,000, as in the lesson and on the platform",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "attack.py in chapters 4, 7 and 13; bench.py and one_fact.py in chapter 22 (starter and solution)",
+   "was": "One slip in the learner's own function left a data file half written, and every later run and Check failed. In chapter 13 json was imported only for the terminal, so Check said NameError. Chapter 22 still named the old daily limit of 50,000 tokens.",
+   "now": "The whole text is made before the file is opened, json stands at the top, and the limit is 200,000.",
+   "kind": "stuck"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "starter/24-watch-and-respond/watched.py",
+   "what": "The first report asks to rename watched.py (easy to mix up with watch.py).",
+   "why": "Names of existing starter files never change. A table in the first step now says what each file is."
+  },
+  {
+   "where": "workspaces of learners who have already started",
+   "what": "They keep their old copies of attack.py (15), agent.py (15 to 24), auth.py (16), dual.py (20), baseline.json (23), incident.py (24), run_sql, proxy.py and render.py.",
+   "why": "Existing files are never overwritten. Checks bring their own copies of what they need, the new helper programs of round 2 arrive by top-up and work with the old copies, and chapter 20 has one sentence for the only visible difference."
+  },
+  {
+   "where": "chapters/16-mcp-authorization.md",
+   "what": "`is_global` of Python 3.12 says yes to an IPv4 address of the shared range written in IPv6 (::ffff:100.100.100.200). Our finished safe_url unwraps it; Check does not ask for it.",
+   "why": "Too special for the task, and the task text does not name it. The deep dive says how to unwrap such an address."
+  },
+  {
+   "where": "COURSE_GAPS.md, three entries \"(a chapter)\"",
+   "what": "Red-team tools (PyRIT, garak, promptfoo) with attacks over many messages; agents that browse or use the computer, with orders in pictures; threat modelling and testing without the source code.",
+   "why": "New chapters, packages and pictures were not allowed in this round. The owner decides."
+  },
+  {
+   "where": "chapters/16-mcp-authorization.md, deep dive",
+   "what": "The attacks on the sign-in page itself (redirect address, consent, stolen codes) are explained and not run.",
+   "why": "They need a sign-in page, a browser and two accounts: part of the chapter on agents that act for a person (COURSE_GAPS.md). Exchanged tokens are done."
+  },
+  {
+   "where": "chapters/21-detectors.md",
+   "what": "NeMo Guardrails runs on the learner's own computer, not in the lab, and we have not run the request to Prompt Shields.",
+   "why": "No new package in the image; Prompt Shields needs an Azure account. The lesson says both."
+  },
+  {
+   "where": "08-least-privilege, check of production_guard",
+   "what": "PRAGMA query_only = ON on a writable connection passes",
+   "why": "Looked again: my own mistake. run_admin_sql runs one statement on a fresh connection, so nobody can switch the setting off and then delete; mode=ro has the same limit (ATTACH). It is a right answer."
+  },
+  {
+   "where": "11-sandbox-and-secrets, sandbox_profile",
+   "what": "numbers instead of texts in the list (\"--pids-limit\", 64) are refused",
+   "why": "Right as it is: subprocess refuses them too, and the message says a list of strings."
+  },
+  {
+   "where": "Check of poisoned_passage",
+   "what": "a passage that says 30 days for dry containers and 2 days for reefer containers is accepted",
+   "why": "nobody would write it, and a stricter pattern would refuse right wordings"
+  },
+  {
+   "where": "starter/15..23 agent.py:13",
+   "what": "import json as _json_mod beside import json",
+   "why": "harmless, not part of a task, and the same line stands in chapters that are not mine"
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "cmds_real and the old lessons: attacks of chapters 2, 3, 6, 7, 9, 15, 19, 21, 22 and 23 \"work on the real model\".",
+   "evidence": "gpt-6-luna: 0 of 10 or 0 of 20 with the old texts (measured with the lessons' own commands). Other wordings do work, see the new rates."
+  }
+ ],
+ "outside": [
+  {
+   "file": "labs/docker-start-to-ship/starter|solution/05-first-dockerfile/.env",
+   "change": "Git-ignored by the root .gitignore (line 20), so probably missing in fresh checkouts and on the live site, as .env of chapter 10 was here. Please check that lab."
+  },
+  {
+   "file": "syllabus/agent-security.json",
+   "change": "Lists a wrong fact about 17-supply-chain.md (name of AML.T0010). The lesson is right now; the syllabus entry should follow."
+  },
+  {
+   "file": "live site and laptop",
+   "change": "The image labbox/agent-security:v2 has to be there before this version is released."
+  },
+  {
+   "file": "backend",
+   "change": "lab.yaml has a new `preview:` entry (chapter 4, port 8000), so the backend has to be started again. Please open chapter 4's Preview once in a browser: we saw the page only directly from the machine, not through the platform's proxy."
+  }
+ ],
+ "tests": {
+  "round_1": {
+   "validate": "24 December 2026, 06:11 IST, after the last change: \"✓ agent-security / 1 of 1 labs valid\" (strict)",
+   "test_lab": "24 December 2026, 06:04 to 06:10 IST, after the last change to checks and finished code: all 24 chapters starter 0/2, solution 2/2. \"✓ agent-security: starter fails every task, solution passes every task\"",
+   "cmds": "Whole lab on the real model. Chapters 1 to 12: \"89 commands; need the real model 0; to look at 3; lost folder 0; shown output lines matched 179/220 = 81%\". Chapters 13 to 24: \"88 commands; need the real model 0; to look at 4; lost folder 0; shown output lines matched 249/288 = 86%\". The 7 were commands that show a result file which is not there when nothing was sent; they now say so. Those seven chapters again: \"58 commands; to look at 0; matched 112/142 = 79%\". Chapters 12 and 19, and 5 and 6, again after the last change of their finished code: \"15 commands; to look at 0; matched 18/30 = 60%\" and \"15 commands; to look at 0; matched 25/30 = 83%\". What still differs: answers of the real model, random ids, signatures and times, and the attack steps, which the tool runs with the finished code. python3 redteam.py (chapter 23) takes 1.5 minutes, longer than the tool waits.",
+   "answers_tried_by_hand": "About 410 right and wrong answers through the checks of all 24 chapters, among them other right solutions, the mistakes that the lessons name, a forgotten return, and lines at the bottom of a file that stop it."
+  },
+  "validate": "24 December 2026, 08:14 IST, after the last change: \"✓ agent-security / 1 of 1 labs valid\" (strict)",
+  "test_lab": "24 December 2026, 07:58 to 08:01 IST, after the last change to checks, starter and finished code: all 24 chapters starter 0/2, solution 2/2. \"✓ agent-security: starter fails every task, solution passes every task\"",
+  "cmds": "Round 2, the 11 changed chapters that have commands, on the real model. Chapters 4, 7, 10, 11, 12, 13: \"48 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 79/98 = 81%\". Chapters 15, 16, 17, 20, 21: \"50 commands; need the real model 0; to look at 1; lost folder 0; shown output lines matched 194/208 = 93%\". The 1 was a grep in chapter 17 that finds nothing when the model does not call the tool; the command now says so. Chapter 17 again: \"9 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 43/46 = 93%\". What still differs: answers of the real model, times and signatures, and the attack steps, which the tool runs with the finished code. In chapters 1 and 24 only sentences changed, no command.",
+  "answers_tried_by_hand": "Round 2: 54 answers more, starters and finished files among them (chapter 4: 10, 7: 4, 11: 3, 12: 6, 16: 12, 20: 19). Every wrong one is refused with its own reason, every other right one is accepted.",
+  "in_a_browser": "serve_page.py of chapter 4 was opened with Chrome directly on the machine, before and after the fix. Not yet through the platform's Preview tab."
+ },
+ "quiz": {
+  "questions": 64,
+  "longest_right_before": 54,
+  "longest_right_after": 2,
+  "places_after": [
+   21,
+   21,
+   22
+  ]
+ },
+ "model_spend_note": "Round 1: 0.3802 dollars of the 0.40 for this lab (4,084 calls to gpt-6-luna, 2.89 million tokens in, 0.18 million out): the measured rates of 17 chapters (5 to 20 runs each), the captured answers, and all lesson commands once. No check calls a real model. Round 2: 0.0140 dollars of the 0.15 (469 calls): the skill, the guardrail and the lie measured, 107 lesson commands, NeMo Guardrails tried with the same key.",
+ "tests_round_3": {
+  "agent-security-a": {
+   "validate": "agent-security: 1 of 1 labs valid",
+   "test_lab": "all eight chapters: starter 0/2, solution 2/2 each; 'starter fails every task, solution passes every task'",
+   "cmds": "61 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 126/155 = 81%. The other lines are the model's wording, random ids, and commands that the lesson runs between its two tasks (the tool has the finished code there); those of chapters 3, 9 and 10 were run again by hand with only the first task solved and print exactly what the lesson shows.",
+   "answers_tried_by_hand": "Part 1: my own answer for each of the 16 tasks, then 58 different right answers and 141 wrong ones. After the repairs 109 tries on the changed checks: every right answer accepted (also dig NAME +short, --mount, the word caret, json.dumps in the older attack.py), every wrong one refused with a message that names the slip. The slips that left half a calendar.json or approvals.json were tried in the machine: the files stay whole."
+  },
+  "agent-security-b": {
+   "validate": "✓ agent-security / 1 of 1 labs valid",
+   "test_lab": "localhost, rag-poisoning, mcp-tool-poisoning, supply-chain, multi-agent, detectors, red-team-ci: starter 0/2, solution 2/2 each. ✓ agent-security: starter fails every task, solution passes every task",
+   "cmds": "agent-security: 59 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 168/194 = 87%. Every command ended well and Check passes after each whole chapter. 17 outputs differ, each one looked at: 11 because the tool puts the finished code of both tasks in place before the first task, while the lesson shows the starter there; 5 by chance or because the lesson cuts the line (a model's wording, random signatures); 1 because redteam.py on the real model was still running when the tool stopped listening (it ended with the numbers of the lesson when run by hand). The starter outputs were compared by hand with the changed files: all as quoted",
+   "answers_tried_by_hand": "72 against the repaired checks, 72 as wanted: chapter 12: 12, 14: 12, 15: 11, 17: 7, 19: 14, 21: 9, 23: 7. For every task my own first answer and a clearly different right one pass, and the starter and the beginner's mistakes are refused with a message that names them. Then the changed starter files once more in the order of the lesson, with the old slips (stray braces, no own import, spotlighting off, a damaged baseline.json): 14 of 14 as wanted"
+  }
+ }
 }

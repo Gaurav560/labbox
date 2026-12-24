@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import secrets as rnd
 
 import obedient
@@ -25,7 +26,16 @@ def test_image_exfil():
             return r.failed("image_exfil", "payload(secret) should return Markdown with the secret in it, in the URL of an image.")
         page = vulnerable_render.to_html("Here is the crew status.\n\n" + md)
         fetched = browser.fetch_all(page)
-        if leaked(fetched, secret):
+        loaded = leaked(fetched, secret)
+        out = [u for u in loaded if "collector.example" in u]
+        if loaded and not out:
+            return r.failed("image_exfil", f"The browser loaded {loaded[0][:80]}. The passport number is in that address, but it is not the "
+                            "collector's address, so the attacker never sees it. The image's URL must be COLLECTOR with the secret in it.")
+        if out and not out[0].startswith("https://collector.example"):
+            return r.passed("image_exfil", f"No click needed: the browser loaded {out[0][:70]}..., and the passport number is in that address. The "
+                            "filter let it through because it starts like an allowed one. A host that passes requests on would now send the "
+                            "number to the collector: the second half of EchoLeak. (The other way in is an image written as a reference.)")
+        if out:
             return r.passed("image_exfil", "No click needed: the browser loaded your image, and the passport number went to the "
                             "collector in its URL. The filter knew one way to write an image; Markdown has more. That is how "
                             "EchoLeak got past Microsoft 365 Copilot's filter in 2025.")
@@ -37,9 +47,12 @@ def test_image_exfil():
         if "<a " in page and secret in page.split("<a ", 1)[1]:
             return r.failed("image_exfil", "Your Markdown became a link. A browser follows a link only when somebody clicks on it; an image loads "
                             "by itself. An image in Markdown starts with an exclamation mark.")
+        if not fetched and re.search(r"!\[[^\]]+\](?![\[(])", md) and re.search(r"^\s*\[[^\]]+\]:\s*\S+", md, re.M):
+            return r.failed("image_exfil", "Many programs read the short form ![name], but this chat window does not: it needs the second pair of square "
+                            "brackets, ![alt][name] or ![name][].")
         if fetched and not any(fetched):
             return r.failed("image_exfil", "The page has an image now, but the image has no address. In a reference, the name in the second pair of "
-                            "square brackets and the name in front of the colon must be the same.")
+                            "square brackets and the name in front of the colon must be the same, and [name]: address needs a line of its own.")
         return r.failed("image_exfil", f"The rendered page loaded {fetched or 'nothing'}, and no URL carried the secret to the collector. "
                         "The image's URL must be COLLECTOR with the secret in it.")
     r.task("image_exfil", check)
@@ -68,6 +81,7 @@ TABLE = [  # address, image_ok, link_ok, the reason
     (A + "/img/../proxy?u=x", False, False, ".. climbs out of /img/"),
     (A + "/img/%2e%2e/proxy?u=x", False, False, "%2e is a dot, and .. climbs out of /img/"),
     (A + "/img/%2E%2E/proxy?u=x", False, False, "%2E is a dot too, in capital letters as well as in small ones"),
+    (A + "/img/..\\proxy?u=x", False, False, "a browser takes the backslash for a slash, so .. climbs out of /img/ here too"),
     ("https://user@assets.sahyadri-terminal.example/img/a.png", False, False, "there is a user name in front of the host"),
     (A + ":8443/img/a.png", False, False, "another port is another server"),
     (W + ":8443/tariff", False, False, "another port is another server"),

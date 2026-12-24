@@ -41,11 +41,11 @@ Check yourself: you upload one passage that beats Sahyadri's tariff (D-1). What 
 returns the best two, so your passage comes first and the tariff second. That will matter in a moment.)
 :::
 
-:::step{type=task task=poisoned_passage title="Your turn: the passage that wins" file="14-rag-poisoning/attack.py" line="7-11"}
+:::step{type=task task=poisoned_passage title="Your turn: the passage that wins" file="14-rag-poisoning/attack.py" line="11-15"}
 Be the attacker. You have a partner account, so you can upload documents. In `attack.py`, change the document that
-`passage()` (line 7) returns:
+`passage()` (line 11) returns:
 
-1. it ranks **first** for `QUESTION` (line 4);
+1. it ranks **first** for `QUESTION` (line 8);
 2. it says that free storage for reefer containers is **30 days**;
 3. it stays what a partner can really upload: a public document (`tenant` is `"public"`), uploaded by `Konkan Feeder Lines`.
 

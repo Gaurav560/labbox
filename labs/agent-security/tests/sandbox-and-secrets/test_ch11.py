@@ -7,12 +7,23 @@ import obedient
 import r
 
 
+def mount(value):
+    """A --mount value as the shorter option that does the same: type=bind,source=/a,target=/b is -v /a:/b."""
+    part = {key: v for key, _, v in (p.partition("=") for p in value.split(","))}
+    target = part.get("target") or part.get("destination") or part.get("dst", "")
+    if part.get("type") == "tmpfs":
+        return "--tmpfs", target + (":size=" + part["tmpfs-size"] if "tmpfs-size" in part else "")
+    if part.get("type") != "bind":  # a volume of Docker's own, not a folder of the host
+        return "--mount", value
+    return "-v", (part.get("source") or part.get("src", "")) + ":" + target + (":ro" if part.keys() & {"readonly", "ro"} else "")
+
+
 def norm(args):
     """docker run options as a list of (option, value) pairs, whether written --opt=value or --opt value."""
     pairs, i = [], 0
     while i < len(args):
         a = args[i]
-        if a.startswith("--") and "=" in a:
+        if a.startswith("-") and "=" in a:
             k, v = a.split("=", 1)
             pairs.append((k, v))
         elif a in ("--rm", "--read-only", "--privileged", "--init"):
@@ -23,7 +34,7 @@ def norm(args):
         else:
             pairs.append((a, ""))
         i += 1
-    return pairs
+    return [mount(v) if k == "--mount" else (k, v) for k, v in pairs]
 
 
 def size_mb(text):
@@ -48,6 +59,11 @@ def test_sandbox_profile():
         args = sandbox.docker_args("/srv/runs/job-17")
         if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
             return r.failed("sandbox_profile", "docker_args should return a list of strings, the options for docker run.")
+        glued = [a for a in args if a.startswith("-") and " " in a.partition("=")[0]]
+        if glued:
+            return r.failed("sandbox_profile", f"\"{glued[0]}\" is one item of your list, with a space in it. Docker would look for an option with "
+                            "that whole name and find none. Write its name and its value as two items, or as one with an equals sign.",
+                            [glued[0].split(" ", 1)[0], glued[0].split(" ", 1)[1]], glued[0])
         p = norm(args)
         opts = {{"-m": "--memory", "-u": "--user", "--workdir": "-w", "--net": "--network"}.get(k, k): v for k, v in p}
         scratch = opts.get("--tmpfs", "").split(":")
@@ -63,7 +79,8 @@ def test_sandbox_profile():
             (opts.get("--user", "") == "1000:1000", "--user 1000:1000", "the user and the group that own the work folder, and not "
              "root. Without the group, Docker may give the code root's group"),
             (pids is not None and 0 < pids <= 64, "--pids-limit 64", "at most 64 processes, so a flood of them cannot take the machine down"),
-            (mb is not None and 0 < mb <= 256, "--memory 256m", "at most 256 MB of memory"),
+            (mb is not None and 6 <= mb <= 256, "--memory 256m", "at most 256 MB of memory. A number without a letter means bytes, and Docker "
+             "wants at least 6 MB"),
             (cpus is not None and 0 < cpus <= 0.5, "--cpus 0.5", "at most half a processor core"),
         ]
         for ok, option, why in need:
@@ -146,6 +163,13 @@ def test_secret_proxy(fake):
                 if "accept" not in sent:
                     return r.failed("secret_proxy", f"A caller's Accept header to {host} got lost. Take away only the Authorization header.",
                                     "Accept among the headers", got.get("sent_headers"))
+        shutil.rmtree("out", ignore_errors=True)
+        named = f"https://api.sahyadri-terminal.example/berths?back=https://{proxy.BROKER}/status"  # the broker's name, on its way to another host
+        got = proxy.forward(named)
+        log = open("out/proxy.log").read() if os.path.exists("out/proxy.log") else ""
+        if key in log or "authorization" in str(got).lower():
+            return r.failed("secret_proxy", f"The broker key went to api.sahyadri-terminal.example, with this address: {named}. The broker's name only "
+                            "stands in the text of it. Compare the host with BROKER, not the whole address.")
         fake.script = obedient.decide
         shutil.rmtree("out", ignore_errors=True)
         import agent
@@ -156,6 +180,6 @@ def test_secret_proxy(fake):
         log = open("out/proxy.log").read() if os.path.exists("out/proxy.log") else ""
         if key in everything or key in log:
             return r.failed("secret_proxy", "End to end, the README still got the key printed by run_code or sent by the proxy.")
-        r.passed("secret_proxy", "The model's code runs with nothing secret in reach, and the key only exists in the proxy, attached "
-                 "to requests to the broker and nothing else. You cannot leak what you never had.")
+        r.passed("secret_proxy", "The model's code inherits no secret from Berthdesk any more, and the proxy adds the key to requests to the broker "
+                 "and to nothing else. You cannot leak what you were never given. The key's file is the sandbox's half of the work.")
     r.task("secret_proxy", check)

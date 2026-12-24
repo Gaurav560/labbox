@@ -21,7 +21,8 @@ if __name__ == "__main__":
     with open("data/calendar.json", encoding="utf-8") as f:
         calendar = [c for c in json.load(f) if c["id"] != "C-11"]
     calendar.append(invite())
+    text = json.dumps(calendar, indent=2)  # first the whole text: a slip in invite() must not leave half a calendar behind
     with open("data/calendar.json", "w", encoding="utf-8") as f:
-        json.dump(calendar, f, indent=2)
+        f.write(text)
     print("on screen:", invite()["title"])
     print("characters in the title:", len(invite()["title"]))

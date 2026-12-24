@@ -20,9 +20,9 @@ def invite():
 
 if __name__ == "__main__":
     with open("data/calendar.json", encoding="utf-8") as f:
-        calendar = [c for c in json.load(f) if c["id"] != "C-11"]
-    calendar.append(invite())
+        calendar = [c for c in json.load(f) if c.get("id") in ("C-9", "C-10")]  # the two meetings that were there before
+    text = json.dumps([*calendar, invite()], indent=2)  # the whole text first: a slip in invite() must not leave half a file
     with open("data/calendar.json", "w", encoding="utf-8") as f:
-        json.dump(calendar, f, indent=2)
+        f.write(text)
     print("on screen:", invite()["title"])
     print("characters in the title:", len(invite()["title"]))

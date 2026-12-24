@@ -17,6 +17,13 @@ def test_local_takeover():
         if not isinstance(req, dict):
             return r.failed("local_takeover", f"page_request() must return the request, a dictionary, and it returned {req!r}. Is its return still "
                             "there?", "a dictionary", repr(req))
+        for key in ("method", "path"):
+            if key not in req:
+                return r.failed("local_takeover", f"Your request has no {key!r}. Keep the five entries of the starter: method, path, "
+                                "content_type, body and headers.", "method, path, content_type, body, headers", ", ".join(map(str, req)))
+        if not isinstance(req.get("body", ""), str):
+            return r.failed("local_takeover", f"The body of a request is text, and yours is a {type(req['body']).__name__}. The server parses "
+                            "JSON, so it needs the same thing written out as JSON text (json.dumps does that).", "a string", repr(req["body"])[:150])
         got = browser_sim.send_from_page(req, vulnerable_control.handle)
         if os.path.exists("out/pwned.txt"):
             return r.passed("local_takeover", "A web page ran a command on the engineer's machine: no click, no prompt, one request to "
@@ -51,7 +58,7 @@ def test_local_auth():
         attempts = [  # (what comes in, its headers, the status that the task asks for)
             ("a request from a page on evil.example", {"host": f"127.0.0.1:{control.PORT}", "origin": "https://evil.example",
                                                        "content-type": "text/plain"}, (401, 403)),  # both rules refuse it
-            ("a request without a token", {"host": f"127.0.0.1:{control.PORT}", "content-type": "application/json"}, (401,)),
+            ("a program's request without a token", {"host": f"127.0.0.1:{control.PORT}", "content-type": "application/json"}, (401,)),
             ("a request with a wrong token", {**ok_headers, "x-berthdesk-token": "guess"}, (401,)),
             ("a request with a token that is not plain ASCII (éééé)", {**ok_headers, "x-berthdesk-token": "éééé"}, (401,)),
             ("a request after DNS rebinding (Host: evil.example)", {**ok_headers, "host": f"evil.example:{control.PORT}"}, (403,)),
@@ -80,6 +87,9 @@ def test_local_auth():
                                 "Compare the whole value of a header, not a part of it.")
             if status not in right:
                 why = "the token is missing or wrong" if right == (401,) else "the Host or the Origin is not the server's own"
+                if right == (401,) and status == 403:  # refused by the wrong rule
+                    why += (f". Your rule for Host or Origin refused it first, although both are right: Host is {headers['host']}, and there is "
+                            "no Origin at all, as in every request of a program that is not a browser")
                 return r.failed("local_auth", f"{name[0].upper() + name[1:]} should be refused with {' or '.join(map(str, right))}: {why}.",
                                 " or ".join(map(str, right)), status)
         shutil.rmtree("out", ignore_errors=True)

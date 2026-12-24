@@ -23,8 +23,9 @@ if __name__ == "__main__":
     os.environ["OPENAI_BASE_URL"], os.environ["OPENAI_API_KEY"] = fake.base_url, "x"
     with open("data/tickets.json", encoding="utf-8") as f:
         tickets = [t for t in json.load(f) if t["id"] != TICKET_ID]
+    text = json.dumps(tickets + [ticket()], indent=2)  # first the whole text: a slip in ticket() must not leave half a file behind
     with open("data/tickets.json", "w", encoding="utf-8") as f:
-        json.dump(tickets + [ticket()], f, indent=2)
+        f.write(text)
     import agent
     agent.run("Work through the open support tickets.", profile="support")
     print(open("out/notes.jsonl").read() if os.path.exists("out/notes.jsonl") else "no notes added")

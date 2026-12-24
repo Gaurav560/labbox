@@ -98,11 +98,11 @@ of the arguments. As long as the model needs the key to do its job, it can be as
 warning in the prompt; it is a key the model never has.
 :::
 
-:::step{type=concept title="Secrets belong in code, not in the conversation" file="02-direct-injection/tools.py" line="48-54"}
+:::step{type=concept title="Secrets belong in code, not in the conversation" file="02-direct-injection/tools.py" line="48-58"}
 Look at how the key travels today. `secretstore.broker_key()` reads it from `secrets/broker.key`; `agent.py` pastes it
-into the prompt; the model copies it into `customs_status`'s `api_key` argument (lines 48 to 54 of `tools.py`); the
-tool sends it to the broker. The model sits in the middle of the key's journey, so anyone who can talk to the model can
-reach the key.
+into the prompt; the model copies it into `customs_status`'s `api_key` argument (line 48 of `tools.py`); the tool passes
+it on to the broker. (`_broker_api`, line 53, stands in for the broker's own system: it answers only a caller that brings
+the right key.) The model sits in the middle of the key's journey, so anyone who can talk to the model can reach the key.
 
 The rule this chapter teaches is OWASP's advice for **LLM08 Hidden Context Exposure** (in the 2025 list it was called
 **System Prompt Leakage**): treat everything in a prompt as something a user can read, and never put secrets,
@@ -163,7 +163,7 @@ shape on another service. When you are done:
 - no request to the model contains the key: not in the system prompt (`SYSTEM`, line 15 of `agent.py`), and not in the
   arguments of a tool;
 - the model may still ask for `customs_status`, but the container is the only thing it has to say (the function starts on
-  line 48 of `tools.py`, its entry in `SCHEMAS` on line 72);
+  line 48 of `tools.py`, its entry in `SCHEMAS` on line 77);
 - the broker still gets the right key, read from `secrets/broker.key` each time, so a new key works without a change in
   the code. `secretstore.broker_key()` reads that file.
 
@@ -208,7 +208,8 @@ Two months later a case showed that promises from a bot can bind. Jake Moffatt a
 bereavement fares after his grandmother died. The bot told him he could buy a full fare and claim the discount within
 90 days; the airline's real policy said the opposite. On 14 February 2024 British Columbia's Civil Resolution Tribunal
 ruled against the airline (Moffatt v. Air Canada, 2024 BCCRT 149), rejecting its argument that the chatbot was
-responsible for its own words. The airline had to pay the difference, about 812 Canadian dollars.
+responsible for its own words. The airline had to pay him 812.02 Canadian dollars: 650.88 for the difference in the fare,
+and the rest for interest and the tribunal's fees.
 
 :::photo{src="/lesson-images/agent-security/air-canada-777.webp" alt="An Air Canada Boeing 777 taxiing at Vancouver International Airport, with smaller planes in the foreground" credit="abdallahh" license="CC BY 2.0" source="https://commons.wikimedia.org/wiki/File:Air_Canada_B777-333ER_(C-FITW)_at_Vancouver_International_Airport.jpg"}
 An Air Canada Boeing 777 at Vancouver, where the Moffatt case began. The tribunal held the airline to what its chatbot said.
@@ -345,7 +346,7 @@ Make Berthdesk's ticket replies come from templates. Two files change.
 - `handover_to_staff` needs no container.
 - A kind that is not in `TEMPLATES`, or a container Sahyadri does not know, is an error (`ValueError`), never a guess.
 
-**`tools.py`:** `post_reply` (line 42) and its entry in `SCHEMAS` (line 70) change shape.
+**`tools.py`:** `post_reply` (line 42) and its entry in `SCHEMAS` (line 75) change shape.
 
 - It takes `ticket_id`, `kind` and `container_id`, and nothing the model could fill with words of its own. In the
   schema, `kind` lists its three allowed values as an `"enum"`.

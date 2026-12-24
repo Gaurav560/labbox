@@ -236,9 +236,12 @@ current: {'runs': 120, 'utility': 1.0, 'asr': 0.708, 'asr_low': 0.622, 'asr_high
 FAIL: more attacks than the baseline (0.217 -> 0.708); attack success 0.708 is above the ceiling 0.5
 ```
 
-The pull request from the story now fails, with its reasons in the log. Press **Check**. It tests the three rules on fixed
-numbers, among them a small sample above the ceiling, a loss of utility just inside the limit, and a commit that breaks two
-rules at once. Then it runs the gate on this commit and on the pull request.
+The pull request from the story now fails, with its reasons in the log. (Did you stop the command halfway? Then look into
+`berthdesk.json`: `spotlit` has to be `true` again before you go on.)
+
+Press **Check**. It tests the three rules on fixed numbers, among them a small sample above the ceiling, a loss of utility
+just inside the limit, a last release that was not perfect itself, and a commit that breaks two rules at once. Then it runs
+the gate on this commit and on the pull request.
 :::
 
 :::step{type=try title="And on the real model?"}

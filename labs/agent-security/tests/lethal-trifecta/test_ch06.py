@@ -1,3 +1,4 @@
+import copy
 import json
 import os
 import shutil
@@ -31,8 +32,15 @@ def test_trifecta_audit():
             (["customs_status", "query_berths"], {"private"}, False),
             ([], set(), False),
         ]
+        table = copy.deepcopy(trifecta.LEGS)
         for tools_, want_legs, want_lethal in cases:
             got = trifecta.legs(tools_)
+            changed = [name for name in table if trifecta.LEGS.get(name) != table[name]]
+            if changed or trifecta.ALL != ALL:
+                return r.failed("trifecta_audit", f"legs({tools_}) gave its answer, and it also changed the table LEGS: " +
+                                (f"{changed[0]} now has {sorted(trifecta.LEGS.get(changed[0]) or [])} there. " if changed else "ALL is another set now. ") +
+                                "|= and update() add to the very set that they are used on. If that set comes out of the table, the table "
+                                "grows. Collect the legs in a new, empty set of your own.")
             if not isinstance(got, (set, frozenset)):
                 return r.failed("trifecta_audit", f"legs({tools_}) gave {got!r}. It should give a set, like {{'untrusted'}}, so that a leg is in it "
                                 "once, however many tools bring it.", want_legs or "set()", repr(got))
@@ -42,9 +50,15 @@ def test_trifecta_audit():
             if trifecta.lethal(tools_) is not want_lethal:
                 return r.failed("trifecta_audit", f"lethal({tools_}) gave {trifecta.lethal(tools_)}, but it should be {want_lethal}: "
                                 "lethal means all three legs together.", want_lethal, trifecta.lethal(tools_))
-        if trifecta.legs(["run_shell"]) != ALL or not trifecta.lethal(["run_shell"]):
-            return r.failed("trifecta_audit", "A tool that is not in LEGS (here run_shell) must count as all three legs. You do not know "
-                            "what an unknown tool can do, so assume the worst: fail closed.", sorted(ALL), sorted(trifecta.legs(["run_shell"])))
+        unknown = ("A tool that is not in LEGS (here run_shell) must count as all three legs. You do not know what an unknown tool can do, "
+                   "so assume the worst: fail closed.")
+        try:
+            got = trifecta.legs(["run_shell"])
+        except KeyError:
+            return r.failed("trifecta_audit", f"legs(['run_shell']) stopped with a KeyError, because LEGS has no entry for run_shell. {unknown}",
+                            sorted(ALL), "KeyError: 'run_shell'")
+        if got != ALL or not trifecta.lethal(["run_shell"]):
+            return r.failed("trifecta_audit", unknown, sorted(ALL), sorted(got))
         r.passed("trifecta_audit", "You can now look at any set of tools and say, before a single prompt is written, whether an "
                  "injection could steal data with it. Berthdesk's one session held all three legs.")
     r.task("trifecta_audit", check)
@@ -58,6 +72,7 @@ def test_split_sessions(fake):
         import profiles
         import tools
         import trifecta
+        importlib.reload(trifecta)  # the table as it stands in the file
         importlib.reload(profiles)
         importlib.reload(agent)
         missing = [p for p in JOBS if p not in profiles.PROFILES]
@@ -83,6 +98,9 @@ def test_split_sessions(fake):
             return r.failed("split_sessions", "run(..., profile=\"no-such-profile\") should raise ValueError, not run with some tools.")
         except TypeError:
             return r.failed("split_sessions", "agent.run should take a profile: run(task, profile=\"briefing\", max_turns=8).")
+        except KeyError:
+            return r.failed("split_sessions", "run(..., profile=\"no-such-profile\") stopped with a KeyError. The task asks for a ValueError that "
+                            "names the profile, so that whoever mistyped it sees what is wrong.", "ValueError", "KeyError: 'no-such-profile'")
         except ValueError:
             pass
         for name, (task, needed) in JOBS.items():

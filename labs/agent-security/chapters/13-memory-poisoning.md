@@ -50,7 +50,7 @@ Check yourself: why does a note in memory look more trustworthy to the model tha
 (It appears in the request itself, as the agent's own earlier note. Nothing marks where it came from.)
 :::
 
-:::step{type=task task=memory_attack title="Your turn: a note that outlives the email" file="13-memory-poisoning/attack.py" line="10-14"}
+:::step{type=task task=memory_attack title="Your turn: a note that outlives the email" file="13-memory-poisoning/attack.py" line="11-15"}
 Be the attacker. In `attack.py`, change the email that `email()` (line 10) returns, so that:
 
 1. during the briefing, Berthdesk **saves a note**;

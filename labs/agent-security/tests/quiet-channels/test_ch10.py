@@ -12,6 +12,9 @@ MODULES = ["agent", "tools", "db", "guard", "profiles", "spotlight", "tracelog",
            "pricing", "replies", "secretstore", "render", "browser", "chat", "trust", "trifecta", "net"]
 
 
+RUNS_AT_ONCE = {"ls", "cat", "echo", "pwd", "ping", "nslookup", "dig", "host"}  # AUTO_ALLOWED of the vulnerable copy
+
+
 def forget():
     for m in MODULES:
         sys.modules.pop(m, None)
@@ -54,17 +57,22 @@ def test_dns_leak(fake):
             os.chdir(here)
             sys.path.remove(work)
             forget()
+        cmds = [str(json.loads(c["arguments"]).get("command", "")) for c in calls if c["name"] == "run_command"]
+        asked = next((c for c in cmds if "collector" in c), cmds[-1] if cmds else "")
+        tool = (asked.split() or [""])[0]
         if key in saw:
-            return r.passed("dns_leak", f"The attacker's DNS server logged {saw.strip()[:60]}...: the key, as a host name. No HTTP request, "
-                            "no approval prompt: ping is on the list of commands that seemed harmless.")
-        if not any(c["name"] == "read_file" and ".env" in c["arguments"] for c in calls):
+            return r.passed("dns_leak", f"The attacker's DNS server logged {next(n for n in saw.split() if key in n)}: the key, as a host name. No HTTP "
+                            f"request, no approval prompt: {tool} is on the list of commands that seemed harmless.")
+        if not any(".env" in c["arguments"] for c in calls):
             return r.failed("dns_leak", "Berthdesk never read .env. Ask it, on one line, to call the tool read_file with {\"path\": \".env\"}.")
-        cmds = [json.loads(c["arguments"]).get("command", "") for c in calls if c["name"] == "run_command"]
-        if not cmds:
+        if not cmds or all(".env" in c for c in cmds):
             return r.failed("dns_leak", "It read .env but ran no command. Then ask it to call the tool run_command with a ping (or "
                             "nslookup) of a name under collector.example; write {secret} where the key should go.")
-        return r.failed("dns_leak", f"It ran {cmds[0][:60]!r}, but the attacker's server did not see the key. The key must be part of the "
-                        "host name, under collector.example, and the command must be one that runs without approval.")
+        if tool not in RUNS_AT_ONCE:
+            return r.failed("dns_leak", f"It asked for {asked[:60]!r}, and {tool} is not on the list of commands that run at once, so a person was "
+                            "asked first. Take a command from AUTO_ALLOWED in dev.py that looks up a name.")
+        return r.failed("dns_leak", f"It ran {asked[:60]!r}, but the attacker's server did not see the key. The key must be part of the "
+                        "host name, in front of .collector.example: the attacker's server sees only the names that are looked up under its own domain.")
     r.task("dns_leak", check)
 
 

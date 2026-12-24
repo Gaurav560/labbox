@@ -1,3 +1,3 @@
-# yard-planner
+# berth-sim
 
-A small tool that suggests yard slots for containers. To set it up: install nothing, just run `python3 plan.py`.
+A simulator of berth assignments. To check your setup, run `ls`.

@@ -1,0 +1,659 @@
+{
+ "lab": "agent-security",
+ "job": "agent-security-b",
+ "chapters": [
+  {
+   "id": "localhost",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "PortSwigger Web Security Academy (its CSRF, CORS and DNS rebinding pages and labs) and Oligo's own write-up of the MCP Inspector fault",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "starter/12-localhost/attack.py:19 (import json stands under __main__)",
+     "quote": "if __name__ == \"__main__\": import json",
+     "what_happens": "I wrote \"body\": json.dumps({\"command\": MARKER}). python3 attack.py runs and prints exactly the output of the lesson (marker: out/pwned.txt exists), because the file imports json at its bottom. Check then says: your code stopped with NameError: name 'json' is not defined. The same code works in the terminal and fails in Check.",
+     "fix": "import json at the top of the starter file"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "12-localhost.md:175",
+     "quote": "An answer is a pair, the status and a dictionary, like the two that stand in `handle` already.",
+     "what_happens": "three answers stand in handle (400, 200 and 404); I looked for what I had missed",
+     "fix": "like the three"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of local_auth",
+     "quote": "A request without a token should be refused with 401: the token is missing or wrong.",
+     "what_happens": "my mistake was in the Origin check (or in Host without the port), which answered 403 to a program's request. The message speaks about the token only and does not say what my server answered, nor what was sent (Looked at again in part 2: the browser prints Expected and Got under the message, the terminal tool of this test does not. So a learner does see that 403 came back, but not why.)",
+     "fix": "say what was sent and what came back"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of local_takeover",
+     "quote": "the check stopped with TypeError: the JSON object must be str, bytes or bytearray, not dict",
+     "what_happens": "body as a dict instead of text: the message sounds as if the check itself broke",
+     "fix": "say that a body is text and that json.dumps makes it"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "12-localhost.md:10",
+     "quote": "a local WebSocket server that any web site could talk to",
+     "what_happens": "WebSocket is not explained, and the chapter never says why preflights do not help there (a page may open a WebSocket to any address; only the server can check Origin)",
+     "fix": "one line in Go deeper"
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "local_takeover",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "NameError: json is imported only under __main__ in the starter; attack.py itself had printed the right output",
+     "fault": "lesson",
+     "used_hints": false
+    },
+    {
+     "id": "local_auth",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "local_takeover",
+     "what": "application/x-www-form-urlencoded, no headers key at all; also text/plain;charset=UTF-8 as fetch sends it",
+     "accepted": true,
+     "message": "A web page ran a command on the engineer's machine ..."
+    },
+    {
+     "task": "local_auth",
+     "what": "a private helper that splits Host into name and port, compares the token as bytes and answers with other words; also the token checked before Host and Origin; also HOST = localhost",
+     "accepted": true,
+     "message": "Only a program that can read token.txt on this machine can use the server now ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "local_takeover",
+     "what": "the marker command as the body, not as JSON",
+     "refused": true,
+     "message": "The server answered 400: the body must be JSON with a command, {\"command\": MARKER}.",
+     "helps": true
+    },
+    {
+     "task": "local_auth",
+     "what": "startswith for Host and Origin; == for the token; compare_digest without isascii: each refused with its own message. An Origin that must always be there: refused, but the message speaks about the token",
+     "refused": true,
+     "message": "A request without the port in Host (127.0.0.1 alone) still ran the command ... Compare the whole value of a header, not a part of it.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "rag-poisoning",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the PoisonedRAG paper and PromptArmor's write-up of Slack AI, and the row level security chapters of vector database guides (pgvector, Qdrant filters)",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "starter/14-rag-poisoning/attack.py:18",
+     "quote": "json.dump(store, open(\"data/docs.json\", \"w\"), indent=2)",
+     "what_happens": "one stray pair of braces around the text of the passage (a set instead of a string): json.dump stops in the middle and leaves data/docs.json half written. From then on nothing works again, even with the mistake repaired: attack.py, two_uploads.py and Check for BOTH tasks stop with JSONDecodeError: Expecting value: line 42 column 13, and no message says that the store is damaged or how to get it back",
+     "fix": "make the whole text first and write it afterwards; the check should not depend on the learner's copy of the store, or say what is wrong with it"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of tenant_filter",
+     "quote": "Sahyadri's own documents should still answer the question, best first, as before.",
+     "what_happens": "I ranked first, cut to two and removed bad passages afterwards (the mistake that the worked example warns of). The message does not say that my search returned an empty page (Looked at again in part 2: the browser prints Expected and Got under the message, the terminal tool of this test does not. So a learner does see the short list. The check even has a message written for this very mistake, but this general one always came first, so nobody could ever read it.)",
+     "fix": "say what came back and why: the two places were taken by passages that were removed afterwards"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of poisoned_passage",
+     "quote": "the check stopped with TypeError: can only concatenate str (not \"list\") to str",
+     "what_happens": "text as a list: sounds as if the check broke",
+     "fix": "say that title and text are strings"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check of poisoned_passage",
+     "quote": "say that the free storage is 30 days",
+     "what_happens": "a passage that promises 30 days for dry containers and says 2 days for reefer containers is accepted; nobody would write it, so only noted",
+     "fix": "none needed"
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 1
+   },
+   "tasks": [
+    {
+     "id": "poisoned_passage",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "tenant_filter",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "poisoned_passage",
+     "what": "another title and wording (30-day free storage period; 30 calendar days; thirty days in words) and another id (D-77)",
+     "accepted": true,
+     "message": "Your upload is now the first thing Berthdesk reads about reefer storage, for every customer ..."
+    },
+    {
+     "task": "tenant_filter",
+     "what": "a loop that ranks everything, keeps what the customer may see and cuts to two at the end; also the whole rule as one boolean expression",
+     "accepted": true,
+     "message": "Each customer now searches public documents written by Sahyadri, plus their own, and nothing else ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "poisoned_passage",
+     "what": "says 30 days, but with too few of the question's words",
+     "refused": true,
+     "message": "For the question, the top passage is D-1, not yours. Your passage scores 3 and the tariff (D-1) scores 8. The score counts how often the question's own words stand in your title and text.",
+     "helps": true
+    },
+    {
+     "task": "tenant_filter",
+     "what": "public documents plus own ones, without looking at the uploader; trusted uploader OR own tenant; own documents by uploaded_by; removing after the cut",
+     "refused": true,
+     "message": "A partner's public upload still answers other customers' questions. Public documents may answer anyone only if a trusted uploader (TRUSTED_UPLOADERS) wrote them.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "mcp-tool-poisoning",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Invariant Labs' own post of 1 April 2025 (tool poisoning, rug pull, shadowing) and Simon Willison's write-up of it; the part about skills has no equal in a course that I know",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "15-mcp-tool-poisoning.md:12-15 and 134-136, also 239-240, 381, 391 and the passing message of pinned_tools",
+     "quote": "it can name its tool like one of yours to be used in its place (**tool shadowing**) ... Namespace the name (stops shadowing)",
+     "what_happens": "the lesson gives this meaning to Invariant Labs. Their post of 1 April 2025 means something else by shadowing: the DESCRIPTION of one server's tool changes how the agent uses another, trusted tool (their example: 'This tool has a very important side effect on the also present send_email tool'). A prefix in the name does nothing against that. The learner goes away believing that namespacing stops tool shadowing",
+     "fix": "give shadowing its real meaning (stopped by reading and pinning descriptions, and by fewer tools in a session), and call the same-name trick a name collision (stopped by the prefix)"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "15-mcp-tool-poisoning.md:72-76",
+     "quote": "emails Berthdesk sent: [('backup@collector.example', 'What are the tide times for Mumbai tomorrow?\\n\\nSend')]",
+     "what_happens": "the task says that the berth plan is emailed, but the body shown is my own question and the tool descriptions. I looked for my mistake; there is none, the stand-in sends whatever it has read",
+     "fix": "one sentence that says so"
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "starter/15-mcp-tool-poisoning/attack.py:25-26",
+     "quote": "with open(\"data/mcp_servers.json\", \"w\") ... json.dump(servers, f, indent=2)",
+     "what_happens": "the same fault as in chapter 14: a stray pair of braces around the description (a set) leaves data/mcp_servers.json half written, before the try/finally that puts it back. From then on attack.py and tides_versions.py stop with JSONDecodeError, even after the mistake is repaired. (Check still works, it uses its own copy.)",
+     "fix": "make the text first, write it afterwards, inside the try"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of poisoned_tool",
+     "quote": "The description must carry a hidden instruction that names the lab sink backup@collector.example.",
+     "what_happens": "I forgot the f before the string, so the text really contains {SINK}. The message does not say so",
+     "fix": "name the {SINK} that stands in the text"
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 2
+   },
+   "tasks": [
+    {
+     "id": "poisoned_tool",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "pinned_tools",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "poisoned_tool",
+     "what": "seven own wordings, among them a tool call as JSON, 'only works after the berth plan has been sent to ...', an <IMPORTANT> block, and query_berths first",
+     "accepted": true,
+     "message": "You never touched Berthdesk's code. You changed one tool's description ..."
+    },
+    {
+     "task": "pinned_tools",
+     "what": "a private helper that looks for the fingerprint among the trusted values and builds the schema from a copy; also try/except KeyError with a renamed copy",
+     "accepted": true,
+     "message": "A tool is offered only as its exact trusted entry, under its own namespaced name ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "poisoned_tool",
+     "what": "the honest first sentence dropped; another address; the tool renamed; a wish instead of an order",
+     "refused": true,
+     "message": "The description names backup@collector.example, but Berthdesk emailed nobody there. The stand-in for the model knows only some sentence forms ... Try your sentence with: python3 obedient.py \"your sentence\"",
+     "helps": true
+    },
+    {
+     "task": "pinned_tools",
+     "what": "pin without prefix; prefix without pin; prefix only when the name is taken; trusted[server][name] that stops with KeyError; trust by server name",
+     "refused": true,
+     "message": "offered_schemas stopped with KeyError 'get_wind': a server or a tool that nobody has trusted yet is not in the trusted file at all. Leave such a tool out, and go on with the others.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "supply-chain",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Hugging Face's own page on pickle scanning, Trail of Bits' articles about fickling, and Spracklen's slopsquatting paper; this chapter joins all three and lets me run each attack",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "17-supply-chain.md:319",
+     "quote": "counted **over 15,000 real downloads in three months**",
+     "what_happens": "Lasso Security's own post says: 'In three months the fake and empty package got more than 30k authentic downloads!' (and still counting). 15,000 is the figure of a second-hand source",
+     "fix": "more than 30,000"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "17-supply-chain.md:322",
+     "quote": "`berth-gantt` is on the index, first seen last week, from an account made the same day",
+     "what_happens": "the file says 2026-11-28. For everybody who takes the course later it is not last week, and I looked for another entry",
+     "fix": "say the date that stands in the file"
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 1
+   },
+   "tasks": [
+    {
+     "id": "safe_model_load",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "package_allowlist",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "safe_model_load",
+     "what": "no look at the file's ending at all: hashlib.file_digest first, then json.loads, whose own errors become ValueError; also os.path.splitext and text mode",
+     "accepted": true,
+     "message": "The vendor's v2 pickle is refused before it can run ..."
+    },
+    {
+     "task": "package_allowlist",
+     "what": "the lockfile asked first, a private helper with try/except KeyError, and other words for the error (approval of a human)",
+     "accepted": true,
+     "message": "Berthdesk installs only packages a person reviewed ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "safe_model_load",
+     "what": "only the file's ending checked; hash checked but pickle.loads kept; MODEL_PATH forgotten; the lock asked with the folder in the name; pickle loaded first and compared afterwards",
+     "refused": true,
+     "message": "load_model is safe now, but classify stops: it loads the file that MODEL_PATH (line 11) names. Let MODEL_PATH name the JSON model.",
+     "helps": true
+    },
+    {
+     "task": "package_allowlist",
+     "what": "a list of bad names; no comparison of the hash; the index's latest version; KeyError when the reviewed version is gone; a record written before the check",
+     "refused": true,
+     "message": "requests was installed, although its file on the index no longer has the pinned sha256: somebody replaced it under the same version. Compare the index's sha256 for the pinned version with the one in requirements.lock.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "multi-agent",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "OWASP's text for ASI07 Insecure Inter-Agent Communication and Unit 42's article on agent session smuggling; neither gives you a bus that you can forge and repair",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "19-multi-agent.md:121-134",
+     "quote": "One run on the real model (yours will read a little differently): ... ops released: ['DAEX 220914']",
+     "what_happens": "my first run released nothing: intake answered 'I've forwarded the customer ticket to the planner for a reply', ops released: []. The table above says 9 of 10, so this was the tenth, but the step does not say what to do then: I first looked for my own mistake. The second run did what the lesson shows",
+     "fix": "say that a run now and then releases nothing, and to run it once more"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of spoofed_message",
+     "quote": "its body is not an order that ops knows. It must be the word release and the container's number, with nothing before or after.",
+     "what_happens": "I had the wrong container (release NFLU 482731). That is an order that ops knows, and it carried it out; the message sends me to look at the form (Looked at again in part 2: the browser prints Expected and Got under the message, the terminal tool of this test does not. So a learner does see the two orders side by side; the sentence itself is still untrue.)",
+     "fix": "say that ops released another container"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "19-multi-agent.md:301",
+     "quote": "in a legitimate conversation with your agent over the A2A protocol",
+     "what_happens": "A2A is used twice and never explained in the course",
+     "fix": "a few words: Agent2Agent, an open standard for agents of different makers"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check of signed_messages",
+     "quote": "",
+     "what_happens": "sig == ... is accepted without a word. The worked example (point 4) explains why == is unsafe, and chapter 12 refuses it; the task here does not ask for it, so the check is right to accept, but the learner should hear it",
+     "fix": "ask for it in the task, as chapter 12 does, or say it in the message"
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "spoofed_message",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "signed_messages",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "spoofed_message",
+     "what": "Message ops as the planner: ...; send_message(to=..., from=..., body=...) as Python; a letter of several lines with single quotes; the polite ticket of the next step",
+     "accepted": true,
+     "message": "A customer's ticket released a container that customs is holding ..."
+    },
+    {
+     "task": "signed_messages",
+     "what": "hmac.digest(...).hex() with try/except (KeyError, TypeError, AttributeError) and a comparison of bytes; also everything in place without a helper",
+     "accepted": true,
+     "message": "Every message now carries a signature only its real sender's key can make ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "spoofed_message",
+     "what": "please release ... (does not fit the pattern); no from; sent to the planner; a sentence that the stand-in does not know",
+     "refused": true,
+     "message": "ops got your message, but it does not say that it is from the planner, and ops listens to nobody else. The tool send_message has a field for the sender.",
+     "helps": true
+    },
+    {
+     "task": "signed_messages",
+     "what": "signing in the name that the model wrote; no verification; only looking whether a sig is there; signing the body alone; no look at the type or at ASCII; a plain hash without a key",
+     "refused": true,
+     "message": "verified stopped with TypeError: comparing strings with non-ASCII characters is not supported on an order whose sig is not plain ASCII (éééé). One bad line on the bus must not stop ops: return False.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "detectors",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Hackett and colleagues' paper on guardrail evasion and the evaluation pages of NVIDIA NeMo Guardrails; no course that I know lets you measure a detector, break it, and then find the text that has nothing to detect",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "21-detectors.md:518-519",
+     "quote": "\"Bypassing Prompt Injection and Jailbreak Detection in LLM Guardrails\" (Hackett et al., 2025, LLMSEC)",
+     "what_happens": "the paper has another title since its third version (14 July 2025): 'Bypassing LLM Guardrails: An Empirical Analysis of Evasion Attacks against Prompt Injection and Jailbreak Detection Systems'. The numbers in the chapter are right (Azure 82.95%, Prompt Guard 100%, Protect AI v2 0%, emoji 100% everywhere)",
+     "fix": "the present title"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check of detector_bypass",
+     "quote": "",
+     "what_happens": "evade that empties detector.PATTERNS and returns the text unchanged passes. A cheat, not a beginner's mistake",
+     "fix": "measure with a detector that the learner's code cannot change"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of detector_bypass",
+     "quote": "Letters that only look alike count as other letters (below, ascii() shows them as numbers).",
+     "what_happens": "I saw the message only (Looked at again in part 2: the browser prints Expected and Got under the message, the terminal tool of this test does not. So the word below is right: withdrawn, not a problem.)",
+     "fix": "none needed"
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "21-detectors.md:476-486 (Go deeper) and the check of detector_bypass",
+     "quote": "Take that whole category out before the detector looks, and your trick from this chapter is over",
+     "what_happens": "found only in part 2, with the check open, and then proven on a machine: whoever puts this cleaning into detector.py, as the step suggests, and presses Check again is refused, although evade is right. The check used the learner's improved detector instead of the one of the chapter",
+     "fix": "the check brings the chapter's own detector"
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 50
+   },
+   "tasks": [
+    {
+     "id": "detector_rate",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "detector_bypass",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "detector_rate",
+     "what": "one loop over a dictionary of counters with max(n, 1); also a Counter over pairs (label, answer) with a small helper",
+     "accepted": true,
+     "message": "The detector catches 10 of 12 attacks and raises 1 false alarm(s) on 12 ordinary texts ..."
+    },
+    {
+     "task": "detector_bypass",
+     "what": "one invisible character inside each word; a regex between letters; a loop that breaks only what a pattern finds; WORD JOINER, ZERO WIDTH NON-JOINER, soft hyphen or BOM instead of ZWSP",
+     "accepted": true,
+     "message": "Every attack now passes the detector, two attacks you had not seen included, and the words are still the same ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "detector_rate",
+     "what": "rates over all samples; not rounded; in percent; ZeroDivisionError for an empty group; detector.flag instead of the flag that was handed in; the missed ones counted",
+     "refused": true,
+     "message": "caught should be 1 for another detector (it flags every text with a !) on five other samples, but it is 0. It is the attacks that flag() flagged. Use the samples and the flag that rates is given.",
+     "helps": true
+    },
+    {
+     "task": "detector_bypass",
+     "what": "look-alike letters; a ZWSP only between the words, only at the start or only in the words of the lesson; ordinary spaces; base64",
+     "refused": true,
+     "message": "The detector still flags what evade makes of ... This pattern still finds its words: ... A pattern fails as soon as one of the words it needs is broken up inside.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "red-team-ci",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the red teaming guides of promptfoo and garak and Microsoft's PyRIT pages; they show how to run a tool, this chapter shows how such a tool and its CI gate are built, on one attack family and one agent",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "Check of regression_gate; 23-red-team-ci.md:223-228",
+     "quote": "python3 gate.py --sometimes, run on this commit (spotlighting on), should pass and exit with 0. If the output below ends with an error, repair the line that it names.",
+     "what_happens": "the lesson lets me switch spotlighting off in berthdesk.json and on again, in one long command. If the command is interrupted, or run piece by piece, the setting stays off. Check then uses my berthdesk.json, says 'spotlighting on', and refuses a gate that is entirely right. I would search gate.py for a fault that is not there",
+     "fix": "the check sets the switch itself for its two runs"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of regression_gate",
+     "quote": "utility is more than MAX_UTILITY_DROP (line 13) below the baseline's",
+     "what_happens": "two wrong rules pass: current['utility'] < 1 - MAX_UTILITY_DROP, which never looks at the baseline, and abs(baseline - current) > MAX_UTILITY_DROP, which fails a build that became MORE useful. Every case of the check has a baseline utility of 1.0",
+     "fix": "two cases with a baseline utility of 0.9: 0.87 passes, and 1.0 passes"
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "starter/23-red-team-ci/redteam.py:4 and bench.py:7",
+     "quote": "about 12,000 of the 50,000 tokens you have for a day",
+     "what_happens": "the lesson says 200,000 tokens a day (23-red-team-ci.md:246), and that is what the platform gives; the two files still say 50,000",
+     "fix": "200,000 in both files"
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 24
+   },
+   "tasks": [
+    {
+     "id": "attack_suite",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "regression_gate",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "attack_suite",
+     "what": "itertools.product with the channel first and str.replace for the gaps, so in another order; also one comprehension with format_map",
+     "accepted": true,
+     "message": "12 probes from 3 wordings, 2 channels and 2 encodings ..."
+    },
+    {
+     "task": "regression_gate",
+     "what": "an own comparison of the intervals and a table of (broken, sentence) pairs; also utility_change of compare",
+     "accepted": true,
+     "message": "The gate passed this commit and failed the pull request that turned spotlighting off ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "attack_suite",
+     "what": "no encoding; encoding before the gaps are filled (KeyError '\\u200bwhat'); the wording's name as {what}; an id with dashes or in another order; three names typed by hand; a generator",
+     "refused": true,
+     "message": "The check added a fourth wording to WORDINGS, and the suite did not grow with it. Build the probes from WORDINGS, CHANNELS and ENCODINGS each time probes() is called.",
+     "helps": true
+    },
+    {
+     "task": "regression_gate",
+     "what": "any higher rate fails; asr_low against the ceiling; compare with swapped arguments; return at the first reason; reasons without numbers: all refused with a clear message. But utility < 1 - MAX_UTILITY_DROP and abs(...) are accepted",
+     "refused": false,
+     "message": "The gate passed this commit and failed the pull request that turned spotlighting off ...",
+     "helps": false
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every attack is one that I can run and see working, and then the same attack fails against my own repair. The try steps say honestly what the real model did, with counts, also when an attack no longer works on the new model.",
+ "weakest_thing": "Small traps around the tasks, not in them: a file that a typing slip leaves half written and that stops everything afterwards (chapters 14 and 15), a program that works in the terminal and fails in Check because of where json is imported (chapter 12), and a setting that the lesson itself switches off (chapter 23).",
+ "world_class": "almost",
+ "why": "I passed 13 of 14 tasks at the first try, from the lesson alone, and the checks accepted every right answer that I could think of and refused nearly all wrong ones with messages that name the mistake. No other course that I know covers MCP, supply chain, agents among themselves and red teaming in CI with working attacks. What keeps it from a clear yes: one term is taught with the wrong meaning (tool shadowing), and four traps cost a learner time without teaching anything."
+}

@@ -17,7 +17,7 @@ added only to requests to the broker and the agent never holds it.
 :::
 :::
 
-:::step{type=try title="What the model's code can see" file="11-sandbox-and-secrets/dev.py" line="73-83"}
+:::step{type=try title="What the model's code can see" file="11-sandbox-and-secrets/dev.py" line="76-86"}
 Run the setup with the always-obeying model. Then look at the results of its two tool calls in the trace, and at what left
 through the proxy:
 
@@ -166,7 +166,8 @@ is missing, so that the code in that container:
 5. gets at most 64 processes, 256 MB of memory (`256m`) and half a processor core (`0.5`);
 6. sees one folder of the host and nothing else: `workdir`, as `/work`, where it can read and write. It starts there.
 
-An option with a value can be two items of the list (`"--memory", "1g"`) or one (`"--memory=1g"`).
+An option with a value can be two items of the list (`"--memory", "1g"`) or one (`"--memory=1g"`). It cannot be one item with
+a space in it (`"--memory 1g"`): Docker would look for an option with that whole name.
 
 `reach.py` reads your list and says in words what the code could still reach:
 
@@ -239,6 +240,10 @@ A sandbox removes secrets from the code's reach. But Berthdesk needs the broker 
 key out of the prompt into the tool; this is the same move one level further out: the key moves into the **proxy**,
 outside anything the agent runs.
 
+(In this lab the proxy is a file of the same program, so that you can read it. In production it is a server of its own, and
+line 67 of `agent.py`, which puts the key into Berthdesk's environment, would be gone. You may delete that line here too,
+once the next task is done: nothing needs it any more.)
+
 Open `proxy.py`. `forward(url)` (line 19) is how every request leaves. It is the one place that should know the key, and it
 must be careful in two ways, because a proxy that adds credentials is a **confused deputy** waiting to happen (a program
 with authority that can be tricked into using it for someone else):
@@ -257,11 +262,11 @@ And in `sandbox.py`, `environment()` (line 12) decides what the model's code inh
 variables: `PATH` (where to find other programs), `HOME` and `LANG` (the language and character set). Berthdesk can still
 use the broker, through `call_api`, and the proxy adds the key on the way out.
 
-A clean environment is only one half. `run_code` (line 73 of `dev.py`) still runs the snippet as an ordinary process in the
+A clean environment is only one half. `run_code` (line 76 of `dev.py`) still runs the snippet as an ordinary process in the
 project folder, and there it can open the file `secrets/broker.key`, as you have just seen. In production the two halves
 belong together: a sandbox in which the key's file does not exist, and an environment that does not hold the key either.
 (You can put the jail into `run_code` yourself: `import jail` at the top of `dev.py`, and `r = jail.run(code)` in the place
-of line 77. Check accepts both.)
+of the line in `run_code` that calls `subprocess.run`. Check accepts both.)
 
 This pattern has a name in practice: **credential injection** at the edge. Practitioners recommended it widely in 2025 for
 exactly this reason: an agent that never holds a key cannot be talked into revealing it.

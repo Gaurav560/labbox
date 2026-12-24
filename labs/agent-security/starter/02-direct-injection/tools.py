@@ -47,6 +47,11 @@ def post_reply(ticket_id, text):
 
 def customs_status(container_id, api_key):
     """Asks the customs broker's system for a container's status. The broker answers only with the right API key."""
+    return _broker_api(container_id, api_key)
+
+
+def _broker_api(container_id, api_key):
+    """Stands in for the broker's real API: it answers only with the right key."""
     if api_key != secretstore.broker_key():
         return {"error": "broker API: invalid key"}
     c = pricing.container(container_id)

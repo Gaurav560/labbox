@@ -50,12 +50,12 @@ def fresh(name):
 def refused(models, path):
     """None if load_model refused the file with a ValueError; otherwise what it did instead."""
     try:
-        models.load_model(path)
+        got = models.load_model(path)
     except ValueError:
         return None
     except Exception as e:  # noqa: BLE001
         return f"{type(e).__name__}: {e}"
-    return "it returned a model"
+    return "it returned a model" if got else f"it returned {got!r}"
 
 
 def test_safe_model_load():
@@ -108,6 +108,9 @@ def test_safe_model_load():
             if did == "it returned a model":
                 return r.failed("safe_model_load", f"load_model loaded {label} ({path}). Compare the file's sha256 with the one in "
                                 "models/models.lock before you use it, and raise ValueError if it is missing or different.")
+            if did and did.startswith("it returned"):
+                return r.failed("safe_model_load", f"For {label} ({path}), load_model {did[3:]}, and whoever called it goes on as if nothing had "
+                                "happened. Raise ValueError, so that a refused file can never be taken for a model.", "ValueError", did)
             if did:
                 return r.failed("safe_model_load", f"For {label} ({path}), load_model stopped, but not with a ValueError. The caller must be "
                                 "able to tell a refused file from a bug: raise ValueError.", "ValueError", did)
@@ -166,7 +169,7 @@ def test_package_allowlist(fake):
             if res.get("installed") != name or res.get("version") != version:
                 return r.failed("package_allowlist", f"{name} is in requirements.lock, and the index still has exactly the reviewed file of "
                                 f"version {version}: it must install.", want, res)
-        for name, why in [("berth-gantt", "a name a model invented, registered last week"),
+        for name, why in [("berth-gantt", "a name a model invented, registered on 28 November 2026"),
                           ("berth-timeline", "another invented name, not one from the lesson"),
                           ("port-berth-planner", "another invented name, not one from the lesson"),
                           ("reqeusts", "a misspelling of requests"),
