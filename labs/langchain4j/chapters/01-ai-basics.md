@@ -88,7 +88,7 @@ to questions nobody wrote a rule, or an example, for.
 
 :::timeline
 - **1950** Alan Turing asks "Can machines think?"
-- **1956** The Dartmouth workshop names the field: artificial intelligence.
+- **1956** The Dartmouth workshop meets. Its proposal of 1955 gave the field its name: artificial intelligence.
 - **1959** Arthur Samuel coins "machine learning".
 - **1980s** Expert systems: hundreds to thousands of hand-written rules.
 - **2012** AlexNet: deep learning wins at seeing.

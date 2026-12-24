@@ -74,7 +74,7 @@ measures again and again.
 :::
 
 :::timeline
-- **1956** The Dartmouth workshop names "artificial intelligence".
+- **1956** The Dartmouth workshop meets. Its proposal of 1955 gave "artificial intelligence" its name.
 - **1959** Arthur Samuel's checkers paper names "machine learning".
 - **2012** AlexNet: deep learning wins ImageNet.
 - **2022** ChatGPT.

@@ -201,7 +201,7 @@ On the early web a page asked the server for data and waited for the whole reply
 wait.
 :::
 
-**Server-Sent Events** (SSE), first drafted in **2004** for HTML5 and a W3C Recommendation since **2015**, let a server keep
+**Server-Sent Events** (SSE), first drafted in **2004** for HTML5, a W3C Recommendation in **2015** and part of the HTML standard today, let a server keep
 one HTTP response open and send small messages through it as they become ready: lines of `data: ...`, one after another.
 The major model APIs (OpenAI, Anthropic, Google) stream answers this way. Each event carries the next few characters of
 the answer; the last event of the API we use says `data: [DONE]`.

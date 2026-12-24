@@ -1,0 +1,250 @@
+{
+ "lab": "langchain",
+ "topics": [
+  {
+   "topic": "How a language model works: tokens, context window, sampling, cost",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-tokens.md: Tokens: pieces of text, numbered; The context window; 04-transformers.md: From scores to probabilities: softmax; 09-hallucinations.md: Reading the bill",
+   "why": ""
+  },
+  {
+   "topic": "Calling a chat model: messages, roles, switching the provider",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-raw-http.md: One request, four parts; 06-openai-sdk.md: A client, then a call; 07-first-app.md: init_chat_model: provider, colon, model; Messages as objects",
+   "why": ""
+  },
+  {
+   "topic": "Settings such as temperature, and streaming the words of an answer",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-parameters.md: The parameters that matter; See it: the same question, five times; stream instead of invoke; Your turn: stream the answer",
+   "why": ""
+  },
+  {
+   "topic": "Reasoning models: reasoning effort, reasoning tokens, switching them off",
+   "before": "missing",
+   "now": "covered",
+   "where": "08-parameters.md: Models that think before they answer; 27-capstone.md: Go deeper: take Navin home",
+   "why": "The learner runs one bill with no, low and medium effort and sees tokens, seconds and the wrong amount without thinking; both traps (temperature, max_tokens) and the way to switch it off are explained; there is no task."
+  },
+  {
+   "topic": "Prompt templates, chains and LCEL (prompt | model | parser)",
+   "before": "missing",
+   "now": "covered",
+   "where": "07-first-app.md: Examples in the prompt, and a chain",
+   "why": "A program that the learner runs joins ChatPromptTemplate, the model and StrOutputParser with | and asks three messages at once with batch; the course then goes on with single calls, and there is no task."
+  },
+  {
+   "topic": "Prompting techniques: few-shot examples, step by step reasoning, clear instructions",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-first-app.md: Examples in the prompt, and a chain; 08-parameters.md: Models that think before they answer; 09-hallucinations.md: Facts in the prompt, and permission not to know; Your turn: the honest prompt",
+   "why": "A rule alone, examples alone and both together run on the same messages, and step by step is run and counted (9 of 10 right instead of 0 of 10); only the honest prompt has a task."
+  },
+  {
+   "topic": "Structured output",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-structured.md: A schema as a Pydantic class; Your turn: free text to a Booking; Structured output from an agent; Your turn: an agent that answers with a Booking",
+   "why": ""
+  },
+  {
+   "topic": "Designing tools: names, descriptions, types, who is asking",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-tools.md: What makes a good tool; Your turn: the loan tool; The runtime: what the app knows, hidden from the model; Your turn: a tool that knows who is asking",
+   "why": ""
+  },
+  {
+   "topic": "Writing the agent loop yourself (reason, act, observe)",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-agent-loop.md: Worked example: running a tool by hand; The loop; Your turn: the agent loop",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "create_agent, and reading the messages of a run",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-create-agent.md: create_agent; Your turn: Navin as an agent; Reading a run; Your turn: which tools did it use?",
+   "why": ""
+  },
+  {
+   "topic": "A tool that calls a live web API or a web search",
+   "before": "missing",
+   "now": "covered",
+   "where": "12-tools.md: A tool that asks another computer",
+   "why": "A tool that calls a service over HTTP, with a time limit and a clear sentence for the model after a 404, a timeout or a fault, runs against a small server in the lab; a public service and a web search are only lines for the learner's own computer, and there is no task."
+  },
+  {
+   "topic": "Short-term memory: checkpointer and thread",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-memory.md: Checkpointers and threads; Your turn: an agent that remembers; One thread per member; Your turn: one thread per member",
+   "why": ""
+  },
+  {
+   "topic": "Keeping long conversations short",
+   "before": "covered",
+   "now": "covered",
+   "where": "22-middleware.md: A ceiling on calls, and summaries; Your turn: add the middleware; An error explained, and a conversation summarised; 02-tokens.md: Your turn: fit the window",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Long-term memory across conversations",
+   "before": "covered",
+   "now": "covered",
+   "where": "27-capstone.md: Short-term and long-term memory; Your turn: remember a fact; Monday and Friday",
+   "why": ""
+  },
+  {
+   "topic": "Streaming an agent's steps",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-streaming.md: Stream modes; Your turn: report each step; Only the words of the answer; Your turn: stream the answer; Go deeper: more ways to stream",
+   "why": "Nothing was lost; the lesson now uses the format version=\"v2\", as the documentation does, and a tool that reports its own progress runs too."
+  },
+  {
+   "topic": "Images and files in a message",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-images.md: Content blocks: text and images in one message; Your turn: a message with a photo; A report, with rules; What a photo costs",
+   "why": "Nothing was lost, but as before it teaches images only: a PDF or a sound as part of a message is not there."
+  },
+  {
+   "topic": "Your own fields in the agent's state, read and written by tools",
+   "before": "partly",
+   "now": "covered",
+   "where": "23-custom-middleware.md: Which tools may the model see now?",
+   "why": "A program that the learner runs keeps a field of its own in the state, written by two tools with Command and read by a tool and by middleware; there is no task."
+  },
+  {
+   "topic": "Loading real documents: PDF, web pages, crawling a site",
+   "before": "partly",
+   "now": "covered",
+   "where": "17-documents.md: A PDF is a page, not a text; A page from the web; Go deeper: loading real documents",
+   "why": "The learner runs a PDF with a table, whose text first comes in the wrong order, and a small website that is crawled page by page; pypdf and Beautiful Soup are exact lines for the learner's own computer, and there is no task."
+  },
+  {
+   "topic": "Splitting documents into chunks",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-documents.md: Splitting text: the recursive splitter; Your turn: split the rules; Five documents, twelve pieces, and a rule cut in half; 20-retrieval-quality.md: Chunks that say what they are about",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Embeddings and searching by meaning",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-embeddings.md: Meaning as a point in space; Your turn: the closest FAQ question; 18-vector-stores.md: Embeddings and a store; Scores, and a threshold",
+   "why": ""
+  },
+  {
+   "topic": "A vector database that keeps its data",
+   "before": "partly",
+   "now": "partly",
+   "where": "18-vector-stores.md: A store that lasts, and a notice that changes; Go deeper: stores in production",
+   "why": "A store that is saved to a file, read again without new embeddings, and updated and cleaned by id runs now, but it is an in-memory store and no database; PostgreSQL with pgvector is only exact lines for the learner's own computer (the author says covered)."
+  },
+  {
+   "topic": "RAG: search first, or let the agent decide when to search",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-rag.md: Two ways to do RAG; Your turn: the search_rules tool; Your turn: Navin as a RAG agent; The model decides whether to look",
+   "why": "Nothing was lost; the way in which the model decides is built and counted, but the fixed way that always searches first is still only a table and a paragraph."
+  },
+  {
+   "topic": "Better retrieval: query rewriting, metadata filters, keyword plus meaning, re-ranking",
+   "before": "partly",
+   "now": "partly",
+   "where": "20-retrieval-quality.md: The question that the hit rate did not see; Go deeper: better retrieval; 18-vector-stores.md: Search in a part of the store: a filter; Your turn: a threshold, and one file only",
+   "why": "Filters are new, they run and are part of a task, and rewriting the question runs as before; keyword search and re-ranking are one paragraph that names the course RAG and vector databases, which does teach both with tasks."
+  },
+  {
+   "topic": "Corrective, self-checking and adaptive RAG",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "27-capstone.md: Go deeper: before real members; langgraph: 15-agentic-rag.md",
+   "why": "The last chapter now names the course LangGraph for corrective RAG, and its chapter 15 does teach it, with two tasks (the author says partly)."
+  },
+  {
+   "topic": "MCP: using tools from another program",
+   "before": "covered",
+   "now": "covered",
+   "where": "21-mcp.md: A server in a few lines; Your turn: the co-op's MCP server; What the two programs say to each other; A client, and the words async and await; Your turn: tools from the server",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Built-in middleware: tool errors, limits, retries, a second model",
+   "before": "covered",
+   "now": "covered",
+   "where": "22-middleware.md: Tool errors: you decide what the model may see; Your turn: which errors the model may see; A ceiling on calls, and summaries; Your turn: add the middleware; Go deeper: more built-in middleware",
+   "why": "Nothing was lost; tool errors, the limit and the summaries are tasks, but retries and a second model are still one paragraph."
+  },
+  {
+   "topic": "Writing your own middleware; a prompt made at run time",
+   "before": "covered",
+   "now": "covered",
+   "where": "23-custom-middleware.md: A prompt made for each call; Your turn: a prompt for each member; Wrapping every tool call; Your turn: the audit log",
+   "why": ""
+  },
+  {
+   "topic": "Choosing the model and the tools at run time",
+   "before": "partly",
+   "now": "partly",
+   "where": "23-custom-middleware.md: Which tools may the model see now?; 07-first-app.md: Go deeper: the model layer",
+   "why": "Doubtful, close to covered: the tools are chosen for each call in a program that the learner runs, but the model is chosen only in five lines for a project of the learner's own, because the lab has one chat model (the author says covered)."
+  },
+  {
+   "topic": "Guardrails: personal data and refused requests",
+   "before": "covered",
+   "now": "covered",
+   "where": "24-guardrails.md: Hide it, but how? Four strategies; Your turn: find Aadhaar numbers; Refusing before the agent starts; Your turn: the length guard; An order in a stranger's text: prompt injection",
+   "why": "Nothing was lost; prompt injection, which was not there before, now runs, and is counted with and without protection."
+  },
+  {
+   "topic": "A person approves a risky tool call",
+   "before": "covered",
+   "now": "covered",
+   "where": "25-human-in-the-loop.md: Pausing a run; Your turn: every booking waits; Going on with a decision; Your turn: the manager decides",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Several agents, sub-agents, deep agents and skills",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "27-capstone.md: Go deeper: before real members; langgraph: 17-multi-agent.md, 22-deep-agents.md, 23-research-team.md",
+   "why": "Doubtful: the last chapter now names the course LangGraph for several agents that share the work, and it does teach them, helper agents and deep agents with tasks; skills are neither named here nor taught there (the author says partly)."
+  },
+  {
+   "topic": "Tracing and debugging a run (LangSmith or similar)",
+   "before": "elsewhere",
+   "now": "covered",
+   "where": "11-create-agent.md: See a run from the inside: a trace; 27-capstone.md: Go deeper: before real members",
+   "why": "The learner prints the trace of a run with times, tokens and the place where an error began, and can trace a question of their own; LangSmith is an exact recipe for the learner's own computer, because the lab has no internet, and there is no task."
+  },
+  {
+   "topic": "Testing and measuring an agent",
+   "before": "covered",
+   "now": "covered",
+   "where": "26-evals.md: A golden set with phrases; Your turn: the pass rate; A model as judge; Your turn: the judge; Repair, and measure again",
+   "why": "Nothing was lost; the learner still writes no test with a fake model."
+  },
+  {
+   "topic": "Serving the agent, with a chat screen",
+   "before": "partly",
+   "now": "partly",
+   "where": "27-capstone.md: Your turn: the chat endpoint; Navin, live; One missing letter",
+   "why": "The agent runs as a web service, with a second address for the manager, and is used with curl; there is no chat screen."
+  },
+  {
+   "topic": "Running an open model on your own machine",
+   "before": "partly",
+   "now": "partly",
+   "where": "07-first-app.md: A model on your own computer",
+   "why": "Doubtful, close to covered: the main lesson now has the exact steps for Ollama, the one line that changes, and what one gains and loses, but nothing runs in the lab, and no answer, speed or mistake of a local model is shown (the author says covered)."
+  }
+ ]
+}
