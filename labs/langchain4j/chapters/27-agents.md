@@ -43,7 +43,12 @@ When something fails you know which step it was.
 :::
 :::
 
-:::step{type=concept title="An agent is an AI Service with a name and an output key" file="27-agents/src/main/java/com/setu/TopicClassifier.java" line="8-13"}
+:::step{type=concept title="An agent is an AI Service with a description and an output key" file="27-agents/src/main/java/com/setu/TopicClassifier.java" line="8-13"}
+One word, two meanings. LangChain4j calls **every step** of such a system an agent, also a small one that only sorts messages.
+In Anthropic's stricter sense, an agent decides for itself what to do next. By that meaning, today's two small agents make a
+**workflow**: your code decides who works when. The first one that decides for itself is chapter 29's supervisor. In the code,
+the names and this lesson, "agent" has LangChain4j's wide meaning.
+
 `TopicClassifier` looks like chapter 15's classifier, with one new annotation:
 
 ```java
@@ -55,7 +60,8 @@ public interface TopicClassifier {
 ```
 
 `@Agent` gives the agent a **description**, which other parts of the system (and in chapter 29, another model) read
-to know what it does. `@V("message")` names the argument, so the agent can read it from the scope.
+to know what it does. Its name, if you do not choose one, is the name of the method, `classify`. `@V("message")` names the
+argument, so the agent can read it from the scope.
 
 Agents share an **agentic scope**: a map of named values for one run. An agent reads its arguments from the scope by
 their `@V` names, and writes its result to the scope under its **output key**:
@@ -130,10 +136,11 @@ The order is **code**, not a model's decision: the describer always runs first. 
 :::
 
 :::step{type=task task=sequence_workflow title="Your turn: the help desk workflow" file="27-agents/src/main/java/com/setu/Agents.java" line="25-30"}
-`Agents.desk(model)` returns `null`. Make one `DeskWorkflow` out of your two agents: a passenger's message goes in, and the
-writer's reply comes out.
+`Agents.desk(model)` returns `null`. Make one `DeskWorkflow` out of your two agents, as a LangChain4j sequence: a passenger's
+message goes in, and the writer's reply comes out.
 
-- The classifier runs first, then the writer, both with the model that `desk` was given.
+- The classifier runs first, then the writer, both with the model that `desk` was given. LangChain4j runs them, as in the
+  lost-property office; your own code calls neither of them.
 - One call of `handle(...)` makes exactly two calls to the model.
 - `handle(...)` returns the text that the writer wrote.
 
@@ -177,6 +184,19 @@ what the split costs:
 
 The classifier's calls are small: a short prompt and one word. The writer's are larger, because they carry Setu's system
 message with all its facts.
+
+**Was the split worth it?** We gave the same two messages to a single prompt that asks for both at once, the team and the reply,
+as a record (chapter 15). Three times each:
+
+| | Calls | Refund message | Late train | Time |
+|---|---|---|---|---|
+| two agents | 2 | 324 tokens in, 25 out | 339 in, 39 out | 2.6 seconds |
+| one prompt | 1 | 317 in, 33 out | 324 in, 37 out | 1.3 seconds |
+
+The same teams, about as many tokens, and half the time. For a desk as small as this one, the single prompt is the better choice:
+that is what "prefer the simplest one that works" means. The split begins to pay when a part gets a life of its own: when you
+test the classifier alone on a hundred old messages, when only the hard step gets the stronger model, or when the topic decides
+what happens next. That last one is chapter 28.
 
 Now read the replies like a passenger. "The REFUND team", in capitals, is the enum's name leaking into the text, because the
 prompt passes `{{topic}}` as it is. In the lab it happened in every refund reply. Splitting makes such a detail easy to fix,
@@ -247,7 +267,8 @@ conversation keeps its context across runs.
 :::step{type=recap}
 You can now:
 
-- explain the difference between a workflow and an agent, and when to prefer each;
+- say what LangChain4j calls an agent, what Anthropic calls one, and which of the two a workflow is;
+- judge whether a job needs two agents, or whether one prompt does it as well and faster;
 - build an agent with `AgenticServices.agentBuilder(...)`, a description and an output key;
 - pass values between agents through the agentic scope;
 - join agents in a sequence with `sequenceBuilder(...)`.

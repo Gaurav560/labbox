@@ -117,12 +117,13 @@ How do you test code that calls a model? Two kinds of test, for two different qu
 
 | Test | Question | Model | Runs |
 |---|---|---|---|
-| **Unit test with a fake model** | Does my code do the right thing with an answer? | A fake server with fixed answers | Every build, in milliseconds, free |
+| **Unit test with a fake model** | Does my code do the right thing with an answer? | A fake one with fixed answers | Every build, in milliseconds, free |
 | **Eval with a golden set** | Are the answers good? | The real model | Before each change of prompt or model, costs cents |
 
 You have been using the first kind all course: every **Check** you pressed ran your code against a fake
 OpenAI-compatible server that returns fixed answers and records every request. That is how the checks know you sent
-the system message, or offered the right tools, without paying for a single token.
+the system message, or offered the right tools, without paying for a single token. Later in this chapter you run such tests of
+your own.
 
 An eval is different: real questions, the real model, and a rule for "right". The simplest rule is that the answer
 contains a text that must be there. `Eval.GOLDEN` has six such pairs:
@@ -231,6 +232,99 @@ the golden set it would have shipped, and the first person to notice would have 
 Put the two sentences back, and run once more: 100%.
 :::
 
+:::step{type=try title="Unit tests that cost nothing" file="26-observability/src/test/java/com/setu/SetuTest.java" line="21-34"}
+The golden set asks the real model, so it costs money and time, and nobody runs it after every small change of the code. For the
+code there is the other kind of test in the table, the **unit test with a fake model**. `SetuTest.java` has two of them, ready to
+run.
+
+They use **JUnit**, the usual test library for Java. A method with `@Test` is one test. `assertEquals(expected, actual)` lets it
+fail when the two are different.
+
+The model is replaced by a small class. `ChatModel` is an interface, so any class that can answer a request may stand in for the
+real one (such a stand-in is often called a **mock**):
+
+```java
+static class FakeModel implements ChatModel {
+
+    ChatRequest asked;
+
+    @Override
+    public ChatResponse doChat(ChatRequest request) {
+        asked = request;
+        return ChatResponse.builder().aiMessage(AiMessage.from("It leaves Pune at 07:15.")).build();
+    }
+}
+```
+
+It gives the same answer to every question, and it keeps the last request, so a test can look at what Setu really sent.
+`AiServices.create(Assistant.class, model)` gets this model instead of the real one and does not notice the difference.
+
+| Test | What must be true |
+|---|---|
+| `theInstructionsGoFirstThenTheQuestion` | The request has the system message first and the passenger's question second, and the model's answer comes back unchanged |
+| `oneRightAnswerOutOfTwoIsHalf` | Your `passRate` gives `0.5` when one of two answers is right |
+
+`mvn test` compiles the project and runs the classes in `src/test/java` whose names end with `Test`:
+
+```bash run
+cd /workspace/26-observability && mvn test
+```
+
+Near the end of the output:
+
+```text
+[INFO] Running com.setu.SetuTest
+  MISSED: How much is a ticket to Karjat? -> it leaves pune at 07:15.
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.132 s -- in com.setu.SetuTest
+```
+
+The `MISSED` line comes from your own `passRate` (yours may look a little different): the fake answer is wrong for the second
+question, on purpose. If the test `oneRightAnswerOutOfTwoIsHalf` fails, `passRate` is not finished yet: go back to the task first.
+
+**Now break something.** Open `Assistant.java`, put `//` in front of `@SystemMessage`, save, and run `mvn test` again:
+
+```text
+[ERROR] Failures: 
+[ERROR]   SetuTest.theInstructionsGoFirstThenTheQuestion:41 Unexpected type, expected: <dev.langchain4j.data.message.SystemMessage> but was: <dev.langchain4j.data.message.UserMessage>
+[INFO] 
+[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0
+```
+
+How bad is this slip? Without the system message Setu knows neither the timetable nor its own name, and still nothing crashes.
+This is what the real model said to the first golden question, in two runs of the same code:
+
+```text
+the ghat express leaves pune at **5:45 p.m.** for mumbai.
+the ghat express leaves pune at **5:45 a.m.** for mumbai. train schedules can change, so check the latest timetable before travelling.
+```
+
+The right answer is 07:15, to Karjat. The golden set notices it as well (0%), but only when somebody runs it. The unit test
+noticed it in a few hundredths of a second, without one call. Take the `//` away again.
+
+**What these tests cannot see.** Take the two sentences out of `setu-system.txt` once more, and both tests stay green. A system
+message still goes out, and the fake model gives its one answer whatever the message says. That the answers got worse, only the
+golden set shows. So a team needs both: unit tests for the code, at every build, and the golden set before each change of the
+prompt or the model.
+
+**Write one yourself.** Capitals must not matter in `passRate`. Add this test below the other two, before the last `}`:
+
+```java
+    @Test
+    void capitalsDoNotMatter() {
+        List<Eval.Golden> golden = List.of(new Eval.Golden("When does the Ghat Express leave Pune?", "PUNE"));
+
+        assertEquals(1.0, Eval.passRate(setu, golden));
+    }
+```
+
+`mvn test` now says `Tests run: 3, Failures: 0`. If you ever lose one `toLowerCase` in `passRate`, this test says so at once:
+`expected: <1.0> but was: <0.0>`.
+
+You need not write the fake model yourself in every project. LangChain4j has one in the module `langchain4j-test` (still marked
+experimental): `MockChatModel.thatResponds("It leaves Pune at 07:15.")` answers one request with this text. It can also ask for a
+tool or fail, so you can test your tools and your error handling the same way.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 You switch Setu to a cheaper model. Which test tells you whether the answers got worse?
@@ -290,7 +384,7 @@ production remember that prompts contain what passengers typed (chapter 25's pho
 You can now:
 
 - attach a `ChatModelListener` and read requests, responses, token usage and errors;
-- tell a unit test with a fake model from an eval with the real one, and when to use each;
+- write a JUnit test with a fake model, and tell which mistakes it finds and which only an eval with the real model finds;
 - score an assistant against a golden set and catch a regression before it ships;
 - read cost from token counts.
 

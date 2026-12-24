@@ -20,8 +20,9 @@ Build a steady model for the ticket office, and cap the length of one answer wit
 | `topP` | Sample only from the likeliest tokens that together make up this share of the probability | 1.0 (off); 0.9 trims the long tail |
 | `topK` | Sample only from this many of the likeliest tokens | e.g. 40; OpenAI's models do not have it |
 | `maxOutputTokens` | The most tokens the answer may have; the model stops there | 100 to 500 for chat answers |
-| `stopSequences` | Text that ends the answer as soon as the model writes it | e.g. `"\n\n"` for one paragraph |
+| `stopSequences` | Text that ends the answer as soon as the model writes it | e.g. `"\n\n"` for one paragraph; gpt-6-luna does not take them, here the LabBox gateway cuts the answer for you |
 | `frequencyPenalty`, `presencePenalty` | Discourage repeating the same words or topics | 0 to 1; gpt-6-luna does not take them |
+| `reasoningEffort` | How long the model thinks before it answers | `none` in this course; you try the others at the end of the chapter |
 
 Not every model has every knob, and the ranges differ from company to company. Read the provider's page before you rely on one.
 
@@ -148,6 +149,70 @@ In the line under `--- request ---`, near its end, stand `"temperature": 0.0` an
 default and the request's own limit, together in one call.
 :::
 
+:::step{type=try title="One more knob: time to think" file="10-parameters/src/main/java/com/setu/Effort.java" line="32-46"}
+Two trains run towards each other. The Ghat Express leaves Pune at 07:15 at 48 km/h, the Monsoon Mail leaves Ratnagiri, 294 km away, at
+08:00 at 60 km/h. When do they meet? You would not answer at once. You would take a pencil.
+
+gpt-6-luna can do that too. It is a **reasoning model**: before the answer it can write a text for itself, its thinking, and then
+answer from it. You never see that text. But you wait for it, and you pay for it, because every token of it is billed as an
+**output token**. How much the model thinks is a setting, the **reasoning effort**:
+
+```java
+OpenAiChatModel.builder()....reasoningEffort("medium")   // none, low, medium, high, xhigh or max
+```
+
+On OpenAI's own API, gpt-6-luna uses `medium` when you say nothing. The LabBox gateway sends `none` when you say nothing, so all your
+answers so far came without any thinking. `Effort.java` asks the question of the two trains in four ways:
+
+```bash run
+cd /workspace/10-parameters && mvn -q compile exec:java -Dexec.mainClass=com.setu.Effort
+```
+
+One real run:
+
+```text
+> When do the two trains meet?
+  effort none    answer 10:14      6 tokens out,   0 of them thinking, 1.4 s, STOP
+  effort low     answer 10:23     82 tokens out,  70 of them thinking, 1.7 s, STOP
+  effort medium  answer 10:23     98 tokens out,  86 of them thinking, 1.6 s, STOP
+> The same question, and the model writes its steps into the answer
+  effort none    answer 10:23    115 tokens out,   0 of them thinking, 1.6 s, STOP
+> The Ghat Express leaves Pune at 07:15. When does it leave?
+  effort none    answer 07:15      6 tokens out,   0 of them thinking, 0.9 s, STOP
+  effort medium  answer 07:15     28 tokens out,  16 of them thinking, 1.2 s, STOP
+> The first question again, with a limit of 50 tokens
+  effort medium  answer nothing   50 tokens out,  50 of them thinking, 1.4 s, LENGTH
+```
+
+The right answer is 10:23. At 08:00 the Ghat Express has done 36 km, so 258 km are left between the trains. They close them at
+48 + 60 = 108 km/h, and that takes 2 hours and 23 minutes. We asked ten times in each way:
+
+| How we asked | Right answers | Tokens out |
+|---|---|---|
+| effort `none`, only the time | 0 of 10, from 10:00 to 11:03 | 6 |
+| effort `none`, with the steps in the answer | 8 of 10, and twice 10:25 | 114 to 150 |
+| effort `low`, only the time | 10 of 10 | 79 to 99 |
+| effort `medium`, only the time | 10 of 10 | 95 to 142 |
+
+Three lessons are in these lines:
+
+- **A model needs room for its steps.** Asked for the time only, and without thinking, it has to write the first digit at once,
+  before it has calculated anything. It guessed, ten times, and never said that it was guessing.
+- **There are two ways to give it room.** The effort is one. The older one works with every chat model: ask for the steps in the
+  answer. Researchers at Google gave it the name **chain of thought** in 2022. Then you can read the steps, and so can your
+  passenger.
+- **An easy question gets nothing from it.** 07:15 stands in the question. With thinking the answer took almost five times as many
+  output tokens, and it was no better.
+
+The last line is a trap that costs money. The limit counts the thinking too. All 50 tokens went into it, the finish reason
+is `LENGTH`, and there is no answer: `text()` gives `null`. The 50 tokens are billed all the same. For a model that
+thinks, OpenAI advises to leave room for at least 25,000 tokens until you know what your questions need.
+
+And one knob shuts out another: while gpt-6-luna thinks, it takes no temperature. The request fails with "'temperature' does not
+support 0.0 with this model". So Setu stays at effort `none` and temperature 0: its facts stand in the prompt, and most
+questions need no steps. For the others, measure, as here.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 Setu answers timetable questions. Which temperature fits best?
@@ -192,11 +257,6 @@ The builder sets defaults; a ChatRequest overrides them for one call.
 effort and has marked it as deprecated. We tried it: the slogan question ten times, at temperature 0 with seed 7, still gave
 four different slogans.
 
-**Reasoning models.** A reasoning model thinks before it answers, and has its own setting for how hard to think. OpenAI's
-models take a temperature or a `topP` only while the reasoning is switched off: with reasoning on, a request that carries one is
-refused with an error, not ignored. gpt-6-luna is such a model. Your calls can use a temperature because the gateway sends
-them with the reasoning off.
-
 **Provider-specific parameters.** `OpenAiChatRequestParameters` exposes OpenAI-only options while the rest of your
 code stays generic.
 
@@ -210,6 +270,7 @@ You can now:
 - choose temperature, `topP`, `maxOutputTokens` and stop sequences for a job;
 - set defaults on the model builder and override them per request with `ChatRequest`;
 - tell finish reason `STOP` from `LENGTH`, and know what each means;
+- decide when a model should think first, with `reasoningEffort` or with its steps in the answer, and what that costs;
 - explain why temperature 0 is steadier, but neither always the same text nor a guarantee of truth.
 
 Next, chapter 11: open and closed models, and the problem every AI application must design around: hallucinations.

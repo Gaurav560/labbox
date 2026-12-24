@@ -5,10 +5,12 @@ import org.junit.jupiter.api.Test;
 
 import com.setu.Bill;
 
+import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.openai.OpenAiChatModel;
+import dev.langchain4j.model.output.TokenUsage;
 
 class Ch12Check {
 
@@ -27,6 +29,14 @@ class Ch12Check {
             if (u == null || u.inputTokens() != 42 || u.outputTokens() != 8) {
                 R.fail("token_usage", "The server reported 42 tokens in and 8 out. The counts are in the response's metadata, as a TokenUsage: one count for the input, one for the output.",
                         "Usage[inputTokens=42, outputTokens=8]", String.valueOf(u));
+                return;
+            }
+            // A second answer with other counts: the numbers must come from the response, not from this page.
+            ChatResponse other = ChatResponse.builder().aiMessage(AiMessage.from("Hello! Which train do you need?")).tokenUsage(new TokenUsage(36, 17)).build();
+            Bill.Usage v = Bill.usage(other);
+            if (v == null || v.inputTokens() != 36 || v.outputTokens() != 17) {
+                R.fail("token_usage", "The first answer was right, but for a second one, which read 36 tokens and wrote 17, usage(...) returned something else. Take both counts from the `response` that the method receives.",
+                        "Usage[inputTokens=36, outputTokens=17]", String.valueOf(v));
                 return;
             }
             R.pass("token_usage", "Every answer carries its own receipt. Log it, and you always know what Setu costs.");

@@ -223,8 +223,9 @@ What counts against the context window?
 - [ ] Only the passenger's newest question
 - [ ] The request, but not the answer
 :::explain
-The window covers input and output together: instructions, history, documents, the question and the answer. Pasting a long
-document into a prompt leaves less room for the conversation and the answer.
+The window covers input and output together: instructions, history, documents, the question and the answer. If the model thinks
+before it answers, its hidden thinking counts as well (chapter 10). Pasting a long document into a prompt leaves less room for the
+conversation and the answer.
 :::
 :::
 

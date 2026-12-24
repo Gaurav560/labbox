@@ -55,7 +55,7 @@ An IBM flowcharting template and its holder.
 | `loopBuilder()` | Sub-agents again and again, until an exit condition or a maximum | improve a reply until it is good |
 | `parallelBuilder()` | Sub-agents at the same time, on an executor | (example below) |
 
-Every one of them is itself an agent, so they nest: this chapter's help desk is a sequence whose second step is a
+For LangChain4j every one of them is an agent itself, so they nest: this chapter's help desk is a sequence whose second step is a
 condition and whose third step is a loop.
 
 :::diagram{name="l4j-workflow"}
@@ -164,6 +164,9 @@ Setu's review loop has two agents, both in `Review.java`. One gives the reply a 
 |---|---|---|
 | `ReplyScorer` | `reply` | `score`, a number from 0.0 to 1.0 |
 | `ReplyEditor` | `reply` | `reply`, a better text |
+
+A model that looks at an answer again and improves it: guides to prompting call this **self-check** or reflection. You can also do
+it without agents, with a second question to the model: "Does this answer keep these rules?" Either way it costs more calls.
 :::
 
 :::step{type=task task=review_loop title="Your turn: the review loop" file="28-workflows/src/main/java/com/setu/Flows.java" line="27-32"}

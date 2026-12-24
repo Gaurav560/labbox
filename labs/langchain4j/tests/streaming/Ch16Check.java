@@ -41,6 +41,9 @@ class Ch16Check {
         }
     }
 
+    /** The question that reached the model. */
+    static String asked() { return String.join(" / ", FakeOpenAi.texts(FAKE.chat(-1), "user")); }
+
     @Test
     void streamTokens() {
         R.task("stream_tokens", () -> {
@@ -63,6 +66,10 @@ class Ch16Check {
             }
             if (!ANSWER.equals(String.join("", pieces)) || r == null || !ANSWER.equals(r.aiMessage().text())) {
                 R.fail("stream_tokens", "The pieces, joined, should be the whole answer, and the future should hold the complete ChatResponse.", ANSWER, String.join("", pieces));
+                return;
+            }
+            if (!"Why slow?".equals(asked())) {
+                R.fail("stream_tokens", "The answer streams well, but the model got another question than the one that was asked. Send it the parameter question.", "Why slow?", asked());
                 return;
             }
             if (!failsWhenTheServerFails(() -> Streams.stream(model(), "Why slow?", p -> { }))) {
@@ -96,6 +103,10 @@ class Ch16Check {
             }
             if (!ANSWER.equals(got)) {
                 R.fail("token_stream", "Complete the future with the whole answer's text: response.aiMessage().text() in onCompleteResponse.", ANSWER, String.valueOf(got));
+                return;
+            }
+            if (!"Why slow?".equals(asked())) {
+                R.fail("token_stream", "The answer streams well, but the model got another question than the one that was asked. Give setu.chat the parameter question.", "Why slow?", asked());
                 return;
             }
             if (!failsWhenTheServerFails(() -> Streams.ask(setu, "Why slow?", p -> { }))) {

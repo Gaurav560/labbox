@@ -1,0 +1,415 @@
+{
+ "lab": "langchain4j",
+ "chapters": [
+  {
+   "id": "neurons",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "3Blue1Brown's 'But what is a neural network?' and chapter 1 of Michael Nielsen's 'Neural Networks and Deep Learning'. As clear as both, because one example is traced number by number and the trace was right on my machine. Thinner than Nielsen where two layers are concerned.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/02-neurons.md:174",
+     "quote": "After **every** example, nudge every weight and the bias. Do not wait for the end of the epoch.",
+     "what_happens": "Three programs that break the task's own list all passed Check: one that nudges only at the end of each epoch, one that ignores `rate` (0.1 written in the code), and one that ignores `epochs` (always 1000). The first one prints weights [0.1, 0.1, 0.4] and bias -0.1, so the next step ('Look at the weights it found: track work (0.3) ... holiday (0.2) ... rain (0.1)') does not match the learner's screen, although Check said the work was right.",
+     "fix": "Compare the weights of one small case as well: OR (examples in the order 00, 01, 10, 11), 1 epoch, rate 0.5 must give [0, 0.5] and bias 0.5. These numbers are exact in binary, and each of the three slips gives something else. Name the slip in the message."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-neurons.md:276-278",
+     "quote": "is one multiplication of a vector by a 1,000 by 1,000 matrix. Graphics cards do exactly that operation, billions of times a second",
+     "what_happens": "That operation is about 2 million calculations. An H100 data centre card does about 989 million million of them a second (16-bit), so about 500 million such multiplications; a gaming card does tens of millions. 'Billions' is true for the single multiply-and-add, not for the whole matrix.",
+     "fix": "Say: 'Graphics cards do the small multiply-and-add steps inside it trillions of times a second'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-neurons.md:227-228",
+     "quote": "Two layers of neurons can, which is exactly why networks are built in layers",
+     "what_happens": "The most interesting claim of the chapter is stated and not shown. The learner's own `fire` can show it in three calls: I ran any = fire(x, [1, 1], -0.5), both = fire(x, [1, 1], -1.5), fire([any, both], [1, -2], -0.5) and got 0 1 1 0, the XOR answers. There is also no picture of the four points that no straight line separates.",
+     "fix": "Add these three lines to the XOR step as something to run, and a small picture of the four points."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-neurons.md:272",
+     "quote": "Real networks replace \"fire if above zero\" with smooth functions (sigmoid, ReLU, GELU)",
+     "what_happens": "ReLU is not smooth: it has a corner at zero. A learner who draws it will wonder.",
+     "fix": "Say 'functions without a jump (sigmoid, ReLU, GELU)'."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "neuron_fire",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "It did not fail. I saw this task's hints by accident while opening lab.yaml, before I read the chapter; I wrote the code from the lesson.",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "train_neuron",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "It did not fail. I saw this task's hints by accident while opening lab.yaml, before I read the chapter; I wrote the code from the lesson.",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "train_neuron",
+    "what": "The bias as one more weight whose input is always 1, with a private helper withOne(...), fire written with a stream, and examples skipped when the guess is right. A version that stops when an epoch had no mistake was accepted too.",
+    "accepted": true,
+    "message": "Your neuron learned AND, OR and a rule nobody told it, from examples only. Rosenblatt's 1958 rule, in a dozen lines."
+   },
+   "wrong_answer": {
+    "task": "train_neuron",
+    "what": "The bias is never changed in training (the slip the lesson warns about).",
+    "refused": true,
+    "message": "Not yet: After training on AND for 20 epochs the neuron still gets an example wrong: [0.0, 1.0] should give 0. For each example: error = answer - fire(...); then add rate * error * input to each weight, and rate * error to the bias.",
+    "helps": true
+   }
+  },
+  {
+   "id": "usage",
+   "clarity": 5,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "OpenAI's own pages on pricing, reasoning and prompt caching, and the metadata part of the LangChain4j documentation. Clearer than all of them for a beginner, but it leaves out the two numbers that decide a real bill: reasoning tokens and cached tokens.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/12-usage.md:32",
+     "quote": "Output tokens are the answer.",
+     "what_happens": "True in the lab only, because the gateway switches the model's thinking off. OpenAI's reasoning guide says that gpt-6-luna thinks at the level `medium` by default, that these tokens are not visible, and that they are billed as output tokens. In the learner's own project a 17-token greeting can be billed as many more, at the dear price. The chapter about cost never mentions it, although the receipt carries the number: `response.metadata()` printed `outputTokensDetails = { reasoningTokens = 0 }`.",
+     "fix": "Say: 'Output tokens are the answer, plus the hidden thinking of a reasoning model. Here the gateway switches it off (chapter 9); in your own project it is billed like the answer', and show `((OpenAiTokenUsage) response.tokenUsage()).outputTokensDetails().reasoningTokens()`."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-usage.md:163-166",
+     "quote": "LangChain4j has cache options for it.",
+     "what_happens": "The learner hears that repeated text costs a tenth, but not what to type or how to see whether it happened. The prices themselves are right (OpenAI's page: 1.25 times for the first call, a tenth after that, from 1,024 tokens).",
+     "fix": "Name them: `promptCacheKey(...)` on the builder, and `inputTokensDetails().cachedTokens()` in the usage."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-usage.md:82-99",
+     "quote": "The program asks two questions and prints the receipt of each",
+     "what_happens": "It prints '96 out' but never the answer those 96 tokens paid for, so the learner cannot connect a length on the screen with a number on the bill.",
+     "fix": "Print `r.aiMessage().text()` above each receipt in Setu.java."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/12-usage.md:183-187",
+     "quote": "(Its numbers are those of the course's older model, gpt-4o-mini. ...)",
+     "what_happens": "All four findings on the notes page are wrong for today's model (37 tokens, 4 times, 9 dollars, 25 times against 36, 5, 7 and 22 in the lesson). The caption says so, but a learner who saves the page keeps the wrong prices.",
+     "fix": "Leave the picture out until it is drawn again."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/12-usage.md:125",
+     "quote": "the input part alone grows 56 times",
+     "what_happens": "10,180 / 180 = 56.6, so it is about 57 times.",
+     "fix": "Write 'about 57 times'."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/12-usage.md:63-73 (task token_usage, Check)",
+     "quote": "The server reported 42 tokens in and 8 out.",
+     "what_happens": "`return new Usage(42, 8);` passes: Check always uses the same two numbers, and its own message tells them to the learner.",
+     "fix": "Ask with two different responses."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "token_usage",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "answer_cost",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "token_usage and answer_cost",
+    "what": "The shortcut response.tokenUsage(), the input counted as total minus output, and dollars computed as tokens / 1e6 * price for each part.",
+    "accepted": true,
+    "message": "Every answer carries its own receipt. Log it, and you always know what Setu costs."
+   },
+   "wrong_answer": {
+    "task": "answer_cost",
+    "what": "Whole-number division: usage.inputTokens() / 1_000_000 * INPUT_PER_MILLION.",
+    "refused": true,
+    "message": "Not yet: dollars(180 in, 60 out) is wrong. It came back as 0: is there a whole-number division in your formula? Keep a double in every division.",
+    "helps": true
+   }
+  },
+  {
+   "id": "rest-api",
+   "clarity": 5,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Spring Boot page of the LangChain4j documentation and Spring's own guide 'Building a RESTful Web Service'. Clearer than both, with every failure shown as it really looks. A good course on production APIs also covers who is calling and what the caller gets when the model fails.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/18-rest-api.md:180-181",
+     "quote": "A web API with a conversation per passenger: Meera's follow-up was answered from her own memory, and Ravi got nothing of hers.",
+     "what_happens": "The passenger is only a word in the request, so whoever types \"meera\" gets Meera's conversation: the lesson's own second command is that request, and nothing in it proves who sent it. Chapter 17 calls a shared memory 'a privacy bug'; here the same bug goes on the web and the lesson says the conversations are kept apart. The nearest remark ('a known passenger id', line 241) does not help, because Meera's name is a known one.",
+     "fix": "Add two sentences: in a real service the id comes from the login (the session or the token), never from the body; here it is in the body to keep the example small."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/18-rest-api.md:108-124 (task chat_endpoint, Check)",
+     "quote": "your code stopped with StreamReadException: Unrecognized token 'You': was expecting (JSON String, Number, Array, Object or token 'null', 'true' or 'false')",
+     "what_happens": "This is the answer to a method that returns `String` (just `return setu.chat(...)`), a very natural first try because Setu's method returns a String. The learner's code did not stop: it answered 200 with plain text, and Check itself could not read it. The learner looks for an exception in a program that has none.",
+     "fix": "Say: 'POST /chat answered with plain text, not JSON. Return a ChatReply with the passenger and the answer.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/18-rest-api.md:187-193",
+     "quote": "**If something goes wrong:**",
+     "what_happens": "The most likely failure in real life is missing: the model is slow or cannot be reached. I started the app with a wrong model address: the website gets {\"status\":500,\"error\":\"Internal Server Error\"}, the same as for a bug in the code. The chapter has the timeout property but not a word about the answer the caller should get.",
+     "fix": "One row in the table and one line in 'Go deeper': set `timeout`, catch the model's exception in an `@ExceptionHandler`, and answer 503 with a kind sentence."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "ai_service_bean",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "chat_endpoint",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "chat_endpoint",
+    "what": "@RequestMapping(\"/chat\") on the class with RequestMethod.POST on the method, a ResponseEntity<ChatReply>, other names for method and parameter, and @AiService with explicit wiring.",
+    "accepted": true,
+    "message": "Setu is a web API: JSON in, JSON out, a conversation per passenger."
+   },
+   "wrong_answer": {
+    "task": "chat_endpoint",
+    "what": "@RequestBody forgotten.",
+    "refused": true,
+    "message": "Not yet: Your method ran, but the passenger was null: Spring did not read the ChatRequest from the JSON. Tell it with @RequestBody in front of the parameter.",
+    "helps": true
+   }
+  },
+  {
+   "id": "mcp-server",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The official MCP tutorial 'Build an MCP server' and the stdio server page of the LangChain4j documentation. Deeper than both about what travels on the wire and how to find out why a server does not start (I recorded the messages myself: the same, line by line). The step with the timeout that was not a timeout kept me reading more than either page. Thinner than the official material on HTTP servers and on how a server ends.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/21-mcp-server.md:43-46 (task mcp_server, Check)",
+     "quote": "The server works and offers its tools, but it introduces itself with another name or version. Put them in the McpImplementation that you give to the server.",
+     "what_happens": "Check says this to a server whose name and version are right, when it prints any line on standard output, for example `System.out.println(\"server started\")` before or after the server is made (tried three times). It is a very common mistake with stdio servers, the lesson itself describes this very line in 'Guess first' (line 196), and `mvn exec:java` shows a perfect run. The learner compares `sahyadri-rail` and `1.0.0` letter by letter and finds nothing. Refusing is right, the reason is false.",
+     "fix": "Look at the first line on standard output before the name: 'Your server wrote \"server started\" on standard output. Only MCP messages may go there. Use System.err.'"
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/21-mcp-server.md:102-103 and 116",
+     "quote": "With that line the program waits for half a minute, and then:",
+     "what_happens": "It waits a full minute: 62.8 and 62.7 seconds with the wrong classpath, 64.0 with the typo in the class name (the client tries two versions, 30 seconds each). Only the missing join() took half a minute (33.5 seconds). A learner who was told half a minute presses Ctrl+C at 45 seconds and never sees the message the step is about.",
+     "fix": "Write 'about a minute' in both places, and say why: two tries of 30 seconds."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/21-mcp-server.md:239",
+     "quote": "It answers one request at a time and cannot send messages on its own",
+     "what_happens": "Not true for the HTTP transport. The LangChain4j page gives `maxThreads`, by default 64 requests at the same time. I started a JdkHttpMcpServerTransport with a tool that takes 2 seconds and sent four calls together: all four were answered after 2.3 seconds. A learner would reject it for a service that many clients share, which is exactly its use.",
+     "fix": "Say: 'It is stateless: every request stands alone, and the server cannot send messages on its own.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-mcp-server.md:34-36",
+     "quote": "a thread that waits for itself waits for ever. That is what a server should do.",
+     "what_happens": "A stdio server should end when its client is gone; the task's own table says 'until its client stops it'. With join() it does not: I closed its input and it was still running 15 seconds later. The MCP specification ends a stdio connection by closing the server's input and waiting for the server to exit. The module has a method for it: with `transport.awaitClose()` the same server ended in half a second. (The LangChain4j page also shows join(), so the lesson follows its source.)",
+     "fix": "Teach `awaitClose()` on the transport, or name it in one sentence as the better ending. Check already accepts it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-mcp-server.md:195-206",
+     "quote": "- [x] It still works, because this client skips a line that is no message",
+     "what_happens": "Rule 1 of the same chapter taught that the client will disconnect. The learner who remembers it chooses the first answer and is marked wrong.",
+     "fix": "Ask what the learner should conclude instead: 'It works with this client. Is the line allowed?'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-mcp-server.md:176-186",
+     "quote": "And this is what your run printed",
+     "what_happens": "The learner runs the program in the task at line 107. Its output is explained two long steps later, after a step about timeouts and a step about messages.",
+     "fix": "Move 'Your tools, over MCP' directly after the second task."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 12
+   },
+   "tasks": [
+    {
+     "id": "mcp_server",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "own_server_client",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "mcp_server and own_server_client",
+    "what": "McpServer.builder() with the two-argument McpImplementation and transport.awaitClose() instead of join(); in the client the java program from java.home and the classpath in the variable CLASSPATH instead of -cp. A server with a sleeping loop and a line on System.err was accepted too.",
+    "accepted": true,
+    "message": "Your Java tools, served over MCP: any MCP client can now ask Sahyadri Rail for fares and dates."
+   },
+   "wrong_answer": {
+    "task": "mcp_server",
+    "what": "System.out.println(\"server started\") as the first line of main.",
+    "refused": true,
+    "message": "Not yet: The server works and offers its tools, but it introduces itself with another name or version. Put them in the McpImplementation that you give to the server.",
+    "helps": false
+   }
+  },
+  {
+   "id": "agents",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Anthropic's essay 'Building effective agents' and the agents page of the LangChain4j documentation. Better than the documentation: real token counts, both failures with their real messages, and a small repair the learner can prove. The essay is clearer about what the word agent means.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/27-agents.md:28-29 and 46",
+     "quote": "**agents**, where the model decides / An agent is an AI Service with a name and an output key",
+     "what_happens": "Two steps, one after the other, define the same word in two different ways, and I had to read both twice. By the first meaning neither the classifier nor the writer is an agent, because code decides everything; by the second both are. The recap then promises that I can 'explain the difference between a workflow and an agent'. Also, the title says 'with a name', but the text and the code show a description and no name.",
+     "fix": "One sentence at the start of the concept step: 'LangChain4j calls every step an agent. By Anthropic's meaning today's two steps are a workflow; the first real agent is chapter 29's supervisor.' And write 'with a description' in the title."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/27-agents.md:170-179",
+     "quote": "The gateway's log shows what the split costs",
+     "what_happens": "The table shows the two calls, but not what one prompt for both jobs would have cost. The chapter quotes the advice 'prefer the simplest one that works', and the learner cannot judge whether the split was worth it.",
+     "fix": "Add one row: the same message with one prompt that asks for team and reply, tokens and seconds."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/27-agents.md:132-154 (task sequence_workflow, Check)",
+     "quote": "Two agents, one workflow: the classifier wrote \"topic\", the writer read it, and you called one method.",
+     "what_happens": "`return message -> writer(model).write(message, classifier(model).classify(message));` passes with this praise. It fits every line of the task, but no workflow and no scope were used, so the praise is not true and the point of the chapter can be skipped.",
+     "fix": "Accept it, but say so: 'Right result, in plain Java. Now let sequenceBuilder join them.' Or ask for sequenceBuilder in the task."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 16
+   },
+   "tasks": [
+    {
+     "id": "first_agent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sequence_workflow",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "sequence_workflow",
+    "what": "The output key in the @Agent annotation instead of the builder, two subAgents(...) calls, and output(scope -> scope.readState(\"reply\", \"\")) instead of outputKey. The declarative style of 'Go deeper' (@SequenceAgent and createAgenticSystem) was accepted too.",
+    "accepted": true,
+    "message": "Two agents, one workflow: the classifier wrote \"topic\", the writer read it, and you called one method."
+   },
+   "wrong_answer": {
+    "task": "first_agent",
+    "what": "No output key on the classifier.",
+    "refused": true,
+    "message": "Not yet: The classifier works alone, but the next agent could not find \"topic\" in the shared scope. Tell the classifier's builder under which name to store the answer: its output key is \"topic\".",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The lessons show what really happens. All ten tasks passed on my first try, all nine commands worked, and the numbers, error texts and protocol messages were the ones on my screen: 36 and 47 tokens in, bias -0.2, 'Missing argument: topic', every line of the MCP exchange. Check accepted all nine different right answers I wrote; of 34 wrong ones it refused 30, and 27 of those 30 messages named the real mistake.",
+ "weakest_thing": "A few sentences that are not true, in places where a learner will rely on them at work: output tokens are only the answer, the HTTP transport answers one request at a time, a passenger's conversation is safe behind a name anyone can type. And one false reason from Check: a print on standard output is reported as a wrong server name.",
+ "world_class": "almost",
+ "why": "No sensible answer was refused, and no command of the lesson failed. The explanations are clearer than the official documentation of LangChain4j, and the failures it shows are real. It is not yet world class because the chapters on cost and on the web API leave out what decides them in production (hidden reasoning tokens, who is calling, a model that does not answer), and a few statements have to be corrected."
+}

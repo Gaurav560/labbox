@@ -51,9 +51,10 @@ class Ch11Check {
     void groundedAnswer() {
         R.task("grounded_answer", () -> {
             FAKE.reset();
-            FAKE.script = body -> FakeOpenAi.Reply.text("The Ghat Express leaves Pune at 07:15.");
+            FAKE.script = body -> FakeOpenAi.Reply.text("It reaches Karjat at 18:40.");
             ChatModel model = OpenAiChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("ai-chat").build();
-            String got = Honest.ask(model, "When does the Ghat Express leave Pune?");
+            String question = "When does the Monsoon Mail reach Karjat?";
+            String got = Honest.ask(model, question);
             JsonNode req = FAKE.chat(-1);
             List<String> system = FakeOpenAi.texts(req, "system");
             String sys = system.isEmpty() ? "" : plain(system.get(0));
@@ -78,16 +79,16 @@ class Ch11Check {
                         "...rules.\n\nFacts:\nSahyadri Rail...", "..." + sys.substring(Math.max(0, at - 12), Math.min(sys.length(), at + 24)) + "...");
                 return;
             }
-            if (!FakeOpenAi.texts(req, "user").equals(List.of("When does the Ghat Express leave Pune?"))) {
-                R.fail("grounded_answer", "Send the question, unchanged, as the user message.");
+            if (!FakeOpenAi.texts(req, "user").equals(List.of(question))) {
+                R.fail("grounded_answer", "The facts arrived. Now send the question, unchanged, as the user message.", question, String.join(" / ", FakeOpenAi.texts(req, "user")));
                 return;
             }
             if (!FakeOpenAi.systemFirst(req)) {
                 R.fail("grounded_answer", "Both messages arrived, but in the wrong order. The instructions and the facts come first, then the question.", "system, user", "user, system");
                 return;
             }
-            if (!"The Ghat Express leaves Pune at 07:15.".equals(got)) {
-                R.fail("grounded_answer", "Return the answer's text: aiMessage().text().", "The Ghat Express leaves Pune at 07:15.", String.valueOf(got));
+            if (!"It reaches Karjat at 18:40.".equals(got)) {
+                R.fail("grounded_answer", "Return the answer's text: aiMessage().text().", "It reaches Karjat at 18:40.", String.valueOf(got));
                 return;
             }
             R.pass("grounded_answer", "Facts in the prompt turn a confident guess into a checkable answer. Chapter 23 finds the right facts automatically.");

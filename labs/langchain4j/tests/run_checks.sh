@@ -52,7 +52,8 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   if [ ! -f "$W/$dir/pom.xml" ]; then fail_all "$tasks" "the project folder $dir is missing from your workspace."; continue; fi
   work=/tmp/check/$chapter
   rm -rf "$work"; mkdir -p "$work"
-  (cd "$W/$dir" && tar --exclude=./target -cf - .) | (cd "$work" && tar -xf -)
+  # The learner's own tests (chapter 26) stay out: a slip in one of them must not refuse a right answer.
+  (cd "$W/$dir" && tar --exclude=./target --exclude=./src/test -cf - .) | (cd "$work" && tar -xf -)
   dest="$work/src/test/java/com/setu/check"
   mkdir -p "$dest"
   cp "$T/common"/*.java "$T/$chapter"/*.java "$dest/"
@@ -69,11 +70,21 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
     if grep -q "COMPILATION ERROR" "$log"; then
       # javac's first error; for an unknown name it also says which name (symbol) and where (location).
       first=$(grep -m1 -n -E "\[ERROR\] .*\.java:\[[0-9]+" "$log")
-      why=$(printf '%s' "${first#*:}" | sed -E 's/.*\/src\/(main|test)\/java\///; s/^\[ERROR\] //')
+      why=$(printf '%s' "${first#*:}" | sed -E 's/.*\/src\/(main|test)\/java\///; s/^\[ERROR\] //; s/;$//')
       more=$(tail -n +"$(( ${first%%:*} + 1 ))" "$log" | head -3 | grep -E "^ +(symbol|location|required|found|reason): " | sed -E 's/^ +//; s/ +/ /g' | paste -sd, | sed 's/,/, /g')
+      # Lines copied from the web are often for an older version. Nearly all openai-java examples are for version 4, where
+      # choices() and message() were no Optional; LangChain4j 1.0 renamed ChatLanguageModel and its method generate.
+      hint=""
+      if [ "$chapter" = openai-sdk ] && grep -qE 'method get in class java\.util\.Optional<T>|java\.util\.Optional<(java\.util\.List<)?com\.openai\.models|of type java\.util\.List<com\.openai\.models' "$log"; then
+        hint=" This line is written for openai-java 4. Version 5 changed it: choices() and message() return an Optional now, so write choicesOrThrow().get(0) and messageOrThrow()."
+      elif grep -qiE '^ *symbol: +(class|method) (Streaming)?ChatLanguageModel' "$log"; then
+        hint=" This name is older than LangChain4j 1.0. ChatLanguageModel is ChatModel today, StreamingChatLanguageModel is StreamingChatModel, and a builder takes the model with chatModel(...)."
+      elif grep -qE '^ *symbol: +method generate\(' "$log"; then
+        hint=" This method is older than LangChain4j 1.0. A model is asked with chat(...) today."
+      fi
       case $why in
         com/setu/check/*) fail_all "$missing" "the check cannot call your code: ${why#*\] }${more:+ ($more)}. Keep the class and method names, the parameters and the return types that the starter file has." ;;
-        *) fail_all "$missing" "the project does not compile: ${why:-see Output}${more:+ ($more)}." ;;
+        *) fail_all "$missing" "the project does not compile: ${why:-see Output}${more:+ ($more)}.$hint" ;;
       esac
     elif grep -q "No qualifying bean of type 'com.setu.SetuAssistant'" "$log"; then
       fail_all "$missing" "the app did not start: Spring found no SetuAssistant bean to give SetuController. Annotate the SetuAssistant interface with @AiService."

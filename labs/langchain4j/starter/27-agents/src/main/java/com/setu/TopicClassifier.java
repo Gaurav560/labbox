@@ -4,7 +4,7 @@ import dev.langchain4j.agentic.Agent;
 import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.V;
 
-/** An agent: an AI Service with a name, a description, and an output key in the shared scope. */
+/** An agent, as LangChain4j uses the word: an AI Service with a description, whose answer goes into a shared scope. */
 public interface TopicClassifier {
 
     @UserMessage("Which team should handle this passenger message? Answer with one word. Message: {{message}}")

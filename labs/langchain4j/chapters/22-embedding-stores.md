@@ -190,6 +190,85 @@ trains are kept at Pune station". It never says "bag" or "left", and it is still
 question finds **nothing**, which is exactly what Setu needs to know: no card answers this, so it should not pretend.
 :::
 
+:::step{type=try title="An index that survives a restart" file="22-embedding-stores/src/main/java/com/setu/SavedIndex.java" line="20-33"}
+`new InMemoryEmbeddingStore<>()` is empty again when the program ends, and the next start embeds every card once more. With six
+cards that takes a few seconds. With a hundred thousand texts it takes many minutes and costs money, at every start.
+
+The store can write itself into a file, and read itself back:
+
+```java
+store.serializeToFile(FILE);                       // vectors, texts and metadata, as JSON
+store = InMemoryEmbeddingStore.fromFile(FILE);     // the same store again, with no call to the model
+```
+
+`SavedIndex` does one or the other: it reads the file when there is one, and otherwise embeds the cards and saves them. Run it:
+
+```bash run
+cd /workspace/22-embedding-stores && mvn -q compile exec:java -Dexec.mainClass=com.setu.SavedIndex
+```
+
+```text
+embedded 6 cards in 3.96 seconds
+Can I take my bicycle? -> [Luggage]
+```
+
+And once more. This is a new program, and it finds the file:
+
+```bash run
+cd /workspace/22-embedding-stores && mvn -q compile exec:java -Dexec.mainClass=com.setu.SavedIndex
+```
+
+```text
+read 6 cards from cards-index.json in 0.16 seconds
+Can I take my bicycle? -> [Luggage]
+```
+
+The same answer, and only one call to the embedding model, for the question. Here is what the file keeps for the second card, and
+the length of its vector:
+
+```bash run
+jq '.entries[1].embedded, (.entries[1].embedding.vector | length)' /workspace/22-embedding-stores/cards-index.json
+```
+
+```text
+{
+  "text": "Each passenger may carry 40 kg of luggage free. Bicycles travel in the guard's van for Rs 60.",
+  "metadata": {
+    "metadata": {
+      "title": "Luggage",
+      "type": "rule"
+    }
+  }
+}
+1536
+```
+
+**The trap: the file knows nothing of your cards.** We changed the price for a bicycle in `Cards.java` to Rs 80 and ran the program
+again. The index still said Rs 60. When a text changes, it must be embedded again. Here that means: delete the file.
+
+**For a real service: PostgreSQL.** A file is good enough for one program and a few thousand texts. A service keeps its vectors in a
+database, and PostgreSQL with the extension **pgvector** is a common first choice. It needs Docker and the internet, so try it on
+your own computer, not in this lab machine. This starts a PostgreSQL with pgvector inside:
+
+```bash
+docker run -d --name setu-db -p 5432:5432 -e POSTGRES_USER=setu -e POSTGRES_PASSWORD=secret pgvector/pgvector:pg19-trixie
+```
+
+Add the module `langchain4j-pgvector` to `pom.xml`, next to the others, and make this store in place of the one in memory:
+
+```java
+EmbeddingStore<TextSegment> store = PgVectorEmbeddingStore.builder()
+        .host("localhost").port(5432).database("setu").user("setu").password("secret")
+        .table("cards")
+        .dimension(model.dimension())     // 1536 for this embedding model
+        .build();
+```
+
+The table is made for you, and `add` and `search` stay as you wrote them, because both stores have the interface `EmbeddingStore`.
+One thing is different: a table keeps its rows. We filled it twice, and then every card was in it twice, because `add` does not look
+for duplicates. So fill it once, and not at every start.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 You switch from text-embedding-3-small to a different embedding model. What must you do with the store?
@@ -233,8 +312,9 @@ rules and leave out the service notes.
 **Metadata filters.** `EmbeddingSearchRequest.builder().filter(metadataKey("type").isEqualTo("rule"))` searches only
 the rules. Filters also enforce access: a passenger's search must never return another passenger's documents.
 
-**PGvector.** `PgVectorEmbeddingStore` keeps vectors in PostgreSQL, next to your other data. pgvector offers two kinds
-of index for fast search, HNSW and IVFFlat. A good first production store for most Java teams.
+**A faster search in PostgreSQL.** Without an index, pgvector compares the question with every row. For many rows it offers two
+kinds of index, HNSW and IVFFlat. Both are faster, and both may now and then miss a close match. LangChain4j's builder makes the
+second kind: `.useIndex(true).indexListSize(100)`.
 
 **Ids and updates.** `add(...)` returns an id. Keep it, so a changed card can be removed and added again instead of
 duplicated.
@@ -249,7 +329,8 @@ You can now:
 - explain what an embedding store keeps: vectors, text and metadata;
 - store segments with an embedding model and `InMemoryEmbeddingStore`;
 - search with `maxResults` and `minScore`, and read scores as (cosine + 1) / 2;
-- choose a threshold from real scores, and know when to re-embed.
+- choose a threshold from real scores, and know when to re-embed;
+- keep the index in a file over a restart, and say why a real service uses a database such as PostgreSQL with pgvector.
 
 Next, chapter 23: retrieval-augmented generation. Setu answers from the railway's own documents, found by meaning.
 

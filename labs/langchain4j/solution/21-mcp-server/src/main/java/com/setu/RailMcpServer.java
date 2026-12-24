@@ -14,7 +14,7 @@ public class RailMcpServer {
         info.setName("sahyadri-rail");
         info.setVersion("1.0.0");
         McpServer server = new McpServer(List.of(new RailTools()), info);
-        new StdioMcpServerTransport(System.in, System.out, server);
-        Thread.currentThread().join();   // stdin stays open while the client is connected
+        StdioMcpServerTransport transport = new StdioMcpServerTransport(System.in, System.out, server);
+        transport.awaitClose();   // until the client closes the connection
     }
 }

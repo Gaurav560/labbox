@@ -1236,6 +1236,370 @@
    "was": "Promised 'a question back' for Asha; the model sometimes answers with a sentence",
    "now": "'an answer that knows nothing about Ravi's umbrella', which every run gave",
    "kind": "untrue"
+  },
+  {
+   "where": "tests/neurons/Ch02Check.java (train_neuron)",
+   "was": "Three programs that break the task's own steps passed: nudging only at the end of an epoch, a fixed rate, a fixed number of epochs",
+   "now": "Check also trains on one small exact case (OR, 1 epoch, rate 0.5: weights [0, 0.5], bias 0.5) and names the slip: all nudges at the end, another size than `rate`, more epochs or another order, no learning, a wrong number of weights. All 7 right programs we wrote still pass, 9 wrong ones are refused",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/neurons/Ch02Check.java (train_neuron)",
+   "was": "A right `train` was refused while `fire` still had a slip",
+   "now": "Each task is judged by its own work; the exact case only counts when `fire` is right",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-neurons.md (task train_neuron)",
+   "was": "'After every example' stood in the steps, but not what Check looks at: the order of the examples and the two parameters",
+   "now": "The task says it: every example, in the order of `xs`, with the size `rate`, exactly `epochs` times",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-neurons.md, step 'What one neuron cannot learn, and two layers can' (new program Xor.java in starter and solution)",
+   "was": "XOR was a paragraph: nothing to run, and two layers were only named",
+   "now": "`Xor.java` runs: one neuron on XOR after 10 and after 1,000 epochs (always one wrong answer), then the same `fire` in two layers with all four right; a picture of the four points shows why, a table shows what each neuron does",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-neurons.md (sigmoid)",
+   "was": "'Smooth' was used and not explained",
+   "now": "'No jump': a small change of a weight changes the answer a little",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-neurons.md (graphics cards)",
+   "was": "'Graphics cards do exactly that operation billions of times a second' is wrong by a factor of 100,000 for small steps, or meaningless for whole matrices",
+   "now": "Says what is counted: hundreds of trillions of small multiply-and-add steps a second for NVIDIA's H100 (its data sheet)",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/run_checks.sh (openai-sdk: sdk_client, sdk_ask)",
+   "was": "A line written for openai-java 4, `completion.choices().get(0).message().content()`, as in nearly every example on the web and in finished work from the release before, was refused only with the compiler's words",
+   "now": "Check adds one plain sentence: 'This line is written for openai-java 4. Version 5 changed it: choices() and message() return an Optional now, so write choicesOrThrow().get(0) and messageOrThrow().' Tried with five old spellings (all named), three other slips (not blamed on the version), the solution and an Optional chain (both pass)",
+   "kind": "version",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-openai-sdk.md (task sdk_ask)",
+   "was": "The difference between version 4 and 5 stood only in the concept step",
+   "now": "It is the task's second usual slip: a line copied from the web is for version 4 and does not compile here",
+   "kind": "version",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-first-app.md, tests/run_checks.sh (all chapters)",
+   "was": "The same trap one level up, never mentioned: examples from before LangChain4j 1.0 say `ChatLanguageModel` and `generate(...)`",
+   "now": "The lesson says it in two sentences where `ChatModel` is taught, and Check adds a sentence when a program does not compile because of an old name (tried in chapters 9, 11 and 13). Source: release notes of 1.0.0-beta2 and 1.0.0-rc1",
+   "kind": "version",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-parameters.md, new step 'One more knob: time to think' (new program Effort.java in starter and solution)",
+   "was": "Reasoning models had two sentences in Go deeper, and the words 'reasoning effort' did not appear",
+   "now": "A step to run: the same timetable sum with effort none and low, then a table of ten runs each (none 0 of 10 right, none with steps in the answer 8 of 10, low and medium 10 of 10, with tokens), what it costs on an easy question, what a small token limit does to it (no answer, LENGTH), why temperature is refused while the model thinks, and chain of thought by its name",
+   "kind": "model",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-parameters.md (table of parameters)",
+   "was": "`stopSequences` and the gateway: not said that the gateway cuts the answer itself",
+   "now": "Said, with a row for `reasoningEffort`",
+   "kind": "model",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-usage.md (what is counted)",
+   "was": "'Output tokens are the answer' is true only while reasoning is off",
+   "now": "Output is everything the model wrote, also what you never see: on OpenAI's own API gpt-6-luna thinks by default (effort medium), these tokens are billed as output, and `OpenAiTokenUsage` shows them (`reasoningTokens()`)",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-usage.md, Setu.java (starter and solution)",
+   "was": "'57 times as much' without the answers: a reader could not see where the output tokens went",
+   "now": "The program prints each answer above its receipt; a new captured run (36 in, 17 out, $0.000012; 47 in, 93 out, $0.000051)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-usage.md (cached tokens)",
+   "was": "Prompt caching: one sentence, no number",
+   "now": "A measured table: the same 1,784 tokens three times, 0, 1,764 and 1,764 of them from the cache, $0.000223 and then $0.000020",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/usage/Ch12Check.java (token_usage)",
+   "was": "`return new Usage(42, 8)` passed: the fake server always reported the same numbers",
+   "now": "A second response with 36 in and 17 out; the constant is refused and told why",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/rest-api/Ch18Check.java, tests/capstone/Ch30Check.java",
+   "was": "An endpoint that returns Setu's answer as a `String` was told 'your code stopped with StreamReadException'",
+   "now": "'POST /chat answered with plain text, not with JSON. Return a ChatReply with the passenger and Setu's answer, and Spring turns it into JSON.' An empty reply has its own sentence, and chapter 30 names a forgotten @RequestBody too",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-rest-api.md ('Setu, over HTTP', Go deeper, recap)",
+   "was": "'A conversation per passenger', as if it were private: whoever types \"meera\" gets Meera's conversation; the nearest advice ('a known passenger id') does not help",
+   "now": "The lesson says nobody checks who is asking, shows that the second command is the proof, and says where the name must come from (the login, never the body); Go deeper has the endpoint with the logged-in user",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-rest-api.md, new step 'When the model does not answer' (new class ModelErrors.java in starter and solution)",
+   "was": "A model that is slow or away gave the website a bare 500; no word on time limits, retries or what the caller sees",
+   "now": "A step to run: a limit of 200 ms breaks Setu on purpose, the caller gets 503 and a kind sentence; four failures measured (2 seconds, 2 seconds, half a second, three minutes with the library's defaults), limits in application.properties, and why a too small limit costs money (three finished answers in the gateway's log for one that nobody read). A fallback model in Go deeper, compiled and tried",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/mcp-server/Ch21Check.java (mcp_server)",
+   "was": "Every print on standard output was refused with a false reason: 'introduces itself with another name or version'",
+   "now": "Only what really breaks the client is refused (text glued to the first message), with the real reason; a whole extra line passes with an honest note, because the client skips it. The check talks to the server itself, so it says within seconds what happened: no answer, an error, a server that ended",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/mcp-server/Ch21Check.java (own_server_client)",
+   "was": "Blamed the client when the server was the problem, after a wait of a minute",
+   "now": "Says 'finish the task before this one' within seconds",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-mcp-server.md ('a timeout that was not a timeout')",
+   "was": "'Half a minute'",
+   "now": "Measured again in a table: 63 seconds with a wrong classpath, 32 to 65 with a typo in the class name, 32 when main does not wait; and why (the client asks twice)",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-mcp-server.md (HTTP transport)",
+   "was": "'Answers one request at a time'",
+   "now": "Up to 64 at once by default; measured: four calls of a tool that takes 2 seconds, all answered after 2.2 seconds",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-mcp-server.md, solution and hint",
+   "was": "`Thread.currentThread().join()` keeps the server running for ever, also when its client is gone",
+   "now": "`transport.awaitClose()`: the program ends 0.1 seconds after the client is gone (with join it still ran after 15 seconds)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-mcp-server.md (order of steps, Guess first)",
+   "was": "The step that shows the server at work came after a long detour, and one quiz option was right only by luck",
+   "now": "'Your tools, over MCP' comes directly after the second task; the question is now whether the printed line may stay",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/27-agents.md (concept step, title, recap), TopicClassifier.java in chapters 27 and 28",
+   "was": "Two neighbouring steps gave the word agent two meanings (the model decides; an AI Service with a name and an output key), and the title promised a name that was never shown",
+   "now": "The concept step says both meanings and which one is used: LangChain4j calls every step an agent, by Anthropic's meaning today's two steps are a workflow, and the first agent that decides for itself is chapter 29's supervisor. The title says 'with a description'; one sentence says where the name comes from (the method)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/27-agents.md ('Two agents at the help desk')",
+   "was": "The tokens of the two calls, but not whether the split was worth it",
+   "now": "Measured, three runs each: one prompt for both jobs needs one call instead of two, as many tokens (317 + 33 against 324 + 25) and half the time (1.3 against 2.6 seconds). The lesson says so, and when a split does pay",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/agents/Ch27Check.java and the task sequence_workflow",
+   "was": "A line of plain Java that calls the two agents passed, praised as 'one workflow'",
+   "now": "The task asks for a LangChain4j sequence, and Check sees whether LangChain4j ran the agents: plain Java gets 'Right result, but in plain Java ... Now let LangChain4j join them'. Accepted as before: two subAgents(...) calls, output(...), the key in the annotation, the declarative style, an untyped sequence inside a lambda",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/17-memory.md, new step 'A conversation that survives a restart' (new programs FileChatMemoryStore.java and SecondVisit.java in starter and solution)",
+   "was": "Every memory of the course died with the program; a store was one sentence in 'Go deeper'",
+   "now": "The step explains ChatMemoryStore and its three methods and lets the learner run a program twice: the second run answers 'You left a blue umbrella on the Monsoon Mail' out of the file. The learner then reads the file with jq. Three things for real use: the id comes from the login, a file holds what passengers typed, several copies of an app need a shared store. Tried: a window of 10 in the file, strange ids, clearing",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/17-memory.md (concept step)",
+   "was": "The lesson asked for an id for every memory and did not say what it is good for",
+   "now": "It says when the id matters (as soon as the messages are saved) and that it comes from the login, never from what a visitor typed",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/19-tools.md, new step 'A tool that waits for your yes' (new programs BookingTools.java and Cancel.java in starter and solution)",
+   "was": "A person who approves before a tool acts was one quiz answer; LangChain4j's own way was not named",
+   "now": "@Tool(requiresApproval = true): the call stops, the program shows the tool and its arguments, asks y or n, and goes on with resume. Run in a real terminal with y and with n; without any input the answer counts as no",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/19-tools.md (Guess first)",
+   "was": "The quiz about permissions did not know the new step, and its explanation was a claim",
+   "now": "'The yes that the tool waits for, as in the last step' is one of the wrong answers, and the explanation tells what really happened: with only that yes, Meera cancelled Ravi's booking. Permissions are checked with the tool memory id",
+   "kind": "quiz",
+   "round": 2
+  },
+  {
+   "where": "chapters/19-tools.md (Go deeper)",
+   "was": "Not said that tools and thinking do not go together with gpt-6-luna in Chat Completions",
+   "now": "Said, with the setting that is needed outside the lab (reasoningEffort none) and the class for the other API (OpenAiResponsesChatModel)",
+   "kind": "model",
+   "round": 2
+  },
+  {
+   "where": "chapters/22-embedding-stores.md, new step 'An index that survives a restart' (new program SavedIndex.java in starter and solution)",
+   "was": "The store was built and paid for at every start; pgvector was a name",
+   "now": "The store's own file methods: 3.96 seconds and six embeddings the first time, 0.16 seconds the second. The trap is shown with a real run (a changed price stays old until the file is deleted). Then the exact lines for PostgreSQL with pgvector on the learner's own computer, tried in a throw-away container (six rows, the right card first; filled twice it holds twelve)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/26-observability.md, new step 'Unit tests that cost nothing' (new test SetuTest.java in starter and solution)",
+   "was": "Unit tests with a fake model stood in a table, but nobody wrote or ran one; the words JUnit and mock did not appear",
+   "now": "Two JUnit tests with a fake ChatModel of twelve lines, run with mvn test. The learner breaks the program (no system message) and one test turns red in a few hundredths of a second, while the real model names a wrong time and a wrong town without any error. Then what such a test cannot see: the two sentences taken out of the prompt leave it green, only the golden set shows it. The learner writes a third test. MockChatModel is named as the ready-made one",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/run_checks.sh (all chapters)",
+   "was": "A learner's own test in src/test was compiled together with the checks: a slip in it would have refused a right answer",
+   "now": "src/test of the workspace stays out. Tried: a test that does not compile and a test that is red, both beside a right solution: 11",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/30-capstone.md, ModelErrors.java and application.properties of chapter 30 (starter and solution)",
+   "was": "The final app fell back behind chapter 18: a bare 500 when the model does not answer, 60 seconds times three of waiting. 'Go deeper' named a store and a memory that last, without saying where the course shows them",
+   "now": "The app has chapter 18's limits and its kind sentence with 503 (tried with a limit of 200 ms). 'Go deeper' points to the steps of chapters 17 and 22, says that a name in the request is no login, and shows the three lines Setu needs outside the lab, among them reasoning-effort=none: with 'low' OpenAI refuses every question of an app that has tools (tried)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/30-capstone.md (Go deeper: follow-up questions)",
+   "was": "Memory and rule book together: not said that the search sees only the newest message",
+   "now": "Measured in the finished app: the answer to 'How will I hear about it?' came without any source; with a RetrievalAugmentor bean the same question named monsoon.txt and refunds.txt",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/23-rag.md (Go deeper)",
+   "was": "Rewriting a follow-up question was half a sentence",
+   "now": "A measured pair (as typed: nothing found and 'I don't know', five of five; rewritten: the right rule, five of five), the five lines of code and their price; re-ranking, a router and several searches with their class names",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-templates.md ('Two templates at work', recap; new program ShortForm.java in starter and solution)",
+   "was": "Examples in the prompt (few-shot) were a paragraph of history and two sentences in 'Go deeper'",
+   "now": "The learner runs the same request told and shown. Told, the model guesses; with two examples it writes KB/2 PHONE black, broken screen, eleven times out of eleven, for a train that is in neither example. The price is measured too (64 input tokens)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/25-guardrails.md ('Rewriting an answer on its way out', Go deeper)",
+   "was": "Asking the model again was one paragraph in 'Go deeper'",
+   "now": "The main lesson has a second example, an answer that must fit a board of 60 characters: 87 characters, then 41, in five runs of five, and what both calls cost. It says when to rewrite in Java and when to ask again",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/28-workflows.md (review loop)",
+   "was": "The pattern had no name",
+   "now": "It is called by the name that guides to prompting use, self-check or reflection, and works without agents too",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/hallucinations/Ch11Check.java (grounded_answer)",
+   "was": "Check asked the question of the lesson, so an answer with this question written into the code passed",
+   "now": "Another question, and the message shows both",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/templates/Ch14Check.java (prompt_template, template_service)",
+   "was": "One call each: a fixed station passed, for example 'A passenger at Lonavala station asks: {{question}}', the sentence of the task copied into the template",
+   "now": "A second announcement and a second station, each with a message that says what stayed the same",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/streaming/Ch16Check.java (stream_tokens, token_stream)",
+   "was": "The question that reached the model was not looked at",
+   "now": "It is compared, with a message of its own",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/embedding-stores/Ch22Check.java (store_cards)",
+   "was": "A loop over Cards.ALL passed, whatever cards the method was given",
+   "now": "A second list of two other cards",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/mcp-server/Ch21Check.java (own_server_client)",
+   "was": "A client that takes java.class.path in place of its parameter passed, although the lesson's own run then waits for a minute (the lesson explains this very mistake)",
+   "now": "Check looks at how the server was started, at its command (-cp) and at its environment (the variable CLASSPATH, which the learner's report uses), and says what will happen under Maven",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-usage.md (prompt caching, recap)",
+   "was": "'For a while', 'soon after'",
+   "now": "30 minutes, and each use starts them again (OpenAI's page on prompt caching); the recap names what else the receipt shows",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-tokens.md (Quick check 2)",
+   "was": "What counts against the context window: the hidden thinking of a reasoning model was missing",
+   "now": "One sentence in the explanation",
+   "kind": "model",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-rest-api.md, chapters/30-capstone.md (If something goes wrong)",
+   "was": "No row for 'Setu cannot answer at the moment'",
+   "now": "Where the reason stands: the app's own terminal, in the line with ModelErrors",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml (minutes)",
+   "was": "Eight chapters became longer",
+   "now": "Chapters 2 and 14: 5 minutes more; chapters 10, 17, 18, 19, 22 and 26: 10 more; the lab: 1,410 in place of 1,340",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-rest-api.md, solution/18-rest-api application.properties",
+   "was": "The new step's waiting time was one number (2.5 seconds), and the solution already held the two limits that the learner adds only at the end of the step: with it, the experiment before them showed two tries instead of three",
+   "now": "Measured with ten requests: 1.9 to 2.4 seconds, and the lesson says where they go (LangChain4j's own pauses of half a second and three quarters of a second between the tries). The solution has the same settings as the starter",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/mcp-server/Ch21Check.java (both tasks)",
+   "was": "On a very busy computer a right server can need more than 10 seconds for its first answer; then a right client got only 5 seconds and was refused",
+   "now": "A server that says nothing gets 15 seconds, and the client 20 more. Tried with right servers that wait 12 and 17 seconds before they answer: both pass. A right answer waits no longer than before; one whose server never ends by itself waits 2 seconds more",
+   "kind": "check too strict",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -1253,106 +1617,166 @@
    "where": "chapters/13-ai-services.md",
    "what": "The report wishes a new interface to design in the second task",
    "why": "What a task checks may not change. The technique is now shown on other interfaces (an announcer, a complaint writer), and the task states only the goal; a hand-written class or lambda is refused."
+  },
+  {
+   "round": 2,
+   "where": "chapters/12-usage.md (notes page)",
+   "what": "The second learner would take the picture out: its numbers are those of the older model (37 tokens, 4 times, 9 dollars, 25 times)",
+   "why": "No picture may go or come. The caption gives today's four numbers (36 tokens, 5 times, 7 dollars, 22 times)."
+  },
+  {
+   "round": 2,
+   "where": "chapters/23-rag.md, 26-observability.md, 29-supervisor.md",
+   "what": "Three topics of the compared courses stay 'partly' (routers and re-ranking, a metrics dashboard, agents that carry on after a crash), and one stays missing (pictures and speech as input)",
+   "why": "Each needs a module, a second program or a paid model that is not in the lab, so a chapter of its own. Reasons one by one: gaps_left in coverage_after/langchain4j.json."
   }
  ],
- "report_was_wrong": [],
+ "report_was_wrong": [
+  {
+   "round": 2,
+   "what": "usage, 'LangChain4j has cache options for it': the learner wants promptCacheKey(...) named as what one has to type",
+   "evidence": "Half right. Caching needs no switch: the same 1,784 tokens three times, without a key, gave 0, 1,764 and 1,764 tokens from the cache. By OpenAI's page on prompt caching the key only keeps the caches of different customers apart. The lesson shows cachedTokens(), the measured table, and says what the key is for."
+  },
+  {
+   "round": 2,
+   "what": "newterm.py: mcp-server, 'a timeout that was not a timeout' (java -cp /opt/maven/boot/plexus-classworlds-2.12.2.jar com.setu.RailMcpServer) needs an earlier scene's folder",
+   "evidence": "It does not. The path is absolute, the jar is part of the image, and the command fails in one second with ClassNotFoundException from any folder, in a new terminal too, which is what the scene wants to show. It is the only one of the lab's 45 scenes with a Run button that the scan lists."
+  },
+  {
+   "round": 2,
+   "what": "mcp-server: a typo in the class name costs 64 seconds, 'two tries of 30 seconds'",
+   "evidence": "Not always. Four tries took between 32 and 65 seconds: when the client sees the server's program end during the first question, it drops that question at once. The lesson says so, with a table."
+  }
+ ],
  "outside": [
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jHttpCall (chapter 7)",
-   "change": "Row 4: [\"OpenAI: gpt-6-luna\", \"reads 61 tokens, writes 40\", \"copy\"]. In the svg label: \"forwards it to gpt-6-luna\". (It says gpt-4o-mini-2024-07-18, 62 and 55.) The other rows are still true."
+   "change": "Row 4: [\"OpenAI: gpt-6-luna\", \"reads 61 tokens, writes 40\", \"copy\"]. In the svg label: \"forwards it to gpt-6-luna\". (It says gpt-4o-mini-2024-07-18, 62 and 55.) The other rows are still true.",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jGrounding (chapter 11)",
-   "change": "New rows: [\"Ghat Express leaves Pune?\", \"no facts: \\\"I don't have the timetable\\\"; with facts: 07:15\", \"plain\"], [\"Do children need a ticket?\", \"no facts: yes (wrong); with facts: under 5 travel free\", \"highlight\"], [\"Can my dog travel with me?\", \"no facts: yes (invented); with facts: I don't know\", \"highlight\"], [\"wifi on the Monsoon Mail?\", \"with facts: I don't know (it is not in the facts)\", \"copy\"]. Bottom note: \"Temperature 0: the wrong answer about children came 10 times of 10.\" Label: \"Without facts the model admitted that it had no timetable, but it said children need a ticket, which is wrong, and invented a rule for dogs; with the timetable in the prompt it said 07:15, children under 5 travel free, and I don't know for dogs and wifi\"."
+   "change": "New rows: [\"Ghat Express leaves Pune?\", \"no facts: \\\"I don't have the timetable\\\"; with facts: 07:15\", \"plain\"], [\"Do children need a ticket?\", \"no facts: yes (wrong); with facts: under 5 travel free\", \"highlight\"], [\"Can my dog travel with me?\", \"no facts: yes (invented); with facts: I don't know\", \"highlight\"], [\"wifi on the Monsoon Mail?\", \"with facts: I don't know (it is not in the facts)\", \"copy\"]. Bottom note: \"Temperature 0: the wrong answer about children came 10 times of 10.\" Label: \"Without facts the model admitted that it had no timetable, but it said children need a ticket, which is wrong, and invented a rule for dogs; with the timetable in the prompt it said 07:15, children under 5 travel free, and I don't know for dogs and wifi\".",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jAiService (chapter 13)",
-   "change": "Row 2: \"the proxy: jdk.proxy3.$Proxy29\" (was $Proxy28). Last row: \"a String: Hello! I'm Setu, Sahyadri Rail's help desk ...\"."
+   "change": "Row 2: \"the proxy: jdk.proxy3.$Proxy29\" (was $Proxy28). Last row: \"a String: Hello! I'm Setu, Sahyadri Rail's help desk ...\".",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jStructured (chapter 15)",
-   "change": "The new model gets \"this coming Saturday\" right; the real mistake is now a date in several steps. New rows: [\"the passenger's message\", \"Pune to Ratnagiri, the day after the last Thursday of February\", \"plain\"], [\"the JSON schema, strict\", \"from, to, date (YYYY-MM-DD), passengers\", \"accent\"], [\"the model's JSON\", \"{ ..., \\\"date\\\": \\\"2027-03-01\\\", \\\"passengers\\\": 2}\", \"plain\"], [\"a TripRequest record\", \"to=Ratnagiri, date=2027-03-01, passengers=2\", \"copy\"], [\"but the date\", \"that Thursday is 2027-02-25, so the trip is on 2027-02-26\", \"highlight\"]. Label: \"The message goes to the model with a strict schema; the JSON fits the schema and becomes a TripRequest, but the date it chose, 1 March, is wrong: the day after the last Thursday of February 2027 is 26 February\"."
+   "change": "The new model gets \"this coming Saturday\" right; the real mistake is now a date in several steps. New rows: [\"the passenger's message\", \"Pune to Ratnagiri, the day after the last Thursday of February\", \"plain\"], [\"the JSON schema, strict\", \"from, to, date (YYYY-MM-DD), passengers\", \"accent\"], [\"the model's JSON\", \"{ ..., \\\"date\\\": \\\"2027-03-01\\\", \\\"passengers\\\": 2}\", \"plain\"], [\"a TripRequest record\", \"to=Ratnagiri, date=2027-03-01, passengers=2\", \"copy\"], [\"but the date\", \"that Thursday is 2027-02-25, so the trip is on 2027-02-26\", \"highlight\"]. Label: \"The message goes to the model with a strict schema; the JSON fits the schema and becomes a TripRequest, but the date it chose, 1 March, is wrong: the day after the last Thursday of February 2027 is 26 February\".",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jStreaming (chapter 16)",
-   "change": "Measured again: 39 pieces, the first after 1116 ms, all after 1576 ms (was 56, 905, 2103). The last box gets narrow, so use px = 180 and the marks [0, 0.5, 1, 1.5]: boxes 1.576 * px \"empty box\", 40 \"all\", 1.116 * px \"empty\", 0.46 * px \"39 pieces\". Label: \"Without streaming the screen stays empty until 1.6 seconds; with streaming the first piece arrives at 1.1 seconds and the rest follow until 1.6 seconds\". Note: \"Same total time; the passenger starts reading after 1.1 s.\""
+   "change": "Measured again: 39 pieces, the first after 1116 ms, all after 1576 ms (was 56, 905, 2103). The last box gets narrow, so use px = 180 and the marks [0, 0.5, 1, 1.5]: boxes 1.576 * px \"empty box\", 40 \"all\", 1.116 * px \"empty\", 0.46 * px \"39 pieces\". Label: \"Without streaming the screen stays empty until 1.6 seconds; with streaming the first piece arrives at 1.1 seconds and the rest follow until 1.6 seconds\". Note: \"Same total time; the passenger starts reading after 1.1 s.\"",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jToolCall (chapter 19)",
-   "change": "The new model asks for one tool at a time, three calls. New rows: [\"the question + the tool descriptions\", \"3 tickets Pune to Karjat this coming Saturday\", \"plain\"], [\"model call 1 (274 tokens in): no text\", \"asks for nextDate(SATURDAY); Java answers 2026-12-26\", \"accent\"], [\"model call 2 (311 tokens in): no text\", \"asks for fare(Karjat); Java answers 140\", \"accent\"], [\"model call 3 (340 tokens in)\", \"both results are in the conversation now\", \"accent\"], [\"the answer\", \"Saturday is December 26, 2026; 3 tickets cost Rs 420\", \"plain\"]. Label: \"The model asks for the date tool and Java answers 2026-12-26; it asks for the fare tool and Java answers 140; the third call writes the answer with the right date and Rs 420\"."
+   "change": "The new model asks for one tool at a time, three calls. New rows: [\"the question + the tool descriptions\", \"3 tickets Pune to Karjat this coming Saturday\", \"plain\"], [\"model call 1 (274 tokens in): no text\", \"asks for nextDate(SATURDAY); Java answers 2026-12-26\", \"accent\"], [\"model call 2 (311 tokens in): no text\", \"asks for fare(Karjat); Java answers 140\", \"accent\"], [\"model call 3 (340 tokens in)\", \"both results are in the conversation now\", \"accent\"], [\"the answer\", \"Saturday is December 26, 2026; 3 tickets cost Rs 420\", \"plain\"]. Label: \"The model asks for the date tool and Java answers 2026-12-26; it asks for the fare tool and Java answers 140; the third call writes the answer with the right date and Rs 420\".",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jMcp (chapter 20)",
-   "change": "The server has 18 tools now, and the new model answers right both times; the difference is the price. Left: \"all 18 tools offered\", \"8,971 tokens in, 3 calls\", \"directory_tree\" (accent), \"read_text_file x 3, at once\" (accent), \"40 min late: right\" (copy). Right: \"2 tools offered\", \"2,002 tokens in, 3 calls\", \"list_directory\" (accent), \"read_text_file x 3, at once\" (accent), \"40 min late: right\" (copy). Note: \"Fewer tools: safer, and here less than a quarter of the tokens.\" Label: \"Both times Setu looked into the folder, read the three notices and answered right; with all eighteen tools the three calls read 8,971 tokens, with two tools 2,002\"."
+   "change": "The server has 18 tools now, and the new model answers right both times; the difference is the price. Left: \"all 18 tools offered\", \"8,971 tokens in, 3 calls\", \"directory_tree\" (accent), \"read_text_file x 3, at once\" (accent), \"40 min late: right\" (copy). Right: \"2 tools offered\", \"2,002 tokens in, 3 calls\", \"list_directory\" (accent), \"read_text_file x 3, at once\" (accent), \"40 min late: right\" (copy). Note: \"Fewer tools: safer, and here less than a quarter of the tokens.\" Label: \"Both times Setu looked into the folder, read the three notices and answered right; with all eighteen tools the three calls read 8,971 tokens, with two tools 2,002\".",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jRag (chapter 23)",
-   "change": "Row 4: \"1 piece + question + rules: 106 tokens in\" (was 107), and \"the request is 106 tokens\" in the label. The scores 0.711 and 0.641, 12 pieces and 412 tokens are unchanged."
+   "change": "Row 4: \"1 piece + question + rules: 106 tokens in\" (was 107), and \"the request is 106 tokens\" in the label. The scores 0.711 and 0.641, 12 pieces and 412 tokens are unchanged.",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jRouting (chapter 24)",
-   "change": "Rows: [\"\\\"Hi!\\\" (3 characters)\", \"simple: max 60 tokens\", \"8 in, 12 out\", \"plain\"], [\"complaint (196 characters)\", \"complex: max 400 tokens\", \"51 in, 367 to 400 out\", \"accent\"]. Label: \"... used 8 in and 12 out; the 196-character complaint ... used 51 in and between 367 and 400 out\"."
+   "change": "Rows: [\"\\\"Hi!\\\" (3 characters)\", \"simple: max 60 tokens\", \"8 in, 12 out\", \"plain\"], [\"complaint (196 characters)\", \"complex: max 400 tokens\", \"51 in, 367 to 400 out\", \"accent\"]. Label: \"... used 8 in and 12 out; the 196-character complaint ... used 51 in and between 367 and 400 out\".",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jGuardrails (chapter 25)",
-   "change": "Token counts: \"237 tokens in\" (was 238) and \"254 tokens in\" (was 255), also in the label."
+   "change": "Token counts: \"237 tokens in\" (was 238) and \"254 tokens in\" (was 255), also in the label.",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jEval (chapter 26)",
-   "change": "New rows: [\"full system message, 10 runs\", \"6 of 6 every time\", \"copy\"], [\"two rules removed, 5 runs\", \"4 of 6 every time\", \"highlight\"], [\"miss 1: a child of 10\", \"invented: pays the full fare\", \"highlight\"], [\"miss 2: the wifi\", \"honest, in other words\", \"plain\"], [\"tokens in, six questions\", \"1,418 against 1,238\", \"plain\"]. Drop the note \"Without the two rules: 1,244 tokens in.\" Label: \"With the full system message the golden set passed 6 of 6 in ten runs of ten. Without the two rules it passed 4 of 6 in five runs of five: the model invented a rule for a child of 10, and it was honest about the wifi in other words\"."
+   "change": "New rows: [\"full system message, 10 runs\", \"6 of 6 every time\", \"copy\"], [\"two rules removed, 5 runs\", \"4 of 6 every time\", \"highlight\"], [\"miss 1: a child of 10\", \"invented: pays the full fare\", \"highlight\"], [\"miss 2: the wifi\", \"honest, in other words\", \"plain\"], [\"tokens in, six questions\", \"1,418 against 1,238\", \"plain\"]. Drop the note \"Without the two rules: 1,244 tokens in.\" Label: \"With the full system message the golden set passed 6 of 6 in ten runs of ten. Without the two rules it passed 4 of 6 in five runs of five: the model invented a rule for a child of 10, and it was honest about the wifi in other words\".",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jSequence (chapter 27)",
-   "change": "classifier \"55 in, 5 out\" (was 56, 2), writer \"269 in, 20 out\" (was 270, 24); the same four numbers in the label."
+   "change": "classifier \"55 in, 5 out\" (was 56, 2), writer \"269 in, 20 out\" (was 270, 24); the same four numbers in the label.",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jWorkflow (chapter 28)",
-   "change": "Rows: [\"refund question: 5 calls\", classify, refund desk, \"0.5, edit, 0.9\" (copy)], [\"timetable question: 3 calls\", classify, timetable desk, \"score 1.0\" (copy)], [\"bad reply, loop only: 3 calls\", \"score 0.0\" (highlight), edit (accent), \"score 0.9\" (copy)]; the strict scorer row stays (6 calls). Label: \"Real runs: the refund question took five calls: classify, desk, a score of 0.5, an edit and a score of 0.9; the timetable question took three; the bad reply took score, edit and a passing score; a scorer that could never pass stopped after three rounds of score and edit\"."
+   "change": "Rows: [\"refund question: 5 calls\", classify, refund desk, \"0.5, edit, 0.9\" (copy)], [\"timetable question: 3 calls\", classify, timetable desk, \"score 1.0\" (copy)], [\"bad reply, loop only: 3 calls\", \"score 0.0\" (highlight), edit (accent), \"score 0.9\" (copy)]; the strict scorer row stays (6 calls). Label: \"Real runs: the refund question took five calls: classify, desk, a score of 0.5, an edit and a score of 0.9; the timetable question took three; the bad reply took score, edit and a passing score; a scorer that could never pass stopped after three rounds of score and edit\".",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jSupervisor (chapter 29)",
-   "change": "Tokens in, out of the seven calls: planner 437, 23; date agent asks 220, 20; \"date agent: 2026-12-27\" 257, 9; planner 545, 19; fare agent asks 236, 19; \"fare agent: 420\" 266, 4; planner done, total 840: 650, 44. The label says 2026-11-29: now 2026-12-27."
+   "change": "Tokens in, out of the seven calls: planner 437, 23; date agent asks 220, 20; \"date agent: 2026-12-27\" 257, 9; planner 545, 19; fare agent asks 236, 19; \"fare agent: 420\" 266, 4; planner done, total 840: 650, 44. The label says 2026-11-29: now 2026-12-27.",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, L4jCapstoneGuard (chapter 30)",
-   "change": "Right column, third box: \"+ luggage and pets pieces\" (two pieces are found now); end of the label: \"was answered with its sources, luggage.txt and pets.txt\". The rest is still true: the old guard refuses both 59-character questions (it measured 804 characters for the bicycle, 629 for the guitar)."
+   "change": "Right column, third box: \"+ luggage and pets pieces\" (two pieces are found now); end of the label: \"was answered with its sources, luggage.txt and pets.txt\". The rest is still true: the old guard refuses both 59-character questions (it measured 804 characters for the bicycle, 629 for the guitar).",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx, the comments of all L4j diagrams",
-   "change": "They say \"Still (owner, 26 November): real run ... gateway's log\": the runs are now of 23 and 24 December 2026 with gpt-6-luna. L4jLlmPipeline names gpt-4o-mini in its code comment only. Unchanged and still true: L4jAiCircles, L4jNeuron, L4jBigramChain, L4jContextWindow, L4jEmbeddingSpace, L4jAttention, L4jMemoryWindow, L4jVectorSearch, L4jMcpWire. The Ukiyo design needs the same edits."
+   "change": "They say \"Still (owner, 26 November): real run ... gateway's log\": the runs are now of 23 and 24 December 2026 with gpt-6-luna. L4jLlmPipeline names gpt-4o-mini in its code comment only. Unchanged and still true: L4jAiCircles, L4jNeuron, L4jBigramChain, L4jContextWindow, L4jEmbeddingSpace, L4jAttention, L4jMemoryWindow, L4jVectorSearch, L4jMcpWire. The Ukiyo design needs the same edits.",
+   "state": "done by the coordinator on both designs (5c7b8781); compared with the lessons again after round 2: all right"
   },
   {
    "file": "the platform (all Java labs), learners' existing workspaces",
-   "change": "Folders that learners already have keep their old pom.xml (LangChain4j 1.24.0, Spring Boot 4.2.0, Java 21): the new image has only the new versions offline, and top_up never overwrites a file. Such a learner gets 'Non-resolvable parent POM' in a chapter begun before the release. Every Java lab with new versions needs one answer: replace an untouched pom.xml, or keep the old artifacts in the image too."
+   "change": "Folders that learners already have keep their old pom.xml (LangChain4j 1.24.0, Spring Boot 4.2.0, Java 21): the new image has only the new versions offline, and top_up never overwrites a file. Such a learner gets 'Non-resolvable parent POM' in a chapter begun before the release. Every Java lab with new versions needs one answer: replace an untouched pom.xml, or keep the old artifacts in the image too.",
+   "state": "solved by the platform (DECISIONS.md, 'A release reaches learners who already started a lab'); an old finished course was tried against today's checks in round 2, see tests"
   },
   {
    "file": "the AWS server, before the release",
-   "change": "This image is built from two bases: labbox/java:v2 and labbox/node:v2 (Node runs the filesystem MCP server of chapter 20). Both must be on the server before release.sh builds it."
+   "change": "This image is built from two bases: labbox/java:v2 and labbox/node:v2 (Node runs the filesystem MCP server of chapter 20). Both must be on the server before release.sh builds it.",
+   "state": "open: before the release"
   },
   {
    "file": "ROADMAP.md (table of labs), CHANGELOG.md, HANDOFF.md, REWRITE_LIST.md",
-   "change": "They name LangChain4j 1.24; the course is on 1.25.0, Java 25, Spring Boot 4.2.1 and gpt-6-luna now."
+   "change": "They name LangChain4j 1.24; the course is on 1.25.0, Java 25, Spring Boot 4.2.1 and gpt-6-luna now. Round 2: the lab's time is 1,410 minutes (23.5 hours) in place of 1,340 (22.3).",
+   "state": "open"
   },
   {
    "file": "public/lesson-images/langchain4j/*-notes.webp",
-   "change": "18 handwritten notes pages carry numbers of older runs (chapters 7, 8, 10, 11, 12, 13, 15, 16, 19, 20, 23 to 30). No new images were allowed, so each caption says in one sentence what is different today. New pages would let those sentences go."
+   "change": "18 handwritten notes pages carry numbers of older runs (chapters 7, 8, 10, 11, 12, 13, 15, 16, 19, 20, 23 to 30). No new images were allowed, so each caption says in one sentence what is different today. New pages would let those sentences go.",
+   "state": "open, for the owner"
+  },
+  {
+   "round": 2,
+   "file": "COURSE_GAPS.md, section LangChain4j",
+   "state": "open",
+   "change": "Five of its six chapters have a step now: reasoning effort (chapter 10), a yes before a tool acts (19), a model that does not answer (18), a conversation and an index that survive a restart (17 and 22, pgvector as a how-to for the learner's own computer), JUnit tests with a fake model (26). From 'Better RAG', the rewritten follow-up question is measured in 'Go deeper' of chapter 23, and the parser for PDF and Word is in the main lesson. Still open there: tasks for these topics, a store in PostgreSQL inside the lab, metrics with a dashboard, re-ranking."
   }
  ],
  "tests": {
-  "validate": "✓ langchain4j; 1 of 1 labs valid (strict)",
-  "test_lab": "✓ langchain4j: starter fails every task, solution passes every task (30 starters 0/2, 30 solutions 2/2)",
-  "cmds": "Whole course on the final files and image, with gpt-6-luna: 'langchain4j: 93 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 124/144 = 86%'. All 30 Checks after a finished chapter pass. One command ends with an error: the one chapter 21 means to fail (java without the classpath). 13 outputs differ from the lesson only in the model's words, ids and times.",
-  "answers_tried_by_hand": "164 changed answers (right ones written another way, and the slips a beginner makes) and 60 half-done chapters (only the first task, only the second), all with the platform's own Check; in the last round every result was as it should be. On the way they showed wrong answers that passed, an endless loop that hung Check for four minutes and failed both tasks, a right answer that was refused (a curly apostrophe), and messages that blamed the wrong task."
+  "validate": "✓ langchain4j / 1 of 1 labs valid",
+  "test_lab": "✓ langchain4j: starter fails every task, solution passes every task (all 30 chapters on the final files: every starter 0/2, every solution 2/2)",
+  "cmds": "The 17 chapters with changed commands or text: 'langchain4j: 66 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 96/112 = 86%'. Chapters 4, 11 and 16: 'langchain4j: 9 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 17/20 = 85%'. Again after their last changes: chapter 18, 'langchain4j: 7 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 1/2 = 50%' (the other line is a waiting time), and chapter 21, 'langchain4j: 3 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 2/2 = 100%'. Check passes at the end of all 20 chapters, in the workspace a learner has by then. What differs is the model's words, token counts, ids and times. Two commands do not end by themselves, as meant: the Spring app, and chapter 19's Cancel, which waits for a yes (tried by hand in a real terminal with y and with n). One ends with an error, as chapter 21 wants it.",
+  "answers_tried_by_hand": "Round 2: 122 new answers with the platform's own Check, among them every right answer that the learner's report describes, in its own form: all accepted. After the last changes, 150 answers of both rounds for the 12 chapters with changed checks ran again, and chapter 21's 30 answers once more after its check's last change: every one with the expected result, also a right server that needs 12 or 17 seconds to start. Finished work from the release before (the old solutions, laid over today's starters): 29 of 30 chapters pass; chapter 8 is refused with the new plain sentence about openai-java 5.",
+  "round 1": {
+   "validate": "✓ langchain4j; 1 of 1 labs valid (strict)",
+   "test_lab": "✓ langchain4j: starter fails every task, solution passes every task (30 starters 0/2, 30 solutions 2/2)",
+   "cmds": "Whole course on the final files and image, with gpt-6-luna: 'langchain4j: 93 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 124/144 = 86%'. All 30 Checks after a finished chapter pass. One command ends with an error: the one chapter 21 means to fail (java without the classpath). 13 outputs differ from the lesson only in the model's words, ids and times.",
+   "answers_tried_by_hand": "164 changed answers (right ones written another way, and the slips a beginner makes) and 60 half-done chapters (only the first task, only the second), all with the platform's own Check; in the last round every result was as it should be. On the way they showed wrong answers that passed, an endless loop that hung Check for four minutes and failed both tasks, a right answer that was refused (a curly apostrophe), and messages that blamed the wrong task."
+  }
  },
  "quiz": {
   "questions": 90,
   "longest_right_before": 85,
-  "longest_right_after": 10,
+  "longest_right_after": 9,
   "places_after": [
    30,
    30,
    30
   ]
  },
- "model_spend_note": "From the gateway's own log for this lab's test account: 2,678 calls of gpt-6-luna with 775,655 tokens in and 71,608 out, and 382 embedding calls with 17,011 tokens: 11.4 US cents. That includes two runs of every command of the course. Checks never call a real model."
+ "model_spend_note": "Both rounds together, from the gateway's own log for this lab's test account: 3,339 calls of gpt-6-luna with 909,479 tokens in and 92,657 out, and 535 embedding calls with 23,909 tokens: 13.8 US cents (round 1: 11.4, round 2: 2.4). Checks never call a real model."
 }

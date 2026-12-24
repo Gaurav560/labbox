@@ -34,6 +34,12 @@ class Ch14Check {
                 R.fail("prompt_template", "delayPrompt(\"Monsoon Mail\", \"Karjat\", 10) is not the filled-in template. " + hint, want, String.valueOf(got));
                 return;
             }
+            String second = Announcements.delayPrompt("Konkan Breeze", "Lonavala", 35);
+            if (!want.replace("Monsoon Mail", "Konkan Breeze").replace("Karjat", "Lonavala").replace("10 minutes", "35 minutes").equals(second)) {
+                R.fail("prompt_template", "The first announcement is right. For another train, another station and another delay the text must change with them: every blank gets its value from a parameter.",
+                        "... the Konkan Breeze to Lonavala is running 35 minutes late ...", String.valueOf(second));
+                return;
+            }
             R.pass("prompt_template", "One template, any train: the wording stays tested and the same, only the blanks change.");
         });
     }
@@ -56,6 +62,13 @@ class Ch14Check {
             String want = "A passenger at Lonavala station asks: Where is the cloakroom?";
             if (!List.of(want).equals(user)) {
                 R.fail("template_service", "The user message should be the filled-in template. Check the @UserMessage text and the names in @V(...).", want, user.toString());
+                return;
+            }
+            desk.ask("Ratnagiri", "Is there a waiting room?");
+            String second = "A passenger at Ratnagiri station asks: Is there a waiting room?";
+            user = FakeOpenAi.texts(FAKE.chat(-1), "user");
+            if (!List.of(second).equals(user)) {
+                R.fail("template_service", "For Lonavala the sentence is right. At another station the same method must send another name: the station needs a blank too, not only the question.", second, user.toString());
                 return;
             }
             R.pass("template_service", "The template lives in the annotation, the values come from the method's parameters: a prompt with a type signature.");

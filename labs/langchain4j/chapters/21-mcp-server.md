@@ -27,13 +27,19 @@ McpImplementation about = new McpImplementation();      // who this server is
 about.setName("lost-property");
 about.setVersion("2.1.0");
 McpServer office = new McpServer(List.of(new LostProperty()), about);   // the objects whose @Tool methods it serves
-new StdioMcpServerTransport(System.in, System.out, office);             // listen on stdin, answer on stdout
-Thread.currentThread().join();                                          // wait, so that the program keeps running
+StdioMcpServerTransport transport = new StdioMcpServerTransport(System.in, System.out, office);
+transport.awaitClose();                                 // stay here until the client has gone
 ```
 
-The last line needs a word. The transport reads its requests on a **background** thread. Such a thread does not keep a Java
-program alive: when `main` ends, the program ends. `join()` waits for a thread to finish, and a thread that waits for
-itself waits for ever. That is what a server should do.
+The **transport** connects the server with the two streams: it listens on stdin and answers on stdout.
+
+The last line needs a word too. The transport reads its requests on a **background** thread. Such a thread does not keep a Java
+program alive: when `main` ends, the program ends. `awaitClose()` holds `main` until the client closes the connection. That is
+what a server like this should do: live as long as its client needs it, and no longer.
+
+(LangChain4j's guide waits with `Thread.currentThread().join()`: a thread that waits for itself waits for ever. It works too,
+but such a server does not notice that its client has gone. We closed the connection and looked: the server with `awaitClose()`
+ended after 0.1 seconds, the one with `join()` was still running after 15.)
 
 The tools stay what they are: the `@Tool` text becomes the description of the MCP tool, and the `@P` texts become the
 descriptions of its parameters. One class then serves Setu's own AI Service **and** any outside client.
@@ -58,12 +64,12 @@ Two rules from LangChain4j's server guide matter:
 | its version | `1.0.0` |
 | the tools it serves | those of `RailTools`, the class from chapter 19 |
 | where it reads and writes | the program's own standard input and output |
-| how long it runs | until its client stops it |
+| how long it runs | at least as long as its client is connected |
 
 A client that lists the tools must see `fare` and `nextDate`, and `fare` with Ratnagiri must answer 420.
 
-The usual slip: leaving out the waiting at the end. `main` returns, the program ends, and the client waits about half a
-minute for an answer that never comes. Then it reports a timeout. You will meet that message in a moment.
+The usual slip: leaving out the waiting at the end. `main` returns, the program ends, and the client waits half a minute for
+an answer that never comes. Then it reports a timeout. You will meet that message in a moment.
 
 Press **Check**.
 :::
@@ -100,7 +106,8 @@ you did in chapter 20 for the filesystem server:
 - the client is returned open.
 
 The usual slip: a typo in the class name, such as `com.setu.RailMcpServr`. Java cannot find the class, the server
-process ends at once, and after about half a minute the client reports a timeout again.
+process ends at once, and the client reports a timeout again. Be patient, that takes up to a minute: the client asks twice, and
+waits up to 30 seconds each time.
 
 Then run the whole chain: your client starts your server, and Setu uses it.
 
@@ -111,9 +118,28 @@ cd /workspace/21-mcp-server && mvn -q compile exec:java
 Press **Check**.
 :::
 
+:::step{type=try title="Your tools, over MCP"}
+This is what your run printed (your words will differ in the last line):
+
+```text
+fare: The fare in rupees for one adult ticket from Pune to a station. Children under 5 travel free.
+nextDate: The date (YYYY-MM-DD) of the next given day of the week, after today
+fare(Ratnagiri) over MCP = 420
+
+> How much do two adults pay from Pune to Lonavala?
+Two adults pay ₹180 from Pune to Lonavala.
+```
+
+Read it from the top. Your client started your server and listed both tools, with the descriptions from your annotations. Then
+it called
+`fare("Ratnagiri")` directly over MCP, with no model involved: an MCP tool is just a method in another program. Last, Setu
+got the server's tools through a `McpToolProvider` and priced two tickets to Lonavala. The model asked for the fare, and a
+separate Java process answered: 90 rupees for one adult, so 180 for two.
+:::
+
 :::step{type=try title="Careful: a timeout that was not a timeout" file="21-mcp-server/src/main/java/com/setu/Setu.java" line="15-26"}
 `Setu.java` has a method `classpath()` that looks too complicated. Java already keeps the classpath in a property, so why
-not write `System.getProperty("java.class.path")`? With that line the program waits for half a minute, and then:
+not write `System.getProperty("java.class.path")`? With that line the program says nothing for about a minute, and then:
 
 ```text
 [ERROR] Failed to execute goal org.codehaus.mojo:exec-maven-plugin:3.8.0:java (default-cli) on project setu: An exception occurred while executing the Java class. java.util.concurrent.TimeoutException. The server answered neither the 2026-07-28 protocol detection request nor the 2025-11-25 initialization that followed it. If the server does not tolerate being sent a method it does not know, skip detection by setting the protocol version explicitly, for example .protocolVersion("2025-11-25"). -> [Help 1]
@@ -137,8 +163,19 @@ The server started, did not find its class, and ended. The client only saw that 
 therefore takes the classpath from the class loader, the part of Java that really loaded your classes.)
 
 The lesson for every stdio server: when a client times out, **run the server's command yourself** first. A server
-that cannot start always looks like a server that does not answer. In this chapter three different mistakes (a
-wrong classpath, a typo in the class name, a missing `join()`) all give the same timeout message.
+that cannot start always looks like a server that does not answer. In this chapter three different mistakes all give the same
+timeout message. We tried each of them:
+
+| The mistake | The client gave up after |
+|---|---|
+| a wrong classpath | 63 seconds |
+| a typo in the class name | 32 to 65 seconds, in four tries |
+| no waiting at the end of `main` | 32 seconds |
+
+Why so different, when the server is dead in every case? The client asks twice, in a new and in an older version of the protocol
+(the message names both), and waits up to 30 seconds each time. When it sees the server's program end while the first question is
+still open, it drops that question at once, and only the second one costs 30 seconds. A server that ends even faster is gone before
+the first question is on its way, and then the client waits both times.
 :::
 
 :::step{type=concept title="What travels between them"}
@@ -173,37 +210,19 @@ Three things to notice:
   description of the `destination` parameter. That is all an outside client knows about your tool.
 :::
 
-:::step{type=try title="Your tools, over MCP"}
-And this is what your run printed (your words will differ in the last line):
-
-```text
-fare: The fare in rupees for one adult ticket from Pune to a station. Children under 5 travel free.
-nextDate: The date (YYYY-MM-DD) of the next given day of the week, after today
-fare(Ratnagiri) over MCP = 420
-
-> How much do two adults pay from Pune to Lonavala?
-Two adults pay ₹180 from Pune to Lonavala.
-```
-
-Read it from the top. The client listed both tools with the descriptions from your annotations. Then it called
-`fare("Ratnagiri")` directly over MCP, with no model involved: an MCP tool is just a method in another program. Last, Setu
-got the server's tools through a `McpToolProvider` and priced two tickets to Lonavala. The model asked for the fare, and a
-separate Java process answered: 90 rupees for one adult, so 180 for two.
-:::
-
 :::step{type=predict title="Guess first"}
 :::question
-Somebody adds `System.out.println("server started")` as the first line of `RailMcpServer.main` and runs `Setu.java`. What
-happens with LangChain4j's client?
+Somebody adds `System.out.println("server started")` as the first line of `RailMcpServer.main`. `Setu.java` still works: LangChain4j's
+client skips a line that is no message. May the line stay?
 :::
-- [ ] The connection breaks at once, and the client reports a timeout
-- [x] It still works, because this client skips a line that is no message
-- [ ] The text "server started" appears in Setu's own output
+- [ ] Yes: it works, and a line for the log is useful
+- [x] No: another client may stop there. Log to `System.err`
+- [ ] Yes, but only as the first line, before the server is made
 :::explain
 In the lab, the client listed both tools and got 420 for Ratnagiri; the stray line was dropped and shown nowhere. That is
-luck, not a rule: the MCP specification says that a server must write nothing else to its standard output, and LangChain4j's
-own guide warns that the client will disconnect. Another client, or the next version, may stop at that line. Log to standard
-error.
+luck, not a rule. The MCP specification forbids it, LangChain4j's own guide warns that the client will disconnect, and the next
+version may do just that. With `System.out.print`, without a line end, it already goes wrong today: the text and the server's first
+answer stand on one line, the client cannot read them, and it waited 30 seconds before it asked again.
 :::
 :::
 
@@ -236,8 +255,10 @@ A new fare is changed in one place, and every client gets it, Java or not. The p
 **HTTP servers.** A stdio server serves one client per process. A service that many clients share uses Streamable HTTP. The
 community module offers that too, since version 1.24.0-beta34: `JdkHttpMcpServerTransport` puts the same `McpServer` behind a
 URL, with the small HTTP server that is part of Java, and `McpHttpHandler` fits it into a web server you already run, such as
-Spring Boot. It answers one request at a time and cannot send messages on its own, which is enough for tools. For more than
-that, LangChain4j's guide names five other Java projects: Helidon MCP, the official MCP Java SDK (Spring AI's MCP support is
+Spring Boot. It serves many clients at the same time, up to 64 requests at once unless you set another number: four calls of a
+tool that needs two seconds, sent together, were all answered after 2.2 seconds. But it is **stateless**. Every request stands
+alone, and the server cannot send messages on its own, for example that its list of tools has changed. For tools that is enough.
+For more, LangChain4j's guide names five other Java projects: Helidon MCP, the official MCP Java SDK (Spring AI's MCP support is
 built on it), Micronaut MCP, Quarkus MCP Server and Tachyon. They are not maintained by the LangChain4j team.
 
 **Security.** A tool served over HTTP is an API on the network. By default, everyone who can reach it can call it. Ask clients
@@ -263,6 +284,6 @@ You can now:
 Next, chapter 22: knowledge. Embedding models and embedding stores, the database half of retrieval.
 
 :::photo{src="/lesson-images/langchain4j/l4j-21-notes.webp" alt="Handwritten notes titled Your own MCP server: McpServer serves your @Tool methods over standard input and output, one JSON message per line; the client starts the server, then initialize, tools/list, tools/call fare, answer 420; a wrong classpath, a typo or no join all give the same timeout; run the server command yourself to see the real error; without -parameters the client sees arg0; logs go to stderr, never stdout" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (Its server waits with `join()`, the way of LangChain4j's guide.)
 :::
 :::

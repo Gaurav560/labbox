@@ -88,8 +88,12 @@ EmbeddingStoreIngestor.builder()
 ```
 
 Each `Document` remembers where it came from: the loader adds `file_name` and `absolute_directory_path` metadata,
-and every piece keeps it, so an answer can say which file it used. `TextDocumentParser` reads plain text; other
-parsers read PDF, Word and more (Apache Tika handles dozens of formats).
+and every piece keeps it, so an answer can say which file it used.
+
+`TextDocumentParser` reads plain text. For PDF and Word files only the parser changes: the module
+`langchain4j-document-parser-apache-tika` goes into `pom.xml`, and `new ApacheTikaDocumentParser()` stands in the place of
+`new TextDocumentParser()`. We tried it with a PDF and a Word file, and the text of both came out. (Apache Tika, the library inside
+it, knows more than a thousand kinds of files.)
 :::
 
 :::step{type=task task=ingest_rules title="Your turn: index the rules" file="23-rag/src/main/java/com/setu/Rag.java" line="26-32"}
@@ -248,9 +252,29 @@ prototype.
 **Sources.** Return `Result<String>` from the AI Service method, and `result.sources()` gives the pieces used, with
 their `file_name` metadata, so Setu can say "according to the refund rules...".
 
-**Advanced RAG.** LangChain4j's `RetrievalAugmentor` adds query transformers (rewrite "and for children?" into a full
-question using the chat memory), query routers (search the right store), re-ranking with a scoring model, and hybrid
-keyword and vector search.
+**Follow-up questions.** The search sees only the newest question, not the conversation. We gave Setu a memory (chapter 17), asked
+"What happens to the trains in heavy rain?", and then "How will I hear about it?", five times in each way:
+
+| The question goes to the search | Found | Setu's answer |
+|---|---|---|
+| as it was typed: "How will I hear about it?" | nothing | "I don’t know how Sahyadri Rail notifies passengers; please check with the station office." |
+| rewritten: "How will Sahyadri Rail notify me if heavy rain causes my train to stop or be cancelled?" | three pieces | "Delays are announced on platforms and sent by SMS to the phone number on your booking." and more |
+
+For the second row, a model reads the conversation and writes the question out in full, before the search:
+
+```java
+RetrievalAugmentor augmentor = DefaultRetrievalAugmentor.builder()
+        .queryTransformer(new CompressingQueryTransformer(chatModel))
+        .contentRetriever(retriever(store, embeddingModel))
+        .build();
+```
+
+Give it to the AI Service with `.retrievalAugmentor(augmentor)`, in the place of `.contentRetriever(...)`. The price is one more
+model call for each follow-up question.
+
+**Better searches.** The same builder takes a query router, which chooses the store for each question, and a content aggregator,
+which can let a scoring model sort the found pieces again (**re-ranking**). `ExpandingQueryTransformer` searches with several
+wordings of one question. Add one at a time, and keep it only if the next paragraph's number improves.
 
 **Measure it.** Keep a list of real questions with the document that should answer each, and count how often it is
 retrieved. Change the chunk size or the threshold only when that number improves (chapter 26).

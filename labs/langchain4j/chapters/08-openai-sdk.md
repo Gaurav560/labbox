@@ -124,8 +124,12 @@ message, then the passenger's question, unchanged, as the user message. What it 
 The translator above shows the request. The way to the text is new: from the first choice go to its message, and from the message
 to its content.
 
-The usual slip: `.content().get()`. It works for ordinary answers, and throws a `NoSuchElementException` the first
-time a message has no text.
+Two usual slips:
+
+- `.content().get()`. It works for ordinary answers, and throws a `NoSuchElementException` the first time a message has no
+  text.
+- a line copied from the web, `completion.choices().get(0).message()...`. Most examples there are for version 4 of the SDK, and
+  here they do not compile. Version 5 needs the `...OrThrow()` form from the start of this chapter.
 
 Then run it:
 

@@ -12,7 +12,7 @@ language: java
 track: ai
 tags: [java, ai, langchain4j]
 level: intermediate
-estimated_minutes: 1340
+estimated_minutes: 1410
 cover_scene: "A friendly help desk assistant made of light at a small hill railway station in the Western Ghats, a train climbing a green ghat behind it in the monsoon."
 cover: cover.svg
 cover_credit: { by: "Logo: LangChain4j", source: "LangChain4j project (Apache 2.0)" }
@@ -81,7 +81,7 @@ chapters:
 - id: neurons
   title: 'Neural networks: a neuron in Java'
   file: chapters/02-neurons.md
-  minutes: 45
+  minutes: 50
   folder: 02-neurons
   tasks:
   - id: neuron_fire
@@ -307,7 +307,7 @@ chapters:
 - id: parameters
   title: Model parameters and requests
   file: chapters/10-parameters.md
-  minutes: 40
+  minutes: 50
   folder: 10-parameters
   tasks:
   - id: steady_model
@@ -413,7 +413,7 @@ chapters:
 - id: templates
   title: Prompt templates
   file: chapters/14-templates.md
-  minutes: 40
+  minutes: 45
   folder: 14-templates
   tasks:
   - id: prompt_template
@@ -491,7 +491,7 @@ chapters:
 - id: memory
   title: Chat memory
   file: chapters/17-memory.md
-  minutes: 45
+  minutes: 55
   folder: 17-memory
   tasks:
   - id: window_memory
@@ -519,7 +519,7 @@ chapters:
 - id: rest-api
   title: An AI REST API with Spring Boot
   file: chapters/18-rest-api.md
-  minutes: 45
+  minutes: 55
   folder: 18-rest-api
   tasks:
   - id: ai_service_bean
@@ -545,7 +545,7 @@ chapters:
 - id: tools
   title: Tools (function calling)
   file: chapters/19-tools.md
-  minutes: 45
+  minutes: 55
   folder: 19-tools
   part: Tools, MCP and knowledge
   tasks:
@@ -611,7 +611,7 @@ chapters:
     hints:
     - main does nothing, so the process ends before a client can talk to it.
     - An McpServer takes the list of tool objects and an McpImplementation with a name and a version.
-    - Wrap it in a StdioMcpServerTransport on System.in and System.out, then join the current thread so the process stays alive.
+    - Wrap it in a StdioMcpServerTransport on System.in and System.out, and let main wait until that transport is closed.
     examples:
     - call: an MCP client listing the server's tools
       gives: fare and nextDate
@@ -628,7 +628,7 @@ chapters:
 - id: embedding-stores
   title: Embedding models and stores
   file: chapters/22-embedding-stores.md
-  minutes: 45
+  minutes: 55
   folder: 22-embedding-stores
   tasks:
   - id: store_cards
@@ -739,7 +739,7 @@ chapters:
 - id: observability
   title: Observability and testing
   file: chapters/26-observability.md
-  minutes: 45
+  minutes: 55
   folder: 26-observability
   tasks:
   - id: usage_listener

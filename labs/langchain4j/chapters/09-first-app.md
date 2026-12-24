@@ -75,6 +75,9 @@ ChatResponse chat(ChatRequest chatRequest);       // messages plus per-request p
 A `ChatResponse` holds an `AiMessage` (the answer: `aiMessage().text()`) and metadata: the token usage and the
 finish reason (chapter 12).
 
+Many examples on the web are older than version 1.0 (May 2025) and use other names: there a `ChatModel` is a `ChatLanguageModel`,
+and it is asked with `generate(...)` instead of `chat(...)`. Copied into this project, they do not compile: use today's names.
+
 `OpenAiChatModel` is one implementation of `ChatModel`. Your methods return `ChatModel`, the interface, so the rest of
 Setu never mentions OpenAI.
 

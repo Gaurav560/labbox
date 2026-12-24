@@ -132,7 +132,34 @@ public class FareNote implements OutputGuardrail {
 }
 ```
 
-Setu's guardrail must find mobile numbers, which look different every time. For that Java has **patterns** (regular
+**Some answers Java cannot repair.** It can add a note or cut out a number. It cannot make a sentence shorter and keep its meaning.
+Then the model has to write again, and `reprompt` tells it what to do better. This guardrail belongs to a station board with room
+for 60 characters (only to read):
+
+```java
+public class FitsTheBoard implements OutputGuardrail {
+    @Override
+    public OutputGuardrailResult validate(AiMessage responseFromLLM) {
+        if (responseFromLLM.text().length() > 60) {
+            return reprompt("Too long for the board", "Say the same in at most 60 characters.");
+        }
+        return success();
+    }
+}
+```
+
+We asked "Which train goes to Ratnagiri, and when does it arrive?" five times. Each time the model's first answer had 87 characters,
+and its second one 41:
+
+```text
+The Konkan Breeze goes to Ratnagiri and arrives at 17:20. It runs daily except Tuesday.
+Konkan Breeze reaches Ratnagiri at 17:20.
+```
+
+The passenger sees only the second one. You pay for both: 240 tokens in for the first call, 283 for the second. So let Java
+repair the answer where it can, and ask again where it cannot.
+
+**Setu's guardrail** must find mobile numbers, which look different every time. For that Java has **patterns** (regular
 expressions). `NoPhoneNumbers` already has the pattern for an Indian mobile number:
 
 ```text
@@ -259,10 +286,9 @@ check what it says (output guardrails), and keep secrets out of prompts.
 GHAT EXPRESS LATE?". After a `failure` the next ones still run, and the exception lists every message. A `fatal` stops at
 once.
 
-**Retry and reprompt.** An output guardrail that checks JSON, or a required word, can return
-`reprompt("Invalid answer", "Answer with valid JSON only")`. LangChain4j adds the instruction to the conversation and asks
-again. How often is a setting named `maxRetries`. Its default is 2, and it counts the first answer too: a model that never
-sent JSON was asked twice in all, and then the call ended with an `OutputGuardrailException`.
+**How often may it ask again?** For `retry` and `reprompt` that is a setting named `maxRetries`. Its default is 2, and it counts the
+first answer too. We tried a guardrail that wants JSON on a model that never sends any: the model was asked twice in all, and
+then the call ended with an `OutputGuardrailException`. Catch it, and answer with a sentence of your own.
 
 **Guardrails around tools.** The text that a tool returns goes to the model as well, and it may come from a stranger's web
 page or file. `ToolInputGuardrail` and `ToolOutputGuardrail` check what goes into a tool and what comes out of it.

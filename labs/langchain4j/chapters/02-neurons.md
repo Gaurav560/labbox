@@ -171,8 +171,11 @@ Finish `Neuron.train(xs, ys, epochs, rate)`: turn the five steps above into code
 - `xs[k]` holds the inputs of example `k`, and `ys[k]` its right answer (0 or 1). All examples have the same number of
   inputs.
 - Start with every weight and the bias at zero, and let `fire` make each guess.
-- After **every** example, nudge every weight and the bias. Do not wait for the end of the epoch.
-- Go through all the examples `epochs` times, then return `new Weights(...)` with what you learned.
+- After **every** example, nudge every weight and the bias. Do not wait for the end of the epoch: the next guess must
+  already use the new weights.
+- Go through all the examples `epochs` times, each time from the first of `xs` to the last. Then return `new Weights(...)`
+  with what you learned.
+- `epochs` and `rate` belong to the caller. Use the two parameters, not the numbers of this page.
 
 Work through the trace above with your own code in mind: after its one example, your weights must be [0.1, 0, 0.1] and
 your bias 0.1. When you run the program, it prints the weights it found from eight mornings and its prediction for each.
@@ -210,22 +213,62 @@ The `0.30000000000000004` is not a bug in your code: computers store decimals in
 not exactly 0.3. Models live with tiny rounding everywhere; it does not change the decisions.
 :::
 
-:::step{type=try title="What one neuron cannot learn"}
-Here is Minsky and Papert's problem, run with your `train` (only to read; it is not in your project): "late if it rains
-or there is track work, but not both" (XOR), trained for 1000 epochs:
+:::step{type=try title="What one neuron cannot learn, and two layers can" file="02-neurons/src/main/java/com/setu/Xor.java" line="29-34"}
+Here is Minsky and Papert's problem: the train is late if it rains **or** there is track work, **but not both**. Programmers call
+this rule XOR ("exclusive or"). There are only four cases, so you can draw them all:
 
 ```text
-[0.0, 0.0] -> predicted 1, actual 0   wrong
-[1.0, 0.0] -> predicted 1, actual 1
-[0.0, 1.0] -> predicted 0, actual 1   wrong
-[1.0, 1.0] -> predicted 0, actual 0
+track work
+    1 |   late         on time
+      |
+    0 |   on time      late
+      +-------------------------
+          0            1         rain
 ```
 
-After a thousand epochs it still gets two of the four cases wrong, and training longer never fixes it. The weights after
-10 epochs were exactly the weights after 1,000: [0.0, -0.1] with a bias of 0.1. Each pass ends where it began, so more
-passes cannot help. One neuron can only draw a single straight line between "late" and "on time", and no straight line
-separates these four points. Two layers of neurons can, which is
-exactly why networks are built in layers, and why the deep in deep learning means "many layers".
+One neuron can only draw a single straight line through this picture: on one side it fires, on the other it does not. Look for
+a straight line with both "late" on one side and both "on time" on the other. There is none.
+
+`Xor.java` gives the four cases to **your** `train`, and then tries something else with **your** `fire`:
+
+```bash run
+cd /workspace/02-neurons && mvn -q compile exec:java -Dexec.mainClass=com.setu.Xor
+```
+
+```text
+One neuron:
+  after 10 epochs: weights [0.0, -0.1], bias 0.1
+  after 1000 epochs: weights [0.0, -0.1], bias 0.1
+  [0.0, 0.0] -> predicted 1, actual 0   wrong
+  [1.0, 0.0] -> predicted 1, actual 1
+  [0.0, 1.0] -> predicted 0, actual 1   wrong
+  [1.0, 1.0] -> predicted 0, actual 0
+Two layers:
+  [0.0, 0.0] -> predicted 0, actual 0
+  [1.0, 0.0] -> predicted 1, actual 1
+  [0.0, 1.0] -> predicted 1, actual 1
+  [1.0, 1.0] -> predicted 0, actual 0
+```
+
+**One neuron fails.** After a thousand epochs it still gets two of the four cases wrong, and training longer never fixes it: the
+weights after 10 epochs are exactly the weights after 1,000. Each pass ends where it began.
+
+**Two layers get all four right.** The method `twoLayers` calls `fire` three times. Two neurons read the rain and the track work.
+The third reads only what those two said:
+
+| rain, track work | `any` says | `both` says | the third neuron adds up | it says |
+|---|---|---|---|---|
+| 0, 0 | 0 | 0 | 0 - 0 - 0.5 = -0.5 | 0, on time |
+| 1, 0 | 1 | 0 | 1 - 0 - 0.5 = 0.5 | 1, late |
+| 0, 1 | 1 | 0 | 1 - 0 - 0.5 = 0.5 | 1, late |
+| 1, 1 | 1 | 1 | 1 - 2 - 0.5 = -1.5 | 0, on time |
+
+The first layer turned the two inputs into two better ones, "at least one of them" and "both of them". With those, one straight
+line is enough. Every layer of a big network does this: it rewrites its input into something the next layer can use. That
+is why networks are built in layers, and why the deep in deep learning means "many layers".
+
+We chose the nine numbers of `twoLayers` by hand. Your `train` could not find them, because it only knows the error of the last
+neuron. Backpropagation works out the error of every neuron in every layer, and so it can.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -269,13 +312,13 @@ language model has dozens of layers, each turning the text into a richer represe
 :::
 
 :::step{type=deep-dive title="Go deeper: from one neuron to a transformer"}
-**Smooth instead of a step.** Real networks replace "fire if above zero" with smooth functions (sigmoid, ReLU, GELU), so
+**No jump.** "Fire if above zero" jumps from 0 to 1. Real networks use functions without a jump (sigmoid, ReLU, GELU), so
 a small change in a weight makes a small change in the output. That is what lets backpropagation work out how to nudge
 millions of weights at once.
 
 **Layers as matrices.** A layer of 1,000 neurons, each with 1,000 inputs, is one multiplication of a vector by a
-1,000 by 1,000 matrix. Graphics cards do exactly that operation, billions of times a second, which is why AI runs on
-them.
+1,000 by 1,000 matrix: a million small steps, each one a multiplication and an addition. A graphics card built for data centres,
+such as NVIDIA's H100, does hundreds of trillions of these small steps a second, which is why AI runs on such cards.
 
 **What a parameter costs.** A model with 8 billion parameters, stored as 16-bit numbers, needs about 16 GB of memory
 just to hold its weights, before it reads a single word. That is why the biggest models run in data centres, and why
@@ -288,7 +331,7 @@ You can now:
 - explain an artificial neuron: inputs times weights, plus a bias, fire above zero;
 - write `fire` and train it with Rosenblatt's perceptron rule;
 - explain parameters, training, epochs, the learning rate and inference;
-- say why one neuron cannot learn XOR and why networks have layers.
+- say why one neuron cannot learn XOR, and solve it with two layers.
 
 Next, chapter 3: from numbers to words. How computers learned to handle language, ending with a tiny language model
 that predicts the next word.

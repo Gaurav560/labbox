@@ -58,6 +58,14 @@ class Ch22Check {
                     return;
                 }
             }
+            // Two other cards: the store must hold what the method was given, not always the six of the railway.
+            var two = List.of(new Cards.Card("Cloakroom", "rule", "The cloakroom at Pune station is open from 6 to 22."), new Cards.Card("Porters", "rule", "Porters wear a blue shirt."));
+            var titles = Store.load(model, two).search(EmbeddingSearchRequest.builder().queryEmbedding(model.embed("refund").content()).maxResults(20).minScore(0.0).build()).matches()
+                    .stream().map(m -> m.embedded().metadata().getString("title")).sorted().toList();
+            if (!List.of("Cloakroom", "Porters").equals(titles)) {
+                R.fail("store_cards", "The railway's six cards are stored well. But for a list of two other cards the store holds something else. Go through the parameter cards, not through Cards.ALL.", "[Cloakroom, Porters]", titles.toString());
+                return;
+            }
             R.pass("store_cards", "Six cards, each stored as a vector with its text and metadata: an embedding store, in memory.");
         });
     }

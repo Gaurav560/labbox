@@ -28,8 +28,19 @@ System.out.println(response.metadata().finishReason());   // STOP
 System.out.println(response.metadata().modelName());      // ai-chat
 ```
 
-These numbers come from the model's server, so they are what you are billed for. Input tokens are everything you sent:
-the system message, any facts, the history and the question. Output tokens are the answer.
+These numbers come from the model's server, so they are what you are billed for. **Input tokens** are everything you sent:
+the system message, any facts, the history and the question. **Output tokens** are everything the model wrote. That is the answer,
+and with a reasoning model also the hidden thinking before it (chapter 10).
+
+In this course the gateway switches the thinking off, so output tokens and answer are the same. In a project of your own they are
+not. There gpt-6-luna thinks at effort `medium` unless you say something else, and you pay for text that you never see: the
+question of the two trains got an answer of five characters, and the bill said 98 output tokens. OpenAI's receipt has a line
+for it. The token usage of an `OpenAiChatModel` is an `OpenAiTokenUsage`, which knows the details:
+
+```java
+OpenAiTokenUsage usage = (OpenAiTokenUsage) response.metadata().tokenUsage();
+System.out.println(usage.outputTokensDetails().reasoningTokens());   // 0 in this course
+```
 
 gpt-6-luna costs **$0.10 per million input tokens** and **$0.50 per million output tokens** (OpenAI's price list, December
 2026): output is five times dearer, because every output token needs its own pass through the model (chapter 6).
@@ -79,7 +90,7 @@ of the two parts. For 180 tokens in and 60 out it must be 0.000048, as in the ta
 
 The usual slip is the one from the worked example: dividing the token count by `1_000_000` first, which gives 0.
 
-Now run it. The program asks two questions and prints the receipt of each, then the bill of a season:
+Now run it. The program asks two questions and prints each answer with its receipt, then the bill of a season:
 
 ```bash run
 cd /workspace/12-usage && mvn -q compile exec:java
@@ -94,17 +105,19 @@ One real run. The counts of the answers will differ a little for you:
 ```text
 $ mvn -q compile exec:java
 Q: Hi!
-  model ai-chat, finish STOP, 36 in, 17 out, $0.000012
+A: Hi! How can I help you with Sahyadri Rail?
+   model ai-chat, finish STOP, 36 in, 17 out, $0.000012
 Q: Explain in detail how a train climbs a steep ghat section.
-  model ai-chat, finish STOP, 47 in, 81 out, $0.000045
+A: On a steep ghat, the locomotive uses high tractive effort at low speed, with its motors supplying strong pulling force to overcome gravity and rolling resistance. Extra locomotives may be added at the front, rear, or within the train to share the load and help prevent wheel slip; crews also manage speed carefully and use braking systems to control the train on the climb. The exact arrangement depends on the route, train weight, and operating rules.
+   model ai-chat, finish STOP, 47 in, 93 out, $0.000051
 
 400 questions a day, about 180 tokens in and 60 out each: $0.0192 a day, $7.01 a year
 ```
 
 A greeting cost 36 tokens in and 17 out: most of the 36 are Setu's instructions (24 tokens), which travel with every
-question; "Hi!" is 2, and the rest is the format that marks where each message starts and ends. The
-detailed question cost almost four times as much, and nearly all of the difference is output tokens. `modelName()` says
-`ai-chat` because the gateway answers with the alias.
+question; "Hi!" is 2, and the rest is the format that marks where each message starts and ends. The short greeting on your
+screen is the 17 tokens out. The detailed question cost four times as much, and nearly all of the difference is its longer answer:
+93 tokens out. `modelName()` says `ai-chat` because the gateway answers with the alias.
 
 For 400 questions a day the model costs about two cents a day and seven dollars a year: far less than the electricity of
 the station's lights. That is the honest headline for most help desk assistants. What makes AI bills big is not the
@@ -122,7 +135,7 @@ question?
 - [x] It rises to about 22 times the old cost
 :::explain
 Everything sent is billed, every time. With the chapter's typical question (180 in, 60 out), the cost goes from
-$0.000048 to $0.001048: the input part alone grows 56 times, the whole question about 22 times. (A discount for text that
+$0.000048 to $0.001048: the input part alone grows about 57 times, the whole question about 22 times. (A discount for text that
 repeats exists; see "Go deeper".) Chapter 23 sends only the few paragraphs that matter, which is why retrieval is
 as much about cost as about quality.
 :::
@@ -162,8 +175,19 @@ runaway loop or an attack. Set one in your own gateway or provider dashboard.
 
 **Prompt caching.** When many calls begin with the same long text (a long system message, a rules book), OpenAI can keep
 its work on that text for a while. With gpt-6-luna this happens by itself for beginnings of 1,024 tokens or more: the first call
-pays a little extra for that text (1.25 times the input price), and calls that follow soon after pay a tenth. LangChain4j has
-cache options for it.
+pays a little extra for that text (1.25 times the input price), and calls in the next 30 minutes pay a tenth. Each of them starts
+the 30 minutes again. The receipt shows whether it worked: `usage.inputTokensDetails().cachedTokens()`. We sent a rules text of
+about 1,780 tokens three times, each time with another question behind it:
+
+| Call | Input tokens | of them from the cache | Cost of the input |
+|---|---|---|---|
+| 1 | 1,784 | 0 | $0.000223 |
+| 2 | 1,784 | 1,764 | $0.000020 |
+| 3 | 1,784 | 1,764 | $0.000020 |
+
+Only the **beginning** counts, up to the first difference. So put what never changes first, and the question last. The builder's
+`.promptCacheKey("...")` is not a switch for this: with a model like gpt-6-luna it keeps the caches of different customers apart, so that
+you can see what each of them costs.
 
 **Choose the model per job.** A small model for routing and classifying, a stronger one only where needed (chapter 24,
 model routing).
@@ -173,6 +197,7 @@ model routing).
 You can now:
 
 - read a `ChatResponse`'s metadata: token usage, finish reason, model name;
+- see in the receipt how much of the bill was hidden thinking, and how much came from the cache at a tenth of the price;
 - turn token usage into dollars, with separate input and output prices;
 - estimate an assistant's daily and yearly cost;
 - explain what really drives AI bills: volume and length.

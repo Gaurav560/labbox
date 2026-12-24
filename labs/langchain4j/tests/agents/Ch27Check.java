@@ -1,5 +1,7 @@
 package com.setu.check;
 
+import java.util.Set;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
@@ -10,7 +12,11 @@ import com.setu.Topic;
 import com.setu.TopicClassifier;
 
 import dev.langchain4j.agentic.AgenticServices;
+import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import dev.langchain4j.model.chat.response.ChatResponse;
 
 class Ch27Check {
 
@@ -21,6 +27,26 @@ class Ch27Check {
 
     static ChatModel model() {
         return Models.chatModel(FAKE.baseUrl(), "k");
+    }
+
+    /** The model for the desk. It notices whether LangChain4j's workflow code runs the agents, or the learner's own code does. */
+    static final class Spy implements ChatModel {
+        final ChatModel real;
+        volatile boolean inWorkflow;
+
+        Spy(ChatModel real) { this.real = real; }
+
+        @Override
+        public ChatResponse doChat(ChatRequest request) {
+            if (StackWalker.getInstance().walk(frames -> frames.anyMatch(f -> f.getClassName().startsWith("dev.langchain4j.agentic.internal.")))) inWorkflow = true;
+            return real.chat(request);
+        }
+
+        @Override
+        public ChatRequestParameters defaultRequestParameters() { return real.defaultRequestParameters(); }
+
+        @Override
+        public Set<Capability> supportedCapabilities() { return real.supportedCapabilities(); }
     }
 
     /** The classifier is asked "Which team...?"; the writer gets everything else. */
@@ -67,8 +93,9 @@ class Ch27Check {
     void sequenceWorkflow() {
         R.task("sequence_workflow", () -> {
             DeskWorkflow desk;
+            Spy spy = new Spy(model());
             try {
-                desk = Agents.desk(model());
+                desk = Agents.desk(spy);
             } catch (RuntimeException e) {
                 if (Agents.classifier(model()) != null) throw e;
                 R.fail("sequence_workflow", "The desk needs the agent from Agents.classifier(model), which still returns null: finish the task before this one (first_agent) first.");
@@ -94,6 +121,10 @@ class Ch27Check {
             if (!"Sorry about the delay. Our complaints team will reply within a day.".equals(got)) {
                 R.fail("sequence_workflow", "handle(...) should return the writer's reply. Tell the sequence which value of the scope is its answer: its output key is \"reply\".",
                         "Sorry about the delay. Our complaints team will reply within a day.", String.valueOf(got));
+                return;
+            }
+            if (!spy.inWorkflow) {
+                R.fail("sequence_workflow", "Right result, but in plain Java: your own code called the two agents, and no shared scope took part. Now let LangChain4j join them, with AgenticServices.sequenceBuilder, like the lost-property office in the lesson.");
                 return;
             }
             R.pass("sequence_workflow", "Two agents, one workflow: the classifier wrote \"topic\", the writer read it, and you called one method.");

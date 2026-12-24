@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.setu.SetuAssistant;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -41,6 +42,16 @@ class Ch18Check {
 
     @Autowired
     MockMvc mvc;
+
+    /** The reply as JSON; null when it is empty or plain text (what an endpoint that returns a String sends). */
+    static JsonNode json(String reply) {
+        if (reply.isBlank()) return null;
+        try {
+            return JSON.readTree(reply);
+        } catch (JacksonException e) {
+            return null;
+        }
+    }
 
     @Test
     void aiServiceBean() {
@@ -81,7 +92,14 @@ class Ch18Check {
                         ? ": your method did not accept the JSON body. The ChatRequest parameter must be read from the request body." : "."), "200", String.valueOf(res.getStatus()));
                 return;
             }
-            JsonNode body = JSON.readTree(res.getContentAsString());
+            JsonNode body = json(res.getContentAsString());
+            if (body == null) {
+                R.fail("chat_endpoint", res.getContentAsString().isBlank()
+                        ? "POST /chat answered with nothing: the reply is empty. Return a ChatReply with the passenger and Setu's answer."
+                        : "POST /chat answered with plain text, not with JSON. Return a ChatReply with the passenger and Setu's answer, and Spring turns it into JSON.",
+                        "{\"passenger\":\"meera\",\"answer\":\"You asked about the Konkan Breeze.\"}", res.getContentAsString());
+                return;
+            }
             if (!"meera".equals(body.path("passenger").asString()) || !"You asked about the Konkan Breeze.".equals(body.path("answer").asString())) {
                 R.fail("chat_endpoint", "The reply should be a ChatReply with two fields: the passenger from the request, and the answer Setu gave.",
                         "{\"passenger\":\"meera\",\"answer\":\"You asked about the Konkan Breeze.\"}", res.getContentAsString());

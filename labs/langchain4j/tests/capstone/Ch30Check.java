@@ -19,6 +19,7 @@ import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -45,6 +46,16 @@ class Ch30Check {
 
     @Autowired
     MockMvc mvc;
+
+    /** The reply as JSON; null when it is empty or plain text (what an endpoint that returns a String sends). */
+    static JsonNode json(String reply) {
+        if (reply.isBlank()) return null;
+        try {
+            return JSON.readTree(reply);
+        } catch (JacksonException e) {
+            return null;
+        }
+    }
 
     @Test
     void rulesStore() {
@@ -89,8 +100,17 @@ class Ch30Check {
         R.task("answer_with_sources", () -> {
             FAKE.reset();
             FAKE.script = b -> FakeOpenAi.Reply.text("Yes, bicycles travel in the guard's van for Rs 60.");
-            var res = mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"passenger\": \"meera\", \"message\": \"Can I take my bicycle?\"}")).andReturn().getResponse();
+            org.springframework.mock.web.MockHttpServletResponse res;
+            try {
+                res = mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"passenger\": \"meera\", \"message\": \"Can I take my bicycle?\"}")).andReturn().getResponse();
+            } catch (jakarta.servlet.ServletException e) {
+                String why = String.valueOf(e.getMessage()).lines().findFirst().orElse("");
+                R.fail("answer_with_sources", why.contains("'passenger'")
+                        ? "Your method ran, but the passenger was null: Spring did not read the ChatRequest from the JSON. Tell it with @RequestBody in front of the parameter."
+                        : "Your method was called and stopped with an error.", "{\"passenger\":\"meera\",\"answer\":\"...\",\"sources\":[\"luggage.txt\"]}", why);
+                return;
+            }
             if (res.getStatus() == 404 || res.getStatus() == 405) {
                 R.fail("answer_with_sources", "POST /chat answered " + res.getStatus() + ": SetuController has no method for it yet. Add one that takes a ChatRequest from the request body, and map it to POST /chat.", "200", String.valueOf(res.getStatus()));
                 return;
@@ -99,7 +119,14 @@ class Ch30Check {
                 R.fail("answer_with_sources", "POST /chat answered " + res.getStatus() + ".", "200", String.valueOf(res.getStatus()));
                 return;
             }
-            JsonNode body = JSON.readTree(res.getContentAsString());
+            JsonNode body = json(res.getContentAsString());
+            if (body == null) {
+                R.fail("answer_with_sources", res.getContentAsString().isBlank()
+                        ? "POST /chat answered with nothing: the reply is empty. Return a ChatReply with the passenger, the answer and the sources."
+                        : "POST /chat answered with plain text, not with JSON. Return a ChatReply with the passenger, the answer and the sources, and Spring turns it into JSON.",
+                        "{\"passenger\":\"meera\",\"answer\":\"...\",\"sources\":[\"luggage.txt\"]}", res.getContentAsString());
+                return;
+            }
             if (!"Yes, bicycles travel in the guard's van for Rs 60.".equals(body.path("answer").asString())) {
                 R.fail("answer_with_sources", "The answer should be the model's text: the content of the Result.", "Yes, bicycles travel in the guard's van for Rs 60.", res.getContentAsString());
                 return;
@@ -135,7 +162,8 @@ class Ch30Check {
             var refund = mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
                     .content("{\"passenger\": \"ravi\", \"message\": \"How do I get a refund?\"}")).andReturn().getResponse();
             List<String> got = new java.util.ArrayList<>();
-            JSON.readTree(refund.getContentAsString()).path("sources").forEach(s -> got.add(s.asString()));
+            JsonNode second = json(refund.getContentAsString());
+            if (second != null) second.path("sources").forEach(s -> got.add(s.asString()));
             List<String> want = filesFor("How do I get a refund?").stream().distinct().toList();
             if (got.size() != got.stream().distinct().count()) {
                 R.fail("answer_with_sources", "Several pieces came from the same file, and the file is listed once for each piece. A passenger should see each file only once.", want.toString(), got.toString());

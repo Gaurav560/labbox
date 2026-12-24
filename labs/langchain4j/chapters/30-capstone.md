@@ -70,6 +70,10 @@ with the `sources()` that retrieval found.
 
 Nothing in the controller knows about tools, memory or retrieval. It calls one method.
 
+One class is not wired into the AI Service, but stands around the whole app: `ModelErrors` from chapter 18. When the model does not
+answer, the passenger gets one kind sentence with the status 503, after two tries of 10 seconds at most (the two limits are in
+`application.properties`).
+
 Two of these pieces are a little different from the chapters where you met them:
 
 - **The error handlers.** The message of a Java exception is written for programmers. It can hold a file path, a query, even a
@@ -232,6 +236,7 @@ proves little about the whole.
 | a long error at the start, with `dev.langchain4j.exception.HttpException` | The app embeds the rule book while it starts, and the gateway refused. Read the last line that begins with `Caused by`: there the gateway says why, for example a used-up daily budget. It is not your code |
 | `curl: (7) Failed to connect to localhost port 8080` | The app is not running, or not ready yet |
 | `Port 8080 was already in use` | The app of chapter 18 or 30 still runs in another terminal. Stop it there first |
+| "Setu cannot answer at the moment" | The model did not answer. The app's own terminal says why, in the line with `ModelErrors`: a used-up daily budget, for example |
 :::
 
 :::step{type=try title="Setu, live"}
@@ -327,7 +332,7 @@ The refund rules change next month. What has to change in Setu?
 - [ ] The model, which must be trained again
 :::explain
 Knowledge lives in documents, behaviour in code. The rule book is indexed when the app starts, so a restart is enough. With a
-persistent store (PGvector) you would index only the changed file again.
+store that stays (pgvector, chapter 22) you would index only the changed file again.
 :::
 :::
 
@@ -357,11 +362,35 @@ rule-book pieces. A test of the whole app shows that; tests of the single parts 
 :::
 
 :::step{type=deep-dive title="Go deeper: before real passengers"}
-**A real store.** Replace `InMemoryEmbeddingStore` with `PgVectorEmbeddingStore` so the index survives restarts and
-can be updated one file at a time.
+**Who is asking?** The name is still a word in the request, so anyone can write "meera" and read on in her conversation. Before real
+passengers come, take the name from the login (chapter 18).
 
-**Memory that survives.** `MessageWindowChatMemory` keeps conversations in memory; a `ChatMemoryStore` backed by
-Redis or a database keeps them across restarts and across several app instances.
+**An index that stays.** Setu embeds the whole rule book at every start. For five files that is fine. With PostgreSQL and pgvector
+(chapter 22 shows the lines) the index lives in a database: the app starts faster, several copies of it can share one index, and
+when a rule changes you replace the pieces of one file.
+
+**Follow-up questions.** The rule book is searched with the newest message only. We asked about heavy rain, and then "How will I hear
+about it?". The second answer was right, but its list of sources was empty: the search had found nothing, and Setu used the rules of
+the first question, which were still in its memory. That is luck. Chapter 23 ("Go deeper") shows the cure: a model writes the
+question out in full before the search. With a bean of the type `RetrievalAugmentor` in the place of the `ContentRetriever`, the
+same question named its sources, `monsoon.txt` and `refunds.txt`.
+
+**Conversations that stay.** After a restart Setu has forgotten Meera. Chapter 17's `FileChatMemoryStore` changes that for one copy
+of the app. When several copies run behind one address, they need a store that all of them can reach, such as Redis or a database.
+
+**Take Setu home.** `ai-chat` and `ai-embed` are names of the LabBox gateway. On your own computer you need your own key from OpenAI.
+Put it into the variable `OPENAI_API_KEY`, put `https://api.openai.com/v1` into `OPENAI_BASE_URL`, and write these three lines in
+`application.properties`:
+
+```properties
+langchain4j.open-ai.chat-model.model-name=gpt-6-luna
+langchain4j.open-ai.chat-model.reasoning-effort=none
+langchain4j.open-ai.embedding-model.model-name=text-embedding-3-small
+```
+
+The second line is new, and Setu needs it. The gateway switches the model's thinking off for you; OpenAI itself does not. We tried
+Setu with a little thinking, `low`, and OpenAI refused the question: "function tools conflict with the requested
+'reasoning_effort' in Chat Completions". A model that thinks also takes no temperature. Chapters 10 and 19 say more about both.
 
 **Streaming.** Return `TokenStream` or `Flux<String>` (chapter 16) so passengers see the answer as it is written.
 

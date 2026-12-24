@@ -133,7 +133,7 @@ cd /workspace/14-templates && mvn -q compile exec:java
 Press **Check**.
 :::
 
-:::step{type=try title="Two templates at work"}
+:::step{type=try title="Two templates at work" file="14-templates/src/main/java/com/setu/ShortForm.java" line="18-26"}
 One real run. The prompt is the same for you, the answers will differ:
 
 ```text
@@ -154,6 +154,39 @@ Ratnagiri, because the station travelled in the prompt.
 
 Is the walk in Lonavala really 10 to 15 minutes? Nobody checked. The model knows Indian towns in general, not Sahyadri Rail's
 stations, and its details change from run to run. Facts from the railway's own documents come in chapter 23.
+
+**A template can also show what you want.** The station's lost-property book has a short form of its own: `MM/3 UMBRELLA blue`
+is a blue umbrella from the Monsoon Mail, coach 3. You could explain its rules to the model. It is easier to give it two finished
+examples and then the new case. This is the **few-shot** prompt of the history step:
+
+```text
+Write this lost-property report in the short form of our station book. Answer with the short form only.
+Report: A blue umbrella was found on the Monsoon Mail, in coach 3.
+Short form: MM/3 UMBRELLA blue
+Report: Someone left a school bag with a red strap on the Ghat Express, coach 7.
+Short form: GE/7 BAG school, red strap
+Report: {{report}}
+Short form:
+```
+
+`ShortForm.java` has this template, and the same one without the examples. It asks with both:
+
+```bash run
+cd /workspace/14-templates && mvn -q compile exec:java -Dexec.mainClass=com.setu.ShortForm
+```
+
+```text
+> On the Konkan Breeze, coach 2, a passenger found a black phone with a broken screen.
+  told:  Konkan Breeze, Coach 2: Black phone, broken screen, found by passenger.
+  shown: KB/2 PHONE black, broken screen
+> A child's green shoe was left on the Ghat Express in coach 5.
+  told:  Child’s green shoe left on Ghat Express, coach 5.
+  shown: GE/5 SHOE child, green
+```
+
+Without examples the model can only guess what "short form" means at your station. With them it writes two letters for the train,
+even for the Konkan Breeze, which is in neither example, and capitals for the thing. We ran it eleven times, and
+the two short forms were the same every time. The price is 64 more input tokens for each report.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -200,8 +233,9 @@ that reads "this Saturday" needs to know what day it is today; chapter 15 tells 
 
 **Templates from files.** `@UserMessage(fromResource = "announcement.txt")` loads a template like a system message.
 
-**Few-shot examples.** A template can include two or three examples of perfect answers. It costs tokens on every
-call, so measure whether quality really improves (chapter 26).
+**More examples?** In an AI Service, examples go into the `@UserMessage` or the system message like any other text. They travel
+with every call and are paid for every time. So measure whether a third or a fourth one still makes the answers better
+(chapter 26).
 
 **Versioning prompts.** Teams keep prompts in files under version control and record which version produced each
 answer, so a change in behaviour can be traced to a change in wording.
@@ -212,6 +246,7 @@ You can now:
 
 - write a `PromptTemplate` with named blanks and fill it from a map;
 - put a template on an AI Service method with `@UserMessage`, filled by `@V` parameters or `{{it}}`;
+- show a model what you want with two or three finished examples in the template (few-shot);
 - explain why templates beat copy-pasted prompts, and what a value can and cannot do;
 - add context (like the station) so the same question gets the right answer.
 

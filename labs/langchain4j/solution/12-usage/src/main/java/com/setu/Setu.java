@@ -17,7 +17,8 @@ public class Setu {
             ChatResponse r = model.chat(SystemMessage.from(system), UserMessage.from(q));
             Bill.Usage u = Bill.usage(r);
             System.out.println("Q: " + q);
-            System.out.println("  model " + r.metadata().modelName() + ", finish " + r.metadata().finishReason()
+            System.out.println("A: " + r.aiMessage().text());
+            System.out.println("   model " + r.metadata().modelName() + ", finish " + r.metadata().finishReason()
                     + ", " + u.inputTokens() + " in, " + u.outputTokens() + " out, $" + String.format("%.6f", Bill.dollars(u)));
         }
         Bill.Usage day = new Bill.Usage(400 * 180, 400 * 60);

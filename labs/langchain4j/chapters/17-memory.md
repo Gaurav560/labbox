@@ -100,14 +100,13 @@ ComplaintDesk desk = AiServices.builder(ComplaintDesk.class)
 ```
 
 Read `number -> ...` as "for this number, make this memory". The builder of the memory takes the number of messages to keep, and
-the id, so that the memory knows whose it is. In this chapter nothing depends on the id yet. It matters as soon as all memories
-are kept in one database: each one is saved under its id, and memories without an id are all saved under the same name, `default`.
+the id, so that the memory knows whose it is. In your next task nothing depends on the id yet. It matters as soon as the memories
+are saved: each one is saved under its id, and memories without an id are all saved under the same name, `default`. The last
+program of this chapter does that.
 
 At the passengers' desk, Ravi's messages go to Ravi's memory, Asha's to Asha's, and a request for Ravi never contains a word
-Asha said. The id can be anything that identifies a conversation: a user id, a session id, a phone number's hash.
-
-By default these memories live in the JVM's memory and vanish on restart. A `ChatMemoryStore` (for example backed by
-a database or Redis) makes them persistent: `MessageWindowChatMemory.builder()...chatMemoryStore(store)`.
+Asha said. The id can be anything that identifies a conversation: a user id, a session id, a phone number's hash. On a website it
+comes from the login, never from what a visitor typed (chapter 18).
 :::
 
 :::step{type=task task=memory_per_passenger title="Your turn: a memory per passenger" file="17-memory/src/main/java/com/setu/Memories.java" line="19-24"}
@@ -150,6 +149,80 @@ Meera's second question only makes sense with the first, and Setu answered it: h
 Then the part that matters for a real help desk: Ravi and Asha asked the same question, "What did I lose?". Ravi got
 his umbrella back from his own history; Asha, who never lost anything, got a question back. Two
 conversations, one AI Service, no mixing.
+:::
+
+:::step{type=try title="A conversation that survives a restart" file="17-memory/src/main/java/com/setu/FileChatMemoryStore.java" line="25-45"}
+Until now every memory lived inside the running program. When the program stops, Setu has never heard of Meera. That happens with
+every crash, and with every new version of the app.
+
+The cure is a **`ChatMemoryStore`**: an object that says where the messages are kept. It has three methods, and the memory calls
+them by itself:
+
+| Method | When the memory calls it |
+|---|---|
+| `getMessages(id)` | when it needs to know what was said so far |
+| `updateMessages(id, messages)` | after every new message, with all the messages that it still keeps |
+| `deleteMessages(id)` | when you clear the memory |
+
+`FileChatMemoryStore` in your project keeps each conversation in a file of its own. LangChain4j turns the messages into JSON and
+back (`ChatMessageSerializer`, `ChatMessageDeserializer`); the rest is ordinary Java. The program `SecondVisit` hands it to the
+memory in one line. And here the id is needed at last: it becomes the name of the file.
+
+```java
+.chatMemoryProvider(id -> MessageWindowChatMemory.builder().id(id).maxMessages(10)
+        .chatMemoryStore(store)
+        .build())
+```
+
+**Run it twice.** The first run tells Setu about an umbrella, and ends:
+
+```bash run
+cd /workspace/17-memory && mvn -q compile exec:java -Dexec.mainClass=com.setu.SecondVisit
+```
+
+```text
+messages in Meera's file: 0
+> I am Meera. I left my blue umbrella on the Monsoon Mail.
+I’m sorry, Meera. Please contact Sahyadri Rail’s lost-and-found team with your travel date, boarding and destination stations, and coach or seat number if you remember them.
+```
+
+The second run is a new program, with a question that does not say what was lost:
+
+```bash run
+cd /workspace/17-memory && mvn -q compile exec:java -Dexec.mainClass=com.setu.SecondVisit
+```
+
+```text
+messages in Meera's file: 3
+> What did I leave on the train?
+You left a blue umbrella on the Monsoon Mail.
+```
+
+The answer came out of the file. Look into it, one message in each line:
+
+```bash run
+jq -c '.[]' /workspace/17-memory/conversations/meera.json
+```
+
+```text
+{"text":"You are Setu, the help desk assistant of Sahyadri Rail, a small hill railway between Pune, Lonavala, Karjat and Ratnagiri. Answer passengers in at most three short sentences.\n","type":"SYSTEM"}
+{"contents":[{"text":"I am Meera. I left my blue umbrella on the Monsoon Mail.","type":"TEXT"}],"type":"USER"}
+{"text":"I’m sorry, Meera. Please contact Sahyadri Rail’s lost-and-found team with your travel date, boarding and destination stations, and coach or seat number if you remember them.","toolExecutionRequests":[],"attributes":{},"type":"AI"}
+{"contents":[{"text":"What did I leave on the train?","type":"TEXT"}],"type":"USER"}
+{"text":"You left a blue umbrella on the Monsoon Mail.","toolExecutionRequests":[],"attributes":{},"type":"AI"}
+```
+
+Three things to know before you do this for real:
+
+- **The store holds the window, not the whole history.** What falls out of the memory falls out of the file too: here, everything
+  older than the last 10 messages.
+- **In production, use a database or Redis.** A file belongs to one computer, and a website often runs on several. LangChain4j has
+  finished stores, for example for PostgreSQL and MySQL (`langchain4j-community-sql`), Redis and MongoDB. Your code changes in one
+  place: the store behind `.chatMemoryStore(...)`.
+- **One question at a time for each passenger.** Two calls with the same id at the same moment can spoil the memory; LangChain4j's
+  documentation warns about it. So a website waits for the answer before it sends the next question of the same passenger.
+
+Delete the folder `conversations`, and Setu meets Meera for the first time again.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -210,7 +283,8 @@ You can now:
 - explain why models need an application-side memory, and how it is resent each call;
 - add a `MessageWindowChatMemory` to an AI Service, and choose between message and token windows;
 - keep a separate conversation per user with `@MemoryId` and a `ChatMemoryProvider`;
-- explain persistence with a `ChatMemoryStore`, and the privacy duties memory brings.
+- keep conversations over a restart with a `ChatMemoryStore`, and say what a real service uses in place of files;
+- name the privacy duties that a memory brings.
 
 Next, chapter 18: Setu as a real web API, with Spring Boot and the LangChain4j starter.
 
