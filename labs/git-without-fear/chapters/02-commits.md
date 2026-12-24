@@ -133,8 +133,9 @@ Now the diff itself. How to read it:
 So `README.md` has one reworded line. `trails.md` has two changes: Rajmachi's distance became "about 15 km", and a new
 trail, Tikona, was begun and is not finished.
 
-`git diff` with no options shows what is **not staged** yet. Once you stage something, `git diff --staged` shows what the
-next commit will contain. Look at both before every commit, and you will never commit a surprise.
+`git diff` with no options shows what is **not staged** yet, in the files that Git knows. The new file, `contact.md`, is
+not in it: Git has never been told about that file. Once you stage something, `git diff --staged` shows what the next
+commit will contain, new files too. Look at both before every commit, and you will never commit a surprise.
 :::
 
 :::step{type=example title="Worked example: two changes, two commits"}
@@ -160,7 +161,25 @@ Changes not staged for commit:
         modified:   trails.md
 ```
 
-Only `contact.md` is under "Changes to be committed". The other two stay where they are. Commit:
+Only `contact.md` is under "Changes to be committed". The other two stay where they are. Now look at exactly what the
+commit will hold:
+
+```bash run
+git diff --staged
+```
+
+```text
+diff --git a/contact.md b/contact.md
+new file mode 100644
+index 0000000..3320cb8
+--- /dev/null
++++ b/contact.md
+@@ -0,0 +1 @@
++Write to us: hello@trails.example
+```
+
+One new file with one line. (`/dev/null` stands for "nothing": there was no such file before.) That is what we want, so
+commit it:
 
 ```bash run
 git commit -m 'Add a contact page'
@@ -208,6 +227,19 @@ the staging area is for.
 **Messages that help.** Write the message as a short instruction, saying what the commit does: "Add a contact page", "Fix
 Kalsubai's season", "Remove the old map". If it needs a reason, add it: "Fix Kalsubai's season: the forest department
 changed it". Avoid "update", "changes" and "stuff".
+
+**An apostrophe in the message.** The quotes tell the terminal where the message begins and where it ends. In single
+quotes, the apostrophe of `Kalsubai's` would end the message too early. So a message with an apostrophe goes into
+**double quotes**: `git commit -m "Fix Kalsubai's season"`. If you forget that, the terminal answers with a line that has
+only a `>`:
+
+```text
+$ git commit -m 'Fix Kalsubai's season'
+>
+```
+
+It is still waiting for the closing quote, and whatever you type now becomes a part of the message. Press **Ctrl+C**.
+Your prompt is back, nothing was committed, and you can type the command again.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -267,8 +299,10 @@ Changes to be committed:
         modified:   trails.md
 ```
 
-A commit now would save the unfinished trail. `git status` shows the way back in its second line, the one in brackets.
-Take the file out of the staging area:
+(Did you start the chapter again on the way? Then `README.md` and `contact.md` stand below this. Leave them alone here.)
+
+A commit now would save the unfinished trail. `git status` shows the way back, in the line in brackets. Take the file out
+of the staging area:
 
 ```bash run
 git restore --staged trails.md
@@ -349,7 +383,7 @@ commit; the message should add meaning.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: partial staging, and amending the last message"}
+:::step{type=deep-dive title="Go deeper: part of a file, renaming, and a better message"}
 **Stage part of a file.** In the practice repository, `trails.md` has two changes: "about 15 km" is finished, Tikona is
 not. `git add -p` (p for "patch") goes through a file hunk by hunk and asks about each one:
 
@@ -375,9 +409,100 @@ index 1adbb97..c115f46 100644
 (1/2) Stage this hunk [y,n,q,a,d,k,K,j,J,g,/,e,p,P,?]?
 ```
 
-Type a letter and press **Enter**. Here, `y` (yes) for this hunk, then `n` (no) for Tikona. `q` stops, and `?` explains
-all the letters. `git status --short` then shows `MM trails.md`: one part staged, one part not. A commit now saves only
-the finished change.
+Git waits for one letter and **Enter**. This hunk is finished, so type `y` (yes). The second hunk comes up:
+
+```text
+@@ -9,3 +9,6 @@
+ - Distance: 6 km
+ - Difficulty: hard
+ - Best season: October to February
++
++## Tikona
++- Distance: ask Meera
+(2/2) Stage this hunk [y,n,q,a,d,K,J,g,/,e,p,P,?]?
+```
+
+Tikona is not ready: type `n` (no). You are back at the prompt. (Of the other letters, two are enough to begin with: `q`
+stops here, and `?` explains them all.) What is the state now?
+
+```bash run
+git status --short
+```
+
+```text
+MM trails.md
+```
+
+Two letters: one part of the file is staged, and one part is not. `git diff --staged` shows only the "about 15 km" change,
+and `git diff` shows only Tikona. Commit the finished part. The message has an apostrophe, so it stands in double quotes:
+
+```bash run
+git commit -m "Say that Rajmachi's distance is not exact"
+git status --short
+```
+
+```text
+[main 795f8b2] Say that Rajmachi's distance is not exact
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+ M trails.md
+```
+
+Tikona is still in your folder, waiting to be finished.
+
+**Rename a file.** `trails.md` has a name in the plural, so `contact.md` should be `contacts.md`, too. `git mv` (move)
+renames the file in your folder and stages the new name in one go:
+
+```bash run
+git mv contact.md contacts.md
+git status --short
+```
+
+```text
+R  contact.md -> contacts.md
+ M trails.md
+```
+
+`R` means renamed, and it is staged:
+
+```bash run
+git commit -m 'Rename the contact page'
+```
+
+```text
+[main a87c796] Rename the contact page
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+ rename contact.md => contacts.md (100%)
+```
+
+Git does not store the word "rename" anywhere. It sees that one file is gone, that another one is new, and that their text
+is the same (100%). So nothing is lost if you rename a file with the ordinary command `mv`, or in your editor: stage the
+old name and the new one, and Git shows the same `R`.
+
+**Delete a file.** `git rm` (remove) deletes a file from your folder and stages the deletion:
+
+```bash run
+git rm contacts.md
+git status --short
+```
+
+```text
+rm 'contacts.md'
+D  contacts.md
+ M trails.md
+```
+
+The next commit would no longer have this file. Its text would stay in the history, in the commits before, so you could
+always get it back. Here we want to keep the page. Take the deletion back, in the staging area and in the folder (chapter
+6 explains the two options):
+
+```bash run
+git restore --staged --worktree contacts.md
+git status --short
+```
+
+```text
+ M trails.md
+```
 
 **Fix the last message.** `git commit --amend -m 'A better message'` replaces the last commit with one that has a new
 message. Anything staged goes in, too. Do this only before you share the commit: chapter 6 explains why.
@@ -397,7 +522,8 @@ You can now:
 - see exactly what changed with `git diff`, and what you are about to commit with `git diff --staged`;
 - use the pager: Space to go on, `q` to leave, `git --no-pager` to do without it;
 - make one commit per idea by staging files by name, and unstage with `git restore --staged`;
-- write a commit message that says what the commit does.
+- write a commit message that says what the commit does, also one with an apostrophe in it;
+- if you went deeper: stage one part of a file with `git add -p`, and rename or delete a file with `git mv` and `git rm`.
 
 Next, chapter 3: reading history, to find out who changed what, and when.
 

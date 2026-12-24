@@ -79,7 +79,7 @@ Each place a change can be (chapter 2) has its own undo:
 | in the last commit | replace the last commit with a better one | `git commit --amend` |
 | in the last few commits | take the commits back, keep their changes | `git reset --soft HEAD~1` |
 
-`HEAD~1` means "the commit before the one I am on", and `HEAD~2` means two before.
+`HEAD~1` means "the commit before the one I am on", and `HEAD~2` means two before (chapter 4).
 
 One command on that list deserves a warning label: **`git restore FILE` throws your edits away. They were never
 committed, so Git cannot bring them back.** Use it on exactly the files you mean, by name, and look with `git diff`
@@ -300,9 +300,26 @@ that). Uncommitted edits have no such net, which is why committing often is itse
 So is Asha's key really gone? From her branch, yes, and a push sends only what a branch leads to. On her own disk, the old
 commit stays in `.git` until Git tidies up.
 
-**Leaked secrets in real life.** If a key was ever pushed to a shared server, assume it is stolen: revoke it and make a
-new one, then clean the history. Tools such as `git filter-repo` rewrite a whole repository's history, and hosting services
-scan pushes for keys. The best fix is prevention: a `.gitignore` for secret files from day one (chapter 13).
+**Leaked secrets in real life.** Was a key ever pushed to a shared server, even for a minute? Then treat it as stolen, and
+do the important thing first: **revoke it**. That means: make the old key useless, and create a new one. A dead key in an
+old commit harms nobody, so after that you usually need not rewrite the history at all. (This is GitHub's own advice, too.)
+
+Some things cannot be revoked: the phone numbers of your friends, for example. Then the file must go out of **every**
+commit, and `--amend` reaches only the last one. The tool for a whole history is `git filter-repo`, a separate program that
+this lab does not have. On your own computer you install it first (on a Mac with `brew install git-filter-repo`; the page
+newren/git-filter-repo on GitHub lists the other ways; you need version 2.47 or later). Then you use it in a fresh clone:
+
+```bash
+git clone https://github.com/YOUR-NAME/YOUR-REPOSITORY
+cd YOUR-REPOSITORY
+git filter-repo --sensitive-data-removal --invert-paths --path phone-numbers.txt
+git push --force --mirror origin
+```
+
+`--path` names the file, and `--invert-paths` means "keep everything except this". From the first commit with the file on,
+every commit gets a new hash. So the push must be forced, and everyone else must delete their copy and clone again.
+Otherwise the file comes back with somebody's next push. You see why the best cure is prevention: a `.gitignore` for
+secret files from day one (chapter 13).
 :::
 
 :::step{type=recap}

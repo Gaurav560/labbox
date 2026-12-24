@@ -263,6 +263,194 @@ M  trails.md
 Press **Check**.
 :::
 
+:::step{type=example title="Worked example: a conflict in a rebase, and a safe forced push"}
+When you rebase a branch at work, two things can happen that look worse than they are: a commit can conflict, and afterwards
+the server can refuse your push. See both once, from start to finish.
+
+The folder `conflict` has a small repository with a branch of Meera's, `fix/readme`. Nobody else works on it, and it is on the
+server already, for a review. Meanwhile main has changed **the same sentence**. Play Meera:
+
+```bash run
+cd /workspace/11-rebase/conflict
+git log --oneline --graph --all
+```
+
+```text
+* 181b8a1 (origin/main, main) Say where the Sahyadri are
+* 5afa288 Add trekking tips
+| * 2b3fe69 (HEAD -> fix/readme, origin/fix/readme) Say who writes Trails
+|/
+* dd0d29b Add the README and two trails
+```
+
+Bring the branch onto the latest main:
+
+```bash run
+git rebase main
+```
+
+```text
+Auto-merging README.md
+CONFLICT (content): Merge conflict in README.md
+error: could not apply 2b3fe69... Say who writes Trails
+hint: Resolve all conflicts manually, mark them as resolved with
+hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
+hint: You can instead skip this commit: run "git rebase --skip".
+hint: To abort and get back to the state before "git rebase", run "git rebase --abort".
+hint: Disable this message with "git config set --global advice.mergeConflict false"
+Could not apply 2b3fe69... # Say who writes Trails
+```
+
+The rebase is **paused**, as a merge is (chapter 5). A rebase replays commit after commit, so it stops at the one that does not
+fit, and the message names it. Look at the file:
+
+```bash run
+cat README.md
+```
+
+```text
+# Trails
+
+<<<<<<< HEAD
+Treks in the Sahyadri hills of Maharashtra near Pune and Mumbai, written by people who walked them.
+=======
+Treks in the Sahyadri hills near Pune and Mumbai, written by three friends.
+>>>>>>> 2b3fe69 (Say who writes Trails)
+```
+
+Here is the trap: **the sides are swapped.** In a merge on your branch, the top part (`HEAD`) is your work. In a rebase, the top part is
+**main**, and the bottom part is **your commit**. The reason: Git first goes to main, and then puts your commits on top, one by one. So
+`HEAD` is main, and what comes in is yours. If you keep "the top one, that is mine", you throw your own work away.
+
+Both changes are good here, so write a sentence that has both. Edit the file, or use this command, which replaces everything from the
+first marker to the last. Then stage the file, and go on:
+
+```bash run
+sed -i '/^<<<<<<</,/^>>>>>>>/c Treks in the Sahyadri hills of Maharashtra near Pune and Mumbai, written by three friends.' README.md
+git add README.md
+git rebase --continue
+```
+
+`git rebase --continue` opens nano with the commit's message: keep it, and leave with **Ctrl+X**. (There is no `git commit` here:
+the rebase makes the commit.) The last line is `Successfully rebased and updated refs/heads/fix/readme.` If the next commit
+conflicts, too, it stops again, and you do the same again. Two other ways out: `git rebase --skip` leaves this commit out, and
+`git rebase --abort` puts the branch back as it was.
+
+**Now the server.** It still has the old version of the branch. Ask:
+
+```bash run
+git status
+git push
+```
+
+```text
+On branch fix/readme
+Your branch and 'origin/fix/readme' have diverged,
+and have 3 and 1 different commits each, respectively.
+  (use "git pull" if you want to integrate the remote branch with yours)
+
+nothing to commit, working tree clean
+To ../server/conflict.git
+ ! [rejected]        fix/readme -> fix/readme (non-fast-forward)
+error: failed to push some refs to '../server/conflict.git'
+hint: Updates were rejected because the tip of your current branch is behind
+hint: its remote counterpart. If you want to integrate the remote changes,
+hint: use 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+```
+
+"3 and 1": your branch has three commits that the server's copy has not (the two from main, and Meera's commit in its new
+form). The server has one that you do not have any more, her commit in its old form.
+
+Git suggests a pull, as in chapter 9. **After a rebase, that is the wrong advice.** A pull would merge the old form of the commit with the
+new one, and both would stay in the history. You have rewritten your own branch on purpose, and the server should take the
+new form in place of the old one. That is a forced push, and there is a careful kind of it:
+
+```bash run
+git push --force-with-lease
+git status
+```
+
+```text
+To ../server/conflict.git
+ + 2b3fe69...f91cee4 fix/readme -> fix/readme (forced update)
+On branch fix/readme
+Your branch is up to date with 'origin/fix/readme'.
+
+nothing to commit, working tree clean
+```
+
+The `+` and `forced update` say that the server's branch was **replaced**. Before it does that, `--force-with-lease` looks: is the
+server's branch still where you saw it last? If somebody has pushed to it in the meantime, the push is refused, and nobody's
+work is lost. The plain `--force` does not look. It throws away whatever is there. So the rules are short:
+
+1. Force only a branch that is yours alone, never main.
+2. Use `--force-with-lease`, not `--force`.
+:::
+
+:::step{type=try title="Take one commit from another branch: cherry-pick"}
+Meera has one more branch in the practice repository, `feature/maps`. Look at what is on it, from main:
+
+```bash run
+cd /workspace/11-rebase/practice
+git switch main
+git log --oneline main..feature/maps
+```
+
+```text
+Switched to branch 'main'
+bb9dc5e (feature/maps) Correct Rajmachi's season
+a91c7d5 Start a page for maps
+```
+
+The page for maps is far from finished. But the commit after it corrects a mistake that readers see on the website **now**:
+Rajmachi is good until October, not only until September. A merge would bring both commits. You want only the second one, and
+`git cherry-pick` does that: it takes one commit, and makes it again on the branch you are on.
+
+```bash run
+git cherry-pick bb9dc5e
+git log --oneline --graph main feature/maps
+```
+
+```text
+[main 48e9946] Correct Rajmachi's season
+ Author: Meera <meera@trails.example>
+ Date: Thu Nov 19 10:10:00 2026 +0530
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+* 48e9946 (HEAD -> main) Correct Rajmachi's season
+* 181b8a1 Say where the Sahyadri are
+* 5afa288 Add trekking tips
+| * bb9dc5e (feature/maps) Correct Rajmachi's season
+| * a91c7d5 Start a page for maps
+|/
+* dd0d29b Add the README and two trails
+```
+
+1. The new commit has the same change, the same message and the same author. Its hash is a new one, because its parent is
+   another one. You know this from the rebase: a cherry-pick is a rebase of one single commit.
+2. Her branch has not changed. The original, `bb9dc5e`, is still on it.
+3. The unfinished page stayed out. Look:
+
+```bash run
+ls
+```
+
+```text
+README.md  tips.md  trails.md
+```
+
+If the change does not fit on your branch, the cherry-pick stops with a conflict. You resolve it as in chapter 5, `git add` the
+file, and run `git cherry-pick --continue`. And `git cherry-pick --abort` takes you back to before.
+
+**When is it the right tool?** When one change is needed in two places. The classic case: you repair a mistake on main, and
+version 1.2, which customers are using, needs the same repair on its own branch. Then add `-x`: it writes the line `(cherry
+picked from commit ...)` under the message, so that a reader finds the original. (Do that only if the original is on a branch
+that others have. Otherwise its hash tells them nothing.) If you want **all** the work of a branch, merge it.
+
+**Check yourself:** next week the page is finished, and you merge `feature/maps` into main. Will the line about the season
+conflict? (No: both sides have the same text there, so there is nothing to decide.)
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Which branch is safe to rebase?
@@ -288,68 +476,22 @@ belong to the one before.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: merge or rebase, and conflicts during a rebase"}
+:::step{type=deep-dive title="Go deeper: merge or rebase, and corrections that find their place"}
 **Which should a team use?** Merging keeps the true history, with every branch and merge visible. It never rewrites anything, so it is
 always safe. Rebasing gives a clean, straight history that is easier to read and to search with `git bisect`, at the cost of rewriting
 your own commits. A common compromise: rebase your own branch onto main while you work (and squash wip commits), then merge it into main
 through a pull request.
 
-**Conflicts while rebasing.** Each replayed commit can conflict, like a small merge. But there is a trap. See it once: the folder
-`conflict` has a repository where main and the branch `fix/readme` changed the same sentence.
-
-```bash run
-cd /workspace/11-rebase/conflict
-git rebase main
-```
-
-```text
-Auto-merging README.md
-CONFLICT (content): Merge conflict in README.md
-error: could not apply 2b3fe69... Say who writes Trails
-hint: Resolve all conflicts manually, mark them as resolved with
-hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
-hint: You can instead skip this commit: run "git rebase --skip".
-hint: To abort and get back to the state before "git rebase", run "git rebase --abort".
-hint: Disable this message with "git config set --global advice.mergeConflict false"
-Could not apply 2b3fe69... # Say who writes Trails
-```
-
-```bash run
-cat README.md
-```
-
-```text
-# Trails
-
-<<<<<<< HEAD
-Treks in the Sahyadri hills of Maharashtra near Pune and Mumbai, written by people who walked them.
-=======
-Treks in the Sahyadri hills near Pune and Mumbai, written by three friends.
->>>>>>> 2b3fe69 (Say who writes Trails)
-```
-
-Here is the trap: **the sides are swapped.** In a merge on your branch, the top part (`HEAD`) is your work. In a rebase, the top part is
-**main**, and the bottom part is **your commit**. The reason: Git first goes to main, and then puts your commits on top, one by one. So
-`HEAD` is main, and what comes in is yours. If you keep "the top one, that is mine", you throw your own work away.
-
-Both changes are good here, so write a sentence that has both. Edit the file, or use this command, which replaces everything from the
-first marker to the last:
-
-```bash run
-sed -i '/^<<<<<<</,/^>>>>>>>/c Treks in the Sahyadri hills of Maharashtra near Pune and Mumbai, written by three friends.' README.md
-git add README.md
-git rebase --continue
-```
-
-`git rebase --continue` goes on with the replay. It opens nano with the commit's message: keep it, and leave with **Ctrl+X**. The last line
-is again `Successfully rebased and updated refs/heads/fix/readme.` Two other ways out, as the hints say: `git rebase --skip` leaves this
-commit out, and `git rebase --abort` puts the branch back as it was.
-
 **Autosquash.** Commit a small correction with `git commit --fixup=HASH`, where HASH is the commit it belongs to. Later, `git rebase
 --autosquash main` melds each correction into its commit by itself. Reviewers love it.
 
-**Pull with a rebase.** `git pull --rebase` replays your unpushed commits on top of what you just fetched, instead of making a merge
-commit. It avoids the "Merge branch 'main' of ..." commits that you saw in chapter 9.
+**Pull with a rebase.** Now you know what `git pull --rebase` did in chapter 9: it replayed your unpushed commit on top of what it had
+just fetched. That keeps the golden rule, because your own commit was not on the server yet. And it avoids the commits called "Merge
+branch 'main' of ...".
+
+**A rebase that went wrong.** The branch as it was before the rebase is still in the reflog (chapter 7). `git reflog
+feature/sinhagad` lists where that branch has been. While you are on the branch, `git reset --hard feature/sinhagad@{1}` puts it back
+to where it was one move ago.
 :::
 
 :::step{type=recap}
@@ -359,7 +501,9 @@ You can now:
 - follow the golden rule: never rebase commits that others already have;
 - rebase a branch onto main, and squash several commits into one with `reset --soft` or `rebase -i`;
 - read an interactive rebase todo list: pick, reword, squash, fixup, drop;
-- resolve a conflict in a rebase, where the top part is main and the bottom part is your commit.
+- resolve a conflict in a rebase, where the top part is main and the bottom part is your commit;
+- push your own rebased branch with `git push --force-with-lease`, and say why not with `--force`;
+- take one commit from another branch with `git cherry-pick`.
 
 Next, chapter 12: what is really inside `.git`.
 

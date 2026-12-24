@@ -272,6 +272,159 @@ The usual slips:
 Press **Check**.
 :::
 
+:::step{type=try title="Working from a fork"}
+Trails is your own project, so you may push to its server. Most projects are different: everybody may read them, and only
+a few people may write to them. How do you offer a change to such a project? You make a copy of it **on the server**, under
+your own name, a **fork**. You push to the fork, and from there you open the pull request.
+
+A hiking club keeps the list of its painted trail signs in a project like that. On our server it is
+`server/club/trail-signs.git`. You have seen a blue dot on a rock that is not on the list. First make the fork. On GitHub this
+is the **Fork** button; here you play the server, and copy the project into the folder `you`:
+
+```bash run
+cd /workspace/10-pull-request/server
+git clone --bare club/trail-signs.git you/trail-signs.git
+```
+
+```text
+Cloning into bare repository 'you/trail-signs.git'...
+done.
+```
+
+From now on it is work as usual. Clone **your fork** to your laptop, make a branch, and commit on it:
+
+```bash run
+cd /workspace/10-pull-request
+git clone server/you/trail-signs.git fork
+cd fork
+git switch -c blue-dot
+echo '- Blue dot: water nearby' >> signs.md
+git commit -am 'Add the sign for water'
+```
+
+```text
+Cloning into 'fork'...
+done.
+Switched to a new branch 'blue-dot'
+[blue-dot 8bf7325] Add the sign for water
+ 1 file changed, 1 insertion(+)
+```
+
+`origin` is your fork, because you cloned it. You will need the original, too, so give it a name. The usual one is
+`upstream`:
+
+```bash run
+git remote add upstream ../server/club/trail-signs.git
+git remote -v
+```
+
+```text
+origin  /workspace/10-pull-request/server/you/trail-signs.git (fetch)
+origin  /workspace/10-pull-request/server/you/trail-signs.git (push)
+upstream        ../server/club/trail-signs.git (fetch)
+upstream        ../server/club/trail-signs.git (push)
+```
+
+May you push to the original? Try it. It cannot do any harm:
+
+```bash run
+git push upstream blue-dot
+```
+
+```text
+remote: You may read club/trail-signs, but you may not write to it.
+To ../server/club/trail-signs.git
+ ! [remote rejected] blue-dot -> blue-dot (pre-receive hook declined)
+error: failed to push some refs to '../server/club/trail-signs.git'
+```
+
+The club's server refuses, as it should. (GitHub says it in other words: `Permission to club/trail-signs.git denied`.) Your
+fork belongs to you, so there you may push:
+
+```bash run
+git push -u origin blue-dot
+```
+
+```text
+To /workspace/10-pull-request/server/you/trail-signs.git
+ * [new branch]      blue-dot -> blue-dot
+branch 'blue-dot' set up to track 'origin/blue-dot'.
+```
+
+On GitHub, the page of your fork now shows a button to open the pull request. Look at its two sides before you press it: the
+**base** is the club's `main`, and the other side is `blue-dot` in **your** fork. After that comes the review that you know.
+
+**Keep the fork up to date.** A fork is a copy from one moment, and it does not follow the original by itself. While you wait
+for the review, the club accepts another pull request, number 7. Play the club and press its Merge button. (`-C FOLDER` runs
+Git in another folder, and `branch -f` moves a label, as in chapter 7. It prints nothing.)
+
+```bash run
+git -C ../server/club/trail-signs.git branch -f main refs/pull/7/head
+```
+
+Now you are yourself again. Fetch from the original, and look at what is new there:
+
+```bash run
+git fetch upstream
+git log --oneline main..upstream/main
+```
+
+```text
+From ../server/club/trail-signs
+ * [new branch]      main       -> upstream/main
+72fe4e0 (upstream/main, upstream/HEAD) Say where to report a missing sign
+```
+
+One commit that your copy does not have. Take it into your own `main`, and then push it to your fork:
+
+```bash run
+git switch main
+git merge upstream/main
+git push
+```
+
+```text
+Switched to branch 'main'
+Your branch is up to date with 'origin/main'.
+Updating 1b3df37..72fe4e0
+Fast-forward
+ README.md | 2 ++
+ 1 file changed, 2 insertions(+)
+To /workspace/10-pull-request/server/you/trail-signs.git
+   1b3df37..72fe4e0  main -> main
+```
+
+It is a fast-forward, because your own work is on a branch, and you never commit on the fork's `main`. Keep that habit, and
+updating a fork is always this easy: **fetch from upstream, merge into main, push to origin**. (On GitHub, the page of your
+fork has a button for it, **Sync fork**. Then you only pull.)
+:::
+
+:::step{type=concept title="How teams organise their branches"}
+A short branch for every change, a review, a merge into main: that is the most common way to work, and the one of this
+course. It is not the only one. You will meet three at work:
+
+| Way of working | How it goes | It fits |
+|---|---|---|
+| **Feature branches** (also called GitHub flow) | `main` can always be published. Every change grows on a short branch of its own, and comes in through a pull request | most teams, and everything that is published often: websites, apps, services |
+| **Trunk-based development** | everybody brings small changes into one branch, the trunk (`main`), at least once a day. A branch lives for some hours, only for the review and the tests. A feature that is not finished is in `main` already, but switched off | teams that publish many times a day and have good automatic tests |
+| **Git flow** | two branches live for ever: `main` holds what is published, and `develop` collects the next version. Features, releases and urgent repairs each get branches of their own | software with numbered versions, when several of them are in use at the same time |
+
+Git flow comes from a blog post that Vincent Driessen wrote in January 2010. For years, teams copied it for everything. In
+2020 he put a note above his own post: a team that publishes all the time should use a much simpler way, such as GitHub flow.
+So if you may choose, begin with the first row.
+
+**A protected main.** All three ways need one thing: nobody can break the shared branch by accident. So the server guards it.
+A **protected branch** takes no direct push and no forced push. A change gets in only through a pull request, after a
+teammate has approved it and the tests have passed. You have seen what a refusal looks like: `remote rejected`, as at the
+club's server. On GitHub you switch this on in the **Settings** of the repository, under **Branches**.
+
+That is the rule from the beginning of this chapter: nothing goes into main without someone else looking at it first. With a
+protected main, the server keeps the rule for you.
+
+**Check yourself:** a team of four publishes its website several times a week. Which way would you suggest? (Feature
+branches: short branches, a review, and a main that can always be published.)
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does a reviewer use three dots, `git diff main...feature`, and not two?
@@ -298,20 +451,57 @@ already pushed, the reviewer can no longer see what changed since the last look.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: merge styles, protected branches and CI"}
+:::step{type=deep-dive title="Go deeper: merge styles, and tests on every pull request"}
 **Three merge buttons.** Platforms usually offer three: a merge commit (as in the worked example), **squash and merge** (all the
 branch's commits become one commit on main), and **rebase and merge** (the commits are replayed onto main, without a merge
 commit). Teams pick one style and stick to it. Chapter 11 explains what each one costs and gives.
 
-**Protected branches.** Teams lock main so that nobody pushes to it directly: every change needs a pull request, an approval and
-passing checks. Force pushes are blocked.
+**Continuous integration (CI).** A reviewer reads the change, and a machine can test it. A test is any command that succeeds
+or fails. Here is a small one for Trails: every trail must have a distance. It counts the headings and the distance lines, and
+compares the two numbers:
 
-**Continuous integration (CI).** When a branch is pushed, a CI service (GitHub Actions, GitLab CI) runs the project's tests
-automatically. The pull request shows a green tick or a red cross before anyone merges. The Check button of this lab is a small
-cousin of that idea.
+```bash run
+cd /workspace/10-pull-request/practice
+echo 'test "$(grep -c "^## " trails.md)" = "$(grep -c "^- Distance" trails.md)"' > check.sh
+sh check.sh && echo 'passed' || echo 'failed'
+```
 
-**Forks.** In open-source projects you usually cannot push to the original repository. You **fork** it (make your own copy on the
-server), push your branch there, and open the pull request from your fork to the original.
+```text
+passed
+```
+
+(`&&` runs the next command if the one before succeeded, and `||` if it failed.) Now add a trail without a distance, and test
+again:
+
+```bash run
+echo '## Tung' >> trails.md
+sh check.sh && echo 'passed' || echo 'failed'
+git restore trails.md
+```
+
+```text
+failed
+```
+
+A CI service, such as GitHub Actions or GitLab CI, runs your tests on its own machines for every push and every pull request.
+The page of the pull request then shows a green tick or a red cross, before anyone merges. On GitHub you ask for it with one
+file in the repository. This is for a project of your own on GitHub; nothing here can run it. Commit `check.sh`, and
+next to it a file `.github/workflows/checks.yml`:
+
+```text
+name: Checks
+on: [push, pull_request]
+jobs:
+  trails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: sh check.sh
+```
+
+Read it from the top: on every push and every pull request, take a fresh Ubuntu machine, get the repository, and run
+`check.sh`. The results are on the **Actions** page of the repository. The Check button of this lab is a small cousin of that
+idea.
 :::
 
 :::step{type=recap}
@@ -321,7 +511,10 @@ You can now:
 - push a new branch with `git push -u origin NAME`, and see upstreams with `git branch -vv`;
 - review a branch with `git log main..branch` and `git diff main...branch`;
 - add review fixes as new commits, merge the reviewed branch into main and push it;
-- delete a finished branch, on the server and in your own copy.
+- delete a finished branch, on the server and in your own copy;
+- offer a change to a project that is not yours: a fork, a branch, a pull request, and `upstream` to keep the fork up to date;
+- say how teams organise their branches, and what a protected main does;
+- if you went deeper: write a small test, and say how a CI service runs it on every pull request.
 
 Next, chapter 11: rebase, and when to use it instead of merge.
 

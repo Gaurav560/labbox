@@ -22,8 +22,19 @@ Bring Ravi's new commit into your copy, then push a trail of your own on top of 
 :::
 
 :::step{type=concept title="Remotes, origin, and remote-tracking branches"}
-Ravi has a new laptop and needs the website on it. One command gives him a complete copy: `git clone ADDRESS FOLDER`. Play
-Ravi for a moment:
+In this chapter one machine plays several. Here is who is who in `/workspace/09-remotes`:
+
+| Folder | What it plays |
+|---|---|
+| `server` | the server, with one shared repository for each project: `practice.git` and `trails.git` |
+| `practice` | **your** laptop, for trying things |
+| `meera` | Meera's laptop, with the same project as `practice`. Now and then you play her for a few commands |
+| `trails` | **your** copy of the Trails website, for the tasks |
+
+Look at the folder at the end of your prompt when you are not sure whom you are playing.
+
+Now Ravi has a new laptop, too, and needs the project on it. One command gives him a complete copy: `git clone ADDRESS
+FOLDER`. Play Ravi for this one look:
 
 ```bash run
 cd /workspace/09-remotes
@@ -40,7 +51,8 @@ done.
 
 (If Git says that `ravi` already exists, you have done this before: go on.) A clone is a full copy, with every file and every
 commit. It also remembers where it came from, under the name **origin**. Your own copy, `practice`, was made in the same way
-before you came:
+before you came. `git remote` lists the names it remembers, and `-v` ("verbose", which means "say more") shows their
+addresses, too:
 
 ```bash run
 cd /workspace/09-remotes/practice
@@ -77,9 +89,22 @@ Three commands move commits between the copies:
 | `git pull` | does a fetch, and then brings the new commits of `origin/main` into your branch as well |
 | `git push` | uploads your new commits, and moves the server's main to your newest one |
 
-:::diagram{name="git-push-pull"}
-fetch downloads into origin/main, pull also merges into main, push uploads your commits to the server.
+Follow two commits through both copies: `bd45`, which Meera makes on her laptop, and `9866`, which you make on yours. The
+names in brackets are the labels, and they stand behind the commit they point at. You will do all of this yourself in the
+next steps.
+
+:::trace{title="Meera's commit comes in, yours goes out"}
+| command | on the server | in your copy | note |
+|---|---|---|---|
+| (the start) | 4a97 [main] | 4a97 [main, origin/main] | You have just cloned, so both copies are the same. |
+| Meera: git push | 4a97, bd45 [main] | 4a97 [main, origin/main] | The server has a new commit. Your copy cannot know that yet, so its origin/main is out of date. |
+| you: git fetch | 4a97, bd45 [main] | 4a97 [main], bd45 [origin/main] | Her commit is in your copy now, and origin/main has moved to it. Your main and your files are as before. |
+| you: git pull | 4a97, bd45 [main] | 4a97, bd45 [main, origin/main] | Your main has moved, too. Her page is in your folder. |
+| you: git commit | 4a97, bd45 [main] | 4a97, bd45 [origin/main], 9866 [main] | A new commit of yours. Only your main moves, and the server knows nothing about it. |
+| you: git push | 4a97, bd45, 9866 [main] | 4a97, bd45, 9866 [main, origin/main] | Your commit is on the server. Both copies are the same again. |
 :::
+
+So `fetch` moves only `origin/main`, `pull` moves your `main` as well, and `push` moves the server's `main`.
 
 **Check yourself:** after `git fetch`, has your `main` changed? (No: only `origin/main` moved. Your files are untouched until
 you pull or merge.)
@@ -206,7 +231,7 @@ git push
 ```
 
 ```text
-[main 26004be] Start a page for maps
+[main 98664df] Start a page for maps
  1 file changed, 1 insertion(+)
  create mode 100644 maps.md
 To /workspace/09-remotes/server/practice.git
@@ -244,10 +269,43 @@ hint: invocation.
 fatal: Need to specify how to reconcile divergent branches.
 ```
 
+Your commit is safe, and so is hers: nothing was merged and nothing was changed. The next step answers the question.
+
+(Did nano open instead, with a message that begins with `Merge branch`? Then you have done this chapter before, and your
+settings have the answer already. Leave nano with **Ctrl+X**. The merge is made, and the next step explains it.)
+:::
+
+:::step{type=example title="Both sides moved: three answers to git pull"}
 "Divergent" means that both sides moved: you have a commit that the server does not have, and the server has one that you do not
-have. A fast-forward is not possible any more, and Git does not choose for you. There are two ways to bring the two sides
-together: a merge commit (chapter 4), or a rebase, which puts your commit on top of hers (chapter 11). In this course you merge.
-`--no-rebase` says so:
+have. A fast-forward is not possible any more, and Git does not choose for you. You can give it one of three answers:
+
+| Your answer | What the pull does then | For this one pull | As a setting, for every pull |
+|---|---|---|---|
+| **merge** | it joins both sides with a merge commit (chapter 4) | `git pull --no-rebase` | `pull.rebase false` |
+| **rebase** | it puts your own commits on top of the server's, so the history stays one straight line (chapter 11) | `git pull --rebase` | `pull.rebase true` |
+| **stop** | it does a fast-forward or nothing: you look first, and then you decide | `git pull --ff-only` | `pull.ff only` |
+
+No answer loses anybody's work. They differ in how the history looks afterwards. Try all three, the careful one first:
+
+```bash run
+cd /workspace/09-remotes/practice
+git pull --ff-only
+```
+
+```text
+hint: Diverging branches can't be fast-forwarded, you need to either:
+hint:
+hint:   git merge --no-ff
+hint:
+hint: or:
+hint:
+hint:   git rebase
+hint:
+hint: Disable this message with "git config set --global advice.diverging false"
+fatal: Not possible to fast-forward, aborting.
+```
+
+"Aborting" means that it stopped before it changed anything. Now the answer that this course uses, a merge:
 
 ```bash run
 git pull --no-rebase --no-edit
@@ -258,10 +316,10 @@ git log --oneline --graph -4
 Merge made by the 'ort' strategy.
  tips.md | 1 +
  1 file changed, 1 insertion(+)
-*   c87c8bc (HEAD -> main) Merge branch 'main' of /workspace/09-remotes/server/practice
+*   b0c31e2 (HEAD -> main) Merge branch 'main' of /workspace/09-remotes/server/practice
 |\
-| * 6cfbed2 (origin/main, origin/HEAD) Add a safety tip
-* | 26004be Start a page for maps
+| * 64087de (origin/main, origin/HEAD) Add a safety tip
+* | 98664df Start a page for maps
 |/
 * bd45496 Add a tips page
 ```
@@ -274,17 +332,65 @@ git push
 
 ```text
 To /workspace/09-remotes/server/practice.git
-   6cfbed2..c87c8bc  main -> main
+   64087de..b0c31e2  main -> main
 ```
 
-1. `6cfbed2..c87c8bc` says that the server's main moved forward, from Meera's commit to your merge. Nothing was lost. (Your
+1. `64087de..b0c31e2` says that the server's main moved forward, from Meera's commit to your merge. Nothing was lost. (Your
    hashes are other ones.)
 2. `--no-edit` accepted the message that Git suggests. Without it, nano opens: **Ctrl+O** and **Enter** save the message,
    **Ctrl+X** leaves.
 3. If both of you had changed the same lines, the pull would have stopped with a conflict. You would resolve it as in
    chapter 5, and then push.
 
-So that Git does not ask again, answer its question once, for all your repositories:
+**The same once more, with a rebase.** Meera takes your merge in, and adds another tip:
+
+```bash run
+cd /workspace/09-remotes/meera
+git pull
+echo '- Turn back in time.' >> tips.md
+git commit -am 'Add a tip about time'
+git push
+```
+
+At the same time you write a line about the way to Rajmachi. This time you pull with `--rebase`:
+
+```bash run
+cd /workspace/09-remotes/practice
+echo 'Rajmachi: from Lonavala' >> maps.md
+git commit -am 'Say how to reach Rajmachi'
+git pull --rebase
+git log --oneline --graph -3
+```
+
+Without the lines about counting, the answers are:
+
+```text
+[main 9fbde06] Say how to reach Rajmachi
+ 1 file changed, 1 insertion(+)
+From /workspace/09-remotes/server/practice
+   b0c31e2..75cbad0  main       -> origin/main
+Successfully rebased and updated refs/heads/main.
+* 1d04ae9 (HEAD -> main) Say how to reach Rajmachi
+* 75cbad0 (origin/main, origin/HEAD) Add a tip about time
+*   b0c31e2 Merge branch 'main' of /workspace/09-remotes/server/practice
+|\
+```
+
+There is no merge commit this time: your commit stands on top of hers, in one straight line. Look at its hash, though. It was
+`9fbde06`, and now it is `1d04ae9`. Git took your commit off, and made it again in the new place. Chapter 11 shows how that
+works, and when you must not do it. Share it:
+
+```bash run
+git push
+```
+
+```text
+To /workspace/09-remotes/server/practice.git
+   75cbad0..1d04ae9  main -> main
+```
+
+Which answer is right? The one that your team has agreed on. So that Git does not ask again, answer once for all your
+repositories. In this course you merge:
 
 ```bash run
 git config set --global pull.rebase false
@@ -326,6 +432,8 @@ The usual slips:
 
 - **Committing but not pushing.** Check says `Visapur is committed but not pushed yet`. The clue is in `git status`: `Your
   branch is ahead of 'origin/main' by 1 commit`.
+- **Pushing but not committing.** Git answers `Everything up-to-date`, although you have written the section: a push sends
+  commits, and your lines are not in one yet. Commit `trails.md`, then push.
 - **Adding Visapur before you have Ravi's commit.** The push is refused, as in the worked example, and the pull stops with a
   conflict in `trails.md`. Ravi's trail and yours were both added at the same place, the end of the file:
 
@@ -347,6 +455,104 @@ The usual slips:
 To begin the chapter again, run `bash /lab/setup/09.sh`, then `cd /workspace/09-remotes/trails`.
 
 Press **Check**. It looks at the server's copy.
+:::
+
+:::step{type=try title="Put your own project on a server"}
+So far the project was on the server first, and you cloned it. With a project of your own it is the other way round: it
+lives on your computer, and you want a copy on GitHub, on GitLab, or on a server at work. Four steps lead there:
+
+1. Your project is a repository with at least one commit.
+2. On the server, you make a new repository, completely **empty**.
+3. You tell your repository the address of that new one.
+4. You push. The first time, you add `-u`.
+
+Do it here once, with a packing list for the next trek. First the project itself:
+
+```bash run
+mkdir -p /workspace/09-remotes/packing-list
+cd /workspace/09-remotes/packing-list
+git init
+echo '- Torch' > list.md
+git add list.md
+git commit -m 'Start the packing list'
+```
+
+```text
+Initialized empty Git repository in /workspace/09-remotes/packing-list/.git/
+[main (root-commit) 1fb0be3] Start the packing list
+ 1 file changed, 1 insertion(+)
+ create mode 100644 list.md
+```
+
+Now the empty repository on the server. On GitHub this is a button, **New repository**. Here you play the server yourself:
+
+```bash run
+git init --bare ../server/packing-list.git
+```
+
+```text
+Initialized empty Git repository in /workspace/09-remotes/server/packing-list.git/
+```
+
+(`--bare` makes a repository without a working folder, because nobody edits files on a server. `practice.git` and
+`trails.git` are bare, too.) Your own repository knows nothing about it yet. `git remote add NAME ADDRESS` tells it, and
+the usual name is `origin`:
+
+```bash run
+git remote add origin ../server/packing-list.git
+git remote -v
+```
+
+```text
+origin  ../server/packing-list.git (fetch)
+origin  ../server/packing-list.git (push)
+```
+
+Now push. `-u` also links your `main` with the server's `main`, its **upstream**, so that a plain `git push` and `git pull`
+know where to go from now on. A clone has this link from the beginning; here you make it yourself:
+
+```bash run
+git push -u origin main
+git status
+```
+
+```text
+To ../server/packing-list.git
+ * [new branch]      main -> main
+branch 'main' set up to track 'origin/main'.
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+```
+
+`git status` compares your branch with `origin/main` now, so the link works. From here on, everything is as you know it.
+
+**On your own computer, with GitHub.** This part is for the day you need it: the lab machine has no internet. The four
+steps are the same, and three things are different.
+
+**The empty repository.** Sign in at github.com, open the **+** menu at the top right, and choose **New repository**. Give
+it a name, and tick nothing else: no README, no `.gitignore`, no license. Each of them would be a commit that you do not
+have, and your first push would be refused.
+
+**The address.** GitHub shows it on the page of the new repository:
+
+```bash
+git remote add origin https://github.com/YOUR-NAME/packing-list.git
+git push -u origin main
+```
+
+**Signing in.** At the first push, GitHub wants to know who you are. It has not accepted your account password there since
+August 2021, even though the question still says "Password". Choose one of these ways:
+
+| Way | What you do |
+|---|---|
+| **Git Credential Manager** | It comes with Git for Windows; on a Mac, install it with `brew install --cask git-credential-manager`. A browser window opens, you sign in there once, and it remembers you |
+| **A token** | On github.com, open Settings, Developer settings, Personal access tokens, and make a token for this repository that may read and write its contents. Paste it where Git asks for the password |
+| **An SSH key** | `ssh-keygen -t ecdsa -b 384 -C "you@example.com"` makes two files that belong together. Copy the text of the one that ends in `.pub` into Settings, SSH and GPG keys. Use the address `git@github.com:YOUR-NAME/packing-list.git`. To test the key: `ssh -T git@github.com` answers `Hi YOUR-NAME! You've successfully authenticated` |
+
+A token is a password, so never write it into a file of the repository (chapter 6). And of the two key files, only the one
+that ends in `.pub` ever leaves your computer.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -375,19 +581,32 @@ changes.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: upstreams, pull with rebase, and real servers"}
-**Upstream branches.** When you clone, your `main` is linked to `origin/main`, its **upstream**. That is why a plain `git pull`
-and `git push` know where to go. A new branch has no upstream until you push it with `-u` (chapter 10).
+:::step{type=deep-dive title="Go deeper: which branch goes where, and more than one remote"}
+**Which branch goes where.** Every branch can have an upstream, the branch on the server that `git pull` and `git push` use.
+`git branch -vv` (twice "verbose") shows it in square brackets:
 
-**Pull with a rebase.** Instead of making a merge commit, `git pull --rebase` replays your own commits on top of the server's, and
-the history stays a straight line (chapter 11 explains rebase). Many teams set it as their default: `pull.rebase true`. Others
-choose `pull.ff only`: then a pull never does more than a fast-forward, and stops when both sides moved.
+```bash run
+cd /workspace/09-remotes/packing-list
+git branch -vv
+```
 
-**Real servers.** On GitHub or GitLab you clone with an HTTPS address and sign in, or with SSH and a key that you add to your
-account (`ssh-keygen` makes one; you upload the public half). Everything else in this chapter is the same.
+```text
+* main 1fb0be3 [origin/main] Start the packing list
+```
 
-**Several remotes.** A repository can have more than one remote. `git remote add upstream URL` is common when you contribute to
-someone else's project from your own copy on the server, a **fork**.
+A new branch has no upstream until you push it with `-u`. If you forget, Git stops with `The current branch ... has no
+upstream branch` and prints the command that sets it. On your own computer you can also say once that Git should do this by
+itself: `git config --global push.autoSetupRemote true`.
+
+**A wrong address.** Did you make a mistake in `git remote add`? A second try answers `error: remote origin already exists.`
+Change the address that is there: `git remote set-url origin NEW-ADDRESS`.
+
+**Several remotes.** A repository can have more than one remote, each with its own name. You need that when you contribute to
+someone else's project from your own copy on the server, a **fork**. Then `origin` is your fork, and `upstream` is the
+original. You will try it in chapter 10.
+
+**When a fetch forgets nothing.** Remote-tracking branches stay in your copy even after somebody has deleted the branch on
+the server. `git fetch --prune` fetches as usual and removes those old memories.
 :::
 
 :::step{type=recap}
@@ -397,7 +616,9 @@ You can now:
 - see whether the server is ahead with `git fetch`, `git status` and `git log main..origin/main`;
 - bring others' work in with `git pull`, and share yours with `git push`;
 - handle a rejected push the right way: pull, resolve if you must, push;
-- tell Git once how a pull should bring two sides together, with `pull.rebase`.
+- give one of three answers when both sides have moved: merge, rebase or stop, once or for always;
+- put a project of your own on a server: an empty repository there, `git remote add origin`, `git push -u origin main`, and
+  a token or a key to sign in.
 
 Next, chapter 10: a pull request, end to end.
 

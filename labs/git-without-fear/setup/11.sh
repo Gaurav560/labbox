@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Chapter 11 setup: in every repository main moved on while branches grew. trails: feature/sinhagad with three small
-# commits. practice: feature/torna (two commits) and feature/tikona (three commits). conflict: fix/readme, which changed
-# the same line as main.
+# commits. practice: feature/torna (two commits), feature/tikona (three commits), and feature/maps, an unfinished page
+# with one correction that main needs now. conflict: fix/readme, which changed the same line as main and is already
+# pushed to a server of its own.
 set -euo pipefail
 source /lab/setup/common.sh
 fresh 11-rebase
@@ -42,6 +43,14 @@ main_moves_on() {
   printf -- '- Difficulty: easy\n' >> trails.md
   git add trails.md
   commit "2026-11-19T09:50:00+05:30" "more tikona"
+  git switch -q main
+  git switch -q -c feature/maps
+  printf '# Maps\n\nRajmachi: to do\n' > maps.md
+  git add maps.md
+  commit "2026-11-19T10:00:00+05:30" "Start a page for maps"
+  sed -i 's/^- Best season: June to September$/- Best season: June to October/' trails.md
+  git add trails.md
+  commit "2026-11-19T10:10:00+05:30" "Correct Rajmachi's season"
   main_moves_on
   git switch -q feature/torna )
 ( start conflict
@@ -51,6 +60,9 @@ main_moves_on() {
   git add README.md
   commit "2026-11-19T10:30:00+05:30" "Say who writes Trails"
   main_moves_on
+  git init -q --bare ../server/conflict.git
+  git remote add origin ../server/conflict.git
+  git push -q -u origin main fix/readme
   git switch -q fix/readme )
 ( start trails
   git switch -q -c feature/sinhagad

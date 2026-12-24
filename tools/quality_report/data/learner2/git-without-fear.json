@@ -1,0 +1,447 @@
+{
+ "lab": "git-without-fear",
+ "chapters": [
+  {
+   "id": "01-commit-branch-merge",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Pro Git (Chacon and Straub) 2.2 'Recording Changes to the Repository'. Clarity 5: the chapter explains the less pager, its keys and how to get out of it, which 2.2 never mentions. Depth 4: Pro Git shows the output of git diff --staged, edits a file again after git add, and teaches git rm and git mv.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/02-commits.md:208",
+     "quote": "\"Fix Kalsubai's season\"",
+     "what_happens": "The lesson recommends this message, and every command in the course writes the message in single quotes. Typed that way, git commit -m 'Fix Kalsubai's season' leaves the learner at a > line. git status typed there only gives another > line. No chapter explains the > line or an apostrophe in a message.",
+     "fix": "Add one sentence: a message with an apostrophe goes in double quotes, git commit -m \"Fix Kalsubai's season\". A line that starts with > means a quote is still open: press Ctrl+C."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/02-commits.md:311 (Check, task stage_part)",
+     "quote": "Commit the new trail, with a message about it.",
+     "what_happens": "Check passes the message 'update', which line 210 tells the learner to avoid. For task 1 it praises 'a message that says what and why' when the message was only 'Add the safety rules'.",
+     "fix": "Let the task pass, but add a friendly line when the message is one of the words the lesson warns about. Change the praise of task 1 to 'a message that says what the commit does'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-commits.md:136",
+     "quote": "`git diff` with no options shows what is **not staged** yet.",
+     "what_happens": "The new file contact.md is not in the git diff output, and the lesson does not say why: untracked files never appear there. git diff --staged is in the recap as a habit, but the learner never runs it.",
+     "fix": "Say that a new file does not appear in git diff until it is staged, and run git diff --staged in the worked example before the first commit."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/02-commits.md:263",
+     "quote": "Changes to be committed:",
+     "what_happens": "A learner who restarted the chapter, as line 246 advises after git add ., sees two more parts here: README.md as modified and contact.md as untracked.",
+     "fix": "Add: if you began the chapter again, README.md and contact.md are listed too."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/02-commits.md:235 (Check, task commit_hours)",
+     "quote": "Commit **only that file**, with a message that mentions the rules.",
+     "what_happens": "A learner who adds a fourth rule before committing is refused with 'rules.md on main is different from the file you were given.' The message does not say how to go on.",
+     "fix": "Accept added lines, or say in the task to leave the text as it is, and put the restart command in the message."
+    }
+   ],
+   "commands": {
+    "ran": 30,
+    "worked": 30,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "commit_hours",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "stage_part",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "stage_part",
+    "what": "Did the two tasks in the other order, committed the trail by path with git commit trails.md -m 'New trek: Harishchandragad fort, for the winter season', then git stage rules.md with other words in the message. Also tried git add -A followed by git restore --staged, and git add -p.",
+    "accepted": true,
+    "message": "One commit, one change: the trail went in, the scratch notes stayed out."
+   },
+   "wrong_answer": {
+    "task": "stage_part",
+    "what": "git commit -a -m 'Add Harishchandragad', so the private line in notes.txt goes in too.",
+    "refused": true,
+    "message": "notes.txt was committed too. Only trails.md belonged in that commit: stage one file by its name. To begin the chapter again: bash /lab/setup/02.sh, then cd /workspace/02-commits/trails",
+    "helps": true
+   }
+  },
+  {
+   "id": "merge-conflicts",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "Pro Git 3.2 'Basic Merge Conflicts' and 7.8 'Advanced Merging'. Interest 5: Pro Git's conflict is about the footer of a web page; here a GPS track argues with a map, and in the practice merge neither side is right. Depth: deeper than 3.2, which does not mention git merge --abort; 7.8 goes further.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "chapters/05-merge-conflicts.md:249 (Check, tasks resolve_conflict and combine_both)",
+     "quote": "chapters/04-branches.md:237: \"A merged branch has done its job, and you can delete its label.\"",
+     "what_happens": "Merged ravi/rajmachi correctly, Check passed. Then git branch -d ravi/rajmachi, the habit chapter 4 teaches, and Check refuses: 'ravi/rajmachi is not merged into main yet. On main: git merge ravi/rajmachi.' That is false, and the advice ends in 'merge: ravi/rajmachi - not something we can merge'. The same happens with meera/readme. In chapter 4, Check praises this very step ('the finished branch is deleted: well tidied'), and chapter 10 promises to accept it. The learner is stuck; only a restart of the chapter or making the label again by its hash helps.",
+     "fix": "Look for the commit and not for the label: 55e4a84 and 9bb5bf0 are the same for everyone and must be ancestors of main. Then say in the task that deleting the merged branch is fine, as chapter 10 does."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/05-merge-conflicts.md:294 (Check, task combine_both)",
+     "quote": "If the merge is already committed, add the missing line by hand and commit again.",
+     "what_happens": "Added the missing credit by hand, as the lesson says, but without the full stop ('Photos by Meera'). Check refuses with 'Both credits belong in the README: neither side was wrong. Add the missing line by hand', although the line is there. A small first letter ('photos by Meera.') is refused in the same way.",
+     "fix": "Compare without capitals and end punctuation, or print the exact line that Check looks for."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/05-merge-conflicts.md:216 (also line 73)",
+     "quote": "Everything goes back to how it was before the merge started.",
+     "what_happens": "True only if everything was committed before. Tested: a line written in README.md and not committed, git merge season, conflict, git add ., git merge --abort. The line was gone for good and git status said 'working tree clean'. The Git manual warns about this and recommends to commit or stash before a merge. The chapter never says so.",
+     "fix": "Add before the first merge: look at git status, and commit or stash your own work first. Then --abort really brings everything back."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/05-merge-conflicts.md:334 (Check, task resolve_conflict)",
+     "quote": "`git config set --global merge.conflictStyle zdiff3` adds the ancestor's version to the markers.",
+     "what_happens": "With this setting there are four marker lines, and the lesson goes on speaking of three. The search in line 140 does not find ||||||| and Check passes a trails.md that still has '||||||| df53390' in it.",
+     "fix": "Say 'now there are four marker lines to delete', add ||||||| to the search, and let Check look for it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-merge-conflicts.md:15",
+     "quote": "They are nothing of the sort: they are Git being careful",
+     "what_happens": "Read twice: 'nothing of the sort' has nothing clear to point back to, and the idiom is hard for a reader whose first language is not English.",
+     "fix": "Write: They are not errors. Git is being careful: it shows you both versions and waits for a person to decide."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-merge-conflicts.md:326",
+     "quote": "Go deeper: fewer conflicts, and better tools",
+     "what_happens": "Two common cases are missing: one side deleted the file that the other side changed (this conflict has no markers), and a merge without a conflict that is still wrong, so that you read or test the result.",
+     "fix": "Two short paragraphs in the deep dive."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/05-merge-conflicts.md:350",
+     "quote": "`git mergetool` opens a separate merge program",
+     "what_happens": "In the lab it answers 'No known merge tool is available' and 'error: mergetool..cmd not set for tool'.",
+     "fix": "Add '(this lab has none installed)'."
+    }
+   ],
+   "commands": {
+    "ran": 25,
+    "worked": 24,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "resolve_conflict",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "combine_both",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "resolve_conflict",
+    "what": "Took Ravi's whole file with git restore --theirs, wrote my own merge message, merged Meera's branch first with the credits in the other order: accepted. git merge -X theirs: accepted. The same correct merge followed by git branch -d ravi/rajmachi, as chapter 4 teaches: refused.",
+    "accepted": false,
+    "message": "ravi/rajmachi is not merged into main yet. On main: git merge ravi/rajmachi."
+   },
+   "wrong_answer": {
+    "task": "resolve_conflict",
+    "what": "Kept both distance lines, the result of 'Accept Both Changes'.",
+    "refused": true,
+    "message": "Both distances are in trails.md now, but Rajmachi has only one. Keep Ravi's 16 km, delete the line with 15.5 km, then add and commit again.",
+    "helps": true
+   }
+  },
+  {
+   "id": "stash-and-clean",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Pro Git 7.3 'Stashing and Cleaning'. Clarity 5: the chapter first shows what happens when you just switch, which 7.3 does not. Depth 4: 7.3 also has --index, --keep-index, --patch, git stash branch and git clean -x; this chapter has worktrees and the conflict on pop instead.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/08-stash.md:133 (Check, task clean_untracked)",
+     "quote": "If you want them in the stash too, add `-u` (\"untracked\").",
+     "what_happens": "Used git stash -u, fixed main, and pressed Check before the pop. Check says 'ideas.md was deleted too: it was a keeper, and git cannot bring back a file that was never committed' and gives the command to begin the chapter again. That is false: the file is in the stash. A learner who follows the advice throws the first task away. After the pop the message is right again.",
+     "fix": "Before saying that ideas.md is deleted, look for it in the stash, and then say: ideas.md is in your stash, git stash pop brings it back."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/08-stash.md:166",
+     "quote": "On `main`, the word `Sahyadry` in `README.md` must become `Sahyadri`, in a commit of its own.",
+     "what_happens": "Back on feature/lohagad, README.md says Sahyadry again. It looks as if the fix were lost, and the lesson does not mention it.",
+     "fix": "One sentence: your branch still has the old spelling until you merge main into it (chapter 4)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/08-stash.md:75",
+     "quote": "`git stash pop` puts the changes back and removes them from the stash.",
+     "what_happens": "A change that was staged before the stash comes back unstaged. The lesson says it takes changes 'staged or not', but not that the choice made with git add is lost.",
+     "fix": "Add: staged changes come back unstaged; git stash pop --index keeps them staged."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/08-stash.md:233",
+     "quote": "it shows the list and lets you decide file by file",
+     "what_happens": "The menu's first choice, '1: clean', deletes the whole list at once, plans.md too. Deciding file by file is choice 4, 'ask each'.",
+     "fix": "Say: choose 4 (ask each); 1 deletes everything on the list."
+    }
+   ],
+   "commands": {
+    "ran": 29,
+    "worked": 29,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "stash_work",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "clean_untracked",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "stash_work",
+    "what": "No stash at all: git worktree add ../trails-main main, the fix there, worktree removed; then rm -r preview draft.tmp in place of git clean. Also a wip commit in place of the stash, main merged into the branch, the section finished and committed, and ideas.md committed: all accepted.",
+    "accepted": true,
+    "message": "Fix shipped on main, and your unfinished work is back exactly where you left it."
+   },
+   "wrong_answer": {
+    "task": "stash_work",
+    "what": "Switched to main without a stash and ran git commit -am, so the Lohagad lines went into main.",
+    "refused": true,
+    "message": "The half-written Lohagad section ended up on main. Stash it before you switch. To begin the chapter again: bash /lab/setup/08.sh, then cd /workspace/08-stash/trails",
+    "helps": true
+   }
+  },
+  {
+   "id": "remotes",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Pro Git 2.5 'Working with Remotes' and 3.5 'Remote Branches'. This chapter is better on the refused push and on 'divergent branches', which 3.5 does not show. Pro Git explains main and origin/main with five figures; this chapter has none.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/09-remotes.md:312 (Check, task push_work)",
+     "quote": "Add this section to the end of `trails.md`, with an empty line before it",
+     "what_happens": "Typed the section by hand with 'Difficulty: Moderate', a capital M, and pushed it. Check says 'The Visapur section on the server is not complete. Correct it, commit, and push again.' The section looks complete, and the message does not name a line. '9km' without the space, and everything else exact, is refused with the same words. Each try costs another commit and push.",
+     "fix": "Compare without capitals and spaces (the task is about pushing), or name the line that Check looks for."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/09-remotes.md:386",
+     "quote": "On GitHub or GitLab you clone with an HTTPS address and sign in",
+     "what_happens": "GitHub has not accepted the account password for git push over HTTPS since August 2021; the password prompt needs a personal access token. No chapter contains the word token. A learner's first real push after the course fails here.",
+     "fix": "Two sentences: at the password prompt GitHub wants a personal access token, not your password; Git Credential Manager or an SSH key saves you from typing it each time."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/09-remotes.md:80",
+     "quote": ":::diagram{name=\"git-push-pull\"}",
+     "what_happens": "The diagram is a list of five text lines with a dot beside each. It draws no copies, no commits and no labels. The difference between main, origin/main and the server's main is about places, and the chapter plays with five folders (practice, meera, ravi, trails, server). I had to stop and sort out who is who.",
+     "fix": "Draw two boxes, server and your copy, with commits as circles and the labels main and origin/main on them, and move the labels at fetch, pull and push."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-remotes.md:55",
+     "quote": "Now list every branch, the remote ones too (`-a`, \"all\")",
+     "what_happens": "-a is explained, but -v in git remote -v, eight lines earlier, is not.",
+     "fix": "Add: -v (\"verbose\") shows the addresses too."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-remotes.md:327 (Check, task push_work)",
+     "quote": "**Committing but not pushing.** Check says `Visapur is committed but not pushed yet`.",
+     "what_happens": "With the section written but not committed, git push answers 'Everything up-to-date' and Check says only 'There is no Visapur section on the server yet.' Nothing points at the missing commit.",
+     "fix": "When trails.md has the section but no commit has it, say: you wrote it, now commit it and push."
+    }
+   ],
+   "commands": {
+    "ran": 34,
+    "worked": 34,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "pull_changes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "push_work",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "push_work",
+    "what": "Wrote Visapur on a branch of my own with one more line (best season), fetched, rebased the branch on the new main, merged it with a fast-forward and pushed. Also the road through the conflict, with Visapur above Harishchandragad: both accepted.",
+    "accepted": true,
+    "message": "Your Visapur commit is on the server, on top of Ravi's."
+   },
+   "wrong_answer": {
+    "task": "push_work",
+    "what": "Committed Visapur without Ravi's commit and answered the refused push with git push --force.",
+    "refused": true,
+    "message": "Ravi's commit is gone from the server's main. Never force a push over others' work. To begin the chapter again: bash /lab/setup/09.sh, then cd /workspace/09-remotes/trails",
+    "helps": true
+   }
+  },
+  {
+   "id": "inside-git",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Pro Git chapter 10, 'Plumbing and Porcelain' and 'Git Objects'. Interest 5: getting Git's own hash out of sha1sum in one line is lighter than Pro Git's Ruby session and just as convincing. Depth 3: Pro Git first lists what is in .git, then has you build blobs, trees and commits by hand, and draws the object graph.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/12-inside-git.md:19 (also line 6)",
+     "quote": "Everything Git stores is an **object**, and there are three kinds that matter",
+     "what_happens": "The chapter itself shows things Git stores that are not objects: the branch file in .git/refs/heads (line 215) and the index (line 284). Line 288 then adds a fourth kind of object.",
+     "fix": "Write: every version of your files and folders is stored as objects, and three kinds do almost all the work."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-inside-git.md:10",
+     "quote": "This chapter opens `.git` and looks at real objects",
+     "what_happens": "The chapter is called 'What is inside .git' but never lists the folder. config, HEAD, index, logs and hooks stay unnamed or appear only in the deep dive.",
+     "fix": "Start with ls .git and one line for each entry; HEAD and the branch file are known from chapter 4."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-inside-git.md:229 (Check, task blob_hash)",
+     "quote": "Go one step further down in `/workspace/12-inside-git/trails`.",
+     "what_happens": "The step before this task leaves the learner in practice, and this task has no command box with cd. A learner who stays there gets hashes of the wrong repository, and Check says only 'That is not the hash of the trails.md blob.'",
+     "fix": "Add the cd box to the task, and let Check recognise the hashes of practice: 'That is from the practice repository.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-inside-git.md:46",
+     "quote": ":::diagram{name=\"git-objects\"}",
+     "what_happens": "The caption says that a commit points at a tree and a tree at blobs, but the diagram is a list of five text lines with nothing that points at anything.",
+     "fix": "Draw the objects of the practice repository with their first four characters: ce0c to 51c6, 51c6 to 6f8a and 6fa7, 6fa7 to fd71."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-inside-git.md:225",
+     "quote": "Now you know everything a branch is.",
+     "what_happens": "After git gc the file .git/refs/heads/main does not exist any more ('No such file or directory'); the branch is a line in .git/packed-refs. A learner who tries this on an older repository of their own finds no file.",
+     "fix": "Add: in a repository that Git has tidied, the same line is in .git/packed-refs."
+    }
+   ],
+   "commands": {
+    "ran": 23,
+    "worked": 23,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "tree_hash",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "blob_hash",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "blob_hash",
+    "what": "git hash-object trails.md > ../answer-blob.txt, and git log -1 --format=%T for the tree. Also a 7-character hash, capital letters, and spaces around the hash: all accepted.",
+    "accepted": true,
+    "message": "Right: 1adbb97a9b00..., the name of the trails.md blob, computed from its content."
+   },
+   "wrong_answer": {
+    "task": "tree_hash",
+    "what": "Wrote the commit's own hash from git log. Also tried the parent's hash, a whole line copied from cat-file, the expression HEAD^{tree}, and the answer file saved inside trails: each gets a message of its own.",
+    "refused": true,
+    "message": "That is the commit's hash. You need the hash of the tree: git cat-file -p HEAD shows the way.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The lessons are true to the machine: every output I compared matched to the character, apart from my own hashes and dates, and all ten tasks passed on the first try from the lesson alone. Check mostly names the exact slip: it tells the commit's hash from the parent's hash and from another file's blob, and it recognises 'Accept Both Changes'.",
+ "weakest_thing": "In the conflicts chapter Check looks for the branch label and not for the commit, so a correct merge is refused once the learner deletes the merged branch, as chapter 4 taught and praised. After that: every diagram in these chapters is a list of text lines, in a subject that the best courses teach with drawn commits.",
+ "world_class": "almost",
+ "why": "Everything the lessons print is what the machine prints, and the refused push and the conflicts are taught better than in the book most people learn Git from. It is not there yet because Check refuses one correct and likely answer with false advice, and is too exact about a full stop or a capital letter in two more tasks. The chapter on .git is thinner than the best book, and no diagram draws a commit."
+}

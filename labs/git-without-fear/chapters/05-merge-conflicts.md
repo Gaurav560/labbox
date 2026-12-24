@@ -12,9 +12,9 @@ Roads have the same problem where two lanes become one. Most of the time traffic
 A merging traffic sign in Belfast.
 :::
 
-Conflicts frighten beginners, because the terminal says "CONFLICT" and "failed". They are nothing of the sort: they
-are Git being careful, showing you both versions, and waiting for a person to decide. Resolving one takes a minute
-once you have seen how. This chapter makes conflicts boring, which is exactly what they should be.
+Conflicts frighten beginners, because the terminal says "CONFLICT" and "failed". But a conflict is not an error. Git is
+being careful: it shows you both versions, and it waits for a person to decide. Resolving one takes a minute once you
+have seen how. This chapter makes conflicts boring, which is exactly what they should be.
 
 :::mission
 Merge Ravi's branch and keep his GPS distance, then merge Meera's branch and keep both credits.
@@ -37,9 +37,12 @@ git log --oneline --graph --all
 * df53390 Add the README and two trails
 ```
 
-Both started from the same commit, and both changed the same line. Merge Ravi's branch into main, and read what Git says:
+Both started from the same commit, and both changed the same line. Before any merge, make sure that your own work is
+committed. Here it is: the folder is new, and `git status` has nothing to report. (You will see in a moment why this
+matters.) Merge Ravi's branch into main, and read what Git says:
 
 ```bash run
+git status --short
 git merge season
 ```
 
@@ -70,9 +73,9 @@ no changes added to commit (use "git add" and/or "git commit -a")
 
 Nothing is broken. The merge is simply **paused**: everything that could be combined automatically has been, and
 `trails.md` is waiting for you ("path" is Git's word for a file with its folders). `git status` even names your two ways
-forward: fix the file and continue, or `git merge --abort` to go back to exactly how things were before the merge.
+forward: fix the file and continue, or `git merge --abort` to go back to how things were before the merge.
 
-Try the abort now, to see that it is safe:
+Try the abort now:
 
 ```bash run
 git merge --abort
@@ -84,7 +87,13 @@ On branch main
 nothing to commit, working tree clean
 ```
 
-As if you had never started. In the next step you start the merge again, and look at what Git wrote into the file.
+As if you had never started. You could count on that, because all your own work was committed. Suppose you had changed the
+README before the merge, and not committed it. Git would start the merge all the same, because the merge touches only
+`trails.md`. Then your own work and the half-finished merge lie in one folder, and if you now stage everything and abort,
+your change is gone, too. So the habit is: **commit your work before you merge** (or stash it, which is chapter 8). Then
+`git merge --abort` is always a safe way back.
+
+In the next step you start the merge again, and look at what Git wrote into the file.
 :::
 
 :::step{type=concept title="Reading conflict markers"}
@@ -132,18 +141,18 @@ The same thing with Rajmachi's distance, the conflict of your first task: Git pa
 
 :::step{type=example title="Worked example: one conflict, start to finish"}
 Now finish the practice merge. It is still paused from the step before. (If it is not, start it: `cd` to the folder below
-and run `git merge season`.) First find the markers. `grep -n` prints the lines that match, with their numbers, and `-E`
-lets you give several patterns with `|` between them:
+and run `git merge season`.) First find the markers. In a long file you do not search for them by eye, because `git diff`
+has an option for it:
 
 ```bash run
 cd /workspace/05-merge-conflicts/practice
-grep -n -E '<<<<<<<|=======|>>>>>>>' trails.md
+git diff --check
 ```
 
 ```text
-11:<<<<<<< HEAD
-13:=======
-15:>>>>>>> season
+trails.md:11: leftover conflict marker
+trails.md:13: leftover conflict marker
+trails.md:15: leftover conflict marker
 ```
 
 One conflict, from line 11 to line 15. Now read both versions and ask what is **true**. Asha says November to February,
@@ -170,7 +179,7 @@ sed -i '/^<<<<<<</,/^>>>>>>>/c - Best season: November to March' trails.md
 Before you go on, look for markers once more, then tell Git that the file is resolved:
 
 ```bash run
-grep -n -E '<<<<<<<|=======|>>>>>>>' trails.md
+git diff --check
 git add trails.md
 git status
 ```
@@ -184,8 +193,10 @@ Changes to be committed:
         modified:   trails.md
 ```
 
-`grep` printed nothing, so no marker is left. That one search is worth the habit: Git does not read your text, and would
-happily commit a file with the markers still in it, which is embarrassing on a live website. One command is left:
+`git diff --check` printed nothing, so no marker is left. This is worth a habit. Git does not stop you from committing a
+file with the markers still in it, and that is embarrassing on a live website. (If the file is staged already, ask with
+`git diff --staged --check`. The same command also reports spaces at the end of a line, which have nothing to do with
+conflicts.) One command is left:
 
 ```bash run
 git commit --no-edit
@@ -201,7 +212,7 @@ but opens the message in nano first; **Ctrl+X** accepts it.)
 So every conflict goes like this:
 
 1. Read both versions, and decide what is **true**, not which side "wins".
-2. Edit the file, and delete all three marker lines.
+2. Edit the file, and delete all the marker lines. `git diff --check` finds the ones you forgot.
 3. `git add` the file, then commit: the merge commit is made, with both lines of work behind it.
 :::
 
@@ -213,8 +224,8 @@ In the middle of resolving, you feel lost and want to start the merge again from
 - [x] Run `git merge --abort`
 - [ ] Delete the repository, and copy it from the server again
 :::explain
-Everything goes back to how it was before the merge started. `--abort` is there as long as the merge is paused, and it
-throws away only the half-finished merge. A half-resolved file in a commit is the one thing to avoid.
+`--abort` is there as long as the merge is paused. If your own work was committed before the merge, everything goes back to
+how it was, and only the half-finished merge is thrown away. A half-resolved file in a commit is the one thing to avoid.
 :::
 :::
 
@@ -248,14 +259,15 @@ Everything else in the file stays as it is, and no marker line is left. Then fin
 
 You are done when `git status` says `nothing to commit, working tree clean`, and `git log --oneline --graph` shows a
 merge commit on top. (VS Code shows a conflict with buttons above it, such as "Accept Incoming Change". They make the same
-edit for you: "current" is the branch you are on, "incoming" is the one you merge in.)
+edit for you: "current" is the branch you are on, "incoming" is the one you merge in.) If you like to tidy up, delete the
+merged branch, as in chapter 4: Check looks for Ravi's commit in main, not for the label.
 
 The usual slips:
 
 - **`git commit` before `git add`.** Git refuses: `error: Committing is not possible because you have unmerged files.`
   Nothing is lost. Add the file, then commit.
-- **A marker left in the file.** Git accepts it, and Check tells you. Edit it out, then add and commit again: a second
-  commit that repairs the file is fine.
+- **A marker left in the file.** Git accepts it, and Check names the line. Edit it out, then add and commit again: a
+  second commit that repairs the file is fine.
 
 Press **Check**.
 :::
@@ -323,7 +335,7 @@ conflict at all.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: fewer conflicts, and better tools"}
+:::step{type=deep-dive title="Go deeper: fewer conflicts, conflicts without markers, and better tools"}
 **Why conflicts happen less than you fear.** Git compares both sides with their common ancestor, the commit where they
 split. A line that changed on only one side is taken from that side automatically. Only lines changed on **both** sides,
 differently, become conflicts.
@@ -345,18 +357,54 @@ markers. Rajmachi's conflict then looks like this:
 ```
 
 The middle part, after `|||||||`, is what both sides started from: 15 km. Now you can see what each side **did**, and many
-people find conflicts much easier to read this way.
+people find conflicts much easier to read this way. There are **four** marker lines to delete now, and `git diff --check`
+finds the new one, too.
+
+**A conflict without markers.** What if one side changed a file and the other side **deleted** it? There are no two texts to
+show, so Git writes no markers. Try it in the practice repository. A branch called `shorter` deletes the README, while main
+adds a line to it:
+
+```bash run
+cd /workspace/05-merge-conflicts/practice
+git switch -c shorter
+git rm README.md
+git commit -m 'Remove the README'
+git switch main
+echo 'Written by three friends.' >> README.md
+git commit -am 'Say who writes Trails'
+git merge shorter
+```
+
+The last answer is the interesting one:
+
+```text
+CONFLICT (modify/delete): README.md deleted in shorter and modified in HEAD.  Version HEAD of README.md left in tree.
+Automatic merge failed; fix conflicts and then commit the result.
+```
+
+"Modified in HEAD, deleted in shorter": the question is only whether the file should exist. To keep it, stage it with
+`git add README.md`. To delete it, stage the deletion with `git rm README.md`. Then commit, as always. Here, keep it:
+
+```bash run
+git add README.md
+git commit --no-edit
+```
+
+**A merge without a conflict can still be wrong.** Git compares lines, not meaning. Suppose Asha gives the page `tips.md` a
+new name on main, and Ravi adds a link to `tips.md` on his branch. They changed different lines, so there is no conflict,
+and the link leads nowhere. So look at the result after every merge, and in a project with tests, run them.
 
 **Merge tools.** Editors such as VS Code show conflicts with buttons, or side by side, and `git mergetool` opens a separate
-merge program. They change how it looks, not what you decide.
+merge program (this lab has none installed). They change how it looks, not what you decide.
 :::
 
 :::step{type=recap}
 You can now:
 
 - explain when Git can merge by itself and when it must ask: the same lines changed on both sides;
-- read conflict markers: your side, their side, and the separator;
-- resolve a conflict by editing, `git add`, then `git commit`, or abandon it safely with `git merge --abort`;
+- read conflict markers: your side, their side, and the separator, and find the last ones with `git diff --check`;
+- resolve a conflict by editing, `git add`, then `git commit`;
+- go back to the start with `git merge --abort`, which is safe because you commit your own work before you merge;
 - choose a resolution by what is true: one side, the other, a combination, or both.
 
 That completes Part 1. Next, Part 2 starts with chapter 6: undoing mistakes before anyone else sees them.

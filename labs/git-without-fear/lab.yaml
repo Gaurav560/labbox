@@ -3,13 +3,13 @@ version: 2
 title: Git without fear
 subtitle: From your first commit to conflicts, undoing anything, pull requests and releases, on real repositories.
 description: "Learn Git from the beginning: why version control exists, commits, history, branches, merge conflicts,
-  undoing local and shared mistakes, stash, remotes, pull requests, rebase, what is inside .git, good habits and
-  releases, by looking after Trails, a small website about treks in the Sahyadri hills."
+  undoing local and shared mistakes, stash, remotes, pull requests and forks, rebase and cherry-pick, what is inside
+  .git, good habits and releases, by looking after Trails, a small website about treks in the Sahyadri hills."
 language: bash
 track: devops
 tags: [git]
 level: beginner
-estimated_minutes: 610
+estimated_minutes: 725
 cover_scene: "A trekking trail map in the Sahyadri hills drawn as a branching tree of commits, with small flags at each merge."
 cover: cover.svg
 cover_credit: { by: "Logos: git", source: "devicon (MIT)" }
@@ -41,7 +41,7 @@ chapters:
 - id: why-version-control
   title: Why version control exists
   file: chapters/01-why-version-control.md
-  minutes: 40
+  minutes: 50
   folder: 01-why-version-control
   part: Starting out
   setup:
@@ -72,7 +72,7 @@ chapters:
 - id: 01-commit-branch-merge
   title: Commits
   file: chapters/02-commits.md
-  minutes: 40
+  minutes: 45
   folder: 02-commits
   setup:
   - bash
@@ -104,7 +104,7 @@ chapters:
 - id: history
   title: Reading history
   file: chapters/03-history.md
-  minutes: 45
+  minutes: 50
   folder: 03-history
   setup:
   - bash
@@ -134,7 +134,7 @@ chapters:
 - id: branches
   title: Branches and merging
   file: chapters/04-branches.md
-  minutes: 45
+  minutes: 55
   folder: 04-branches
   setup:
   - bash
@@ -166,7 +166,7 @@ chapters:
 - id: merge-conflicts
   title: Merge conflicts
   file: chapters/05-merge-conflicts.md
-  minutes: 45
+  minutes: 50
   folder: 05-merge-conflicts
   setup:
   - bash
@@ -263,7 +263,7 @@ chapters:
 - id: stash-and-clean
   title: Stash and clean
   file: chapters/08-stash.md
-  minutes: 40
+  minutes: 45
   folder: 08-stash
   setup:
   - bash
@@ -295,7 +295,7 @@ chapters:
 - id: remotes
   title: 'Remotes: push and pull'
   file: chapters/09-remotes.md
-  minutes: 45
+  minutes: 60
   folder: 09-remotes
   part: Working with others
   setup:
@@ -326,7 +326,7 @@ chapters:
 - id: pull-request
   title: A pull request, end to end
   file: chapters/10-pull-request.md
-  minutes: 45
+  minutes: 60
   folder: 10-pull-request
   setup:
   - bash
@@ -356,7 +356,7 @@ chapters:
 - id: rebase
   title: Rebase or merge?
   file: chapters/11-rebase.md
-  minutes: 45
+  minutes: 60
   folder: 11-rebase
   setup:
   - bash
@@ -386,7 +386,7 @@ chapters:
 - id: inside-git
   title: What is inside .git
   file: chapters/12-inside-git.md
-  minutes: 40
+  minutes: 55
   folder: 12-inside-git
   setup:
   - bash
@@ -417,7 +417,7 @@ chapters:
 - id: good-habits
   title: 'Good habits: ignore, tag, release'
   file: chapters/13-good-habits.md
-  minutes: 40
+  minutes: 55
   folder: 13-good-habits
   part: Habits and capstone
   setup:

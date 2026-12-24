@@ -7,6 +7,7 @@ its own folder here. It is made fresh when you open the chapter. Inside it you f
 - `practice`: a small repository for the examples of the chapter. Try things out in it as much as you like.
   (Chapters 3 and 14 work in `trails` only.)
 - `server`: in some chapters, the repositories that play the server. In real life that would be GitHub or GitLab.
+- Some chapters have one or two more folders, such as `meera` or `conflict`. The lesson says what they are for.
 
 To begin a chapter again, run its setup, and go into the folder again. For chapter 5:
 

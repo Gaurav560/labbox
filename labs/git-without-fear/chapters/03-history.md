@@ -227,57 +227,20 @@ The usual slip: **the commit that added the line.** Check recognises it and says
 Press **Check**.
 :::
 
-:::step{type=predict title="Quick check (1 of 2)"}
-:::question
-Which command shows only the commits that touched `README.md`?
-:::
-- [ ] `git log README.md --oneline`
-- [ ] `git log --oneline --author=README.md`
-- [x] `git log --oneline -- README.md`
-:::explain
-Everything after `--` is a file name. Here it finds one commit, `fa60e0b Add the README`. Options must come before the
-file name: `git log README.md --oneline` stops with `fatal: option '--oneline' must come before non-option arguments`.
-`--author` looks at who made a commit, not at files.
-:::
-:::
+:::step{type=example title="Worked example: find a bad commit by halves"}
+`blame` and `-S` find a **text**. Often you have no text to look for. You only know that something is wrong today, and
+that it was right a month ago: a page does not open, a total is wrong. There may be a thousand commits between the two,
+and nobody wants to test them one by one.
 
-:::step{type=predict title="Quick check (2 of 2)"}
-:::question
-A line was deleted last month, and you want to know who deleted it. Which tool fits?
-:::
-- [ ] `git blame` on today's version of the file
-- [x] `git log -S` with some text from that line
-- [ ] `git status`, which lists the deleted lines
-:::explain
-Blame only shows lines that still exist. `-S` finds the commit in which the text disappeared, and its author. `git status`
-knows only about changes that are not committed yet.
-:::
-:::
+`git bisect` (to bisect is to cut in two) finds the first wrong commit by halves. It gives you the commit in the middle,
+and you test that one. If it is good, the mistake came later, and the older half is out. If it is bad, the newer half is
+out. Then the same with the rest, until one commit is left.
 
-:::step{type=deep-dive title="Go deeper: comparing any two versions, and finding a bug by halves"}
-**Compare any two commits.** `git diff 5e82d81 HEAD` shows everything that changed between them. With `--stat` you get a
-summary instead:
+Try it on a mistake that you know already, the 51 km, so you can see that the answer is right. First tell Git one bad
+commit and one good one:
 
 ```bash run
 cd /workspace/03-history/trails
-git diff --stat 5e82d81 HEAD
-```
-
-```text
- trails.md | 14 ++++++++++++--
- 1 file changed, 12 insertions(+), 2 deletions(-)
-```
-
-`HEAD` always means "the commit you are on now", and `HEAD~2` means two commits before it.
-
-**See a file as it was.** `git show 5e82d81:trails.md` prints the whole file as it was in that commit, and changes
-nothing.
-
-**Find the commit that broke something: git bisect.** Sometimes you know "it was right in this old commit, it is wrong
-now", and there are a thousand commits between the two. `git bisect` finds the first wrong one by halves. You tell it one
-bad commit and one good one:
-
-```bash run
 git bisect start
 git bisect bad
 git bisect good 5e82d81
@@ -338,8 +301,11 @@ Date:   Mon Nov 9 22:30:00 2026 +0530
  1 file changed, 1 insertion(+), 1 deletion(-)
 ```
 
-Two tests, and the culprit is found. In a history of 1,000 commits it takes about 10. The last step is important: your
-folder still shows an old commit. Go back to where you were:
+It is the commit that `blame` named, found with two tests. In a history of 1,000 commits, about 10 tests are enough,
+because each test throws away half of what is left.
+
+The last step is important. Your folder still shows an old commit, and `git status` says `You are currently bisecting`. Go
+back to where you were:
 
 ```bash run
 git bisect reset
@@ -349,6 +315,69 @@ git bisect reset
 Previous HEAD position was 0912977 Tidy up the Rajmachi section
 Switched to branch 'main'
 ```
+
+If you ever get lost in the middle of a bisect, `git bisect reset` is also the way out.
+:::
+
+:::step{type=predict title="Quick check (1 of 2)"}
+:::question
+Which command shows only the commits that touched `README.md`?
+:::
+- [ ] `git log README.md --oneline`
+- [ ] `git log --oneline --author=README.md`
+- [x] `git log --oneline -- README.md`
+:::explain
+Everything after `--` is a file name. Here it finds one commit, `fa60e0b Add the README`. Options must come before the
+file name: `git log README.md --oneline` stops with `fatal: option '--oneline' must come before non-option arguments`.
+`--author` looks at who made a commit, not at files.
+:::
+:::
+
+:::step{type=predict title="Quick check (2 of 2)"}
+:::question
+A line was deleted last month, and you want to know who deleted it. Which tool fits?
+:::
+- [ ] `git blame` on today's version of the file
+- [x] `git log -S` with some text from that line
+- [ ] `git status`, which lists the deleted lines
+:::explain
+Blame only shows lines that still exist. `-S` finds the commit in which the text disappeared, and its author. `git status`
+knows only about changes that are not committed yet.
+:::
+:::
+
+:::step{type=deep-dive title="Go deeper: comparing any two versions, and a bisect that runs by itself"}
+**Compare any two commits.** `git diff 5e82d81 HEAD` shows everything that changed between them. With `--stat` you get a
+summary instead:
+
+```bash run
+cd /workspace/03-history/trails
+git diff --stat 5e82d81 HEAD
+```
+
+```text
+ trails.md | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+```
+
+`HEAD` always means "the commit you are on now", and `HEAD~2` means two commits before it.
+
+**See a file as it was.** `git show 5e82d81:trails.md` prints the whole file as it was in that commit, and changes
+nothing.
+
+**Let a program do the testing.** `git bisect run` does the whole search alone, if a command can do the test for you. Git
+runs the command on every commit that it tries. If the command succeeds, the commit is good; if it fails, the commit is
+bad. Here the test is "there is no 51 km in trails.md". (`grep -q` searches without printing anything, `!` turns yes into
+no, and `sh -c` makes one command of it all.)
+
+```bash run
+git bisect start HEAD 5e82d81
+git bisect run sh -c '! grep -q "51 km" trails.md'
+git bisect reset
+```
+
+It prints the same steps as before, and ends with the same commit, `28c3b1d`. A project with automatic tests puts its test
+command there, and the search needs nobody.
 
 **The history of one line.** `git log -L 4,4:trails.md` shows every commit that ever changed line 4 of `trails.md`, with
 the diffs.
@@ -362,7 +391,8 @@ sed -i 's/51 km/15 km/' trails.md
 git commit -am "Correct Rajmachi's distance: 28c3b1d swapped the digits"
 ```
 
-(`-am` is `-a` and `-m` together: stage every changed file that Git tracks, and commit with this message.)
+(`-am` is `-a` and `-m` together: stage every changed file that Git tracks, and commit with this message. The message
+stands in double quotes, because it has an apostrophe in it.)
 :::
 
 :::step{type=recap}

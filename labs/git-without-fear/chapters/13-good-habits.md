@@ -286,6 +286,88 @@ In both cases, `git tag -d v1.0` deletes the tag, and you tag again.
 Press **Check**.
 :::
 
+:::step{type=try title="One more file for day one: .gitattributes"}
+Asha writes on Windows, Ravi on Linux, and one day a diff says that **every** line of a page has changed, although nobody changed a
+word. The reason is something you cannot see: the end of a line.
+
+A text file marks the end of each line with an invisible character. Linux and macOS use one, called **LF** and written `\n`. Windows
+uses two, called **CRLF** and written `\r\n`. Your editor shows both in the same way, but Git compares every character.
+
+See it once. The first command plays an editor on Windows: it puts a `\r` at the end of every line of `tips.md`, and changes nothing else.
+Then look at the diff. (Press `q` if the pager opens.)
+
+```bash run
+cd /workspace/13-good-habits/practice
+sed -i 's/$/\r/' tips.md
+git diff
+```
+
+```text
+diff --git a/tips.md b/tips.md
+index a469a7e..1efe5b1 100644
+--- a/tips.md
++++ b/tips.md
+@@ -1,3 +1,3 @@
+-# Tips
+-
+-- Start early.
++# Tips^M
++^M
++- Start early.^M
+```
+
+`^M` is how Git shows you the extra character. Three lines out, three lines in, and not one word is different. In a real project, a diff
+like this hides the one line that matters, and it makes merge conflicts out of nothing.
+
+The cure is a small file at the top of the repository, `.gitattributes`, with one rule in it:
+
+```bash run
+echo '* text=auto' > .gitattributes
+git add .gitattributes tips.md
+git status --short
+```
+
+```text
+warning: in the working copy of 'tips.md', CRLF will be replaced by LF the next time Git touches it
+A  .gitattributes
+?? keep.tmp
+```
+
+`*` means every file, and `text=auto` means: if it is a text, store it with LF, whatever the editor on this computer writes. (Git sees
+by itself that a photo is not a text, and leaves it alone.) The warning says the same thing in Git's words. It is not an error.
+
+And `tips.md` is not on the list of changes any more. With its line ends stored as LF, it is the same as in the last commit, which is the
+truth: nobody changed a word. You can see both sides with `git ls-files --eol` ("end of line"):
+
+```bash run
+git ls-files --eol
+```
+
+```text
+i/lf    w/lf    attr/text=auto          .gitattributes
+i/lf    w/lf    attr/text=auto          .gitignore
+i/lf    w/lf    attr/text=auto          README.md
+i/lf    w/crlf  attr/text=auto          tips.md
+```
+
+`i/` is what Git stores (`i` for index, the staging area), and `w/` is what lies in your working folder. On your disk `tips.md` may keep its
+Windows line ends. Only what Git stores must be the same for everyone. Commit the rule, so that the whole team has it:
+
+```bash run
+git commit -m 'Store text files with the same line ends'
+```
+
+```text
+[main 57cc8f8] Store text files with the same line ends
+ 1 file changed, 1 insertion(+)
+ create mode 100644 .gitattributes
+```
+
+**On your own computer.** Git for Windows asks about line ends when you install it. The usual answer sets `core.autocrlf` to `true`: CRLF on
+your disk, LF in the repository. That is a setting of your computer, so it helps only you. `.gitattributes` is in the repository, so it helps
+everybody who clones it. That is why a new project gets both files on day one: `.gitignore` and `.gitattributes`.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Which `.gitignore` ignores every `.log` file, but not `keep.log`?
@@ -312,7 +394,51 @@ gets it.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: version numbers, release notes and global ignores"}
+:::step{type=deep-dive title="Go deeper: a hook that stops a key, version numbers and release notes"}
+**A hook: Git runs a program of yours.** In `.git/hooks` you can put small programs that Git starts at certain moments. The one called
+`pre-commit` runs before every commit, and if it fails, there is no commit. Here is one that looks for a key in the lines you are about to
+commit. The second command makes it a program (`chmod +x` means "this file may be run"):
+
+```bash run
+cd /workspace/13-good-habits/practice
+printf '#!/bin/sh\nif git diff --staged | grep "^+.*API_KEY="; then\n  echo "Stop: this commit has a key in it."\n  exit 1\nfi\n' > .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+cat .git/hooks/pre-commit
+```
+
+```text
+#!/bin/sh
+if git diff --staged | grep "^+.*API_KEY="; then
+  echo "Stop: this commit has a key in it."
+  exit 1
+fi
+```
+
+Read it like this: if an added line (`+`) of the staged changes has `API_KEY=` in it, say so, and end with an error (`exit 1`). Now make the
+mistake:
+
+```bash run
+echo 'MAPS_API_KEY=not-a-real-key' > settings.md
+git add settings.md
+git commit -m 'Add the settings'
+```
+
+```text
++MAPS_API_KEY=not-a-real-key
+Stop: this commit has a key in it.
+```
+
+`grep` printed the line, the hook stopped, and `git log --oneline -1` shows that no commit was made. Take the file away again:
+
+```bash run
+git restore --staged settings.md
+rm settings.md
+```
+
+A hook is a help for **you**, not a rule for the team. `.git/hooks` is not a part of what Git stores, so nobody gets your hook with a clone,
+and `git commit --no-verify` skips it. Teams keep their hooks in an ordinary folder of the project, for example `hooks`, and everybody runs
+`git config set core.hooksPath hooks` once. What must hold for everybody belongs on the server: the tests on every pull request (chapter 10).
+
 **Semantic versioning.** Many projects number their releases MAJOR.MINOR.PATCH. A patch (1.0.1) fixes bugs, a minor version (1.1.0) adds
 features without breaking anything, and a major version (2.0.0) may break things that worked before. With a tag such as `v1.4.2`, anyone
 can check out exactly that version.
@@ -334,7 +460,9 @@ You can now:
 - keep dependencies, logs and secrets out of history with a committed `.gitignore`, using names, `*`, folders and `!`;
 - find out why a file is ignored with `git check-ignore -v`, and remember that ignoring does not untrack;
 - tag a release with an annotated tag, `git tag -a v1.0 -m ...`, on any commit;
-- push tags, by name or with `--tags`, and replace a tag that marks the wrong commit.
+- push tags, by name or with `--tags`, and replace a tag that marks the wrong commit;
+- keep line ends the same for a whole team with `.gitattributes`, and read a diff full of `^M`;
+- if you went deeper: write a hook that stops a commit with a key in it.
 
 Next, chapter 14, the capstone: rescue a messy repository and ship a release.
 

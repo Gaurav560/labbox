@@ -13,8 +13,10 @@ who() { export GIT_AUTHOR_NAME="$1" GIT_AUTHOR_EMAIL="$(echo "$1" | tr 'A-Z' 'a-
 who Asha
 # commit DATE MESSAGE: commit what is staged, at a fixed date.
 commit() { GIT_AUTHOR_DATE="$1" GIT_COMMITTER_DATE="$1" git commit -q -m "$2"; }
-# fresh FOLDER: start a chapter folder from nothing. Only what the setups make is removed; other files stay.
-fresh() { mkdir -p "/workspace/$1"; cd "/workspace/$1"; rm -rf practice trails server meera ravi conflict answer-*.txt; }
+# fresh FOLDER: start a chapter folder from nothing. Only what the setups and the lessons make is removed; other files
+# stay.
+fresh() { mkdir -p "/workspace/$1"; cd "/workspace/$1"
+          rm -rf practice trails server meera ravi conflict practice-main packing-list fork answer-*.txt; }
 # ready FOLDER: the last line of a setup, for a learner who ran it by hand.
 ready() { echo "Fresh again: $(cd "/workspace/$1" && ls -d */ | tr -d '/' | paste -sd ' ') in /workspace/$1"; }
 # The Trails website's first files.

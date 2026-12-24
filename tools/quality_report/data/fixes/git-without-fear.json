@@ -416,23 +416,350 @@
    "was": "Said Reset lab for everything.",
    "now": "Explain practice, trails, server and how to begin one chapter again.",
    "kind": "other"
+  },
+  {
+   "where": "tests/check.py, chapter 5 (05-merge-conflicts.md:249)",
+   "was": "HIGH: a right merge was refused after `git branch -d ravi/rajmachi`, the habit that chapter 4 teaches. Check looked for the branch label.",
+   "now": "Check looks for the commits (55e4a84, 9bb5bf0) in main, not for labels. The task says that deleting the merged branch is fine. A squash or a line typed by hand gets its own message with the way out, also by hash when the label is gone.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, all chapters with a branch (4, 5, 7, 8, 10, 11, 14)",
+   "was": "Same mistake looked for everywhere: a tidy learner deletes or renames branches, adds tags, stashes, works in another order or in a worktree, commits more on main afterwards.",
+   "now": "118 new cases tried by hand (list under tests). Changed for them: chapter 4 (merged in a worktree, rebased and merged, a label deleted), 7 (rescued merged into main and deleted; put back with reset, cherry-pick or by hand), 8 (finished, merged and deleted), 10 (feature/torna merged and deleted on the server and here; the server keeps a list of what it received, so an unpushed branch is told from a deleted one), 11 (squashed, merged and deleted, branch renamed), 14 (feature/maps deleted, one more commit on main).",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, chapter 5 task combine_both (05:294)",
+   "was": "'Photos by Meera' without its full stop, or in small letters, was refused with 'add the missing line by hand', although the line was there.",
+   "now": "Accepted: a line counts without capitals, spaces, the dash in front and the full stop at the end. A misspelled credit is refused with the words: You wrote \"...\" where \"...\" should be.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, chapter 9 task push_work (09:312)",
+   "was": "'Difficulty: Moderate' and '9km' were refused with 'The Visapur section on the server is not complete', and no line was named.",
+   "now": "Both are accepted. A line that is really different is named, with what the learner wrote and what should be there. The same comparison now holds for every line of text in chapters 2, 4, 5, 6, 7, 9, 10, 11 and 14.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, chapter 8 task clean_untracked (08:133)",
+   "was": "After `git stash -u`, before the pop, Check said that ideas.md was deleted for good and told the learner to begin the chapter again. The file was in the stash.",
+   "now": "Check looks into the stash first and says which entry has it and how to bring it back. The same look into the stash was added in chapters 2, 6 and 8 for work that is put aside.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-merge-conflicts.md:73 and 216",
+   "was": "'Everything goes back to how it was before the merge started.' Not true with uncommitted work: staged with the merge and then aborted, it is gone for good.",
+   "now": "Before the first merge: look at git status and commit your own work. The abort step says what is lost otherwise (tried again), the question says 'if your own work was committed before the merge', and the recap has it.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-commits.md:208",
+   "was": "The lesson recommends the message \"Fix Kalsubai's season\", and all commands write messages in single quotes. Typed that way, the terminal waits at `>`; nothing explained it.",
+   "now": "New paragraph 'An apostrophe in the message' in chapter 2: double quotes, what the `>` line means, Ctrl+C. The commands in chapters 2 and 3 with such messages use double quotes and say why.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-remotes.md:386",
+   "was": "'Clone with an HTTPS address and sign in': GitHub accepts no account password since August 2021, and the word token stood nowhere.",
+   "now": "The new step 'Put your own project on a server' has the three ways to sign in (Git Credential Manager, a token, an SSH key) with today's commands and menu names from GitHub's docs, and says that a token is a password.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-remotes.md:80",
+   "was": "The diagram of fetch, pull and push was a list of five text lines: no copies, no commits, no labels. Who is who in the five folders was nowhere.",
+   "now": "Replaced by a table that goes step by step: the server and your copy, each with its commits and with the labels main and origin/main, before and after each command. A small table before it says what each folder plays.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, chapter 2",
+   "was": "The message 'update' passed without a word, and 'Add the safety rules' was praised as 'says what and why'.",
+   "now": "It still passes, with a friendly wish for the next message when it is one of the words that the lesson warns about (also in chapter 11). The praise says 'what the commit does'.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, chapter 2 task commit_hours",
+   "was": "A learner who added a rule of their own was refused, without a way out.",
+   "now": "Added lines are accepted. If a given line is missing or changed, Check names it and says that a second commit is fine.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-commits.md:136",
+   "was": "A new file does not appear in git diff, and the lesson did not say why. git diff --staged was a habit in the recap that the learner never ran.",
+   "now": "Both in the lesson: the reason, and git diff --staged before the first commit of the worked example.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-commits.md:263",
+   "was": "After a restart of the chapter, git status shows two more files than the lesson.",
+   "now": "One sentence says which two, and why.",
+   "kind": "output differs",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-merge-conflicts.md:334 and tests/check.py",
+   "was": "With merge.conflictStyle zdiff3 there are four marker lines; the search and Check did not know `|||||||`.",
+   "now": "The lesson shows the block with four markers and says so. The search is now `git diff --check`, which finds all four; Check finds and names the line, too.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-merge-conflicts.md:15",
+   "was": "'Nothing of the sort' was hard to read.",
+   "now": "'But a conflict is not an error. Git is being careful: it shows you both versions, and it waits for a person to decide.'",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-merge-conflicts.md:326",
+   "was": "Two common cases were missing: a file changed on one side and deleted on the other, and a merge without a conflict that is wrong.",
+   "now": "Both in Go deeper; the first one is run in the practice folder.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-merge-conflicts.md:350",
+   "was": "git mergetool does not work in the lab.",
+   "now": "'(this lab has none installed)'",
+   "kind": "output differs",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-stash.md:166",
+   "was": "Back on the branch, the README has the old spelling again; it looked as if the fix were lost.",
+   "now": "One paragraph in the task: the fix is on main, and the branch gets it with the next merge.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-stash.md:75",
+   "was": "Staged changes come back unstaged from the stash; not said.",
+   "now": "Said, with `git stash pop --index`.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-stash.md:233",
+   "was": "'lets you decide file by file': the first choice of `git clean -i`, clean, deletes the whole list.",
+   "now": "Choose `4: ask each`; not `1: clean`, that deletes the whole list at once.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-remotes.md:55",
+   "was": "`-v` in git remote -v was not explained.",
+   "now": "Explained where it stands first.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-remotes.md:327 and tests/check.py",
+   "was": "Section written but not committed: git push says 'Everything up-to-date', and Check said only that there is no Visapur on the server.",
+   "now": "New slip in the lesson, and Check says: you wrote it, commit it, then push.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-inside-git.md:6 and 19",
+   "was": "'Everything Git stores is an object.' Branch files and the index are not.",
+   "now": "'Every version of your files and folders is stored as an object, and three kinds do almost all the work.'",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-inside-git.md:10",
+   "was": "The chapter 'What is inside .git' never listed the folder.",
+   "now": "It begins with `ls .git` and a table with one line for each entry, with the chapter in which the learner met it.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-inside-git.md:229 and tests/check.py",
+   "was": "The task had no cd, after a step in practice; hashes of practice were refused without a hint.",
+   "now": "The task has its cd box and names this slip; Check recognises the objects of practice.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-inside-git.md:46",
+   "was": "The picture of commit, tree and blob was a list without arrows.",
+   "now": "Replaced by a drawing in text: the five real objects of the practice repository, with arrows from each to the ones it names.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-inside-git.md:225, 04-branches.md:297",
+   "was": "'A branch is a file in .git/refs/heads': after git gc the file is gone.",
+   "now": "Both places name .git/packed-refs, and in chapter 12 the learner runs git gc and sees it. The quiz in chapter 4 uses git rev-parse.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/01-why-version-control.md, 'Git on your own computer'",
+   "was": "Installing Git and the first settings stood in four lines of Go deeper.",
+   "now": "Install commands of today for each system, the refusal without a name (run), the five settings for day one, where settings live and which one wins (run).",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-remotes.md, 'Put your own project on a server'",
+   "was": "No chapter put an existing project online: git remote add origin was never typed.",
+   "now": "Run against the lab's server from git init to the first push -u, then the same for GitHub as an exact how-to for the own computer.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-pull-request.md, 'Working from a fork'",
+   "was": "Forks were two sentences in Go deeper.",
+   "now": "New project server/club/trail-signs.git in the setup: fork, branch, refused push to the original, push to the fork, upstream, fork brought up to date. All run.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/11-rebase.md, 'Take one commit from another branch: cherry-pick'",
+   "was": "The word cherry-pick was nowhere in the course.",
+   "now": "New branch feature/maps in the practice repository; one correction taken from it, with the picture before and after, -x, a conflict, and when it is the right tool.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-inside-git.md, 'Build a commit by hand'",
+   "was": "The learner only looked at objects.",
+   "now": "Blob, index, tree, commit and label made with hash-object -w, update-index, write-tree, commit-tree and update-ref. At the end a table says what git add and git commit do inside.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-good-habits.md, 'One more file for day one: .gitattributes'",
+   "was": "Line ends (CRLF) and .gitattributes were nowhere in the course.",
+   "now": "The learner makes the ^M diff, writes the rule `* text=auto`, and sees both sides with git ls-files --eol.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-history.md, 'Worked example: find a bad commit by halves'",
+   "was": "git bisect stood in Go deeper.",
+   "now": "In the main lesson, step by step. Go deeper has git bisect run, which searches alone.",
+   "kind": "moved",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-branches.md, 'Names for any commit, and standing on one'",
+   "was": "HEAD~1, HEAD^2 and a detached HEAD stood in Go deeper or in passing, although chapter 6 uses HEAD~1.",
+   "now": "A step in the main lesson: the four names, an old commit in the folder, a commit made there, the warning, and the way to keep it.",
+   "kind": "moved",
+   "round": 2
+  },
+  {
+   "where": "chapters/11-rebase.md, 'Worked example: a conflict in a rebase, and a safe forced push'",
+   "was": "The conflict stood in Go deeper and was not run to the end; --force-with-lease was only named.",
+   "now": "In the main lesson, from the conflict to the server: the swapped sides, --continue, the refused push, --force-with-lease. The setup gives this repository a server.",
+   "kind": "moved",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-remotes.md, 'Both sides moved: three answers to git pull'",
+   "was": "Only the merge was shown; rebase and stop were one line each.",
+   "now": "A step of its own: all three answers are run once.",
+   "kind": "moved",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-pull-request.md, 'How teams organise their branches'",
+   "was": "Trunk-based, Git flow and protected branches were named in chapter 14.",
+   "now": "A step in the main lesson: the three ways, what each fits, the note that the author of Git flow added in 2020, and a protected main.",
+   "kind": "moved",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-commits.md, Go deeper",
+   "was": "git add -p, git mv and git rm were one sentence each.",
+   "now": "A complete walk through git add -p with its real screens; a rename and a deletion, and the way back.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/06-undo-local.md, Go deeper",
+   "was": "'Tools such as git filter-repo' was all about a file that must leave every commit.",
+   "now": "Revoke the key first; then GitHub's exact commands for the own computer, and what they cost the team.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-stash.md, 10-pull-request.md, 12-inside-git.md, 13-good-habits.md, Go deeper",
+   "was": "Worktrees, tests on every pull request, packs and hooks were only described.",
+   "now": "Each has something to run now: a second folder with git worktree, a small test of trails.md (with the GitHub Actions file of today), git gc with the objects counted before and after, and a pre-commit hook that stops a key.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-branches.md",
+   "was": "Aliases were nowhere in the course.",
+   "now": "git graph, the alias for the command that the chapter types most.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-remotes.md, second visit",
+   "was": "Found by my own run: a learner who does chapter 9 again has pull.rebase in the settings, so git pull does not ask; nano opens instead.",
+   "now": "One remark under the question says what happened and how to go on. Tried.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-inside-git.md, 13-good-habits.md",
+   "was": "Found by running all 225 lesson commands in a terminal of 12 rows: the variable $commit is unknown in a new terminal; the diff full of ^M opens the pager.",
+   "now": "One sentence each.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-branches.md:258",
+   "was": "'git branch -d refuses if the work is not merged anywhere yet.' It compares with the branch you are on.",
+   "now": "Corrected, and tried: merged into another branch, refused on main.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml",
+   "was": "Minutes did not fit the longer chapters.",
+   "now": "50, 45, 50, 55, 50, 45, 45, 45, 60, 60, 60, 55, 55, 50 minutes; together 725. (validate allows at most 60 for one chapter.) The description names forks and cherry-pick.",
+   "kind": "other",
+   "round": 2
   }
  ],
  "not_fixed": [
   {
-   "where": "frontend, Lite editor",
-   "what": "An open tab keeps the old text after Git changed the file on disk.",
-   "why": "It lies outside the lab. The lessons warn where it matters; see outside."
-  },
-  {
    "where": "learners who already have a machine",
-   "what": "They keep the old image with Git 2.43 and without the practice folders until they press Reset lab.",
-   "why": "The platform never replaces an existing machine. Chapter 1 and the README in the folder say what to do."
+   "what": "They keep the old image: Git 2.43 and no practice folders (v1), or the v2 of the first repair, without the fork project of chapter 10 and the server of chapter 11's folder conflict.",
+   "why": "The platform never replaces an existing machine. Reset lab gives the new one; chapter 1 and the README in the folder say so."
   },
   {
    "where": "chapters/03-history.md and 14-capstone.md",
    "what": "No practice folder there.",
    "why": "On purpose: chapter 3 only reads, and the capstone has no worked example."
+  },
+  {
+   "where": "chapters/03-history.md, 11-rebase.md",
+   "what": "git bisect, cherry-pick and the conflict in a rebase have no task with Check, although COURSE_GAPS.md asks for one each.",
+   "why": "No new tasks are allowed now. The learner runs each of them from start to finish in the lesson."
+  },
+  {
+   "where": "chapters/09-remotes.md, 10-pull-request.md",
+   "what": "A real repository on GitHub, and a pull request on its page.",
+   "why": "The machine has no internet. An exact how-to for the own computer is there; a chapter for it waits for the owner (COURSE_GAPS.md)."
   }
  ],
  "report_was_wrong": [
@@ -447,10 +774,6 @@
  ],
  "outside": [
   {
-   "file": "frontend/src/pages/LabPage.tsx",
-   "change": "In the Lite editor, read an open file again when it changed on disk (git switch, merge, restore), or warn before saving over it."
-  },
-  {
    "file": "deploy (release.sh, AWS server)",
    "change": "The new image labbox/git-without-fear:v2 compiles Git: the build needs mirrors.edge.kernel.org or www.kernel.org and 1 to 4 minutes. Or copy the image with docker save, as for new base images."
   },
@@ -461,13 +784,18 @@
   {
    "file": "frontend/tools/home-shots.mjs:32, frontend/src/components/HeroTour.tsx:129",
    "change": "They show this lab with /workspace/kitchen and menu.txt, a project it no longer has. The project is Trails."
+  },
+  {
+   "file": "backend/tests, browser checks: machine lab-quality-u184-git-without-fear",
+   "change": "This test machine was made from the v2 image of the first repair. Remove it (or Reset lab) before chapters 10 and 11 are tried with that account: their setups are in the image, and it was built again tonight."
   }
  ],
  "tests": {
   "validate": "✓ git-without-fear; 1 of 1 labs valid",
   "test_lab": "14 chapters: starter 0/2 passed and solution 2/2 passed in each; ✓ git-without-fear: starter fails every task, solution passes every task",
-  "cmds": "161 commands; need the real model 0; to look at 1; lost folder 0; shown output lines matched 556/590 = 94%. The one to look at is git rebase -i main, which waits in nano for the learner, as the lesson says. Exit codes other than 0 only where the lesson means them: git status before git init, grep -c with 0 matches, two conflicts, the refused push, the pull on diverged branches, the tag that already exists. The lines that do not match are hashes, dates and sizes of the learner's own commits.",
-  "answers_tried_by_hand": "200 cases for the 28 tasks (right, right in another way, wrong, and each way out that Check names), run in the real machine and judged by the lab's own checker, repeated with the final check.py: all as wanted, after two expectations of my own were corrected. Fresh machines opened directly at history, merge-conflicts, undo-shared, remotes and rebase: the first commands work and all 10 tasks pass. Terminal of 12 rows with a real pty: ':' appears for git diff, Space, q and /word work, and Enter then q (at most twice) leads out after each of 27 commands typed into the pager by mistake."
+  "cmds": "225 commands; need the real model 0; to look at 3; lost folder 0; shown output lines matched 741/814 = 91%. All differences looked at: hashes and dates of the learner's own commits, tabs, and what this tool cannot do: answer git add -p, type into nano (git rebase -i, git rebase --continue), and keep a shell variable from one block to the next ($commit in chapter 12).",
+  "terminal": "All run blocks of all 14 chapters pasted into a real terminal of 12 rows and 100 columns, as the Run button does it, with the answers for git add -p and nano typed: every screen as the lesson shows it. The pager waits at 5 blocks (02:63, 02:337, 03:83, 13:198, 13:299), and each of them has the word about q.",
+  "answers_tried_by_hand": "318 cases for the 28 tasks (200 of the first repair and 118 new ones for tidy learners and other orders), judged by the lab's own checker with the final check.py: all as wanted. Fresh machines opened directly at pull-request and rebase: the new steps work, and all 4 tasks pass, also after the branch is deleted on the server."
  },
  "quiz": {
   "questions": 42,
@@ -479,5 +807,12 @@
    14
   ]
  },
- "model_spend_note": "No model calls: this is not an AI lab."
+ "model_spend_note": "No model calls: this is not an AI lab.",
+ "decisions": [
+  "Six new steps (chapters 1, 9, 10, 11, 12, 13), the most that the brief allows. Five more topics moved from Go deeper into the main lesson instead of being added.",
+  "No chapter has more than 13 steps. Chapters 9 to 11 are given 60 minutes, the most that validate allows; an unhurried learner may need a little more.",
+  "Two pictures (git-push-pull, git-objects) are no longer used in this lab: a step-by-step table and a text drawing say more. Their code in the frontend is untouched.",
+  "The club's project in chapter 10 refuses a push with a hook on the server, so the learner meets a real 'remote rejected'. Its words are the lab's own; the lesson quotes GitHub's words next to them.",
+  "A vague commit message passes, with a wish: the message is a habit and not what the task tests."
+ ]
 }

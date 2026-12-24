@@ -256,12 +256,12 @@ In total: 68 steps in existing chapters, 88 chapters, and 6 subjects that need s
 
 ### Git without fear (`git-without-fear`): 81% of the core topics
 
-- [ ] **Say which settings the lab has made, and teach the first-time setup: install, name, email, init.defaultBranch main, and pull.rebase** (a step). Tried on a clean Git 2.53: the lesson's own advice after a rejected push (git pull) ends in 'fatal: Need to specify how to reconcile divergent branches', and git init makes master with a 12-line hint. A learner meets both on day one at home and has never seen them here.
-- [ ] **A real GitHub or GitLab repository: sign in with a key or token, git remote add origin, push an existing project, open one pull request on the website** (a chapter). Four of the five courses use the real site. Here the server is always a folder, so the learner has never published anything.
-- [ ] **git cherry-pick, with one task** (a step). Three of the five courses teach it; moving one fix to another branch is everyday work, and the lab never mentions it.
-- [ ] **A conflict in the middle of a rebase, as a task, ending with push --force-with-lease on the learner's own branch** (a step). The rebase chapter stops where the trouble starts; only four lines in Go deeper describe it.
-- [ ] **git bisect as a task** (a step). It is the most impressive answer to 'when did this break?', and the history chapter already has the right story for it.
-- [ ] **Contributing from a fork: upstream remote, keeping the fork current, a pull request across repositories** (a step). Four of the five teach it; it is the only way into open source.
+- [x] **Say which settings the lab has made, and teach the first-time setup: install, name, email, init.defaultBranch main, and pull.rebase** (a step). Tried on a clean Git 2.53: the lesson's own advice after a rejected push (git pull) ends in 'fatal: Need to specify how to reconcile divergent branches', and git init makes master with a 12-line hint. A learner meets both on day one at home and has never seen them here. **Added 24 December**: as a step in chapter 1 (Git on your own computer), and the pull settings in chapter 9.
+- [ ] **A real GitHub or GitLab repository: sign in with a key or token, git remote add origin, push an existing project, open one pull request on the website** (a chapter). Four of the five courses use the real site. Here the server is always a folder, so the learner has never published anything. **Partly added 24 December**: a step in chapter 9 shows, command by command, how to put your own project on a server; a real GitHub page cannot be opened from the lab machine.
+- [x] **git cherry-pick, with one task** (a step). Three of the five courses teach it; moving one fix to another branch is everyday work, and the lab never mentions it. **Added 24 December**: as a step in chapter 11, without a task of its own.
+- [x] **A conflict in the middle of a rebase, as a task, ending with push --force-with-lease on the learner's own branch** (a step). The rebase chapter stops where the trouble starts; only four lines in Go deeper describe it. **Added 24 December**: as a step in chapter 11, without a task of its own.
+- [x] **git bisect as a task** (a step). It is the most impressive answer to 'when did this break?', and the history chapter already has the right story for it. **Added 24 December**: as a step in chapter 3, without a task of its own.
+- [x] **Contributing from a fork: upstream remote, keeping the fork current, a pull request across repositories** (a step). Four of the five teach it; it is the only way into open source. **Added 24 December**: as a step in chapter 10, with a second server project to try it on.
 
 ### Linux on call (`linux-on-call`): 74% of the core topics
 

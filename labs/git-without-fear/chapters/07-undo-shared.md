@@ -271,7 +271,8 @@ Git thinks its commits are already merged.
 **Force pushing.** `git push --force` makes the server accept rewritten history, and throws away commits that others may
 depend on. Teams protect main against it. If you ever truly must (for example to remove a leaked secret), tell the team
 first and use `git push --force-with-lease`. It refuses if the server's branch is no longer where you last saw it, for
-example because someone pushed in the meantime.
+example because someone pushed in the meantime. On a branch that is only yours, it is an everyday command: you will use it
+in chapter 11.
 
 **When "lost" commits really go.** Git tidies up now and then (`git gc`, for "garbage collection"). It deletes commits that
 no branch, no tag and no reflog entry leads to. For a commit that a reset or an amend left behind, the reflog entry stays

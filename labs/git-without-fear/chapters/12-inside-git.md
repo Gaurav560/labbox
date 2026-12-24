@@ -3,12 +3,12 @@ You have used Git for eleven chapters, and it has done some remarkable things. I
 unchanged across a hundred commits. It found a "lost" commit weeks later. It guaranteed that the history on your
 laptop and on the server are the same, down to the last character. How?
 
-There is no magic, and the explanation is beautiful. Inside the `.git` folder, everything is made of just **three
-kinds of object**, each named by a fingerprint of its own content. Once you see them, Git stops being a list of
-commands to memorise and becomes a small, simple machine you understand.
+There is no magic, and the explanation is beautiful. Every version of your files and folders is stored in `.git` as an
+**object**, and just **three kinds of object** do almost all the work. Each is named by a fingerprint of its own content.
+Once you see them, Git stops being a list of commands to memorise and becomes a small, simple machine you understand.
 
-This chapter opens `.git` and looks at real objects with Git's own low-level commands. Nothing here can break
-anything: these commands only read.
+This chapter opens `.git` and looks at real objects with Git's own low-level commands. In the tasks you only read, so
+nothing can break. And in the practice folder you build a whole commit with your own hands.
 
 :::mission
 Find the tree of the last commit, and the blob that holds `trails.md`, by following the objects yourself.
@@ -16,7 +16,29 @@ Find the tree of the last commit, and the blob that holds `trails.md`, by follow
 :::
 
 :::step{type=concept title="Three kinds of object, named by their content"}
-Everything Git stores is an **object**, and there are three kinds that matter:
+Open the hidden folder. You know more of it than you think:
+
+```bash run
+cd /workspace/12-inside-git/practice
+ls .git
+```
+
+```text
+COMMIT_EDITMSG  HEAD  config  description  hooks  index  info  logs  objects  refs
+```
+
+| In `.git` | What it is |
+|---|---|
+| `objects` | every version of your files and folders, and all the commits: the heart of it, and the subject of this chapter |
+| `refs` | the branches and the tags, as small files with a hash in them (chapter 4) |
+| `HEAD` | where you are: normally the name of a branch (chapter 4) |
+| `index` | the staging area (chapter 2) |
+| `logs` | the reflog (chapter 7) |
+| `config` | the settings of this one repository (chapter 1) |
+| `hooks` | small programs that Git runs at certain moments, such as before a commit. The ones in there are examples, and switched off (chapter 13) |
+| `COMMIT_EDITMSG`, `info`, `description` | small things: the last commit message, a private ignore list, and a name that only an old web page for Git uses |
+
+Now the heart. Every version of your files and folders is stored as an **object**, and three kinds do almost all the work:
 
 | Object | Holds | Like |
 |---|---|---|
@@ -43,9 +65,22 @@ A hash works like a fingerprint: tiny compared with the thing it identifies, dif
 A fingerprint card.
 :::
 
-:::diagram{name="git-objects"}
-A commit points at a tree and its parent; a tree points at blobs and other trees; every name is a hash of the content.
-:::
+Here are the objects of this chapter's practice repository, each with the first 4 characters of its name. An arrow means
+"holds the hash of":
+
+```text
+commit ce0c   Add tips and a map
+  |
+  '--> tree 51c6   the main folder
+         |
+         |--> blob 6f8a   tips.md: "Start early."
+         |
+         '--> tree 6fa7   the folder maps
+                |
+                '--> blob fd71   rajmachi.md: "Rajmachi: 15 km from Lonavala"
+```
+
+In the next step you follow these arrows yourself.
 
 **Check yourself:** two different files in your project have exactly the same content. How many blobs does Git
 store? (One: same content, same hash, same blob.)
@@ -222,12 +257,20 @@ cat .git/refs/heads/main
 ce0c422b514c12ad807dd92077d0cea4a57d591f
 ```
 
-Now you know everything a branch is.
+Now you know everything a branch is. (If you look for this file in an older repository of your own, it may be missing. When
+Git tidies up, it moves the labels into one file, `.git/packed-refs`: a list with a hash and a name on each line. `git
+rev-parse main` finds the hash in both places.)
 :::
 
 :::step{type=task task=blob_hash title="Your turn: the blob of trails.md"}
-Go one step further down in `/workspace/12-inside-git/trails`. Which **blob** holds `trails.md` in the last commit? Follow the tree that
-you found, and write the blob's hash into `answer-blob.txt`, next to `answer-tree.txt`.
+Now go one step further down, in the Trails repository again:
+
+```bash run
+cd /workspace/12-inside-git/trails
+```
+
+Which **blob** holds `trails.md` in the last commit? Follow the tree that you found, and write the blob's hash into
+`answer-blob.txt`, next to `answer-tree.txt`.
 
 You are done when this prints the start of the trails file, with your hash in place of `HASH` (`head -n 3` shows only the first 3
 lines):
@@ -238,11 +281,119 @@ git cat-file -p HASH | head -n 3
 
 The usual slips:
 
+- **The wrong folder.** The step before this one was in `practice`. Its objects have other hashes, and Check says so.
 - **The hash of the wrong line.** The tree lists `README.md`, too. Then the test above prints the README.
 - **Writing the expression instead of its result**, for example `echo 'HEAD^{tree}' > ...`. The file must hold the hash itself. Check
   says `Write just the hash`.
 
 Press **Check**.
+:::
+
+:::step{type=try title="Build a commit by hand"}
+You know the three objects. Now make one of each yourself, without `git add` and without `git commit`. Go back to the practice
+repository, and write a new page:
+
+```bash run
+cd /workspace/12-inside-git/practice
+echo 'Carry a torch.' > torch.md
+git hash-object -w torch.md
+```
+
+```text
+2862ec51c7ace7f5bc3200e860edd30995d6ad8f
+```
+
+**The blob.** `git hash-object` computes the name, as before. With `-w` ("write") it also stores the object, so the content of the
+file is in `.git` now. You get the same hash as I do: the same content has the same name for everyone.
+
+But the blob does not know that it is called `torch.md`. Its name goes into the list of files for the next commit, the **index**.
+You know this list as the staging area:
+
+```bash run
+git update-index --add torch.md
+git ls-files --stage
+```
+
+```text
+100644 fd71e81c210844875882bf7cb18e5cfc461f31f6 0       maps/rajmachi.md
+100644 6f8a202ee7bdc27279aee35b1621e59a7bc2097c 0       tips.md
+100644 2862ec51c7ace7f5bc3200e860edd30995d6ad8f 0       torch.md
+```
+
+`git ls-files --stage` prints the index: each file of the next commit, with the hash of its blob. These two commands together, the
+blob and its name, are what `git add` does.
+
+**The tree.** `git write-tree` makes a tree from the index, and prints its hash. In the second line, `$( )` runs that command again
+and puts its answer into the line, so you do not have to copy the hash:
+
+```bash run
+git write-tree
+git cat-file -p $(git write-tree)
+```
+
+```text
+54cec02c4f995155e40bdf86613ec00ebeab56f6
+040000 tree 6fa72b7134b9fa40cd7daa8b87cb48426acfa274    maps
+100644 blob 6f8a202ee7bdc27279aee35b1621e59a7bc2097c    tips.md
+100644 blob 2862ec51c7ace7f5bc3200e860edd30995d6ad8f    torch.md
+```
+
+Compare this with the tree in the worked example. `maps` and `tips.md` have the same hashes as there. Git copied nothing: the new
+tree points at the old objects.
+
+**The commit.** It needs a tree, a parent and a message. The parent is the commit you are on, `HEAD`. You will need the new hash
+twice, so `commit=$( )` keeps it under the name `commit`, and `$commit` gives it back:
+
+```bash run
+commit=$(git commit-tree $(git write-tree) -p HEAD -m 'Add a page about torches')
+git cat-file -p $commit
+```
+
+```text
+tree 54cec02c4f995155e40bdf86613ec00ebeab56f6
+parent ce0c422b514c12ad807dd92077d0cea4a57d591f
+author Learner <learner@trails.example> 1798071569 +0000
+committer Learner <learner@trails.example> 1798071569 +0000
+
+Add a page about torches
+```
+
+That is a real commit. Is it in the history?
+
+```bash run
+git log --oneline
+```
+
+```text
+ce0c422 (HEAD -> main) Add tips and a map
+```
+
+Not yet. The label `main` still points at the old commit, and nothing leads to the new one. So the last thing to do is to **move the
+label**. (Only this terminal knows what `$commit` is. If you have opened another one since, run the block with `commit=` again first.)
+
+```bash run
+git update-ref refs/heads/main $commit
+git log --oneline
+git status
+```
+
+```text
+3e04275 (HEAD -> main) Add a page about torches
+ce0c422 Add tips and a map
+On branch main
+nothing to commit, working tree clean
+```
+
+You have made a commit by hand, and Git sees no difference between this one and any other. So this is all that happens inside the two
+commands you type every day:
+
+| You type | Git does this |
+|---|---|
+| `git add FILE` | writes the content as a blob, and puts its name and hash into the index |
+| `git commit` | makes a tree from the index, makes a commit with that tree, its parent and your message, and moves the branch to it |
+
+Git people call the small commands **plumbing** and the everyday ones **porcelain**. You will rarely need the plumbing at work. But
+when Git surprises you one day, you can ask the right question now: which object is it, and which label points at it?
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -271,19 +422,44 @@ the commit that points at it.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: packs, SHA-256, and the index"}
+:::step{type=deep-dive title="Go deeper: packs, SHA-256, and tags"}
 **Packfiles.** Storing every version of every file whole would waste space. Now and then, and when you push or fetch, Git compresses
-objects into **packfiles**, and stores similar objects as small differences from each other. `git count-objects -v` shows how many are
-loose files and how many are packed. The objects are still blobs, trees and commits; only their storage is clever.
+objects into **packfiles**, and stores similar objects as small differences from each other. `git gc` ("garbage collection") does it at
+once. Count the objects before and after:
+
+```bash run
+cd /workspace/12-inside-git/practice
+git count-objects -v | grep -E '^(count|in-pack)'
+git gc
+git count-objects -v | grep -E '^(count|in-pack)'
+```
+
+Without the progress lines of `git gc`:
+
+```text
+count: 8
+in-pack: 0
+count: 0
+in-pack: 8
+```
+
+`count` is the number of objects that are single files. There were eight: five from before, and the blob, the tree and the commit
+that you made by hand. Now all eight are in one pack. They are still blobs, trees and commits, and only their storage has changed. The
+label `main` has moved, too:
+
+```bash run
+cat .git/packed-refs
+```
+
+```text
+# pack-refs with: peeled fully-peeled sorted
+3e0427579fa63f0a0290182bc9963295a08c73ba refs/heads/main
+```
 
 **SHA-1 and SHA-256.** In 2017, researchers at CWI Amsterdam and Google showed a practical way to make two different files with the same
 SHA-1 hash, an attack they called SHAttered. Git has a protection against it, and it can also make repositories with the newer SHA-256
 hashes (`git init --object-format=sha256`). From Git 3.0 on, SHA-256 will be the standard for new repositories, and their hashes have 64
 characters instead of 40. Repositories that exist keep the hashes they have.
-
-**The index.** The staging area from chapter 2 is a real file, `.git/index`: a list of paths, each with the hash of the blob it will have
-in the next commit. `git ls-files --stage` prints it. `git add` writes blobs and updates the index; `git commit` turns the index into
-trees and a commit.
 
 **Tags as objects.** An annotated tag (chapter 13) is a fourth kind of object: a name, the person who made the tag, a message, and a
 pointer to a commit.
@@ -295,7 +471,8 @@ You can now:
 - explain Git's three objects: blobs (content), trees (names and folders), commits (a tree, parents and a message);
 - explain why naming objects by their hash makes Git fast, compact and tamper-evident;
 - walk from a commit to a file with `git cat-file -t` and `-p`, `HEAD^{tree}` and `HEAD:path`;
-- compute a blob's hash with `git hash-object`, and see that a branch is a file holding one hash.
+- compute a blob's hash with `git hash-object`, and see that a branch is a file holding one hash;
+- name what is in `.git`, and say what `git add` and `git commit` do inside, because you have done it by hand.
 
 That completes Part 3. Next, Part 4: good habits, then the capstone.
 

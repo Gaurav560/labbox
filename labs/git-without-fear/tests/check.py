@@ -1,5 +1,9 @@
 """Live checks for git-without-fear (Trails, a trekking website): read the learner's real repositories (mounted
-read-only) with plain, read-only git commands. Never runs learner code. Only the tasks in LABBOX_TASKS run."""
+read-only) with plain, read-only git commands. Never runs learner code. Only the tasks in LABBOX_TASKS run.
+
+The checks look for the work and not for its labels: a finished branch may be merged and deleted, and work may wait in
+the stash. A line counts if it says the same, with or without a capital letter, a space or the full stop."""
+import difflib
 import json
 import os
 import re
@@ -11,16 +15,24 @@ WANTED = {t for t in os.environ.get("LABBOX_TASKS", "").split(",") if t}
 FOLDERS = ["", "01-why-version-control", "02-commits", "03-history", "04-branches", "05-merge-conflicts", "06-undo-local",
            "07-undo-shared", "08-stash", "09-remotes", "10-pull-request", "11-rebase", "12-inside-git", "13-good-habits",
            "14-capstone"]
+MAIN = "refs/heads/main"
 
 RULES = "# Safety rules\n\n1. Tell someone where you are going.\n2. Carry two litres of water.\n3. Start back before 3 pm.\n"
 NOTES = "Ideas for later:\n- a map page\n"
 MONSOON = "Monsoon treks: carry a raincoat and check the forecast"
+CREDITS = ("Maps by Asha.", "Photos by Meera.")
 SEASON = "- Best season: October to February"
 TIPS = "Start early. Carry water."
 MAPS = "Rajmachi: from Lonavala station"
-MARKERS = re.compile(r"^(<<<<<<<|=======|>>>>>>>)", re.M)
+MARKER = re.compile(r"(<<<<<<<|\|\|\|\|\|\|\||=======|>>>>>>>)( .*)?$")
+VAGUE = set("a the my some more again new it this that file files and of to in add added "
+            "update updates updated change changes changed stuff fix fixes fixed wip work misc edit edits commit save done test".split())
 # Commits that the setups make. Their authors and dates are fixed, so everyone has the same hashes.
+RAVI_GPS, MEERA_PHOTOS = "55e4a84", "9bb5bf0"  # chapter 5: the tips of ravi/rajmachi and meera/readme
+EASY, VISAPUR_LOST = "bd200d6", "4f03f4b"  # chapter 7: "Make Kalsubai easy", and the lost "Add Visapur"
+RAVI_TREK = "312f52a"  # chapter 9: "Add Harishchandragad"
 LATEST_MAIN = "181b8a1"  # chapter 11: "Say where the Sahyadri are"
+INSIDE = "9487545"  # chapter 12: the last commit of trails
 LEAK = "a0aa73b"  # chapter 14: the commit with the key
 
 
@@ -31,9 +43,12 @@ def report(task, passed, message, expected=None, actual=None):
     print("@@RESULT " + json.dumps(r), flush=True)
 
 
+# ---------- reading repositories ----------
+
 def git(repo, *args):
     """(ok, stdout) of a read-only git command in a repository, given as a path relative to the workspace."""
-    p = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(WS / repo), *args], capture_output=True, text=True, timeout=10)
+    p = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(WS / repo), *args], capture_output=True, text=True,
+                       errors="replace", timeout=10)
     return p.returncode == 0, p.stdout
 
 
@@ -69,6 +84,36 @@ def subject(repo, ref):
     return git(repo, "log", "-1", "--format=%s", ref)[1].strip()
 
 
+def branches(repo):
+    return git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads")[1].splitlines()
+
+
+def branch_with(repo, path, text):
+    """A branch other than main whose newest commit has this text in this file, or None."""
+    return next((b for b in branches(repo) if b != "main" and holds(show(repo, "refs/heads/" + b, path), text)), None)
+
+
+def done_on(repo, branch):
+    """True if this copy worked on that branch, also if the branch is deleted by now: HEAD was on it, or main has
+    merged it. The reflogs remember both."""
+    moves = git(repo, "log", "-g", "--format=%gs", "HEAD")[1] + git(repo, "log", "-g", "--format=%gs", MAIN)[1]
+    return f" to {branch}\n" in moves or f"merge {branch}:" in moves or f"Merge branch '{branch}'" in moves
+
+
+def stashed(repo, path, text=""):
+    """The stash entry (stash@{0}...) that has this file with this text, also if the file was untracked; or None."""
+    for n in range(len(git(repo, "stash", "list")[1].splitlines())):
+        for ref in (f"stash@{{{n}}}", f"stash@{{{n}}}^3"):  # the third parent holds the untracked files
+            content = show(repo, ref, path)
+            if content is not None and text in content:
+                return f"stash@{{{n}}}"
+    return None
+
+
+def pop(entry):
+    return "git stash pop" if entry == "stash@{0}" else f"git stash pop {entry}"
+
+
 def local(repo, path):
     """A file as it is in the learner's folder, committed or not; None if it is not there."""
     p = WS / repo / path
@@ -80,10 +125,69 @@ def answer(folder, name):
     return text.strip() if text is not None else None
 
 
-def been_on(repo, branch):
-    """True if this copy was once on that branch (HEAD's reflog says so, also after the branch was deleted)."""
-    return f" to {branch}\n" in git(repo, "log", "-g", "--format=%gs", "HEAD")[1]
+# ---------- reading texts ----------
 
+def plain(text):
+    """Text as a person compares it: without capitals, spaces, the dash or # in front and the full stop at the end."""
+    return re.sub(r"\s+", "", text).lower().lstrip("-*#").rstrip(".,;:!")
+
+
+def holds(text, line):
+    """True if the text has this line, or the same words typed a little differently (Moderate, 9km, no full stop)."""
+    return plain(line) in re.sub(r"\s+", "", text or "").lower()
+
+
+def nearest(text, line):
+    """What the learner wrote in place of a line: the most similar one, or None."""
+    have = {plain(mine): mine.strip() for mine in (text or "").splitlines() if mine.strip()}
+    best = difflib.get_close_matches(plain(line), have, n=1, cutoff=0.5)
+    return have[best[0]] if best else None
+
+
+def lacking(text, lines):
+    """A sentence about the first of these lines that the text does not have; None if it has them all."""
+    for line in lines:
+        if not holds(text, line):
+            mine = nearest(text, line)
+            return f'You wrote "{mine}" where "{line}" should be.' if mine else f'The line "{line}" is missing.'
+    return None
+
+
+def section(text, name):
+    """The part of trails.md under one heading, with the heading; "" if there is no such heading."""
+    lines, inside = [], False
+    for line in (text or "").splitlines():
+        if line.startswith("#"):
+            if inside:
+                break
+            inside = plain(line).startswith(plain(name))
+        if inside:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def trail_fault(text, name, lines):
+    """A sentence about what is wrong with one trail in trails.md; None if its heading and these lines are there."""
+    if not section(text, name):
+        return f'Its heading is missing: the first line should be "## {name}".'
+    return lacking(section(text, name), lines)
+
+
+def marker(text):
+    """Where the first conflict marker of a text stands, like: line 11, <<<<<<< HEAD. None if there is none."""
+    for number, line in enumerate((text or "").splitlines(), 1):
+        if MARKER.match(line):
+            return f"line {number}, {line.strip()}"
+    return None
+
+
+def is_vague(message):
+    """True for a commit message that says nothing: wip, update, some changes..."""
+    words = [w for w in re.findall(r"\w+", message.lower()) if not w.isdigit()]
+    return set(words) <= VAGUE or words[0] in ("wip", "done")
+
+
+# ---------- words that many checks use ----------
 
 def again(chapter):
     """How to begin one chapter again. Lighter than Reset lab, which also empties the other chapters."""
@@ -91,10 +195,35 @@ def again(chapter):
 
 
 def repo_ok(task, repo, chapter):
-    if (WS / repo / ".git").is_dir() or (WS / repo / "HEAD").is_file():
+    """Reports and returns False if a repository is not there any more, or has lost its main."""
+    if not (WS / repo / ".git").is_dir() and not (WS / repo / "HEAD").is_file():
+        report(task, False, f"/workspace/{repo} is missing, or it is not a repository any more. {again(chapter)}")
+        return False
+    if not exists(repo, MAIN):
+        report(task, False, f"There is no branch called main in /workspace/{repo} any more. If you gave it another name, git branch -m "
+               f"NAME main gives the old one back. {again(chapter)}", "main", ", ".join(branches(repo)) or "no branches")
+        return False
+    return True
+
+
+def halfway(task, repo, path, commit=None):
+    """Reports and returns True while a merge (of this commit) or a rebase has stopped and waits for the learner."""
+    if (WS / repo / ".git/rebase-merge").is_dir():
+        report(task, False, "A rebase has stopped halfway, at a conflict or at an edit: git status shows where. Repair the file, stage it, and "
+               "go on with git rebase --continue. Or go back to the start with git rebase --abort.")
         return True
-    report(task, False, f"/workspace/{repo} is missing, or it is not a repository any more. {again(chapter)}")
-    return False
+    merging = (local(repo, ".git/MERGE_HEAD") or "").split()[:1]
+    if not merging:
+        return False
+    if commit and merging != [rev(repo, commit)]:
+        report(task, False, f'Another merge has stopped halfway, the one with the commit "{subject(repo, merging[0])}". Finish that one first '
+               "(git status shows the file), or take it back with git merge --abort.")
+    elif marker(local(repo, path)):
+        report(task, False, f"The merge has stopped at a conflict, and {path} still has a marker line ({marker(local(repo, path))}). "
+               "Edit the file, then stage it and commit.")
+    else:
+        report(task, False, f"The merge is not finished yet. Stage {path} with git add, then run git commit: that finishes it.")
+    return True
 
 
 # ---------- chapter 1: why version control ----------
@@ -138,39 +267,49 @@ def commit_hours():
     r = "02-commits/trails"
     if not repo_ok("commit_hours", r, 2):
         return
-    content = show(r, "main", "rules.md")
+    content = show(r, MAIN, "rules.md")
     if content is None:
         return report("commit_hours", False, "rules.md is not in any commit on main yet. git add it, then git commit.")
-    if content != RULES:
-        return report("commit_hours", False, "rules.md on main is different from the file you were given.", RULES, content)
-    commits = git(r, "log", "main", "--format=%H", "--", "rules.md")[1].split()
+    fault = lacking(content, [line for line in RULES.splitlines() if line])
+    if fault:
+        return report("commit_hours", False, f"rules.md on main is not as you were given it. {fault} Correct the file, stage it by its name, "
+                      "and commit once more: a second commit is fine.", RULES, content)
+    commits = git(r, "log", MAIN, "--format=%H", "--", "rules.md")[1].split()
     names = git(r, "show", "--name-only", "--format=", commits[-1])[1].splitlines() if commits else []
     others = [n for n in names if n != "rules.md"]
     if others:
         return report("commit_hours", False, f"The commit with rules.md also has {' and '.join(others)} in it. The rules should be "
                       f"a commit of their own: stage only rules.md, by its name. {again(2)}", "rules.md", ", ".join(names))
-    messages = git(r, "log", "main", "--format=%B", "--", "rules.md")[1]
+    messages = git(r, "log", MAIN, "--format=%B", "--", "rules.md")[1]
     if "rule" not in messages.lower():
         return report("commit_hours", False, "Say what the commit does: its message should mention the rules. If it is your last "
                       "commit, git commit --amend -m 'A better message' gives it a new one.",
                       "a message about the safety rules", messages.strip())
-    report("commit_hours", True, "Committed, with a message that says what and why.")
+    report("commit_hours", True, "Committed on its own, with a message that says what the commit does.")
 
 
 def stage_part():
     r = "02-commits/trails"
     if not repo_ok("stage_part", r, 2):
         return
-    trails = show(r, "main", "trails.md") or ""
-    if "## Harishchandragad" not in trails:
+    trek = section(show(r, MAIN, "trails.md"), "Harishchandragad")
+    if not trek:
         return report("stage_part", False, "The new trail (Harishchandragad) is not committed on main yet.")
-    if show(r, "main", "notes.txt") != NOTES:
+    if show(r, MAIN, "notes.txt") != NOTES:
         return report("stage_part", False, "notes.txt was committed too. Only trails.md belonged in that commit: stage one file "
                       f"by its name. {again(2)}", "notes.txt unchanged in git", "notes.txt committed")
+    fault = lacking(trek, ["- Distance: 14 km", "- Difficulty: hard", "- Best season: September to February"])
+    if fault:
+        return report("stage_part", False, f"Only a part of the new trail is committed. {fault} Commit the rest of trails.md, too.")
     if "ask Ravi" not in (local(r, "notes.txt") or ""):
-        return report("stage_part", False, "Your private line in notes.txt is gone from the folder. It should stay there, just "
-                      f"not in git. {again(2)}")
-    report("stage_part", True, "One commit, one change: the trail went in, the scratch notes stayed out.")
+        entry = stashed(r, "notes.txt", "ask Ravi")
+        return report("stage_part", False, f"Your private line in notes.txt is in the stash. {pop(entry)} puts it back into your folder." if entry
+                      else "Your private line in notes.txt is gone from the folder. It should stay there, just not in git. " + again(2))
+    message = git(r, "log", MAIN, "--format=%s", "-S## Harishchandragad", "--", "trails.md")[1].splitlines()[-1:]
+    wish = "" if not message or not is_vague(message[0]) else (
+        f' (One wish: "{message[0]}" does not tell a reader what the commit does. If it is your last commit, git commit --amend -m gives it a '
+        "message that does.)")
+    report("stage_part", True, f"One commit, one change: the trail went in, the scratch notes stayed out.{wish}")
 
 
 # ---------- chapter 3: history ----------
@@ -184,6 +323,12 @@ def misplaced(task, folder, name):
     return True
 
 
+def the_hash(text):
+    """The hash in an answer, also from a copied line such as "1a2b3c4 Add Lohagad"; None if there is none, or more than one."""
+    hashes = re.findall(r"\b[0-9a-f]{7,40}\b", (text or "").lower())
+    return hashes[0] if len(hashes) == 1 else None
+
+
 def find_author():
     r = "03-history/trails"
     if not repo_ok("find_author", r, 3):
@@ -193,14 +338,15 @@ def find_author():
         if misplaced("find_author", "03-history", "answer-author.txt"):
             return
         return report("find_author", False, "Write the name into /workspace/03-history/answer-author.txt (next to the trails folder).")
-    if got.lower() == "ravi":
-        return report("find_author", True, "Ravi changed it, in \"Update Rajmachi's distance\": blame shows who touched a line last.")
     words = set(re.findall(r"[a-z]+", got.lower()))
-    if "ravi" in words and not words & {"asha", "meera", "learner"}:
-        return report("find_author", False, "Right person. Now write just the first name into the file, and nothing else.", "a first name", got)
-    if words & {"learner", "committed"}:
+    names = words & {"ravi", "asha", "meera", "learner"}
+    if names == {"ravi"}:
+        return report("find_author", True, "Ravi changed it, in \"Update Rajmachi's distance\": blame shows who touched a line last.")
+    if "learner" in words or "committed" in words:
         return report("find_author", False, "That is you: you have already changed the line yourself. The question is who wrote 51 km "
                       "before you. git log -S '51 km' shows that commit, and git show with its hash shows its author.", "a first name", got)
+    if len(names) > 1:
+        return report("find_author", False, "Write one name: the person who changed the distance line last.", "a first name", got)
     report("find_author", False, "That is not who changed the distance line last. Run git blame on trails.md and read that line.",
            "a first name", got)
 
@@ -211,14 +357,15 @@ def find_commit():
         return
     removed = by_message(r, "Tidy up the Rajmachi section")
     added = by_message(r, "Add a water point to Rajmachi")
-    got = (answer("03-history", "answer-commit.txt") or "").lower()
-    if not got:
+    text = answer("03-history", "answer-commit.txt")
+    if not text:
         if misplaced("find_commit", "03-history", "answer-commit.txt"):
             return
         return report("find_commit", False, "Write the commit's hash (the first 7 characters are enough) into "
                       "/workspace/03-history/answer-commit.txt.")
-    if len(got) < 7 or not re.fullmatch(r"[0-9a-f]+", got):
-        return report("find_commit", False, "Write just the hash: at least 7 of its characters, like 1a2b3c4.", "a hash", got)
+    got = the_hash(text)
+    if not got:
+        return report("find_commit", False, "Write just the hash: at least 7 of its characters, like 1a2b3c4.", "a hash", text)
     if added and added.startswith(got):
         return report("find_commit", False, "That is the commit that added the water point. You need the one that removed it: "
                       "git log -S shows both, newest first.")
@@ -230,16 +377,22 @@ def find_commit():
 # ---------- chapter 4: branches ----------
 
 def combo_branch():
-    r = "04-branches/trails"
+    r, branch = "04-branches/trails", "refs/heads/feature/monsoon"
     if not repo_ok("combo_branch", r, 4):
         return
-    on_main = show(r, "main", "monsoon.md")
-    if not exists(r, "refs/heads/feature/monsoon"):
-        if MONSOON in (on_main or "") and been_on(r, "feature/monsoon"):
+    on_main = show(r, MAIN, "monsoon.md")
+    if not exists(r, branch):
+        if holds(on_main, MONSOON) and done_on(r, "feature/monsoon"):
             return report("combo_branch", True, "The monsoon page grew on its own branch. It is merged, and you tidied the branch away.")
-        return report("combo_branch", False, "There is no branch called feature/monsoon.", "feature/monsoon",
-                      ", ".join(git(r, "branch", "--format=%(refname:short)")[1].splitlines()))
-    content = show(r, "feature/monsoon", "monsoon.md")
+        other = branch_with(r, "monsoon.md", "monsoon")
+        if other:
+            return report("combo_branch", False, f"Your page is on a branch called {other}, and the task asks for feature/monsoon. This gives "
+                          f"the branch that name: git branch -m {other} feature/monsoon", "feature/monsoon", other)
+        if on_main is not None:
+            return report("combo_branch", False, "monsoon.md was committed on main, and there is no branch called feature/monsoon. The page "
+                          f"should grow on a branch of its own. {again(4)}, and start with git switch -c feature/monsoon.")
+        return report("combo_branch", False, "There is no branch called feature/monsoon.", "feature/monsoon", ", ".join(branches(r)))
+    content = show(r, branch, "monsoon.md")
     if content is None:
         if on_main is not None:
             return report("combo_branch", False, "monsoon.md was committed on main, not on feature/monsoon. git branch makes "
@@ -247,65 +400,76 @@ def combo_branch():
                           f"{again(4)}, and start with git switch -c feature/monsoon.")
         return report("combo_branch", False, "monsoon.md is not committed on feature/monsoon. git status shows where you are, and "
                       "whether the file is still untracked: a new file needs git add before git commit.")
-    if MONSOON not in content:
-        return report("combo_branch", False, "monsoon.md needs the line from the task.", MONSOON, content.strip())
+    if not holds(content, MONSOON):
+        return report("combo_branch", False, "monsoon.md needs the line from the task. Correct it on the branch, and commit again.",
+                      MONSOON, content.strip() or "an empty file")
     report("combo_branch", True, "The monsoon page lives on its own branch.")
 
 
 def merge_combo():
-    r = "04-branches/trails"
+    r, branch = "04-branches/trails", "refs/heads/feature/monsoon"
     if not repo_ok("merge_combo", r, 4):
         return
-    if not exists(r, "refs/heads/feature/monsoon"):
-        if MONSOON in (show(r, "main", "monsoon.md") or "") and been_on(r, "feature/monsoon"):
+    on_main = show(r, MAIN, "monsoon.md")
+    if not exists(r, branch):
+        if holds(on_main, MONSOON) and done_on(r, "feature/monsoon"):
             return report("merge_combo", True, "feature/monsoon is merged into main, and the finished branch is deleted: well tidied.")
-        return report("merge_combo", False, "Make the feature/monsoon branch first.")
-    if show(r, "feature/monsoon", "monsoon.md") is None:
+        return report("merge_combo", False, "Make the feature/monsoon branch first (the task before this one).")
+    if show(r, branch, "monsoon.md") is None:
         return report("merge_combo", False, "feature/monsoon has no monsoon.md commit to merge yet. Finish the task before this one.")
-    if not is_ancestor(r, "feature/monsoon", "main"):
+    if not is_ancestor(r, branch, MAIN):
+        if on_main is not None:
+            return report("merge_combo", False, "main has a monsoon page, but not the commits of feature/monsoon (a squash, or typed again?). "
+                          "For this task, merge the branch itself: on main, git merge feature/monsoon.")
         return report("merge_combo", False, "main does not have the feature/monsoon commits yet. Switch to main, then merge.")
-    if show(r, "main", "trails.md") is None:
+    if show(r, MAIN, "trails.md") is None:
         return report("merge_combo", False, "main lost trails.md. A merge should add the monsoon page, not drop other work.")
     report("merge_combo", True, "feature/monsoon is merged into main.")
 
 
 # ---------- chapter 5: merge conflicts ----------
 
-def unfinished(task, repo, other, path):
-    """Reports and returns True while the merge of `other` has stopped and is not committed yet."""
-    head = local(repo, ".git/MERGE_HEAD")
-    if head is None or head.split()[:1] != [rev(repo, other)]:
-        return False
-    if MARKERS.search(local(repo, path) or ""):
-        report(task, False, f"The merge has stopped at a conflict, and {path} still has the marker lines (<<<<<<<, =======, >>>>>>>). "
-               "Edit the file, then stage it and commit.")
-    else:
-        report(task, False, f"The merge is not finished yet. Stage {path} with git add, then run git commit: that finishes it.")
-    return True
+def lost_line(repo, commit, path, text, *may_go):
+    """A line that a file had in an earlier commit and that the text has not; None if nothing is lost."""
+    before = (show(repo, commit, path) or "").splitlines()
+    return next((line for line in before if line.strip() and line not in may_go and not holds(text, line)), None)
+
+
+def not_merged(task, repo, branch, commit, path, typed):
+    """Reports why main does not have the commit of a branch, and how to go on. The branch's label may be deleted."""
+    if halfway(task, repo, path, commit):
+        return
+    there = exists(repo, "refs/heads/" + branch)
+    way = f"On main: git merge {branch}." if there else f"Its label is deleted, so use the hash of its commit. On main: git merge {commit}."
+    if typed:
+        return report(task, False, f"The text on main is right, but main does not have the commit of {branch} (a squash, or typed by hand?). "
+                      f"For this task, merge the branch itself. {way}")
+    report(task, False, f"{branch} is not merged into main yet. {way}")
 
 
 def resolve_conflict():
     r = "05-merge-conflicts/trails"
     if not repo_ok("resolve_conflict", r, 5):
         return
-    if not is_ancestor(r, "ravi/rajmachi", "main"):
-        if not unfinished("resolve_conflict", r, "ravi/rajmachi", "trails.md"):
-            report("resolve_conflict", False, "ravi/rajmachi is not merged into main yet. On main: git merge ravi/rajmachi.")
-        return
-    trails = show(r, "main", "trails.md") or ""
-    if MARKERS.search(trails):
-        return report("resolve_conflict", False, "trails.md on main still has conflict markers (<<<<<<<, =======, >>>>>>>). "
-                      "Edit them out, then add and commit: a second commit that repairs the file is fine.")
-    if "- Distance: 16 km" not in trails:
-        line = next((l for l in trails.splitlines() if l.startswith("- Distance: 1")), "missing")
+    trails = show(r, MAIN, "trails.md") or ""
+    rajmachi = section(trails, "Rajmachi")
+    # Look for the commit, not for the branch: a merged branch may be deleted. By its message, it is found also after a rebase.
+    if not is_ancestor(r, RAVI_GPS, MAIN) and not by_message(r, "Rajmachi is 16 km by GPS", MAIN):
+        return not_merged("resolve_conflict", r, "ravi/rajmachi", RAVI_GPS, "trails.md", holds(rajmachi, "- Distance: 16 km"))
+    if marker(trails):
+        return report("resolve_conflict", False, f"trails.md on main still has a conflict marker ({marker(trails)}). Edit out every marker "
+                      "line, then add and commit: a second commit that repairs the file is fine.")
+    distances = [line.strip() for line in rajmachi.splitlines() if plain(line).startswith("distance")]
+    if not holds(rajmachi, "- Distance: 16 km"):
         return report("resolve_conflict", False, "Rajmachi's distance should be Ravi's GPS number. Correct the line, then add and "
-                      "commit again.", "- Distance: 16 km", line)
-    if "- Distance: 15.5 km" in trails:
-        return report("resolve_conflict", False, "Both distances are in trails.md now, but Rajmachi has only one. Keep Ravi's 16 km, "
-                      "delete the line with 15.5 km, then add and commit again.", "- Distance: 16 km", "16 km and 15.5 km")
-    if "## Kalsubai" not in trails:
-        return report("resolve_conflict", False, "Kalsubai disappeared from trails.md while resolving. Everything else in the file "
-                      f"should stay. {again(5)}")
+                      "commit again.", "- Distance: 16 km", " and ".join(distances) or "no distance line")
+    if len(distances) > 1:
+        return report("resolve_conflict", False, f"Rajmachi has {len(distances)} distance lines now, but only one can be right. Keep Ravi's "
+                      "16 km, delete the other one, then add and commit again.", "- Distance: 16 km", " and ".join(distances))
+    lost = lost_line(r, RAVI_GPS + "~1", "trails.md", trails, "- Distance: 15 km")
+    if lost:
+        return report("resolve_conflict", False, f'The line "{lost}" disappeared from trails.md while resolving. Everything else in the file '
+                      "should stay. Write it back, then add and commit again.")
     report("resolve_conflict", True, "Conflict resolved: the right distance, nothing else lost, and a merge commit that says so.")
 
 
@@ -313,18 +477,20 @@ def combine_both():
     r = "05-merge-conflicts/trails"
     if not repo_ok("combine_both", r, 5):
         return
-    if not is_ancestor(r, "meera/readme", "main"):
-        if not unfinished("combine_both", r, "meera/readme", "README.md"):
-            report("combine_both", False, "meera/readme is not merged into main yet.")
-        return
-    readme = show(r, "main", "README.md") or ""
-    if MARKERS.search(readme):
-        return report("combine_both", False, "README.md on main still has conflict markers (<<<<<<<, =======, >>>>>>>). Edit them out, "
+    readme = show(r, MAIN, "README.md") or ""
+    if not is_ancestor(r, MEERA_PHOTOS, MAIN) and not by_message(r, "Credit the photos", MAIN):
+        return not_merged("combine_both", r, "meera/readme", MEERA_PHOTOS, "README.md", not lacking(readme, CREDITS))
+    if marker(readme):
+        return report("combine_both", False, f"README.md on main still has a conflict marker ({marker(readme)}). Edit out every marker line, "
                       "then add and commit again.")
-    have = [x for x in ("Photos by Meera.", "Maps by Asha.") if x in readme]
-    if len(have) < 2:
-        return report("combine_both", False, "Both credits belong in the README: neither side was wrong. Add the missing line by hand, "
-                      "then add and commit again.", "Photos by Meera. and Maps by Asha.", ", ".join(have) or "neither")
+    fault = lacking(readme, CREDITS)
+    if fault:
+        return report("combine_both", False, f"Both credits belong in the README: neither side was wrong. {fault} Correct the file by hand, "
+                      "then add and commit again.", " and ".join(CREDITS), " and ".join(c for c in CREDITS if holds(readme, c)) or "neither")
+    lost = lost_line(r, MEERA_PHOTOS + "~1", "README.md", readme)
+    if lost:
+        return report("combine_both", False, f'The line "{lost}" disappeared from README.md while resolving. Write it back, then add and '
+                      "commit again.")
     report("combine_both", True, "Both credits kept: sometimes the right resolution is to keep both sides.")
 
 
@@ -341,7 +507,7 @@ def undo_secret():
     r = "06-undo-local/trails"
     if not repo_ok("undo_secret", r, 6):
         return
-    touched = git(r, "log", "main", "--format=%h %s", "--", "secrets.env")[1].strip()
+    touched = git(r, "log", MAIN, "--format=%h %s", "--", "secrets.env")[1].strip()
     if len(touched.splitlines()) > 1:
         return report("undo_secret", False, "You removed the file in a second commit. That is not enough: the commit before it still "
                       "holds the key. Take your new commit back with git reset --soft HEAD~1, and then replace the one before it "
@@ -350,9 +516,11 @@ def undo_secret():
         return report("undo_secret", False, "The last commit on main still has secrets.env in it. Take the file out of git, and then "
                       "replace that commit with git commit --amend.", "no commit with secrets.env", touched)
     if local(r, "secrets.env") is None:
-        return report("undo_secret", False, "secrets.env is gone from your folder. Keep the file, just not in git. The replaced commit "
-                      "still has it, so this puts it back: git show d21492f:secrets.env > secrets.env")
-    committed, here = show(r, "main", ".gitignore"), local(r, ".gitignore")
+        entry = stashed(r, "secrets.env")
+        return report("undo_secret", False, f"secrets.env is in the stash, but not in your folder. {pop(entry)} brings it back." if entry else
+                      "secrets.env is gone from your folder. Keep the file, just not in git. The replaced commit still has it, so this puts "
+                      "it back: git show d21492f:secrets.env > secrets.env")
+    committed, here = show(r, MAIN, ".gitignore"), local(r, ".gitignore")
     if committed is None:
         return report("undo_secret", False, "There is no .gitignore in the commit, so secrets.env can be added again by accident. Write "
                       "its name into .gitignore, stage that file, and amend once more.")
@@ -362,7 +530,7 @@ def undo_secret():
     if not ignored(r, "secrets.env"):
         return report("undo_secret", False, "The .gitignore in the commit does not ignore secrets.env. Write the file's name on a line of "
                       "its own, stage .gitignore, and amend once more.", "secrets.env", committed.strip())
-    if "maps API settings" not in (show(r, "main", "README.md") or ""):
+    if not holds(show(r, MAIN, "README.md"), "Ask Asha for the maps API settings."):
         return report("undo_secret", False, f"The README change from that commit is gone. Remove only the secret, keep the rest. {again(6)}")
     report("undo_secret", True, "On your branch the secret never happened, and .gitignore keeps it out.")
 
@@ -371,7 +539,7 @@ def discard_changes():
     r = "06-undo-local/trails"
     if not repo_ok("discard_changes", r, 6):
         return
-    committed = show(r, "main", "trails.md") or ""
+    committed = show(r, MAIN, "trails.md") or ""
     if "## Kalsubai" not in committed:
         return report("discard_changes", False, "The half-deleted trails.md is in your last commit now. The first commit still has the good "
                       "one: git restore --source=c38489a trails.md, then git add trails.md, then git commit --amend --no-edit.")
@@ -379,6 +547,10 @@ def discard_changes():
         return report("discard_changes", False, "trails.md in your folder is still different from the last commit.",
                       "the committed version", "a changed file")
     if "night trek" not in (local(r, "notes.md") or ""):
+        entry = stashed(r, "notes.md", "night trek")
+        if entry:
+            return report("discard_changes", False, f"Your good edit to notes.md is in the stash, together with the accident. {pop(entry)} brings "
+                          "both back. Then restore only trails.md, by its name.")
         return report("discard_changes", False, "Your good edit to notes.md was thrown away too. It was never committed, so git cannot "
                       f"bring it back. {again(6)}, and this time name only trails.md.")
     report("discard_changes", True, "trails.md is back as it was, and your notes edit survived.")
@@ -387,46 +559,72 @@ def discard_changes():
 # ---------- chapter 7: undoing shared history ----------
 
 def kalsubai_hard(repo):
-    return "- Difficulty: hard" in (show(repo, "main", "trails.md") or "").split("## Kalsubai")[-1]
+    return holds(section(show(repo, MAIN, "trails.md"), "Kalsubai"), "- Difficulty: hard")
+
+
+def reverted(repo, pushed):
+    """True if a new commit on main says that it undoes "Make Kalsubai easy", or was made by git revert (the reflog
+    knows that, also if the message was written anew)."""
+    by_revert = {line.split()[0] for line in git(repo, "log", "-g", "--format=%H %gs", "HEAD")[1].splitlines() if " revert:" in line}
+    for commit in git(repo, "log", "--format=%H", f"{pushed}..{MAIN}")[1].split():
+        message = git(repo, "log", "-1", "--format=%B", commit)[1].lower()
+        if EASY in message or ("kalsubai" in message and re.search(r"\b(revert|undo|undid)", message)):
+            return True
+        if commit in by_revert and "trails.md" in git(repo, "show", "--format=", "--name-only", commit)[1].split():
+            return True
+    return False
 
 
 def revert_bad():
     r, server = "07-undo-shared/trails", "07-undo-shared/server/trails.git"
-    if not repo_ok("revert_bad", r, 7):
+    if not repo_ok("revert_bad", r, 7) or not repo_ok("revert_bad", server, 7):
         return
-    pushed = by_message(server, "Add trekking tips", "main")
+    pushed = by_message(server, "Add trekking tips", MAIN)
     if not pushed:
         return report("revert_bad", False, "The commits that were already pushed are gone from the server's main: a forced push replaced "
                       f"them. Pushed history must not be rewritten, because others have it. {again(7)}")
-    if not is_ancestor(r, pushed, "main"):
+    if not is_ancestor(r, pushed, MAIN):
         return report("revert_bad", False, "Your main no longer has the commits that were already pushed. Pushed history must not be "
                       "rewritten, because others have it. git reset --hard origin/main brings the commits back. Then undo the mistake "
                       "with a new commit.")
     if not kalsubai_hard(r):
+        if kalsubai_hard(server):
+            return report("revert_bad", False, "The server has the correction, but your own main does not: git pull.")
         return report("revert_bad", False, "Kalsubai is still marked easy on main.", "- Difficulty: hard", "- Difficulty: easy")
-    subjects = git(r, "log", "--format=%s", f"{pushed}..main")[1]
-    if not any(s.startswith("Revert") and "Kalsubai" in s for s in subjects.splitlines()):
+    if not reverted(r, pushed):
         way = " Your own commit is already pushed, so revert that one first, then the bad commit, and push both." if kalsubai_hard(server) \
             else " Your own commit is not pushed yet, so git reset --hard origin/main takes it back."
         return report("revert_bad", False, "Kalsubai is hard again, but not through a revert. Undo the bad commit with git revert, so that "
-                      f"the history says which commit was wrong.{way}", "a Revert commit", subjects.strip() or "no new commits")
+                      f"the history says which commit was wrong.{way}", "a Revert commit",
+                      git(r, "log", "--format=%s", f"{pushed}..{MAIN}")[1].strip() or "no new commits")
     if not kalsubai_hard(server):
         return report("revert_bad", False, "The fix is only on your machine. Push it, so everyone gets it.")
     report("revert_bad", True, "Pushed history kept, mistake undone in the open, and the fix pushed.")
 
 
 def rescue_commit():
-    r = "07-undo-shared/trails"
+    r, branch = "07-undo-shared/trails", "refs/heads/rescued"
     if not repo_ok("rescue_commit", r, 7):
         return
-    if not exists(r, "refs/heads/rescued"):
+    if not exists(r, branch):
+        if section(show(r, MAIN, "trails.md"), "Visapur") and done_on(r, "rescued"):
+            return report("rescue_commit", True, "The \"lost\" commit came back on a branch, and it is in main by now: rescued and merged.")
+        other = branch_with(r, "trails.md", "## Visapur")
+        if other:
+            return report("rescue_commit", False, f"Your branch {other} has the lost commit. The task asks for the name rescued, so rename "
+                          f"it: git branch -m {other} rescued", "rescued", other)
+        if section(show(r, MAIN, "trails.md"), "Visapur"):
+            return report("rescue_commit", False, "Visapur is back on main. The task asks for a branch, too, one that is called rescued and "
+                          f"points at the commit \"Add Visapur\": git branch rescued {VISAPUR_LOST}")
         return report("rescue_commit", False, "There is no branch called rescued yet. Find the lost commit with git reflog.")
-    if by_message(r, "Add Visapur", "rescued") is None:
+    if not section(show(r, branch, "trails.md"), "Visapur"):
         return report("rescue_commit", False, "rescued does not contain the \"Add Visapur\" commit. The reflog's numbers move "
                       "with every command (after your revert, HEAD@{1} is no longer Visapur), so use the hash on the line that "
-                      "says \"commit: Add Visapur\", and move the branch with git branch -f rescued HASH.", "Add Visapur", subject(r, "rescued"))
-    if "## Visapur" not in (show(r, "rescued", "trails.md") or ""):
-        return report("rescue_commit", False, "rescued has the commit, but trails.md there has no Visapur section.")
+                      "says \"commit: Add Visapur\", and move the branch with git branch -f rescued HASH.", "Add Visapur", subject(r, branch))
+    # The commit itself, or Asha's commit with a new message or on a new parent.
+    if not is_ancestor(r, VISAPUR_LOST, branch) and "Asha" not in git(r, "log", "--format=%an", f"^{EASY}~1", branch, "--", "trails.md")[1]:
+        return report("rescue_commit", False, "rescued has a Visapur section, but not Asha's commit \"Add Visapur\" (typed again?). Find her "
+                      "commit with git reflog, and move the branch to it: git branch -f rescued HASH.", "Add Visapur", subject(r, branch))
     report("rescue_commit", True, "The \"lost\" commit is back on a branch. Almost nothing in git is ever really gone.")
 
 
@@ -437,24 +635,35 @@ def spelled_right(text):
 
 
 def stash_work():
-    r = "08-stash/trails"
+    r, mine = "08-stash/trails", "refs/heads/feature/lohagad"
     if not repo_ok("stash_work", r, 8):
         return
-    if any("## Lohagad" in (show(r, "main", f) or "") for f in ("trails.md", "README.md")):
+    readme, lohagad = show(r, MAIN, "README.md"), section(show(r, MAIN, "trails.md"), "Lohagad")
+    finished = len([line for line in lohagad.splitlines() if line.strip()]) > 2  # half-written, it has a heading and one line
+    fix = git(r, "log", MAIN, "-SSahyadry", "--format=%H", "--", "README.md")[1].split()  # newest first: the correction
+    if spelled_right(readme) and fix and "trails.md" in git(r, "show", "--format=", "--name-only", fix[0])[1].split():
+        return report("stash_work", False, "The half-written Lohagad section ended up on main, together with the fix. Stash it before you "
+                      f"switch. {again(8)}")
+    if (lohagad and not finished) or "## Lohagad" in (readme or ""):
         return report("stash_work", False, f"The half-written Lohagad section ended up on main. Stash it before you switch. {again(8)}")
-    if not spelled_right(show(r, "main", "README.md")):
-        if spelled_right(show(r, "feature/lohagad", "README.md")):
+    if not spelled_right(readme):
+        if spelled_right(show(r, mine, "README.md")):
             return report("stash_work", False, "The fix is committed on feature/lohagad, but the website shows main. Put your own work into "
                           "the stash, switch to main, and commit the same fix there.")
+        if spelled_right(local(r, "README.md")):
+            return report("stash_work", False, "README.md is corrected in your folder, but not in a commit on main yet. The first line of git "
+                          "status must say main; then commit README.md.")
         return report("stash_work", False, "The README typo (Sahyadry) is not fixed in a commit on main yet.")
+    if finished:
+        return report("stash_work", True, "Fix shipped on main, and the Lohagad section is finished and merged by now, too.")
     head = git(r, "symbolic-ref", "--short", "HEAD")[1].strip()
     if head != "feature/lohagad":
         return report("stash_work", False, "The fix is on main. Now go back to feature/lohagad.", "feature/lohagad", head or "a detached HEAD")
-    entries = git(r, "stash", "list")[1].strip()
-    if "## Lohagad" not in (local(r, "trails.md") or ""):
-        way = "It is still in the stash: git stash pop." if entries else again(8)
+    entry = stashed(r, "trails.md", "## Lohagad")
+    if not section(local(r, "trails.md"), "Lohagad"):
+        way = f"It is still in the stash: {pop(entry)}." if entry else again(8)
         return report("stash_work", False, f"Your half-written Lohagad section is not back in trails.md. {way}")
-    left = " (git stash list still shows an entry. You have its lines again, so git stash drop can delete it.)" if entries else ""
+    left = " (git stash list still shows an entry. You have its lines again, so git stash drop can delete it.)" if entry else ""
     report("stash_work", True, f"Fix shipped on main, and your unfinished work is back exactly where you left it.{left}")
 
 
@@ -462,7 +671,11 @@ def clean_untracked():
     r = "08-stash/trails"
     if not repo_ok("clean_untracked", r, 8):
         return
-    if local(r, "ideas.md") is None:
+    if local(r, "ideas.md") is None and not branch_with(r, "ideas.md", "Ideas") and show(r, MAIN, "ideas.md") is None:
+        entry = stashed(r, "ideas.md")
+        if entry:
+            return report("clean_untracked", False, f"ideas.md is not in your folder, but it is not lost: it is in the stash. {pop(entry)} "
+                          "brings it back. Then delete only the junk.")
         return report("clean_untracked", False, "ideas.md was deleted too: it was a keeper, and git cannot bring back a file that was never "
                       f"committed. Preview with git clean -n -d first. {again(8)}")
     left = [p for p in ("preview", "draft.tmp") if (WS / r / p).exists()]
@@ -476,44 +689,50 @@ def clean_untracked():
 
 def pull_changes():
     r, server = "09-remotes/trails", "09-remotes/server/trails.git"
-    if not repo_ok("pull_changes", r, 9):
+    if not repo_ok("pull_changes", r, 9) or not repo_ok("pull_changes", server, 9):
         return
-    ravi = by_message(server, "Add Harishchandragad")
-    if not ravi:
-        return report("pull_changes", False, f"Ravi's commit is missing from the server. {again(9)}")
-    if not exists(r, ravi):
+    if is_ancestor(r, RAVI_TREK, MAIN):
+        return report("pull_changes", True, "Ravi's Harishchandragad commit is in your main.")
+    if not is_ancestor(server, RAVI_TREK, MAIN):
+        return report("pull_changes", False, f"Ravi's commit is gone from the server's main: a forced push replaced it. {again(9)}")
+    if not exists(r, RAVI_TREK):
         return report("pull_changes", False, "Your copy does not have Ravi's commit yet. git fetch downloads it, and git pull also brings it "
                       "into your main.")
-    if is_ancestor(r, ravi, "main"):
-        return report("pull_changes", True, "Ravi's Harishchandragad commit is in your main.")
-    if not unfinished("pull_changes", r, ravi, "trails.md"):
+    if not halfway("pull_changes", r, "trails.md"):
         report("pull_changes", False, "You have downloaded Ravi's commit: it is on origin/main. But your own main does not have it yet. "
                "git pull brings it in.")
 
 
 def push_work():
     r, server = "09-remotes/trails", "09-remotes/server/trails.git"
-    if not repo_ok("push_work", r, 9):
+    if not repo_ok("push_work", r, 9) or not repo_ok("push_work", server, 9):
         return
-    ravi = by_message(server, "Add Harishchandragad", "main")
-    if not ravi:
+    if not is_ancestor(server, RAVI_TREK, MAIN):
         return report("push_work", False, f"Ravi's commit is gone from the server's main. Never force a push over others' work. {again(9)}")
-    trails = show(server, "main", "trails.md") or ""
-    if "## Visapur" not in trails:
-        if unfinished("push_work", r, ravi, "trails.md"):
+    trails, mine = show(server, MAIN, "trails.md") or "", show(r, MAIN, "trails.md") or ""
+    if not holds(trails, "Visapur"):
+        if halfway("push_work", r, "trails.md"):
             return
-        committed = "## Visapur" in (show(r, "main", "trails.md") or "")
-        return report("push_work", False, "Visapur is committed but not pushed yet." if committed else "There is no Visapur section on the server yet.")
-    if MARKERS.search(trails):
-        return report("push_work", False, "trails.md on the server still has conflict markers (<<<<<<<, =======, >>>>>>>). Edit them out, "
-                      "commit, and push again.")
-    if "## Harishchandragad" not in trails:
+        if holds(mine, "Visapur"):
+            return report("push_work", False, f"trails.md in your commit still has a conflict marker ({marker(mine)}). Edit out every marker "
+                          "line and commit again, before you push." if marker(mine) else "Visapur is committed but not pushed yet.")
+        other = branch_with(r, "trails.md", "Visapur")
+        if other:
+            return report("push_work", False, f"Visapur is committed on your branch {other}, and main does not have it. Switch to main, merge "
+                          f"{other}, and push main.")
+        if holds(local(r, "trails.md"), "Visapur"):
+            return report("push_work", False, "You have written the Visapur section, but it is not in a commit yet, and git push sends only "
+                          "commits. Commit trails.md, then push.")
+        return report("push_work", False, "There is no Visapur section on the server yet.")
+    if marker(trails):
+        return report("push_work", False, f"trails.md on the server still has a conflict marker ({marker(trails)}). Edit out every marker "
+                      "line, commit, and push again.")
+    if not section(trails, "Harishchandragad"):
         return report("push_work", False, "Ravi's trail disappeared from trails.md when the conflict was resolved. Both trails belong there: put "
                       "his section back (git show 312f52a:trails.md prints it), commit, and push again.")
-    section = trails.split("## Visapur", 1)[1].split("\n## ", 1)[0]
-    if "- Distance: 9 km" not in section or "- Difficulty: moderate" not in section:
-        return report("push_work", False, "The Visapur section on the server is not complete. Correct it, commit, and push again.",
-                      "- Distance: 9 km and - Difficulty: moderate", section.strip() or "only the heading")
+    fault = trail_fault(trails, "Visapur", ["- Distance: 9 km", "- Difficulty: moderate"])
+    if fault:
+        return report("push_work", False, f"The Visapur section on the server is not right yet. {fault} Correct it, commit, and push again.")
     report("push_work", True, "Your Visapur commit is on the server, on top of Ravi's.")
 
 
@@ -521,54 +740,82 @@ def push_work():
 
 def torna(repo, branch):
     """The Torna section of trails.md on a branch ("" if there is none)."""
-    text = show(repo, branch, "trails.md") or ""
-    return "## Torna" + text.split("## Torna", 1)[1].split("\n## ", 1)[0] if "## Torna" in text else ""
+    return section(show(repo, branch, "trails.md"), "Torna")
 
 
-def torna_done(r, server):
-    """The branch is gone from the server, its work is on the server's main: merged and tidied away, as in the lesson."""
-    return SEASON in torna(server, "main") and been_on(r, "feature/torna")
+def received(server, branch):
+    """The newest commit that the server ever received for this branch, also if the branch is deleted there by now; "" if
+    it never received it. A hook of the server (setup/10.sh) notes every push. None: a workspace from before that hook."""
+    pushes = local(server, "received.txt")
+    if pushes is None:
+        return None
+    news = [line.split()[1] for line in pushes.splitlines() if line.endswith(" " + branch)]
+    return next((new for new in reversed(news) if new.strip("0")), "")
 
 
 def push_branch():
-    r, server = "10-pull-request/trails", "10-pull-request/server/trails.git"
-    if not repo_ok("push_branch", r, 10):
+    r, server, branch = "10-pull-request/trails", "10-pull-request/server/trails.git", "refs/heads/feature/torna"
+    if not repo_ok("push_branch", r, 10) or not repo_ok("push_branch", server, 10):
         return
-    if not exists(server, "refs/heads/feature/torna"):
-        if torna_done(r, server):
-            return report("push_branch", True, "feature/torna has done its job: reviewed, merged, and deleted on the server.")
-        if torna(server, "main"):
+    if not exists(server, branch):
+        sent = received(server, branch)
+        if torna(server, MAIN) and done_on(r, "feature/torna"):
+            if sent != "":
+                return report("push_branch", True, "feature/torna has done its job: reviewed, merged, and deleted on the server.")
+            return report("push_branch", False, "Torna is on the server's main, but the server never received the branch feature/torna, so nobody "
+                          f"could review it. Push the branch first, and merge it after the review. {again(10)}")
+        if torna(server, MAIN):
             return report("push_branch", False, "The Torna commit went straight to the server's main, without a review. It belongs on a branch "
                           f"of its own, feature/torna. {again(10)}")
+        if sent and torna(server, sent):
+            return report("push_branch", True, "The server has received feature/torna, ready for review. (The branch is deleted there by now.)")
+        other = branch_with(server, "trails.md", "## Torna")
+        if other:
+            return report("push_branch", False, f"The server has your Torna section on a branch called {other}. The task asks for feature/torna. "
+                          f"git branch -m {other} feature/torna renames your branch, and git push -u origin feature/torna sends it under its "
+                          "new name.", "feature/torna", other)
         return report("push_branch", False, "The server has no feature/torna branch yet. Commit on that branch, and push it with git push -u, "
                       "the name of the remote and the name of the branch.")
-    section = torna(server, "feature/torna")
-    if "- Distance: 7 km" not in section or "- Difficulty: moderate" not in section:
-        return report("push_branch", False, "feature/torna on the server needs the Torna section from the task. Commit it on the branch, and "
-                      "push the branch again.", "## Torna, - Distance: 7 km, - Difficulty: moderate", section.strip() or "no Torna section")
-    linked = git(r, "config", "--get", "branch.feature/torna.merge")[0]
-    note = "" if linked else " (It has no upstream yet, so a plain git push will not work on it. Push it once more with -u to set the link.)"
+    trails = show(server, branch, "trails.md")
+    if not holds(trails, "Torna"):
+        return report("push_branch", False, "The server has the branch feature/torna, but there is no Torna section in its trails.md. Commit the "
+                      "section on the branch, and push the branch again.")
+    fault = trail_fault(trails, "Torna", ["- Distance: 7 km", "- Difficulty: moderate"])
+    if fault:
+        return report("push_branch", False, f"The Torna section on the server's feature/torna is not right yet. {fault} Correct it on the branch, "
+                      "commit, and push the branch again.")
+    linked = f" {branch}\n" in git(r, "config", "--get-regexp", r"^branch\..*\.merge$")[1]
+    note = "" if linked or not exists(r, branch) else (
+        " (It has no upstream yet, so a plain git push will not work on it. Push it once more with -u to set the link.)")
     report("push_branch", True, f"The branch is on the server, ready for review.{note}")
 
 
 def merge_reviewed():
-    r, server = "10-pull-request/trails", "10-pull-request/server/trails.git"
-    if not repo_ok("merge_reviewed", r, 10):
+    r, server, branch = "10-pull-request/trails", "10-pull-request/server/trails.git", "refs/heads/feature/torna"
+    if not repo_ok("merge_reviewed", r, 10) or not repo_ok("merge_reviewed", server, 10):
         return
-    pushed = exists(server, "refs/heads/feature/torna")
-    if (not pushed and torna_done(r, server)) or (pushed and SEASON in torna(server, "feature/torna") and is_ancestor(server, "feature/torna", "main")):
-        return report("merge_reviewed", True, "Reviewed, fixed, merged and pushed: a pull request, end to end.")
-    if not pushed:
-        return report("merge_reviewed", False, "Push the feature/torna branch first (the task before this one).")
-    if SEASON not in torna(server, "feature/torna"):
-        if SEASON in torna(r, "feature/torna"):
+    tip, merged = rev(server, branch), torna(server, MAIN)
+    if not tip:  # not pushed yet, or merged and deleted on the server
+        if holds(merged, SEASON) and done_on(r, "feature/torna"):
+            return report("merge_reviewed", True, "Reviewed, fixed, merged and pushed: a pull request, end to end.")
+        if merged and done_on(r, "feature/torna"):
+            return report("merge_reviewed", False, f"Torna is on the server's main, but without what the review asked for. {lacking(merged, [SEASON])} "
+                          "The branch is deleted by now, so make a new one for the correction, merge it into main, and push.")
+        if torna(r, MAIN) and done_on(r, "feature/torna"):
+            return report("merge_reviewed", False, "Your main has the merge, but the server's main does not: push main.")
+        return report("merge_reviewed", False, "The server has no feature/torna branch to merge. Push the branch first (the task before this one).")
+    fault = lacking(torna(server, branch), [SEASON])
+    if fault:
+        if holds(torna(r, branch), SEASON):
             return report("merge_reviewed", False, "Torna's best season is committed on your feature/torna, but the server's copy of the branch "
                           "does not have it yet, so the reviewer cannot see it. Push the branch.")
-        return report("merge_reviewed", False, "The review asked for Torna's best season, and it is missing on the server's feature/torna. Add "
-                      "the line on that branch, commit, and push the branch.", SEASON, "missing")
-    if exists(r, "refs/heads/feature/torna") and is_ancestor(r, "feature/torna", "main"):
+        return report("merge_reviewed", False, f"The review asked for Torna's best season, on the server's feature/torna. {fault} Put it "
+                      "right on the branch, commit, and push the branch.")
+    if is_ancestor(server, branch, MAIN):
+        return report("merge_reviewed", True, "Reviewed, fixed, merged and pushed: a pull request, end to end.")
+    if is_ancestor(r, tip, MAIN):
         return report("merge_reviewed", False, "Your main has the merge, but the server's main does not: push main.")
-    if SEASON in torna(r, "main"):
+    if holds(torna(r, MAIN), SEASON):
         return report("merge_reviewed", False, "Your main has the Torna text, but not the commits of feature/torna (a squash, or typed again?). "
                       "For this task, merge the branch itself: on main, git merge with its name, then push.")
     report("merge_reviewed", False, "The reviewed branch is not merged into main on the server yet. Switch to main, merge feature/torna, push.")
@@ -576,103 +823,137 @@ def merge_reviewed():
 
 # ---------- chapter 11: rebase ----------
 
-def sinhagad_undoes_main(r):
-    """The branch should change only trails.md compared with main. A squash with git reset --soft main done before the
-    rebase stages the branch's old files, so its one commit quietly undoes main's work (tips.md deleted)."""
-    names = git(r, "diff", "--name-only", LATEST_MAIN, "feature/sinhagad")[1]
-    extra = [n for n in names.splitlines() if n != "trails.md"]
-    if not extra:
-        return None
-    return (f"feature/sinhagad undoes work from main ({', '.join(extra)}). That happens when git reset --soft main runs before the rebase: the "
-            f"staged files are the branch's old ones. {again(11)}. Rebase first, and then squash.")
+def sinhagad_tip(r):
+    """The newest commit of the Sinhagad work: the tip of its branch, also under a new name; or its last commit on main,
+    when the finished branch was merged and deleted."""
+    if exists(r, "refs/heads/feature/sinhagad"):
+        return "refs/heads/feature/sinhagad"
+    other = branch_with(r, "trails.md", "## Sinhagad")
+    if other:
+        return "refs/heads/" + other
+    if section(show(r, MAIN, "trails.md"), "Sinhagad"):
+        return git(r, "log", "-1", "--no-merges", "--format=%H", f"{LATEST_MAIN}..{MAIN}", "--", "trails.md")[1].strip() or None
+    return None
 
 
 def on_latest_main(task, r):
-    """Reports and returns False while the branch does not start from the latest main."""
-    if not exists(r, "refs/heads/feature/sinhagad"):
-        report(task, False, f"The feature/sinhagad branch is missing. {again(11)}")
-    elif not is_ancestor(r, LATEST_MAIN, "main"):
+    """The newest commit of the Sinhagad work, if it starts from the latest main. If not: reports, and returns None."""
+    if halfway(task, r, "trails.md"):
+        return None
+    tip = sinhagad_tip(r)
+    if not is_ancestor(r, LATEST_MAIN, MAIN):
         report(task, False, "main itself was moved: it no longer has the commit 181b8a1 that everyone else knows. Put main back with git switch "
                "main and git reset --hard 181b8a1. Then switch to feature/sinhagad, and rebase that branch onto main.")
-    elif not is_ancestor(r, LATEST_MAIN, "feature/sinhagad"):
+    elif not tip:
+        report(task, False, f"The feature/sinhagad branch is missing. {again(11)}")
+    elif not is_ancestor(r, LATEST_MAIN, tip):
         report(task, False, "feature/sinhagad does not start from the latest main yet. On that branch: git rebase main.")
     else:
-        return True
-    return False
+        return tip
+    return None
+
+
+def sinhagad_fault(r, tip):
+    """What is wrong with the files of the branch, or None. The branch should change only trails.md compared with main: a
+    squash with git reset --soft main done before the rebase stages the branch's old files, so its one commit quietly
+    undoes main's work (tips.md deleted)."""
+    fault = trail_fault(show(r, tip, "trails.md"), "Sinhagad", ["- Distance: 6 km", "- Difficulty: moderate", "- Best season: all year"])
+    if fault:
+        return f"The Sinhagad section on the branch is not complete any more. {fault} Write it back and commit, or start again. {again(11)}"
+    extra = [n for n in git(r, "diff", "--name-only", LATEST_MAIN, tip)[1].splitlines() if n != "trails.md"]
+    if extra:
+        return (f"feature/sinhagad undoes work from main ({', '.join(extra)}). That happens when git reset --soft main runs before the rebase: "
+                f"the staged files are the branch's old ones. {again(11)}. Rebase first, and then squash.")
+    return None
 
 
 def rebase_branch():
     r = "11-rebase/trails"
-    if not repo_ok("rebase_branch", r, 11) or not on_latest_main("rebase_branch", r):
+    tip = repo_ok("rebase_branch", r, 11) and on_latest_main("rebase_branch", r)
+    if not tip:
         return
-    if git(r, "log", "--merges", "--format=%h", f"{LATEST_MAIN}..feature/sinhagad")[1].strip():
+    if git(r, "log", "--merges", "--format=%h", f"{LATEST_MAIN}..{tip}")[1].strip():
         return report("rebase_branch", False, "main was merged into the branch, so the branch has a merge commit, and the graph is not one line. "
                       "Run git rebase main on the branch now: it replays your commits and leaves the merge out.")
-    if "- Best season: all year" not in (show(r, "feature/sinhagad", "trails.md") or ""):
-        return report("rebase_branch", False, f"The Sinhagad section on the branch is not complete any more. {again(11)}")
-    undo = sinhagad_undoes_main(r)
-    if undo:
-        return report("rebase_branch", False, undo)
+    fault = sinhagad_fault(r, tip)
+    if fault:
+        return report("rebase_branch", False, fault)
     report("rebase_branch", True, "feature/sinhagad now sits on top of the latest main: a straight line of history.")
 
 
 def squash_commits():
     r = "11-rebase/trails"
-    if not repo_ok("squash_commits", r, 11) or not on_latest_main("squash_commits", r):
+    tip = repo_ok("squash_commits", r, 11) and on_latest_main("squash_commits", r)
+    if not tip:
         return
-    subjects = git(r, "log", "--format=%s", f"{LATEST_MAIN}..feature/sinhagad")[1].splitlines()
-    merged = is_ancestor(r, "feature/sinhagad", "main")  # the finished branch may already be merged into main
+    subjects = git(r, "log", "--format=%s", f"{LATEST_MAIN}..{tip}")[1].splitlines()
+    merged = is_ancestor(r, tip, MAIN)  # the finished branch may already be merged into main, and deleted
     if not subjects:
         return report("squash_commits", False, f"feature/sinhagad has no commit of its own any more. {again(11)}")
     if len(subjects) != 1:
-        way = (" The branch is already merged into main, so first take main back: git switch main, git reset --hard 181b8a1, "
-               "git switch feature/sinhagad.") if merged else ""
+        way = ""
+        if merged and tip.startswith("refs/"):
+            way = (" The branch is already merged into main, so first take main back: git switch main, git reset --hard 181b8a1, "
+                   "git switch feature/sinhagad.")
+        elif merged:
+            way = (" The branch is already merged into main and deleted, so first make it again and take main back: git switch -c "
+                   "feature/sinhagad, git branch -f main 181b8a1.")
         return report("squash_commits", False, f"feature/sinhagad has {len(subjects)} commits ahead of main. Make them one.{way}", "1", str(len(subjects)))
-    if re.match(r"(wip|done)\b", subjects[0].lower()):
-        return report("squash_commits", False, "One commit, good. Now give it a real message, like \"Add Sinhagad\": git commit --amend opens "
-                      "the message again.", "a clear message", subjects[0])
-    if "- Best season: all year" not in (show(r, "feature/sinhagad", "trails.md") or ""):
-        return report("squash_commits", False, f"The squashed commit lost some of the Sinhagad lines. {again(11)}")
-    undo = sinhagad_undoes_main(r)
-    if undo:
-        return report("squash_commits", False, undo)
-    report("squash_commits", True, f"One clear commit, \"{subjects[0]}\", instead of three wip ones.{' And main has it already.' if merged else ''}")
+    if is_vague(subjects[0]):
+        return report("squash_commits", False, "One commit, good. Now give it a message that says what it adds, like \"Add Sinhagad\": git commit "
+                      "--amend opens the message again.", "a clear message", subjects[0])
+    fault = sinhagad_fault(r, tip)
+    if fault:
+        return report("squash_commits", False, fault)
+    note = " And main has it already." if merged else ""
+    if git(r, "log", "-1", "--format=%an", tip)[1].strip() != "Meera":
+        note += (" (Its author is not Meera any more, although it is her work. While nobody else has the commit, git commit --amend --no-edit "
+                 "--author='Meera <meera@trails.example>' gives her name back.)")
+    report("squash_commits", True, f"One clear commit, \"{subjects[0]}\", instead of three wip ones.{note}")
 
 
 # ---------- chapter 12: inside git ----------
 
-def hash_answer(task, file, ref, what):
+def hash_answer(task, file, path, what):
+    """Checks an answer file that should hold the hash of an object of the last commit: HEAD^{tree}, or HEAD:trails.md."""
     folder = "12-inside-git"
     r = f"{folder}/trails"
     if not repo_ok(task, r, 12):
         return
-    truth = git(r, "rev-parse", ref)[1].strip()
-    got = (answer(folder, file) or "").lower()
-    if not got:
+    text = answer(folder, file)
+    if not text:
         if not misplaced(task, folder, file):
             report(task, False, f"Write the hash of the {what} into /workspace/{folder}/{file} (next to the trails folder).")
         return
-    if len(got) < 7 or not re.fullmatch(r"[0-9a-f]+", got):
-        return report(task, False, "Write just the hash, at least 7 characters.", "a hash", got)
-    if truth.startswith(got):
-        return report(task, True, f"Right: {truth[:12]}..., the name of the {what}, computed from its content.")
-    if (rev(r, "HEAD") or "-").startswith(got):
+    got = the_hash(text)
+    if not got:
+        return report(task, False, "Write just the hash, at least 7 characters.", "a hash", text)
+
+    def is_(ref):
+        """True if the answer is the hash of this object, in the newest commit or in the one that the chapter began with."""
+        return any(git(r, "rev-parse", "-q", "--verify", commit + ref)[1].startswith(got) for commit in ("HEAD", INSIDE))
+    if is_(path):
+        return report(task, True, f"Right: {got[:12]}, the name of the {what}, computed from its content.")
+    if is_(""):
         return report(task, False, f"That is the commit's hash. You need the hash of the {what}: git cat-file -p HEAD shows the way.")
-    if (rev(r, "HEAD~1") or "-").startswith(got):
+    if is_("~1"):
         return report(task, False, f"That is the parent's hash: the commit before the last one, and not the {what}.")
-    for name, is_the in (("HEAD^{tree}", "tree of the last commit, and not of a file. That tree lists the files with their hashes"),
-                         ("HEAD:README.md", "blob of README.md"), ("HEAD:trails.md", "blob of trails.md, one file. The tree is the list with its name")):
-        if git(r, "rev-parse", name)[1].startswith(got):
+    for ref, is_the in (("^{tree}", "tree of the last commit, and not of a file. That tree lists the files with their hashes"),
+                        (":README.md", "blob of README.md"), (":trails.md", "blob of trails.md, one file. The tree is the list with its name")):
+        if is_(ref):
             return report(task, False, f"That is the hash of the {is_the}.", f"the hash of the {what}", got)
+    if git(f"{folder}/practice", "cat-file", "-e", got)[0]:
+        return report(task, False, "That hash belongs to the practice repository. Go to the other one with cd /workspace/12-inside-git/trails, and "
+                      "look again.", f"the hash of the {what} in trails", got)
     report(task, False, f"That is not the hash of the {what}.", "the hash git shows", got)
 
 
 def tree_hash():
-    hash_answer("tree_hash", "answer-tree.txt", "HEAD^{tree}", "tree")
+    hash_answer("tree_hash", "answer-tree.txt", "^{tree}", "tree")
 
 
 def blob_hash():
-    hash_answer("blob_hash", "answer-blob.txt", "HEAD:trails.md", "trails.md blob")
+    hash_answer("blob_hash", "answer-blob.txt", ":trails.md", "trails.md blob")
 
 
 # ---------- chapter 13: good habits ----------
@@ -695,6 +976,10 @@ def gitignore_files():
     if not ignored(r, "deploy.log"):
         return report("gitignore_files", False, "build.log is ignored, but another log file, such as deploy.log, would not be. The task asks for "
                       "every file that ends in .log: a star stands for any name.", "deploy.log ignored", "deploy.log not ignored")
+    if not ignored(r, "site/deploy.log"):
+        return report("gitignore_files", False, "Logs at the top of the repository are ignored, but a log in a folder, such as site/deploy.log, is "
+                      "not. A slash in front of a pattern means \"only at the top\": leave it out.", "site/deploy.log ignored",
+                      "site/deploy.log not ignored")
     bad = [f for f in git(r, "ls-files")[1].splitlines() if f.startswith("node_modules/") or f in ("build.log", ".env")]
     if bad:
         return report("gitignore_files", False, f"{bad[0]} is already committed. Ignoring does not untrack: take it out of git with "
@@ -711,7 +996,7 @@ def tag_release():
     if git(r, "cat-file", "-t", tag)[1].strip() != "tag":
         return report("tag_release", False, "v1.0 is a lightweight tag. A release tag should be annotated (-a, with a message). "
                       "Delete it with git tag -d v1.0 and tag again.", "annotated", "lightweight")
-    if rev(r, tag) != by_message(r, "Ready for the first release"):
+    if subject(r, tag) != "Ready for the first release":
         return report("tag_release", False, "v1.0 points at the wrong commit. Without a hash, git tag marks the commit you are "
                       "on (after the .gitignore task, that is your .gitignore commit). Delete it with git tag -d v1.0, then tag "
                       "the hash of \"Ready for the first release\".", "Ready for the first release", subject(r, tag))
@@ -730,21 +1015,26 @@ def key_was_pushed(task, server):
 
 
 def leaky_commits(repo):
-    return git(repo, "log", "main", "--format=%h %s", "--", "credentials.json")[1].strip()
+    return git(repo, "log", MAIN, "--format=%h %s", "--", "credentials.json")[1].strip()
 
 
 def capstone_clean():
     r, server = "14-capstone/trails", "14-capstone/server/trails.git"
-    if not repo_ok("capstone_clean", r, 14) or key_was_pushed("capstone_clean", server):
+    if not repo_ok("capstone_clean", r, 14) or not repo_ok("capstone_clean", server, 14) or key_was_pushed("capstone_clean", server):
         return
-    pushed = by_message(server, "Add the README and two trails", "main")
-    if not pushed or not is_ancestor(r, pushed, "main"):
+    if halfway("capstone_clean", r, "tips.md"):
+        return
+    pushed = by_message(server, "Add the README and two trails", MAIN)
+    if not pushed or not is_ancestor(r, pushed, MAIN):
         return report("capstone_clean", False, f"The pushed commit is gone from main. Rewrite only the commits that are not pushed. {again(14)}")
     if leaky_commits(r):
         return report("capstone_clean", False, "credentials.json is still in a commit on main. Removing it in a later commit is not enough.",
                       "no commit with credentials.json", leaky_commits(r))
-    tips = show(r, "main", "tips.md")
-    if (tips or "").strip() != TIPS:
+    tips = show(r, MAIN, "tips.md")
+    if not holds(tips, TIPS):
+        if holds(local(r, "tips.md"), TIPS):
+            return report("capstone_clean", False, "The key is out of the history. But tips.md is only in your folder now, and in no commit on main. "
+                          "Commit it, with a clear message.", "tips.md in a commit", "tips.md not committed")
         what = "tips.md was lost while cleaning. Keep it; only the credentials must go." if tips is None else "tips.md is not the same as before."
         return report("capstone_clean", False, f"{what} git show a0aa73b:tips.md > tips.md brings Ravi's text back. Then add the file and commit.",
                       TIPS, (tips or "no tips.md").strip())
@@ -753,30 +1043,31 @@ def capstone_clean():
 
 def capstone_release():
     r, server, tag = "14-capstone/trails", "14-capstone/server/trails.git", "refs/tags/v2.0"
-    if not repo_ok("capstone_release", r, 14) or key_was_pushed("capstone_release", server):
+    if not repo_ok("capstone_release", r, 14) or not repo_ok("capstone_release", server, 14) or key_was_pushed("capstone_release", server):
         return
     if leaky_commits(r):
         return report("capstone_release", False, "Clean the history first (the task before this one): credentials.json is still in a commit on "
                       "main. Do not push yet.")
-    if MAPS not in (show(r, "main", "maps.md") or ""):
+    if not holds(show(r, MAIN, "maps.md"), MAPS):
         return report("capstone_release", False, "main does not have Meera's maps page yet. Switch to main and merge feature/maps.")
-    has_tag = git(server, "rev-parse", "-q", "--verify", tag)[0]
-    if MAPS not in (show(server, "main", "maps.md") or ""):
-        return report("capstone_release", False, "The server has v2.0, but its main does not have the maps page yet. Push main too." if has_tag
+    marked = rev(server, tag)
+    if not holds(show(server, MAIN, "maps.md"), MAPS):
+        return report("capstone_release", False, "The server has v2.0, but its main does not have the maps page yet. Push main too." if marked
                       else "The server's main does not have the maps page yet. Tag your main as v2.0 (annotated), then push main and the tag.")
-    if not has_tag:
-        mine = git(r, "rev-parse", "-q", "--verify", tag)[0]
+    if not marked:
         return report("capstone_release", False, "v2.0 exists only on your machine: a plain git push does not send tags. Push it by its name."
-                      if mine else "The server has the new main, but no v2.0 yet. Tag main (annotated), then push the tag.")
+                      if exists(r, tag) else "The server has the new main, but no v2.0 yet. Tag main (annotated), then push the tag.")
     retag = "Replace the tag: git push origin --delete v2.0, then git tag -d v2.0, then tag the newest commit on main and push the tag again."
     if git(server, "cat-file", "-t", tag)[1].strip() != "tag":
         return report("capstone_release", False, "v2.0 is a lightweight tag: it does not record who released it, or why. It should be annotated "
                       f"(-a, with a message). {retag}", "annotated", "lightweight")
-    if rev(server, tag) != rev(server, "main"):
-        if is_ancestor(server, "main", tag):
+    if marked != rev(server, MAIN):
+        if is_ancestor(server, MAIN, marked):
             return report("capstone_release", False, "v2.0 marks a commit that the server's main does not have yet. Push main too.")
-        return report("capstone_release", False, f"v2.0 marks \"{subject(server, tag)}\", and not the newest commit on main. (Was the tag made "
-                      f"before the merge?) {retag}", subject(server, "main"), subject(server, tag))
+        # Commits after the release are fine, if the marked version is on main and has everything.
+        if not (is_ancestor(server, marked, MAIN) and holds(show(server, marked, "maps.md"), MAPS) and holds(show(server, marked, "tips.md"), TIPS)):
+            return report("capstone_release", False, f"v2.0 marks \"{subject(server, tag)}\", and not the newest commit on main. (Was the tag made "
+                          f"before the merge?) {retag}", subject(server, MAIN), subject(server, tag))
     report("capstone_release", True, "Clean history, the maps feature merged, v2.0 tagged and pushed. That is a release.")
 
 

@@ -234,6 +234,17 @@ The new commit on top joins both lines. Git combined the two sides by itself, be
 ("ort" is the name of Git's merge method.) `--no-edit` accepts the message that Git suggests. Without it, Git opens the
 editor so you can write your own; in nano, **Ctrl+X** accepts the text as it stands.
 
+You will want this picture often, and the command is long. Git can learn a short name for it, an **alias**:
+
+```bash run
+git config set --global alias.graph 'log --oneline --graph --all'
+git graph
+```
+
+`git graph` prints the same picture. The word `graph` is my choice; take any word that is not a Git command already. The
+alias is one more line in your `.gitconfig`, next to your name (chapter 1), so on your own computer you set it once. The
+lessons go on writing the long command, because it works everywhere.
+
 A merged branch has done its job, and you can delete its label. Its commits stay in the history:
 
 ```bash run
@@ -244,8 +255,8 @@ git branch -d meera/tips
 Deleted branch meera/tips (was 3678808).
 ```
 
-`-d` protects you: if the branch has work that is not merged anywhere yet, Git refuses with `error: the branch '...' is not
-fully merged`.
+`-d` protects you: if the branch has a commit that the branch you are on does not have, Git refuses with `error: the branch
+'...' is not fully merged`.
 
 :::diagram{name="git-merge"}
 A fast-forward slides the label; when both sides moved, a merge commit with two parents joins them.
@@ -268,6 +279,108 @@ feature/monsoon commits yet`. Nothing is broken; go to the receiving branch firs
 Press **Check**.
 :::
 
+:::step{type=try title="Names for any commit, and standing on one"}
+So far you have named a commit by a branch or by its hash. There is a third way, and it saves a lot of copying: start from
+a name you know, and count back.
+
+| Name | Which commit it is |
+|---|---|
+| `HEAD` | the one you are on |
+| `HEAD~1` | the one before it, its **parent** |
+| `HEAD~2` | two before it |
+| `HEAD^2` | the **second parent** of a merge commit: the side that was merged in |
+
+`~` walks back along your own line. `^2` steps over to the other line, so it only works on a merge commit. You can put
+these endings on any name or hash: `main~1`, or `ad08525~1`.
+
+The last commit in your practice repository is the merge of Meera's tips, so you can see all four. `git show` takes several
+names at once, and `--no-patch` leaves the changes out:
+
+```bash run
+cd /workspace/04-branches/practice
+git show --no-patch --oneline HEAD HEAD~1 HEAD~2 HEAD^2
+```
+
+```text
+3983e1f (HEAD -> main) Merge branch 'meera/tips'
+5c127ce (feature/lohagad) Add Lohagad
+ad08525 Add Rajmachi and Kalsubai
+3678808 Add a tips page
+```
+
+Find each of them in the picture that `git graph` drew. The names work in every command that wants a commit. For example, what
+has changed in the last two commits?
+
+```bash run
+git diff --stat HEAD~2 HEAD
+```
+
+```text
+ tips.md   | 4 ++++
+ trails.md | 3 +++
+ 2 files changed, 7 insertions(+)
+```
+
+**Standing on a commit.** You can also bring an old commit into your folder and look around in it:
+
+```bash run
+git switch --detach HEAD~2
+git status
+ls
+```
+
+```text
+HEAD is now at ad08525 Add Rajmachi and Kalsubai
+HEAD detached at ad08525
+nothing to commit, working tree clean
+README.md  trails.md
+```
+
+There is no `tips.md`: the folder is as it was before both merges. "**Detached HEAD**" sounds like an accident, but it only
+describes where you are. Normally HEAD points at a branch, and the branch points at a commit. Now HEAD points straight at a
+commit, and no branch is involved. (You were in this state in chapter 3, too: `git bisect` puts you on one commit after the
+other.)
+
+To look around and to test, this is fine. One thing needs care: a commit that you make here is on no branch. Make one, and
+go back to main:
+
+```bash run
+printf '\n## Tung\n- Distance: 5 km\n' >> trails.md
+git commit -am 'Add Tung'
+git switch main
+```
+
+```text
+[detached HEAD 6ce93f3] Add Tung
+ 1 file changed, 3 insertions(+)
+Warning: you are leaving 1 commit behind, not connected to
+any of your branches:
+
+  6ce93f3 Add Tung
+
+If you want to keep it by creating a new branch, this may be a good time
+to do so with:
+
+ git branch <new-branch-name> 6ce93f3
+
+Switched to branch 'main'
+```
+
+Read the warning: no branch leads to your new commit, so no `git log` will show it any more, and one day Git will delete
+it. The cure stands in the warning, too: give the commit a branch. Copy the hash from **your** warning in place of
+`6ce93f3`:
+
+```bash
+git branch feature/tung 6ce93f3
+```
+
+Now `git log --oneline --graph --all` shows the commit again, on a branch of its own. If you know before you commit that
+you want to keep the work, make the branch first: `git switch -c feature/tung` works from a detached HEAD, too.
+
+(Many tutorials write `git checkout ad08525`. It does the same as `git switch --detach`, and it prints a long note about
+the "detached HEAD state". That note is advice, not an error.)
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 What does a branch contain?
@@ -277,7 +390,7 @@ What does a branch contain?
 - [ ] The list of changes that were made since main
 :::explain
 The files come from that commit and the commits before it. That is why making a branch is instant, even in a huge
-repository. You can see the hash yourself: `cat .git/refs/heads/main` prints 40 characters and nothing else.
+repository. You can see the hash yourself: `git rev-parse main` prints 40 characters and nothing else.
 :::
 :::
 
@@ -294,7 +407,7 @@ sides have new commits, it needs a merge commit.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: HEAD, detached HEAD, and branch habits"}
+:::step{type=deep-dive title="Go deeper: the small files behind a branch, and good habits"}
 **Labels and HEAD are small files.** Look at them in the practice repository (`cat` prints a file):
 
 ```bash run
@@ -309,35 +422,11 @@ ref: refs/heads/main
 ```
 
 HEAD points at a branch, and the branch points at a commit. When you commit, Git moves the branch that HEAD points at.
-(Git 3.0 will keep all the labels of a new repository together in a format called reftable, so these files will not be
-there, but a branch is still a name for one commit.)
 
-**Detached HEAD.** You can also stand on a commit directly, not on a branch:
-
-```bash run
-git switch --detach ad08525
-git status
-```
-
-```text
-HEAD is now at ad08525 Add Rajmachi and Kalsubai
-HEAD detached at ad08525
-nothing to commit, working tree clean
-```
-
-Your folder now shows that old version, and you can look around. You can even commit, but such commits belong to no
-branch, and switching away leaves them behind (chapter 7 shows how to find them again). To keep work from there, make a
-branch on the spot with `git switch -c NAME`. (Many tutorials write `git checkout ad08525`. It does the same, and prints a
-long note about the "detached HEAD state". That note is advice, not an error.) Go back to main:
-
-```bash run
-git switch main
-```
-
-```text
-Previous HEAD position was ad08525 Add Rajmachi and Kalsubai
-Switched to branch 'main'
-```
+Do not worry if you look for such a file in another repository, and it is not there. When Git tidies a repository, it
+moves many labels together into one file, `.git/packed-refs`. And Git 3.0 will keep the labels of a new repository in a
+format called reftable. A branch is still a name for one commit, and `git rev-parse main` prints that commit's hash in
+every case.
 
 **Habits that keep teams calm.** Keep branches short-lived (days, not months), so merges stay small. Name them for what
 they do (`feature/monsoon`, `fix/kalsubai-season`). Merge main into a long branch now and then, so the final merge holds
@@ -351,7 +440,9 @@ You can now:
 - explain that a branch is a label on a commit, and HEAD is where you are;
 - make a branch and move onto it with `git switch -c`, and move between branches with `git switch`;
 - merge a branch into the one you are on, and tell a fast-forward from a merge commit;
-- read `git log --oneline --graph --all`, and delete a merged branch with `git branch -d`.
+- read `git log --oneline --graph --all`, give it a short name with an alias, and delete a merged branch with
+  `git branch -d`;
+- name a commit by counting back (`HEAD~1`, `HEAD^2`), stand on an old commit, and keep a commit that you made there.
 
 Next, chapter 5: what happens when two branches change the same line.
 

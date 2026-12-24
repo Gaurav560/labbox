@@ -348,6 +348,125 @@ latest one.
 Press **Check**.
 :::
 
+:::step{type=try title="Git on your own computer"}
+This machine came with Git installed and with your name set. On your own computer you do both once, before your first
+commit there. Try the parts that can be tried here now, and come back to this step on the day you need it.
+
+**First: is Git there already?** You ask every computer in the same way:
+
+```bash run
+cd /workspace/01-why-version-control/practice
+git --version
+```
+
+```text
+git version 2.98.0
+```
+
+If your own computer says that it does not know the command, install Git:
+
+| Your computer | Type this in its terminal |
+|---|---|
+| Windows | `winget install --id Git.Git -e --source winget`, or use the installer from git-scm.com. Both also bring **Git Bash**, a terminal in which the commands of this course work the way they do here |
+| macOS | `xcode-select --install` (Apple's own Git), or `brew install git` if you use Homebrew |
+| Ubuntu, Debian | `sudo apt-get install git` |
+| Fedora | `sudo dnf install git` |
+
+**Then: tell Git who you are.** Every commit records a name and an email address, so Git needs yours. If it does not know
+them, it refuses to commit, or it makes a guess from the name of your computer. You can see that here.
+`GIT_CONFIG_GLOBAL=/dev/null` in front of a command hides your settings from Git, for that one command:
+
+```bash run
+GIT_CONFIG_GLOBAL=/dev/null git commit --allow-empty -m 'Who am I?'
+```
+
+```text
+Author identity unknown
+
+*** Please tell me who you are.
+
+Run
+
+  git config --global user.email "you@example.com"
+  git config --global user.name "Your Name"
+
+to set your account's default identity.
+Omit --global to set the identity only in this repository.
+
+fatal: unable to auto-detect email address (got 'learner@git-without-fear.(none)')
+```
+
+(`--allow-empty` makes a commit even if nothing is staged. So you can try this without changing a file.) No commit was
+made, and Git's answer already holds the cure. On your own computer, type these five lines once, with your own name and
+address:
+
+```bash
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git config --global init.defaultBranch main
+git config --global core.editor nano
+git config --global pull.rebase false
+```
+
+1. `user.name` and `user.email` go into every commit you make. A site such as GitHub uses the address to link your commits
+   to your account.
+2. `init.defaultBranch main` gives the first branch of every new repository the name `main`, as in this course. Without
+   it, Git 2.98 still says `master`. (Git 3.0 will use `main` by itself.)
+3. `core.editor nano` is the editor that opens when you forget `-m`. Without it, Git usually opens one called vi, which is
+   hard to leave if you have never met it. (On Windows, the installer asks you which editor you want. For VS Code, the
+   value is `"code --wait"`.)
+4. `pull.rebase false` says what `git pull` does when you and a colleague both have new commits. Chapter 9 explains it.
+
+**Where do these settings live?** This lab has set the first four for you. Ask Git for all its settings, and for the
+place of each one:
+
+```bash run
+git config list --show-scope
+```
+
+```text
+global  user.name=Learner
+global  user.email=learner@trails.example
+global  init.defaultbranch=main
+global  core.editor=nano
+local   core.repositoryformatversion=0
+local   core.filemode=true
+local   core.bare=false
+local   core.logallrefupdates=true
+```
+
+`global` settings are yours, for **all** your repositories on this computer. They are kept in the file `.gitconfig` in
+your home folder. `local` settings belong to **this one** repository, and are kept in its `.git/config`; `git init` wrote
+these four. (There is a third level, `system`, for everyone who uses the computer.)
+
+If the same setting stands in two places, **the closest one wins**: local before global, global before system. That is
+useful. Imagine that this one repository is for your job, and its commits should carry your work address:
+
+```bash run
+git config set user.email learner@work.example
+git config get user.email
+```
+
+```text
+learner@work.example
+```
+
+Without `--global`, the setting went into this repository only. In every other repository you are still
+`learner@trails.example`. Take the local setting away, and the global one counts here again, too:
+
+```bash run
+git config unset user.email
+git config get user.email
+```
+
+```text
+learner@trails.example
+```
+
+**Two ways to write it.** `git config set`, `get` and `list` are the newer form, for Git 2.46 (July 2024) and later. The
+five lines for your own computer use the older form, without `set`, because it works in every version.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Where does Git keep all the history of a repository?
@@ -372,30 +491,7 @@ What does `git add` do?
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: who you are, and what a commit really holds"}
-**Your identity.** Every commit records an author's name and email address. This lab has set both for you; ask Git, and
-it answers `Learner`:
-
-```bash run
-git config get user.name
-```
-
-On your own computer you set them once, with your own name and address:
-
-```bash
-git config set --global user.name "Your Name"
-git config set --global user.email "you@example.com"
-```
-
-`--global` means "for all my repositories on this computer". A server such as GitHub uses the email address to link your
-commits to your account. (This machine has Git 2.98, from December 2026. On a Git older than 2.46, leave out the words
-`set` and `get`: `git config --global user.name "Your Name"`.)
-
-**Two more settings this lab has made.** `core.editor` is `nano`, a simple editor; without it, Git usually opens one
-called vi, which is hard to leave if you have never met it. And `init.defaultBranch` is `main`, which is why your first branch is
-called `main`. A fresh Git 2.98 still calls it `master`, and prints a hint about it; Git 3.0 will use `main` by itself.
-To have the same on your own computer: `git config set --global init.defaultBranch main`.
-
+:::step{type=deep-dive title="Go deeper: what a commit really holds"}
 **A commit holds the whole folder, not only the changes.** It looks as if Git stores changes, because it likes to show
 them. Inside, each commit points at a complete picture of all the files Git looks after. Git stores each version of a
 file only once, by its content, so a file that did not change costs nothing in the next commit. Chapter 12 shows the real
@@ -412,7 +508,8 @@ You can now:
 - tell the story of Git: BitKeeper, Linus Torvalds in 2005, Junio Hamano, and every copy a full copy;
 - move around in the terminal with `cd` and `ls -a`, and read the prompt;
 - turn a folder into a repository with `git init`, and read `git status`;
-- make a commit in two steps, `git add` then `git commit -m`, and look at it with `git log`.
+- make a commit in two steps, `git add` then `git commit -m`, and look at it with `git log`;
+- set up Git on your own computer: install it, tell it your name and address, and say for one repository or for all.
 
 Next, chapter 2: commits in depth, and choosing exactly what goes into each one.
 

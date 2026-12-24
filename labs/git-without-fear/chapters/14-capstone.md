@@ -189,12 +189,17 @@ directions for later:
 **Hosting platforms.** GitHub and GitLab add pull requests, code review, issues, CI pipelines and protected branches
 on top of what you learned. Everything in this course carries over unchanged.
 
-**Workflows.** "Trunk-based development" (short branches merged into main many times a day) and "Git flow" (separate
-develop and release branches) are two common ways teams organise branches. Most modern teams lean towards short-lived
-branches and frequent, small pull requests.
+**Workflows.** You have worked with feature branches. Chapter 10 has the two other ways you will meet, trunk-based development and Git flow,
+and says what each one fits. Ask a new team on your first day which way it uses.
+
+**If the key had been pushed.** Then you would revoke it first, and only after that think about the history. The last part of chapter 6 has the
+commands that take a file out of a whole history, and what they cost.
 
 **Big repositories.** Partial clones (`git clone --filter=blob:none`), sparse checkouts and Git LFS (for big binary
 files such as videos) keep huge projects fast.
+
+**A repository inside a repository.** Some projects contain another project at one fixed commit, a **submodule**. You notice it when a folder is
+empty after a clone. `git submodule update --init` fills it.
 
 **Signing.** `git commit -S` and `git tag -s` sign commits and tags with a key, so others can verify who really made
 them.

@@ -120,7 +120,8 @@ Dropped refs/stash@{0} (c3efd5f7b21b44f3371c8d3793a88129a7473db8)
 ```
 
 The change is back in `tips.md`, exactly as it was. The last line says that the stash entry is gone, because you have its
-content again.
+content again. (One small thing: a change that was already **staged** when you stashed it comes back unstaged. If that
+matters to you, `git stash pop --index` brings it back staged.)
 
 The stash is a stack: several stashes pile up as `stash@{0}`, `stash@{1}` and so on, newest first. `git stash list` shows
 them all, and `git stash show -p` shows the lines inside the newest one.
@@ -165,6 +166,9 @@ git status --short --branch
 (`--branch` adds the first line: the branch you are on.) The Lohagad section is half written, and the live site needs its fix
 now. On `main`, the word `Sahyadry` in `README.md` must become `Sahyadri`, in a commit of its own. Nothing about Lohagad may
 be in it. Then go on with the Lohagad section where you left it.
+
+(Back on `feature/lohagad`, the README says `Sahyadry` again. Your fix is not lost: it is on main, and the branch gets it
+as soon as you merge main into it, as in chapter 4. For this task you can leave that for later.)
 
 You are done when:
 
@@ -230,8 +234,9 @@ Removing old-map.tmp
 ?? plans.md
 ```
 
-The junk is gone, and `plans.md` is still there. If the list is long, `git clean -i -d` (interactive) is handy: it shows the
-list and lets you decide file by file.
+The junk is gone, and `plans.md` is still there. If the list is long, `git clean -i -d` (interactive) is handy. It shows the
+list and a small menu. Choose `4: ask each`, and Git asks you about one file after the other. (Not `1: clean`: that deletes
+the whole list at once.)
 
 The habit: **always run `git clean -n -d` first, and read the list.**
 :::
@@ -285,9 +290,63 @@ as a merge does (chapter 5). The top part, `<<<<<<< Updated upstream`, is what t
 `>>>>>>> Stashed changes`, is your work. Git says `The stash entry is kept in case you need it again.` So resolve the file,
 `git add` it, and then drop the entry yourself with `git stash drop`.
 
-**Worktrees: two branches at once.** `git worktree add ../trails-main main` checks main out into a second folder, which
-shares the same repository. You can fix main there while your branch stays untouched here. `git worktree remove
-../trails-main` takes the folder away again. For long interruptions, this is cleaner than stashing.
+**Worktrees: two branches in two folders.** Suppose the urgent work on main takes the whole afternoon. Then you do not want
+to put your own work away at all. `git worktree add` checks a second branch out into a second folder, and both folders
+share one repository. Try it from the practice folder:
+
+```bash run
+cd /workspace/08-stash/practice
+git worktree add ../practice-main main
+git worktree list
+```
+
+```text
+Preparing worktree (checking out 'main')
+HEAD is now at 2c7692a Add the README and tips
+/workspace/08-stash/practice      85fde51 [feature/gear]
+/workspace/08-stash/practice-main 2c7692a [main]
+```
+
+Two folders, each on a branch of its own. Do the urgent work in the new one:
+
+```bash run
+cd ../practice-main
+echo '- Carry water.' >> tips.md
+git commit -am 'Say to carry water'
+```
+
+```text
+[main a6e4c7f] Say to carry water
+ 1 file changed, 1 insertion(+)
+```
+
+And go back to your own folder:
+
+```bash run
+cd ../practice
+git status --short
+git log --oneline -1 main
+```
+
+```text
+ M tips.md
+?? plans.md
+a6e4c7f (main) Say to carry water
+```
+
+Your half tip was never touched, and the commit on main is there as well, because it is the same repository. The one rule:
+a branch can be checked out in only one folder at a time. (`git switch main` would answer here that main `is already used by
+worktree at '/workspace/08-stash/practice-main'`.) When you are finished, take the second folder away. The branch and its
+commits stay:
+
+```bash run
+git worktree remove ../practice-main
+git worktree list
+```
+
+```text
+/workspace/08-stash/practice 85fde51 [feature/gear]
+```
 
 **Or just commit.** Many experienced engineers simply commit unfinished work as "wip" on their own branch, and tidy it into
 proper commits before they share it (chapter 11 shows how). A commit is safer than a stash: it has its place in the history
@@ -300,7 +359,8 @@ You can now:
 - explain why switching branches carries uncommitted changes with you;
 - put unfinished work aside with `git stash`, see it with `git stash list`, and bring it back with `git stash pop`;
 - preview with `git clean -n -d`, and delete only the untracked files you mean;
-- tell what the reflog can and cannot recover.
+- tell what the reflog can and cannot recover;
+- if you went deeper: have two branches open in two folders with `git worktree`.
 
 That completes Part 2. Next, Part 3 starts with chapter 9: working with a server, push and pull.
 
