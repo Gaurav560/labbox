@@ -394,7 +394,12 @@ The model proposes; your code decides. That division is what makes an agent safe
   setting. In this lab the gateway adds it for you.
 - **Try a framework now.** Rebuild Gearlog with LangGraph, the OpenAI Agents SDK or Spring AI, and map each piece to the
   table above.
-- **Make tools a service.** The Model Context Protocol (MCP) lets one set of tools serve many assistants.
+- **What the other LabBox courses add.** "LangGraph" builds agents that save their state and carry on after a crash, plan
+  before they act, follow a fixed workflow, and work as a team of several agents. "LangChain" makes a model answer in a
+  fixed structure. "RAG and vector databases" lets an agent answer from your own documents. "Agent security" attacks an
+  agent, then runs its code and commands in a safe place. "Build MCP servers with Spring AI" turns tools into a service: with
+  the Model Context Protocol (MCP), one set of tools serves many assistants. "Evals and observability" uses a model as the
+  judge, keeps a dataset of real requests, and tests an agent before every release.
 - **Sources:** Nilsson, "Shakey the Robot" (SRI Technical Note 323, 1984); Hart, Nilsson and Raphael, "A Formal Basis
   for the Heuristic Determination of Minimum Cost Paths" (A*, 1968); Fikes and Nilsson, "STRIPS" (1971); OpenAI, the
   gpt-6-luna model page.

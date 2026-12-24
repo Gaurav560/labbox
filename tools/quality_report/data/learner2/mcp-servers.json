@@ -1,0 +1,463 @@
+{
+ "lab": "mcp-servers",
+ "chapters": [
+  {
+   "id": "honest-writes",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The MCP specification 2025-11-25 (Tools page, ToolAnnotations schema) and the MCP blog post 'Tool Annotations as Risk Vocabulary' (16 March 2026). The chapter lets you build and break the labels, which neither does; the blog goes further on what real hosts do with the hints and on risky combinations of tools.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/04-honest-writes.md:149",
+     "quote": "Kabir's call did not take the incident from Meera: that is what idempotent means in practice.",
+     "what_happens": "Idempotent is about a repeat with the same arguments. The lesson's own table says so in line 27, and so does the specification. Kabir's call names another engineer, so idempotentHint promises nothing about it: a tool that let Kabir take over would still be idempotent. The chapter contradicts itself on its main word, and Check repeats it: 'a second acknowledge must change nothing and say who acknowledged it first: that is what idempotent promises'.",
+     "fix": "Run Meera's call twice and call that idempotent. Then run Kabir's call and call it Opsdesk's own rule: the first engineer keeps the incident. Change the Check message the same way."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/04-honest-writes.md:183",
+     "quote": "its description says that each call goes back one more version",
+     "what_happens": "The description 'Rolls a service back.' passes. An error for an unknown id without the closest ids (asked for in line 119) passes too.",
+     "fix": "Look for the closest ids in the error, and for 'one more', 'again', 'twice' or 'each call' in the description, or drop the two demands."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-honest-writes.md:178",
+     "quote": "Without a reason (an empty text, or only spaces) nothing is rolled back",
+     "what_happens": "With reason.isEmpty() the tool refuses an empty text, but Check answers 'a rollback without a reason should be a tool error'. It does not say that it sent only spaces, so the learner tries an empty reason, sees the error and is puzzled.",
+     "fix": "Name what was sent: a reason of only spaces."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-honest-writes.md:126",
+     "quote": "Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:",
+     "what_happens": "The chapter opens with the wrong labels on the screen, but after the task nobody is asked to list them again. The learner never sees the thing they changed.",
+     "fix": "Repeat the tools/list command of line 41 after the task and show the new lines."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/04-honest-writes.md:23",
+     "quote": "| Hint | Means when true | A client may then... |",
+     "what_happens": "Everything a client does with the hints stays a 'may'. No real host is named, so the learner cannot tell whether the labels matter anywhere today.",
+     "fix": "Name one real host with its source, for example the VS Code guide, which says not to assume that every call asks the user or that readOnlyHint skips the approval."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "idempotent_ack",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "destructive_rollback",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "destructive_rollback",
+    "what": "Two whole rewrites of both tasks. One: a switch inside map and orElseGet, other method names, idempotentHint true on the read tools, other sentences ('checkout now runs v412 (it was v413).'). Two: a String result, every error thrown as an exception, 'v413 -> v412'. Both passed.",
+    "accepted": true,
+    "message": "rollback_deploy is labelled destructive and not idempotent, and it behaves that way: two calls took checkout from v413 to v412 to v411. A careful client will ask before calling it."
+   },
+   "wrong_answer": {
+    "task": "idempotent_ack",
+    "what": "No test for ACKNOWLEDGED, so the second engineer replaces the first.",
+    "refused": true,
+    "message": "Not yet: a second acknowledge must change nothing and say who acknowledged it first: that is what idempotent promises.",
+    "helps": true
+   }
+  },
+  {
+   "id": "prompts",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 3,
+   "task": 5,
+   "compared_with": "The MCP specification pages on Prompts, Resources and Completion, the Spring AI reference on MCP annotations, and the short course 'MCP: Build Rich-Context AI Apps' (Anthropic with DeepLearning.AI), where learners write both a resource and a prompt and then use them in a chat. This chapter is deeper on completions with context and on errors, thinner on resources, and it never uses the prompt.",
+   "problems": [
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/05-prompts.md:194",
+     "quote": "The engineer typed one id. The model receives real facts, a structure and the runbook.",
+     "what_happens": "No model ever receives it. The story (lines 6 to 8) claims that a vague request gives an essay with invented times and that a careful brief works, but neither answer is shown, and write_postmortem is not used in any later chapter. The chapter ends in JSON, before the payoff.",
+     "fix": "Show two captured answers side by side, the vague request and the finished brief, with the invented facts marked. Or add one command that sends the prompt to the lab's model."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/05-prompts.md:20",
+     "quote": "Since chapter 4: resources, and links to them",
+     "what_happens": "Resources are one of MCP's three main features, but they arrive as finished code in one step of 83 lines, with templates, two error codes, resource links and four commands. I had to read it twice. @McpResource appears only here and in chapter 12, where two attributes are added, so a learner finishes the course without writing one resource.",
+     "fix": "Split the step, and give a small task: write the runbook template or a second document yourself."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-prompts.md:157",
+     "quote": "It has three arguments: `incident_id` is required; `service` and `audience` are optional.",
+     "what_happens": "The task never says what service is for. The method does not need it, so the learner has an unused parameter and wonders what is missing. The only hint is inside the captured output ('helps pick the incident'). Check is kind here: it accepts ignoring service, and it accepts an error when service is not the incident's own.",
+     "fix": "Add: service only narrows the suggestions of the next task, this method does not use it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/05-prompts.md:84",
+     "quote": "a link costs a few words, the runbook a few hundred",
+     "what_happens": "The three runbooks in RunbookStore have 30 to 54 words, about as much as the link's own JSON. The learner sees no saving here.",
+     "fix": "Say that these runbooks are short, and that a real one has thousands of words."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "postmortem_prompt",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "completions",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "completions",
+    "what": "CompleteResult instead of List<String>, if and else instead of switch, one shared filter with regionMatches and a TreeSet. Six other briefs passed too: a text block with 'Never invent a fact', 'Use only the facts above, write UNKNOWN', Markdown headings, the date as 3 December 2026, an error for an unknown audience, an error for a service that is not the incident's own.",
+    "accepted": true,
+    "message": "Typing INC-20 now suggests real incidents, only checkout's once checkout is chosen; audiences and runbook services complete too. The engineer picks instead of remembering ids."
+   },
+   "wrong_answer": {
+    "task": "completions",
+    "what": "startsWith on the typed text as it is, so small letters find nothing.",
+    "refused": true,
+    "message": "Not yet: an engineer who types inc-204 in small letters should get the same suggestions as for INC-204.",
+    "helps": true
+   }
+  },
+  {
+   "id": "elicitation",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The MCP specification 2025-11-25 page on Elicitation and the Spring AI reference (MCP Annotations). The chapter goes further than both in practice: all answers, a client that cannot ask, and a full approval on a web page with the completion message. It leaves out how long the server waits for the person.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/07-elicitation.md:183",
+     "quote": "Every other client is asked, with the form `RollbackConfirmation`.",
+     "what_happens": "Spring AI's server waits only 20 seconds for the person's answer (spring.ai.mcp.server.request-timeout), and the course never says so; chapters 8, 10 and 14 speak only of the client's clock. I let the engineer accept after 30 seconds: nothing was rolled back, and the tool returned 'java.util.concurrent.TimeoutException: Did not observe any item or terminal signal within 20000ms in 'source(MonoCreate)' (and no fallback has been configured)'. The lab's scripts answer at once, so nobody notices, but the finished tool fails with a person who reads the question first, and the learner has no word in the lesson to find out why.",
+     "fix": "Set spring.ai.mcp.server.request-timeout=5m in application.properties (tried: the same slow answer then works), explain it in one paragraph next to ctx.elicit, and say what the tool should answer when nobody replies."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/07-elicitation.md:256",
+     "quote": "`approvals.approved(service)` finds an approved one that no change has used yet",
+     "what_happens": "An approval belongs to a service, not to the change that the manager read. I opened two requests for checkout, both 'from v413 to v412', and approved both. The second one was then used to go from v412 to v411. For a chapter about knowing exactly what you approve, that is a hole, and learners will copy it. Go deeper names another hole (who may use an approval), not this one.",
+     "fix": "Store the from and to versions in the approval and compare them before the rollback, or name the hole in Go deeper."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/07-elicitation.md:289",
+     "quote": "After the rollback, the approval is used up",
+     "what_happens": "Code that uses the approval up before the engineer has answered passes. When the engineer then declines, nothing is rolled back and the approval is gone, so the change manager must approve again.",
+     "fix": "Decline once after the approval, then accept: the rollback must still go through."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-elicitation.md:288",
+     "quote": "It gets an error that holds the page's address.",
+     "what_happens": "When the test 'can this client ask?' stands before the freeze, such a client gets an error without the address and no URL elicitation. Check rightly refuses, but it begins 'a client that declared no elicitation at all must not get a URL elicitation', which this code never sends. Only its last sentence helps.",
+     "fix": "Two messages: one when a URL elicitation was sent, one when the address is missing from the error."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-elicitation.md:225",
+     "quote": "It belongs in the approval system, where the change manager signs in and the decision is recorded.",
+     "what_happens": "The page in the lab has no sign-in and one button, 'Approve as change manager', and it is the engineer who is sent there. A first reader asks what the engineer should do on that page, and why they cannot simply press the button.",
+     "fix": "One sentence: the engineer passes the page on to the change manager; the real page would ask who you are."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-elicitation.md:37",
+     "quote": "Since chapter 6: a tool that talks while it works",
+     "what_happens": "Before the topic starts, one step of 64 lines covers progress tokens, safe logs, a card industry rule, println and the retired logging feature.",
+     "fix": "Keep progress here, and move the logging part to a step of its own."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "confirm_rollback",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "url_approval",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "url_approval",
+    "what": "Context as the last parameter, two private helpers instead of the switch, other sentences everywhere, Map.of() as extra data. Also: a String result with every error thrown as an exception, and 'waiting for approval' returned as an error result. All passed.",
+    "accepted": true,
+    "message": "During the freeze, checkout's rollback opened a change approval page instead of acting; approving it told the client (elicitation complete), and the next call rolled back after the engineer confirmed. A client without URL support got the address."
+   },
+   "wrong_answer": {
+    "task": "confirm_rollback",
+    "what": "Accept alone counts as yes, the tick is not looked at.",
+    "refused": true,
+    "message": "Not yet: on accept without confirm ticked, nothing may change, but search was rolled back.",
+    "helps": true
+   }
+  },
+  {
+   "id": "stdio",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The MCP specification page on stdio, the official MCP debugging guide, and the Spring AI reference on stdio servers. Clearer and more practical than the Spring AI page, which does not mention stdout, banner or web server at all; the debugging guide is more exact about the environment that a server gets.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/09-stdio.md:184",
+     "quote": "They are in `/workspace/09-stdio/runbooks`.",
+     "what_happens": "I put opsdesk.runbook-dir=/workspace/09-stdio/runbooks into the stdio profile of the first task instead of args. The lesson's own command (host.sh runbook_file) then prints the runbook, but Check refuses: 'runbook_file could not read the runbooks: started from another folder, the relative folder \"runbooks\" points nowhere'. That is not true: the folder was absolute. Check runs the jar from its own copy (/tmp/check/stdio), where /workspace/09-stdio does not exist, and only paths in args are translated. The message names the exact argument to add, so nobody stays stuck, and line 186 does ask for args.",
+     "fix": "Let the copy stand at /workspace/09-stdio in Check's machine. Or say it honestly: put the folder into args, Check looks only there."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/09-stdio.md:80",
+     "quote": "it **opens no port**: no web server starts",
+     "what_happens": "Without spring.main.web-application-type=none Check passed 4 times out of 4 and said 'No port was opened.' In the machine port 8080 answered 200, and the lesson's own command needed the 25 seconds it warns about. The log shows why: the answer on stdout comes a moment before 'Tomcat started on port 8080', so Check knocks too early.",
+     "fix": "Wait for 'Started OpsdeskApplication' in /tmp/opsdesk-stdio.log, then knock on the port."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "starter/09-stdio/host.sh:20",
+     "quote": "coproc SERVER { \"$cmd\" \"${args[@]}\" 2>",
+     "what_happens": "When host.sh gives up, the kill in line 60 ends only the subshell and java keeps running. With the full jar path but no profile yet (the colleague's second try in the story, and the natural middle state of the task) an invisible Opsdesk stays on port 8080. The next Opsdesk over HTTP then ends with 'Port 8080 was already in use', and there is no tab to press Ctrl+C in. Reproduced twice.",
+     "fix": "Write exec before \"$cmd\" in that line (tried: nothing is left running)."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/09-stdio.md:172",
+     "quote": "Pass keys through the environment the host already has",
+     "what_happens": "The official MCP debugging guide says that servers started over stdio inherit only a limited subset of environment variables, and that others must be given in env. A learner who exports a key in the shell finds that the server never gets it in such hosts.",
+     "fix": "Say that a host may pass only a few variables on. Name the variable in env without its value where the host can fill it in (Claude Code expands ${OPSDESK_API_KEY}), or read a key file."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/09-stdio.md:186",
+     "quote": "everything you need goes into `args`",
+     "what_happens": "The lesson shows env twice (lines 131 and 160), but host.sh, which says that it does what a host does, ignores it, and Check refuses SPRING_PROFILES_ACTIVE=stdio in env, which a real host would accept. The task text does ask for args, so the refusal is fair by the letter.",
+     "fix": "Let host.sh and Check pass env on, or say that host.sh reads only command and args."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/09-stdio.md:167",
+     "quote": "Each argument is an item of its own in the list.",
+     "what_happens": "With all arguments in one string, a typical first mistake, java stops at once, and Check never says why. By chance it answers 'the server stopped as soon as it started' (3 of 6 tries) or, after a wait, 'the server wrote nothing on stdout within 45 seconds (it may have failed to start: see /tmp/check/stdio-stderr.txt in the Output)' (3 of 6). The Output holds only the results, no such file, and the command line shown there looks exactly right, because the list is joined with spaces. host.sh does it better: it prints java's own 'Unrecognized option: -jar /workspace/...'.",
+     "fix": "Put the last line of stderr into the message, as host.sh does, and show args as a JSON list."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/09-stdio.md:81",
+     "quote": "no banner and no log line, whatever their level",
+     "what_happens": "logging.threshold.console=ERROR passes, so an error would still break the protocol.",
+     "fix": "Read the setting too, or make one error happen during the check."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-stdio.md:61",
+     "quote": "(chapter 7 already removed Opsdesk's)",
+     "what_happens": "Chapter 7 never shows a println being removed, it only says not to use one.",
+     "fix": "Write: Opsdesk has none, chapter 7 says why."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "clean_stdout",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "host_config",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "host_config",
+    "what": "The runbook folder as an absolute path in the stdio profile, the jar and the profile in args. It works in the lesson's own command and is refused by Check (see problems). Another different answer passed: -Dspring.profiles.active=stdio and -Dopsdesk.runbook-dir=... before -jar, with logging.console.enabled=false instead of the threshold.",
+    "accepted": false,
+    "message": "Not yet: runbook_file could not read the runbooks: started from another folder, the relative folder \"runbooks\" points nowhere. Add --opsdesk.runbook-dir=/workspace/09-stdio/runbooks to the args."
+   },
+   "wrong_answer": {
+    "task": "clean_stdout",
+    "what": "spring.main.web-application-type forgotten, so Tomcat starts on port 8080.",
+    "refused": false,
+    "message": "Passed: Started with the stdio profile, Opsdesk wrote only JSON-RPC on stdout: the hello, then export_logs's answer, with its log line in the log file instead. No port was opened.",
+    "helps": false
+   }
+  },
+  {
+   "id": "stateless",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The MCP specification 2026-07-28 (Key Changes, Versioning, Streamable HTTP, Caching) and the Spring AI reference on modern servers. The chapter makes the lost session happen with two real copies and then removes it, which no documentation does; the specification is more complete on what public means and on the replacement for elicitation.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/12-stateless.md:177",
+     "quote": "Until somebody writes it, no rollback on this server is the safe choice",
+     "what_happens": "rollback_deploy, the tool built in chapters 4 and 7, disappears from the finished server. Chapter 7 promised that this chapter 'shows what that means for a tool written like this one'. The new way (input_required and a second call) is only named: no message and no code is shown. The last chapter points to the course 'MCP in production' for 'state that survives without sessions', but nothing says that the rollback comes back there (it does, in its chapter 3).",
+     "fix": "Show one captured pair of messages, the input_required answer and the second call, or say in one sentence that 'MCP in production' writes it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/12-stateless.md:245",
+     "quote": "| Opsdesk result | Changes | Same for everyone? | Hint |",
+     "what_happens": "The rule taught for public is only 'the same for everyone'. The specification warns that a public result may be given to other callers even when it came from a server that asks for a key. Chapter 13 locks Opsdesk with a key while the runbooks and the on-call policy stay public, so a shared cache may hand them to somebody without a key. Chapters 13 and 14 do not mention it.",
+     "fix": "Add the second question: may somebody without a key see it? Come back to it in chapter 13."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-stateless.md:166",
+     "quote": "Two lines are marked `WARN` and begin with `Skipping method`.",
+     "what_happens": "There is a third WARN (HmacRequestStateCodec) that is explained only in Go deeper. And the warning says 'use McpModernRequestContext', while the lesson says McpModernSyncRequestContext, without a word about it. Both work.",
+     "fix": "One sentence for each."
+    },
+    {
+     "kind": "broken",
+     "severity": "low",
+     "where": "chapters/12-stateless.md:153",
+     "quote": "The total is a `Double` object, because it may be null when nobody knows it.",
+     "what_happens": "The Check message for missing progress shows notifier.progress(done, hours, message). Copied as it is, it does not compile: int cannot be converted to java.lang.Double.",
+     "fix": "Write (double) hours in the message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-stateless.md:63",
+     "quote": "What changes on the wire",
+     "what_happens": "One step of 94 lines holds the trace, the message table, the headers, two refusals, dual-era programs, the new Java types and a worked example. It needs a second reading.",
+     "fix": "Split it: the wire, then the Java code."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "modern_on",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "discovery_cache",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "modern_on",
+    "what": "No request context at all: only the notifier, as the last parameter, called every hour because it stays silent without a token. Also McpModernRequestContext, the interface that the library's warning names. Times as 60m, 3600s, PT5M and 300000, scopes in small letters, ttlMs as 60 * 60 * 1000. All passed.",
+    "accepted": true,
+    "message": "Opsdesk speaks 2026-07-28: server/discover answers, 11 tools are listed (export_logs back, on the notifier), and a 3-hour export sent 3 progress notifications without any session."
+   },
+   "wrong_answer": {
+    "task": "discovery_cache",
+    "what": "ttlMs = 3600, seconds instead of milliseconds.",
+    "refused": true,
+    "message": "Not yet: opsdesk://runbooks/checkout is the same for everyone and changes rarely: add ttlMs = 3600000 and cacheScope PUBLIC to its @McpResource.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The learner sees each problem happen on the real wire before solving it (two copies and a lost session, a log line that breaks stdio, a rollback that waits for a person), and every command gives what the lesson shows.",
+ "weakest_thing": "The rollback form gives a person only 20 seconds: the finished tool of chapter 7 then fails with a raw Java exception, and the course never mentions the setting.",
+ "world_class": "almost",
+ "why": "All 57 commands did what the lessons show, all ten tasks passed on the first try, and Check accepted very different correct answers with two exceptions, both in the stdio chapter (the runbook folder in the profile, the profile in env). A few real holes keep it from the top: the 20 seconds for a person, a wrong sentence about idempotent, a helper script that leaves a hidden server on port 8080, and a Check that does not see an open port. Two chapters stop before the payoff: the prompt never meets a model, and the rollback disappears on the 2026 server."
+}

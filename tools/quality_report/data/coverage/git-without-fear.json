@@ -1,0 +1,250 @@
+{
+ "lab": "git-without-fear",
+ "topics": [
+  {
+   "topic": "Why version control exists, what Git is and where it came from",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-version-control.md: What version control does; The story of Git",
+   "why": ""
+  },
+  {
+   "topic": "Installing Git and setting it up on your own computer: name, email, first branch name, how pull behaves",
+   "before": "partly",
+   "now": "covered",
+   "where": "01-why-version-control.md: Git on your own computer",
+   "why": "Install commands for each system, the refusal without a name, five settings and their levels; the lab no longer sets pull.rebase behind the learner's back."
+  },
+  {
+   "topic": "Making a repository, the three areas, status, add and commit",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-version-control.md: Make a folder a repository; Worked example: the first commit, step by step; 02-commits.md: Three places a change can be",
+   "why": ""
+  },
+  {
+   "topic": "Seeing exactly what changed: git diff, staged and unstaged",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-commits.md: See exactly what changed; Worked example: two changes, two commits",
+   "why": ""
+  },
+  {
+   "topic": "Committing only part of a file (git add -p)",
+   "before": "partly",
+   "now": "covered",
+   "where": "02-commits.md: Go deeper: part of a file, renaming, and a better message",
+   "why": "git add -p is run with both answers, up to the commit; an optional step."
+  },
+  {
+   "topic": "One idea per commit, and messages worth reading",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-commits.md: One commit, one idea; Staging part of your work, and unstaging",
+   "why": ""
+  },
+  {
+   "topic": "Reading history: log and its options, show, blame, searching for a text",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-history.md: git log: the history, your way; Worked example: looking inside one commit; git blame: who touched this line last?; git log -S: when did this text come or go?",
+   "why": ""
+  },
+  {
+   "topic": "Finding the commit that broke something: git bisect",
+   "before": "partly",
+   "now": "covered",
+   "where": "03-history.md: Worked example: find a bad commit by halves; Go deeper: comparing any two versions, and a bisect that runs by itself",
+   "why": "start, bad, good and reset are run in the main lesson, git bisect run in Go deeper; no task."
+  },
+  {
+   "topic": "Branches and HEAD: creating, switching, deleting",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-branches.md: A branch is just a name for a commit; Worked example: a branch, a commit, a merge",
+   "why": ""
+  },
+  {
+   "topic": "Relative names (HEAD~2, ^) and a detached HEAD",
+   "before": "partly",
+   "now": "covered",
+   "where": "04-branches.md: Names for any commit, and standing on one",
+   "why": "HEAD~1, HEAD~2, HEAD^2 and a detached HEAD, with a commit made there and kept, are all run in the main lesson."
+  },
+  {
+   "topic": "Merging: fast-forward against a merge commit",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-branches.md: Worked example: a branch, a commit, a merge; When both sides moved: a merge commit",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Merge conflicts: reading, resolving, giving up safely",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-merge-conflicts.md: See a conflict happen; Reading conflict markers; Worked example: one conflict, start to finish",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Undoing local work: restore, unstage, amend, reset",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-undo-local.md: Undo tools for work that is only yours; Worked example: amend, then reset",
+   "why": ""
+  },
+  {
+   "topic": "Undoing something already shared: revert",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-undo-shared.md: Rewrite or add? The one rule; Worked example: reverting a pushed commit; Your turn: undo the Kalsubai mistake",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Getting a lost commit back with the reflog",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-undo-shared.md: The reflog: nothing is ever really lost; Your turn: rescue Visapur",
+   "why": ""
+  },
+  {
+   "topic": "Putting unfinished work aside: stash",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-stash.md: What happens if you just switch; git stash: a pocket for unfinished work",
+   "why": ""
+  },
+  {
+   "topic": "Deleting, renaming and cleaning files",
+   "before": "partly",
+   "now": "covered",
+   "where": "02-commits.md: Go deeper: part of a file, renaming, and a better message; 06-undo-local.md: Worked example: amend, then reset; 08-stash.md: git clean: deleting untracked files, carefully; Your turn: remove the junk, keep the idea",
+   "why": "git mv and git rm are run now (optional step); git rm --cached and git clean are run and have tasks."
+  },
+  {
+   "topic": "Two branches in two folders: worktrees",
+   "before": "partly",
+   "now": "covered",
+   "where": "08-stash.md: Go deeper: named stashes, and a better way to multitask",
+   "why": "A second folder is added, a commit made in it and the folder removed, all run; an optional step."
+  },
+  {
+   "topic": "Taking one commit from another branch: cherry-pick",
+   "before": "missing",
+   "now": "covered",
+   "where": "11-rebase.md: Take one commit from another branch: cherry-pick",
+   "why": "New step: run once with the graph after it, -x, a conflict and the right moment for it explained; no task."
+  },
+  {
+   "topic": "Remotes: clone, fetch, pull, push, and a rejected push",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-remotes.md: Remotes, origin, and remote-tracking branches; Is the server ahead of you?; Worked example: a push the server refuses",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "When both sides have moved: telling pull to merge, rebase or stop",
+   "before": "partly",
+   "now": "covered",
+   "where": "09-remotes.md: Both sides moved: three answers to git pull",
+   "why": "Today's Git stops and asks, and the learner runs all three answers: stop, merge and rebase."
+  },
+  {
+   "topic": "A real GitHub or GitLab account: signing in with a token or SSH key, putting an existing project online (git remote add origin)",
+   "before": "partly",
+   "now": "partly",
+   "where": "09-remotes.md: Put your own project on a server",
+   "why": "git remote add origin and the first push run against a folder that plays the server; signing in at GitHub is a table to read, and nothing ever reaches a real site."
+  },
+  {
+   "topic": "Pull requests and code review",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-pull-request.md: The pull request flow; Worked example: a tips page, reviewed; Being a good reviewer, and a good author",
+   "why": ""
+  },
+  {
+   "topic": "Forks and contributing to someone else's project",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-pull-request.md: Working from a fork",
+   "why": "Fork, refused push to the original, upstream and bringing the fork up to date are all run; opening the pull request on the website is only described."
+  },
+  {
+   "topic": "Rebase, and the rule about shared commits",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-rebase.md: Rebase: replay your commits somewhere else; Worked example: rebase, then squash",
+   "why": ""
+  },
+  {
+   "topic": "Interactive rebase: squash, reword, drop",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-rebase.md: Interactive rebase: edit history like a list; Your turn: three wip commits become one",
+   "why": ""
+  },
+  {
+   "topic": "Conflicts in the middle of a rebase",
+   "before": "partly",
+   "now": "covered",
+   "where": "11-rebase.md: Worked example: a conflict in a rebase, and a safe forced push",
+   "why": "Run in the main lesson from the stop to git rebase --continue, with the swapped sides explained; no task."
+  },
+  {
+   "topic": "Rewriting what was pushed: force-with-lease, removing a secret from the whole history",
+   "before": "partly",
+   "now": "partly",
+   "where": "11-rebase.md: Worked example: a conflict in a rebase, and a safe forced push; 06-undo-local.md: Go deeper: reset in full, and the safety net",
+   "why": "--force-with-lease is run now, but taking a file out of the whole history is only a list of git filter-repo commands to read."
+  },
+  {
+   "topic": "Inside .git: blobs, trees, commits, hashes, refs",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-inside-git.md: Three kinds of object, named by their content; Worked example: from a commit down to a file; Compute a hash yourself; Build a commit by hand",
+   "why": ""
+  },
+  {
+   "topic": "Ignoring files: .gitignore and why a tracked file is not ignored",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-good-habits.md: .gitignore: patterns Git pretends not to see; Worked example: ignoring a build folder and temporary files; Your turn: ignore what must never be committed",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Tags, version numbers and releases",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-good-habits.md: Tags: names for releases; Your turn: tag the first release; 14-capstone.md: Your turn: release Trails 2.0",
+   "why": ""
+  },
+  {
+   "topic": "How teams organise branches: feature branches, trunk-based, Git flow, protected branches",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-pull-request.md: How teams organise their branches; Working from a fork",
+   "why": "Doubtful: feature branches are practised in two tasks and a server's refusal is run, but trunk-based work and Git flow stand only in a table that says what each fits."
+  },
+  {
+   "topic": "Automating around Git: hooks and tests on every pull request",
+   "before": "partly",
+   "now": "partly",
+   "where": "13-good-habits.md: Go deeper: a hook that stops a key, version numbers and release notes; 10-pull-request.md: Go deeper: merge styles, and tests on every pull request",
+   "why": "A pre-commit hook and a small test are written and run now; tests on a pull request are only shown as a workflow file."
+  },
+  {
+   "topic": "Shortcuts and settings: aliases, levels of configuration, line endings",
+   "before": "missing",
+   "now": "covered",
+   "where": "04-branches.md: When both sides moved: a merge commit; 01-why-version-control.md: Git on your own computer; 13-good-habits.md: One more file for day one: .gitattributes",
+   "why": "An alias, the levels of configuration, and CRLF against LF with .gitattributes are each run in the main lesson."
+  },
+  {
+   "topic": "Big or special repositories: submodules, large files, signed commits",
+   "before": "partly",
+   "now": "partly",
+   "where": "14-capstone.md: Go deeper: where to go from here",
+   "why": "Submodules, Git LFS, partial clones and signing get one or two sentences each, and none is run."
+  }
+ ]
+}

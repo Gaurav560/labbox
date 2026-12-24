@@ -1,0 +1,250 @@
+{
+ "lab": "go-basics",
+ "topics": [
+  {
+   "topic": "First program, go run, go build, gofmt",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-hello-go.md: Run your first program; What go run does with your file; Go deeper: go build, gofmt and the Go Playground",
+   "why": ""
+  },
+  {
+   "topic": "Variables, basic types, zero values, conversions",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-numbers-and-text.md: Variables and types; A number and some text; 07-slices-and-errors.md: A slice that grows",
+   "why": ""
+  },
+  {
+   "topic": "Constants declared with const",
+   "before": "partly",
+   "now": "covered",
+   "where": "03-numbers-and-text.md: Exact constants, and ordinary variables; Money: whole paise, shown as rupees",
+   "why": "clock.go runs a named constant, and the step says what a constant can and cannot be."
+  },
+  {
+   "topic": "Enum-style values: named types, typed constants, iota",
+   "before": "missing",
+   "now": "covered",
+   "where": "12-methods-and-interfaces.md: Teach fmt how to print your type",
+   "why": "status.go runs a named type with iota and a String method, and the learner adds a fourth state."
+  },
+  {
+   "topic": "Printing and formatting with fmt",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-functions.md: Worked example: a function that builds text; 03-numbers-and-text.md: Five lines, five surprises; 06-finding-bugs.md: Worked example: make the invisible visible",
+   "why": ""
+  },
+  {
+   "topic": "Reading what a user types",
+   "before": "missing",
+   "now": "covered",
+   "where": "15-files-and-cli.md: Go deeper: a logbook, go build and cross-compiling",
+   "why": "Doubtful: logbook.go asks, waits for a line and uses it, but it is one short example in an optional step."
+  },
+  {
+   "topic": "if, else and switch",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-decisions.md: if and else; switch: many answers, one value; Combining conditions: && and ||",
+   "why": ""
+  },
+  {
+   "topic": "Loops: for, range, break, continue",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-loops.md: Repeating with a counter; range, and the loop with only a condition; Worked example: a loop inside a loop; Go deeper: break, continue, labels and range over a number",
+   "why": "Checked at random: read again, nothing was lost. (break is only described; continue runs in chapter 7.)"
+  },
+  {
+   "topic": "Functions, parameters and several results",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-functions.md: A function, part by part; Two answers, and a blank; Your turn: hours and minutes, there and back",
+   "why": ""
+  },
+  {
+   "topic": "Functions as values, anonymous functions, closures",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-maps-and-structs.md: A function is a value too",
+   "why": "rules.go hands a function over, writes one without a name and counts on in a closure; the learner sorts by a rule of his own."
+  },
+  {
+   "topic": "Variadic functions",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-slices-and-errors.md: Worked example: the heaviest parcel",
+   "why": "heaviest.go runs a function with weights ...int and a call with van... in the main lesson."
+  },
+  {
+   "topic": "defer, panic and recover",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-errors-in-depth.md: defer: clean up on the way out; Go deeper: errors.As, custom error types, errors.Join and recover; 06-finding-bugs.md: Read a panic from the top",
+   "why": ""
+  },
+  {
+   "topic": "Arrays and slices: append, slicing, length",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-slices-and-errors.md: A slice that grows; Go deeper: arrays, panics and the great error debate; 09-more-slices.md: A slice is a window onto an array",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "How slices share memory, capacity, copying",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-more-slices.md: Two slices, one secret; A slice is a window onto an array",
+   "why": ""
+  },
+  {
+   "topic": "Strings, bytes, runes and UTF-8",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-strings.md: Bytes and runes; Worked example: capital first, by runes; 05-loops.md: Looking at text one character at a time",
+   "why": ""
+  },
+  {
+   "topic": "Maps and sets",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-maps-and-structs.md: A map: look things up by key; Your turn: count per item; 09-more-slices.md: Sets with a map",
+   "why": ""
+  },
+  {
+   "topic": "Structs and constructor functions",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-maps-and-structs.md: A parcel as a struct, and a map of depots; Go deeper: sorted keys, struct literals and maps of structs",
+   "why": ""
+  },
+  {
+   "topic": "Struct embedding (composition)",
+   "before": "partly",
+   "now": "covered",
+   "where": "12-methods-and-interfaces.md: What is inside?",
+   "why": "inside.go builds a cooled van around a van and uses the inner field and method, in the main lesson."
+  },
+  {
+   "topic": "Pointers and nil",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-pointers.md: The box that vanished; & and *; A pointer to nothing",
+   "why": ""
+  },
+  {
+   "topic": "Methods, value and pointer receivers",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-pointers.md: Methods with a pointer receiver; Your turn: fix Deposit; 12-methods-and-interfaces.md: Your turn: areas",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Interfaces, satisfied implicitly",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-methods-and-interfaces.md: Two vehicles, one loop; Interfaces are satisfied implicitly; Your turn: the total area",
+   "why": ""
+  },
+  {
+   "topic": "any, type assertions and type switches",
+   "before": "partly",
+   "now": "covered",
+   "where": "12-methods-and-interfaces.md: What is inside?",
+   "why": "inside.go runs a type switch, any, and a type assertion that fits and one that does not."
+  },
+  {
+   "topic": "Errors: values, sentinels, wrapping, errors.Is and errors.As",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-slices-and-errors.md: An error is just a value; 13-errors-in-depth.md: %w wraps, errors.Is looks inside; Your turn: a withdrawal that refuses; Go deeper: errors.As, custom error types, errors.Join and recover",
+   "why": ""
+  },
+  {
+   "topic": "Generics: type parameters and constraints",
+   "before": "partly",
+   "now": "covered",
+   "where": "09-more-slices.md: One function for every type; 18-capstone.md: Go deeper: where Go goes from here",
+   "why": "generic.go runs two generic functions with constraints, and the learner turns his own Unique into one; a generic type is only described."
+  },
+  {
+   "topic": "Packages and modules: your own packages, go mod init, go get",
+   "before": "partly",
+   "now": "covered",
+   "where": "14-packages-and-json.md: Packages and modules; A project of your own",
+   "why": "The learner runs go mod init, adds to a second package and fetches a foreign one with go mod tidy; go get is only explained, and no task checks it."
+  },
+  {
+   "topic": "Goroutines and WaitGroup",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-goroutines.md: Three deliveries that vanish; Wait for them, and time it; Your turn: fetch everything at once",
+   "why": ""
+  },
+  {
+   "topic": "Channels: buffering, closing, ranging, worker pools",
+   "before": "partly",
+   "now": "covered",
+   "where": "16-goroutines.md: Channels: goroutines talk; Three workers, and a channel that ends",
+   "why": "workers.go runs a buffered channel, close, range over a channel and a worker pool in the main lesson; no task."
+  },
+  {
+   "topic": "select, timeouts and context",
+   "before": "partly",
+   "now": "covered",
+   "where": "16-goroutines.md: Do not wait for ever",
+   "why": "timeout.go runs select with time.After and a context with a timeout in the main lesson; no task."
+  },
+  {
+   "topic": "Mutexes and data races",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-goroutines.md: Many goroutines, one map; Your turn: count words in parallel",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Unit tests and table-driven tests",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-testing.md: Red: a test that fails; Table-driven tests; Your turn: a table that catches a broken ETA",
+   "why": ""
+  },
+  {
+   "topic": "Fakes and dependency injection, benchmarks, fuzzing",
+   "before": "partly",
+   "now": "partly",
+   "where": "17-testing.md: Go deeper: fakes, subtests, coverage, benchmarks and fuzzing",
+   "why": "Explained with code and real results, but no file has it and the fake's interface is not in that folder, so the learner never sees it run (the author says covered)."
+  },
+  {
+   "topic": "JSON and struct tags",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-packages-and-json.md: A parcel becomes JSON; JSON in, JSON out; Your turn: save a manifest; Your turn: load it back",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Files and command-line programs: reading, writing, flags",
+   "before": "partly",
+   "now": "covered",
+   "where": "15-files-and-cli.md: Read a file, line by line; Arguments and flags; Your turn: the summary tool; Go deeper: a logbook, go build and cross-compiling; 14-packages-and-json.md: A project of your own",
+   "why": "Writing is there now: os.WriteFile runs in chapter 14, and logbook.go adds a line to a file."
+  },
+  {
+   "topic": "A web server or REST API in Go, with a database",
+   "before": "partly",
+   "now": "partly",
+   "where": "18-capstone.md: Go deeper: where Go goes from here",
+   "why": "Two sentences name http.HandleFunc and http.ListenAndServe as a next step: no handler, nothing to run, no database (the lowest kind of partly)."
+  },
+  {
+   "topic": "Dates and times",
+   "before": "missing",
+   "now": "partly",
+   "where": "15-files-and-cli.md: Go deeper: a logbook, go build and cross-compiling; 16-goroutines.md: Wait for them, and time it",
+   "why": "Only writing today's date and measuring time run; reading a date and adding days are told in two sentences, comparing dates is absent (the author says covered)."
+  }
+ ]
+}

@@ -1,0 +1,317 @@
+{
+  "lab": "rust-basics",
+  "chapters": [
+    {
+      "id": "types",
+      "clarity": 4,
+      "depth": 4,
+      "interest": 5,
+      "task": 4,
+      "compared_with": "The Rust Programming Language, chapter 3.2 (Data Types), and Rust by Example (Casting). Deeper here: overflow run in both builds, the order of a conversion, why 3.05 prints as 3.0. Thinner here: what `as` loses, arrays, the list of number types. For interest: the book's chapter has no hook like 250 + 10 = 4 that is solved on your own screen.",
+      "problems": [
+        {
+          "kind": "unclear",
+          "severity": "medium",
+          "where": "chapters/03-types.md:98",
+          "quote": "Rust makes the problem loud: in debug builds an overflowing sum **stops the program**",
+          "what_happens": "The Ariane story just before is about a conversion that did not fit, and the only conversion the course teaches is `as`. But `as` is silent, in debug builds too. On the lab's machine `70000.0 as i16` printed 32767, `260 as u8` printed 4 and `-1 as u32` printed 4294967295: no panic, no warning. The learner leaves believing that Rust would have caught the rocket's bug, and that `as` is safe. I searched all 28 chapters: none says that `as` can lose the number, and none names `try_from`.",
+          "fix": "After the story add: a sum that does not fit is loud, a conversion with `as` is not. Show `260 as u8` giving 4, and `u8::try_from(260)` giving an Err as the loud way. Say it again in the recap line about `as` (line 285)."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/03-types.md:129",
+          "quote": "let second = winds[1];                        // 13.0: counting starts at 0",
+          "what_happens": "Nothing says what `winds[3]` does (it stops with 'index out of bounds: the len is 3 but the index is 3'), and the notes page at the end shows `[x; n]`, a form the lesson never explains.",
+          "fix": "One sentence on the bounds check, and one line `let calm = [0.0; 24];` with its meaning."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/03-types.md:24",
+          "quote": "| `usize` | the machine's size | positions in a list |",
+          "what_happens": "I had to read it twice: which size of which machine? The other rows give a range.",
+          "fix": "Write: as wide as a memory address, 64 bits on this machine."
+        },
+        {
+          "kind": "output differs",
+          "severity": "low",
+          "where": "chapters/03-types.md:74",
+          "quote": "Its first two lines are the first two rows of the table.",
+          "what_happens": "The table says 60000.0 kWh, the program prints `2500 kW for a day: 60000 kWh`. A careful beginner wonders whether the .0 is missing in the answer.",
+          "fix": "Print the second line in main.rs with {:.1} as well, or say that {} leaves the .0 out."
+        },
+        {
+          "kind": "unexplained word",
+          "severity": "low",
+          "where": "chapters/03-types.md:98",
+          "quote": "in debug builds",
+          "what_happens": "Used in the history step, explained only in line 228, after two more steps.",
+          "fix": "Say 'in the normal build, the one `cargo run` makes' at the first use."
+        }
+      ],
+      "commands": { "ran": 7, "worked": 7, "model_calls": 0 },
+      "tasks": [
+        { "id": "energy_kwh", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false },
+        { "id": "describe", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false }
+      ],
+      "different_answer": {
+        "task": "describe",
+        "what": "The parts by position (reading.0, reading.1, reading.2) in one format!, and a second version that builds the text piece by piece with push and push_str. For energy_kwh: f64::from with a return, and the product made in u32 before the conversion. All four are right.",
+        "accepted": true,
+        "message": "PASS describe: A tuple taken apart into three names, and formatted with padding and rounding."
+      },
+      "wrong_answer": {
+        "task": "energy_kwh",
+        "what": "The whole calculation in whole numbers, converted last: (power_kw * minutes / 60) as f64",
+        "refused": true,
+        "message": "Not yet: 40 kW for 20 minutes is 13.33 kWh. It came out whole: turn the numbers into f64 before you divide, or the fraction is lost.",
+        "helps": true
+      }
+    },
+    {
+      "id": "structs",
+      "clarity": 4,
+      "depth": 3,
+      "interest": 5,
+      "task": 4,
+      "compared_with": "The Rust Programming Language, chapter 5 (structs and methods), and the methods part of Comprehensive Rust. Those change a field and show a method with &mut self in code; this chapter only names it. For interest: a real question (is this turbine ill?) with a real power curve beats the book's rectangles.",
+      "problems": [
+        {
+          "kind": "check too loose",
+          "severity": "medium",
+          "where": "chapters/09-structs.md:181 (task underperforming, lab.yaml:271; the table is at line 173)",
+          "quote": "Only judge a turbine when something is expected of it.",
+          "what_happens": "A guard on the wrong number passes: `self.power_kw > 0.0 && self.power_kw < self.expected_kw() * 0.8` gets PASS. With it a turbine that makes 0 kW at 10 m/s (1176 kW expected) or -5 kW at 14 m/s (2500 kW expected) is called healthy, so the worst fault of all goes unnoticed. A learner who has just read that the meter 'can show a number below zero' can easily write this. A guard for calm weather only (`self.wind_ms >= 3.0 && ...`) passes too.",
+          "fix": "Let Check also try 0 kW at 10 m/s (true), -5 kW at 14 m/s (true) and -5 kW at 26 m/s (false), and put the first one into the table as a row: a dead turbine in a good wind."
+        },
+        {
+          "kind": "unclear",
+          "severity": "medium",
+          "where": "chapters/09-structs.md:82",
+          "quote": "(`&mut self` borrows the value to change it; plain `self` takes it.)",
+          "what_happens": "This bracket is all the chapter called 'Structs and methods' says about changing a struct. No example changes a field, and no method changes its value. The first method with &mut self in the whole course comes in chapter 17, inside generics. After this chapter I could not write `north.hire(2)` without guessing.",
+          "fix": "Add a method to crew.rs, `fn hire(&mut self, more: u32) { self.people += more; }`, call it on `let mut north`, and show what the compiler says when the `mut` is missing (E0596, with `let mut north` in its help line; tried on the machine)."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/09-structs.md:265",
+          "quote": "`Reading { wind_ms: 13.0, ..old }` takes every field you did not name from another reading, `old`.",
+          "what_happens": "It moves the two Strings out of `old`. Printing `old` afterwards was refused on the lab's machine: E0382, borrow of partially moved value. Three chapters after ownership, that deserves a word.",
+          "fix": "Add: the texts move, so `old` cannot be used as a whole afterwards; write `..old.clone()` to keep it."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/09-structs.md:63",
+          "quote": "self.people / 2 * 3",
+          "what_happens": "Where do the 2 and the 3 come from? The comment 'two people check three' is in the file but was left out of the lesson's code.",
+          "fix": "Keep the comment in the lesson, or say it in the text."
+        },
+        {
+          "kind": "output differs",
+          "severity": "low",
+          "where": "chapters/09-structs.md:206",
+          "quote": "T12 at  7.5 m/s:    140 kW of    312 expected",
+          "what_happens": "The tables say 312.5, the program prints 312. 312.5 is exact in binary, so chapter 3's explanation for 3.05 does not help, and most readers expect 313.",
+          "fix": "One sentence: Rust rounds an exact half to the even neighbour, so 312.5 becomes 312."
+        },
+        {
+          "kind": "wrong fact",
+          "severity": "low",
+          "where": "chapters/09-structs.md:34",
+          "quote": "`pub` lets code outside this file read it",
+          "what_happens": "`pub` is about the module, not the file (chapter 12 says so), and it opens the field for changes too, not only for reading.",
+          "fix": "Write: lets code outside this module use it (chapter 12)."
+        }
+      ],
+      "commands": { "ran": 4, "worked": 4, "model_calls": 0 },
+      "tasks": [
+        { "id": "from_line", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false },
+        { "id": "underperforming", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false }
+      ],
+      "different_answer": {
+        "task": "underperforming",
+        "what": "An early return false when nothing is expected, then a division: self.power_kw / expected < 0.8. Also `!(power >= limit)` with 80.0 / 100.0. For from_line: an iterator with next(), the field shorthand, and a slice pattern with let else. The table's edge case of exactly 80 percent survived every way of calculating it.",
+        "accepted": true,
+        "message": "PASS underperforming: A method that reads its own fields through &self and calls another method."
+      },
+      "wrong_answer": {
+        "task": "underperforming",
+        "what": "No test for 'something is expected': self.power_kw < 0.8 * self.expected_kw()",
+        "refused": true,
+        "message": "Not yet: a turbine that makes -5 kW at 2 m/s: underperforming should be false. An idle turbine takes a little power from the grid. Nothing is expected of it, so it is not underperforming.",
+        "helps": true
+      }
+    },
+    {
+      "id": "modules",
+      "clarity": 4,
+      "depth": 3,
+      "interest": 3,
+      "task": 3,
+      "compared_with": "The Rust Programming Language, chapter 7 (packages, crates, modules), and the modules exercise of Comprehensive Rust, where the learner splits one file into several. The explanation here is as clear as the book's and shorter; `super`, `use ... as` and a split done by the learner are missing.",
+      "problems": [
+        {
+          "kind": "dull",
+          "severity": "medium",
+          "where": "chapters/12-modules.md:267 (tasks at lines 86 and 177)",
+          "quote": "split a crate into modules and files with `mod`;",
+          "what_happens": "The recap promises this skill, but the learner never does it, here or in any later chapter (I searched all 28). The first task is the one word `pub`, right after a paragraph that says 'a `pub` is missing there'. The second is one line that copies `pub use phone::extension;` from the example above it. No file is made, no `mod` line and no `crate::` path is written, and nothing has to be decided. A clear explanation gets two very small tasks.",
+          "fix": "Let the chapter start with Reading and parse_line still inside lib.rs. Task: move them to src/reading.rs, write the `mod` line, and repair the path in report.rs. Check can call `ch12_modules::reading::parse_line` from outside. The two small tasks can stay as warm-up."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/12-modules.md:41",
+          "quote": "Every function, struct, field and module is **private** by default",
+          "what_happens": "Two chapters after enums, the reader wonders about variants. They are the exception: the variants of a `pub enum` are all public. `super` is not mentioned either; it first appears in chapter 22.",
+          "fix": "One sentence for enum variants, one for `super::`."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/12-modules.md:256",
+          "quote": "`src/report/mod.rs` or `src/report.rs` plus `src/report/charts.rs` make nested modules.",
+          "what_happens": "I read it three times: what belongs to the 'or' and what to the 'plus'?",
+          "fix": "Show a small folder tree, as in line 19, with the one modern form: src/report.rs and src/report/charts.rs."
+        },
+        {
+          "kind": "check too loose",
+          "severity": "low",
+          "where": "chapters/12-modules.md:177 (task re_export)",
+          "quote": "Give `farm_summary` a second, shorter path.",
+          "what_happens": "A new function in lib.rs that only calls the old one passes, with the message 'pub use made ch12_modules::farm_summary a short path to the same function'. It behaves the same, but there is no `pub use`, and it is not the same function.",
+          "fix": "Accept it, but let the message say that `pub use` does this in one line; or say in the task that no second function is wanted."
+        }
+      ],
+      "commands": { "ran": 5, "worked": 5, "model_calls": 0 },
+      "tasks": [
+        { "id": "make_public", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false },
+        { "id": "re_export", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false }
+      ],
+      "different_answer": {
+        "task": "re_export",
+        "what": "pub use crate::report::{Summary, farm_summary}; and also pub use self::report::*;",
+        "accepted": true,
+        "message": "PASS re_export: pub use made ch12_modules::farm_summary a short path to the same function."
+      },
+      "wrong_answer": {
+        "task": "re_export",
+        "what": "A plain use without pub: use report::farm_summary;",
+        "refused": true,
+        "message": "Not yet: your code compiles, but what the check needs is not there yet: function `farm_summary` is private. Compare the names and types with the task, and see that they are `pub`.",
+        "helps": true
+      }
+    },
+    {
+      "id": "traits",
+      "clarity": 5,
+      "depth": 4,
+      "interest": 4,
+      "task": 4,
+      "compared_with": "The Rust Programming Language, chapters 10.2 (traits) and 18.2 (trait objects). Display first, then a trait of your own, then dyn with its cost: this order is easier than the book's, and required and default methods are explained just as well. The book goes further with traits as parameters, operator traits in code and traits for whole groups of types.",
+      "problems": [
+        {
+          "kind": "check too loose",
+          "severity": "medium",
+          "where": "chapters/18-traits.md:98 (task impl_display, lab.yaml:505)",
+          "quote": "Make `Reading` printable with `{}`:",
+          "what_happens": "An own method `pub fn to_string(&self) -> String` in `impl Reading`, with no Display anywhere (the habit of somebody who knows Java or C#), gets 'PASS impl_display: Reading now prints for people with {}, and has to_string() for free.' With the same code the lesson's own command `cargo run -q --example reading` stops with E0277: `Reading` doesn't implement `std::fmt::Display`. The first goal of the chapter can be skipped, and Check tells the learner something false.",
+          "fix": "Let Check print the reading with {} (format!(\"{reading}\")) or ask for the trait with a bound, instead of accepting any to_string()."
+        },
+        {
+          "kind": "unclear",
+          "severity": "medium",
+          "where": "chapters/18-traits.md:239 (task impl_sensor, the message of Check)",
+          "quote": "method `id` is private. Compare the names and types with the task, and see that they are `pub`.",
+          "what_happens": "This is the answer to `impl PowerMeter {` where `impl Sensor for PowerMeter {` was meant, the natural slip after nine chapters of plain impl blocks. I did what it says and added `pub`: 'no method named `describe` found'. I wrote describe as well: 'the trait bound `PowerMeter: Sensor` is not satisfied'. Three rounds, and the first two lead away from the mistake.",
+          "fix": "When PowerMeter does not implement Sensor, say that first: the methods are there, but the block has to start with `impl Sensor for PowerMeter`."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/18-traits.md:195",
+          "quote": "So there are two ways to say \"any type with this trait\":",
+          "what_happens": "The form a learner meets most in real code, `fn show(s: &impl Service)`, is missing from the table. Chapter 20 uses `impl Fn` without a link back to it.",
+          "fix": "Add it to the first row: `fn show(s: &impl Service)` is the short way to write the generic."
+        },
+        {
+          "kind": "unexplained word",
+          "severity": "low",
+          "where": "chapters/18-traits.md:2",
+          "quote": "an **anemometer** on top of the nacelle measures the wind",
+          "what_happens": "'Nacelle' is not explained, and it appears nowhere else in the course.",
+          "fix": "Write: on top of the housing behind the blades (the nacelle)."
+        }
+      ],
+      "commands": { "ran": 6, "worked": 6, "model_calls": 0 },
+      "tasks": [
+        { "id": "impl_display", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false },
+        { "id": "impl_sensor", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false }
+      ],
+      "different_answer": {
+        "task": "impl_display",
+        "what": "The reading taken apart into three names, then three write! calls joined with `?`, with `use std::fmt::{self, Display, Formatter};`. A second version with full paths, a text built first and out.write_str(&text). For impl_sensor: the methods in another order, the unit from a constant, and an own describe.",
+        "accepted": true,
+        "message": "PASS impl_display: Reading now prints for people with {}, and has to_string() for free."
+      },
+      "wrong_answer": {
+        "task": "impl_display",
+        "what": "An own to_string method in impl Reading instead of the Display trait. (The slips the lesson names, the semicolon after write! and a forgotten method, are refused with good messages.)",
+        "refused": false,
+        "message": "PASS impl_display: Reading now prints for people with {}, and has to_string() for free.",
+        "helps": false
+      }
+    },
+    {
+      "id": "smart-pointers",
+      "clarity": 4,
+      "depth": 3,
+      "interest": 5,
+      "task": 5,
+      "compared_with": "The Rust Programming Language, chapter 15, and the Box, Rc and recursive data exercises of Rustlings and Comprehensive Rust. The way into Box (infinite size, then the compiler's own advice) and the chain task are as good as the best of them. Deref, Drop and Weak get one line each here and a worked program each in the book.",
+      "problems": [
+        {
+          "kind": "wrong fact",
+          "severity": "high",
+          "where": "chapters/24-smart-pointers.md:195 (and the comment in line 220)",
+          "quote": "the loan ends when it is no longer used, here at the end of each line, and the `RefCell` keeps count.",
+          "what_happens": "That is the rule for a plain reference (chapter 7), not for a RefCell. Here the loan ends when what borrow() gave back is dropped: for a value kept in a variable, at the end of its block, used or not. The standard library says 'The borrow lasts until the returned Ref exits scope'. I took the lesson's double_borrow program and moved `println!(\"{list:?}\");` above the `borrow_mut()`, so that `list` is never used again. By the lesson's rule that is fine. It compiled, printed the list, and stopped with 'RefCell already borrowed'. The same shape with a plain reference runs. The comment 'still in use two lines further down' teaches the same wrong rule. In the task, `let crew = self.crew.borrow();` for a look at the list and then `self.crew.borrow_mut()` panics for this reason, and Check only says 'RefCell already borrowed'. Chapter 25 has it right for lock: 'when the guard is dropped'.",
+          "fix": "Write: the loan ends when what borrow() gave you is dropped. Without a name, as on these lines, that is at the end of the line; kept in a variable, it is the end of the block, even when you never use it again. Show it in double_borrow.rs with the println! moved up (it still panics), then with `drop(list)` as the way out (tried, it runs), and change the comment in the lesson and in the file."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/24-smart-pointers.md:355",
+          "quote": "`Weak<T>` (from `Rc::downgrade`) points without owning; a crew can hold `Weak` pointers back to its turbines.",
+          "what_happens": "Weak, Drop and Deref are named, but never seen at work, so 'at zero the store itself is dropped' and 'never freed' stay claims.",
+          "fix": "A Drop for Crew that prints one line would show both: the crew goes when the last owner goes, and never goes in a cycle."
+        }
+      ],
+      "commands": { "ran": 7, "worked": 7, "model_calls": 0 },
+      "tasks": [
+        { "id": "build_chain", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false },
+        { "id": "shared_crew", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false }
+      ],
+      "different_answer": {
+        "task": "build_chain",
+        "what": "No recursion at all: split_last, then a loop over the others from the back that wraps the chain in one more box each time. Also a version with is_empty, len and an index, and one with split_first. For shared_crew: a named guard and text added with +.",
+        "accepted": true,
+        "message": "PASS build_chain: A chain that contains itself, one Box at a time."
+      },
+      "wrong_answer": {
+        "task": "build_chain",
+        "what": "The arms in the wrong order: [first, rest @ ..] before [last]",
+        "refused": true,
+        "message": "Not yet: a chain of one contact, [\"duty phone\"], gave None. A list with one contact also fits a pattern for \"the first and the rest\", with an empty rest. Which of your arms is tried first?",
+        "helps": true
+      }
+    }
+  ],
+  "best_thing": "The slips. Before each task the lesson names the mistake a beginner will really make, with the compiler's own words. I made those mistakes on the machine and got exactly those words. Check then explains the cause and not only the symptom, and it shows the expected and the actual value. The three slips of the escalation chain (chapter 24) are the best example.",
+  "weakest_thing": "Chapter 12: the chapter about splitting code into files never lets the learner split anything; its two tasks are one word and one copied line. The most urgent repair is smaller: one sentence in chapter 24 gives the wrong rule for when a RefCell loan ends, and code written from it panics.",
+  "world_class": "almost",
+  "why": "All 29 commands did what the lesson shows, all ten tasks passed on the first try with code written from the lesson alone, and Check accepted all the other right answers I tried (a dozen): I found none that it refuses. What keeps it from the top: one false rule (RefCell, chapter 24) that leads to code that panics, no warning that `as` loses numbers in silence, and three repairs in Check (two wrong answers that pass, one message that points the wrong way). Structs, modules and smart pointers are explained as clearly as in the best book on Rust, but go less deep."
+}

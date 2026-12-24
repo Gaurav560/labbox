@@ -1,0 +1,243 @@
+{
+ "lab": "agent-from-scratch",
+ "topics": [
+  {
+   "topic": "What an agent is, and how it differs from a chatbot",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-the-loop.md: Round and round, until it answers; When not to build an agent",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "When a fixed workflow is better than an agent",
+   "before": "elsewhere",
+   "now": "covered",
+   "where": "03-the-loop.md: When not to build an agent",
+   "why": "New step: morning_report.py runs one job as a script and as a fixed workflow, next to the agent, and a table says when to use which."
+  },
+  {
+   "topic": "Calling a model through its API: request, reply, key",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-one-call.md: What one model call is; Your turn: a model call with no SDK",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Message roles and the system prompt",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-one-call.md: What one model call is; 03-the-loop.md: Instructions the agent can work by",
+   "why": ""
+  },
+  {
+   "topic": "Writing good instructions for an agent",
+   "before": "partly",
+   "now": "covered",
+   "where": "03-the-loop.md: Instructions the agent can work by; 08-gearlog.md: One run is one sample",
+   "why": "instructions.py runs a weak and a better system message on the same requests, and the learner adds a sentence."
+  },
+  {
+   "topic": "The model is stateless: the conversation is a list you send again",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-one-call.md: The model remembers nothing; Your turn: a conversation is a list",
+   "why": ""
+  },
+  {
+   "topic": "Tokens, usage and what a run costs",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-one-call.md: See what really travelled; 07-seeing-and-testing.md: Your turn: a trace of every step; 08-gearlog.md: The command",
+   "why": ""
+  },
+  {
+   "topic": "Describing a tool as a JSON schema",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-first-tool.md: Worked example: the schema of another tool; Your turn: describe check_stock",
+   "why": ""
+  },
+  {
+   "topic": "Running a tool call and sending the result back with its id",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-first-tool.md: One round trip; Your turn: run the tool, send the result back",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "The agent loop: call, run tools, repeat until an answer",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-the-loop.md: Your turn: call, run, repeat",
+   "why": ""
+  },
+  {
+   "topic": "Stopping a loop that never ends",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-the-loop.md: A loop that must end; Your turn: stop a model that never stops",
+   "why": ""
+  },
+  {
+   "topic": "Several tool calls in one reply",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-the-loop.md: Your turn: call, run, repeat",
+   "why": ""
+  },
+  {
+   "topic": "Tool failures as results the model can read and fix",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-many-tools.md: Errors are results; Your turn: errors the model can read",
+   "why": ""
+  },
+  {
+   "topic": "Building a tool's schema from a function",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-many-tools.md: A schema from a function; Your turn: schemas from functions",
+   "why": ""
+  },
+  {
+   "topic": "Designing tools: names, descriptions, allowed values",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-first-tool.md: Worked example: the schema of another tool; 04-many-tools.md: Go deeper: tools in practice",
+   "why": ""
+  },
+  {
+   "topic": "File tools: list, read and write files inside one folder",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "Gearlog's tools work only on the team's records; no tool lists, reads or writes files."
+  },
+  {
+   "topic": "Running code or shell commands safely (a sandbox)",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "",
+   "why": "The step 'Go deeper: after this course' of chapter 8 names the LabBox course that teaches it (added after this check)."
+  },
+  {
+   "topic": "A web search tool",
+   "before": "missing",
+   "now": "missing",
+   "where": "02-first-tool.md: The same round in OpenAI's newer API",
+   "why": "Only named, among the tools that OpenAI runs itself."
+  },
+  {
+   "topic": "Trimming the conversation to a token budget",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-context-and-memory.md: Trimming: what stays, and what may go; Your turn: a conversation inside a budget",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Compacting or summarising old turns",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-context-and-memory.md: Summarise instead of dropping",
+   "why": "summary.py runs dropping and summarising side by side with the tokens of both, and inside the agent; no task."
+  },
+  {
+   "topic": "Memory that survives between sessions",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-context-and-memory.md: Memory is a file and a prompt; Your turn: notes that outlive the program",
+   "why": ""
+  },
+  {
+   "topic": "Saving a conversation and resuming it later",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "",
+   "why": "The step 'Go deeper: after this course' of chapter 8 names the LabBox course that teaches it (added after this check)."
+  },
+  {
+   "topic": "A person approves risky actions",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-asking-before-acting.md: A gate in front of writes; Your turn: no yes, no write",
+   "why": ""
+  },
+  {
+   "topic": "Structured output",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "",
+   "why": "The step 'Go deeper: after this course' of chapter 8 names the LabBox course that teaches it (added after this check)."
+  },
+  {
+   "topic": "Answering from documents (RAG)",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "",
+   "why": "The step 'Go deeper: after this course' of chapter 8 names the LabBox course that teaches it (added after this check)."
+  },
+  {
+   "topic": "Planning and reflection",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "",
+   "why": "The step 'Go deeper: after this course' of chapter 8 names the LabBox course that teaches it (added after this check)."
+  },
+  {
+   "topic": "Workflow patterns: chaining, routing, parallel work, orchestrator",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "03-the-loop.md: When not to build an agent",
+   "why": "The step 'Go deeper: after this course' of chapter 8 names the LabBox course that teaches it (added after this check)."
+  },
+  {
+   "topic": "Several agents working together",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "",
+   "why": "The step 'Go deeper: after this course' of chapter 8 names the LabBox course that teaches it (added after this check)."
+  },
+  {
+   "topic": "MCP: tools from a standard server",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "08-gearlog.md: Go deeper: after this course",
+   "why": "The step 'Go deeper: after this course' of chapter 8 names the LabBox course that teaches it (added after this check)."
+  },
+  {
+   "topic": "Tracing every step",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-seeing-and-testing.md: A trace, one line per event; Your turn: a trace of every step",
+   "why": ""
+  },
+  {
+   "topic": "Evaluating real runs with a task set and a grader",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-gearlog.md: Grade what it did, not how it sounded; Your turn: graded by what it left behind; One run is one sample",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "A model as judge, datasets, evals before a release",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "",
+   "why": "The step 'Go deeper: after this course' of chapter 8 names the LabBox course that teaches it (added after this check)."
+  },
+  {
+   "topic": "Organising an agent into parts that can grow",
+   "before": "partly",
+   "now": "covered",
+   "where": "08-gearlog.md: What you built, and what frameworks add",
+   "why": "A table says in which file each kind of change belongs, and the learner runs the loop with another model behind llm.chat."
+  },
+  {
+   "topic": "Changing the model or provider behind one function",
+   "before": "partly",
+   "now": "covered",
+   "where": "08-gearlog.md: What you built, and what frameworks add; Go deeper: after this course; 02-first-tool.md: The same round in OpenAI's newer API",
+   "why": "Doubtful: the loop runs with a scripted stand-in, and the change to OpenAI's own address is given exactly, but no second real model is ever called."
+  }
+ ]
+}

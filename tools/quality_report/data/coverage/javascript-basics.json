@@ -1,0 +1,250 @@
+{
+ "lab": "javascript-basics",
+ "topics": [
+  {
+   "topic": "Print with console.log, write comments and run a file",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-hello-js.md: Run your first program; Your turn: Mixtape says hello",
+   "why": ""
+  },
+  {
+   "topic": "Variables, types, numbers, converting and rounding",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-functions.md: Numbers and arithmetic; 03-values-and-types.md: Variables: names for values; typeof, and the + trap; Worked example: an average, rounded",
+   "why": ""
+  },
+  {
+   "topic": "Strings, template literals and string methods",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-functions.md: Worked example: a function that builds text; 07-strings.md: A string is a row of characters; Cleaning tools",
+   "why": ""
+  },
+  {
+   "topic": "Decisions: if, else, ===, and, or, truthy and falsy values",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-decisions.md: if and else; Always ===, never ==; Truthy and falsy; Combining conditions: && and ||",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "switch, the ternary and ??",
+   "before": "partly",
+   "now": "covered",
+   "where": "04-decisions.md: switch: one value, several fixed answers; Two short forms: the ternary, and ??",
+   "why": "Both steps have a program to run, and the learner breaks it himself (a forgotten break, a volume of 0)."
+  },
+  {
+   "topic": "for and for...of loops",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-loops.md: A running total, song by song; Repeating with a counter; for...of: each item, no counter",
+   "why": ""
+  },
+  {
+   "topic": "while, do...while, break, continue, and a loop inside a loop",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-loops.md: while: when nobody knows the number of laps; continue and break: leave a lap, or leave the loop; A loop inside a loop",
+   "why": "while.js, skip.js and chart.js run in the main lesson, do...while included; no task needs them."
+  },
+  {
+   "topic": "Functions: parameters, return values, default values, rest parameters",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-functions.md: A function, part by part; Run it, and forget an argument; 08-arrays.md: Go deeper: toSorted, splice, holes and rest parameters",
+   "why": ""
+  },
+  {
+   "topic": "Arrow functions, and handing a function to another function",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-array-methods.md: Arrow functions: small functions, written short; filter and map: a conveyor belt",
+   "why": ""
+  },
+  {
+   "topic": "Scope, hoisting, var and strict mode",
+   "before": "partly",
+   "now": "covered",
+   "where": "11b-closures.md: Scope: where a name can be seen; Why let and const, and never var",
+   "why": "scope.js and var.js run in the main lesson; hoisting and strict mode are explained."
+  },
+  {
+   "topic": "Arrays, references and copies",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-arrays.md: Numbered slots; A playlist that grows and shrinks; Two names, one array",
+   "why": ""
+  },
+  {
+   "topic": "Array methods: map, filter, reduce, find, sort",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-array-methods.md: A playlist, filtered, mapped and added up; filter and map: a conveyor belt; Sorting by your own rule",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Objects, references and copies",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-objects.md: An object is a record with labels; Copy, then change",
+   "why": ""
+  },
+  {
+   "topic": "Spread, destructuring and optional chaining",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-arrays.md: Two names, one array; 09-objects.md: Copy, then change; Go deeper: shallow copies, Object.freeze and destructuring; 12-modules-and-json.md: import and export: the newer way; 13-errors.md: The quiet failures",
+   "why": ""
+  },
+  {
+   "topic": "Map and Set, and counting things",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-counting.md: An object as a dictionary; A Map at work: who is listening?; A Set: each value once",
+   "why": ""
+  },
+  {
+   "topic": "Closures",
+   "before": "covered",
+   "now": "covered",
+   "where": "11b-closures.md: Functions that remember: closures; Careful: where the variable lives; Your turn: ids that count up",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Classes: constructor, private fields, getters, extends",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-classes.md: A class is a blueprint; Methods, and a private balance; A podcast is a kind of track",
+   "why": ""
+  },
+  {
+   "topic": "The word this, why it gets lost, and bind",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-classes.md: The method that forgot its object",
+   "why": ""
+  },
+  {
+   "topic": "Prototypes",
+   "before": "partly",
+   "now": "covered",
+   "where": "14-classes.md: Go deeper: prototypes, static and arrow methods",
+   "why": "prototype.js walks up the chain and shows the style from before 2015; an optional step."
+  },
+  {
+   "topic": "Errors: try, catch, finally, throw",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-errors.md: try and catch; Worked example: a safe quantity; finally: the clean-up that always runs; Catch what you expect, pass on the rest",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Find bugs: read errors, print values, use a debugger",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-finding-bugs.md: Read a stack trace from the top; Worked example: make the invisible visible; A debugger: stop the program and look inside",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "JSON",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-modules-and-json.md: An object becomes text, and back; JSON's strict rules",
+   "why": ""
+  },
+  {
+   "topic": "Modules with import and export, and packages from npm",
+   "before": "partly",
+   "now": "covered",
+   "where": "12-modules-and-json.md: import and export: the newer way; npm: code that others wrote",
+   "why": "Two .mjs files run, and npm init and npm install fetch a real package; no task uses either."
+  },
+  {
+   "topic": "Timers and the event loop",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-async.md: The real order; One worker and a queue",
+   "why": ""
+  },
+  {
+   "topic": "Promises, async and await",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-async.md: A promise is a receipt; async and await; One at a time, or all at once?",
+   "why": ""
+  },
+  {
+   "topic": "Get real data from a server with fetch",
+   "before": "missing",
+   "now": "covered",
+   "where": "15-async.md: fetch: ask a server for data; A 404 is an answer, and silence is an error",
+   "why": "The learner starts a small server on his own machine, fetches JSON from it, and meets a 404 and a refused connection."
+  },
+  {
+   "topic": "Change a web page: the DOM and events",
+   "before": "missing",
+   "now": "missing",
+   "where": "18-capstone.md: Go deeper: another file, and where JavaScript goes from here",
+   "why": "One sentence names the DOM as a next step; no page is ever changed."
+  },
+  {
+   "topic": "Ask the user for something, with prompt or a form",
+   "before": "missing",
+   "now": "partly",
+   "where": "16-files-and-cli.md: Ask the user, and wait for the answer",
+   "why": "Asking is taught and run with readline in the terminal, but prompt and a form, which the topic names, get two sentences (the author says covered)."
+  },
+  {
+   "topic": "Remember things in the browser: localStorage",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "No lesson mentions localStorage."
+  },
+  {
+   "topic": "Dates and times",
+   "before": "missing",
+   "now": "covered",
+   "where": "18-capstone.md: The date column: real dates",
+   "why": "days.js reads dates, counts days and shows the trap with time zones."
+  },
+  {
+   "topic": "Random numbers",
+   "before": "missing",
+   "now": "covered",
+   "where": "08-arrays.md: A random song, and a fair shuffle",
+   "why": "shuffle.js picks a random song and counts how fair a shuffle is; a question asks about a die."
+  },
+  {
+   "topic": "Regular expressions",
+   "before": "partly",
+   "now": "partly",
+   "where": "07-strings.md: Cleaning tools; 16-files-and-cli.md: Worked example: listeners per city; Ask the user, and wait for the answer",
+   "why": "Two small patterns are explained where they are used, with split and test; no match, no groups, no replace, nothing to build."
+  },
+  {
+   "topic": "Recursion, searching and sorting by hand, data structures",
+   "before": "missing",
+   "now": "partly",
+   "where": "12-modules-and-json.md: Go deeper: JSON everywhere, and a function that calls itself",
+   "why": "Recursion runs in folders.js; searching and sorting by hand and data structures are not there."
+  },
+  {
+   "topic": "Automated tests",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-testing.md: Red: a test that fails; Inside a test; Worked example: tests for canAdd",
+   "why": ""
+  },
+  {
+   "topic": "Set up your own computer: Node, an editor, a formatter and a linter",
+   "before": "missing",
+   "now": "covered",
+   "where": "18-capstone.md: JavaScript on your own computer",
+   "why": "A how-to with exact commands and answers for Node, VS Code, Prettier and ESLint; it can run only on the learner's own computer."
+  }
+ ]
+}

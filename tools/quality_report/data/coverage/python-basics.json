@@ -1,0 +1,250 @@
+{
+ "lab": "python-basics",
+ "topics": [
+  {
+   "topic": "Print text, write comments and run a program",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-first-program.md: A program is a list of instructions; Run your first program",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Install Python and use an editor on your own computer",
+   "before": "missing",
+   "now": "covered",
+   "where": "19-capstone.md: Pocket on your own computer",
+   "why": "Install steps for each system, VS Code, taking the files home and running them; it can run only on the learner's own computer."
+  },
+  {
+   "topic": "Ask the user to type something with input() and answer back",
+   "before": "missing",
+   "now": "covered",
+   "where": "03-numbers-and-text.md: A program that asks you something; 05-loops.md: Go deeper: a program that asks until you say stop",
+   "why": "ask.py and till.py run with input() and turn the answer into a number; no task uses it."
+  },
+  {
+   "topic": "Variables, numbers, arithmetic, converting types and formatting with f-strings",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-numbers-and-text.md: Variables: names for values; Two kinds of numbers, and five ways to divide; Text is different from numbers; Worked example: numbers that look right",
+   "why": ""
+  },
+  {
+   "topic": "Make decisions: if, elif, else, and, or, not",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-decisions.md: if and else: two paths; Worked example: more than two paths; and, or, not: combining questions",
+   "why": ""
+  },
+  {
+   "topic": "for loops and range",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-loops.md: for: do it once for every item; range: counting without a list",
+   "why": ""
+  },
+  {
+   "topic": "while loops, break and continue",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-loops.md: while: as long as something is true; break, continue, and a loop inside a loop",
+   "why": "savings.py and month.py run while, break and continue in the main lesson."
+  },
+  {
+   "topic": "Nested loops, enumerate and zip",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-loops.md: break, continue, and a loop inside a loop; 11-sorting-and-comprehensions.md: zip and enumerate: two lists side by side, and a number in front",
+   "why": "month.py runs a loop inside a loop, and top_list.py runs zip and enumerate."
+  },
+  {
+   "topic": "Write your own functions: parameters, arguments, return",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-functions.md: A function: a name for some instructions; print shows, return gives back",
+   "why": ""
+  },
+  {
+   "topic": "Default values, named arguments, any number of arguments, local and global names",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-functions-in-depth.md: Defaults and named arguments; Worked example: any number of arguments; Where do names live?",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Strings: positions, slices and methods",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-strings.md: A string is a row of characters; Strings never change: methods make new ones; split and join: taking text apart and putting it back",
+   "why": ""
+  },
+  {
+   "topic": "Lists: add, remove, slice, sort; two names for one list, and copies",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-lists.md: The list toolbox; Sorting, and a list with two names",
+   "why": ""
+  },
+  {
+   "topic": "Dictionaries",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-dictionaries.md: A dictionary: keys and values; get, in, and looping over pairs",
+   "why": ""
+  },
+  {
+   "topic": "Tuples and sets",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-tuples-and-sets.md: Tuples: small groups that never change; Sets: each thing once, and instant questions",
+   "why": ""
+  },
+  {
+   "topic": "List comprehensions",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-sorting-and-comprehensions.md: List comprehensions: a loop in one line",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Sort by any rule with key and lambda",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-sorting-and-comprehensions.md: Sorting by anything with key; lambda: a tiny function, right where you need it",
+   "why": ""
+  },
+  {
+   "topic": "Count and group records",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-dictionaries.md: Worked example: counting with a dictionary; 11b-counting-and-grouping.md: Counter: a dictionary that counts; defaultdict: a dictionary that fills in missing keys",
+   "why": ""
+  },
+  {
+   "topic": "Find bugs: read a traceback, print values, use the debugger",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-finding-bugs.md: Read a traceback from the bottom up; Worked example: make the invisible visible; The debugger: pause the program and look around",
+   "why": ""
+  },
+  {
+   "topic": "Exceptions: try, except and raise",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-errors.md: try and except: handle it and carry on; raise: say exactly what is wrong",
+   "why": ""
+  },
+  {
+   "topic": "Read and write text files and CSV files",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-files.md: Opening, reading and writing a file; CSV: a table in a text file",
+   "why": ""
+  },
+  {
+   "topic": "JSON: save data and read it back",
+   "before": "partly",
+   "now": "covered",
+   "where": "14-files.md: JSON: save a whole dictionary, and get it back",
+   "why": "save_json.py saves and loads a dictionary, and shows what changes on the way (number keys, tuples)."
+  },
+  {
+   "topic": "Get data from the web: HTTP requests and APIs",
+   "before": "missing",
+   "now": "covered",
+   "where": "18-running-a-program.md: One program asks another: data from the web",
+   "why": "ask_rates.py reads JSON from a small server on the machine, with a 404 and a server that is not running; a real web API is shown."
+  },
+  {
+   "topic": "Regular expressions",
+   "before": "missing",
+   "now": "covered",
+   "where": "16-modules.md: Patterns in text: the module re",
+   "why": "messages.py runs patterns with groups on real messages, in the main lesson."
+  },
+  {
+   "topic": "Classes and objects",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-classes.md: A class is a blueprint; objects are what you build; What happens when you create an object",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Inheritance",
+   "before": "partly",
+   "now": "covered",
+   "where": "15-classes.md: Inheritance: a class built on another class",
+   "why": "sale.py runs a child class with super() and its own method, and the learner writes a second child."
+  },
+  {
+   "topic": "Classes that feel built in: __str__, == and other operators, properties, class methods",
+   "before": "partly",
+   "now": "partly",
+   "where": "15-classes.md: Inheritance: a class built on another class; Go deeper: an object inside a list, and dataclasses",
+   "why": "__str__ runs, __repr__ and a dataclass are shown; __len__ and __eq__ are only named, and @property and @classmethod are absent."
+  },
+  {
+   "topic": "Modules, packages, pip and virtual environments",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-modules.md: Every Python file is a module; Packages from the internet, in a private space; Install a package, and switch back",
+   "why": ""
+  },
+  {
+   "topic": "Random numbers, dates and times",
+   "before": "partly",
+   "now": "covered",
+   "where": "16-modules.md: Dates you can count with, and a little luck: datetime and random",
+   "why": "month_facts.py runs dates, the days between them, and random numbers."
+  },
+  {
+   "topic": "Test your code with pytest",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-testing.md: A test is a function that checks one thing; Edges: where the bugs live",
+   "why": ""
+  },
+  {
+   "topic": "Command-line programs: arguments, exit codes, the __main__ check",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-running-a-program.md: Worked example: argparse does the hard work; Exit codes, and errors that do not scare people; Quiet on import: the __main__ check",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Type hints and docstrings",
+   "before": "partly",
+   "now": "covered",
+   "where": "12-functions-in-depth.md: Type hints: say what goes in and what comes out",
+   "why": "hints.py, help() and the answer of mypy, with a docstring in the same step of the main lesson."
+  },
+  {
+   "topic": "Generators and iterators",
+   "before": "partly",
+   "now": "covered",
+   "where": "14-files.md: Go deeper: one row at a time with yield, encodings and paths; 11-sorting-and-comprehensions.md: Go deeper: other comprehensions, and when not to use them",
+   "why": "Doubtful: one_by_one.py runs a generator with yield, but in an optional step, and iterators get four sentences without code."
+  },
+  {
+   "topic": "Recursion",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "No lesson mentions recursion."
+  },
+  {
+   "topic": "Use a database from Python",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "19-capstone.md: Go deeper: make Pocket yours, and where to go from here",
+   "why": "The step names SQL from zero and FastAPI, and FastAPI's 12-database.md does teach a database from Python."
+  },
+  {
+   "topic": "Something to look at: a game, a window or a chart",
+   "before": "missing",
+   "now": "missing",
+   "where": "19-capstone.md: Go deeper: make Pocket yours, and where to go from here",
+   "why": "Only the name matplotlib, as an idea for later."
+  }
+ ]
+}
