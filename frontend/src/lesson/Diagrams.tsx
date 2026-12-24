@@ -5344,7 +5344,7 @@ function FastapiMiddleware() {
       intro="Press Play to follow GET /info in and out."
       label="Middleware wraps the whole app: each request passes through the middleware on its way in, reaches the route, and passes back through on its way out, where headers can be added"
       steps={[
-        { label: "1. in through CORS", says: "CORSMiddleware looks at the Origin header. The request goes on in any case. Only an allowed site will get the header that its browser looks for." },
+        { label: "1. in through CORS", says: "CORSMiddleware looks at the Origin header. A plain GET like this one goes on in any case. Only an allowed site will get the header that its browser looks for." },
         { label: "2. into the timer", says: "add_process_time notes the time, then calls call_next(request)." },
         { label: "3. the route", says: "info() runs, with dependencies, validation and all, exactly as before." },
         { label: "4. back out through the timer", says: "call_next gives back the response. The middleware adds X-Process-Time." },
