@@ -110,6 +110,8 @@ function LabWorkspace() {
   const [bottomTab, setBottomTab] = useState<"terminal" | "preview" | "output">("terminal");
   const [services, setServices] = useState<ServiceStatus[] | undefined>(undefined);
   const [setupState, setSetupState] = useState<"idle" | "running" | "error">("idle");
+  const [setupNote, setSetupNote] = useState(""); // why the chapter could not prepare itself; shown with Try again
+  const [setupTry, setSetupTry] = useState(0);
   // A chapter opened on a new machine may have a whole system to build first (a Kubernetes cluster with everything the
   // chapters before made: up to four minutes). After a while the banner says so, instead of "a few seconds".
   const [setupLong, setSetupLong] = useState(false);
@@ -343,14 +345,16 @@ function LabWorkspace() {
       .catch((e) => {
         if (cancelled) return;
         setSetupState("error");
-        toast(`Could not set up this chapter: ${errMsg(e)}`);
+        setSetupNote(e instanceof ApiError && !e.status
+          ? "This chapter is not ready on your machine: LabBox could not be reached. Check your internet connection, then press Try again."
+          : `This chapter is not ready on your machine: ${errMsg(e)}`);
       });
     return () => {
       // Leaving the chapter mid-setup must not leave the banner (and a disabled Check) behind.
       cancelled = true;
       setSetupState("idle");
     };
-  }, [needsSetup, status, labId, chapterId, toast]);
+  }, [needsSetup, status, labId, chapterId, toast, setupTry]);
 
   // In Read mode, start the machine quietly when a task is this step or the next one, so the usual wait is
   // mostly over by the time the learner opens Action mode.
@@ -802,6 +806,7 @@ function LabWorkspace() {
     if (!window.confirm("Reset this lab? This deletes your files for this lab and restores the starter files.")) return;
     dropTabs(() => true);
     setStatus("starting");
+    focusedRef.current = stepFocusRef.current = null; // the chapter's file opens again on the fresh machine
     try {
       await api.resetWorkspace(labId);
       setStatus("running");
@@ -1049,6 +1054,12 @@ function LabWorkspace() {
             <div className="limit-banner" role="alert">
               <p>{stopReason}</p>
               <button className="btn btn-small" onClick={startMachine}>Start machine</button>
+            </div>
+          )}
+          {setupState === "error" && status === "running" && (
+            <div className="limit-banner busy-banner" role="alert">
+              <p>{setupNote}</p>
+              <button className="btn btn-small" onClick={() => setSetupTry((n) => n + 1)}>Try again</button>
             </div>
           )}
           {setupState === "running" && (
