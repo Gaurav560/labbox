@@ -51,7 +51,7 @@ def test_lapsed_claims():
         want = [("DS-26-10088", "2026-09-08", "2026-09-20"), ("DS-26-10100", "2026-06-14", "2026-08-07"),
                 ("DS-26-10120", "2026-08-19", "2026-09-07"), ("DS-26-10210", "2026-06-16", "2026-07-06"),
                 ("DS-26-10220", "2026-06-18", "2026-07-20"), ("DS-26-10222", "2026-07-12", "2026-08-24")]
-        if got != want:
+        if not r.same(got, want):
             why = "Six claims arrived after their policy had ended. Return (claim_id, end_date, received_day) tuples, sorted by claim_id."
             if isinstance(got, list) and got and [tuple(x)[:2] for x in got] == [w[:2] for w in want]:
                 why = ("The six claims are right. received_day should be the date alone, like \"2026-09-20\", without the time, and each row a "
@@ -59,7 +59,7 @@ def test_lapsed_claims():
             return r.failed("lapsed_claims", why, want, got)
         small = lapsed_claims(small_db())
         want = [("T-2", "2026-09-08", "2026-09-09"), ("T-4", "2026-09-08", "2026-10-01")]
-        if small != want:
+        if not r.same(small, want):
             ids = [tuple(x)[0] for x in small] if isinstance(small, list) else []
             if "T-1" in ids:
                 return r.failed("lapsed_claims", "A policy that ends on 2026-09-08 covers that whole day, but your query calls a claim received on "

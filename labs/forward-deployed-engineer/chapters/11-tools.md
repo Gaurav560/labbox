@@ -40,7 +40,7 @@ A tool description has three parts, all read by the model:
 |---|---|---|
 | `name` | `get_policy` | a clear verb and noun |
 | `description` | "Looks up one Deccan Shield motor policy by its number (like DS-POL-40185). Returns ..." | what it returns, in which units, and the input's format |
-| `parameters` | a JSON schema: one string, `policy_no`, required | as narrow as possible |
+| `parameters` | a JSON schema: one string, `policy_no`, required | as narrow as possible; each parameter can have a `description` of its own, for example its format |
 
 The description is a **prompt** for the model: a vague one ("gets data") makes the model call the tool at the wrong
 time, or with the wrong argument.
@@ -54,11 +54,12 @@ TOOLS = [{
     "type": "function",
     "function": {
         "name": "find_book",
-        "description": "Finds a book by its id (like BK-0042). "
+        "description": "Finds a book by its id. "
                        "Returns title, shelf and whether it is on loan.",
         "parameters": {
             "type": "object",
-            "properties": {"book_id": {"type": "string"}},
+            "properties": {"book_id": {"type": "string",
+                                       "description": "like BK-0042"}},
             "required": ["book_id"],
         },
     },
@@ -73,7 +74,8 @@ def run_tool(name, arguments):
 ```
 
 - `"type": "function"` and the `function` object are the shape the chat API expects.
-- `parameters` is a JSON schema, like chapter 9's: here one required string.
+- `parameters` is a JSON schema, like chapter 9's: here one required string. The format of the id stands next to it. It could also
+  stand in the tool's own description: the model reads both.
 - The model sends the arguments as **JSON text**, so `json.loads(arguments)` turns them into a dict.
 - The result goes back as JSON text too. For a missing book it returns `{"error": ...}`, never `null`: the model must be
   told clearly that the thing does not exist, or it may invent it.
@@ -115,8 +117,8 @@ No tool, no loop, no answer.
 Two parts, both in `agent.py`:
 
 1. Describe **one** tool in `TOOLS`: `get_policy`, with one required text parameter, `policy_no`. The description tells the
-   model what comes back (holder, registration, vehicle, start and end dates, sum insured and deductible in rupees) and what
-   a policy number looks like (`DS-POL-12345`).
+   model what comes back (holder, registration, vehicle, start and end dates, sum insured and deductible in rupees). What a policy
+   number looks like (`DS-POL-12345`) stands there too, or in the description of `policy_no`.
 2. Write `run_tool(name, arguments)`. `arguments` arrives as JSON text, and the result goes back as JSON text:
 
 | The model asks for | `run_tool` returns |
@@ -196,7 +198,7 @@ messages = [
         {"id": "call_7", "type": "function",
          "function": {"name": "find_book", "arguments": '{"book_id": "BK-0042"}'}}]},
     {"role": "tool", "tool_call_id": "call_7",       # our answer to that call
-     "content": '{"title": "Shelf", "on_loan": true}'},
+     "content": '{"title": "Pune by Night", "shelf": "S7", "on_loan": true}'},
 ]
 ```
 
@@ -289,11 +291,35 @@ Q: What do these claims add up to? Rs 12,500; Rs 45,000; Rs 8,900; Rs 18,000; Rs
 ```
 
 The right sum is Rs 12,06,850. The model is Rs 1,00,000 short, and it says so in one confident sentence. We asked it 14 times
-in all: eight times it said 11,06,850, six times 11,08,850, and never the right number. A language model does not calculate;
-it writes the number that seems likely. (Maybe your run hits the right sum. Would you notice which run that was?)
+in all: eight times it said 11,06,850, six times 11,08,850, and never the right number.
+
+Can it not calculate at all? Give it room. Now the same model may write down every step:
+
+```bash run
+cd /workspace/11-tools && python totals.py slowly
+```
+
+```text
+Running totals:
+
+1. Rs 12,500
+2. Rs 57,500
+...
+13. Rs 11,99,850
+14. Rs 12,06,850
+tokens written: 137
+   Python:    1206850
+```
+
+(Your lines may look different.) This time it is right, and it was right in all 12 of our runs. Asked for a short answer, and
+`SYSTEM` wants at most three sentences, a model writes the number that **seems likely**. Step by step it gets there.
+
+So is it safe to let it add, as long as it adds slowly? Put the two answers next to each other. The wrong one was exactly as sure of
+itself as the right one, and **nothing marks it**. You only know which is which because Python did the sum as well.
 
 This is the most important rule about tools: **let the model decide what to look up; let code decide anything exact.**
-Adding amounts, comparing dates, checking limits: those are code's job, because code is right every time.
+Adding amounts, comparing dates, checking limits: those are code's job. The same code gives the same answer every time, a test can
+check it, and a sum costs nothing.
 
 But the model was right about the dates. Why not trust it with those? Here is Sunil's question again, with the same code and
 the same data, in November 2026, when `ai-chat` was gpt-4o-mini:
@@ -334,16 +360,20 @@ One model got exactly this wrong with the data in front of it, and the next one 
 :::
 
 :::step{type=deep-dive title="Go deeper: tools in production"}
-**Validate arguments.** The schema asks for a string; the model may still send `"40185"` without `DS-POL-`. Check and
-normalise arguments in `run_tool`, and return a helpful error.
+**Validate arguments.** OpenAI recommends `"strict": True` for every tool, next to its name (it also wants every parameter in
+`required`, and `"additionalProperties": False`). The arguments then always have the shape of your schema. The shape, not the truth:
+`"40185"` without `DS-POL-` is a string too. So check and normalise arguments in `run_tool`, and return a helpful error.
 
-**Read and write tools.** Reading a policy is safe; paying a claim is not. Write tools need human approval (chapter 19),
-idempotency keys (so a retried call does not pay twice), and their own audit log.
+**Read and write tools.** Reading a policy changes nothing; paying a claim does. Write tools need human approval (chapter 19),
+idempotency keys (so a retried call does not pay twice), and their own audit log. Reading needs a limit too, because whatever a tool
+returns goes to the model. Our `get_policy` also sends the name of the holder, and no question in this chapter needs it. In a real
+project, return only the fields that the questions need.
 
 **Parallel calls.** Models can request several tools in one turn. Run independent ones together to save time.
 
 **Frameworks.** LangChain, LangGraph, the OpenAI Agents SDK and others wrap this loop. Knowing the loop underneath, as you
-now do, is what lets you debug them.
+now do, is what lets you debug them. They also bring what is missing here: a memory that outlives one question, several agents that
+share the work, and long jobs that continue after a crash. The LabBox course "LangGraph" builds all three.
 :::
 
 :::step{type=recap}

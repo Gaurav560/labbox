@@ -6,6 +6,8 @@ from typing import Literal
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from privacy import redact
+
 MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna here); the gateway holds the real key
 SYSTEM = (
     "You read motor insurance claim emails for Deccan Shield Insurance and fill in the claim fields. Use only what the "
@@ -30,6 +32,10 @@ class ClaimFields(BaseModel):
     photos_attached: bool
 
 
+class SwitchedOff(Exception):
+    """CLAIMDESK_OFF=1 is set in the environment, so no email may be sent to the model."""
+
+
 # The shape the model must answer in: the JSON schema of ClaimFields, strict (every field present, nothing else).
 RESPONSE_FORMAT = {
     "type": "json_schema",
@@ -49,12 +55,14 @@ def system_prompt(received_on):
 
 def extract_claim(email_text, openai=None, received_on=COLLECTED_ON):
     """The fields of one claim email, as a ClaimFields object."""
+    if os.environ.get("CLAIMDESK_OFF") == "1":  # the off switch stands here, at the only place where an email leaves
+        raise SwitchedOff
     openai = openai or client()
     completion = openai.chat.completions.create(
         model=MODEL,
         temperature=0,
         response_format=RESPONSE_FORMAT,
-        messages=[{"role": "system", "content": system_prompt(received_on)}, {"role": "user", "content": email_text}],
+        messages=[{"role": "system", "content": system_prompt(received_on)}, {"role": "user", "content": redact(email_text)}],
     )
     return ClaimFields.model_validate_json(completion.choices[0].message.content)
 
@@ -63,6 +71,8 @@ def safe_extract(email_text, openai=None, received_on=COLLECTED_ON):
     """(fields, None) when the email was read, (None, reason) when it was not. Never raises."""
     try:
         return extract_claim(email_text, openai, received_on), None
+    except SwitchedOff:
+        return None, "Claimdesk is switched off"
     except ValidationError:
         return None, "the answer did not match the claim fields"
     except Exception as e:  # noqa: BLE001 - one bad email must not stop the batch

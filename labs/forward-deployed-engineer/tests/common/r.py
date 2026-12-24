@@ -39,6 +39,22 @@ def failed(task: str, message: str, expected=None, actual=None) -> None:
     print("@@RESULT " + json.dumps(result), flush=True)
 
 
+def plain(value):
+    """Tuples and lists become lists, inside each other too: (1, [2]) and [1, (2,)] are the same answer."""
+    return [plain(v) for v in value] if isinstance(value, (tuple, list)) else value
+
+
+def same(got, want) -> bool:
+    """The same values. A list where the text says a tuple is as right."""
+    return plain(got) == plain(want)
+
+
+def not_bool(*answers) -> str:
+    """What to add to a pass when a yes or no is another value that only counts as one, such as [] or None."""
+    odd = [a for a in answers if not isinstance(a, bool)]
+    return f" (One of your answers is {odd[0]!r:.60}. It counts as {bool(odd[0])} in Python, and bool(...) around it makes it a real {bool(odd[0])}.)" if odd else ""
+
+
 def _said(e: BaseException) -> str:
     """The error in its own words."""
     lines = [line for line in str(e).splitlines() if "For further information visit" not in line] or [""]

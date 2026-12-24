@@ -39,7 +39,7 @@ simply sending too fast: the 34 refused calls had all been tried three times.
 an email or invent a decision.
 :::
 
-:::step{type=concept title="Pacing: stay under the limit" file="18-reliability/reliable.py" line="16-30"}
+:::step{type=concept title="Pacing: stay under the limit" file="18-reliability/reliable.py" line="16-29"}
 Retrying after a 429 works, but it is like knocking on a door until someone opens: noisy, slow, and it uses up the
 limit for everyone else on the same account. Better: never exceed the limit in the first place.
 
@@ -141,7 +141,7 @@ cd /workspace/18-reliability && python -c "import time; from reliable import Pac
 Press **Check**.
 :::
 
-:::step{type=concept title="A cache: never pay twice for the same answer" file="18-reliability/reliable.py" line="8-14"}
+:::step{type=concept title="A cache: never pay twice for the same answer" file="18-reliability/reliable.py" line="8-13"}
 Batches get rerun: after a crash, after a fix to the triage rules, for a report. With temperature 0 and the same prompt,
 reading the same email again gives the same answer (usually) and costs the same money (always). So remember answers:
 
@@ -159,7 +159,8 @@ Three details make the difference between a cache that helps and one that hurts:
    email look new. Forgetting this is the classic cache bug: you change the prompt, rerun the eval, and measure the old
    prompt again.
 2. **The key is a hash.** `hashlib.sha256` turns any text into a fixed 64-character fingerprint. The email itself is not
-   the key, so the cache file holds no email text (chapter 17).
+   the key, so the cache file holds no email text. It does hold the six fields, and a policy number or a registration leads to a
+   person (chapter 17). So `cache.json` needs the same care as the log: few people may read it, and it is deleted after a while.
 3. **Failures are never stored.** A `RateLimitError` is about that minute, not that email. If you cached it, the email
    would fail forever. Only successful reads go in.
 
@@ -316,11 +317,9 @@ together do not all retry at the same instant (chapter 6).
 **A second model.** Some teams fall back to another model or provider when the first is down. It must pass the same
 evals (chapter 15) first, or the fallback quietly lowers quality.
 
-**Queues.** At larger scale, claim emails go into a queue and workers take them at the rate the limit allows. Nothing is
-lost if Claimdesk restarts; the queue still holds the emails.
-
-**Cache lifetime.** Cached answers hold customer data in derived form. Give the cache file the same access rules and
-retention as the logs (chapter 17).
+**Queues.** Today the mail system calls Claimdesk and waits for the answer. At larger scale it only puts the email into a **queue** and
+goes on. Workers take the emails from there at the rate that the limit allows. When Claimdesk is down for ten minutes, the queue
+still holds them. (The LabBox course "Redis in practice" builds such a queue, with workers that take over when one crashes.)
 :::
 
 :::step{type=recap}

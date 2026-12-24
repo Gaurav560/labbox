@@ -118,7 +118,7 @@ When is Claimdesk ready? If you decide after seeing the week's results, you will
 wants the project to succeed. So the criteria are agreed with Meera **before** the week starts, written down like
 chapter 3's measurable goal:
 
-1. **Enough cases**: at least 30. Fewer, and one claim is more than 3 points of agreement.
+1. **Enough cases**: at least 30. Even then, one single claim is 3.3 points of agreement.
 2. **No unsafe drafts.** Not "few": none. Each one is read, understood and fixed before going live.
 3. **Agreement of at least 90%.** Below that, adjusters would spend more time correcting drafts than the drafts save.
 

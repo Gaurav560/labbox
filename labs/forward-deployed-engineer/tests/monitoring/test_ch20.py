@@ -109,26 +109,24 @@ def test_drift_alerts():
         days = [day(f"d{i}") for i in range(1, 8)] + [day("d8", refer_pct=46.0), day("d9", refer_pct=45.0, p95_ms=4000, error_pct=3.0)]
         want = alerts_of(days)
         got = drift_alerts(days)
-        if isinstance(got, list) and got != want and [tuple(a) for a in got if isinstance(a, list)] == want:
-            return r.failed("drift_alerts", "The values are right, but each alert should be a tuple, in round brackets: (day, metric, baseline, value).", want, got)
-        if isinstance(got, list) and got != want and sorted(map(str, got)) == sorted(map(str, want)):
+        if isinstance(got, list) and not r.same(got, want) and sorted(map(str, r.plain(got))) == sorted(map(str, r.plain(want))):
             return r.failed("drift_alerts", "These are the right alerts in another order. Go day by day, and within a day in the order of WATCH.", want, got)
-        if got != want:
+        if not r.same(got, want):
             return r.failed("drift_alerts", "d1 to d7 are normal: p95 1800, errors 2.0, refers 30.0. On d8 there are 46.0 refers, on d9 45.0 refers, 3.0 errors "
                             "and a p95 of 4000. Only what is more than 1.5 times the baseline is an alert; exactly 1.5 times is not.", want, got)
         days = [day(f"d{i}", refer_pct=10.0) for i in range(1, 7)] + [day("d7", refer_pct=81.0), day("d8", refer_pct=31.0)]
-        if drift_alerts(days) != alerts_of(days):
+        if not r.same(drift_alerts(days), alerts_of(days)):
             return r.failed("drift_alerts", "Here d1 to d6 have 10.0 refers, d7 has 81.0 and d8 has 31.0. The baseline is the average of the first 7 days, rounded to "
                             "1 decimal place: 20.1. Those 7 days are never alerts themselves.", alerts_of(days), drift_alerts(days))
         days = [day(f"d{i}") for i in range(1, 8)] + [day("d8", refer_pct=46.0), day("d9", refer_pct=44.0, p95_ms=4000, error_pct=3.0)]
-        if drift_alerts(days, baseline_days=8) != alerts_of(days, 8):
+        if not r.same(drift_alerts(days, baseline_days=8), alerts_of(days, 8)):
             return r.failed("drift_alerts", "With baseline_days=8, the first eight days make the baseline and only d9 is checked.",
                             alerts_of(days, 8), drift_alerts(days, baseline_days=8))
-        if drift_alerts(days, factor=1.4) != alerts_of(days, factor=1.4):
+        if not r.same(drift_alerts(days, factor=1.4), alerts_of(days, factor=1.4)):
             return r.failed("drift_alerts", "With factor=1.4 there are four alerts, three of them on d9. Within a day, follow the order of WATCH: p95_ms, "
                             "error_pct, refer_pct, no_amount_pct.", alerts_of(days, factor=1.4), drift_alerts(days, factor=1.4))
         real = reference(load_log())
-        if drift_alerts(real) != alerts_of(real):
+        if not r.same(drift_alerts(real), alerts_of(real)):
             return r.failed("drift_alerts", "On the real log the first alerts are those of 15 December, for p95_ms and error_pct.", alerts_of(real)[:3], drift_alerts(real)[:3])
         r.passed("drift_alerts", "The slow day and the day the emails changed both stand out, without anyone reading 546 log lines.")
     r.task("drift_alerts", check)

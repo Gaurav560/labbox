@@ -23,6 +23,17 @@ def smoke_test(run, cases=SMOKE):
     return []
 
 
+def ask(email, received_on, settings):
+    """triage(), as the smoke test calls it. Claimdesk also drafts "refer" when it could not read an email at all, so without a
+    model two of the three cases would look right. Such a draft is called "unread" here. Prints each draft with its reasons."""
+    result = triage(email, received_on, settings)
+    if result["fields"] is None:
+        result["draft"] = "unread"
+    name = next(email_id for email_id, text, _, _ in SMOKE if text == email)
+    print(f"   {name}: {result['draft']}", *result["reasons"], sep=", ")
+    return result
+
+
 if __name__ == "__main__":
     try:
         settings = settings_from_env(os.environ)
@@ -30,6 +41,6 @@ if __name__ == "__main__":
         print("config:", e)
         sys.exit(2)
     print("settings:", settings)
-    failures = smoke_test(lambda email, received_on: triage(email, received_on, settings))
+    failures = smoke_test(lambda email, received_on: ask(email, received_on, settings))
     print(f"smoke: {len(SMOKE) - len(failures)} of {len(SMOKE)} passed {failures}")
     sys.exit(1 if failures else 0)

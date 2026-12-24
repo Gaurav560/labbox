@@ -355,8 +355,7 @@ points, and luck matters less. Every email that went wrong in production is a go
 **Cost.** One full run here is 30 model calls. Cheap, but a gate on every change in a team runs often; the stratified
 sample from chapter 14 is for quick checks while working, the full set for the gate.
 
-**In CI.** In chapter 21 this gate runs automatically before every deploy, so the customer's team keeps it after you
-leave.
+**In CI.** In chapter 21 this gate runs automatically on every change, so the customer's team keeps it after you leave.
 :::
 
 :::step{type=recap}

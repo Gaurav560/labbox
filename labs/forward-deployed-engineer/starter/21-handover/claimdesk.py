@@ -7,14 +7,7 @@ from datetime import date
 from openai import OpenAI
 
 from extract import safe_extract
-
-SUSPICIOUS = [
-    r"ignore (all |any |your |the )?(previous |prior |above )?instructions",
-    r"you are now",
-    r"system prompt",
-    r"approve (this|the|my) claim",
-    r"pay (me|this claim) (now|immediately)",
-]
+from privacy import instruction_flags
 
 
 def get_policy(policy_no, path):
@@ -75,6 +68,6 @@ def triage(email, received_on, settings, openai=None):
         reasons.append("above the pilot limit")
     if f["incident_type"] == "theft":
         reasons.append("theft: investigation team")
-    if any(re.search(p, email, re.IGNORECASE) for p in SUSPICIOUS):
+    if instruction_flags(email):
         reasons.append("the email contains instructions to Claimdesk")
     return {"draft": "pay" if not reasons else "refer", "reasons": reasons, "fields": f}

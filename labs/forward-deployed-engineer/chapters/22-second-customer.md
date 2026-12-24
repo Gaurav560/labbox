@@ -23,7 +23,7 @@ product has one core, and a small, separate piece per customer.
 :::mission
 Split Claimdesk into what every customer shares and what is theirs: an adapter that turns Konkan's export into
 Claimdesk's fields, and rules that take their numbers from a per-customer config. Then find out whether the goal of chapter 3
-was reached.
+was reached, and write the one page that Deccan Shield's board will read.
 :::
 :::
 
@@ -300,7 +300,8 @@ Standard containers at the Port of Onehunga, New Zealand: the machine does not c
 :::
 
 Claimdesk's six fields are its container. Emails, CSV exports and, one day, scanned branch forms all get packed into the
-same shape at the edge, and everything after that handles them the same way.
+same shape at the edge, and everything after that handles them the same way. (The containers of chapter 21 borrow the idea: a
+server can run any of them without knowing what is inside.)
 
 :::solved
 Agree on one shape in the middle, adapt each source at the edge, and the core never has to change for a new customer.
@@ -319,7 +320,7 @@ truck, one bale at a time.
 :::
 :::
 
-:::step{type=try title="Was the goal reached?"}
+:::step{type=try title="Was the goal reached?" file="22-second-customer/result.py" line="8-11"}
 In chapter 3 you agreed on a goal with Meera: two-wheeler email claims, from **12.2 days to 5**, by 31 December 2026. Now it is
 February, so you can find out.
 
@@ -338,34 +339,80 @@ since go-live:  37 claims, 4.2 days, 18 minutes of an adjuster's work
    draft pay     25 claims, 2.7 days, 10 minutes of an adjuster's work
    draft refer   12 claims, 7.2 days, 35 minutes of an adjuster's work
 still open:     DS-26-10808, 46 days old
+work saved:     10.7 hours, if a claim took 35 minutes before: Rs 4260
+the model:      38 claims, Rs 0.23
 ```
 
 **4.2 days. The goal is reached**, with the same rule, for the same kind of claim, in the same office. That is why you wrote the
 rule down before you began: nobody can say now that you chose a friendly way to count.
 
-Three honest remarks belong next to the number:
+One claim is still open. The rule leaves it out, now as well as in summer. Counted with the 46 days it has waited so far, the
+average would be 5.3. Say this yourself, before somebody else finds it.
 
-- **One claim is still open.** The rule leaves it out, now as well as in summer. Counted with the 46 days it has waited so far,
-  the average would be 5.3. Say this yourself, before somebody else finds it.
-- **The work.** An adjuster now needs 18 minutes for a claim. The 35 minutes of chapter 1 were an estimate from the first
-  meeting, so "17 minutes saved" is only as good as that estimate.
-- **The money.** 17 minutes for each of 37 claims are about 10 hours. If an hour costs Deccan Shield Rs 400 (ask finance for the
-  real number), that is about Rs 4,200 in two months, and the model cost less than one rupee. It is a small sum, because this
-  was a small pilot. It had to show that Claimdesk works. In all offices, with 40 claims a day, 17 minutes are 11 hours of work
-  every day, as soon as the PDF question of chapter 20 is solved.
+**What is that worth?** The program says Rs 4260. It looks exact, and it is not. The Rs 400 for an hour of work are our guess
+(finance knows the real number), and the 35 minutes before the pilot were an estimate from the first meeting. See what changes if that
+estimate was wrong by ten minutes:
+
+```bash run
+cd /workspace/22-second-customer && for before in 25 35 45; do python result.py $before | grep "work saved"; done
+```
+
+```text
+work saved:     4.5 hours, if a claim took 25 minutes before: Rs 1793
+work saved:     10.7 hours, if a claim took 35 minutes before: Rs 4260
+work saved:     16.8 hours, if a claim took 45 minutes before: Rs 6727
+```
+
+So the honest sentence is: "about 10 hours in two months; it could be 4, or 17". A range is not a weakness. When a number that looks
+exact turns out to be a guess, people stop believing the other numbers too, and your 4.2 days are really measured. (In your next
+project, ask two adjusters to note their minutes for one week **before** the pilot starts. It costs almost nothing.)
+
+**Where do the saved hours come from?** Compare the two drafts. A claim with the draft `pay` takes 10 minutes instead of 35. A claim
+with the draft `refer` still takes 35, so it saves no work. Now you can say what the second alert of chapter 20 costs. In all offices
+together, about 40 claims arrive a day. When 68 of 100 get the draft `pay`, that saves about 11 hours of work a day. With 38 of 100,
+it is about 6. The model costs about a quarter of a rupee a day. The missing amounts cost five hours.
+
+**The hours are still not the main result.** Rs 4,000 in two months does not pay for an engineer, and chapter 1 said so before
+you began. The pilot was made for the days: a customer now waits eight days less.
 
 (Deccan Shield and its claims are invented for this course, so these results prove nothing about real insurers. The way to
 measure them is the real one.)
 :::
 
-:::step{type=concept title="The field report"}
-One more deliverable, and it is the one that shapes what happens after you: the **field report**. FDEs work at the edge,
-where the product meets real customers, and the report carries what they learned back to the product team. For Claimdesk it
-would say:
+:::step{type=try title="Two last pages" file="22-second-customer/BRIEF.md" line="5-34"}
+**The first page is for the board of Deccan Shield.** It meets next week. Meera has ten minutes there, you will not be in the room,
+and most of the members will read one page. `BRIEF.md` is that page. Its order is the most useful thing about it: first the result in
+one sentence, then the numbers, what they are worth, what it costs, what the numbers leave out, and last the decision that you need.
 
-- **Result against the goal.** Two-wheeler email claims in Pune: 12.2 days before, 5 agreed, 4.2 measured over 37 claims, one
-  still open. An adjuster needs 18 minutes for a claim, instead of an estimated 35. The next customer will believe this
-  sentence, because it is measured and says what it leaves out.
+The numbers are filled in. The four open places are yours. Three rules help:
+
+- The first sentence has the result **and** the goal. Whoever stops reading there still knows what matters.
+- Write for somebody who has never heard of a draft, a token or a golden set.
+- The last part is a question that the board can answer with yes or no. "We need your support" is not one.
+
+Then ask what is still open:
+
+```bash run
+cd /workspace/22-second-customer && grep -n "your words here" BRIEF.md || echo "the page is complete"
+```
+
+```text
+the page is complete
+```
+
+Two of the four are hard to write, because they are uncomfortable. Compare yours with ours:
+
+- **What the numbers leave out:** "One claim is still open after 46 days. The average leaves it out. With it, the average would be
+  5.3 days so far. And 38 claims from one office are few. We will measure the other offices in the same way in March."
+- **What we ask:** "Since 16 December one garage network sends its estimates as PDF files, and Claimdesk cannot read them. In all
+  offices together it now drafts a payment for 38 of 100 claims, not for 68, and only these claims save work. We can ask the network
+  to write the amount into the email, or start a second project that reads PDF files. We propose to ask first. Do you agree?"
+
+**The second page is for your own company: the field report.** FDEs work at the edge, where the product meets real customers, and
+this report carries what they learned back to the product team. For Claimdesk it would say:
+
+- **Result against the goal.** The numbers of the brief, with what they leave out. The next customer will believe them for exactly
+  that reason.
 - **What became product.** The common fields, the rules with config, the eval method, the smoke test, the monitoring.
 - **What stayed custom, and why.** Deccan Shield's email reading; Konkan's CSV adapter.
 - **What the product is missing.** Checking photos (chapter 3), reading PDF attachments (chapter 20), redacting names
@@ -412,6 +459,11 @@ limit a positive number, is the pattern a valid regular expression, are the kind
 **Per-customer golden sets.** Shared code does not mean shared quality. Each customer's adjusters write their own golden
 set, and the evals run per customer, so a change that helps one cannot quietly hurt another.
 
+**With a coding agent.** Many teams now let an assistant write the first version of the code, for example of the next adapter. What you
+built in this course is what makes that possible: a written table of fields (chapter 7), examples with the right answer (chapter 14),
+and tests that say no (chapter 21). Give the assistant those first and the task second. Then read what it wrote, because you are
+the one who will explain it to the customer.
+
 **Resist the third copy.** The first customer is built by hand. The second shows what is common. By the third, anything
 still copied is a bug waiting to happen in one place and be fixed in another.
 :::
@@ -422,13 +474,17 @@ You can now:
 - separate what is customer-specific from what is product, part by part;
 - write an adapter that normalises a new source into the core's shape at the edge;
 - move rules' numbers and lists into a per-customer config, and add checks a new customer's data reveals;
-- measure the result with the rule that was agreed at the start, and say what it leaves out;
+- measure the result with the rule that was agreed at the start, and say what it is worth as a range, not as one exact number;
+- write one page for people who decide, with what the numbers leave out and a question they can answer;
 - write the field report that turns one engagement into product knowledge.
 
 **You have finished the course.** Look at what Claimdesk became: a baseline and a scoped pilot; readers for a messy
 export, a database and an old XML system; extraction with a schema, cited answers and tools over MCP; a demo; a golden
 set, evals, a regression gate and failure analysis; privacy, reliability, shadow mode and monitoring; a handover; and a
 second customer. Every step started from the customer's problem, and every answer of the model in it was real.
+
+Keep three things for your next interview: the folder `21-handover`, your `DECISION.md` and your `BRIEF.md`. They show what you chose,
+what it cost, and what your numbers leave out.
 
 That is the job of a forward deployed engineer.
 

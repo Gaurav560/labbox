@@ -10,8 +10,8 @@ Software that calls a model can get worse without any error message. The model p
 change. A garage can start writing estimates differently. Nothing crashes; the drafts just quietly become less useful,
 and the first person to notice is an adjuster, two weeks later, who has stopped trusting them.
 
-Every request Claimdesk handles writes one line to its log (chapter 17's rules: no personal data). This chapter turns
-that log into daily numbers, and the numbers into alerts.
+Every request that Claimdesk handles writes one line to its log. For this chapter we kept only the numbers of each line, and no text
+of any email. You turn that log into daily numbers, and the numbers into alerts.
 
 The log for these two weeks is in `data/requests.jsonl`. It is a **simulation** built from real measurements. In December 2026
 we made 120 real calls with gpt-6-luna and version 3 of the prompt, and noted the time and the tokens of each. Every answered
@@ -292,7 +292,7 @@ emails shows why. One large garage network now sends its estimates as **PDF atta
 attached". Claimdesk reads the text of an email, so it finds no amount and correctly refers.
 
 The second alert is the important one. There was no error and no crash. But in the first week Claimdesk drafted a payment for
-68 of 100 claims, and now it does so for 38. The pilot's benefit was quietly halving. The fix is not in your code: it is a
+68 of 100 claims, and now it does so for 38. Almost half of the benefit was quietly gone. The fix is not in your code: it is a
 conversation with Meera. Ask the garage network to write the amount into the email? Or read PDF attachments, which is a new
 feature with its own golden set and its own evals?
 

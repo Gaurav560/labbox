@@ -55,15 +55,18 @@ def test_clean_export():
             elif ("D", "no amount") in rejected:
                 why = "Row D has a bad date and no amount. Only the first problem is reported, and the date is checked first: \"bad date\"."
             return r.failed("clean_export", why, want, rejected)
+        need = ["claim_id", "received", "amount_rs", "vehicle", "channel"]
+        for c in clean:  # more keys than these do no harm: {**row, ...} leaves the old amount in
+            if not isinstance(c, dict) or not set(need) <= set(c):
+                lost = [k for k in need if k not in c] if isinstance(c, dict) else need
+                return r.failed("clean_export", f"Each clean claim is a dict with the keys claim_id, received, amount_rs, vehicle and channel. Missing here: {', '.join(lost)}.",
+                                need, repr(c)[:200])
         if [c["claim_id"] for c in clean] != ["A", "E"]:
             return r.failed("clean_export", "Only the first copy of A and the good row E are clean.", ["A", "E"], [c["claim_id"] for c in clean])
         if clean[0]["received"] != date(2026, 7, 2) or clean[0]["amount_rs"] != 1000:
             return r.failed("clean_export", "A clean row has received as a date (parse_date) and amount_rs as an int (parse_amount). "
                             "02/07/2026 is 2 July: Indian dates put the day first.", (date(2026, 7, 2), 1000),
                             (clean[0].get("received"), clean[0].get("amount_rs")))
-        if any(set(c) != {"claim_id", "received", "amount_rs", "vehicle", "channel"} for c in clean):
-            return r.failed("clean_export", "Each clean claim is a dict with exactly these keys: claim_id, received, amount_rs, vehicle, channel.",
-                            ["claim_id", "received", "amount_rs", "vehicle", "channel"], sorted(clean[0]))
         clean, rejected = clean_export(load_raw())
         if len(clean) != 238 or len(rejected) != 7:
             return r.failed("clean_export", "On the real export: 245 rows give 238 clean claims and 7 rejected (5 duplicates, 2 with no amount).",

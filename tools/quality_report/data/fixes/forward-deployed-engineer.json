@@ -288,17 +288,211 @@
    "was": "the right option was the longest in 58 of 63 questions and stood second in 47",
    "now": "longest in 22 of 63, places 21/21/21; no explanation names an option by its place",
    "kind": "quiz"
+  },
+  {
+   "where": "17-privacy: What the log keeps now, The task, Quick check 2; privacy.py log_record (starter and solution, also in 21); tests/privacy",
+   "was": "HIGH: the log record 'with nothing personal' began with the customer's name (From: Rohan Kulkarni, E-31 and E-32)",
+   "now": "log_record leaves out everything up to the first empty line (the header); the lesson shows the record of E-31 and says what can still get through (a name inside the text), the docstring says the same; SECURITY.md admits it, and chapter 21 shows a real log line in which a signature got through",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "17-privacy: the whole email still went to the gateway and to OpenAI (found while repairing the log)",
+   "was": "personal data was removed from our log only, and the gateway records every request",
+   "now": "new step 'One page for Priya': the learner sends redact(email_text); the same six fields with and without (measured); 0 of the 30 golden emails change. The code of 18 and 21 does it too",
+   "kind": "privacy",
+   "round": 2
+  },
+  {
+   "where": "17-privacy: phone pattern (lesson table, command, check)",
+   "was": "a pattern without the right edge (?!\\d) passed Check: 'ref 987654321012345' became 'ref [PHONE]12345'",
+   "now": "the table, the command and the check have a long number that starts with 9; a pattern without the right edge is refused with a message that shows it",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "17-privacy: docstring of redact, 'not about a person'",
+   "was": "contradicted the lesson's own table",
+   "now": "says why policy number and registration stay in the log although they lead to a person",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "17-privacy: leading 0, false alarms",
+   "was": "not mentioned",
+   "now": "09822045117 is in the list, the command and the check; the lesson counts how many of the 30 golden emails the phrase list flags, and what a false alarm costs",
+   "kind": "depth",
+   "round": 2
+  },
+  {
+   "where": "04-messy-data: 'five rows were sent twice'",
+   "was": "wrong: three claims came twice and one three times, 245 rows for 240 claims",
+   "now": "corrected in every place (story, email to the customer, output); the email no longer guesses the cause; the ids of the two rejected claims are printed",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "04-messy-data: Check of clean_export",
+   "was": "refused {**row, ...} with the old key 'amount'",
+   "now": "extra keys are accepted",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "04-messy-data: new step 'Look before you clean' (look.py)",
+   "was": "the formats were told, not found",
+   "now": "the learner counts the shapes of every column, and proves with the days above 12 that the export writes the day first; the worked example leaves the empty text open",
+   "kind": "depth",
+   "round": 2
+  },
+  {
+   "where": "10-policy-lookup: what ok means",
+   "was": "the green mark was called 'checked against the wording', but '... is never paid. [C4]' gets ok True",
+   "now": "the text says what the mark proves and what not, shows this answer with ok True (pretend.py, a new given file that plays the model), and names who catches it",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "10-policy-lookup: Check of cited_answer",
+   "was": "refused ok = cited and all(...), whose value is []",
+   "now": "judges truth, not type; 1, [] and a tuple of ids pass with a remark; a word such as 'yes' is refused",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "10-policy-lookup: 'would all 14 clauses help?'",
+   "was": "only claimed",
+   "now": "shown with real runs: 8 of 8 'Not in the policy wording' with all fourteen, 6 of 6 right with three; quick check, hint and photo credit corrected",
+   "kind": "depth",
+   "round": 2
+  },
+  {
+   "where": "11-tools: Check of policy_tool",
+   "was": "refused the number's format in the parameter's own description, and a description without the facts passed",
+   "now": "looks at the tool's and the parameter's description together, asks for what comes back; lists pass; str(policy) gets a message of its own; the lesson shows a parameter description and strict mode",
+   "kind": "check",
+   "round": 2
+  },
+  {
+   "where": "11-tools: 'a language model does not calculate'",
+   "was": "too strong: step by step it is right",
+   "now": "the learner runs both: the short answer (wrong in 14 of 14 runs) and the slow one (right in 12 of 12); the rule now rests on 'nothing marks the wrong one'",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "21-handover: smoke test",
+   "was": "a wrong API key printed the same line as the lowered limit, and 2 of 3 cases passed without a model",
+   "now": "smoke.py calls an email that could not be read 'unread' and prints every draft with its reasons; the lesson runs it with a wrong key, a lowered limit and a lost database",
+   "kind": "broken",
+   "round": 2
+  },
+  {
+   "where": "21-handover: the CI file did not fit the folder",
+   "was": "no tests, no requirements.txt, no redaction in the folder: red on the first push",
+   "now": "the folder is complete: test_claimdesk.py (13 tests without a model), evals.py with the golden set and the accepted run, requirements.txt, app.py, privacy.py, SECURITY.md; check.yml runs tests, smoke test and evals, and the learner runs all three",
+   "kind": "broken",
+   "round": 2
+  },
+  {
+   "where": "21-handover: the runbook was only read",
+   "was": "finished before the learner opened it",
+   "now": "new step 'Break it on purpose, then write the page': three failures that the learner causes, then writes into the runbook; urgency table, off switch, going back, half a page afterwards",
+   "kind": "depth",
+   "round": 2
+  },
+  {
+   "where": "21-handover: messages of both checks, the label of the prompt version, the note about v1, 'Every deploy pipeline'",
+   "was": "unclear or wrong",
+   "now": "messages name the exact case and the value that must not be in a message; the label stands in the log line; the note is gone from the lesson and stands only in the check; 'Many'",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "tests of 05, 10, 14, 15, 18, 19, 20 (tests/common/r.py: plain, same, not_bool)",
+   "was": "the same kind of strictness: a list was refused where a tuple was wanted and the other way round, [] or 1 for a yes or no",
+   "now": "judged by content: right answers in other styles (a list, a tuple, None, 1) pass, the wrong ones are still refused; both were tried by hand",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "08: 'chapter 17 removes personal data before it is logged'; 20: 'no personal data' in the log; 13: a guard that does not ask who is calling; 11: 'Reading a policy is safe', 'Code is right every time'",
+   "was": "called safe or certain and was not",
+   "now": "each says what is true; 13 says that /triage asks nobody for a password, 11 that get_policy also sends the holder's name to the model",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "15: 'this gate runs before every deploy'; 19: 'fewer than 30, and one claim is more than 3 points'; 20: 'the benefit was halving'",
+   "was": "not quite true",
+   "now": "on every change; 3.3 points even with 30; almost half was gone (68 to 38 of 100)",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "14, 17, 18: file links",
+   "was": "three line ranges ended on an empty line or in the next function",
+   "now": "exact",
+   "kind": "typo",
+   "round": 2
+  },
+  {
+   "where": "13-day-five-demo: new step 'Two designs, one decision' (designs.py, data/designs.json, DECISION.md)",
+   "was": "no chapter compared two designs",
+   "now": "rules in code against an agent that decides, on the same 30 claims, three times each (180 real drafts recorded, the three of the demo run live); the learner writes the one page decision record, with its price",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "17-privacy: One page for Priya (SECURITY.md)",
+   "was": "no page for the customer's security review",
+   "now": "where the data goes, who can read it, what is logged, how long, how to switch it off, each with a proof that the learner runs; an off switch (CLAIMDESK_OFF=1)",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "21-handover: new step 'Onto Deccan Shield's own server' (Dockerfile, app.py)",
+   "was": "no word about the customer's machines",
+   "now": "the Dockerfile line by line, the service run in the lab, the image built, started and saved as a file (really done, on another machine), test and production, pointer to the Docker course",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "22-second-customer: Was the goal reached?, Two last pages (result.py, BRIEF.md)",
+   "was": "the result was measured, but not in rupees, and nobody told the customer",
+   "now": "result.py prints the saved hours and rupees for any estimate; the lesson teaches to say a range, and where the saving comes from; the learner writes the one page for the board",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "Go deeper of 03, 05, 11, 17, 18, 22",
+   "was": "people, waiting for access, frameworks, local models, queues and coding agents: missing or one word",
+   "now": "a short paragraph each, and the LabBox course that teaches it where there is one",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml",
+   "was": "minutes",
+   "now": "13, 21 and 22 now 60, 17 now 55, the whole course 1,075 instead of 1,020",
+   "kind": "typo",
+   "round": 2
   }
  ],
  "not_fixed": [
   {
-   "where": "chapters 13, 21, 22: rules",
-   "what": "no rule 'no photos: ask for them', although discovery finds photos as the biggest pile",
-   "why": "it would change what existing tasks check; chapter 3 now says why the pilot starts elsewhere and chapter 22 names it as missing in the product. A new task is the owner's decision"
+   "where": "21-handover, chapter 18's cache",
+   "what": "the final folder has no cache (learner report, low)",
+   "why": "one email is read once in the live system; the lesson now says that the label stands in the log, and where the cache would need the arrival day in its key"
   },
   {
-   "where": "chapters/22-second-customer.md:185",
-   "what": "a claim without an incident date can still be drafted 'pay' (the report suggested a reason of its own, 'no incident date')",
+   "where": "chapters 13, 21, 22: rules",
+   "what": "no rule 'no photos: ask for them', although discovery finds photos as the biggest pile",
+   "why": "it would change what existing tasks check; chapter 3 says why the pilot starts elsewhere, chapter 22 names it as missing in the product. A new task is the owner's decision"
+  },
+  {
+   "where": "22-second-customer: rules",
+   "what": "a claim without an incident date can still be drafted 'pay'",
    "why": "chapter 13's results and the golden counts (17 pay, 13 refer) rest on 'not compared'; the lesson says it openly instead"
   },
   {
@@ -307,46 +501,38 @@
    "why": "no new pictures allowed; each has an honest caption with the date, or a :::trace in its place (chapter 15)"
   },
   {
-   "where": "learners who already have the starter files",
-   "what": "their gateway.py, monitor.py and recorded runs keep the old prices and data",
-   "why": "top_up never overwrites a file; Check accepts both, and the lessons say what an older file shows"
-  },
-  {
-   "where": "syllabus gaps_to_fix",
-   "what": "new chapters",
-   "why": "the owner's decision, as the brief says"
+   "where": "gaps that need a chapter",
+   "what": "PDF estimates and photos, company sign-in and roles, training the adjusters and the rollout office by office",
+   "why": "the owner's decision; see coverage_after/forward-deployed-engineer.json, gaps_left"
   }
  ],
  "report_was_wrong": [],
  "outside": [
   {
    "file": "frontend/src/lesson/Diagrams.tsx, about lines 4950 to 5107 (also on the Ukiyo branch)",
-   "change": "FdeEvalGate shows the old numbers (the lab no longer uses it); FdeInjection says 'records 100000' (November 2026); FdeCachedCall says 3.16 seconds (now 2.14, Pacer(28)); FdeToolLoop's answer says 'not in force' (the old model's answer). The lab's captions date them until then"
+   "change": "FdeInjection says 'records 100000' and FdeToolLoop's answer says 'not in force' (both are the old model's answers of November 2026). The lab's captions date them until then. FdeEvalGate shows the old numbers, and the lab no longer uses it"
   },
   {
    "file": "labs/evals-and-observability/chapters/05-sessions-and-pii.md:160",
    "change": "the same gap about the Indian data protection act: its duties start in May 2027"
-  },
-  {
-   "file": "backend: containers.top_up",
-   "change": "starter files that a learner never touched could be refreshed when the course changes; today they keep the old prices and recordings"
   }
  ],
  "tests": {
   "validate": "✓ forward-deployed-engineer / 1 of 1 labs valid (strict)",
-  "test_lab": "✓ forward-deployed-engineer: starter fails every task, solution passes every task (22 chapters, 44 tasks, about 2 minutes 20 seconds)",
-  "cmds": "136 commands; need the real model 6; to look at 0; lost folder 0; shown output lines matched 421/424 = 99%. What differs: the Date header of curl, words of model answers (chapters 8 to 11), and the test gateway's port 9002 where a learner sees 9000",
-  "answers_tried_by_hand": "394 changed answers in all 22 chapters (right ones in other styles, and wrong ones a beginner could write): the right ones pass, the wrong ones are refused with a message that names the case. Also: every chapter with only one of its two tasks done, and with a line at the bottom of the file that fails (unknown name, None as argument, sys.exit, half a line)"
+  "test_lab": "✓ forward-deployed-engineer: starter fails every task, solution passes every task (22 chapters, 44 tasks)",
+  "cmds": "round 2: 117 commands in the 15 changed chapters (4, 10, 11, 13: 133/143 lines; 17, 18, 21, 22: 105/105; 3, 5, 8, 14, 15, 19, 20: 122/124). Nothing to look at, no lost folder. What differs: words of model answers (chapters 8, 10, 11), times, the reasons of design B in chapter 13 (the lesson says that they vary), and the test gateway's port 9002 where a learner sees 9000. Chapter 21 ran again (test, commands) after its last change, one paragraph of prose about infrastructure as code: the same result",
+  "answers_tried_by_hand": "432 answers in all 22 chapters, run again after the last change to the shared check code: right ones in other styles pass, wrong ones are refused with a message that names the case",
+  "chapter_21_folder": "pytest 13 passed; evals.py PASS in every run (all_fields 96.7); smoke.py in five situations; the image built, refused to start without settings, could not change its own code as user 10001:10001, saved and loaded as a file of 57 MB (on this computer's Docker, removed afterwards)"
  },
  "quiz": {
   "questions": 63,
   "longest_right_before": 58,
-  "longest_right_after": 22,
+  "longest_right_after": 23,
   "places_after": [
-   21,
-   21,
+   20,
+   22,
    21
   ]
  },
- "model_spend_note": "about 720,000 tokens of the 1.5 million, about 12 cents of the 40 (gpt-6-luna; most of it for recording the runs of chapters 15 to 20 and for repeating each answer that varies)"
+ "model_spend_note": "about 720,000 tokens in round 1 and about 400,000 in round 2 (about 160,000 of them for the comparison of the two designs in chapter 13), mostly input: about 15 cents in all"
 }

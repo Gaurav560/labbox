@@ -65,27 +65,31 @@ def test_cited_answer(fake):
         if got["answer"] != "Yes. Glass-only claims are paid without the deductible [C4], unlike others [C3] [C4].":
             return r.failed("cited_answer", '"answer" is the text that the model wrote, with its citations and nothing else.',
                             "Yes. Glass-only claims are paid without the deductible [C4], unlike others [C3] [C4].", repr(got["answer"])[:200])
-        if got.get("cited") != ["C4", "C3"] or got.get("ok") is not True:
+        oks = [got["ok"]]
+        if not r.same(got.get("cited"), ["C4", "C3"]) or not got.get("ok"):
             return r.failed("cited_answer", "cited is the clause ids in the answer, in order, without repeats; ok is True when there is at least one and all were given.",
                             {"cited": ["C4", "C3"], "ok": True}, {k: got.get(k) for k in ("cited", "ok")})
         fake.script = lambda b: Reply("Yes, glass is always covered [C12].")
         got = cited_answer(q, c)
-        if got.get("ok") is not False or got.get("cited") != ["C12"]:
+        oks.append(got["ok"])
+        if got.get("ok") or not r.same(got.get("cited"), ["C12"]):
             return r.failed("cited_answer", "The answer cites C12, which the model was not given: cited is ['C12'], and ok must be False (the citation cannot be checked).",
                             {"cited": ["C12"], "ok": False}, {k: got.get(k) for k in ("cited", "ok")})
         fake.script = lambda b: Reply("Glass is paid without the deductible [C4], and tyres are not covered [C12].")
         got = cited_answer(q, c)
-        if got.get("ok") is not False or got.get("cited") != ["C4", "C12"]:
+        oks.append(got["ok"])
+        if got.get("ok") or not r.same(got.get("cited"), ["C4", "C12"]):
             return r.failed("cited_answer", "The answer cites C4, which the model was given, and C12, which it was not. One citation that cannot be checked is enough: "
                             "ok must be False.", {"cited": ["C4", "C12"], "ok": False}, {k: got.get(k) for k in ("cited", "ok")})
         fake.script = lambda b: Reply("Yes, it is covered.")
         got = cited_answer(q, c)
-        if got.get("ok") is not False or got.get("cited") != []:
+        oks.append(got["ok"])
+        if got.get("ok") or not r.same(got.get("cited"), []):
             return r.failed("cited_answer", "An answer with no citation is not ok: nobody can check where it came from. (all() of an empty list is True.)",
                             {"cited": [], "ok": False}, {k: got.get(k) for k in ("cited", "ok")})
         cited_answer(q, c, OpenAI(base_url=fake.base_url, api_key="the-client-that-was-passed"))
         if not fake.headers[-1].get("authorization", "").endswith("the-client-that-was-passed"):
             return r.failed("cited_answer", "When somebody passes a client as `openai`, cited_answer must use that one. Only when nobody passes one, make it with "
                             "client().")
-        r.passed("cited_answer", "Every answer now points to its clause, and an answer that points nowhere, or somewhere it was not shown, is flagged.")
+        r.passed("cited_answer", "Every answer now points to its clause, and an answer that points nowhere, or somewhere it was not shown, is flagged." + r.not_bool(*oks))
     r.task("cited_answer", check, after=("find_clauses", "find_clauses"))

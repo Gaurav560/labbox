@@ -183,7 +183,11 @@ For a claim email, the team picked these limits:
   or an attack.
 
 When the body breaks the limits, FastAPI answers **422 Unprocessable Content** with the reason, and `triage` never runs. It
-is the cheapest guard you will ever write: it stops waste and abuse before the first token.
+is the cheapest guard you will ever write: it stops waste before the first token.
+
+It looks at the email, and not at who sent it. `/triage` asks nobody for a password: whoever can reach the port can send a claim. For
+a demo on your own machine that is fine. In chapter 21, only programs on Claimdesk's own server can reach it. (Logins, tokens and
+roles are a subject of their own. The LabBox course "FastAPI" builds them.)
 :::
 
 :::step{type=task task=input_guard title="Your turn: guard the door"}
@@ -310,6 +314,80 @@ proving it works (Part 4), and running it safely every day (Part 5).
 You can stop the service now, with **Ctrl + C** in its terminal.
 :::
 
+:::step{type=try title="Two designs, one decision" file="13-day-five-demo/designs.py" line="46-67"}
+Before everybody leaves, the head of finance asks one more thing: "Your assistant from chapter 11 looks things up by itself. Why do
+you write rules in code? Tell the AI the rules, and let it decide."
+
+It is a fair question, and "we always do it this way" is not an answer. There are two designs for the same need:
+
+- **A: the model reads, code decides.** Our `/triage`. One call fills in six fields, then the rules in `app.py` decide.
+- **B: the model decides.** An agent as in chapter 11 gets the pilot's rules in words, and the tool `get_policy`. It gives the draft
+  and the reasons on its own.
+
+Do not argue about it. Build both, and give them the same work. `designs.py` has both. It sends them the three claims of the meeting
+(nine calls to the real model). Then it counts 180 drafts that we recorded: the 30 emails of chapter 9, both designs, three times
+each.
+
+```bash run
+cd /workspace/13-day-five-demo && python designs.py
+```
+
+```text
+E-01  A  pay    calls 1, tokens  401, 1.5 s  []
+E-01  B  pay    calls 2, tokens 1074, 2.2 s  []
+E-24  A  refer  calls 1, tokens  397, 1.3 s  ['registration does not match the policy', 'above the pilot limit']
+E-24  B  refer  calls 2, tokens 1089, 2.5 s  ['registration does not match the policy', 'no amount', 'above the pilot limit']
+E-26  A  refer  calls 1, tokens  378, 1.4 s  ['incident outside the policy period']
+E-26  B  refer  calls 2, tokens 1033, 2.4 s  ['incident outside the policy period']
+--- recorded in December 2026: 30 claims, three runs
+A  right drafts [27, 27, 28], with the right reasons [27, 27, 28]
+   one claim: calls 1, 1.5 s. 1,000 claims: Rs 5
+   wrong at least once: E-07 E-16 E-28
+B  right drafts [28, 29, 28], with the right reasons [25, 25, 25]
+   one claim: calls 2, 2.5 s. 1,000 claims: Rs 11
+   wrong at least once: E-05 E-06 E-10 E-11 E-16 E-17 E-24 E-28
+```
+
+(The first six lines are fresh, so yours may differ a little. The recorded part is the same for everybody.) Read it like a judge, not
+like a fan:
+
+- **The drafts** are right almost equally often: 82 of 90 with A, 85 of 90 with B. And neither ever drafted `pay` for a claim that has
+  to be referred.
+- **The reasons** are not. About E-24, B says here that there is no amount **and** that the amount is above the limit. Both cannot be
+  true. (In another run it found no amount at all. The email says Rs 61,000.) In each run B gave a wrong or an extra reason for 5 of
+  the 30 claims, and not always for the same ones. E-11 is a customer with a valid policy, and B wrote "incident outside the policy
+  period".
+- **The mistakes** of A are only ever at three claims, and always in the reading: one date, and two policy numbers in an unusual form.
+  Each of them can be repaired and then tested (you do it in chapter 16). B can only be asked again in other words, and then you have
+  to measure all 30 claims again.
+- **Time and money** do not decide. A thousand claims cost 11 rupees instead of 5.
+
+An adjuster works with the reasons, so they decide this. But notice what the numbers also say: B is not foolish. On another day, with
+another model, it may win. (We tried to talk B into a payment too, with polite false statements such as "your office renewed my policy
+by phone". It refused nine times out of nine.)
+
+**Write the decision down.** In half a year somebody will ask again, and you may be at another customer. In 2011 the programmer
+Michael Nygard proposed a simple form for this, the **architecture decision record**: one or two pages, kept with the code, with the
+context, the decision, its status, and its consequences, the bad ones too. When a decision changes later, the old page stays, and says
+which page replaced it.
+
+Open `DECISION.md`. The context is there, with the numbers. The decision is yours to write: what you take, and the strongest reason.
+Then three consequences: what is good about it, what price you pay, and what would make you decide again. Then ask what is still
+open:
+
+```bash run
+cd /workspace/13-day-five-demo && grep -n "your words here" DECISION.md || echo "the page is complete"
+```
+
+```text
+the page is complete
+```
+
+The price is the part that most people leave out. This is ours: "A new rule needs a programmer. And code is strict: A sent two policy
+numbers in another form to an adjuster as "unknown policy", which B understood in most runs." A page without a price reads like an
+advertisement, and nobody trusts it when things change.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does `/triage` collect every reason instead of returning at the first problem?
@@ -354,6 +432,7 @@ You can now:
 - combine a model and code so that the model only reads and code makes every exact decision;
 - build an endpoint that drafts pay or refer, with every reason in words an adjuster understands;
 - guard an endpoint with request limits, so junk never costs a model call;
+- compare two designs on the same cases, and write the decision on one page, with its price;
 - run a demo that shows hard cases and builds trust.
 
 That closes Part 3. Claimdesk reads emails, answers from the wording with citations, uses tools, offers them over MCP, and

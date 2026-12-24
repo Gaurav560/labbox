@@ -1,0 +1,17 @@
+# GitHub runs these checks after every push. Any step that ends with an exit code other than 0 stops the job.
+name: claimdesk
+on: [push]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt pytest==9.2.0
+      - run: python -m pytest -q     # rules, repairs, guard, redaction: no model
+      - run: python smoke.py         # 3 known claims, end to end
+      - run: python evals.py         # 30 golden emails; red when a field fell

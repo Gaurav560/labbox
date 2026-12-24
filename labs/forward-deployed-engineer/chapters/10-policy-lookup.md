@@ -69,7 +69,7 @@ This is Karen Spärck Jones, photographed in 2002 outside the University of Camb
 worked for most of her career. Every time a search engine ranks a page because it shares your **rare** words, it is using
 her idea. `find_clauses` in this chapter is simpler: every shared word counts one point, rare or not.
 
-:::photo{src="/lesson-images/forward-deployed-engineer/fde-sparck-jones.webp" alt="A woman with short white hair and glasses, in a red jacket, smiling, outdoors." credit="Markus Kuhn" license="CC BY 2.5" source="https://commons.wikimedia.org/wiki/File:Karen_Sp%C3%A4rck.jpg"}
+:::photo{src="/lesson-images/forward-deployed-engineer/fde-sparck-jones.webp" alt="A woman with short white hair and glasses, in a red jacket, smiling, outdoors." credit="University of Cambridge (uploaded by Markus Kuhn)" license="CC BY 2.5" source="https://commons.wikimedia.org/wiki/File:Karen_Sp%C3%A4rck.jpg"}
 Karen Spärck Jones (1935 to 2007), in summer 2002.
 :::
 
@@ -127,7 +127,8 @@ The question "Do we pay for a puncture?" shares no meaningful word with any clau
 - [ ] All fourteen clauses, so that the model can look for itself
 :::explain
 Returning unrelated clauses invites the model to stretch them into an answer. An empty list lets Claimdesk say plainly that
-nothing was found. (Clause C12 is actually about tyres; the next try step shows why keywords missed it.)
+nothing was found. (Clause C12 is actually about tyres. The last try step shows why keywords missed it, and whether sending
+all fourteen clauses would have helped.)
 :::
 :::
 
@@ -214,7 +215,13 @@ print(all(s in shown for s in []))      # True, although nothing was cited
 So `ok` needs two things: the answer cites **something**, and every citation is a clause it was **given**. An answer that
 cites `[C12]` when C12 was not sent cannot be checked: the model made the citation up, or remembered it from elsewhere.
 
-`ok` is what the screen will use: a green "checked against the wording" mark, or "verify this answer".
+On the screen, `ok` becomes a small mark next to the answer: "cites a clause it was given", or "no clause to check, verify this
+answer".
+
+**What `ok` does not say.** It proves that the pointer is real. It does not read the clause. Suppose the model answers
+`No, a cracked windscreen is never paid. [C4]`. C4 was sent, so `ok` is `True`, and yet C4 says the opposite. That is why the
+mark must not say "correct" or "checked". Two things catch such an answer: the adjuster, who opens C4 and reads two sentences,
+and tests with known right answers, which you build in chapters 14 and 15.
 :::
 
 :::step{type=task task=cited_answer title="Your turn: an answer that cites its clauses"}
@@ -233,8 +240,21 @@ For the windscreen question, C4, C3 and C9 are sent. Then:
 | Yes, glass is always covered [C12]. | `['C12']` | `False` |
 | Glass is paid without the deductible [C4], and tyres are not covered [C12]. | `['C4', 'C12']` | `False` |
 | Yes, it is covered. | `[]` | `False` |
+| No, a cracked windscreen is never paid. [C4] | `['C4']` | `True` (the pointer is real, the sentence is wrong) |
 
-Ask the real model with your function:
+You can try your function before any real model answers. `pretend.py` in your folder puts a pretend model in its place, which
+"answers" with the text that you write:
+
+```bash run
+cd /workspace/10-policy-lookup && python pretend.py model "Yes, glass is always covered [C12]." "No, a cracked windscreen is never paid. [C4]"
+```
+
+```text
+{'answer': 'Yes, glass is always covered [C12].', 'cited': ['C12'], 'ok': False}
+{'answer': 'No, a cracked windscreen is never paid. [C4]', 'cited': ['C4'], 'ok': True}
+```
+
+Then ask the real model:
 
 ```bash run
 cd /workspace/10-policy-lookup && python -c "from lookup import *; print(cited_answer('My windscreen is cracked. Is there a deductible?', load_clauses()))"
@@ -245,7 +265,7 @@ cd /workspace/10-policy-lookup && python -c "from lookup import *; print(cited_a
 ```
 
 (The same answer in three of our three runs; yours may use other words.) The real model behaves well here, so you will hardly
-see `False`. The check uses a pretend model that does not, with the four answers above. Press **Check**.
+see `False`. That is why the check uses a pretend model too, with answers like those in the table. Press **Check**.
 :::
 
 :::step{type=try title="Four questions, four honest results"}
@@ -286,7 +306,26 @@ the model refused to stretch them.
 The puncture is the instructive failure. Clause **C12** says Deccan Shield does not pay for "tyres damaged without other
 damage", which answers the question. But the question says "puncture" and the clause says "tyres": no shared word, so
 nothing was retrieved, and Claimdesk honestly said "not in the policy wording". Honest, and wrong. Keyword search cannot
-know that a puncture is about a tyre. That is the limit of this method, and the reason for the next step up.
+know that a puncture is about a tyre.
+
+Would it help to send all fourteen clauses every time, with no search at all? Test it. `pretend.py` can also stand in for the
+search: you name the clauses, and the real model answers. First all fourteen, then three, with C12 among them:
+
+```bash run
+cd /workspace/10-policy-lookup && python pretend.py search all; python pretend.py search C12 C1 C7
+```
+
+```text
+{'answer': 'Not in the policy wording.', 'cited': [], 'ok': False}
+{'answer': 'We do not pay for a puncture if the tyre is damaged without other damage to the vehicle. [C12]', 'cited': ['C12'], 'ok': True}
+```
+
+In both runs the model had C12 in front of it. Among fourteen clauses it overlooked C12 in all eight of our runs; among three it
+used C12 in all six. So more text is not safer, not even when it is short. What this question needs is a better search, one that
+puts C12 near the top. "Go deeper" names it.
+
+Notice also **how** you found that out: you replaced one part, kept the rest, and looked again. When an answer is wrong, do this
+first. It tells you whether to repair the search or the instructions to the model.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -307,17 +346,18 @@ Why send only the best few clauses instead of the whole wording?
 :::
 - [ ] The model can read only about three clauses in one message
 - [ ] The gateway refuses messages that are longer than a few lines
-- [x] It costs less, and less unrelated text can mislead the model
+- [x] It costs less, and unrelated clauses cannot distract the model
 :::explain
-A real policy wording is dozens of pages. Retrieval keeps the input small and on topic; citations keep the answer
-honest.
+A real policy wording is dozens of pages, and you saw that even fourteen short clauses were enough to hide C12. Retrieval keeps
+the input small and on topic; citations let a person check the answer.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: retrieval in production"}
 **Embeddings.** The puncture problem is solved by searching by **meaning**: an embedding model turns text into numbers so
-that "puncture" lands near "tyres". The LabBox course "RAG and vector databases" teaches it in depth. Many teams combine
-both (keyword and meaning), called **hybrid search**.
+that "puncture" lands near "tyres". We tried it on our fourteen clauses with the gateway's embedding model: for the puncture
+question C12 came first. The LabBox course "RAG and vector databases" teaches it in depth. Many teams combine both (keyword
+and meaning), called **hybrid search**.
 
 **BM25.** The standard keyword ranking in search engines (Elasticsearch, OpenSearch) builds on Spärck Jones's weighting,
 and also accounts for how long each document is.
@@ -338,6 +378,8 @@ You can now:
 - explain retrieval-augmented generation, and why answers must come from the customer's own documents;
 - rank passages by shared meaningful words, leave out the ones that share nothing, and break ties the same way every time;
 - give the model only the found clauses, and check that every citation in its answer is one it was given;
+- say what that check proves (the pointer is real) and what it does not (that the sentence is right);
+- replace one part with a pretend one to find out whether the search or the model is at fault;
 - recognise the limits of keyword search (a puncture is about tyres, "stolen" is not "theft") and know what comes next.
 
 Next, chapter 11: questions that need live data. "Is this policy in force today?" cannot be answered from the wording, so

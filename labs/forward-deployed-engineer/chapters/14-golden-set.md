@@ -97,7 +97,7 @@ micrograms. That drift, about the weight of a grain of salt, is one reason the k
 :::
 :::
 
-:::step{type=concept title="When does a field count as right?" file="14-golden-set/golden.py" line="19-27"}
+:::step{type=concept title="When does a field count as right?" file="14-golden-set/golden.py" line="19-26"}
 Claimdesk read `ds-pol-40592` from E-16. The truth is `DS-POL-40592`. Right or wrong?
 
 It is tempting to say "nearly right". But follow the value: chapter 13 looks the policy up with SQL, and

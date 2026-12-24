@@ -99,14 +99,16 @@ def test_regression_gate():
             (two, 0.0, (False, [("policy_no", 90.0, 80.0), ("photos_attached", 90.0, 86.7), ("all_fields", 90.0, 70.0)]),
              "Three numbers fell: list all of them, in the order of FIELDS, with all_fields last."),
         ]
+        oks = []
         for after, tolerance, want, about in cases:
             got = regression_gate(dict(base), dict(after), tolerance) if tolerance else regression_gate(dict(base), dict(after))
-            if not isinstance(got, tuple) or len(got) != 2:
+            if not isinstance(got, (tuple, list)) or len(got) != 2:
                 return r.failed("regression_gate", "Return two things: ok (True or False) and the list of drops.", want, got)
             ok, drops = got
-            if drops != want[1]:
+            oks.append(ok)
+            if not r.same(drops, want[1]):
                 return r.failed("regression_gate", about, want, got)
-            if ok is not want[0]:
+            if bool(ok) != want[0]:
                 return r.failed("regression_gate", f"{about} So ok must be {want[0]}.", want, got)
-        r.passed("regression_gate", "A change that makes one field worse is stopped, however good the average looks.")
+        r.passed("regression_gate", "A change that makes one field worse is stopped, however good the average looks." + r.not_bool(*oks))
     r.task("regression_gate", check)

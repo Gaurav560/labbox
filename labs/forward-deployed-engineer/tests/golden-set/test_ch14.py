@@ -10,12 +10,14 @@ def test_field_match():
                  ("photos_attached", 1, True, False), ("photos_attached", False, False, True),
                  ("photos_attached", None, False, False), ("policy_no", 40000, "DS-POL-40000", False),
                  ("amount_rs", 12500, 12500, True), ("amount_rs", True, 1, False), ("amount_rs", "12500", 12500, False)]
+        said = []
         for field, got, truth, want in cases:
             try:
                 res = field_match(field, got, truth)
             except Exception as e:  # noqa: BLE001
                 raise r.Told(f"field_match({field!r}, {got!r}, {truth!r}) should be {want}, and {r.explain(e)}") from e
-            if res is not want:
+            said.append(res)
+            if bool(res) != want:
                 why = {("policy_no", "ds-pol-40592"): "The policy lookup is exact SQL: ds-pol-40592 finds nothing, so it is wrong, not \"nearly right\".",
                        ("policy_no", "null"): "The text \"null\" is not None: the model wrote a word, not an empty field.",
                        ("photos_attached", 1): "A yes/no must be a real bool: 1 is not True here (use is).",
@@ -26,8 +28,8 @@ def test_field_match():
                        ("policy_no", " DS-POL-40000 "): "Only the spaces at the two ends differ, and they do not count.",
                        ("policy_no", None): "Both are empty: the email did not say, and Claimdesk said so.",
                        ("incident_date", None): "The email gave a date, and Claimdesk read none."}.get((field, got), "Both are the same, so it is right.")
-                return r.failed("field_match", f"field_match({field!r}, {got!r}, {truth!r}) should be {want}. {why}", want, res)
-        r.passed("field_match", "Strict where the next step is strict: a near miss on a policy number is a miss, because the database says so.")
+                return r.failed("field_match", f"field_match({field!r}, {got!r}, {truth!r}) should be {want}. {why}", want, repr(res))
+        r.passed("field_match", "Strict where the next step is strict: a near miss on a policy number is a miss, because the database says so." + r.not_bool(*said))
     r.task("field_match", check)
 
 

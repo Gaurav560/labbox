@@ -15,7 +15,7 @@ DS-26-10201,2026-07-05,36500,two-wheeler,email
 
 Three different ways to write a date in five lines. Rupees with "Rs", with "₹", with paise, with commas in two
 different places. And claim DS-26-10201 twice. Nobody did anything wrong: different branches use different software,
-and the export job sometimes runs twice.
+and the export sometimes sends a claim again.
 
 This is normal. Every FDE engagement has a moment when the real data arrives and it is messier than the demo data.
 Your job is to read it **correctly**, and to say clearly what you could not read. In this chapter you clean the real
@@ -48,6 +48,77 @@ amount, here are the claim ids." That conversation is part of the FDE's work.
 
 Check yourself: why not treat a blank amount as Rs 0? Because nobody claimed Rs 0. A zero would quietly pull the
 averages down and hide that the branch forgot to type the amount.
+:::
+
+:::step{type=try title="Look before you clean" file="04-messy-data/look.py" line="9-22"}
+We told you three formats and two problems. At your next customer nobody will. So before you write one line of cleaning code, ask
+the file itself. `look.py` (already written, 22 lines) replaces every digit by a 9 and counts the **shapes** that are left:
+
+```bash run
+cd /workspace/04-messy-data && python look.py data/claims_export_raw.csv
+```
+
+```text
+245 rows
+claim_id: 240 different values
+   245 x 'DS-99-99999'
+received: 204 different values
+    84 x '9999-99-99'
+    81 x '99/99/9999'
+    30 x '99 Sep 9999'
+    25 x '99 Jul 9999'
+    25 x '99 Aug 9999'
+amount: 211 different values
+    46 x '99999'
+    40 x '₹ 99,999'
+    39 x '99999.99'
+    39 x 'Rs 99,999'
+    24 x '₹ 9,99,999'
+    16 x '999999.99'
+    15 x 'Rs 999,999'
+     9 x '999999'
+     6 x 'Rs 9,999'
+     4 x '9999'
+     3 x '9999.99'
+     2 x ''
+     2 x '₹ 9,999'
+vehicle: 3 different values
+   138 x 'two-wheeler'
+    87 x 'car'
+    20 x 'commercial'
+channel: 3 different values
+   126 x 'email'
+    84 x 'branch'
+    35 x 'agent'
+```
+
+Two minutes of reading tell you what you have to handle:
+
+- **`claim_id`**: 245 rows, but only 240 different ids. Some claims come more than once.
+- **`received`**: three ways to write a date. (The names of three months make the third one look like three shapes.)
+- **`amount`**: `Rs`, `₹` or neither, sometimes paise, and the commas in two different places (`₹ 9,99,999` and `Rs 999,999`). And
+  twice the shape `''`: nothing at all.
+- **`vehicle` and `channel`**: three words each, always written the same way. Nothing to do there.
+
+One question stays open. In `99/99/9999`, which number is the day? Do not trust a rule about countries, because the file can prove it:
+no month has a number above 12.
+
+```bash run
+cd /workspace/04-messy-data && python -c "from clean import load_raw; dates = [row['received'] for row in load_raw() if '/' in row['received']]; print(len(dates), 'dates with slashes'); print(sum(int(d[:2]) > 12 for d in dates), 'with a first number above 12'); print(sum(int(d[3:5]) > 12 for d in dates), 'with a second number above 12')"
+```
+
+```text
+81 dates with slashes
+52 with a first number above 12
+0 with a second number above 12
+```
+
+In 52 dates the first number cannot be a month, and the second number could always be one. So this column writes the day first. The
+other 29 dates, such as `02/07/2026`, could be read both ways, and only this count tells you how. Had both numbers gone above 12, two
+kinds of dates would be mixed in one column, and no program could repair that: you would have to ask the branches.
+
+Keep `look.py`. It takes the name of any CSV file whose first line names the columns, and it is the first thing to run when a customer
+sends you one. (Some files have semicolons instead of commas. Then write `csv.DictReader(f, delimiter=";")` in it.)
 :::
 
 :::step{type=history title="Garbage in, garbage out"}
@@ -97,31 +168,34 @@ ValueError: invalid literal for int() with base 10: 'Rs 21,500'
 ValueError: invalid literal for int() with base 10: '34500.00'
 ```
 
-Both errors are real (we ran them in the lab image). The fix is to remove what is not part of the number, then read it
-in a form that accepts a decimal point:
+Both errors are real (we ran them in the lab image). The way out is to remove what is not part of the number, and then to read the
+rest in a form that accepts a decimal point:
 
 ```python
 def weight_kg(text):
     t = text.replace("kg", "").replace(",", "").strip()
-    if not t:
-        return None
-    try:
-        return int(float(t))
-    except ValueError:
-        return None
+    return int(float(t))
 
 print(weight_kg("1,250 kg"))  # 1250
 print(weight_kg("12.00"))     # 12
-print(weight_kg(""))          # None
-print(weight_kg("heavy"))     # None
+print(weight_kg("heavy"))     # ValueError: could not convert string to float: 'heavy'
 ```
 
 - `replace` removes the unit and **every** comma, wherever it is (Indian amounts put commas after the lakh too:
   `3,37,500`).
 - `strip()` removes spaces at both ends.
-- An empty result means nothing was written: return `None`, not 0.
 - `float(t)` accepts `"12.00"`; `int(...)` then drops the zeros after the point.
-- `try ... except ValueError` turns unreadable text ("heavy") into `None` instead of a crash.
+- The last line stops the whole program, and an empty text would do the same. When an error is expected, a program can catch it. Here
+  is a lift that does not know every floor:
+
+```python
+try:
+    floor = int("ground")
+except ValueError:
+    floor = None
+
+print(floor)                  # None
+```
 :::
 
 :::step{type=predict title="Guess first"}
@@ -174,7 +248,8 @@ amount.
 | `""`, or only spaces | `None`, because nobody claimed Rs 0 |
 | `"N/A"` | `None`, and the program must not crash |
 
-The worked example solves the same kind of problem for kilograms. Try three of the hard ones with your own code:
+The worked example solves the first half of this for kilograms, and then it shows how to catch an error. Putting the two together
+is your work. Try three of the hard ones with your own code:
 
 ```bash run
 cd /workspace/04-messy-data && python -c "from clean import parse_amount; print(parse_amount('Rs 1,23,45,678'), parse_amount('  8000 '), parse_amount('N/A'))"
@@ -192,7 +267,7 @@ Now the whole export. `clean_export` goes through the rows in order and sorts ea
 
 | Situation | What happens | Why |
 |---|---|---|
-| a claim id already seen | rejected, `"duplicate"` | the export job ran twice; keep the first copy |
+| a claim id already seen | rejected, `"duplicate"` | the export sent this claim again; keep the first copy |
 | the date cannot be read | rejected, `"bad date"` | a wrong date would move the claim in time |
 | the amount is blank or unreadable | rejected, `"no amount"` | a claim without an amount cannot be assessed |
 | everything readable | clean | `received` becomes a real `date`, `amount_rs` an `int` |
@@ -267,12 +342,32 @@ rejected: 7 {'duplicate': 5, 'no amount': 2}
             '' -> None
 ```
 
-245 rows became **238 claims**. Five rows were copies from the double-run export job, two had no amount. Every date was
-readable, which is worth knowing too: the branches use three formats, but consistently.
+245 rows became **238 claims**. Five rows were copies, and two claims had no amount. Every date was readable, which is worth knowing
+too: the branches use three formats, but consistently.
 
-The 238 is not the 240 of chapter 1: two claims are missing amounts in this export. Your Monday email to the IT team
-writes itself: "Two claims arrived without an amount (ids attached). Five rows were sent twice; the export job may be
-running two times."
+The 238 is not the 240 of chapter 1: two claims have no amount in this export. The IT team can only repair what you name, so list the
+seven rows:
+
+```bash run
+cd /workspace/04-messy-data && python -c "from clean import *; [print(claim_id, reason) for claim_id, reason in clean_export(load_raw())[1]]"
+```
+
+```text
+DS-26-10201 duplicate
+DS-26-10204 no amount
+DS-26-10141 duplicate
+DS-26-10141 duplicate
+DS-26-10160 duplicate
+DS-26-10079 no amount
+DS-26-10105 duplicate
+```
+
+It is tempting to write "your export job runs twice". But then **every** claim would be there twice, and only four are, one of them
+three times. So your Monday email says what you saw, and leaves the cause to the people who can look:
+
+> Two claims arrived without an amount: DS-26-10204 and DS-26-10079. Please send them.
+> Four claims came more than once, and DS-26-10141 came three times (list below). The copies are identical, so we kept the first one.
+> Can you see why the export sends some claims again?
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -295,8 +390,8 @@ Why keep the first copy of a duplicate claim and reject the later ones?
 - [ ] The first copy is always more correct than the later ones
 - [ ] A Python set can only hold the first value that it is given
 :::explain
-The export job ran twice, and counting a claim twice inflates every total. Here the copies are identical, so either would do.
-If copies ever differ, that is a question for the IT team, not a choice for your code.
+Counting a claim twice inflates every total. Here the copies are identical, so either would do. If copies ever differ, that is a
+question for the IT team, not a choice for your code.
 :::
 :::
 
@@ -317,6 +412,7 @@ ideas are the same as here; only the scale changes.
 :::step{type=recap}
 You can now:
 
+- look at an unknown file before you clean it: count the shapes in every column, and let the file prove which number is the day;
 - explain why messy data produces wrong numbers that look right;
 - read amounts written in several formats, including Indian digit grouping, and refuse what is not a number;
 - read day-first dates correctly, and know why the month-first mistake raises no error;

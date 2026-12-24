@@ -315,6 +315,11 @@ Why compare `substr(c.received_at, 1, 10)` with `end_date`, instead of `c.receiv
 **Least privilege.** Ask for a database user that can only read the tables you need. FDEs who ask for less access get
 it sooner, and cannot break what they cannot touch.
 
+**While you wait for access.** At a big customer it can take weeks until the database is open for you. Ask for the names of the tables
+and columns on the first day. Make up twenty rows that look like them, some ugly ones too, and write your queries against those. When
+the real file comes, only the path changes. Two warnings: real data is always stranger than invented data, and a number that you
+measured on invented rows is not a result.
+
 **Replicas and copies.** Never run heavy analysis on the production database that serves the customer's staff. Use a
 read replica or a copy, as Deccan Shield did here.
 

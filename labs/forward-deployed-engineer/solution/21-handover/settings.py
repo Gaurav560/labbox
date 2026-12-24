@@ -11,7 +11,7 @@ class Settings:
     base_url: str
     api_key: str = field(repr=False)  # never printed, never logged
     pilot_limit_rs: int = 50000
-    prompt_version: str = "v3"  # a label for the cache and the log; the prompt itself is in extract.py
+    prompt_version: str = "v3"  # a label, written into every line of the log; the prompt itself is in extract.py
     db_path: str = "data/claimdesk.db"
 
 

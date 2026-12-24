@@ -61,8 +61,15 @@ def test_settings_from_env():
                                 f"ConfigError: {want}", f"{type(message).__name__}: {message}".replace(KEY, "(the key)"))
             if KEY in message:
                 return r.failed("settings_from_env", "The message shows the API key. Never put the value of a variable into a message.")
+            if "50k" in message or "300.50" in message or "-5" in message:
+                return r.failed("settings_from_env", "The message shows the value that was wrong. Never put the value of a variable into a message, one day it will be the "
+                                "key. The two texts of the task are fixed, so use them exactly.", want, message)
             if message != want:
-                return r.failed("settings_from_env", f"One ConfigError names every problem, and between two of them stands '; '. This was {shown(env)}", want, message)
+                mine, right = message.split("; "), want.split("; ")
+                why = ("Every problem is there, but the order is another one: first the required variables, in the order of REQUIRED, then the limit."
+                       if sorted(mine) == sorted(right) else "The two texts of the task are fixed, so use them exactly." if len(mine) == len(right)
+                       else "One ConfigError names every problem, and between two of them stands '; '.")
+                return r.failed("settings_from_env", f"{why} This was {shown(env)}", want, message)
         r.passed("settings_from_env", "One message with every problem, no secrets in it, and the same code on a laptop, in CI and in production.")
     r.task("settings_from_env", check)
 
@@ -84,10 +91,10 @@ def test_smoke_test():
         if seen != [(c[1], c[2]) for c in SMOKE]:
             return r.failed("smoke_test", "Call run(email, received_on) once for every case, in order.", [(c[1][9:25] + "...", c[2]) for c in SMOKE],
                             [tuple(v if len(v) < 12 else v[9:25] + "..." for v in call) for call in seen])
-        if got != []:
+        if not r.same(got, []):
             return r.failed("smoke_test", "Every draft is right here, so return an empty list. A claim that is paid has an empty list of reasons, and an empty list is a list.", [], got)
         seen.clear()
-        if smoke_test(good, CASES) != [] or [e for e, _ in seen] != ["a scooter", "a van", "a bike"]:
+        if not r.same(smoke_test(good, CASES), []) or [e for e, _ in seen] != ["a scooter", "a van", "a bike"]:
             return r.failed("smoke_test", "Use the cases that are passed in. SMOKE is only the default.", ["a scooter", "a van", "a bike"], [e if len(e) < 12 else e[9:25] + "..." for e, _ in seen])
 
         def wrong(email, received_on):
@@ -95,7 +102,7 @@ def test_smoke_test():
 
         want = ["T-1: expected pay, got refer", "T-3: expected pay, got refer"]
         got = smoke_test(wrong, CASES)
-        if got != want:
+        if not r.same(got, want):
             return r.failed("smoke_test", "Here every claim is referred, and T-1 and T-3 should be paid.", want, got)
 
         def broken(email, received_on):
@@ -108,8 +115,21 @@ def test_smoke_test():
             got = smoke_test(broken, CASES)
         except TimeoutError:
             return r.failed("smoke_test", "When run raises an exception, the smoke test must not stop: note the crash and try the next case.", want, "the smoke test crashed too")
-        if got != want:
-            return r.failed("smoke_test", "Here run crashes for T-1, gives no reasons for T-2 (and the wrong draft), and for T-3 the reasons are a text, not a list. "
-                            "Each case gets one text, and the later cases are tried after a crash.", want, got)
-        r.passed("smoke_test", 'Anyone at Deccan Shield can now ask "is it working?" and get a yes or no within seconds.')
+        if not r.same(got, want):
+            lines = got if isinstance(got, (list, tuple)) else []
+            for line, reason in zip(want, [
+                "For T-1, run raises TimeoutError(\"slow\"). In the brackets stands the name of the exception, type(e).__name__, not its text.",
+                'For T-2, the result has no "reasons" at all, and the wrong draft too. One text for each case: the first line of the table that fits, so no reasons list.',
+                'For T-3, "reasons" is the text "fine". A text is not a list.',
+            ]):
+                own = [x for x in lines if str(x).startswith(line[:3])]
+                if not own:
+                    reason += f" Your list has no text about {line[:3]}. Every case that fails gets one, also after a crash."
+                if own != [line]:
+                    return r.failed("smoke_test", reason, want, got)
+            return r.failed("smoke_test", "Three cases failed here, so the list has three texts, in the order of the cases.", want, got)
+        import smoke
+        old = "" if hasattr(smoke, "ask") else (" (Your smoke.py is from before 24 December 2026. It does not print the drafts, and with a wrong key it says "
+                                                "\"expected pay, got refer\".)")
+        r.passed("smoke_test", 'Anyone at Deccan Shield can now ask "is it working?" and get a yes or no within seconds.' + old)
     r.task("smoke_test", check)

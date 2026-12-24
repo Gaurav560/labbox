@@ -293,6 +293,19 @@ scope" down is as important as writing "in scope".
 speed with quality, for example "and no more than 2% of decisions reversed on review". You will measure quality from
 Part 4 on.
 
+**A map of the people.** Write down who decides, who can stop you, and what each of them wants. It explains most of the surprises that
+come later. For Deccan Shield it would look like this:
+
+| Who | Wants | Can stop |
+|---|---|---|
+| Meera, head of claims | fewer days, fewer complaints | the project: she sets the goal |
+| Sunil and Farah, adjusters | less routine work, no new kind of trouble | its use: a draft that they do not trust is ignored |
+| Priya, IT lead | no leak, and no call at night | the data: nothing leaves without her yes |
+| Rahul, database administrator | a database that nobody breaks | the access |
+| The head of finance | a result in rupees | the rollout after the pilot |
+
+You have not met Priya, Rahul and the head of finance yet, and all three can say no in week six. So talk to them in week one.
+
 **Guardrails on scope.** Agree how changes are handled: a new request is written down, sized, and either swaps with
 something in scope or waits for the next phase.
 

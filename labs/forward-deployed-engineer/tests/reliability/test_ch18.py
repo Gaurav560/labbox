@@ -68,7 +68,7 @@ def test_cache():
 
         cache = {}
         got = cached_extract("email one", cache, ok)
-        if got != ({"policy_no": "DS-POL-40000", "text_len": 9}, None, True) or len(calls) != 1:
+        if not r.same(got, ({"policy_no": "DS-POL-40000", "text_len": 9}, None, True)) or len(calls) != 1:
             return r.failed("cache", "A new email: call extract once and return (fields.model_dump(), None, True).",
                             ({"policy_no": "DS-POL-40000", "text_len": 9}, None, True), got)
         if cache.get(cache_key("email one")) != {"policy_no": "DS-POL-40000", "text_len": 9}:
@@ -77,7 +77,7 @@ def test_cache():
         if len(calls) != 1:
             return r.failed("cache", "The same email again must come from the cache, but extract was called once more. Look into the cache first.",
                             "1 call in total", f"{len(calls)} calls")
-        if got != ({"policy_no": "DS-POL-40000", "text_len": 9}, None, False):
+        if not r.same(got, ({"policy_no": "DS-POL-40000", "text_len": 9}, None, False)):
             return r.failed("cache", "The same email again: return the stored fields, no problem (None), and False, because no model call was made.",
                             ({"policy_no": "DS-POL-40000", "text_len": 9}, None, False), got)
         cached_extract("email one", cache, ok, version="another version")
@@ -89,7 +89,7 @@ def test_cache():
             return None, "the model call failed: RateLimitError"
 
         got = cached_extract("email two", cache, broken)
-        if got != (None, "the model call failed: RateLimitError", True):
+        if not r.same(got, (None, "the model call failed: RateLimitError", True)):
             return r.failed("cache", "A failed read returns (None, problem, True).", (None, "the model call failed: RateLimitError", True), got)
         n = len(calls)
         cached_extract("email two", cache, broken)

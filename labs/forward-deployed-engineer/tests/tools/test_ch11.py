@@ -1,8 +1,15 @@
 import json
+import re
 
 import r
 from fake_openai import Reply
 from openai import OpenAI
+
+
+FACTS = {  # what comes back, by the words that people use for it
+    "the holder": r"\b(holders?|owners?|customers?|names?|who|whose)\b", "the registration": r"regist|vehicle_reg|number plate|\breg\b",
+    "the vehicle": r"\b(vehicles?|cars?)\b", "the start and end dates": r"\bdates?\b|_date|\b(starts?|ends?|period|valid|until)\b",
+    "the sum insured": r"\b(insured|sum|idv)\b|sum_insured", "the deductible": r"deductible"}
 
 
 def test_policy_tool():
@@ -16,22 +23,48 @@ def test_policy_tool():
                 or (params.get("properties", {}).get("policy_no", {}).get("type") != "string"):
             return r.failed("policy_tool", "The tool is {\"type\": \"function\", \"function\": {\"name\": \"get_policy\", \"description\": ..., \"parameters\": "
                             "an object schema with a string property policy_no, required}}.", "get_policy(policy_no: string)", agent.TOOLS[0])
-        if len(fn.get("description", "")) < 40 or "DS-POL" not in fn.get("description", ""):
-            return r.failed("policy_tool", "Describe the tool for the model: what it returns, and the format of a policy number (DS-POL-12345).")
-        for text in (agent.run_tool("get_policy", json.dumps({"policy_no": "DS-POL-40185"})), agent.run_tool("get_policy", json.dumps({"policy_no": "DS-POL-99999"}))):
+        about = str(fn.get("description", ""))
+        if "DS-POL" not in json.dumps(agent.TOOLS[0]):
+            return r.failed("policy_tool", "Tell the model what a policy number looks like (DS-POL-12345), in the tool's description or in the description of policy_no. "
+                            "Otherwise it may send only 12345.", "DS-POL-... in one of the two descriptions", repr(about)[:200])
+        lost = [fact for fact, words in FACTS.items() if not re.search(words, about, re.IGNORECASE)]
+        if len(lost) > 3:  # three of the six facts are enough: the words are the learner's own
+            return r.failed("policy_tool", "The tool's description must also tell the model what comes back. Otherwise it cannot know that this tool answers a question "
+                            f"about dates or a deductible. Not found in yours: {', '.join(lost)}.", "a description that names what comes back", repr(about)[:200])
+        rupees = re.search(r"rupee|\brs\b|\binr\b|₹", json.dumps(agent.TOOLS[0], ensure_ascii=False), re.IGNORECASE)
+
+        def run(name, arguments):
+            try:
+                text = agent.run_tool(name, arguments)
+            except TypeError as e:
+                if "string indices" not in str(e):
+                    raise
+                raise r.Told(f"`arguments` arrives as JSON text, like {arguments}. json.loads(arguments) makes a dict of it, and then args[\"policy_no\"] works. "
+                             f"({r.explain(e)})") from e
             if not isinstance(text, str):
-                return r.failed("policy_tool", "run_tool gives its result back as JSON text, because it goes into a message: json.dumps(...).", "a text", repr(text)[:200])
-        got = json.loads(agent.run_tool("get_policy", json.dumps({"policy_no": "DS-POL-40185"})))
-        if got.get("vehicle_reg") != "MH12GH9012" or got.get("deductible") != 2000:
+                raise r.Told(f"run_tool gives its result back as JSON text, because it goes into a message: json.dumps(...). Yours gave back a {type(text).__name__}.")
+            try:
+                return json.loads(text)
+            except ValueError:
+                raise r.Told(f"run_tool must give back JSON text, and this is not JSON: {text[:90]} ... str(policy) writes a dict the way Python does, with single "
+                             "quotes and None. Use json.dumps(policy).") from None
+
+        got = run("get_policy", json.dumps({"policy_no": "DS-POL-40185"}))
+        if not isinstance(got, dict) or got.get("vehicle_reg") != "MH12GH9012" or got.get("deductible") != 2000:
             return r.failed("policy_tool", "run_tool(\"get_policy\", ...) should return the policy as JSON text: json.loads the arguments and call get_policy.",
                             "MH12GH9012, deductible 2000", got)
-        missing = json.loads(agent.run_tool("get_policy", json.dumps({"policy_no": "DS-POL-99999"})))
+        missing = run("get_policy", json.dumps({"policy_no": "DS-POL-99999"}))
         if not isinstance(missing, dict) or "DS-POL-99999" not in str(missing.get("error")):
             return r.failed("policy_tool", "For an unknown policy return an error that names the number: the model must be told that it does not exist, not given null.",
                             {"error": "no policy DS-POL-99999"}, missing)
-        if "error" not in json.loads(agent.run_tool("delete_policy", "{}")):
-            return r.failed("policy_tool", "A tool name you do not have must return an error, never run something else.")
-        r.passed("policy_tool", "The model can now ask for a policy by number, and only that: one tool, one clear job.")
+        try:
+            refused = "error" in (run("delete_policy", "{}") or {})
+        except (r.Told, KeyError):  # it went on with get_policy
+            refused = False
+        if not refused:
+            return r.failed("policy_tool", "The model asked for delete_policy, a tool that you do not have. Look at the name first: give back an error, and run nothing.")
+        r.passed("policy_tool", "The model can now ask for a policy by number, and only that: one tool, one clear job."
+                 + ("" if rupees else " (Say in the description that the amounts are rupees, or the model may take 2000 for dollars.)"))
     r.task("policy_tool", check)
 
 
@@ -59,7 +92,10 @@ def test_tool_loop(fake):
         if any(q.get("model") != "ai-chat" or q.get("temperature") != 0 for q in fake.chat_requests):
             return r.failed("tool_loop", "Ask for MODEL with temperature=0 on every call, as in chapter 8.", {"model": "ai-chat", "temperature": 0},
                             {"model": first.get("model"), "temperature": first.get("temperature")})
-        if answer != "Yes, it is in force; the deductible is Rs 2,000." or calls != [("get_policy", json.dumps({"policy_no": "DS-POL-40185"}))]:
+        if r.same(calls, [("get_policy", {"policy_no": "DS-POL-40185"})]):
+            return r.failed("tool_loop", "The right call, but keep its arguments as the text that the model sent, not as the dict that json.loads makes of it: "
+                            "call.function.arguments.", [("get_policy", '{"policy_no": "DS-POL-40185"}')], calls)
+        if answer != "Yes, it is in force; the deductible is Rs 2,000." or not r.same(calls, [("get_policy", json.dumps({"policy_no": "DS-POL-40185"}))]):
             return r.failed("tool_loop", "Return the final message's content, and the list of (name, arguments) of the calls made.",
                             ("the answer", [("get_policy", '{"policy_no": "DS-POL-40185"}')]), (answer, calls))
         fake.reset()

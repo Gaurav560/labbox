@@ -326,8 +326,9 @@ the whole policy.
 **Products.** Teams use LiteLLM, Portkey, Kong AI Gateway, Azure API Management or a cloud provider's own gateway. They
 add the same things as LabBox's: keys, budgets, rate limits, logs, and routing between models.
 
-**Logs contain customer data.** Every request holds a claim email. Agree with the customer's security team how long logs
-are kept and who can read them; chapter 17 removes personal data before it is logged.
+**Logs contain customer data.** Every request holds a claim email, and the gateway writes it down. Agree with the customer's security
+team how long such logs are kept and who can read them. Chapter 17 replaces phone numbers and addresses before an email leaves your
+program, so the gateway's log does not get them either.
 
 **Measure, do not estimate.** Use the real token counts from a day of traffic, per step, for the monthly figure. Estimates
 from one test call are usually low.

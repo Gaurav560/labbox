@@ -1,5 +1,5 @@
 """The real export, as Deccan Shield's branch IT team sends it every Monday: three date formats, rupees written four
-ways, some rows twice and some with no amount. Clean it before anything reads it. Run it with: python clean.py"""
+ways, some claims more than once and some with no amount. Clean it before anything reads it. Run it with: python clean.py"""
 import csv
 from collections import Counter
 from datetime import datetime

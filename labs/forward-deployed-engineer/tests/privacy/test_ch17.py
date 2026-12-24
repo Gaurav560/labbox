@@ -1,4 +1,10 @@
+import inspect
+import json
+
 import r
+
+SIGNED = ("From: Rohan Kulkarni <rohan.kulkarni82@mail.example>\nSubject: Claim for scooter\n\nMy scooter MH12ZX4411 was hit from behind on 29 Oct "
+          "2026. Policy DS-POL-41120. Call me on 98220 45117.\nAadhaar for KYC: 4821 7730 2916")
 
 
 def test_redact_pii():
@@ -6,14 +12,17 @@ def test_redact_pii():
         from privacy import redact
         phones = [("9822045117", "ten digits, the first one 6 to 9"), ("98220 45117", "a space after the fifth digit"),
                   ("70450-12345", "a dash after the fifth digit"), ("+91 98220 45117", "+91 and a space in front"),
-                  ("+91-9765012345", "+91 and a dash in front"), ("+919765012345", "+91 directly in front"), ("6300012345", "the first digit can be a 6")]
+                  ("+91-9765012345", "+91 and a dash in front"), ("+919765012345", "+91 directly in front"), ("6300012345", "the first digit can be a 6"),
+                  ("09822045117", "a 0 in front, as many people write it")]
         for p, why in phones:
             got = redact(f"call {p} today")
             if got != "call [PHONE] today":
                 return r.failed("redact_pii", f"The mobile number {p!r} should become [PHONE], all of it ({why}).", "call [PHONE] today", got)
         keep = [("Policy DS-POL-41120", "a policy number is not a phone number"), ("MH12ZX4411", "a registration stays"), ("Rs 8,400", "an amount stays"),
                 ("Rs 1,00,000", "an amount stays"), ("on 29 Oct 2026", "a date stays"), ("claim DS-26-10512", "a claim number stays"), ("12500", "an amount stays"),
-                ("2026-10-30", "a date stays"), ("ref 123456789012345", "it has 15 digits: there must be no other digit before or after the ten"),
+                ("2026-10-30", "a date stays"),
+                ("ref 987654321012345", "it has 15 digits. Its first ten look like a mobile number, but more digits follow, so the pattern needs its right edge"),
+                ("ref 123456789012345", "it has 15 digits. Its last ten look like a mobile number, but digits stand before them, so the pattern needs its left edge"),
                 ("ref 1234567890", "a mobile number starts with 6, 7, 8 or 9")]
         for k, why in keep:
             if redact(k) != k:
@@ -30,7 +39,15 @@ def test_redact_pii():
         got = redact("rohan9822045117@mail.example")
         if got != "[EMAIL]":
             return r.failed("redact_pii", "This email address has a mobile number in it. Replace email addresses before phones, or a part of the name stays.", "[EMAIL]", got)
-        r.passed("redact_pii", "Phones, emails and ID numbers are out of the log; policy numbers, registrations and amounts stay.")
+        from privacy import log_record
+        said, old = json.dumps(log_record("E-31", SIGNED, None, None), default=str), ""
+        if "Kulkarni" in said:
+            if "redact(text)[:160]" not in inspect.getsource(log_record):
+                return r.failed("redact_pii", "redact is right, but log_record writes the sender's name to the log. The header of an email (From:, Subject:) ends at the "
+                                "first empty line. Keep only what comes after it.", "an excerpt without the header", said[:200])
+            old = (" One thing is left: your log_record is from before 24 December 2026, and it still keeps the header, where the sender's name stands. In privacy.py, "
+                   'write redact(text.partition("\\n\\n")[2])[:160] in place of redact(text)[:160].')
+        r.passed("redact_pii", "Mobile numbers, email addresses and 12-digit IDs are out of the log; policy numbers, registrations and amounts stay." + old)
     r.task("redact_pii", check)
 
 
