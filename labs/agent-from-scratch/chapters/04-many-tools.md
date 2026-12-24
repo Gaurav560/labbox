@@ -278,6 +278,65 @@ Kayaks aren’t tracked by our stock system. It only lists stretchers, ropes, tr
 The model made the same mistake as before, read the error, and answered from it. Press **Check**.
 :::
 
+:::step{type=try title="Tools for files, inside one folder" file="04-many-tools/files.py" line="16-21"}
+An assistant that writes programs for people works mostly with tools for files: list them, read one, write one. With your
+`@tool` and your `run_tool`, each of them is one function. `files.py` gives three to Gearlog, for one folder: `handbook`, where
+the team keeps its rules for looking after gear.
+
+```bash run
+cd /workspace/04-many-tools && ls handbook && python files.py "What do we do with an oxygen cylinder that is one third full?"
+```
+
+Captured in this lab:
+
+```text
+oxygen.md  ropes.md  transceivers.md
+  step 1: list_files {}
+  step 2: read_file {"name":"oxygen.md"}
+  step 3: answers
+A cylinder one third full is below half, so send it to the hospital in Kullu for refilling. Don’t put it back on the rack.
+```
+
+No model can know this team's rule about Kullu. It listed the files, chose one by its name, and opened only that one. So a good
+file name does the same work as a good description of a tool.
+
+**The model chooses the file name, so your code has to check it.** The name can be anything, also `../store.py`, or a file that a
+stranger's message asked for. `inside(name)` looks at the name before anything is opened:
+
+```python
+path = (FOLDER / name).resolve()  # works out every ".." and every link
+if not path.is_relative_to(FOLDER):
+    raise ValueError(f"{name} is outside the handbook; use a name from list_files")
+```
+
+`resolve()` has to come first: `handbook/../store.py` begins with the right folder, and still leads out of it. A name that begins
+with `/` is worse, because Python then drops `FOLDER` completely. Try both:
+
+```bash run
+cd /workspace/04-many-tools && python -c "import files, tools; print(tools.run_tool('read_file', '{\"name\": \"../store.py\"}')); print(tools.run_tool('read_file', '{\"name\": \"/etc/passwd\"}'))"
+```
+
+```text
+{"error": "../store.py is outside the handbook; use a name from list_files"}
+{"error": "/etc/passwd is outside the handbook; use a name from list_files"}
+```
+
+Thanks to your `run_tool`, the model can read that too, and answer from it.
+
+**Now a file that the model writes.** `write_file` only makes new files. One that is there already stays as it is.
+
+```bash run
+cd /workspace/04-many-tools && rm -f handbook/drying.md && python files.py "Write a short checklist for drying a wet rope into the handbook, as drying.md." && cat handbook/drying.md
+```
+
+Look at the steps. Did it open `ropes.md` before it wrote? In 10 runs it did so 3 times. In the other 7 it wrote what is said about
+ropes in general: "clean, cool water", for example, while the team's own rule says lukewarm. Then we added one sentence to the
+request: "It must agree with what the handbook already says." Now it read first in 10 of 10 runs. **A tool lets the model look.
+Your instructions decide whether it does.**
+
+Reading the handbook harms nobody. Writing can, and in chapter 6 a person is asked first.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 In `reserve_gear` you rename the parameter `mission` to `purpose`, in its first line and in its body. What else must
@@ -326,7 +385,8 @@ You can now:
 
 - generate tool schemas from Python functions with a decorator;
 - keep one source of truth for each tool;
-- turn a model's mistakes into error results it can act on, and let your own bugs show.
+- turn a model's mistakes into error results it can act on, and let your own bugs show;
+- give an agent files to read and write, and keep it inside one folder.
 
 Next, chapter 5: long conversations, and memory that outlives the program.
 :::

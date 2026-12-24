@@ -528,6 +528,13 @@
    "now": "In \"What you built, and what frameworks add\": which file a change belongs into, and a command that puts the scripted model in the place of llm.chat without touching the loop.",
    "kind": "gap closed (a step)",
    "round": 2
+  },
+  {
+   "round": 2,
+   "where": "chapters/04-many-tools.md, Tools for files, inside one folder; 04-many-tools/files.py",
+   "was": "(Gap, three of five courses.) Gearlog's tools worked on the team's records only.",
+   "now": "A running step: three tools that list, read and write files, the check that keeps every name inside one folder, and how one sentence in the request made the model read first (3 of 10 runs, then 10 of 10).",
+   "kind": "new step"
   }
  ],
  "not_fixed": [

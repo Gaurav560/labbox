@@ -109,9 +109,9 @@
   {
    "topic": "File tools: list, read and write files inside one folder",
    "before": "missing",
-   "now": "missing",
-   "where": "",
-   "why": "Gearlog's tools work only on the team's records; no tool lists, reads or writes files."
+   "now": "covered",
+   "where": "04-many-tools.md: Tools for files, inside one folder",
+   "why": "Three tools list, read and write files in the team's handbook; a name that leads out of the folder is refused, and the learner runs all three with the real model (added after this check)."
   },
   {
    "topic": "Running code or shell commands safely (a sandbox)",

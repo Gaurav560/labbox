@@ -8,7 +8,7 @@ description: Every agent framework, from LangGraph to the OpenAI Agents SDK, is 
   in plain Python with one HTTP client, as Gearlog, the equipment desk of a fictional rescue team in Manali. You make the
   raw API call, describe tools as JSON schemas, write the loop and its step limit, learn what good instructions for an
   agent look like and when a plain script does the job better, build schemas from Python functions, turn a model's
-  mistakes into results it can fix, keep the conversation inside a token budget, give the agent notes that survive
+  mistakes into results it can fix, let it read and write files inside one folder, keep the conversation inside a token budget, give the agent notes that survive
   restarts, make it ask before it writes, trace every step, and test it with a scripted model. It ends with Gearlog as a
   command the team can use, graded on five real requests, more than once.
 language: python
@@ -16,7 +16,7 @@ track: ai
 listed: true
 tags: [python, ai, agents, tool-calling]
 level: intermediate
-estimated_minutes: 425
+estimated_minutes: 433
 cover_scene: A mountain-rescue store room in Manali, stretchers and coiled ropes on racks, snow peaks in the window.
 before_you_start:
   summary: Python. Everything about models, tools and agents is taught from the beginning; you need no AI background,
@@ -129,7 +129,7 @@ chapters:
 - id: many-tools
   title: Many tools, and mistakes
   file: chapters/04-many-tools.md
-  minutes: 50
+  minutes: 58
   folder: 04-many-tools
   tasks:
   - id: registry
