@@ -10,7 +10,7 @@ language: java
 track: frameworks
 tags: [java, spring-boot]
 level: beginner
-estimated_minutes: 1200
+estimated_minutes: 1270
 cover_scene: "A small online shop's backend: a clean server rack with a green leaf on top, product cards and JSON brackets floating beside it."
 cover: cover.svg
 cover_credit: { by: "Logos: spring,java", source: "devicon (MIT)" }
@@ -327,7 +327,7 @@ chapters:
   - id: 12-request-bodies
     title: Request bodies and DTOs
     file: chapters/12-request-bodies.md
-    minutes: 40
+    minutes: 45
     tasks:
       - id: create_product
         title: "POST /products"
@@ -443,7 +443,7 @@ chapters:
         title: "validate NewCustomer"
         hints:
           - "Three components, three rules: name, email and phone."
-          - "Use @NotBlank on name, @NotBlank and @Email on email, and @NotNull and @Pattern on phone."
+          - "Use @NotBlank on all three. The email also gets @Email, and the phone also gets @Pattern."
           - "The phone pattern is the regular expression for exactly ten digits; then add @Valid in CustomerController."
         examples:
           - call: "POST /customers with \"phone\": \"98765\""
@@ -553,7 +553,7 @@ chapters:
   - id: 21-relationships
     title: Relationships and the N+1 problem
     file: chapters/21-relationships.md
-    minutes: 45
+    minutes: 60
     tasks:
       - id: order_items
         title: "map orders and their items"
@@ -577,7 +577,7 @@ chapters:
   - id: 22-paging
     title: Queries, paging and sorting
     file: chapters/22-paging.md
-    minutes: 35
+    minutes: 45
     tasks:
       - id: paged_products
         title: "products a page at a time"
@@ -600,7 +600,7 @@ chapters:
   - id: 23-transactions
     title: Transactions
     file: chapters/23-transactions.md
-    minutes: 40
+    minutes: 50
     tasks:
       - id: place_order_atomic
         title: "placing an order is all or nothing"
@@ -673,7 +673,7 @@ chapters:
   - id: 26-testing-data
     title: Testing the data layer
     file: chapters/26-testing-data.md
-    minutes: 35
+    minutes: 45
     tasks:
       - id: repository_test
         title: "test the category query"
@@ -697,7 +697,7 @@ chapters:
   - id: 27-logging-and-health
     title: Logging and health checks
     file: chapters/27-logging-and-health.md
-    minutes: 35
+    minutes: 45
     tasks:
       - id: log_warning
         title: "a WARN line, not println"
@@ -722,7 +722,7 @@ chapters:
   - id: 28-security
     title: Security
     file: chapters/28-security.md
-    minutes: 45
+    minutes: 50
     tasks:
       - id: public_and_protected
         title: "a public list, a protected rest"
@@ -751,7 +751,7 @@ chapters:
   - id: 29-calling-services
     title: Calling other services
     file: chapters/29-calling-services.md
-    minutes: 40
+    minutes: 50
     tasks:
       - id: fetch_stock
         title: "read the supplier's stock"

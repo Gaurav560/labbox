@@ -48,7 +48,10 @@ public final class R {
         while (cause.getCause() != null && cause.getCause() != cause) {
             cause = cause.getCause();
         }
-        String text = cause.getClass().getSimpleName() + ": " + String.valueOf(cause.getMessage()).lines().findFirst().orElse("");
+        String text = cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage().lines().findFirst().orElse(""));
+        if (cause instanceof UnsupportedOperationException && cause.getMessage() == null) {
+            text += ": a list or map that cannot be changed was changed (List.of and toList() make such lists; build a new one instead)";
+        }
         String checks = R.class.getPackageName() + ".";                       // com.shop.check.
         String own = checks.substring(0, checks.length() - "check.".length()); // com.shop.
         for (StackTraceElement line : cause.getStackTrace()) {

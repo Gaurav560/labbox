@@ -1,7 +1,6 @@
 package com.shop.check;
 
 import java.io.FileReader;
-import java.util.Map;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -17,19 +16,26 @@ class Ch01Check {
         return p;
     }
 
-    static void check(String task, Map<String, String> expected, Map<String, String> advice, String passMessage) {
+    /** One row for each value of the file, in the file's order: its name, the right answer, and where to look for it. */
+    static void check(String task, String passMessage, String[]... rows) {
         R.task(task, () -> {
             Properties p = answers();
-            for (var e : expected.entrySet()) {
-                String got = p.getProperty(e.getKey(), "").trim();
+            for (String[] row : rows) {
+                String name = row[0], want = row[1], advice = row[2];
+                String got = p.getProperty(name, "").trim();
+                if (got.equalsIgnoreCase(want)) {
+                    continue;
+                }
                 if (got.isEmpty()) {
-                    R.fail(task, e.getKey() + " is still empty. " + advice.get(e.getKey()));
-                    return;
+                    R.fail(task, name + " is still empty. " + advice);
+                } else if (got.toLowerCase().contains(want.toLowerCase())) {
+                    R.fail(task, name + ": the right answer is in there, but something else too. Write only the value after the =, without quotes.", want, got);
+                } else if (got.matches("/menu/([5-9]|[1-9][0-9]+)")) {
+                    R.fail(task, name + ": this is the answer to a later POST. Stop the server and start it again (that resets the menu), send the POST once, and write down its Location.", want, got);
+                } else {
+                    R.fail(task, name + " is not what the server answered. " + advice, want, got);
                 }
-                if (!got.equalsIgnoreCase(e.getValue())) {
-                    R.fail(task, e.getKey() + " is not what the server answered. " + advice.get(e.getKey()), e.getValue(), got);
-                    return;
-                }
+                return;
             }
             R.pass(task, passMessage);
         });
@@ -37,21 +43,17 @@ class Ch01Check {
 
     @Test
     void httpStatus() {
-        check("http_status",
-                Map.of("status_for_menu", "200", "status_for_missing_item", "404", "content_type_for_menu", "application/json"),
-                Map.of("status_for_menu", "Run curl -i localhost:8080/menu and read the number on the first line.",
-                        "status_for_missing_item", "Run curl -i localhost:8080/menu/42: the first line has the status.",
-                        "content_type_for_menu", "Look for the Content-Type line in the headers of curl -i localhost:8080/menu."),
-                "200 for found, 404 for not found, and JSON announced in Content-Type: you read a real HTTP response.");
+        check("http_status", "200 for found, 404 for not found, and JSON announced in Content-Type: you read a real HTTP response.",
+                new String[] {"status_for_menu", "200", "Run curl -i localhost:8080/menu and read the number on the first line."},
+                new String[] {"status_for_missing_item", "404", "Run curl -i localhost:8080/menu/42: the first line has the status."},
+                new String[] {"content_type_for_menu", "application/json", "Look for the Content-Type line in the headers of curl -i localhost:8080/menu."});
     }
 
     @Test
     void httpMethods() {
-        check("http_methods",
-                Map.of("status_after_post", "201", "location_after_post", "/menu/4", "status_after_delete", "204"),
-                Map.of("status_after_post", "Send the POST from the lesson with curl -i and read the first line of the answer.",
-                        "location_after_post", "The Location header is in the headers of that same POST answer.",
-                        "status_after_delete", "Run curl -i -X DELETE localhost:8080/menu/2 and read the first line."),
-                "201 Created with a Location, then 204 No Content: you created and removed data with the right methods.");
+        check("http_methods", "201 Created with a Location, then 204 No Content: you created and removed data with the right methods.",
+                new String[] {"status_after_post", "201", "Send the POST from the lesson with curl -i and read the first line of the answer."},
+                new String[] {"location_after_post", "/menu/4", "The Location header is in the headers of that same POST answer."},
+                new String[] {"status_after_delete", "204", "Run curl -i -X DELETE localhost:8080/menu/2 and read the first line."});
     }
 }

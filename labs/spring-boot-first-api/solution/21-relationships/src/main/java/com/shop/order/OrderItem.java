@@ -38,4 +38,8 @@ public class OrderItem {
     public int getPricePaise() {
         return pricePaise;
     }
+
+    public void setOrder(CustomerOrder order) {
+        this.order = order;
+    }
 }

@@ -60,7 +60,9 @@ class Ch08Check {
     void validateCustomer() {
         R.task("validate_customer", () -> {
             String[][] bad = {{"{\"name\": \"\", \"email\": \"asha@shop.in\", \"phone\": \"9876543210\"}", "an empty name"},
+                    {"{\"name\": \"   \", \"email\": \"asha@shop.in\", \"phone\": \"9876543210\"}", "a name of three spaces"},
                     {"{\"name\": \"Asha\", \"phone\": \"9876543210\"}", "no email at all"},
+                    {"{\"name\": \"Asha\", \"email\": \"\", \"phone\": \"9876543210\"}", "an empty email (\"\")"},
                     {"{\"name\": \"Asha\", \"email\": \"asha@shop.in\"}", "no phone at all"},
                     {"{\"name\": \"Asha\", \"email\": \"asha@shop.in\", \"phone\": \"98765432101\"}", "an 11-digit phone"},
                     {"{\"name\": \"Asha\", \"email\": \"not-an-email\", \"phone\": \"9876543210\"}", "an invalid email"},
@@ -69,7 +71,10 @@ class Ch08Check {
             for (String[] b : bad) {
                 int code = send("/customers", b[0]);
                 if (code != 400) {
-                    String help = b[1].startsWith("no ") ? " Most rules accept a missing value; add @NotNull or @NotBlank to make the field required." : " Look at the rules on NewCustomer, and at @Valid in CustomerController.";
+                    String help = b[1].startsWith("no ") ? " Most rules accept a missing value; add @NotBlank to make the field required."
+                            : b[1].contains("spaces") ? " For @NotNull and @NotEmpty, spaces are a text like any other. @NotBlank refuses them."
+                            : b[1].startsWith("an empty email") ? " @Email accepts an empty text, and so does @NotNull. For a text that must be there, use @NotBlank."
+                            : " Look at the rules on NewCustomer, and at @Valid in CustomerController.";
                     R.fail("validate_customer", "A customer with " + b[1] + " was accepted (" + code + ")." + help, "400", String.valueOf(code));
                     return;
                 }

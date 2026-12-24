@@ -216,8 +216,11 @@ Usual slips:
 The check swaps in a repository whose query returns the **right products in the wrong order**, once from Z to A, and
 once in the order in which you saved them. It runs your test on each, and your test must fail on both.
 
-See it by hand first. The repository is on the right. Put a query of your own above the method, one that sorts the
-wrong way (chapter 22 taught `@Query`; it needs the import `org.springframework.data.jpa.repository.Query`):
+This task may be green already: a good test for the first task passes both at once. Do the next part all the same. You see
+your own test catch a bug, and that is what the chapter is about.
+
+The repository is on the right. Put a query of your own above the method, one that sorts the wrong way (chapter 22 taught
+`@Query`; it needs the import `org.springframework.data.jpa.repository.Query`):
 
 ```java
 @Query("select p from Product p where p.category = :category order by p.name desc")
@@ -236,6 +239,101 @@ Your test noticed. **Remove the `@Query` line** (and its import), see the test p
 
 If your test did not fail, it is not checking the order yet: look at your data (are the snacks saved out of order?)
 and at your assertion (does it check the order?).
+:::
+
+:::step{type=try title="One test for the whole app" file="26-testing-data/src/test/java/com/shop/WholeAppTest.java" line="1-3"}
+Your repository test knows the query. The test of chapter 25 knew the controller, with a mock behind it. Neither can say
+whether the parts **fit together**. Does the address exist? Does the category from the address reach the query? For such
+questions you need one test that starts **everything**: controller, repository and database.
+
+`WholeAppTest.java`, on the right, is still empty. Replace what is in it with this test:
+
+```java
+package com.shop;
+
+import com.shop.product.Product;
+import com.shop.product.ProductRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class WholeAppTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    ProductRepository repository;
+
+    @Test
+    void listsTheSnacksFromTheDatabase() throws Exception {
+        repository.save(new Product("Samosa", "snacks"));
+        repository.save(new Product("Mango kulfi", "sweets"));
+        repository.save(new Product("Bhel puri", "snacks"));
+
+        mvc.perform(get("/products?category=snacks"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Bhel puri"))
+                .andExpect(jsonPath("$[1].name").value("Samosa"));
+    }
+}
+```
+
+You know most of it from your two tests so far. The three annotations at the top are the new part:
+
+- **`@SpringBootTest`** starts the whole app, with every bean. Only Tomcat stays out: `MockMvc` hands the requests to Spring
+  directly, as in chapter 25.
+- **`@AutoConfigureMockMvc`** creates that `MockMvc`. (`@WebMvcTest` brought its own.)
+- **`@Transactional`** removes the rows of the test when it ends. `@DataJpaTest` did so by itself, `@SpringBootTest` does
+  not.
+
+And there is no mock. The request goes to the real controller, the controller asks the real repository, and the query runs
+in the database. Run only this test:
+
+```bash run
+cd /workspace/26-testing-data && mvn -o test -Dtest=WholeAppTest
+```
+
+`Tests run: 1, Failures: 0`. Now make a mistake that no other test of this project can see. In `ProductController`, change
+the address `"/products"` to `"/product"`, and run **all** tests:
+
+```bash run
+cd /workspace/26-testing-data && mvn -o test
+```
+
+On our lab machine, near the end:
+
+```text
+[ERROR]   WholeAppTest.listsTheSnacksFromTheDatabase:34 Status expected:<200> but was:<404>
+[INFO] 
+[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0
+```
+
+Your repository test still passed, because the query is still right. But every customer would have got a 404. Put the
+address back, and run all tests once more.
+
+So why not test everything like this? First, starting everything takes longer. In our small app you hardly notice it (3.4
+seconds against 2.8 for the repository test, on our lab machine), in an app with hundreds of beans you do. Second, when such
+a test fails, it only says that something between the address and the table is wrong, and you must search. So most teams
+write many tests of single parts, and a few like this one for the requests that matter most. The hidden checks of this
+course start the whole app too.
+
+**One warning.** `@DataJpaTest` puts an empty database of its own in place of yours. `@SpringBootTest` does not. It uses the
+address in `application.properties`, and the log of the run shows it: `url=jdbc:h2:mem:shop`. Here that is a database in
+memory. If it were the address of the real shop, the test would write there.
+
+(**Check** looks only at your repository test. This file is yours to play with.)
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -275,16 +373,16 @@ not be found.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: Testcontainers, and the whole app in a test"}
+:::step{type=deep-dive title="Go deeper: Testcontainers, and a test over real HTTP"}
 **H2 is not production.** Most queries behave the same in H2 and PostgreSQL. Some do not (special functions, JSON
 columns, locking). Teams that need certainty use **Testcontainers**: the test starts a real PostgreSQL in Docker
 for the length of the run. Marked with `@ServiceConnection`, the container tells Spring Boot its address and password
 by itself, and `@DataJpaTest` sees that this database was made for the test and does not replace it with H2. (Before
 Spring Boot 3.4 you had to say so, with `@AutoConfigureTestDatabase(replace = Replace.NONE)`. Many projects still do.)
 
-**The whole flow.** `@SpringBootTest` with `@AutoConfigureMockMvc` starts everything (web, services, database) and
-lets you test a request from HTTP to the database and back. Fewer of those, but they catch wiring mistakes no slice
-can. The hidden checks in this course are written exactly like that.
+**Over real HTTP.** With `@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)` the test also starts
+Tomcat, on a free port, and sends real requests over the network. Mind the clean-up then: Tomcat answers in threads of its
+own, so `@Transactional` on the test no longer undoes what a request has saved. The test must delete it itself.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -296,6 +394,8 @@ You can now test queries properly:
   order** when order matters.
 - **AssertJ**: `assertThat(list).containsExactly(...)` checks elements *and* order; `contains` and `hasSize` do not.
 - A test's value is the bug it can catch. Ask "if someone breaks this, will my test notice?"
+- **`@SpringBootTest`** with `@AutoConfigureMockMvc` starts the whole app: one request, the real controller, the real query.
+  Write a few of them, to see that the parts fit together. `@Transactional` on the test removes its rows.
 
 :::photo{src="/lesson-images/spring/spring-26-notes.webp" alt="Sketchnote: Testing the data layer. A query is only tested when it runs against a real database. Flow: save rows out of order, run the query, map to names, containsExactly. Remember: @DataJpaTest starts an embedded database; each test is rolled back; save rows that must not be found too; containsExactly checks the items and their order." ai="true"}
 One page of notes for this chapter.

@@ -83,8 +83,12 @@ A reference you can come back to. All come from `jakarta.validation.constraints`
 - **`@Past`**, **`@Future`**: a date before or after now.
 
 One subtle point that catches everyone: **most rules accept `null`**. `@Size`, `@Email`, `@Pattern`, `@Min`
-all say "if there is a value, it must...". A missing email passes `@Email`. To make a field required *and*
-checked, combine them: `@NotBlank @Email String email`.
+all say "if there is a value, it must...". A missing email passes `@Email`.
+
+And an **empty** text is not `null`. We tried `"email": ""` on our lab machine: `@Email` let it pass, and `@NotNull @Email` let it
+pass too. So for a text that must be there, one rule does the job: **`@NotBlank`**. To make a text required *and* checked,
+write both: `@NotBlank @Email String email`. Keep `@NotNull` for values that are not texts, like a date or an object inside
+the body.
 :::
 
 :::step{type=concept title="Switching it on: @Valid"}
@@ -201,11 +205,11 @@ and add a comment saying what it means.
 
 :::step{type=task task=validate_customer title="Your turn: validate new customers"}
 In `NewCustomer.java`: `name` must not be blank; `email` is required and must be an email address; `phone` is required
-and must be exactly 10 digits. (Remember that most rules accept a missing value.) Then switch validation on in
-`CustomerController`.
+and must be exactly 10 digits. Required means: neither missing nor empty. (Remember which rules accept a missing value, or
+an empty one.) Then switch validation on in `CustomerController`.
 
 The imports work as in the first task: `Valid` for the controller, and for `NewCustomer.java` one line for each rule you
-use. `Email`, `Pattern` and `NotNull` are in the package of `NotBlank`, `jakarta.validation.constraints`.
+use. `Email` and `Pattern` are in the package of `NotBlank`, `jakarta.validation.constraints`.
 
 Build and start again in Terminal 1:
 
@@ -225,8 +229,8 @@ curl -i -X POST localhost:8080/customers -H "Content-Type: application/json" -d 
 
 `400`, then `201` (that is what our lab machine answered). Press **Check**.
 
-Usual slips: only `@Email` on the email, or only `@Pattern` on the phone (a missing value then passes; combine the rule
-with `@NotBlank` or `@NotNull`), or `@Pattern` on a number type (a pattern needs a `String`; keep `phone` as text).
+Usual slips: only `@Email` on the email, or only `@Pattern` on the phone (a missing value then passes); `@NotNull` instead of
+`@NotBlank` on the email (then `""` passes); or `@Pattern` on a number type (a pattern needs a `String`; keep `phone` as text).
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -250,7 +254,8 @@ your method.
 - [ ] No: `@Email` also means that it is required
 - [ ] No: Spring refuses every `null` in a body
 :::explain
-"If there is a value, it must look like an email." To require it, add `@NotBlank` (or `@NotNull`) as well.
+"If there is a value, it must look like an email." To require it, add `@NotBlank` as well. (`@NotNull` is not enough here:
+an empty text, `""`, would still pass.)
 :::
 :::
 
@@ -280,9 +285,40 @@ objects are not checked. The capstone (chapter 30) uses exactly this.
 which was needed before Spring 6.1. Leave it out: we tried it on our lab machine, and with `@Validated` the same request
 answered 500.
 
-**Your own rule.** For a rule no annotation covers ("delivery date must be on a working day"), you can write
-a custom constraint annotation with a small validator class. Simple checks that need the database (is this
-email already registered?) usually belong in the service instead.
+**Your own rule.** Say every price must be whole rupees: `2000` paise is fine, `2050` is not. No ready-made annotation says
+that, so you write one. It takes two small files. The first declares the annotation (`@interface` is Java's word for that)
+and names the class that decides:
+
+```java
+@Target(ElementType.FIELD)
+@Retention(RetentionPolicy.RUNTIME)
+@Constraint(validatedBy = WholeRupeesRule.class)
+public @interface WholeRupees {
+    String message() default "must be whole rupees, such as 2000";
+    Class<?>[] groups() default {};
+    Class<? extends Payload>[] payload() default {};
+}
+```
+
+The second one decides. Like the ready-made rules, it accepts `null`:
+
+```java
+public class WholeRupeesRule implements ConstraintValidator<WholeRupees, Integer> {
+
+    @Override
+    public boolean isValid(Integer paise, ConstraintValidatorContext context) {
+        return paise == null || paise % 100 == 0;
+    }
+}
+```
+
+From then on, `@Positive @WholeRupees int pricePaise` works like any other rule. We tried it on our lab machine: the price
+`2050` got a 400, and the log said `default message [must be whole rupees, such as 2000]`. (`@Target` says that it may stand
+on a field, and `@Retention` that it is still there while the app runs. `groups` and `payload` must be there, but you will
+hardly ever use them.) These names come from `java.lang.annotation` and `jakarta.validation`. If you try it in your project,
+take it out again before you press **Check**: the task allows every price above 0.
+
+A check that needs the database, such as "is this email already registered?", usually belongs in the service instead.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -290,7 +326,8 @@ You can now keep bad data out of your API:
 
 - **Bean Validation** rules are annotations on input classes: `@NotBlank`, `@NotNull`, `@NotEmpty`, `@Size`,
   `@Min`/`@Max`, `@Positive`, `@Email`, `@Pattern`, `@Past`/`@Future`.
-- Most rules accept `null`; combine with `@NotBlank` or `@NotNull` to make a field required.
+- Most rules accept `null`, and `@Email` also accepts an empty text. Add **`@NotBlank`** to make a text required; `@NotNull` is
+  for everything that is not a text.
 - **`@Valid`** on the `@RequestBody` parameter switches checking on. A failure means **400**, and your
   method never runs.
 - The failure is a **`MethodArgumentNotValidException`** carrying every field, value and message, visible in
@@ -298,7 +335,7 @@ You can now keep bad data out of your API:
 - `[0-9]{10}`: exactly ten digits.
 
 :::photo{src="/lesson-images/spring/spring-16-notes.webp" alt="Sketchnote: Validation. Write the rules as annotations and switch them on with @Valid. Flow: JSON body, read into a record, @Valid checks each rule, 400 or your method runs. Remember: no @Valid, no checking; most rules accept null, so add @NotNull or @NotBlank to require a field; the pattern [0-9] ten times means exactly ten digits; the log names every failed field." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (Where it says "@NotNull or @NotBlank": for a text, take `@NotBlank`.)
 :::
 
 Next, chapter 17: turning that exception, and every other error, into clear and consistent JSON answers.

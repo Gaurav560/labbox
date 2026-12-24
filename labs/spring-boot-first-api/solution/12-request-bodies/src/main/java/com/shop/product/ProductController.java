@@ -37,4 +37,10 @@ public class ProductController {
         String price = String.format("Rs %d.%02d", p.pricePaise() / 100, p.pricePaise() % 100);
         return new ProductView(p.id(), p.name(), price);
     }
+
+    @GetMapping(path = "/products/{id}/view", version = "2")
+    public ProductViewV2 viewV2(@PathVariable long id) {
+        Product p = repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return new ProductViewV2(p.id(), p.name(), p.pricePaise(), "INR");
+    }
 }

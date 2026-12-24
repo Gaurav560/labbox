@@ -25,8 +25,7 @@ Created once at start-up, prepared, used by every request, cleaned up at shutdow
 Two moments are yours to hook into:
 
 - **Right after creation** (step 3): a method marked **`@PostConstruct`** runs once, after the constructor
-  and after the dependencies are in place. It is the place to *prepare* the bean: load data, warm a cache,
-  check a setting.
+  and after the dependencies are in place. It is the place to *prepare* the bean: load data, check a setting.
 - **Right before destruction** (step 5): a method marked **`@PreDestroy`** runs once, when the application
   shuts down. It is the place to *clean up*: close files, finish writing, say goodbye to other systems.
 
@@ -111,7 +110,8 @@ The **scope** of a bean decides how many copies Spring makes, and when.
 
 - **singleton** (the default): **one** object for the whole application. Created at start-up, shared by
   everyone who asks. Every bean you have written so far is a singleton.
-- **prototype**: a **new** object **every time** someone asks Spring for one.
+- **prototype**: a **new** object **every time** someone asks Spring for one. Spring makes it, hands it over and forgets
+  it. So a `@PreDestroy` method in a prototype never runs: whoever asked for the object has to clean it up.
 - **request** (web apps only): one object per HTTP request.
 - **session** (web apps only): one object per user session.
 
@@ -190,26 +190,45 @@ curl localhost:8080/receipt/kulfi; echo; curl localhost:8080/receipt/samosa; ech
 
 The second receipt now holds only the samosa (`["1 x samosa"]`). Press **Check**.
 
-Usual slip: `@Scope("Prototype")` with a capital P. The app still starts, but we tried it on our lab machine: the
-first receipt request answered `500`, and the log said `No Scope registered for scope name 'Prototype'`. The scope
-name must be all lower case.
+Usual slip: `@Scope("Prototype")` with a capital P. We tried it on our lab machine: the app stopped at start-up, and the
+last `Caused by:` line of the log said `No Scope registered for scope name 'Prototype'`. The scope name must be all lower
+case.
 :::
 
-:::step{type=concept title="A trap: a prototype inside a singleton"}
-Here is a subtle point that catches experienced developers too. Why did `ReceiptController` use an
-`ObjectProvider` instead of simply asking for a `ReceiptPrinter` in its constructor?
+:::step{type=try title="A trap: a prototype inside a singleton" file="09-bean-lifecycle/src/main/java/com/shop/receipts/TrapController.java" line="13-17"}
+Here is a subtle point that catches experienced developers too. Why does `ReceiptController` use an `ObjectProvider`? Would
+it not be simpler to ask for a `ReceiptPrinter` in the constructor? `TrapController`, on the right, does exactly that:
 
 ```java
-public ReceiptController(ReceiptPrinter receipt) { this.receipt = receipt; }   // looks fine...
+public TrapController(ReceiptPrinter receipt) { this.receipt = receipt; }   // looks fine...
 ```
 
-`ReceiptController` is a singleton: Spring creates it **once**. So its constructor runs **once**, and asks
-for a `ReceiptPrinter` **once**. Even with prototype scope, it gets exactly one new receipt, at start-up,
-and then reuses it for every request. Back to the bug.
+Your app from the last task is still running, and `ReceiptPrinter` is a prototype now. Play the two customers once more, this
+time at `TrapController`:
 
-Prototype scope means "new object *each time someone asks*". A constructor only asks one time. To get a
-fresh one per customer, you have to **ask again for each customer**, and that is what
-`ObjectProvider.getObject()` does.
+```bash run
+curl localhost:8080/trap/receipt/kulfi; echo; curl localhost:8080/trap/receipt/samosa; echo
+```
+
+```text
+["1 x kulfi"]
+["1 x kulfi","1 x samosa"]
+```
+
+The old bug is back. `TrapController` is a singleton: Spring creates it **once**. So its constructor runs **once**, and asks
+for a `ReceiptPrinter` **once**. Even with prototype scope, it gets exactly one receipt, at start-up, and then uses that one
+for every customer.
+
+Prototype scope means "a new object *each time someone asks*", and a constructor asks only one time. To get a fresh one per
+customer, you have to **ask again for each customer**. That is what `ObjectProvider.getObject()` does.
+
+**Repair it yourself.** Let `TrapController` take an `ObjectProvider<ReceiptPrinter>`, and ask for the receipt inside the
+method. `ReceiptController`, in the same folder, shows how. Then stop the app, build and start it again, and play the two
+customers once more. The second receipt must be `["1 x samosa"]`.
+
+```bash run
+cd /workspace/09-bean-lifecycle && mvn -q -o package -DskipTests && java -jar target/bean-lifecycle.jar
+```
 
 In real projects, though, the more common fix is simpler still: do not keep per-customer state in a bean at
 all. Create a plain object with `new` inside the method (`var receipt = new Receipt();`), use it, return
@@ -290,6 +309,11 @@ time with `ObjectProvider.getObject()`, or simply create a plain object with `ne
 **Lazy beans.** `@Lazy` on a bean delays creating it until the first time someone uses it, instead of at
 start-up. It makes start-up faster, but hides problems until later, so use it sparingly.
 
+**One object per request, in a singleton.** The scope `request` has a way around the trap. We marked `ReceiptPrinter` with
+`@RequestScope` instead, and `TrapController` was right without any other change: each request had its own receipt. Spring
+gives such a constructor a **stand-in** for the object (a *proxy*; chapter 23 shows what that is). Each call to the stand-in
+goes to the object of the current request. When the request ends, Spring cleans that object up, with its `@PreDestroy`.
+
 **Order.** Spring creates beans in dependency order (a bean's dependencies first). If one bean must be
 created after another *without* depending on it, `@DependsOn("otherBean")` forces the order. Needing it is
 often a sign the design could be simpler.
@@ -307,7 +331,7 @@ You now know a bean's whole life:
   when the app shuts down.
 - **`@PostConstruct`**: runs once, after the constructor and injection. Prepare the bean there.
 - **`@PreDestroy`**: runs once, at shutdown, after graceful shutdown. Clean up there (but never rely on it
-  for anything critical).
+  for anything critical). It never runs for a prototype.
 - **Scopes**: `singleton` (default, one shared object), `prototype` (a new one each time it is asked for),
   `request` and `session` for web apps.
 - A singleton is **shared by every request at once**: never keep per-request state in its fields.

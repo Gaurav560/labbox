@@ -5,7 +5,7 @@ request: **who is calling?** and **are they allowed to do this?**
 
 Spring Security answers both. It is powerful, and it has a reputation for being confusing, mostly because it does
 a lot by default and beginners do not know where to look. This chapter goes step by step: what happens when you
-add it, how its rules work, and why the details (rule order, CSRF, password storage) matter.
+add it, how its rules work, and why the details (rule order, CSRF, how passwords are kept) matter.
 
 :::mission
 Keep the product list public, require a login for everything else, and let only admins delete products.
@@ -194,8 +194,8 @@ InMemoryUserDetailsManager users() {
 ```
 
 Defining your own users makes the generated password disappear (the default backs off, chapter 8 again). The
-`{noop}` prefix says "this password is stored as plain text": acceptable in a lab, never in a real system (see the
-Go deeper step).
+`{noop}` prefix says "this password is stored as plain text": acceptable in a lab, never in a real system. At the end of
+this chapter you replace it.
 :::
 
 :::step{type=concept title="CSRF, and why this API turns it off"}
@@ -308,6 +308,72 @@ Usual slips:
 - `hasRole("admin")` in lower case. Roles are compared exactly, so even the admin gets 403.
 :::
 
+:::step{type=try title="Passwords that nobody can read" file="28-security/src/main/java/com/shop/SecurityConfig.java"}
+`{noop}staff123` has one big fault. Whoever sees your code, or steals your list of users, has every password. And many
+people use the same password in other places too. So a real system never keeps the password. It keeps a **hash**: a text
+that is worked out from the password by a calculation that goes only one way. From the password you get to the hash. From
+the hash nobody gets back to the password.
+
+**Make one.** In your `users()` method, put these two lines above `return`, for one run only:
+
+```java
+        var encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        System.out.println(encoder.encode("staff123"));
+```
+
+```java
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+```
+
+Build and start the app in Terminal 1:
+
+```bash run
+cd /workspace/28-security && mvn -q -o package -DskipTests && java -jar target/security.jar
+```
+
+Near the top of the log there is a new line. Ours was:
+
+```text
+{bcrypt}$2a$10$3lEk0oZcUPHYKi6GeYziGeorr9nSk9eeW82OwH8V/yWjOHdr2qw1C
+```
+
+Yours is a different one, and it changes with every start. `encode` mixes a random piece into every hash, the **salt**. So two
+users with the same password get different hashes, and a thief cannot look them up in a list that was made before.
+
+**Use it.** Copy **your** line, from `{bcrypt}` to its end, and put it in the place of `{noop}staff123`. Then remove the two
+lines above `return` again. In our project the user now looks like this:
+
+```java
+User.withUsername("staff").password("{bcrypt}$2a$10$3lEk0oZcUPHYKi6GeYziGeorr9nSk9eeW82OwH8V/yWjOHdr2qw1C").roles("STAFF").build(),
+```
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/28-security && mvn -q -o package -DskipTests && java -jar target/security.jar
+```
+
+In the second terminal, log in twice: with the password, and with the hash itself, as a thief would try.
+
+```bash run
+curl -u staff:staff123 localhost:8080/admin/report; echo; curl -i -u 'staff:{bcrypt}$2a$10$3lEk0oZcUPHYKi6GeYziGeorr9nSk9eeW82OwH8V/yWjOHdr2qw1C' localhost:8080/admin/report
+```
+
+`Sales today: 42 orders`, and then a `401`. The password opens the door as before, but your code no longer contains it. And
+the stolen hash is no key.
+
+How can Spring Security check a password that it does not know? It takes the password from the request, does the same
+calculation again with the salt that stands in the hash, and compares the two results. The word in the brackets says which
+calculation that is: `{bcrypt}`, or none at all with `{noop}`.
+
+**BCrypt** is slow on purpose. On our lab machine, a request with this login took about 60 milliseconds, and the public
+product list about 4. A customer does not notice that. A thief who wants to try out millions of passwords does.
+
+In a real shop, nobody copies hashes into the code. When a customer signs up, the app calls `encoder.encode(...)` and saves
+the result in a table of users. At the login, Spring Security reads it from there: with its own `JdbcUserDetailsManager`, or
+with a `UserDetailsService` that you write and that asks your repository.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 A request has the right username and the wrong password. Which status?
@@ -346,12 +412,7 @@ Security reports that at start-up.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: storing passwords, method security, and tokens"}
-**Never store plain passwords.** Real systems store a **hash**: a one-way scramble, so even someone who steals the
-database cannot read the passwords. Spring Security's `PasswordEncoder` (with **BCrypt**) does it:
-`passwordEncoder.encode("staff123")` gives something like `$2a$10$...`, stored as `{bcrypt}$2a$10$...`. At login,
-Spring hashes what the user typed and compares.
-
+:::step{type=deep-dive title="Go deeper: method security, who is logged in, and tokens"}
 **Method security.** With `@EnableMethodSecurity`, you can protect service methods directly:
 `@PreAuthorize("hasRole('ADMIN')")`. Then the rule holds whichever URL calls the method.
 
@@ -373,7 +434,8 @@ You can now secure an API:
 - **HTTP Basic** sends `username:password` in Base64 on every request: only over **HTTPS**.
 - **CSRF** protection is for logins that a **browser** sends by itself: cookies, and HTTP Basic too. An API that only
   programs call **disables** it (left on, every POST, PUT, PATCH and DELETE without the token is refused).
-- Users in memory for learning; hashed passwords (**BCrypt**) and tokens (**JWT**) in real systems.
+- A password is never kept as it is, only as a **hash** (`encoder.encode(...)`, with **BCrypt**). In real systems the users are
+  in a database, and public APIs use tokens (**JWT**).
 
 :::photo{src="/lesson-images/spring/spring-28-notes.webp" alt="Sketchnote: Security. Every request answers two questions: who are you, and may you do this? Flow: request, security filters, the first matching rule, the controller or 401 or 403. Remember: 401 means not logged in, 403 means not allowed; the first matching rule wins and anyRequest goes last; HTTP Basic only over HTTPS; turn CSRF off for header-authenticated APIs." ai="true"}
 One page of notes for this chapter. (Its line about CSRF is too short to be the whole truth: a browser can send a Basic

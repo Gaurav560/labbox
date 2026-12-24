@@ -22,6 +22,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @AutoConfigureMockMvc
@@ -119,9 +120,35 @@ class Ch13Check {
             } else if (six == null || !six.contains("Farah 0 0")) {
                 R.fail("fix_n_plus_one", "It is one query now. But we added an order by Farah that has no items yet, and GET /orders leaves it out. A plain join drops orders without items; the lesson shows the join that keeps them.", "6 orders, with \"Farah 0 0\"", six == null ? "an error" : six.size() + " orders: " + six);
             } else {
-                R.pass("fix_n_plus_one", "One query instead of 6: every order came with its items in a single SELECT, and an order without items is still in the list.");
+                R.pass("fix_n_plus_one", "One query instead of 6: every order came with its items in a single SELECT, and an order without items is still in the list." + forgottenEnd());
             }
         });
+    }
+
+    /**
+     * The step "set both ends" has no task of its own. Here we place an order as it does: when the item gets lost, a sentence
+     * goes with the result. Empty when all is well, and for a project from before December 2026, which cannot place orders.
+     */
+    private String forgottenEnd() {
+        Long item = null;
+        Integer id = null;
+        try {
+            jdbc.update("insert into order_item (product, quantity, price_paise) values ('Kachori', 1, 2200)");
+            item = jdbc.queryForObject("select max(id) from order_item", Long.class);
+            var placed = mvc.perform(post("/orders").param("customer", "Farah").param("item", String.valueOf(item))).andReturn().getResponse();
+            if (placed.getStatus() != 201) {
+                return "";
+            }
+            id = (Integer) json.readValue(placed.getContentAsString(), Map.class).get("id");
+            Object items = json.readValue(mvc.perform(get("/orders/" + id)).andReturn().getResponse().getContentAsString(), Map.class).get("items");
+            return Integer.valueOf(1).equals(items) ? "" : " One thing is still open: we placed an order with one item (POST /orders) and asked for it again, and it had " + items
+                    + " items. The item does not know its order, so its order_id stays empty. The step \"set both ends\" shows the method that sets both.";
+        } catch (Exception e) {
+            return " One thing is still open: placing an order (POST /orders) stops with an error: " + R.stopped(e);
+        } finally {
+            jdbc.update("delete from order_item where id = ?", item);
+            jdbc.update("delete from orders where id = ?", id);
+        }
     }
 
     /** GET /orders as short texts, "customer items total", or null when the answer is not a list. */

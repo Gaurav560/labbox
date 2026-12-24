@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -23,11 +24,33 @@ class Ch06Check {
     MockMvc mvc;
     @Autowired
     ProductRepository repository;
+    @Autowired
+    Environment env;
     final JsonMapper json = new JsonMapper();
+
+    /**
+     * The chapter also builds a second version of the view, with two settings. The checks ask without a version, like an old
+     * client: when that no longer gets version 1, the settings are the reason, and not the learner's methods.
+     */
+    private boolean oldClientsLeftOut(String task) throws Exception {
+        String standard = env.getProperty("spring.mvc.apiversion.default");
+        if (standard == null && mvc.perform(get("/products")).andReturn().getResponse().getStatus() == 400) {
+            R.fail(task, "Every request that names no version is refused with 400 now, also GET /products. application.properties says in which header a client names its version, but not what a client gets that names none. Add: spring.mvc.apiversion.default=1");
+            return true;
+        }
+        if (standard != null && !standard.matches("v?1(\\.0)*")) {
+            R.fail(task, "A client that names no version gets version " + standard + " now, because of spring.mvc.apiversion.default=" + standard + " in application.properties. The clients that name none are the old ones, and they still expect version 1.");
+            return true;
+        }
+        return false;
+    }
 
     @Test
     void createProduct() {
         R.task("create_product", () -> {
+            if (oldClientsLeftOut("create_product")) {
+                return;
+            }
             MvcResult r = mvc.perform(post("/products").contentType(MediaType.APPLICATION_JSON)
                     .content("{\"name\": \"Vada pav\", \"pricePaise\": 2500}")).andReturn();
             int code = r.getResponse().getStatus();
@@ -64,6 +87,9 @@ class Ch06Check {
     @Test
     void productView() {
         R.task("product_view", () -> {
+            if (oldClientsLeftOut("product_view")) {
+                return;
+            }
             MvcResult r = mvc.perform(get("/products/1/view")).andReturn();
             String body = r.getResponse().getContentAsString();
             Map<?, ?> v = r.getResponse().getStatus() == 200 ? json.readValue(body, Map.class) : Map.of();

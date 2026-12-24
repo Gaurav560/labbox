@@ -333,10 +333,9 @@ one-thread-per-request model you learned here, and since Java 21, **virtual thre
 (`spring.threads.virtual.enabled=true`) let MVC handle huge numbers of waiting requests too, with the same
 simple code.
 
-**Versions without a path.** Since Spring Boot 4, Spring can also pick the method by version, on one and the same path.
-You write `@GetMapping(path = "/cart", version = "2")`, and one setting says where the client puts the version, for
-example `spring.mvc.apiversion.use.header=X-API-Version`. A version in the path, as in this chapter, stays the most
-common way, because everyone can see it in the address.
+**Versions without a path.** Since Spring Boot 4, Spring can also pick the method by version on one and the same path. The
+client then says in a header which version it wants. You build that in chapter 12. A version in the path, as in this
+chapter, stays the most common way, because everyone can see it in the address.
 :::
 
 :::step{type=recap title="What you can do now"}

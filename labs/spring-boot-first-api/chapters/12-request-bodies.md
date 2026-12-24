@@ -225,6 +225,88 @@ Usual slips: `%2d` instead of `%02d` (that pads with a space, giving `Rs 20. 0`)
 decimal number, and `%d` then fails with an error).
 :::
 
+:::step{type=try title="When the shape must change: a second version" file="12-request-bodies/src/main/java/com/shop/product/ProductController.java" line="32-35"}
+`ProductView` is a promise now. Say the shop's phone app relies on it: it reads `price` as a text and shows it. Then the
+people who build the web shop ask for something else. They want to add up the prices in a basket, and nobody can add up
+`"Rs 20.00"`. They need the number, with the currency next to it:
+
+```json
+{"id": 1, "name": "Mango kulfi", "price": 2000, "currency": "INR"}
+```
+
+If you just change `ProductView`, the web shop is happy. But from that minute on, every phone app that is already installed
+shows `2000` where `Rs 20.00` should be, and nobody can make all customers update at once. (An **extra** field would have
+been harmless, because a well-made client ignores what it does not know. A field that goes away, or that changes its name or
+its type, breaks it.)
+
+So the old shape stays, and the new one comes next to it, as **version 2**. In chapter 10 the version was a part of the path,
+`/api/v1/...`. Since Spring Boot 4 there is a second way: the path stays the same, the client says in a **header** which
+version it wants, and Spring chooses the method.
+
+The class for version 2 is ready, in `ProductViewV2.java`:
+
+```java
+public record ProductViewV2(long id, String name, int price, String currency) {
+}
+```
+
+**1.** In `ProductController`, on the right, add a second method below `view`:
+
+```java
+    @GetMapping(path = "/products/{id}/view", version = "2")
+    public ProductViewV2 viewV2(@PathVariable long id) {
+        Product p = repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return new ProductViewV2(p.id(), p.name(), p.pricePaise(), "INR");
+    }
+```
+
+The method `view` needs no change. A method without a version serves every version that has no method of its own.
+
+**2.** In `src/main/resources/application.properties`, add two lines:
+
+```properties
+spring.mvc.apiversion.use.header=X-API-Version
+spring.mvc.apiversion.default=1
+```
+
+The first line names the header in which a client writes its version. The second line decides for the clients that send no
+such header. The old phone apps have never heard of versions, and for them everything must stay as it was.
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/12-request-bodies && mvn -q -o package -DskipTests && java -jar target/request-bodies.jar
+```
+
+In the second terminal, ask three times: without a version, for version 2, and for a version 3 that does not exist.
+
+```bash run
+curl localhost:8080/products/1/view; echo; curl -H "X-API-Version: 2" localhost:8080/products/1/view; echo; curl -H "X-API-Version: 3" localhost:8080/products/1/view
+```
+
+```text
+{"id":1,"name":"Mango kulfi","price":"Rs 20.00"}
+{"id":1,"name":"Mango kulfi","price":2000,"currency":"INR"}
+{"timestamp":"2026-12-24T02:41:11.999Z","status":400,"error":"Bad Request","path":"/products/1/view"}
+```
+
+One address, two shapes, and the phone apps notice nothing. A version that nobody offers is refused with `400`.
+
+Behind both answers stands the same `Product`. Only the last step differs, the DTO. That is the reward for keeping the two
+apart: the shop can change what it sends without touching what it stores.
+
+Two slips, and what they look like:
+
+- **The default is missing.** Then every request that names no version answers `400`, also `GET /products`, which has no
+  second version at all.
+- **The header setting is missing.** Then the app does not start, and the log ends with `API version specified, but no
+  ApiVersionStrategy configured`.
+
+Which way should you choose at work? The version in the path is more common: everyone sees it in the address, and can try it
+in a browser. The header keeps one address for one thing. More important than the choice is the promise behind it: the old
+version goes on working until its last client has moved.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 A client POSTs `{"name": "Kulfi", "pricePaise": 2000, "discount": 50}`, and `NewProduct` has no `discount`. What happens?
@@ -293,6 +375,9 @@ You can now accept data safely and control exactly what you send:
   cases your method never runs.
 - **DTOs**: an input DTO holds only what a client may set (no **mass assignment**); an output DTO holds only
   what a client may see (no leaks); the internal model holds everything.
+- **A second version**: when a field must go, or change its name or its type, `version = "2"` on a new method serves the new
+  shape. Clients name the version in a header, and those that name none keep the old one
+  (`spring.mvc.apiversion.default=1`).
 - Money in paise, formatted with `String.format("Rs %d.%02d", paise / 100, paise % 100)`.
 
 :::photo{src="/lesson-images/spring/spring-12-notes.webp" alt="Sketchnote: Request bodies and DTOs. The client sends JSON in the body, and @RequestBody turns it into a Java object. Flow: JSON body, Jackson, input DTO, stored model, output DTO. Remember: no Content-Type header gives 415; broken JSON gives 400; an input DTO holds only what clients may set; an output DTO holds only what clients may see." ai="true"}

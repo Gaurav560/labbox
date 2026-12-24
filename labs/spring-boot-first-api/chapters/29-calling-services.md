@@ -329,6 +329,108 @@ needs to know "not now", but you will want to know tomorrow whether the supplier
 version writes `log.warn("Supplier failed for {}: {}", sku, e.getMessage())`.
 :::
 
+:::step{type=try title="Ask ahead of time: a job on a clock" file="29-calling-services/src/main/java/com/shop/supplier/StockWatch.java" line="26-35"}
+Your API now stays calm on a bad day. But look at a good day too. Say the shop's start page shows how many kulfis and samosas
+the supplier has. Ten thousand customers open the page, so the supplier is asked ten thousand times, and every customer
+waits for its answer. And yet the number hardly changes from one second to the next.
+
+So turn it around. The app asks **ahead of time**, every ten seconds, and remembers the answer. A customer gets the
+remembered number at once. For this you need a method that no request calls. A clock calls it: a **scheduled job**.
+
+Most of it is there already. `StockWatch`, on the right, asks for the shop's favourites and keeps the numbers. When the
+supplier fails, the last number stays:
+
+```java
+    public void ask() {
+        for (String sku : FAVOURITES) {
+            try {
+                known.put(sku, supplier.available(sku));
+            } catch (RestClientException e) {
+                log.warn("Supplier failed for {}, the last number stays: {}", sku, e.getMessage());
+            }
+        }
+    }
+```
+
+`FavouritesController` answers `GET /favourites` with the numbers that are known. Right now that is `{}`, because nobody ever
+calls `ask()`. Two annotations change that.
+
+**1. Give the method its clock.** In `StockWatch.java`, above `public void ask()`:
+
+```java
+    @Scheduled(fixedDelay = 10, timeUnit = TimeUnit.SECONDS)
+```
+
+```java
+import java.util.concurrent.TimeUnit;
+import org.springframework.scheduling.annotation.Scheduled;
+```
+
+It means: run once right after the start, and then again whenever ten seconds have passed since the last run ended.
+
+**2. Switch the clocks on.** Spring looks for such methods only when you ask for it. In `ShopApiApplication.java`, above the
+class:
+
+```java
+@EnableScheduling
+```
+
+```java
+import org.springframework.scheduling.annotation.EnableScheduling;
+```
+
+The supplier must run again, in Terminal 1:
+
+```bash run
+cd /workspace/29-calling-services/supplier && java FakeSupplier.java
+```
+
+Build the Shop API and start it again in Terminal 2:
+
+```bash run
+cd /workspace/29-calling-services && mvn -q -o package -DskipTests && java -jar target/calling-services.jar
+```
+
+And ask in Terminal 3, twice:
+
+```bash run
+curl -w "\ntook %{time_total}s\n" localhost:8080/favourites
+```
+
+The second time, our lab machine said:
+
+```text
+{"SAM-1":120,"KUL-1":120}
+took 0.003578s
+```
+
+(The first request after a start is always slower; ours took 0.05 seconds. The two favourites may come in either order.)
+
+Then only watch for a while. Every ten seconds the supplier's terminal shows two more questions, and nobody has sent a
+request. Now stop the supplier with Ctrl+C, wait ten seconds, and send the same request again. The customers still get their
+answer at once. Only Terminal 2 tells you what is going on, in a thread called `scheduling-1`:
+
+```text
+WARN 6189 --- [shop-api] [   scheduling-1] com.shop.supplier.StockWatch             : Supplier failed for KUL-1, the last number stays: I/O error on GET request for "http://localhost:9099/stock/KUL-1": Connection refused (connect failed)
+```
+
+Start the supplier again, and the next run finds it. You need not do anything.
+
+An answer that you keep and give out again is called a **cache**. Its price: the number can be ten seconds old. That is fine
+for "about 120 left" on a start page. At the checkout it is not, and there you ask the supplier directly, as before. So
+before you keep an answer, ask yourself how old it may be.
+
+What you should know before you write a job at work:
+
+- **All jobs share one thread**, unless you set `spring.task.scheduling.pool.size`. We gave a second job a pause of three
+  seconds, and the first one had to wait for it every time. So the timeout from your last task helps here as well.
+- **An exception does not stop the clock.** Spring writes it into the log, and the next run comes as planned.
+- **Every copy of your app has its own clock.** With three copies, the job runs three times. For a question to the supplier
+  that does no harm. For a job that sends out invoices, it does.
+- **For a fixed time of day** there is `@Scheduled(cron = "0 0 6 * * *")`: every day at six, in the time zone of the machine
+  (on servers often UTC). The six places are second, minute, hour, day, month and day of the week.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Which exception does RestClient throw when the read timeout passes?
@@ -367,7 +469,7 @@ protect the whole app, not just one endpoint.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: other clients, retries, circuit breakers, and declarative clients"}
+:::step{type=deep-dive title="Go deeper: other clients, retries, circuit breakers, and caches"}
 **Other clients you will meet.** `RestTemplate` is Spring's older HTTP client, and nearly every older project uses it. It
 is deprecated since Spring Framework 7.1 and will be removed in version 8, so write new code with `RestClient`.
 `WebClient` belongs to Spring's other, reactive web framework (WebFlux), where no thread ever waits. In an app like this
@@ -399,6 +501,15 @@ Since Spring Boot 4, two lines more are enough. `@ImportHttpServices(group = "we
 configuration class makes it a bean, and `spring.http.serviceclient.weather.base-url` in `application.properties` says
 where the service lives. Spring builds the implementation, much like Spring Data builds repositories.
 
+**Spring keeps answers too.** With `spring-boot-starter-cache` in the `pom.xml` and `@EnableCaching`, a method marked
+`@Cacheable("stock")` runs only once for each sku, and after that Spring gives out the kept answer. The simple store it
+starts with never forgets anything. For answers that must not get old, teams put Caffeine or Redis behind it, which can
+throw an answer away after some seconds.
+
+**Work after the answer.** With `@EnableAsync`, a call to a method marked `@Async` returns at once, and the method runs in
+another thread. It is meant for work the customer need not wait for, like the mail after an order. Like `@Transactional`, it
+works only when another bean makes the call (chapter 23).
+
 **Testing clients.** The hidden check for this chapter starts its own fake supplier inside the test (with
 `@DynamicPropertySource` to point `supplier.base-url` at it). WireMock is a popular library for exactly that.
 :::
@@ -413,6 +524,8 @@ You can now call other services safely:
   `ResourceAccessException`, all `RestClientException`s. Decide what each answer **means** for you (404 = 0 here).
 - **Always set timeouts**; one slow dependency can otherwise use up every thread.
 - A failing dependency becomes a fast **503** from your API.
+- **`@Scheduled`** (with `@EnableScheduling`) runs a method on a clock, without any request. A job can fetch answers ahead of
+  time, so that customers never wait for another service.
 
 :::photo{src="/lesson-images/spring/spring-29-notes.webp" alt="Sketchnote: Calling other services. Your app becomes a client, and every answer needs a meaning. Flow: RestClient GET, the supplier answers or not, you decide what each answer means, too slow gives a fast 503. Remember: the base URL is a setting; 4xx, 5xx and no answer become exceptions; always set timeouts; a failing dependency becomes a fast 503." ai="true"}
 One page of notes for this chapter.

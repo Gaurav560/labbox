@@ -78,7 +78,7 @@ class Ch20Check {
             int admin = admin(get("/admin/report"));
             if (staff != 200 || admin != 200) {
                 String who = staff != 200 ? "staff with password staff123" : "admin with password admin123";
-                R.fail(task, "The user " + who + " should be able to read the report." + ((staff != 200 ? staff : admin) == 401 ? " Are the name and the password right, and does {noop} stand before the password?" : ""), "200", String.valueOf(staff != 200 ? staff : admin));
+                R.fail(task, "The user " + who + " should be able to read the report." + ((staff != 200 ? staff : admin) == 401 ? " Are the name and the password right? A plain password needs {noop} in front of it. A hash must be there completely, from {bcrypt} to its end." : ""), "200", String.valueOf(staff != 200 ? staff : admin));
                 return;
             }
             int wrong = ask(get("/admin/report").with(httpBasic("staff", "nope"))).getStatus();

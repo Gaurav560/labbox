@@ -246,7 +246,111 @@ whether a transaction was running:
 So make your transactional methods `public` and call them from another bean. Then you never have to think about this table.
 
 This is the same proxy mechanism behind other Spring annotations too (caching, security on methods). Once you
-know it, the behaviour makes sense.
+know it, the behaviour makes sense. In the next step you give the proxy some work of your own.
+:::
+
+:::step{type=try title="An aspect of your own: time every service method" file="23-transactions/src/main/java/com/shop/timing/TimingAspect.java" line="1-3"}
+`@Transactional` adds work around a method, and the code of the method stays as it was. You can do the same with your own
+code.
+
+Say the shop feels slow, and you want to know which service method takes the time. You could write a stopwatch into every
+method of every service: the same four lines again and again, in methods that are about orders and stock. An **aspect** is
+a class that holds such code **once**. Spring's proxy then runs it around every method you choose. The technique is called
+**aspect-oriented programming**, or **AOP** for short.
+
+`TimingAspect.java`, on the right, is still empty. Replace what is in it with this class:
+
+```java
+package com.shop.timing;
+
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
+import org.aspectj.lang.annotation.Aspect;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+@Aspect
+@Component
+public class TimingAspect {
+
+    private static final Logger log = LoggerFactory.getLogger(TimingAspect.class);
+
+    @Around("execution(* com.shop..*Service.*(..))")
+    public Object time(ProceedingJoinPoint call) throws Throwable {
+        long start = System.nanoTime();
+        try {
+            return call.proceed();
+        } finally {
+            long millis = (System.nanoTime() - start) / 1_000_000;
+            log.info("{} took {} ms", call.getSignature().toShortString(), millis);
+        }
+    }
+}
+```
+
+- **`@Aspect`** says that this class holds code to run around other methods. **`@Component`** makes it a bean, as always.
+  Spring looks for aspects only among its beans.
+- **`@Around("...")`** says around which methods. The text in it is called a **pointcut** (more on it below).
+- **`call.proceed()`** runs the real method. Whatever that returns must go back to the caller, so we `return` it.
+- The line in **`finally`** is written when the method ends normally, and also when it throws.
+- `log` writes a line of your own into the app's log, as in chapter 9. Chapter 27 is about such loggers.
+
+Now the pointcut, `execution(* com.shop..*Service.*(..))`, piece by piece:
+
+| piece | what it means |
+|---|---|
+| `execution(...)` | whenever a method like this runs |
+| `*` | it may return anything |
+| `com.shop..` | its class is in the package `com.shop`, or in a package below it (that is what the two dots say) |
+| `*Service` | the name of its class ends in `Service` |
+| `.*` | the method may have any name |
+| `(..)` | and any parameters |
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/23-transactions && mvn -q -o package -DskipTests && java -jar target/transactions.jar
+```
+
+Then send three requests in the second terminal: an order that works, an order that fails, and a question about the stock.
+
+```bash run
+curl -X POST localhost:8080/orders -H "Content-Type: application/json" -d '{"KUL-1": 2}'; echo; curl -X POST localhost:8080/orders -H "Content-Type: application/json" -d '{"KUL-1": 2, "SAM-1": 5}'; echo; curl localhost:8080/stock/KUL-1
+```
+
+Terminal 1 has two new lines. On our lab machine (the start of each line is cut):
+
+```text
+com.shop.timing.TimingAspect             : OrderService.placeOrder(..) took 76 ms
+com.shop.timing.TimingAspect             : OrderService.placeOrder(..) took 2 ms
+```
+
+Both orders were measured, also the one that failed, and you did not change a letter of `OrderService`. (The first request
+after a start is always slower: Java and Spring load many classes only when they are needed for the first time.) The
+question about the stock left no line: `StockController` answers it, and that name does not end in `Service`.
+
+**Now change one word of the pointcut**, so that the aspect measures the controllers instead. Build, start, and send the
+three requests again. Before you look: how many lines will there be? We got three:
+
+```text
+com.shop.timing.TimingAspect             : OrderController.place(..) took 93 ms
+com.shop.timing.TimingAspect             : OrderController.place(..) took 13 ms
+com.shop.timing.TimingAspect             : StockController.one(..) took 1 ms
+```
+
+Four things to know before you write an aspect at work:
+
+- **A wrong pointcut is silent.** If no line comes, the text fits no method, and Spring does not say so. We even left out the
+  last bracket, and the app started as if all were well. Only with
+  `--logging.level.org.springframework.aop=debug` behind the start command did it tell us `Pointcut is not well-formed`.
+- **The rule from the last step holds here too.** The stopwatch sits in the proxy, next to the transaction. A call inside
+  the same class passes by both.
+- **The library.** `@Aspect` belongs to AspectJ, and in this project it came along with the JPA starter. A project without
+  JPA adds `spring-boot-starter-aspectj`.
+- **What belongs in an aspect.** Work that many methods need, and that has nothing to do with what each of them does: times,
+  logs, permissions, transactions. A rule of the shop, like "never sell more than there is", belongs in the service. Whoever
+  reads `OrderService` cannot see that an aspect stands around it.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -315,6 +419,8 @@ Your multi-step changes are now safe:
 - **Checked exceptions commit** by default: add `rollbackFor = SomeException.class`.
 - It works through a **proxy**: use it on `public` methods that **another bean** calls. Calls on `this` skip it, and on
   `private` methods it does nothing.
+- An **aspect** (`@Aspect`, `@Around`) puts code of your own around many methods without changing them. A **pointcut** says
+  around which ones, and `proceed()` runs the real method.
 
 :::photo{src="/lesson-images/spring/spring-23-notes.webp" alt="Sketchnote: Transactions. A transaction saves changes together, or not at all. Flow: start, change rows, then return or throw, then commit all or roll back all. Remember: a RuntimeException rolls back; a checked exception commits unless listed in rollbackFor; calls on this skip the proxy; keep transactions short." ai="true"}
 One page of notes for this chapter.

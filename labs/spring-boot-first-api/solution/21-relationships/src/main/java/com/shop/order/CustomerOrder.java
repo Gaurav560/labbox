@@ -43,4 +43,10 @@ public class CustomerOrder {
     public List<OrderItem> getItems() {
         return items;
     }
+
+    /** Sets both ends: the list gets the item, and the item gets its order (that end fills the column). */
+    public void addItem(OrderItem item) {
+        items.add(item);
+        item.setOrder(this);
+    }
 }

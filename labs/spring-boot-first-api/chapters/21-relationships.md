@@ -18,20 +18,18 @@ Map orders and their items as a JPA relationship, then load the order list in on
 In a relational database, an order and its items are two tables. Each item row stores **the id of its order**
 in a column, here `order_id`:
 
-:::diagram{name="one-to-many"}
-The order_id column in order_item points back to a row in orders.
-:::
-
 ```text
 orders                         order_item
 +----+----------+              +----+---------------+----------+-------------+----------+
 | id | customer |              | id | product       | quantity | price_paise | order_id |
 +----+----------+              +----+---------------+----------+-------------+----------+
-|  1 | Asha     |  <---------  |  1 | Mango kulfi   |        2 |        2000 |        1 |
-|  2 | Ravi     |  <----+----  |  2 | Samosa        |        3 |        1800 |        1 |
-+----+----------+       +----  |  3 | Fruit custard |        1 |        3000 |        2 |
+|  1 | Asha     |  <----+----  |  1 | Mango kulfi   |        2 |        2000 |        1 |
+|  2 | Ravi     |  <-+  +----  |  2 | Samosa        |        3 |        1800 |        1 |
++----+----------+    +-------  |  3 | Fruit custard |        1 |        3000 |        2 |
                                +----+---------------+----------+-------------+----------+
 ```
+
+Read the last column: the kulfi and the samosas belong to order 1, Asha's. The custard belongs to order 2, Ravi's.
 
 A column that holds another table's primary key is a **foreign key**. The link always lives on the "many"
 side: many items point to one order. An order row knows nothing about its items; you find them by asking
@@ -82,13 +80,15 @@ Three details to read slowly:
   already mapped by the field called `post` in `Comment`". Without it, JPA would think these are two
   different relationships and invent an extra table.
 - **`cascade = CascadeType.ALL`** means: whatever you do to the post (save, delete), do it to its comments
-  too. Save a new post with three comments, and all four rows are inserted.
+  too. Save a new post with three comments, and all four rows are inserted. (Each comment must also know its post. Right
+  after your first task you will see what happens when it does not.)
 :::
 
 :::step{type=try title="The project, unmapped" file="21-relationships/src/main/java/com/shop/order/OrderItem.java" line="21-23"}
 This chapter's project has `CustomerOrder` (in a table called `orders`, because `order` is a reserved word in
 SQL) and `OrderItem`. Look at `OrderItem.java` on the right: the `order` field is a plain field, with no
-mapping. Build the app and start it in Terminal 1:
+mapping. (The other package, `com.shop.product`, is for a later step. Leave it closed for now.) Build the app and start
+it in Terminal 1:
 
 ```bash run
 cd /workspace/21-relationships && mvn -q -o package -DskipTests && java -jar target/relationships.jar
@@ -155,6 +155,94 @@ Usual slips:
 - `cascade` is missing. Nothing looks wrong yet, but a new order would be saved without its items.
 :::
 
+:::step{type=try title="Saving an order: set both ends" file="21-relationships/src/main/java/com/shop/order/PlaceOrderService.java" line="18-24"}
+Reading an order works. Now save one. Farah has a kachori in her cart. In the database it is already a row of
+`order_item`, number 8, but it belongs to no order yet: its `order_id` is empty. When Farah orders, `PlaceOrderService`
+(on the right) makes a new order, puts the item into the order's list, and saves the order.
+
+Stop the app in Terminal 1 with Ctrl+C. Start it again so that it shows every SQL statement:
+
+```bash run
+cd /workspace/21-relationships && java -jar target/relationships.jar --spring.jpa.show-sql=true
+```
+
+Place Farah's order, then ask for it. It is the sixth order, so its id is 6:
+
+```bash run
+curl -X POST "localhost:8080/orders?customer=Farah&item=8"; echo; curl localhost:8080/orders/6; echo
+```
+
+```text
+{"id":6,"customer":"Farah","items":1,"totalPaise":2200}
+{"id":6,"customer":"Farah","items":0,"totalPaise":0}
+```
+
+The same order, a moment later, and the kachori is gone. There was no error, neither in the answer nor in the log. In a
+real shop, Farah would get an empty box.
+
+Terminal 1 shows what the first request told the database. A `select` loads the item, and then there is only this:
+
+```text
+Hibernate: insert into orders (customer,id) values (?,default)
+```
+
+The order was saved. But no statement changed `order_item`, so the kachori still has an empty `order_id`.
+
+:::diagram{name="one-to-many"}
+One link, two Java fields. Only the field in the item fills the column order_id.
+:::
+
+Why? In Java, this link has **two ends**: the list in the order, and the `order` field in the item. The database has only
+one place for it, the column `order_id`, and JPA fills that column from the side that owns it: the item's `order` field.
+A list with `mappedBy` is only for reading. We put the item into the list, but nobody told the item its order. (The first
+answer still said `"items":1`, because it was made from the Java objects in memory, and there the list was right.)
+
+So whoever adds an item has to set both ends. To make sure that nobody forgets one of them, put both lines into one method.
+That takes three small changes. **First**, the item needs a way to learn its order. In `OrderItem.java`, below
+`getPricePaise()`:
+
+```java
+    public void setOrder(CustomerOrder order) {
+        this.order = order;
+    }
+```
+
+**Second**, the method that sets both ends. In `CustomerOrder.java`, below `getItems()`:
+
+```java
+    public void addItem(OrderItem item) {
+        items.add(item);
+        item.setOrder(this);
+    }
+```
+
+**Third**, use it. In `PlaceOrderService.java`, replace `order.getItems().add(item);` with:
+
+```java
+        order.addItem(item);
+```
+
+Build and start again (Ctrl+C first), then place the order once more. The database is new after each start, so it is order 6
+again:
+
+```bash run
+cd /workspace/21-relationships && mvn -q -o package -DskipTests && java -jar target/relationships.jar --spring.jpa.show-sql=true
+```
+
+```bash run
+curl -X POST "localhost:8080/orders?customer=Farah&item=8"; echo; curl localhost:8080/orders/6; echo
+```
+
+```text
+{"id":6,"customer":"Farah","items":1,"totalPaise":2200}
+{"id":6,"customer":"Farah","items":1,"totalPaise":2200}
+```
+
+And after the `insert`, the log now has a second statement: `update order_item set order_id=?,...`. The kachori has found its
+order. Make this a habit: every list with `mappedBy` gets an `add...` method like this one, and the rest of your code uses
+only that method.
+:::
+
 :::step{type=concept title="Lazy loading: items arrive when you touch them"}
 When JPA loads an order, does it also load its items? By default, for a `@OneToMany` list: **no**. The list is
 **lazy**. JPA puts a placeholder in `items`, and only when your code first *uses* it (`order.getItems().size()`,
@@ -163,11 +251,12 @@ a loop over it) does JPA run a second query to fetch them.
 That is usually a good idea. If a screen only shows customer names, loading every item of every order would
 be wasted work.
 
-There is one condition: the lazy loading needs an open connection to the database (a **persistence context**,
-JPA's working session) at the moment you touch the list. That is why `OrderService`'s methods are marked
-`@Transactional(readOnly = true)`: the session stays open for the whole method, so the items can still be
-loaded inside it. (Chapter 23 is all about `@Transactional`; for now, read it as "keep the database session open for this
-method".)
+There is one condition: JPA's working **session** must still be open at the moment you touch the list. The session is the
+time in which JPA looks after the objects it has loaded: it remembers them, and it can load more for them. (Its official
+name is the **persistence context**, and the object that runs it is the `EntityManager`. Your repositories use it for you.)
+That is why `OrderService`'s methods are marked `@Transactional(readOnly = true)`: the session stays open for the whole
+method, so the items can still be loaded inside it. (Chapter 23 is all about `@Transactional`; for now, read it as "keep
+the session open for this method".)
 
 Touch a lazy list after the session is closed, and you get the infamous `LazyInitializationException`. We removed the
 `@Transactional` line from `summary` to see it. `GET /orders/1` answered with a 500, and the log said:
@@ -192,7 +281,8 @@ Lazy loading has a trap. Look at `OrderService.summaries()`:
 return repository.findAll().stream().map(OrderService::toSummary).toList();
 ```
 
-and `toSummary` calls `o.getItems()` for each order. Stop the app in Terminal 1 with `Ctrl+C`, and start it with SQL logging:
+and `toSummary` calls `o.getItems()` for each order. Stop the app in Terminal 1 with `Ctrl+C`, and start it afresh with SQL
+logging (Farah's order is gone then, and we are back at five orders):
 
 ```bash run
 cd /workspace/21-relationships && java -jar target/relationships.jar --spring.jpa.show-sql=true
@@ -298,16 +388,91 @@ back), or writing table names (`orders`, `order_item`) in JPQL instead of the en
 `o.items`). With the table name the app stops with `Could not resolve root entity 'orders'`.
 :::
 
+:::step{type=try title="Many to many, and one to one" file="21-relationships/src/main/java/com/shop/product/Product.java" line="25-35"}
+One order has many items: that is the relationship you will meet most often. There are two more kinds.
+
+A mango kulfi is *sweet* and *cold*. *Sweet* is also the fruit custard. So one product has many tags, and one tag is on
+many products. This is a **many-to-many** relationship.
+
+Where can the foreign key go now? A column `tag_id` in `product` has room for one tag only. A column `product_id` in `tag`
+has room for one product only. So neither of the two tables can hold the link. It gets a table of its own, a **join
+table**, with one row for each pair:
+
+```text
+product                   product_tag                 tag
++----+---------------+    +------------+--------+    +----+-------+
+| id | name          |    | product_id | tag_id |    | id | name  |
++----+---------------+    +------------+--------+    +----+-------+
+|  1 | Mango kulfi   |    |          1 |      1 |    |  1 | sweet |
+|  2 | Samosa        |    |          1 |      3 |    |  2 | fried |
+|  3 | Kachori       |    |          2 |      2 |    |  3 | cold  |
+|  4 | Fruit custard |    |          3 |      2 |    +----+-------+
++----+---------------+    |          4 |      1 |
+                          +------------+--------+
+```
+
+Read the first two rows of the middle table: product 1 has tag 1, and product 1 has tag 3. The mango kulfi is sweet and cold.
+
+This project has these tables too, in the package `com.shop.product`. On the right you see how `Product.java` maps them.
+There is no Java class for the join table. `@JoinTable` gives JPA its name and its two columns, and JPA does the rest:
+`joinColumns` is the column that points to this side (the product), `inverseJoinColumns` the one that points to the other
+side (the tag).
+
+The app of your last task is still running. Ask it for everything that is fried:
+
+```bash run
+curl "localhost:8080/products?tag=fried"; echo
+```
+
+```text
+[{"name":"Kachori","calories":310,"tags":["fried"]},{"name":"Samosa","calories":260,"tags":["fried"]}]
+```
+
+Terminal 1 shows one query for it, which goes from `product` through `product_tag` to `tag`. (`ProductRepository` asks for
+it with `join fetch`, as you did a moment ago.)
+
+**Now change the links yourself.** The fruit custard is served cold too. Open `src/main/resources/data.sql`. Its last line
+fills `product_tag`: add the pair for product 4 and tag 3, `(4, 3)`. Then build and start again:
+
+```bash run
+cd /workspace/21-relationships && mvn -q -o package -DskipTests && java -jar target/relationships.jar --spring.jpa.show-sql=true
+```
+
+```bash run
+curl "localhost:8080/products?tag=cold"; echo
+```
+
+```text
+[{"name":"Fruit custard","calories":220,"tags":["cold","sweet"]},{"name":"Mango kulfi","calories":180,"tags":["cold","sweet"]}]
+```
+
+**One to one** is where the calories come from. Each product has one food label, and each label belongs to one product.
+In the table it is a foreign key column like `order_id`, with one more rule: no value may come twice. That is
+`unique = true` in `Product.java`, on the field `label`.
+
+Which of the three do you need? Two questions decide it:
+
+| Can one A have many B? | Can one B have many A? | Relationship | In the database |
+|---|---|---|---|
+| yes | no | one-to-many | a foreign key in the table of B |
+| yes | yes | many-to-many | a join table |
+| no | no | one-to-one | a foreign key that is `unique` |
+
+One more thing from practice. A join table that JPA looks after holds the two ids and nothing else. As soon as the link has
+something of its own to say, make it an entity. You know one already: `order_item` links an order with a product, and it
+also says how many, and at what price.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-In a one-to-many between Order and OrderItem, which table has the foreign key column?
+Your code calls `order.getItems().add(item)` and saves the order. Loaded again, the order has 0 items. What is missing?
 :::
-- [ ] `orders`, because an order has the items
-- [x] `order_item`, the table of the items
-- [ ] A third table that links the two
+- [ ] `cascade`: the item was not saved at all
+- [x] `item.setOrder(order)`: its `order_id` is empty
+- [ ] `join fetch`: the item was saved, but not loaded
 :::explain
-The link lives on the "many" side: each item row stores its order's id. That is why `@JoinColumn` goes on
-`OrderItem.order`, and `mappedBy` on `CustomerOrder.items`.
+JPA fills the column `order_id` from the item's side, because that side owns the link. A list with `mappedBy` is only for
+reading. A method like `order.addItem(item)` sets both ends, so nobody can forget one.
 :::
 :::
 
@@ -342,6 +507,14 @@ everywhere, even where nobody needs them. And it does not even cure N+1: we trie
 Keep relationships lazy, and fetch what each use case needs (`left join fetch`, or
 `@EntityGraph(attributePaths = "items")` on a repository method, which makes the same left join).
 
+**Taking an item out again.** `order.getItems().remove(item)` changes the list in memory, and nothing else: we tried it, and
+the row stayed in the table, still with its `order_id`. Write `@OneToMany(..., orphanRemoval = true)` when an item without its
+order makes no sense. Then taking it out of the list deletes the row.
+
+**Why a `Set` for the tags?** A list may hold the same tag twice, so JPA does not know which row to delete. We took one tag
+away from the mango kulfi to see it. With the `Set`, Hibernate deleted that one row of `product_tag`. With a `List`, it
+deleted all rows of the product and wrote the remaining one again.
+
 **@ManyToOne is eager by default.** The other direction (an item loading its order) is eager unless you write
 `@ManyToOne(fetch = FetchType.LAZY)`, which is a good habit on large models.
 
@@ -357,6 +530,10 @@ You can now map and load related data, efficiently:
 - A **foreign key** column on the "many" side links rows: one order, many items.
 - **`@ManyToOne` + `@JoinColumn(name = "...")`** on the owning (many) side; **`@OneToMany(mappedBy = "...")`** on
   the other; **`cascade = CascadeType.ALL`** to save and delete them together.
+- The column is filled from the owning side only. A method like **`order.addItem(item)`** sets both sides; without it the item
+  is saved, but it belongs to no order.
+- **Many-to-many** needs a **join table** with one row per pair (`@ManyToMany` + `@JoinTable`). **One-to-one** is a foreign key
+  that is `unique`.
 - `@OneToMany` collections are **lazy** by default: loaded when first touched, inside an open session
   (`@Transactional`). `spring.jpa.open-in-view=false` makes that session end with the method.
 - **N+1**: a list of N entities plus one query per entity for a lazy relationship. Spot it in the SQL log.

@@ -2,15 +2,21 @@ package com.shop.check;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import com.shop.stock.OrderService;
+import com.shop.stock.OutOfStockException;
 import com.shop.stock.PaymentDeclinedException;
 import com.shop.stock.StockItem;
 import com.shop.stock.StockRepository;
+import org.aspectj.lang.annotation.Aspect;
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.util.AopTestUtils;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -19,6 +25,34 @@ class Ch15Check {
     OrderService orders;
     @Autowired
     StockRepository stock;
+    @Autowired
+    ApplicationContext app;
+
+    private interface Order {
+        void at(OrderService service) throws Exception;
+    }
+
+    /**
+     * The chapter also lets the learner write an aspect, and that stands in front of the service. When the method itself
+     * still throws, but its caller hears nothing, the aspect is what keeps the exception to itself: say so.
+     */
+    private boolean aspectInTheWay(String task, String method, Class<? extends Exception> expected, Order order) {
+        String aspects = app.getBeansWithAnnotation(Aspect.class).values().stream().map(a -> AopUtils.getTargetClass(a).getSimpleName())
+                .sorted().collect(Collectors.joining(" and "));
+        if (aspects.isEmpty()) {
+            return false;
+        }
+        try {
+            order.at(AopTestUtils.getUltimateTargetObject(orders));
+            return false;
+        } catch (Exception e) {
+            if (!expected.isInstance(e)) {
+                return false;
+            }
+            R.fail(task, method + " itself refuses this order, but its caller hears nothing of that: " + aspects + " stands in front of it. An aspect must run the method with call.proceed(), return what it gives back, and let its exceptions through.");
+            return true;
+        }
+    }
 
     int qty(String sku) {
         return stock.findById(sku).orElseThrow().getQuantity();
@@ -43,6 +77,11 @@ class Ch15Check {
                 refused = true;      // OutOfStockException
             }
             int after = qty("KUL-1");
+            set("KUL-1", 10);
+            if (!refused && aspectInTheWay("place_order_atomic", "placeOrder", OutOfStockException.class, o -> o.placeOrder(items))) {
+                return;
+            }
+            set("KUL-1", 10);
             if (after != 10) {
                 R.fail("place_order_atomic", "The samosas ran out, yet 2 kulfis were still taken off the stock: each save committed on its own. Run placeOrder in one transaction.", "KUL-1: 10", "KUL-1: " + after);
                 return;
@@ -73,6 +112,11 @@ class Ch15Check {
                 declined = expected instanceof PaymentDeclinedException;
             }
             int after = qty("CUS-1");
+            set("CUS-1", 5);
+            if (!declined && aspectInTheWay("rollback_checked", "placePaidOrder", PaymentDeclinedException.class, o -> o.placePaidOrder(Map.of("CUS-1", 1), "DECLINE-4242"))) {
+                return;
+            }
+            set("CUS-1", 5);
             if (after != 5) {
                 R.fail("rollback_checked", "The card was declined, but the custard stayed taken: a checked exception commits by default. Tell the annotation that PaymentDeclinedException rolls back.", "CUS-1: 5", "CUS-1: " + after);
                 return;

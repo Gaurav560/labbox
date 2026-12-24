@@ -27,8 +27,8 @@ Imagine building a Java web app by hand. You would need to:
 4. Run your tests.
 5. Pack everything into something you can ship and run on a server.
 
-And repeat it, identically, on every developer's laptop and on the build server. Doing this by hand is
-slow and fragile.
+And repeat it, identically, on every developer's laptop and on the **build server** (a computer that builds and
+tests the project after every change). Doing this by hand is slow and fragile.
 
 A **build tool** does all of it from one description of your project. In the Java world the two common ones are
 **Maven** (version 1.0 came out in 2004; it uses the `pom.xml` file) and **Gradle** (2012; it uses
@@ -61,8 +61,8 @@ easiest to overlook.
 
 A parent is another pom that this one **inherits from**. Ours inherits from
 `spring-boot-starter-parent`, version `4.2.1`. That parent contains a long, carefully tested list of
-**versions** for hundreds of libraries: which Tomcat, which Jackson, which database driver, which test
-library. They have all been tested together by the Spring team for Spring Boot 4.2.1.
+**versions** for hundreds of libraries: which Tomcat, which Jackson, which test library, which **database driver**
+(the library that talks to a database). They have all been tested together by the Spring team for Spring Boot 4.2.1.
 
 That is why, further down, our dependencies have **no `<version>` line**. We do not have to choose; the
 parent already did. When you upgrade Spring Boot one day, you change this single `4.2.1`, and every
@@ -100,9 +100,8 @@ change anything):
 cd /workspace/02-maven-and-the-project && mvn -o -q dependency:tree -Dscope=compile -DoutputFile=/dev/stdout
 ```
 
-The parts: `dependency:tree` asks Maven's dependency plugin to draw the tree; `-Dscope=compile` keeps only the
-libraries the app itself uses (it leaves out the test tools); `-DoutputFile=/dev/stdout` prints the tree in the
-terminal instead of into a file.
+The parts: `dependency:tree` asks Maven's dependency plugin to draw the tree; `-Dscope=compile` leaves out the branch
+of the test tools; `-DoutputFile=/dev/stdout` prints the tree in the terminal instead of into a file.
 
 Here is part of what it printed on our lab machine (the full tree is 35 lines; `...` stands for lines we left out):
 
@@ -136,7 +135,7 @@ com.shop:demo:jar:1.0
 ```
 
 Each line is `group:artifact:jar:version:scope`. The `+-` and `\-` marks are branches: a line indented under
-another is a library that the one above needed. A library that two others need is printed only once.
+another is a library that the one above needed.
 
 Read it like a family tree. The web starter brought:
 - **spring-boot** and **spring-boot-autoconfigure**: Spring Boot itself.
@@ -147,6 +146,12 @@ Read it like a family tree. The web starter brought:
 - **spring-web** and **spring-webmvc**: Spring's web layer, which you will use from the next chapter.
 - **spring-boot-jackson**, **spring-boot-tomcat** and **spring-boot-webmvc**: one small Spring Boot module for each of
   these libraries. It holds the code that sets the library up for you. Chapter 8 looks inside them.
+
+One thing about this picture can fool you. Maven draws each library **only once**, even when several others need it: at
+the place nearest to the top. For five libraries of our app that place is under the test starter, whose branch we left
+out: `spring-core`, `slf4j-api`, `commons-logging`, `jspecify` and `spring-boot-web-server`. They are in the app, but
+not in this drawing. To know for sure what the app gets, ask for the plain list instead of the tree:
+`mvn -o dependency:list -DincludeScope=runtime` names all 33 libraries, and the 6 starters that brought them.
 
 One entry in your pom; a whole web stack in your project. (The `-o` option means **offline**: your lab machine
 already has every library downloaded, so Maven does not need the internet. On your own computer, the first build
@@ -230,8 +235,9 @@ The jar is 20,307,472 bytes, about 20 MB, and it is called `demo.jar` because th
 `BOOT-INF/lib/` inside it holds 34 libraries: the 33 of the web starter and `spring-boot-jarmode-tools`, a small helper
 that the Spring Boot plugin adds. Your own classes are in `BOOT-INF/classes/`. Everything the app needs, in one file.
 
-Are you surprised by the date, 1 February 1980? It is not a mistake. Maven gives everything it packs this one fixed
-date, so that the same code always makes exactly the same file. This is called a *reproducible build*.
+Are you surprised by the date, 1 February 1980? It is not a mistake. Since version 3.10, Maven gives everything it
+packs this one fixed date, so that the same code always makes exactly the same file. This is called a *reproducible
+build*. (With an older Maven on your own computer, you see the time of the build there.)
 
 :::diagram{name="fat-jar"}
 What our lab machine found inside demo.jar: your code, the libraries, Spring Boot's launcher (the code that starts your app from inside the jar), and the manifest.
@@ -296,10 +302,15 @@ a single line of Java for any of it.
 
 Stop the app with Ctrl+C in Terminal 1, then press **Check**.
 
-Usual slips: the dependency written outside `<dependencies>`, or with a `<version>` that does not match the
-parent (leave the version out). And if an app from an earlier chapter is still running in another terminal, the
-new one stops at start-up with `Web server failed to start. Port 8080 was already in use.`, and your curl reaches
-the *old* app instead (which answers 404 for `/actuator/health`). Stop the old one with Ctrl+C first.
+If curl answers **404** instead, look for one of these:
+
+- You copied the block of the test starter, and its line `<scope>test</scope>` came along. Then only the tests get the
+  Actuator, and the finished app does not. Take that line out.
+- An app from an earlier chapter is still running in another terminal. The new one then stops at start-up with
+  `Web server failed to start. Port 8080 was already in use.`, and your curl reaches the *old* app. Stop the old one
+  with Ctrl+C first.
+
+And if the build itself fails: the block must stand inside `<dependencies>`, and it needs no `<version>`.
 :::
 
 :::step{type=task task=project_identity title="Your turn: give the project its real name"}
@@ -321,6 +332,9 @@ itself. Press **Check**.
 
 Usual slip: changing the `<artifactId>` inside `<parent>` (that one must stay `spring-boot-starter-parent`, or
 Maven cannot find the parent and the build fails).
+
+(In other projects you will meet `<finalName>${project.artifactId}</finalName>`. It copies the name from the line
+above, so nobody has to change it in two places. That is fine here too.)
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -374,6 +388,15 @@ same starters as what it generates. (On that page, the web starter is called *Sp
 **Gradle** does the same job as Maven with a different file (`build.gradle`, written in Groovy or Kotlin
 instead of XML). The ideas are identical: coordinates, dependencies, a Spring Boot plugin that builds a
 fat jar. If you can read a pom, you can read a build.gradle in an afternoon.
+
+**The four scopes.** A dependency without a `<scope>` has the scope *compile*: your code uses it, and it goes into the
+jar. *test* is for the tests only. *runtime* means: not for your code, but the running app needs it (chapter 19
+adds its database this way). *provided* means: my code uses it, and the place where the app runs brings it.
+
+**Another version than the parent's.** Sometimes you need a newer version of one library, for example because of a
+security fix. The parent keeps each version in a property, and a line in your own `<properties>` wins. For Tomcat the
+property is `<tomcat.version>`: put it there with the number you need, and only Tomcat changes. Take the line out again
+with the next Spring Boot update, or you will stay on the old Tomcat without noticing.
 
 **Useful commands:** `mvn clean` deletes `target/`; `mvn test` runs only up to the tests;
 `mvn spring-boot:run` compiles and starts the app in one go, without making a jar.

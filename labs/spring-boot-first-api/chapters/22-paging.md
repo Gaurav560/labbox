@@ -158,7 +158,8 @@ List<Customer> joinedRecently(@Param("city") String city, @Param("since") LocalD
 
 Why not plain SQL? JPQL keeps working if you rename a column (you only change the entity mapping), it is checked
 when the app starts (a misspelt field stops the start-up), and Hibernate translates it for whichever database you
-use. (For the rare query only plain SQL can express, `@Query(value = "...", nativeQuery = true)` exists.)
+use. (A query that only plain SQL can express is possible too, with `@Query(value = "...", nativeQuery = true)`, or with
+`JdbcClient`, which you meet at the end of this chapter.)
 
 Never build a query by gluing strings with user input: `"... where city = '" + city + "'"`. That is how **SQL
 injection** happens. Parameters (`:city`) are always passed safely, separately from the query text.
@@ -209,6 +210,92 @@ Usual slips:
   `Could not resolve attribute 'price_paise' of 'com.shop.product.Product'`.
 - `from product` (the table) instead of `from Product` (the entity): `Could not resolve root entity 'product'`.
 - The name after the colon and the name in `@Param` are not the same. The app starts, but the request gets a 500.
+:::
+
+:::step{type=try title="Plain SQL with JdbcClient: a price report" file="22-paging/src/main/java/com/shop/report/PriceReport.java" line="19-21"}
+Every query so far gave back whole products. Some questions have another kind of answer. The owner of the shop asks: "How
+many products do we have in each category, and how far apart are their prices?" The answer is not a product. It is one
+line for each category, worked out from many rows.
+
+For such questions, many teams write the SQL themselves. Spring's **`JdbcClient`** sends it to the database and makes an
+object out of every row that comes back. It came into this project with the JPA starter, so it is ready to use.
+
+The project has a small report that is not finished yet. `CategoryPrices` is one line of it:
+
+```java
+public record CategoryPrices(String category, int products, int cheapest, int dearest) {
+}
+```
+
+`ReportController` answers `GET /reports/prices`. `PriceReport`, on the right, should read the lines from the database, but it
+gives back an empty list. Replace its `return` line with this:
+
+```java
+        return jdbc.sql("""
+                        select category, count(*) as products, min(price_paise) as cheapest, max(price_paise) as dearest
+                        from product
+                        where price_paise >= :min
+                        group by category
+                        order by category
+                        """)
+                .param("min", min)
+                .query(CategoryPrices.class)
+                .list();
+```
+
+From top to bottom:
+
+- **`sql(...)`** takes real SQL, with the **table** `product` and its **column** `price_paise`. (Between `"""` and `"""` a text
+  may go over several lines.) `group by category` makes one row out of all products of a category, and `count`, `min` and
+  `max` look at the products behind that row.
+- **`param("min", min)`** fills in `:min`. As in JPQL, the value travels apart from the query, so it is safe from SQL injection.
+- **`query(CategoryPrices.class)`** makes a `CategoryPrices` out of each row. Every column finds its place in the record by its
+  **name**. That is why the SQL says `as products`, `as cheapest` and `as dearest`.
+- **`list()`** gives you all rows. When you expect at most one, take `optional()`.
+
+Build and start again in Terminal 1. This time a log setting shows the SQL, because `show-sql` only knows what Hibernate sends:
+
+```bash run
+cd /workspace/22-paging && mvn -q -o package -DskipTests && java -jar target/paging.jar --logging.level.org.springframework.jdbc.core=debug
+```
+
+Ask for the report in the second terminal, first over all products, then only over those that cost Rs 20 or more:
+
+```bash run
+curl localhost:8080/reports/prices; echo; curl "localhost:8080/reports/prices?min=2000"
+```
+
+```text
+[{"category":"snacks","products":4,"cheapest":1800,"dearest":4000},{"category":"sweets","products":2,"cheapest":2000,"dearest":3000}]
+[{"category":"snacks","products":3,"cheapest":2200,"dearest":4000},{"category":"sweets","products":2,"cheapest":2000,"dearest":3000}]
+```
+
+Six products, two lines. In the second answer the samosa for 1800 paise is out, so only three snacks are left. Terminal 1
+shows what the database received, with a `?` in the place of the value:
+
+```text
+o.s.jdbc.core.JdbcTemplate               : Executing prepared SQL statement [select category, count(*) as products, min(price_paise) as cheapest, max(price_paise) as dearest
+from product
+where price_paise >= ?
+group by category
+order by category
+]
+```
+
+(`JdbcTemplate` is the older class that does the work behind `JdbcClient`. You will meet it in many projects.)
+
+Which one do you take, and when?
+
+| | JPQL with `@Query` | SQL with `JdbcClient` |
+|---|---|---|
+| speaks of | entities and their fields | tables and their columns |
+| gives you | entities, which you can change and save | any record you like, only to read |
+| a typing mistake shows | when the app starts | when the query runs |
+| good for | the daily work with your objects | reports, and SQL that only your database knows |
+
+Take the third line seriously. We wrote `min(price)` instead of `min(price_paise)`. The app started without a word. Only the
+first request got a `500`, and the log said `Column "PRICE" not found`. So a query like this one needs a test that runs it.
+Chapter 26 shows how.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -267,6 +354,10 @@ depth. It is worth learning once you work with big tables.
 
 **Pageable with your own queries.** A `@Query` method can also take a `Pageable` and return a `Page`; Spring Data
 adds the sorting, offset and limit to your JPQL.
+
+**Databases without SQL.** Some databases store documents or simple pairs of key and value instead of tables (**NoSQL**).
+Spring Data has the same kind of repository for many of them: for MongoDB you write `extends MongoRepository<Product, String>`,
+and `findByCategory` works there too. This course stays with SQL.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -278,6 +369,8 @@ Your API can now serve big catalogues:
   `findAll(pageable)` returns a **`Page<T>`**: `content` plus size, number, totalElements, totalPages.
 - **`@Query`** with **JPQL** writes your own queries about entities and fields, with **named parameters**
   (`:name` + `@Param`), its entities and fields checked at start-up, safe from SQL injection.
+- **`JdbcClient`** runs plain SQL and makes a record out of each row: for reports, whose lines are no entity. Mistakes in it
+  show up only when it runs.
 
 :::photo{src="/lesson-images/spring/spring-22-notes.webp" alt="Sketchnote: Paging and JPQL. Let the database return one page at a time. Flow: page, size and sort in the query string, a Pageable, order by with offset and limit, a Page with the totals. Remember: Spring Data pages start at 0; a Page costs a second count query; JPQL talks about entities and fields; named parameters keep queries safe." ai="true"}
 One page of notes for this chapter.

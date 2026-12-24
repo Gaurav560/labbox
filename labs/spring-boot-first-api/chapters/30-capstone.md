@@ -298,6 +298,68 @@ with the request): a retry with the same key returns the first result instead of
 :::
 :::
 
+:::step{type=try title="At home: your shop as a Docker image" file="30-capstone/Dockerfile" line="1-15"}
+Your jar runs on every computer that has Java 25. So a server would need Java first, in the right version, and so would the
+next server. Most teams pack everything into one thing instead: a **container image**. It holds a small Linux, Java, and your
+jar. **Docker** starts it in the same way on your laptop, on a test server and in the cloud.
+
+This step is for **your own computer**, because this machine has no Docker. It is optional: Check does not ask for it. You need
+only Docker, not even Java or Maven.
+
+The recipe for an image is a **Dockerfile**. This project has one, on the right. Read it from top to bottom:
+
+| Lines | What they do |
+|---|---|
+| `FROM maven... AS build` | Start from a ready image with Maven and a JDK. This part only builds the jar. |
+| `COPY pom.xml`, then `RUN mvn ... go-offline` | Load the libraries, before your code comes in. Docker remembers each finished line. As long as the pom stays the same, it never loads them again. |
+| `COPY src`, then `RUN mvn ... package` | Now your code, and the jar as in chapter 2. |
+| `FROM eclipse-temurin:25-jre` | Start again from a smaller image. It has Java to **run** programs (a JRE), but no compiler and no Maven. |
+| `COPY --from=build` | Take only the jar out of the first part. |
+| `USER 1000` | Run as an ordinary user, not as root. |
+| `ENTRYPOINT` | The command that starts the container. |
+
+Pack the project, without `target`:
+
+```bash run
+cd /workspace && tar -czf shop.tgz --exclude=target 30-capstone && ls -lh shop.tgz
+```
+
+In VS Code (the switch **IDE | Lite** beside the terminal's tabs), right-click `shop.tgz` in the list of files and choose
+**Download...**. On your computer, unpack it, build the image and start it:
+
+```bash
+tar -xzf shop.tgz
+cd 30-capstone
+docker build -t shop-api:1.0 .
+docker run --rm -p 8080:8080 shop-api:1.0
+```
+
+`-p 8080:8080` opens the container's port 8080 on your computer. The checkout from before gives the same answer as here:
+
+```bash
+curl -X POST localhost:8080/checkout -H "Content-Type: application/json" -d '{"customerEmail": "asha@shop.in", "items": [{"sku": "KUL-1", "quantity": 2}, {"sku": "CUS-1", "quantity": 1}]}'
+```
+
+```text
+{"customerEmail":"asha@shop.in","totalPaise":7000,"id":1}
+```
+
+On our laptop the first build took 2 minutes, almost all of it for downloads. After a change in one Java class it took 17
+seconds. The image needs 579 MB on the disk, and 167 MB travel to a server.
+
+Settings still come from outside, as in chapter 7. `-e` gives the container an environment variable:
+
+```bash
+docker run --rm -p 8080:9000 -e SERVER_PORT=9000 -e LOGGING_LEVEL_ROOT=warn shop-api:1.0
+```
+
+So one image serves everywhere: the test server and production differ only in their settings. To bring it to a server you push
+it to a **registry**, a store for images (`docker push`), and the server pulls it from there. Kubernetes does this for many
+servers at once, and asks the health endpoints of chapter 27 before it sends customers to a new copy.
+
+(Spring Boot's Maven plugin can also build an image without any Dockerfile: `mvn spring-boot:build-image`.)
+:::
+
 :::step{type=deep-dive title="What a production checkout adds"}
 What you built is correct as long as customers come one after the other. When many come at once, the last item can be
 sold more than once (see the first question above). A production checkout adds:
@@ -311,6 +373,14 @@ sold more than once (see the first question above). A production checkout adds:
 - **Metrics and alerts** on checkout successes, failures and latency (chapter 27).
 
 Each of these is a good next step to study once this course is done.
+
+**What this course leaves out.** You will meet these things in your first job, and they are worth learning next:
+
+- users in a database, who log in once and then send a **token** (JWT) with every request;
+- a database server such as **PostgreSQL** in the place of H2;
+- a description of your API that other teams can read and try out (**OpenAPI**, with its page Swagger UI);
+- the permission for web pages from another address to call your API (**CORS**);
+- running your image on real servers, with a name, HTTPS and more than one copy: a cloud, or **Kubernetes**.
 :::
 
 :::step{type=recap title="You have built a Spring Boot API"}
@@ -318,12 +388,13 @@ Look back at what you have learned, from "what is a framework" to a working chec
 
 - **Foundations**: HTTP and JSON, Maven, how Spring Boot starts, beans and dependency injection, configuration and
   profiles, auto-configuration and its conditions, the life of a bean.
-- **REST APIs**: how Spring handles a request, reading paths, parameters, headers and bodies, DTOs, status codes and
-  `ResponseEntity`, layers, PUT and PATCH, validation, `ProblemDetail` errors, filters and interceptors.
-- **Data**: JPA entities, Spring Data repositories and derived queries, relationships and the N+1 problem, paging and
-  JPQL, transactions, Flyway migrations.
-- **Production basics**: tests for controllers and queries, logs and health checks, security, calling other services
-  with timeouts.
+- **REST APIs**: how Spring handles a request, reading paths, parameters, headers and bodies, DTOs, a second version of an
+  endpoint, status codes and `ResponseEntity`, layers, PUT and PATCH, validation, `ProblemDetail` errors, filters and
+  interceptors.
+- **Data**: JPA entities, Spring Data repositories and derived queries, all three kinds of relationships and the N+1
+  problem, paging, JPQL and plain SQL, transactions and an aspect of your own, Flyway migrations.
+- **Production basics**: tests for controllers, for queries and for the whole app, logs, health checks and numbers of your
+  own, security with hashed passwords, calling other services with timeouts, and a job on a clock.
 
 Three things from this list are not in your checkout. It has no login, it has no test of its own, and Hibernate still
 makes its tables new at every start. A shop that goes live needs all three. If you want to go on, add them to this

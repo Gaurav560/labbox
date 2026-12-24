@@ -291,8 +291,8 @@ written during that request can include it automatically, with a small change to
 how the id really becomes searchable.
 
 **Other options.** For logic about one controller's methods, Spring also offers `@ControllerAdvice`
-(chapter 17, for errors) and aspects (AOP), which wrap any bean's methods. Filters and interceptors are
-the right tools for web-request-wide concerns.
+(chapter 17, for errors) and aspects (AOP), which wrap any bean's methods: you write one in chapter 23. Filters and
+interceptors are the right tools for web-request-wide concerns.
 :::
 
 :::step{type=recap title="What you can do now"}

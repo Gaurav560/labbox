@@ -308,7 +308,8 @@ The check replaces `ProductController` with a broken version (it makes a small, 
 cases) and runs **your** tests again. If your tests check both cases properly, at least one fails there, and this task
 passes.
 
-You can do the same by hand, and you should, once. The controller is on the right. In line 19, change `notFound()` into
+This task may be green already, because the check ran your two tests on the broken version too. Do it once by hand as well:
+to see your own test catch a bug is worth two minutes. The controller is on the right. In line 19, change `notFound()` into
 `ok()`: now it answers 200 for a product that does not exist, the kind of slip that happens while tidying up code. Run
 your tests again:
 

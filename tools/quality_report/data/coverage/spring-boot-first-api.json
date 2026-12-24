@@ -1,0 +1,250 @@
+{
+ "lab": "spring-boot-first-api",
+ "topics": [
+  {
+   "topic": "What Spring and Spring Boot are and why they exist; the project itself: Maven, starters, the runnable jar, DevTools",
+   "before": "covered",
+   "now": "covered",
+   "where": "00-what-is-spring-boot.md: Spring, and Spring Boot: what is the difference?; 02-maven-and-the-project.md: Dependencies and starters / Look inside the jar",
+   "why": "Rechecked, nothing lost; Gradle, start.spring.io and DevTools are still only short Go deeper paragraphs (02 and 27)."
+  },
+  {
+   "topic": "HTTP, JSON and REST as ideas, tried from the client side first",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-how-the-web-works.md: What a request looks like / Your first request with curl / Sending data: a POST with a body",
+   "why": ""
+  },
+  {
+   "topic": "Controllers: JSON answers; reading the path, the query, headers and the body; separate shapes for input and output (DTOs)",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-first-endpoints.md: Returning objects: JSON for free; 11-reading-the-request.md: Values in the path: @PathVariable / Values in the query string: @RequestParam / Values in headers: @RequestHeader; 12-request-bodies.md: Reading the body: @RequestBody / Why one class is not enough: DTOs",
+   "why": ""
+  },
+  {
+   "topic": "All the verbs and the right status codes: 201 with Location, PUT, PATCH, DELETE",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-status-codes.md: Your turn: 201 Created for new products / Your turn: DELETE answers 204 or 404; 15-updating-and-deleting.md: Your turn: PUT /products/{id} / Your turn: PATCH /products/{id}",
+   "why": ""
+  },
+  {
+   "topic": "How a request travels: DispatcherServlet, JSON converters, content negotiation, filters and interceptors",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-how-spring-handles-requests.md: One request's journey / 404, 405, 406: three different no's; 18-filters-and-interceptors.md: Your turn: the request id filter / Your turn: register the interceptor for the API",
+   "why": "Rechecked, nothing lost."
+  },
+  {
+   "topic": "Beans, component scanning and dependency injection: constructor, @Primary, @Qualifier, @Bean",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-app-startup.md: The scanning rule: same package, or below; 05-beans.md: How a class becomes a bean / Asking for a bean: the constructor; 06-dependency-injection.md: Option 1: a default with @Primary / Option 2: name the one you want with @Qualifier; 08-auto-configuration.md: First: beans you define yourself, with @Bean",
+   "why": ""
+  },
+  {
+   "topic": "Bean scopes and life cycle",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-bean-lifecycle.md: The life of a singleton bean / Scopes: how many copies? / Your turn: a fresh receipt for every customer / Cleaning up with @PreDestroy",
+   "why": ""
+  },
+  {
+   "topic": "Settings: properties and YAML, typed settings, environment variables, profiles, secrets",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-configuration-and-profiles.md: properties or YAML: two ways to write the same thing / Many settings? Use a settings class / Where else settings come from / Profiles: a set of settings for one environment",
+   "why": ""
+  },
+  {
+   "topic": "Auto-configuration: how it decides, its report, overriding it, writing your own",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-auto-configuration.md: Conditions: apply only when it makes sense / Your turn: make the default back off / Reading Spring Boot's own decisions / Your turn: a festival switch",
+   "why": "Rechecked, nothing lost."
+  },
+  {
+   "topic": "Layers: controller, service, repository",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-layers.md: Three layers, three jobs / Your turn: a thin controller / Your turn: budget products, layered",
+   "why": ""
+  },
+  {
+   "topic": "Validation of input, and a rule of your own",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-validation.md: Your turn: validate new products / Your turn: validate new customers / Go deeper: messages, nested objects, and your own rules",
+   "why": "Rechecked: a rule of your own now has its whole code and a real answer, but only in Go deeper, without a task."
+  },
+  {
+   "topic": "Errors: one handler, one error format",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-errors.md: One place for every error: @RestControllerAdvice / The standard error shape: ProblemDetail / Your turn: a 400 problem that lists every field",
+   "why": ""
+  },
+  {
+   "topic": "JPA entities and Spring Data repositories",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-database.md: From objects to rows: ORM, JPA and Hibernate / Spring Data writes your repository / Your turn: make Product an entity; 20-repositories.md: Derived queries: a method name is a query",
+   "why": ""
+  },
+  {
+   "topic": "Custom queries, paging and sorting",
+   "before": "covered",
+   "now": "covered",
+   "where": "20-repositories.md: The naming language; 22-paging.md: Pageable and Page / Your turn: products a page at a time / Your turn: a price range in JPQL",
+   "why": ""
+  },
+  {
+   "topic": "One-to-many relations, lazy loading and the N+1 problem",
+   "before": "covered",
+   "now": "covered",
+   "where": "21-relationships.md: Your turn: map orders and their items / Lazy loading: items arrive when you touch them / The N+1 problem, in the SQL log / Your turn: one query for the order list",
+   "why": "Rechecked, nothing lost."
+  },
+  {
+   "topic": "One-to-one and many-to-many relations, join tables",
+   "before": "missing",
+   "now": "covered",
+   "where": "21-relationships.md: Many to many, and one to one",
+   "why": "The join table and its mapping are explained, and the learner queries through it and adds a link; the weakest of the new ones, because the mapping is read in Product.java, not written, and one-to-one gets one paragraph."
+  },
+  {
+   "topic": "Transactions: commit, rollback rules, propagation",
+   "before": "covered",
+   "now": "covered",
+   "where": "23-transactions.md: Your turn: all or nothing / The surprise: checked exceptions commit / Your turn: a declined card undoes the order / Go deeper: read-only, propagation, isolation, and keeping them short",
+   "why": "Rechecked: commit and rollback have tasks, propagation is still one Go deeper paragraph."
+  },
+  {
+   "topic": "Database migrations with Flyway or Liquibase",
+   "before": "covered",
+   "now": "covered",
+   "where": "24-migrations.md: The rules of a migration file / Your turn: V2 adds the category column / Your turn: V3 sets the categories",
+   "why": "Rechecked, nothing lost."
+  },
+  {
+   "topic": "A real database server, MySQL or PostgreSQL",
+   "before": "partly",
+   "now": "partly",
+   "where": "19-database.md: Go deeper: the H2 console, real databases, and ddl-auto values; 26-testing-data.md: Go deeper: Testcontainers, and a test over real HTTP",
+   "why": "Two short paragraphs say which driver and settings change and why H2 is not production; the learner never leaves H2."
+  },
+  {
+   "topic": "Plain SQL from Spring (JdbcTemplate, JdbcClient), and NoSQL stores",
+   "before": "missing",
+   "now": "partly",
+   "where": "22-paging.md: Plain SQL with JdbcClient: a price report / Go deeper: page size limits, Slice, and keyset paging",
+   "why": "JdbcClient is explained, written and run; NoSQL is one paragraph with nothing to run, so half of the topic is there."
+  },
+  {
+   "topic": "Tests of one layer: controllers with MockMvc and mocks, repositories with @DataJpaTest",
+   "before": "covered",
+   "now": "covered",
+   "where": "25-testing-controllers.md: Mocks: a fake you control / MockMvc: requests without a server / Your turn: test ProductController; 26-testing-data.md: @DataJpaTest: the data slice / Your turn: test the category query",
+   "why": "Rechecked, nothing lost."
+  },
+  {
+   "topic": "Tests of the whole app, and Testcontainers",
+   "before": "partly",
+   "now": "partly",
+   "where": "26-testing-data.md: One test for the whole app / Go deeper: Testcontainers, and a test over real HTTP",
+   "why": "The learner now writes and runs a test of the whole app that catches a wrong address; Testcontainers is one paragraph, without code or a run."
+  },
+  {
+   "topic": "Security basics: who you are, what you may do, HTTP Basic, roles, CSRF",
+   "before": "covered",
+   "now": "covered",
+   "where": "28-security.md: Two questions, two status codes / The security filter chain / CSRF, and why this API turns it off / Your turn: a public list, a protected rest / Your turn: only admins delete",
+   "why": "Rechecked, nothing lost, and the old mistake about CSRF and HTTP Basic is corrected."
+  },
+  {
+   "topic": "Real accounts: users in a database, hashed passwords, rules on methods, each user sees only their own data",
+   "before": "partly",
+   "now": "partly",
+   "where": "28-security.md: Passwords that nobody can read / Go deeper: method security, who is logged in, and tokens",
+   "why": "The learner makes a bcrypt hash and logs in with it; users in a database, rules on methods and each user's own data get one or two sentences each, with nothing to run."
+  },
+  {
+   "topic": "Login with tokens: JWT and OAuth2",
+   "before": "partly",
+   "now": "partly",
+   "where": "28-security.md: HTTP Basic, and why it needs HTTPS / Go deeper: method security, who is logged in, and tokens",
+   "why": "Two short paragraphs say who issues a token and which starter checks it; no token is ever made, sent or checked."
+  },
+  {
+   "topic": "CORS: letting a web page on another address call the API",
+   "before": "missing",
+   "now": "missing",
+   "where": "30-capstone.md: What a production checkout adds",
+   "why": "Only named there, in the list of what this course leaves out."
+  },
+  {
+   "topic": "API documentation with OpenAPI (Swagger)",
+   "before": "missing",
+   "now": "missing",
+   "where": "30-capstone.md: What a production checkout adds",
+   "why": "Only named there, in the list of what this course leaves out."
+  },
+  {
+   "topic": "API versioning",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-how-spring-handles-requests.md: A prefix for the whole class; 12-request-bodies.md: When the shape must change: a second version",
+   "why": "The learner writes version 2 of an endpoint with the versioning built into Spring Boot 4, and calls version 1, version 2 and an unknown one."
+  },
+  {
+   "topic": "Logging, Actuator and health checks",
+   "before": "covered",
+   "now": "covered",
+   "where": "27-logging-and-health.md: Log levels / Your turn: a proper WARN line / Actuator: is the app healthy? / Your turn: expose health and info",
+   "why": "Rechecked, nothing lost; a health check of your own is still absent."
+  },
+  {
+   "topic": "Your own metrics, and tracing with OpenTelemetry",
+   "before": "partly",
+   "now": "partly",
+   "where": "27-logging-and-health.md: A number of your own: how often were we sold out? / Go deeper: JSON logs, request ids, traces, and DevTools",
+   "why": "The learner writes and reads a counter of the shop's own; tracing and OpenTelemetry get two sentences, with nothing to run."
+  },
+  {
+   "topic": "Aspects (AOP): writing your own",
+   "before": "partly",
+   "now": "covered",
+   "where": "23-transactions.md: An aspect of your own: time every service method",
+   "why": "The learner writes an aspect, gets its pointcut explained piece by piece, sees its lines in the log and changes it; only @Around is shown."
+  },
+  {
+   "topic": "Calling other services over HTTP, with time limits",
+   "before": "covered",
+   "now": "covered",
+   "where": "29-calling-services.md: RestClient / Your turn: read the supplier's stock / Timeouts: never wait forever / Your turn: not stocked, down, or too slow",
+   "why": "Rechecked, nothing lost."
+  },
+  {
+   "topic": "Caching, scheduled jobs, async methods and application events",
+   "before": "missing",
+   "now": "partly",
+   "where": "29-calling-services.md: Ask ahead of time: a job on a clock / Go deeper: other clients, retries, circuit breakers, and caches",
+   "why": "The learner writes and runs a scheduled job that keeps its answers; @Cacheable and @Async are one short paragraph each, and application events are not there."
+  },
+  {
+   "topic": "Shipping the app: a Docker image, the cloud",
+   "before": "elsewhere",
+   "now": "partly",
+   "where": "30-capstone.md: At home: your shop as a Docker image",
+   "why": "Added after this check: a two-stage Dockerfile explained line by line and tried for real, but the learner runs it only on their own computer, and no cloud is used."
+  },
+  {
+   "topic": "Web pages made on the server: Thymeleaf or JSP, forms, a login page",
+   "before": "partly",
+   "now": "partly",
+   "where": "03-first-endpoints.md: Go deeper: @ResponseBody, and other return types",
+   "why": "Two sentences on what a page template is, on purpose in an API course; nothing on forms or a login page."
+  }
+ ]
+}

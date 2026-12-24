@@ -113,13 +113,13 @@
    "kind": "stuck"
   },
   {
-   "where": "tests/run_checks.sh:124",
+   "where": "tests/run_checks.sh:144",
    "was": "a project that does not compile: \"does not compile: see Output\"",
    "now": "the compiler's first message with file and line, and for a missing import the exact line to add: \"One line is missing at the top of ProductController.java: import org.springframework.data.domain.Page;\". Taken away one by one, every new import of the course is named correctly",
    "kind": "stuck"
   },
   {
-   "where": "tests/run_checks.sh:161",
+   "where": "tests/run_checks.sh:181",
    "was": "an app that did not start: \"the app did not start\", also when a left-over try-out was the reason",
    "now": "Spring's own description or the deepest Caused by, with the learner's file and line; names two main classes, two methods for one address, a comment behind a value in a .properties file, a program that ends itself",
    "kind": "stuck"
@@ -131,7 +131,7 @@
    "kind": "stuck"
   },
   {
-   "where": "tests/run_checks.sh:150",
+   "where": "tests/run_checks.sh:170",
    "was": "nothing for code from pages about Spring Boot 3",
    "now": "says where the class lives now (WebMvcTest, DataJpaTest, @MockBean, Jackson 3)",
    "kind": "version"
@@ -173,13 +173,13 @@
    "kind": "version"
   },
   {
-   "where": "chapters/02-maven-and-the-project.md:172",
+   "where": "chapters/02-maven-and-the-project.md:177",
    "was": "\"Java insists\" that the folder follows the package",
    "now": "a rule every tool counts on; the compiler itself does not insist (we tried it)",
    "kind": "untrue"
   },
   {
-   "where": "chapters/02-maven-and-the-project.md:288",
+   "where": "chapters/02-maven-and-the-project.md:294",
    "was": "{\"status\":\"UP\"}",
    "now": "the health answer of 4.2.1 with its two groups; also in chapter 27 and lab.yaml",
    "kind": "version"
@@ -257,7 +257,7 @@
    "kind": "check too loose"
   },
   {
-   "where": "chapters/09-bean-lifecycle.md:234",
+   "where": "chapters/09-bean-lifecycle.md:253",
    "was": "old logger names, an order of log lines that 4.2.1 does not have",
    "now": "captured again, start-up and shutdown",
    "kind": "version"
@@ -299,7 +299,7 @@
    "kind": "version"
   },
   {
-   "where": "chapters/12-request-bodies.md:274",
+   "where": "chapters/12-request-bodies.md:356",
    "was": "Jackson 2 packages; dates need an extra module",
    "now": "Jackson 3 and its packages; dates work without a module; the order of fields explained",
    "kind": "version"
@@ -359,19 +359,19 @@
    "kind": "check too loose"
   },
   {
-   "where": "chapters/16-validation.md:203",
+   "where": "chapters/16-validation.md:207",
    "was": "phone \"exactly 10 digits\", but the solution let a missing phone through",
    "now": "the phone is required, in task, solution, hints and check",
    "kind": "task"
   },
   {
-   "where": "chapters/16-validation.md:279",
+   "where": "chapters/16-validation.md:284",
    "was": "@Validated on the class is needed for rules on parameters",
    "now": "not since Spring Framework 6.1; the sentence says what happens with and without it",
    "kind": "untrue"
   },
   {
-   "where": "chapters/16-validation.md:192",
+   "where": "chapters/16-validation.md:196",
    "was": "the pattern for ten digits stood in the lesson, three steps before the task",
    "now": "regular expressions are taught with a PIN code of six digits",
    "kind": "task"
@@ -449,25 +449,25 @@
    "kind": "check too loose"
   },
   {
-   "where": "chapters/21-relationships.md:258",
+   "where": "chapters/21-relationships.md:348",
    "was": "join fetch, which leaves out orders without items",
    "now": "left join fetch, in lesson, solution, hint and check; the check adds an order without items",
    "kind": "untrue"
   },
   {
-   "where": "chapters/21-relationships.md:247",
+   "where": "chapters/21-relationships.md:337",
    "was": "\"Hibernate 6, the version in this lab\"; distinct needed",
    "now": "7.4; distinct is not needed, tried",
    "kind": "version"
   },
   {
-   "where": "chapters/21-relationships.md:361",
+   "where": "chapters/21-relationships.md:538",
    "was": "the start-up warning about open-in-view was never explained",
    "now": "explained here, with what LazyInitializationException means",
    "kind": "stuck"
   },
   {
-   "where": "chapters/22-paging.md:252",
+   "where": "chapters/22-paging.md:339",
    "was": "a client can ask for a million rows",
    "now": "Spring Data gives at most 2000; asked, and shown",
    "kind": "untrue"
@@ -563,7 +563,7 @@
    "kind": "task"
   },
   {
-   "where": "chapters/27-logging-and-health.md:328",
+   "where": "chapters/27-logging-and-health.md:403",
    "was": "liveness and readiness must be switched on",
    "now": "on by default; /actuator/health/db is not there by default, corrected",
    "kind": "version"
@@ -587,7 +587,7 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/28-security.md:361",
+   "where": "chapters/28-security.md:422",
    "was": "the starter's old name, Azure AD, throws Exception",
    "now": "today's names",
    "kind": "version"
@@ -617,7 +617,7 @@
    "kind": "task"
   },
   {
-   "where": "chapters/29-calling-services.md:372",
+   "where": "chapters/29-calling-services.md:474",
    "was": "RestTemplate not mentioned as old",
    "now": "RestTemplate, WebClient, @Retryable and @ImportHttpServices as they are in 4.2",
    "kind": "version"
@@ -659,7 +659,7 @@
    "kind": "task"
   },
   {
-   "where": "chapters/30-capstone.md:328",
+   "where": "chapters/30-capstone.md:337",
    "was": "the course promises a tested, secure API, but the last project has no test, no login and no migration, and did not say so",
    "now": "the recap says so and names the chapters for each of the three; we added all three to the finished project, offline in the lab's image, and it works",
    "kind": "other"
@@ -695,16 +695,226 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/28-security.md:380",
+   "where": "chapters/28-security.md:442",
    "was": "three notes pictures (15, 17, 28) hold one line each that is not true any more, or too short to be true; pictures stay as they are",
    "now": "the words under the picture correct that line",
    "kind": "untrue"
   },
   {
-   "where": "starter/13-status-codes/src/main/java/com/shop/product/ProductRepository.java:34",
-   "was": "learners who began before this release keep their own files and get today's given files; in chapters 13 and 16 the two would no longer fit together (add(name, price, cost))",
-   "now": "add(...) still takes the old form. We put the finished answers of 3.4.1 of all 31 chapters into the new project folders and pressed Check: 26 accepted, 5 refused with the exact reason (2: the lines of pom.xml that must change; 16: the phone is required now; 21: orders without items; 25 and 26: the package that moved). With exactly those lines changed, 2, 25 and 26 pass",
+   "where": "tests/run_checks.sh:134",
+   "was": "learners who began before this release keep their own files and get today's given files; in chapters 13, 16 and 17 the two no longer fit together (add(name, price, cost))",
+   "now": "Check names the line and says which value to take out. We put the finished answers of 3.4.1 of all 31 chapters into the new project folders and pressed Check: 25 accepted, 6 refused with the exact reason (2: the lines of pom.xml that must change; 13 and 16: the value to take out, and in 16 the phone is required now; 21: orders without items; 25 and 26: the package that moved). With exactly those lines changed, 2, 13, 25 and 26 pass. (Round 1 had a second add method for 13 and 16; round 2 took it out, because new learners stumbled over it.)",
    "kind": "stuck"
+  },
+  {
+   "where": "tests/02-maven-and-the-project/Ch02Check.java:40",
+   "was": "(Learner, medium.) The Actuator block copied with <scope>test</scope> passed, but java -jar answered 404 on /actuator/health.",
+   "now": "Check reads the scope and says: \"it has the line <scope>test</scope>. So Maven leaves it out of the finished jar, and curl would answer 404. Take that line out.\" The same for <optional>true</optional>.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/02-maven-and-the-project/Ch02Check.java:72",
+   "was": "(Learner, medium.) <finalName>${project.artifactId}</finalName> was refused, although the build makes target/shop-api.jar.",
+   "now": "Check judges the name of the jar as Maven works it out (tests/run_checks.sh passes it on), not the text in pom.xml. A finalName with .jar in it gets a message of its own.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/run_checks.sh:66",
+   "was": "(Learner, medium.) A wrong artifactId inside <parent> gave \"the app did not start in the check: .\", with no reason.",
+   "now": "\"pom.xml, line 6: Maven cannot find the parent ... Nothing of your own belongs inside <parent>. It must stay ...\", and the same for a missing line in the parent and for a pom.xml without a parent. Any other stop of Maven is quoted in Maven's own words. No branch can print an empty reason any more (all chapters).",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-maven-and-the-project.md:238",
+   "was": "(Learner, low.) \"Maven gives everything it packs this one fixed date\": true only since Maven 3.10.",
+   "now": "the version is named",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-maven-and-the-project.md:30",
+   "was": "(Learner, low.) build server and database driver were never explained.",
+   "now": "a few words each, where they come first",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-bean-lifecycle.md:198",
+   "was": "(Learner, low.) The hardest idea of the chapter, a prototype inside a singleton, was only read.",
+   "now": "the project has a TrapController with that fault: the learner plays two customers, sees the first one's kulfi on the second one's receipt, and repairs it with ObjectProvider. No new task; both tasks stay.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-bean-lifecycle.md:114",
+   "was": "(Learner, medium.) Prototypes and @PreDestroy were taught side by side, and nothing said that they do not work together.",
+   "now": "said where the scopes are explained, in the step on @PreDestroy and in the recap; Go deeper explains @RequestScope, whose objects Spring does clean up (tried)",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-bean-lifecycle.md:28",
+   "was": "(Learner, low.) \"warm a cache\" means nothing to a beginner.",
+   "now": "\"load data, check a setting\"",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-validation.md:89",
+   "was": "(Learner, medium.) The lesson said three times that @NotNull is enough to make a checked text required; \"email\": \"\" was accepted with 201.",
+   "now": "@NotBlank is the rule for every text that must be there; @NotNull is for values that are not texts. The step tells what we tried on the lab machine: @Email alone, and @NotNull with @Email, both accept the empty text. Common slips, quick check, recap and the words under the notes picture too.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/16-validation/Ch08Check.java:74",
+   "was": "(Learner, medium and low.) An empty email or phone, and a name of three spaces, passed.",
+   "now": "Check sends an empty name, a name of three spaces, an empty email, and customers without email or phone. For each it says why the rule let it through, and that @NotBlank refuses it.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "starter/16-validation/src/main/java/com/shop/product/ProductRepository.java",
+   "was": "(Learner, low.) An add method that nobody calls, with a note about \"before December 2026\", in chapters 13, 16 and 17.",
+   "now": "taken out; Check now helps the few older projects that still call it",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-validation.md:296",
+   "was": "Gap: a rule of your own was one sentence.",
+   "now": "its whole code stands in Go deeper now (annotation and validator, 20 lines), tried in the lab's machine; Check names each of its imports when one is forgotten.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-relationships.md:158",
+   "was": "(Learner, medium.) Nothing in 31 chapters said that the item must be told its order. An order saved with its items only in the list comes back with \"items\":0 and no error.",
+   "now": "a new step with new files (PlaceOrderService, PlaceOrderController): the learner places an order, sees the items vanish without an error, reads in the SQL log that order_id was never written, and repairs it with a method addItem that sets both ends. Recap and quick check 1 too.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/21-relationships/Ch13Check.java:123",
+   "was": "Check did not notice an order that loses its items",
+   "now": "Check places an order and asks for it again. When the items are gone, the result of the second task says so, and names the step that repairs it. The task still passes, because the step has no task of its own.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-relationships.md:26",
+   "was": "(Learner, medium.) The arrow of the samosa row (order_id 1, Asha) pointed to Ravi.",
+   "now": "both of Asha's items point to Asha, the custard to Ravi; and a sentence that reads the last column aloud",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-relationships.md:256",
+   "was": "(Learner, low.) \"an open connection to the database (a persistence context)\": two different things.",
+   "now": "the session with the objects JPA looks after, in words of its own",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-relationships.md:191",
+   "was": "(Learner, low.) The drawing with @OneToMany and mappedBy came one step before these words, and showed most of the first answer.",
+   "now": "it stands after the first task now, where it explains which end fills the column",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/run_checks.sh:277",
+   "was": "(Learner, medium.) Whoever broke the repository by hand and forgot to undo it got a message that was cut in the middle of its one useful sentence.",
+   "now": "that sentence comes first (\"your ProductRepository.java is not the one this chapter came with. Did you change it to try something? Then change it back\"), AssertJ's text after it",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/26-testing-data.md:219",
+   "was": "(Learner, low.) A good answer to the first task turns the second one green before it is read (chapters 25 and 26).",
+   "now": "the step says so, and why the exercise by hand is worth it",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-request-bodies.md:228",
+   "was": "Gap: API versioning only as /v1 in a path (chapter 10, Go deeper).",
+   "now": "new step: the phone app needs the old shape, the web shop a new one. The learner adds a second method with version = \"2\" and the two settings of Spring Boot 4, and asks for both versions, and for one that does not exist. New file ProductViewV2.java; Check names a missing setting and a version forgotten on the method (tests/12-request-bodies/explain.sh).",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-relationships.md:391",
+   "was": "Gap: only one-to-many and many-to-one were taught.",
+   "now": "new step: products and tags with a join table, a product and its food label. The learner runs a query through the join table, adds a link in data.sql, and gets a table with the two questions that decide which kind it is.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/22-paging.md:215",
+   "was": "Gap: no plain SQL from Java.",
+   "now": "new step: a report per category with JdbcClient into a record, its SQL in the log, and a table that says when JPQL and when SQL. New files in com.shop.report. Go deeper names NoSQL.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/23-transactions.md:252",
+   "was": "Gap: the chapter explained the proxy, but the learner never wrote an aspect.",
+   "now": "new step: the learner writes TimingAspect, reads the pointcut piece by piece, sees two lines for two orders, and then lets it measure the controllers. With the slips we tried: a wrong pointcut is silent.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "tests/23-transactions/Ch15Check.java:39",
+   "was": "an aspect of the learner's that swallows the exception or does not call the method would have looked like a wrong transaction",
+   "now": "Check says that the aspect stands in the way, and what it must do",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/26-testing-data.md:244",
+   "was": "Gap: the test that starts the whole app was one sentence in Go deeper.",
+   "now": "new step in the main lesson: the learner writes WholeAppTest, renames the address in the controller, and sees that only this test notices. When to use which test, and a warning about the real database.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/27-logging-and-health.md:270",
+   "was": "Gap: metrics were a list of names in Go deeper.",
+   "now": "new step in the main lesson: a Micrometer counter in StockService, read through the endpoint metrics, next to what Spring Boot counts by itself. Go deeper explains Prometheus, traces and OpenTelemetry.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/28-security.md:311",
+   "was": "Gap: hashed passwords were one sentence in Go deeper; the course ended with {noop}.",
+   "now": "new step in the main lesson: the learner makes a bcrypt hash, puts it in the place of {noop}, logs in with the password, and sees that the hash itself opens nothing. How long it takes was measured. A half copied hash is named by Check.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/29-calling-services.md:332",
+   "was": "Gap: no scheduled job in 31 chapters.",
+   "now": "new step: StockWatch asks the supplier every ten seconds, and GET /favourites answers from memory, also while the supplier is down. It says what to know before writing one at work: all jobs share one thread and an exception does not stop the clock (both tried), and every copy of the app has its own clock. Go deeper explains @Cacheable and @Async.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/30-capstone.md:315",
+   "was": "the course did not say what it does not teach",
+   "now": "a short honest list at the end: users in a database with tokens, PostgreSQL, OpenAPI, CORS, Docker, each with the word to look for",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml:13",
+   "was": "minutes of the chapters with new steps",
+   "now": "brought up to date (12, 21, 22, 23, 26 to 29), 1270 minutes in all",
+   "kind": "other",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -719,35 +929,68 @@
    "why": "new tasks are not allowed. The recap says so and names the chapters that teach tests, security and migrations; the lesson says (with our measurement) what happens with 20 buyers at once and which two tools cure it."
   },
   {
-   "where": "chapters/28-security.md:378",
+   "where": "chapters/28-security.md:440",
    "what": "three notes pictures hold a line that is no longer true or too short (15: a field missing from a PUT, 17: instance, 28: CSRF)",
    "why": "no new pictures allowed; the words under each picture correct that line."
+  },
+  {
+   "where": "the course as a whole",
+   "what": "a login with users in a database and tokens, PostgreSQL with Testcontainers, OpenAPI, caching with async methods and events",
+   "why": "each is a chapter of its own and needs libraries or a service that the image does not have; they stay open for the owner in COURSE_GAPS.md. Chapter 30 tells the learner what the course leaves out. The full list is in coverage_after/spring-boot-first-api.json.",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-bean-lifecycle.md, tasks post_construct and prototype_scope",
+   "what": "(Learner, low.) Both tasks are one line each.",
+   "why": "No new tasks, and task ids and what they ask stay as they are. The hard idea, a prototype inside a singleton, is now something the learner repairs in the step after the tasks (TrapController), without points.",
+   "round": 2
+  },
+  {
+   "where": "the notes pages of the changed chapters",
+   "what": "They do not show what round 2 has added, and the page of chapter 16 says \"@NotNull or @NotBlank\".",
+   "why": "No new pictures may be made. The words under the picture of chapter 16 correct that line.",
+   "round": 2
   }
  ],
  "report_was_wrong": [],
+ "steps_added": [
+  "12-request-bodies: When the shape must change: a second version",
+  "21-relationships: Saving an order: set both ends (from the learner's report)",
+  "21-relationships: Many to many, and one to one",
+  "22-paging: Plain SQL with JdbcClient: a price report",
+  "23-transactions: An aspect of your own: time every service method",
+  "26-testing-data: One test for the whole app (was one sentence in Go deeper)",
+  "27-logging-and-health: A number of your own: how often were we sold out? (was one sentence in Go deeper)",
+  "28-security: Passwords that nobody can read (was one sentence in Go deeper)",
+  "29-calling-services: Ask ahead of time: a job on a clock"
+ ],
  "outside": [
   {
    "file": "frontend/src/lesson/Diagrams.tsx",
-   "change": "spring-timeline (chapter 0): the last event is [2024, \"Spring Boot 3.4\", \"the version in this course\"], also in the label of the picture. Should be [2026, \"Spring Boot 4.2\", \"the version in this course\"]; a line [2025, \"Spring Boot 4\", \"Spring 7, Jackson 3\"] before it would be good."
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx",
-   "change": "fat-jar (chapter 2): demo.jar is now 20,307,472 bytes, holds 34 libraries (picture: 20,671,846 bytes, 30 libraries) and 103 launcher files (picture: 98), in the rows and in the label."
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx",
-   "change": "startup-sequence (chapter 4), step 6: \"(1.23 on our lab machine)\" should be \"(2.451 on our lab machine)\", as in the log of the lesson."
+   "change": "Done by the coordinator, looked at again in round 2: spring-timeline ends with Spring Boot 4 and 4.2, fat-jar has 34 libraries and 20,307,472 bytes, startup-sequence says 2.451 seconds."
   },
   {
    "file": "the live server (no file)",
    "change": "The image is built FROM labbox/java:v2 and fills its Maven repository from the internet while it is built. The server needs that base image before the first release with this lab (AGENTS.md, the note about base images)."
+  },
+  {
+   "file": "COURSE_GAPS.md, section Spring Boot",
+   "change": "Two entries are done as steps (one-to-one and many-to-many: chapter 21; one aspect: chapter 23), two more in part (a second version of one endpoint: chapter 12; a scheduled job: chapter 29), and hashed passwords and a test of the whole app as well (chapters 28 and 26). Coverage by the syllabus file: 24 of 35 topics covered (21 before), 9 partly, 2 missing (5 before).",
+   "round": 2
   }
  ],
  "tests": {
   "validate": "✓ spring-boot-first-api | 1 of 1 labs valid",
   "test_lab": "✓ spring-boot-first-api: starter fails every task, solution passes every task (whole lab, 31 chapters, 61 tasks, 24 December 05:36 to 06:08; after it only one paragraph of lesson text was added, in the recap of chapter 30)",
   "cmds": "224 run (193 lesson commands and the Check at the end of each of the 31 chapters): all 31 Checks pass, no command loses its folder. Chapters 13, 16 and 17 were run once more after the last change to their files. \"43 of 224 commands shown\", all looked at: 5 are the crashes that the lessons mean to show (chapters 6, 8, 19, 21, 24); 21 differ only in dates, ids, timings or the order of fields; the other 17 are log lines that belong to the other terminal, outputs the lesson shortens on purpose, or steps between the two tasks of a chapter, where the tool already runs the whole finished code (02 health, 04 mv, 19 create table, 20 500, 23 declined card, 24 V2, 29 the 404).",
-  "answers_tried_by_hand": "445 answers through the real check in the lab's machine (right, right in another way, and wrong ones a beginner could write), 0 not as wanted; each of the 92 new imports taken away once: named with its exact line; the finished answers of 3.4.1 of all 31 chapters on the new project files; chapter 22 by hand on the platform."
+  "answers_tried_by_hand": "445 answers through the real check in the lab's machine (right, right in another way, and wrong ones a beginner could write), 0 not as wanted; each of the 92 new imports taken away once: named with its exact line; the finished answers of 3.4.1 of all 31 chapters on the new project files; chapter 22 by hand on the platform.",
+  "round_2": {
+   "validate": "✓ spring-boot-first-api | 1 of 1 labs valid",
+   "test_lab": "✓ spring-boot-first-api: starter fails every task, solution passes every task (whole lab, 31 chapters, 61 tasks, 24 December 08:50 to 09:02; after it only two paragraphs of lesson text were changed, in chapters 27 and 29)",
+   "cmds": "The 16 chapters whose lessons, files or checks changed (1, 2, 9, 12, 13, 16, 17, 21, 22, 23, 25 to 30): spring-boot-first-api: 148 commands; need the real model 0; to look at 1; lost folder 0; shown output lines matched 157/199 = 79%. All 16 Checks at the end of these chapters pass (with round 1: all 31). The 1 is the crash that chapter 21 shows on purpose. I read all 33 differences that it prints: dates, session ids, timings and the order of JSON fields; log lines that belong to the other terminal; and steps where the lesson shows a moment that the tool has passed already, because it works with the finished code from the first task on (2 health, 21 the lost item, 23 the declined card, 26 the renamed address, 28 the hash, 29 the 404). One small thing came out of it: the first request after a start is slower than the lesson's number, so chapter 29 says so now.",
+   "answers_tried_by_hand": "306 answers through the real check in the lab's machine, for the 16 chapters whose check or files changed (1, 2, 3, 9, 12, 13, 16, 17, 21, 22, 23, 25 to 29): right, right in another way, and wrong ones, with every new step done, half done and done wrongly. 0 not as wanted. The finished answers from before the upgrade on today's files, for 15 chapters: 9 pass, 6 get the exact line to change (2, 13, 16, 21, 25, 26); 13 passes with that line changed.",
+   "new_steps": "Every new step was done by hand in a login shell of the lab's image, without the internet, before its text was written; every output in it is copied from there. Tried as well, and told in the lessons: a pointcut with a missing bracket, each of the two version settings left out, a wrong column in JdbcClient, two jobs on one thread, a job that throws, the hash itself as a password."
+  }
  },
  "quiz": {
   "questions": 99,

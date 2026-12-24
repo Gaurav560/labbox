@@ -267,6 +267,80 @@ Usual slips:
 - `*` instead of the two names. It exposes everything, also what strangers should not read.
 :::
 
+:::step{type=try title="A number of your own: how often were we sold out?" file="27-logging-and-health/src/main/java/com/shop/stock/StockService.java" line="13-20"}
+Your WARN line tells the story of one customer. But how many customers went away with nothing today? Nobody wants to count
+log lines. For questions like "how many" and "how long", an app keeps **numbers**. They are called **metrics**, and the
+library for them, **Micrometer**, came into the project with Actuator.
+
+Spring Boot counts many things by itself: requests and how long they took, memory, threads. What is special about **your**
+shop, only you can count. For that you need a **counter**, a number that only goes up. Three small additions to
+`StockService` are enough. The imports:
+
+```java
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+```
+
+The counter and a constructor, below the field `stock`:
+
+```java
+    private final Counter refused;
+
+    public StockService(MeterRegistry numbers) {
+        this.refused = numbers.counter("shop.stock.refused");
+    }
+```
+
+And one more line, right below your WARN line:
+
+```java
+            refused.increment();
+```
+
+**`MeterRegistry`** is a bean that Spring Boot has ready. It holds all numbers of the app, and `counter(...)` adds one more,
+under a name that you choose.
+
+To read the numbers, you need the endpoint `metrics`. Your file opens only health and info, and that is right for strangers.
+So leave the file alone, and open `metrics` for this one run. A setting behind the start command beats the file (chapter 7).
+In Terminal 1:
+
+```bash run
+cd /workspace/27-logging-and-health && mvn -q -o package -DskipTests && java -jar target/logging-and-health.jar --management.endpoints.web.exposure.include=health,info,metrics
+```
+
+In the second terminal, ask three times for a samosa, and then for the number:
+
+```bash run
+for i in 1 2 3; do curl -X POST localhost:8080/stock/SAM-1/take; echo; done; curl localhost:8080/actuator/metrics/shop.stock.refused
+```
+
+```text
+Out of stock: SAM-1
+Out of stock: SAM-1
+Out of stock: SAM-1
+{"availableTags":[],"measurements":[{"statistic":"COUNT","value":3.0}],"name":"shop.stock.refused"}
+```
+
+Three customers, three refusals. And this is what Spring Boot has counted in the meantime, without one line from you:
+
+```bash run
+curl localhost:8080/actuator/metrics/http.server.requests
+```
+
+On our lab machine, the part with the numbers was:
+
+```text
+"baseUnit":"seconds","measurements":[{"statistic":"COUNT","value":4.0},{"statistic":"TOTAL_TIME","value":0.144284836},{"statistic":"MAX","value":0.076029375}]
+```
+
+Four requests, 0.14 seconds of work in all, and 0.08 seconds for the slowest one.
+
+Now stop the app and start it again: your counter is back at 0. An app knows its numbers only as long as it runs. In
+production, a **monitoring system** such as Prometheus asks every copy of the app every few seconds, keeps all the answers,
+and draws them as a curve. It can also wake somebody up: "more than 20 refusals in ten minutes". This is how the two work
+together. A metric tells you **that** something is wrong, and the log then tells you **what**.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Production runs with the INFO threshold. Which lines are written?
@@ -306,7 +380,7 @@ loop running a million times, that adds up.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: JSON logs, metrics, request ids, and DevTools"}
+:::step{type=deep-dive title="Go deeper: JSON logs, request ids, traces, and DevTools"}
 **Logs as JSON.** Log systems (ELK, Loki, Datadog) search logs by field. Since version 3.4, Spring Boot can write each
 line as a JSON object. One setting is enough, `logging.structured.format.console=ecs` (`ecs` is the name of a common
 format), and our warning becomes:
@@ -318,16 +392,17 @@ format), and our warning becomes:
 **Request ids in every line.** Put chapter 18's request id into SLF4J's **MDC** in the filter, add it to the log
 pattern, and every line of a request carries it: one search finds a request's whole story.
 
-**Metrics.** With the Micrometer Prometheus registry, `/actuator/prometheus` serves every metric for Prometheus and
-Grafana dashboards: requests per second, the slowest endpoints, database pool usage. Spring Boot 4 also has a starter
-for **OpenTelemetry**, a common standard for sending such numbers, and traces of single requests, to any monitoring
-system.
+**Numbers for a dashboard, and traces.** One more library, `micrometer-registry-prometheus`, adds one more endpoint,
+`prometheus`. You open it like the others, and at `/actuator/prometheus` it gives all your numbers at once, in the form that
+Prometheus reads. Grafana draws the dashboards. A **trace** follows one single request through all the services that it
+visits, and shows how long it stayed in each. Spring Boot 4 has a starter for **OpenTelemetry**, the common standard for
+sending traces and numbers to any monitoring system.
 
 **Health groups.** Kubernetes asks two different questions. Is the app **alive**, or must it be restarted? Is it
 **ready** for requests, or should they go to another copy for now? Spring Boot answers them at
-`/actuator/health/liveness` and `/actuator/health/readiness`. Since version 4.0 both are there without any setting;
-before, you had to switch them on. To see the single parts of health too (the database, the disk), set
-`management.endpoint.health.show-components=always`.
+`/actuator/health/liveness` and `/actuator/health/readiness`. Since version 4.0 both are always there. Before, an app had
+them by itself only when it ran inside Kubernetes; anywhere else you had to switch them on. To see the single parts of
+health too (the database, the disk), set `management.endpoint.health.show-components=always`.
 
 **DevTools.** While developing, `spring-boot-devtools` restarts the app automatically when you rebuild, so you stop
 pressing Ctrl+C after every change. It switches itself off in a packaged production jar.
@@ -342,6 +417,8 @@ You can now see what a running app is doing:
 - **Actuator**: `/actuator/health` (UP 200 / DOWN 503, for load balancers), `/actuator/info` (facts you choose),
   `/actuator/metrics`. Expose them on purpose with `management.endpoints.web.exposure.include`.
 - `management.info.env.enabled=true` + `info.*` properties fill the info endpoint.
+- **Metrics** are the numbers of a running app. Your own: `numbers.counter("shop.stock.refused")` from the `MeterRegistry`,
+  then `increment()`. A metric says that something is wrong, the log says what.
 
 :::photo{src="/lesson-images/spring/spring-27-notes.webp" alt="Sketchnote: Logging and health. Logs tell you what happened; health tells you if the app works now. Flow: a logger per class, a level for each line, a threshold per package, Actuator health and info. Remember: never System.out.println; TRACE, DEBUG, INFO, WARN, ERROR; use curly-brace placeholders; health answers UP with 200 or DOWN with 503." ai="true"}
 One page of notes for this chapter.

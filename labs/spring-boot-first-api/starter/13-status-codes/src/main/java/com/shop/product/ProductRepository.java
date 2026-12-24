@@ -31,11 +31,6 @@ public class ProductRepository {
         return p;
     }
 
-    /** For a ProductController from before December 2026, when these products had a cost too. The cost is left out. */
-    public Product add(String name, int pricePaise, int costPaise) {
-        return add(name, pricePaise);
-    }
-
     public synchronized boolean delete(long id) {
         return products.removeIf(p -> p.id() == id);
     }

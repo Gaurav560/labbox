@@ -62,9 +62,18 @@ result() { # task passed message
 # Why Maven did not get as far as running the tests: pom.xml, a library, or the compiler. Its own words, with the file and
 # the line. Prints nothing when the project was built.
 build_reason() { # log, the project's folder
-  local log=$1 l x line
-  if l=$(grep -m1 -oE "spring-boot-starter-parent:pom:[0-9A-Za-z.-]+" "$log"); then
-    echo "pom.xml asks for Spring Boot ${l##*:}, but this machine has 4.2.1 and works without the internet. In the <parent> of pom.xml, write <version>4.2.1</version>, and <java.version>25</java.version> below it.$(old_names "$2/pom.xml")"
+  local log=$1 l x line parent="<groupId>org.springframework.boot</groupId>, <artifactId>spring-boot-starter-parent</artifactId> and <version>4.2.1</version>"
+  if l=$(grep -m1 "Non-resolvable parent POM" "$log"); then
+    x=$(printf '%s' "$l" | sed -nE 's/.* ([^ ]+):pom:([^ ]+) \(absent\).*/\1 \2/p'); line=$(printf '%s' "$l" | grep -oE "line [0-9]+" | tail -1)
+    case "$x" in
+      "org.springframework.boot:spring-boot-starter-parent "*)
+        echo "pom.xml asks for Spring Boot ${x#* }, but this machine has 4.2.1 and works without the internet. In the <parent> of pom.xml, write <version>4.2.1</version>, and <java.version>25</java.version> below it.$(old_names "$2/pom.xml")";;
+      *) echo "pom.xml, ${line:-the parent}: Maven cannot find the parent${x:+ ${x% *}}. Nothing of your own belongs inside <parent>. It must stay $parent. Your project's own name goes into the <artifactId> below <groupId>com.shop</groupId>.";;
+    esac
+  elif l=$(grep -m1 -E "'parent\.[a-zA-Z]+' is missing" "$log"); then
+    echo "pom.xml, $(printf '%s' "$l" | grep -oE "line [0-9]+" | head -1): one line of the <parent> is missing. It needs $parent."
+  elif grep -q "'dependencies\.dependency\.version' for .* is missing" "$log" && ! grep -q "<parent>" "$2/pom.xml"; then
+    echo "pom.xml has no <parent> any more, so nothing chooses the versions of your libraries. Put the block back below <modelVersion>: $parent, all inside <parent>...</parent>."
   elif l=$(grep -m1 -E "'dependencies\.dependency\.version' for .* is missing" "$log"); then
     x=$(printf '%s' "$l" | sed -E "s/.*version' for ([^ ]*) is missing.*/\1/; s/:jar.*//"); line=$(printf '%s' "$l" | grep -oE "line [0-9]+" | head -1)
     echo "pom.xml, ${line:-one dependency}: Spring Boot knows no library called ${x##*:}, so it cannot choose a version for it. Is the name spelled right?"
@@ -83,6 +92,10 @@ build_reason() { # log, the project's folder
     compile_reason "$log" "$l"
   elif grep -q "COMPILATION ERROR" "$log"; then
     echo "the project does not compile: see Output."
+  elif grep -q "\[Help 1\]" "$log" && ! grep -q "maven-surefire-plugin" "$log"; then
+    # Anything else that stops Maven before the tests: its first complaint, in its own words.
+    x=$(grep -E "^\[(ERROR|FATAL)\]" "$log" | sed -E 's/^(\[(ERROR|FATAL)\] *)+//' | grep -m1 -vE '^$|^Some problems were encountered|^The build could not read|^The project ' | sed -E 's/ -> \[Help [0-9]+\]$//; s/[: ]+$//' | cut -c1-300)
+    echo "Maven stopped before your app was built. It says: ${x:-see Output}."
   fi
 }
 
@@ -114,8 +127,15 @@ compile_reason() { # log, the first line with a file name
     echo "the check looked for something that is not in your project: ${more:-$text}. Did you rename or remove it?"
     return
   fi
+  case "$text" in *"cannot be applied to given types"*)
+    # A call with the wrong values: what the method takes, and what this line gives it.
+    more=$(grep -m1 -A3 -F "$2" "$1" | sed -nE 's/^(\[ERROR\])? +(required|found): +/\2 /p' | sed -E 's/([a-z]+\.)+//g; s/,/, /g; s/^required (.*)/it takes: \1/; s/^found (.*)/; your line gives: \1/' | tr -d '\n')
+    text=${text%;}
+    # Products had a cost in chapters 13, 16 and 17 until December 2026; a controller from then still passes a 0 for it.
+    case "$text $more" in *"ProductRepository "*"it takes: String, int; your line gives: String, int, int") add=" A product has no cost here any more, so take the last value out.";; esac;;
+  esac
   moved=$(moved_class "$text")
-  [ -n "$moved" ] || add=$(missing_import "$2" "$line" "$more")
+  [ -n "$moved$add" ] || add=$(missing_import "$2" "$line" "$more")
   echo "the project does not compile. $file, line $line: $text${more:+ ($more)}$moved.${add:-}"
 }
 
@@ -179,8 +199,14 @@ start_reason() { # log, package of the project, the project's src/main/java
   [ -n "$why" ] || why=$(grep -m1 -E "^([a-z]+\.)+[A-Za-z0-9_$]+(Exception|Error): " "$1" | sed -E 's/^[A-Za-z0-9_.$]+: //')
   # A comment behind a value is part of the value: the app then stops with a message that does not say so.
   at=$(cd "$3/../resources" 2>/dev/null && grep -nE '^[^#!]*[=:].*[^[:space:]][[:space:]]+# ' ./*.properties /dev/null | head -1 | sed -E 's/^\.\/([^:]*):([0-9]+):.*/\1, line \2/')
-  [ -n "$at" ] && at=". (Look at $at: in this file a comment needs a line of its own. Behind a value it becomes part of the value)"
+  [ -n "$at" ] && at="${why:+. }(Look at $at: in this file a comment needs a line of its own. Behind a value it becomes part of the value)"
   printf '%s%s' "$(printf '%s' "$why" | tr '\n\t' '  ' | sed -E 's/  +/ /g; s/[ .;:]+$//' | cut -c1-420)" "$at"
+}
+
+# The sentence for a run without results. A log without a reason still gets a sentence that helps.
+not_started() { # how the sentence begins, then the same as start_reason
+  local why; why=$(start_reason "$2" "$3" "$4")
+  echo "$1: ${why:-the log gives no reason. Build and start it in the terminal, read what it prints, then press Check again}."
 }
 
 # "tests failures" summed over the surefire reports of one Maven run.
@@ -225,9 +251,10 @@ first_failure() { # log
 
 own_tests() { # chapter work tasks
   local chapter=$1 work=$2 tasks=$3 log=/tmp/check/$1.log n bad mine why left f b t copy v pkg
-  local MIN_TESTS BUGS MISSING_BEAN=""
+  local MIN_TESTS BUGS MISSING_BEAN="" SKIP=""
   # shellcheck disable=SC1090
   . "$T/$chapter/own.env"
+  [ -z "$SKIP" ] || find "$work/src/test/java" -name "$SKIP" -type f -delete 2>/dev/null
   own_run "$work" "$log"
   why=$(build_reason "$log" "$work")
   if [ -n "$why" ]; then fail_all "$tasks" "$why"; tail -25 "$log"; return; fi
@@ -240,14 +267,14 @@ own_tests() { # chapter work tasks
   if [ "$bad" -gt 0 ]; then
     if grep -q "Failed to load ApplicationContext" "$log"; then
       for f in "$T/$chapter/given"/*.java; do pkg=$(package_of "$f"); done
-      why=$(start_reason "$log" "$pkg" "$work/src/main/java")
-      case "$why" in *"that could not be found"*) why="$why. $MISSING_BEAN";; esac
-      why="your tests cannot start: $why"
+      why=$(not_started "your tests cannot start" "$log" "$pkg" "$work/src/main/java")
+      case "$why" in *"that could not be found"*) why="$why $MISSING_BEAN";; esac
     else
       [ "$n" = 1 ] && v="your test fails" || v="$bad of your $n tests fail"
       why="$v on the code as it is now, and a test must pass when the code is right. First: $(first_failure "$log")"
+      # Changed the class under test to see a test fail, and forgot to change it back? Then the test is right: say that first.
       for f in "$T/$chapter/given"/*.java; do
-        diff -qwB "$f" "$work/$(place_of "$f")" > /dev/null 2>&1 || why="$why. (Your $(basename "$f") is not the one this chapter came with. Did you change it back after trying something?)"
+        diff -qwB "$f" "$work/$(place_of "$f")" > /dev/null 2>&1 || why="your $(basename "$f") is not the one this chapter came with. Did you change it to try something? Then change it back, and press Check again. (With your change, $v: $(first_failure "$log"))"
       done
     fi
     fail_all "$tasks" "$why"; tail -40 "$log"; return
@@ -298,7 +325,7 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   done
   log=/tmp/check/$chapter.log
   (cd "$work" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -Dsurefire.failIfNoSpecifiedTests=false \
-      -Dtest="**/check/*Check" -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$log" 2>&1)
+      -Dtest="**/check/*Check" -DargLine='-Xmx384m "-Dcheck.jar=${project.build.finalName}.jar"' -Dspring.main.banner-mode=off > "$log" 2>&1)
   results=$(grep -o '@@RESULT .*' "$log")
   printf '%s\n' "$results" | grep -v '^$'
   missing=""
@@ -310,7 +337,7 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
     else
       # A chapter can know a mistake better than the log does: tests/<chapter>/explain.sh prints what is wrong, or nothing.
       why=""; [ -f "$T/$chapter/explain.sh" ] && why=$(bash "$T/$chapter/explain.sh" "$work" "$log")
-      [ -n "$why" ] || why="the app did not start in the check: $(start_reason "$log" "$pkg" "$work/src/main/java")."
+      [ -n "$why" ] || why=$(not_started "the app did not start in the check" "$log" "$pkg" "$work/src/main/java")
       fail_all "$missing" "$why"
     fi
     echo "---- $chapter: the last lines of the build ----"; tail -25 "$log"
