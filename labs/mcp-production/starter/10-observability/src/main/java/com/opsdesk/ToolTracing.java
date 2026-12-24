@@ -36,12 +36,8 @@ public class ToolTracing {
         this.tracer = otel.getTracer("opsdesk");
     }
 
-    // TODO (task otel_spans): when Opsdesk is ready (@EventListener(ApplicationReadyEvent.class)), wrap every tool: for each
-    // TODO (task otel_spans): tool in tools.list(null, null).tools(), find it, remove it, and add McpSyncTool.of(definition,
-    // TODO (task otel_spans): requiredCapabilities, traced(original)). traced(...) starts a span "tools/call <name>" with
-    // TODO (task otel_spans): mcp.method.name, gen_ai.operation.name (execute_tool) and gen_ai.tool.name, runs the original
-    // TODO (task otel_spans): handler inside it (a Streaming response runs later: time its body too), then finish(...).
-    // TODO (task otel_spans): Also set management.tracing.sampling.probability=1.0: by default most traces are dropped.
+    // TODO (task otel_spans): when Opsdesk is ready, wrap every tool, so that each call records one span: its name, its
+    // TODO (task otel_spans): attributes, its parent, what went wrong, and an end when the work is really done.
 
     /** A tool that answered isError gets error.type "tool_error", the convention for errors the tool itself reported. */
     static void finish(Span span, McpSchema.CallToolOutcome outcome) {
@@ -56,8 +52,8 @@ public class ToolTracing {
 
     /** The caller's trace, if the request carries W3C trace context in _meta (traceparent, tracestate). */
     Context parent(Map<String, Object> meta) {
-        // TODO (task trace_context): when _meta holds a traceparent, continue the caller's trace: extract it with
-        // TODO (task trace_context): otel.getPropagators().getTextMapPropagator().extract(Context.current(), meta, META).
+        // TODO (task trace_context): a client can send its own trace context in _meta. When it does, the tool's span belongs
+        // TODO (task trace_context): into the client's trace.
         return Context.current();
     }
 

@@ -11,13 +11,14 @@ import java.util.Map;
 import io.modelcontextprotocol.modern.McpSchema;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 
+import org.springframework.ai.mcp.annotation.McpClientCapability;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.ai.mcp.annotation.context.McpModernSyncRequestContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Rollbacks in two steps: a draft first (this chapter), carried out later with its handle (chapter 3). */
+/** Rollbacks in two steps: first a draft with a handle (chapter 2), then the draft is confirmed and carried out (chapter 3). */
 @Component
 public class RollbackDrafts {
 
@@ -107,9 +108,8 @@ public class RollbackDrafts {
         return null;
     }
 
-    // TODO (task input_required): a tool rollback_deploy(McpModernSyncRequestContext ctx, String handle) that returns
-    // TODO (task input_required): McpSchema.CallToolOutcome. First call: check the draft (problem(handle)), then return an
-    // TODO (task input_required): InputRequiredResult with a "confirm" form (CONFIRM_SCHEMA) naming the service and both
-    // TODO (task input_required): versions, and the handle as requestState. Retry (ctx.isRetry()): the handle comes from
-    // TODO (task input_required): ctx.requestState(); refuse if the argument differs; roll back only on accept with confirm.
+    // TODO (task input_required): add the tool rollback_deploy(handle), which carries out a draft once the engineer has said yes.
+    // TODO (task input_required): First call: ask, in a form that names the service, both versions and the reason. Retry: carry
+    // TODO (task input_required): out the draft that was confirmed, and no other. Before each of the two, look again at
+    // TODO (task input_required): everything that may stop this rollback: the draft, the running version, the change freeze.
 }

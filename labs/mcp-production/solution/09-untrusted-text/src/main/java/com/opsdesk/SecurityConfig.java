@@ -3,10 +3,12 @@ package com.opsdesk;
 import java.io.IOException;
 import java.util.Set;
 
+import io.modelcontextprotocol.modern.server.transport.McpHeaderDecoder;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.access.AccessDeniedException;
@@ -18,11 +20,16 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * Who may call Opsdesk, and what each caller may do. Reading needs incidents:read; the tools that change incidents or
  * production need incidents:write; the change-stop switch needs opsdesk:admin. On the 2026 protocol every tools/call
- * names its tool in the Mcp-Name header (and Opsdesk refuses a header that disagrees with the body), so the rule can be
- * checked here, before MCP runs.
+ * names its tool in the Mcp-Name header, and Opsdesk refuses a header that disagrees with the body. So the rule can be
+ * checked here, before MCP runs, as long as we read the header exactly as MCP does.
+ * Only where Opsdesk serves HTTP: with the profile stdio there is no web server, and nothing to guard here.
  */
 @Configuration
+@ConditionalOnWebApplication
 public class SecurityConfig {
+
+    /** The address clients call, and the resource a token must be made for. */
+    static final String RESOURCE = "http://localhost:8080/mcp";
 
     static final Set<String> WRITE_TOOLS = Set.of("acknowledge_incident", "draft_rollback", "rollback_deploy", "cancel_job");
 
@@ -45,6 +52,7 @@ public class SecurityConfig {
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())
                         .accessDeniedHandler(this::insufficientScope)
                         .protectedResourceMetadata(m -> m.protectedResourceMetadataCustomizer(b -> b
+                                .resource(RESOURCE)
                                 .authorizationServer(issuer)
                                 .scope("incidents:read").scope("incidents:write").scope("opsdesk:admin")
                                 .resourceName("Opsdesk, Kaveri Cloud's incident desk")
@@ -52,9 +60,13 @@ public class SecurityConfig {
                 .build();
     }
 
-    /** A tools/call for a write tool. Most requests (tools/list, server/discover) carry no Mcp-Name at all. */
+    /**
+     * A tools/call for a write tool. Most requests (tools/list, server/discover) carry no Mcp-Name at all. The name may come
+     * encoded (=?base64?...?=), and MCP decodes it, so this decodes it too: the rule must see the name that MCP will run.
+     */
     static boolean isWriteTool(HttpServletRequest r) {
-        String name = r.getHeader("Mcp-Name");
+        String header = r.getHeader("Mcp-Name");
+        String name = header == null ? null : McpHeaderDecoder.decodeValue(header);
         return name != null && WRITE_TOOLS.contains(name);
     }
 

@@ -21,22 +21,18 @@ import org.springframework.stereotype.Component;
 public class IncidentTools {
 
     private final IncidentStore store;
-    private final DeployStore deploys;
     private final RunbookStore runbooks;
     private final MetricsStore metrics;
-    private final ApprovalStore approvals;
     private final StatusUpdates statusUpdates;
     private final Caller caller;
 
-    public IncidentTools(IncidentStore store, DeployStore deploys, RunbookStore runbooks, MetricsStore metrics,
-                         ApprovalStore approvals, StatusUpdates statusUpdates, Caller caller) {
+    public IncidentTools(IncidentStore store, RunbookStore runbooks, MetricsStore metrics, StatusUpdates statusUpdates,
+                         Caller caller) {
         this.caller = caller;
         this.statusUpdates = statusUpdates;
         this.store = store;
-        this.deploys = deploys;
         this.runbooks = runbooks;
         this.metrics = metrics;
-        this.approvals = approvals;
     }
 
     @McpTool(name = "search_incidents", title = "Search incidents",
@@ -58,14 +54,13 @@ public class IncidentTools {
         return open.stream().map(IncidentTools::line).collect(Collectors.joining("\n"));
     }
 
-    // TODO (task deprecated_alias): get_incident is the only tool named verb_noun. Rename it to incident_details (same
-    // TODO (task deprecated_alias): behaviour), and keep get_incident as a deprecated alias that calls it, with a description
-    // TODO (task deprecated_alias): starting "Deprecated: use incident_details" and saying it goes in 2.0.0. Release 1.1.0.
+    // TODO (task deprecated_alias): the name get_incident says only that you get something. From release 1.1.0 on, this tool is
+    // TODO (task deprecated_alias): called incident_details. But get_incident keeps working until 2.0.0: whoever still calls it
+    // TODO (task deprecated_alias): gets the same answer, and its description says which tool to use from now on.
     @McpTool(name = "get_incident", title = "Incident details",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
-            description = "Everything about one incident, open or resolved, by its id (like INC-2041): service, "
-                    + "severity, status, title, team and when it was opened. Use it after search_incidents, or when "
-                    + "the user names an incident.")
+            description = "Service, severity, status, title and team of one open or resolved incident, by its id (like "
+                    + "INC-2041).")
     public CallToolResult getIncident(@McpToolParam(description = "The incident id, like INC-2041") String id) {
         return store.find(id)
                 .map(i -> withRunbookLink(i, details(i)))

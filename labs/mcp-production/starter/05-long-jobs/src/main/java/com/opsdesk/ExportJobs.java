@@ -42,13 +42,13 @@ public class ExportJobs {
         return "job_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    // TODO (task job_handle): a tool start_log_export(Service service, int hours) that saves a new working job (newId()),
-    // TODO (task job_handle): hands run(...) to workers, and answers at once with the job id and how to follow it.
-    // TODO (task job_handle): run(...) calls archive.export with progress (jobs.progress) and a stop check
-    // TODO (task job_handle): (jobs.cancelRequested), then jobs.finish(...) with completed, cancelled or failed, kept for ttl.
-    // TODO (task job_handle): A tool job_status(String id) says working (hour N of M), or the result once finished.
+    // TODO (task job_handle): exporting a day of logs takes 12 seconds, too long for one tool call. Write the tool
+    // TODO (task job_handle): start_log_export(service, hours), which starts the export in the background and answers at once
+    // TODO (task job_handle): with a job id, and the tool job_status(id), which says how the job is: working and how far,
+    // TODO (task job_handle): or completed with the result, cancelled, or failed. Whatever happens in the background, the job
+    // TODO (task job_handle): must end.
 
-    // TODO (task job_cancel): a tool cancel_job(String id): jobs.requestCancel for a working job (the export stops before
-    // TODO (task job_cancel): its next hour); a finished one is left alone and says so. job_status refuses unknown ids and
-    // TODO (task job_cancel): jobs past their expiresAt, pointing to start_log_export.
+    // TODO (task job_cancel): write the tool cancel_job(id). A running job stops before its next hour, a job that is over stays
+    // TODO (task job_cancel): as it is. And job_status must refuse ids that nobody knows, and jobs whose time is over, with an
+    // TODO (task job_cancel): answer that says how to start a new one.
 }

@@ -1,9 +1,9 @@
 # Opsdesk's golden set: questions as engineers really ask them, and the tool (or tools) a good assistant would call
-# first, with the arguments that matter. Run it with: mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--opsdesk.eval.run=true
-# TODO (task golden_set): grow this to at least 10 cases covering at least 6 tools, in engineers' own words (never the
-# TODO (task golden_set): tool's name in the question). Where two tools would both be right, list both: tool: [a, b].
+# first, with the arguments that matter. Run it with the real model: bash eval.sh
+# TODO (task golden_set): three easy questions prove little. Add more, until there are at least 10 cases for at least 6
+# TODO (task golden_set): different tools, in engineers' own words: vague ones, and ones where two tools look alike.
 - question: Is checkout broken right now?
-  tool: search_incidents
+  tool: [search_incidents, service_status]
   args: {service: CHECKOUT}
 - question: Show me the error rate of payments-api over the last day.
   tool: error_rate_chart

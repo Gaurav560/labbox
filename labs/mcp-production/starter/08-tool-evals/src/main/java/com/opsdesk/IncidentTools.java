@@ -21,24 +21,22 @@ import org.springframework.stereotype.Component;
 public class IncidentTools {
 
     private final IncidentStore store;
-    private final DeployStore deploys;
     private final RunbookStore runbooks;
     private final MetricsStore metrics;
-    private final ApprovalStore approvals;
     private final StatusUpdates statusUpdates;
     private final Caller caller;
 
-    public IncidentTools(IncidentStore store, DeployStore deploys, RunbookStore runbooks, MetricsStore metrics,
-                         ApprovalStore approvals, StatusUpdates statusUpdates, Caller caller) {
+    public IncidentTools(IncidentStore store, RunbookStore runbooks, MetricsStore metrics, StatusUpdates statusUpdates,
+                         Caller caller) {
         this.caller = caller;
         this.statusUpdates = statusUpdates;
         this.store = store;
-        this.deploys = deploys;
         this.runbooks = runbooks;
         this.metrics = metrics;
-        this.approvals = approvals;
     }
 
+    // TODO (task better_tools): asked about "the coupon problem", the model did not know whose problem that is, and searched
+    // TODO (task better_tools): STOREFRONT. Let the text of the parameter "service" say what each of the five services covers.
     @McpTool(name = "search_incidents", title = "Search incidents",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
             description = "Open incidents of one Kaveri Cloud service, worst first. Use it to answer whether a service is "
@@ -58,9 +56,8 @@ public class IncidentTools {
 
     @McpTool(name = "get_incident", title = "Incident details",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
-            description = "Everything about one incident, open or resolved, by its id (like INC-2041): service, "
-                    + "severity, status, title, team and when it was opened. Use it after search_incidents, or when "
-                    + "the user names an incident.")
+            description = "Service, severity, status, title and team of one open or resolved incident, by its id (like "
+                    + "INC-2041).")
     public CallToolResult getIncident(@McpToolParam(description = "The incident id, like INC-2041") String id) {
         return store.find(id)
                 .map(i -> withRunbookLink(i, details(i)))
@@ -94,9 +91,8 @@ public class IncidentTools {
         return new ServiceStatus(service.id(), open.isEmpty(), open.size(), worst, summaries);
     }
 
-    // TODO (task better_tools): the eval sent "incidents in November" here, but this tool only knows incidents from
-    // TODO (task better_tools): 1 December; say so, and point to incident_history. And search_incidents's service
-    // TODO (task better_tools): parameter should say what each service covers (the "coupon problem" went to storefront).
+    // TODO (task better_tools): asked about November, the model came here, got an empty list and said "no incidents".
+    // TODO (task better_tools): Say from which day on this tool has incidents, and which tool has the older ones.
     @McpTool(name = "incidents_between", title = "Incidents between two dates",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
             description = "All incidents opened between two dates (inclusive), open or resolved, oldest first.")

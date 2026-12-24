@@ -42,9 +42,9 @@ public class RollbackDrafts {
         if (to.isEmpty()) {
             return Results.error(service.id() + " runs " + from + ", its only version. There is nothing to roll back to.");
         }
-        // TODO (task draft_handle): handles like rb-1, rb-2 can be guessed, and these drafts never expire. Make the handle
-        // TODO (task draft_handle): "rb_" + 16 random bytes from a SecureRandom, base64url without padding, and let the draft
-        // TODO (task draft_handle): expire after ttl. Say in the answer until when it is valid (to the second).
+        // TODO (task draft_handle): anyone can guess handles like rb-1 and rb-2, and these drafts never expire.
+        // TODO (task draft_handle): Make a handle that nobody can guess, let the draft expire after ttl, and say in the
+        // TODO (task draft_handle): answer until when it is valid.
         String handle = "rb-" + next++;
         drafts.save(new DraftStore.Draft(handle, service.id(), from, to.get(), reason, Instant.MAX, false));
         return Results.ok("Draft " + handle + ": roll " + service.id() + " back from " + from + " to " + to.get() + " (" + reason
@@ -55,9 +55,9 @@ public class RollbackDrafts {
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
             description = "What a rollback draft would do, and whether it can still be carried out.")
     public CallToolResult draftStatus(@McpToolParam(description = "The draft's handle, from draft_rollback") String handle) {
-        // TODO (task handle_checks): an unknown handle throws here, and an expired draft is reported as if it were fine.
-        // TODO (task handle_checks): Refuse both with Results.error, saying that drafts last a limited time and that
-        // TODO (task handle_checks): draft_rollback makes a new one.
+        // TODO (task handle_checks): an unknown handle throws here, and an expired or used draft is reported as if it were
+        // TODO (task handle_checks): fine. Refuse all three, each with an answer that says what happened and how to get a
+        // TODO (task handle_checks): new draft.
         var d = drafts.find(handle).orElseThrow();
         return Results.ok("Draft " + d.handle() + ": roll " + d.service() + " back from " + d.from() + " to " + d.to() + " ("
                 + d.reason() + ").");

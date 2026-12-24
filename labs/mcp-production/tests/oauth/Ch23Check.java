@@ -4,10 +4,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -24,7 +24,8 @@ class Ch23Check {
     static final int PORT = Ports.free();
     static final FakeAuth AUTH = new FakeAuth();
     static final String MCP = "http://localhost:8080/mcp";
-    static final HttpClient HTTP = HttpClient.newHttpClient();
+    static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    static final Pattern LINK = Pattern.compile("resource_metadata=\"([^\"]+)\"");
     static final JsonMapper JSON = JsonMapper.builder().build();
 
     @DynamicPropertySource
@@ -45,11 +46,15 @@ class Ch23Check {
             + "\"io.modelcontextprotocol/clientCapabilities\":{}}}}";
 
     static HttpResponse<String> discover(String token) throws Exception {
-        var b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + "/mcp"))
+        var b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + "/mcp")).timeout(Duration.ofSeconds(20))
                 .header("Content-Type", "application/json").header("Accept", "application/json, text/event-stream")
                 .header("MCP-Protocol-Version", "2026-07-28").header("Mcp-Method", "server/discover");
         if (token != null) b.header("Authorization", "Bearer " + token);
         return HTTP.send(b.POST(HttpRequest.BodyPublishers.ofString(DISCOVER)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    static HttpResponse<String> get(String url) throws Exception {
+        return HTTP.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
     static final List<String> READ = List.of("incidents:read");
@@ -59,9 +64,12 @@ class Ch23Check {
         R.task("resource_metadata", () -> {
             var good = discover(AUTH.token(MCP, READ, "check-engineer", 300));
             if (good.statusCode() != 200) {
+                String said = good.headers().firstValue("WWW-Authenticate").orElse("");
                 String why = good.body().contains("API key") ? "ApiKeyFilter still wants the shared key: delete ApiKeyFilter.java, tokens replace it."
+                        : said.contains("aud claim") ? "a token that was made for " + MCP + " was refused because of its audience. Compare that address with "
+                                + "the value of spring.security.oauth2.resourceserver.jwt.audiences."
                         : "a valid token from the sign-in service was refused. Require a JWT with oauth2ResourceServer(o -> o.jwt(...)).";
-                R.fail("resource_metadata", why, "200", good.statusCode() + " " + good.body());
+                R.fail("resource_metadata", why, "200", (good.statusCode() + " " + said + " " + good.body()).strip());
                 return;
             }
             var none = discover(null);
@@ -72,48 +80,79 @@ class Ch23Check {
                         "401, WWW-Authenticate: Bearer resource_metadata=\".../.well-known/oauth-protected-resource\"", none.statusCode() + " " + www);
                 return;
             }
-            var meta = HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + "/.well-known/oauth-protected-resource/mcp")).build(),
-                    HttpResponse.BodyHandlers.ofString());
-            JsonNode m = meta.statusCode() == 200 ? JSON.readTree(meta.body()) : JSON.createObjectNode();
+            // What a client does next (RFC 9728): follow the link, and use the document only if it is about the address it called.
+            var link = LINK.matcher(www);
+            String url = link.find() ? link.group(1) : "";
+            var meta = get(url.isEmpty() ? "http://127.0.0.1:" + PORT + "/.well-known/oauth-protected-resource" : url);
+            JsonNode m = meta.statusCode() == 200 && meta.body().startsWith("{") ? JSON.readTree(meta.body()) : JSON.createObjectNode();
+            if (meta.statusCode() != 200) {
+                R.fail("resource_metadata", "the 401 points to " + url + ", and that address does not answer with the metadata.", "200 and a JSON document",
+                        meta.statusCode() + " " + meta.body());
+                return;
+            }
+            String resource = m.path("resource").asString("");
+            if (!resource.equals(MCP) && !resource.equals("http://127.0.0.1:" + PORT + "/mcp")) {
+                R.fail("resource_metadata", "the 401 points to " + url + ", and the document there says that it is about " + resource + ". Clients call "
+                        + MCP + ", and RFC 9728 tells them not to use a document about another address. Name the resource in the metadata.", MCP, resource);
+                return;
+            }
             if (!m.path("authorization_servers").toString().contains(AUTH.issuer())) {
                 R.fail("resource_metadata", "the metadata must name the sign-in service in authorization_servers: use the issuer-uri setting "
                         + "(@Value), not a written address.", AUTH.issuer(), meta.statusCode() + " " + meta.body());
                 return;
             }
-            if (!m.path("scopes_supported").toString().contains("incidents:read") || m.path("tls_client_certificate_bound_access_tokens").asBoolean(false)) {
-                R.fail("resource_metadata", "list the scopes (incidents:read, incidents:write), and say tlsClientCertificateBoundAccessTokens(false): "
-                        + "Opsdesk does not bind tokens to TLS certificates, and the metadata must not claim it does.", "scopes, false", m.toString());
+            String scopes = m.path("scopes_supported").toString();
+            if (!scopes.contains("\"incidents:read\"") || !scopes.contains("\"incidents:write\"")) {
+                R.fail("resource_metadata", "the metadata should list both scopes, incidents:read and incidents:write, each as an entry of its own.", "incidents:read, incidents:write", m.toString());
                 return;
             }
-            R.pass("resource_metadata", "No token: 401 pointing to the metadata; the metadata names the sign-in service and the scopes; a token "
-                    + "from the sign-in service gets in.");
+            if (!m.path("resource_name").asString("").contains("Opsdesk")) {
+                R.fail("resource_metadata", "the metadata has no name that a person can read. Give it the one from the table (resourceName).",
+                        "Opsdesk, Kaveri Cloud's incident desk", m.path("resource_name").asString("(no resource_name)"));
+                return;
+            }
+            if (m.path("tls_client_certificate_bound_access_tokens").asBoolean(false)) {
+                R.fail("resource_metadata", "the metadata claims that tokens are bound to TLS certificates. Opsdesk does not do that, so say no: "
+                        + "tlsClientCertificateBoundAccessTokens(false).", "false", m.toString());
+                return;
+            }
+            var page = get("http://127.0.0.1:" + PORT + "/approvals/CHG-1");
+            if (page.statusCode() != 200) {
+                R.fail("resource_metadata", "the change manager opens the approval pages in a browser, without a token. Keep /approvals/** open.", "200",
+                        String.valueOf(page.statusCode()));
+                return;
+            }
+            int button = HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + "/approvals/CHG-1/approve")).timeout(Duration.ofSeconds(20))
+                    .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString()).statusCode();
+            if (button == 401 || button == 403) {
+                R.fail("resource_metadata", "the approval page opens, but its button is refused: Spring's CSRF protection is still on. Switch it off "
+                        + "(csrf(c -> c.disable())).", "no 401 or 403", String.valueOf(button));
+                return;
+            }
+            R.pass("resource_metadata", "No token: 401 with a link; the document there is about " + resource + " and names the sign-in service and the "
+                    + "scopes; a token from the sign-in service gets in.");
         });
     }
 
     @Test
     void audienceCheck() {
         R.task("audience_check", () -> {
-            String props = Files.readString(Path.of("src/main/resources/application.properties"));
-            if (!props.contains("spring.security.oauth2.resourceserver.jwt.audiences")) {
-                R.fail("audience_check", "set spring.security.oauth2.resourceserver.jwt.audiences=http://localhost:8080/mcp: Spring then refuses "
-                        + "tokens made for any other service.");
-                return;
-            }
-            var cases = Map.of(
-                    "a token for the metrics dashboard (aud http://localhost:3000)", AUTH.token("http://localhost:3000", READ, "check-engineer", 300),
-                    "a token with no audience", AUTH.token(null, READ, "check-engineer", 300),
-                    "an expired token", AUTH.token(MCP, READ, "check-engineer", -120),
-                    "a token signed with a key the sign-in service never published", AUTH.forged(MCP, READ, "check-engineer"));
+            var cases = new LinkedHashMap<String, String>();
+            cases.put("a token signed with a key the sign-in service never published", AUTH.forged(MCP, READ, "check-engineer"));
+            cases.put("an expired token", AUTH.token(MCP, READ, "check-engineer", -120));
+            cases.put("a token for the metrics dashboard (aud http://localhost:3000)", AUTH.token("http://localhost:3000", READ, "check-engineer", 300));
+            cases.put("a token with no audience", AUTH.token(null, READ, "check-engineer", 300));
             for (var c : cases.entrySet()) {
                 var r = discover(c.getValue());
                 if (r.statusCode() != 401) {
-                    R.fail("audience_check", c.getKey() + " was accepted. Only tokens signed by the sign-in service, still valid, and made for Opsdesk "
-                            + "may get in.", "401", String.valueOf(r.statusCode()));
+                    R.fail("audience_check", c.getKey() + " got in. Only tokens signed by the sign-in service, still valid, and made for Opsdesk may. "
+                            + "The audience is checked when spring.security.oauth2.resourceserver.jwt.audiences names it.", "401", String.valueOf(r.statusCode()));
                     return;
                 }
             }
             if (discover(AUTH.token(MCP, READ, "check-engineer", 300)).statusCode() != 200) {
-                R.fail("audience_check", "a good token for http://localhost:8080/mcp was refused; check the audiences value.");
+                R.fail("audience_check", "a good token, made for " + MCP + ", was refused. Compare it with the value of "
+                        + "spring.security.oauth2.resourceserver.jwt.audiences.", "200", "401");
                 return;
             }
             R.pass("audience_check", "Tokens for another service, with no audience, expired, or signed with an unknown key all get 401; a token "

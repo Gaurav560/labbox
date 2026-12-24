@@ -98,7 +98,17 @@ public final class Modern {
     }
 
     static Reply send(HttpRequest req) throws Exception {
-        var resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+        // The timeout of a request ends when the answer begins; this one covers the whole answer.
+        HttpResponse<String> resp;
+        try {
+            resp = HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofString()).get(45, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            throw new IllegalStateException("Opsdesk began to answer " + req.headers().firstValue("Mcp-Method").orElse("a request") + " "
+                    + req.headers().firstValue("Mcp-Name").orElse("") + " and did not finish within 45 seconds.");
+        } catch (java.util.concurrent.ExecutionException e) {
+            if (e.getCause() instanceof Exception cause) throw cause;
+            throw e;
+        }
         var out = new ArrayList<JsonNode>();
         String body = resp.body() == null ? "" : resp.body().strip();
         if (body.startsWith("{")) {

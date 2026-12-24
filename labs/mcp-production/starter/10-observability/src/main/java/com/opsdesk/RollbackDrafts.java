@@ -7,17 +7,19 @@ import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import io.modelcontextprotocol.modern.McpSchema;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 
+import org.springframework.ai.mcp.annotation.McpClientCapability;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.ai.mcp.annotation.context.McpModernSyncRequestContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Rollbacks in two steps: a draft first (this chapter), carried out later with its handle (chapter 3). */
+/** Rollbacks in two steps: first a draft with a handle (chapter 2), then the draft is confirmed and carried out (chapter 3). */
 @Component
 public class RollbackDrafts {
 
@@ -31,12 +33,12 @@ public class RollbackDrafts {
 
     public RollbackDrafts(DraftStore drafts, DeployStore deploys, @Value("${opsdesk.draft-ttl}") Duration ttl,
                           ApprovalStore approvals, StatusUpdates statusUpdates, Caller caller) {
-        this.caller = caller;
-        this.statusUpdates = statusUpdates;
         this.drafts = drafts;
         this.deploys = deploys;
         this.ttl = ttl;
         this.approvals = approvals;
+        this.statusUpdates = statusUpdates;
+        this.caller = caller;
     }
 
     @McpTool(name = "draft_rollback", title = "Draft a rollback",
@@ -49,7 +51,7 @@ public class RollbackDrafts {
             return Results.error("Give a reason for the rollback, like the incident it fixes (INC-2041). It goes in the deploy log.");
         }
         String owner = Teams.owner(service.id());
-        if (!caller.team().map(owner::equals).orElse(false)) {
+        if (caller.team().filter(owner::equals).isEmpty()) {
             return Results.error(service.id() + " belongs to the " + owner + " team; only its engineers may roll it back. Nothing was drafted.");
         }
         String from = deploys.current(service.id());
@@ -118,64 +120,80 @@ public class RollbackDrafts {
     @McpTool(name = "rollback_deploy", title = "Roll back a deploy",
             annotations = @McpTool.McpAnnotations(readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = false),
             description = "Carries out a rollback draft (from draft_rollback) in production, after the engineer confirms. "
-                    + "Give the draft's handle.")
+                    + "Give the draft's handle.",
+            requiredCapabilities = McpClientCapability.ELICITATION_FORM)
     public McpSchema.CallToolOutcome rollbackDeploy(McpModernSyncRequestContext ctx,
                                                     @McpToolParam(description = "The draft's handle, from draft_rollback") String handle) {
-        if (ctx.isRetry()) {
-            return afterConfirmation(ctx, handle);
+        // The state is sealed: it names the draft the engineer was asked about. The argument is only what the client sent now.
+        if (ctx.isRetry() && !handle.equals(ctx.requestState())) {
+            return ModernResults.error("Nothing was changed: this confirmation was not given for draft " + handle
+                    + ". Call rollback_deploy again without a confirmation to ask for this draft.");
         }
+        // On both calls: minutes pass between the question and the answer, and other people work in those minutes.
+        var refusal = refusal(handle);
+        if (refusal != null) {
+            return refusal;
+        }
+        var d = drafts.find(handle).get();
+        var answer = ctx.inputResponse("confirm", McpSchema.ElicitResult.class);
+        return answer == null ? ask(d) : carryOut(d, answer);
+    }
+
+    /** Why this draft may not be carried out right now, or null when it may. */
+    private McpSchema.CallToolResult refusal(String handle) {
         var problem = problem(handle);
         if (problem != null) {
             return problem;
         }
         var d = drafts.find(handle).get();
-        if (deploys.frozen(d.service()) && approvals.approved(d.service()).isEmpty()) {
-            var a = approvals.request(d.service(), "roll " + d.service() + " back from " + d.from() + " to " + d.to() + " (" + d.reason() + ")", null);
-            return ModernResults.error("Nothing was changed: " + d.service() + " is in the festival sale change freeze, so the change "
-                    + "manager must approve first. Approval request " + a.id() + " is open at " + approvals.url(a) + ". Once it is "
-                    + "approved, call rollback_deploy again with the same handle.");
+        if (!deploys.current(d.service()).equals(d.from())) {
+            return outOfDate(d);
         }
+        if (deploys.frozen(d.service()) && approvals.approved(handle).isEmpty()) {
+            var a = approvals.request(handle, "roll " + d.service() + " back from " + d.from() + " to " + d.to() + " (" + d.reason() + ")");
+            return ModernResults.error("Nothing was changed: " + d.service() + " is in the festival sale change freeze, so the change "
+                    + "manager must approve this draft first. Approval request " + a.id() + " is open at " + approvals.url(a)
+                    + ". Once it is approved, call rollback_deploy again with the same handle.");
+        }
+        return null;
+    }
+
+    /** The draft describes a world that is gone: its service runs another version now. */
+    private McpSchema.CallToolResult outOfDate(DraftStore.Draft d) {
+        return ModernResults.error("Nothing was changed: draft " + d.handle() + " is out of date. " + d.service() + " runs "
+                + deploys.current(d.service()) + " now, not " + d.from() + ". Make a new one with draft_rollback.");
+    }
+
+    /** The question, and the draft's handle as state for the retry. Nothing about this call stays on the server. */
+    private McpSchema.InputRequiredResult ask(DraftStore.Draft d) {
         var form = McpSchema.ElicitFormRequest.builder("Roll " + d.service() + " back from " + d.from() + " to " + d.to()
                 + " in production? Reason: " + d.reason(), CONFIRM_SCHEMA).build();
-        return McpSchema.InputRequiredResult.builder().elicit("confirm", form).requestState(handle).build();
+        return McpSchema.InputRequiredResult.builder().elicit("confirm", form).requestState(d.handle()).build();
     }
 
-    /** The retry: the handle comes from the sealed request state, which the server wrote and the client cannot change. */
-    @SuppressWarnings("unchecked")
-    private McpSchema.CallToolOutcome afterConfirmation(McpModernSyncRequestContext ctx, String handle) {
-        String drafted = ctx.requestState();
-        if (!drafted.equals(handle)) {
-            return ModernResults.error("Nothing was changed: this confirmation was given for draft " + drafted + ", not " + handle
-                    + ". Call rollback_deploy again without a confirmation to ask for this draft.");
+    /** The engineer has answered: roll back on "accept" with the box ticked, and on nothing else. */
+    private McpSchema.CallToolResult carryOut(DraftStore.Draft d, McpSchema.ElicitResult answer) {
+        String unchanged = " " + d.service() + " still runs " + d.from() + ".";
+        if (answer.action() == McpSchema.ElicitResult.Action.DECLINE) {
+            return ModernResults.ok("Not rolled back: the engineer declined." + unchanged + " Do not try again unless they ask.");
         }
-        var problem = problem(drafted);
-        if (problem != null) {
-            return problem;
-        }
-        var d = drafts.find(drafted).get();
-        Map<String, Object> answer = ctx.inputResponse("confirm", Map.class);
-        String action = answer == null ? "cancel" : String.valueOf(answer.get("action"));
-        Object content = answer == null ? null : answer.get("content");
-        boolean ticked = content instanceof Map<?, ?> c && Boolean.TRUE.equals(c.get("confirm"));
-        String unchanged = d.service() + " still runs " + d.from() + ".";
-        if ("decline".equals(action)) {
-            return ModernResults.ok("Not rolled back: the engineer declined. " + unchanged + " Do not try again unless they ask.");
-        }
-        if (!"accept".equals(action) || !ticked) {
-            return ModernResults.ok("Not rolled back: the engineer did not confirm. " + unchanged + " The draft stays valid until "
+        boolean ticked = answer.content() != null && Boolean.TRUE.equals(answer.content().get("confirm"));
+        if (answer.action() != McpSchema.ElicitResult.Action.ACCEPT || !ticked) {
+            return ModernResults.ok("Not rolled back: the engineer did not confirm." + unchanged + " The draft stays valid until "
                     + d.expiresAt() + ".");
         }
-        String now = deploys.rollBack(d.service(), d.reason());
-        drafts.use(drafted);
+        var now = deploys.rollBack(d.service(), d.from(), d.reason());
+        if (now.isEmpty()) {
+            return outOfDate(d);  // another copy was faster, after our look a moment ago
+        }
+        drafts.use(d.handle());
         statusUpdates.changed(d.service());
-        var approval = approvals.approved(d.service());
-        approval.ifPresent(a -> approvals.use(a.id()));
-        return ModernResults.ok(d.service() + " rolled back from " + d.from() + " to " + now + "." + approval.map(a -> " Change approval: "
-                + a.id() + ".").orElse(""));
+        return ModernResults.ok(d.service() + " rolled back from " + d.from() + " to " + now.get() + "."
+                + approvals.approved(d.handle()).map(a -> " Change approval: " + a.id() + ".").orElse(""));
     }
 
-    /** A draft, only if the caller made it: someone else's handle looks exactly like an unknown one. */
-    private java.util.Optional<DraftStore.Draft> mine(String handle) {
+    /** The caller's own draft. Someone else's handle looks exactly like one that never existed. */
+    private Optional<DraftStore.Draft> mine(String handle) {
         return drafts.find(handle).filter(d -> d.owner().equals(caller.subject()));
     }
 }

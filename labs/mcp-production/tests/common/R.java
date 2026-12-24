@@ -33,12 +33,37 @@ public final class R {
                 + "\", \"expected\": \"" + esc(expected) + "\", \"actual\": \"" + esc(actual) + "\"}");
     }
 
-    /** Runs one task's check; anything unexpected becomes a clear failure for that task only. */
+    /** The longest one task's check may take. Both tasks of a chapter must fit in the lab's time for a Check. */
+    static final int SECONDS = 95;
+
+    /**
+     * Runs one task's check; anything unexpected becomes a clear failure for that task only. A check that gets no further
+     * is stopped, so the other task still gets its result, and the output shows where it waited.
+     */
     public static void task(String task, Check check) {
+        var problem = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        var t = new Thread(() -> {
+            try {
+                check.run();
+            } catch (Throwable e) {
+                problem.set(e);
+            }
+        }, "check-" + task);
+        t.setDaemon(true);
+        t.start();
         try {
-            check.run();
-        } catch (Throwable t) {
-            fail(task, "the check stopped with " + t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()).lines().findFirst().orElse(""));
+            t.join(SECONDS * 1000L);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (t.isAlive()) {
+            for (var line : t.getStackTrace()) System.out.println(task + " waits at " + line);
+            fail(task, "after " + SECONDS + " seconds this check was still waiting for Opsdesk. Does something in your code wait without an end?");
+            return;
+        }
+        Throwable e = problem.get();
+        if (e != null) {
+            fail(task, "the check stopped with " + e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()).lines().findFirst().orElse(""));
         }
     }
 

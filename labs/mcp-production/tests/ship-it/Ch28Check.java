@@ -1,9 +1,13 @@
 package com.opsdesk.check;
 
+import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -12,15 +16,22 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Chapter 11: a registry entry whose versions agree, and a rename that breaks nobody. */
+/** Chapter 11: a registry entry that a host can start from, whose versions agree, and a rename that breaks nobody. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch28Check {
 
     static final int PORT = Ports.free();
     static final FakeAuth AUTH = new FakeAuth();
+
+    static final String NAME = "cloud.kaveri/opsdesk";
+    static final String IMAGE = "ghcr.io/kaveri-cloud/opsdesk";
+    static final String SECRET = "OPSDESK_STATE_SECRET";
+    static final String REMOTE = "https://opsdesk.kaveri.cloud/mcp";
+    static final String LABEL = "io.modelcontextprotocol.server.name";
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
@@ -41,94 +52,302 @@ class Ch28Check {
         return m;
     }
 
-    static String group(String text, String regex) {
-        Matcher m = Pattern.compile(regex, Pattern.MULTILINE).matcher(text);
-        return m.find() ? m.group(1).strip() : "";
+    /** What is wrong, in one sentence, with what was expected and what is there. */
+    record Miss(String message, String expected, String actual) {
     }
 
     @Test
     void serverJson() {
         R.task("server_json", () -> {
+            Path file = Path.of("server.json");
+            if (!Files.exists(file)) {
+                R.fail("server_json", "there is no server.json in 11-ship-it any more. It belongs next to the pom.");
+                return;
+            }
             JsonNode s;
             try {
-                s = JsonMapper.builder().build().readTree(Files.readString(Path.of("server.json")));
-            } catch (Exception e) {
-                R.fail("server_json", "server.json is not valid JSON: " + e.getMessage());
+                s = JsonMapper.builder().build().readTree(Files.readString(file));
+            } catch (JacksonException e) {
+                int line = e.getLocation() == null ? 0 : e.getLocation().getLineNr();
+                R.fail("server_json", "server.json is not valid JSON" + (line > 0 ? ". Reading stopped in line " + line : "") + ": " + e.getOriginalMessage()
+                        + ". The usual reason is one comma, quote or bracket too many or too few, often in the line before.");
                 return;
             }
-            String name = s.path("name").asString("");
-            if (!s.path("$schema").asString("").endsWith("server.schema.json") || !name.matches("[a-z0-9.-]+\\.[a-z]+/[a-z0-9._-]+")) {
-                R.fail("server_json", "server.json needs the registry's $schema, and a reverse-DNS name for a domain you own, like cloud.kaveri/opsdesk "
-                        + "(kaveri.cloud, reversed, then the server).", "cloud.kaveri/opsdesk", name);
+            Miss miss = null;
+            for (Problem p : List.<Problem>of(() -> head(s), () -> pack(s), () -> env(s), () -> remote(s), () -> label(s), () -> versions(s))) {
+                if (miss == null) miss = p.find();
+            }
+            if (miss != null) {
+                R.fail("server_json", miss.message(), miss.expected(), miss.actual());
                 return;
             }
-            String version = s.path("version").asString("");
-            JsonNode pkg = s.path("packages").path(0);
-            String image = pkg.path("identifier").asString("");
-            if (!"oci".equals(pkg.path("registryType").asString()) || !image.contains(":") || !"stdio".equals(pkg.path("transport").path("type").asString())) {
-                R.fail("server_json", "describe the container image as a package: registryType oci, identifier registry/namespace/repository:tag, transport stdio.",
-                        "ghcr.io/kaveri-cloud/opsdesk:" + version, pkg.toString());
-                return;
-            }
-            if (!"streamable-http".equals(s.path("remotes").path(0).path("type").asString()) || !s.path("remotes").path(0).path("url").asString("").startsWith("https://")) {
-                R.fail("server_json", "describe the running server too: remotes with type streamable-http and its https URL.", "https://opsdesk.kaveri.cloud/mcp",
-                        s.path("remotes").toString());
-                return;
-            }
-            String pom = group(Files.readString(Path.of("pom.xml")), "<artifactId>opsdesk</artifactId>\\s*<version>([^<]+)</version>");
-            String app = group(Files.readString(Path.of("src/main/resources/application.properties")), "^spring\\.ai\\.mcp\\.server\\.version=(.*)$");
-            String tag = image.substring(image.lastIndexOf(':') + 1);
-            if (!version.equals(pom) || !version.equals(app) || !version.equals(tag)) {
-                R.fail("server_json", "one release, one version: server.json's version, the image tag, the pom's version and spring.ai.mcp.server.version must agree.",
-                        version + " everywhere", "server.json " + version + ", image tag " + tag + ", pom " + pom + ", server " + app);
-                return;
-            }
-            String label = group(Files.readString(Path.of("Dockerfile")), "^LABEL io\\.modelcontextprotocol\\.server\\.name=\"([^\"]+)\"");
-            if (!name.equals(label)) {
-                R.fail("server_json", "the registry checks an image's owner by its label: LABEL io.modelcontextprotocol.server.name=\"" + name + "\" in the Dockerfile.",
-                        name, label.isEmpty() ? "(no label)" : label);
-                return;
-            }
-            R.pass("server_json", name + " " + version + ": an OCI image with its ownership label and a remote URL, every version in agreement.");
+            R.pass("server_json", NAME + " " + s.path("version").asString() + ": a host can start the image, knows which secret to ask for, or can reach the "
+                    + "running Opsdesk. The image carries its owner's label, and all four versions agree.");
         });
+    }
+
+    interface Problem {
+        Miss find() throws Exception;
+    }
+
+    static String text(JsonNode n) {
+        return n.isString() ? n.stringValue().strip() : "";
+    }
+
+    static String show(JsonNode n) {
+        return n.isMissingNode() ? "(nothing)" : n.toString();
+    }
+
+    /** $schema, name, description. */
+    static Miss head(JsonNode s) {
+        if (!text(s.path("$schema")).matches("https://static\\.modelcontextprotocol\\.io/schemas/\\d{4}-\\d{2}-\\d{2}/server\\.schema\\.json")) {
+            return new Miss("server.json does not say which format it follows. That is $schema, with the same address as in the tide tables' entry.",
+                    "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json", show(s.path("$schema")));
+        }
+        String name = text(s.path("name"));
+        if (!name.equals(NAME)) {
+            String why = name.startsWith("kaveri.cloud") ? "the domain in name stands the usual way round. A registry wants it backwards, the last part first, as in com.example."
+                    : !name.contains("/") ? "a name in a registry has two parts with a slash between them: the owner's domain backwards, then the server."
+                    : name.startsWith("cloud.kaveri/") ? "the part after the slash is the server's own name: opsdesk, in small letters."
+                    : "Kaveri Cloud owns the domain kaveri.cloud, so name begins with that domain, backwards. Then come a slash and opsdesk.";
+            return new Miss(why, "Kaveri Cloud's domain backwards, a slash, opsdesk", name.isEmpty() ? show(s.path("name")) : name);
+        }
+        String d = text(s.path("description"));
+        if (d.isEmpty() || d.equalsIgnoreCase("opsdesk")) {
+            return new Miss("the description says no more than the name. Somebody who searches the registry should read there what Opsdesk does.",
+                    "one line about what Opsdesk does", show(s.path("description")));
+        }
+        if (d.length() > 100) {
+            return new Miss("the description is " + d.length() + " characters long, and a registry takes at most 100.", "at most 100 characters", d);
+        }
+        return null;
+    }
+
+    /** The first package: an OCI image over stdio. */
+    static Miss pack(JsonNode s) {
+        JsonNode list = s.path("packages");
+        if (list.isMissingNode()) {
+            return new Miss("server.json does not say yet how somebody can run Opsdesk on their own computer. That is packages.", "a list with one package", "no packages");
+        }
+        if (!list.isArray()) {
+            return new Miss("packages is a list, also when there is only one package: square brackets around it.", "[ { ... } ]", show(list));
+        }
+        JsonNode p = list.path(0);
+        if (!p.isObject()) {
+            return new Miss("a package is described by an object with fields: registryType, identifier, transport and what it needs.", "[ { ... } ]", show(list));
+        }
+        if (!"oci".equals(text(p.path("registryType")))) {
+            return new Miss("Opsdesk's package is a container image. The registry's word for that kind is oci, in small letters, in registryType.", "oci", show(p.path("registryType")));
+        }
+        String image = text(p.path("identifier"));
+        if (!image.equals(IMAGE) && !image.startsWith(IMAGE + ":") && !image.startsWith(IMAGE + "@")) {
+            return new Miss("identifier is the image's whole address: the registry's host, the owner, the image, and its tag.", IMAGE + ":" + text(s.path("version")),
+                    image.isEmpty() ? show(p.path("identifier")) : image);
+        }
+        if (!image.startsWith(IMAGE + ":")) {
+            return new Miss("identifier does not say which release of the image to take. For an image, the version is the tag behind a colon.",
+                    IMAGE + ":" + text(s.path("version")), image);
+        }
+        if (p.has("version")) {
+            return new Miss("a container image has no version field of its own: its tag says it already, and the registry refuses an entry with both.",
+                    "no version inside the package", "version " + show(p.path("version")));
+        }
+        JsonNode t = p.path("transport");
+        if (t.isMissingNode()) {
+            return new Miss("the package does not say yet how a host talks to Opsdesk after it started the image. That is transport.", "transport, with a type", "no transport");
+        }
+        if (!t.isObject()) {
+            return new Miss("transport is an object of its own, and the word goes into its field type. Look at the tide tables' entry once more.", "{ \"type\": ... }", show(t));
+        }
+        if (!"stdio".equals(text(t.path("type")))) {
+            return new Miss("the image starts Opsdesk's stdio profile: it listens on no port, and talks over standard input and output. The transport's type says that.",
+                    "stdio", show(t.path("type")));
+        }
+        return null;
+    }
+
+    /** The secret without which the image does not start: named, required, marked as a secret, and without a value. */
+    static Miss env(JsonNode s) {
+        JsonNode p = s.path("packages").path(0);
+        JsonNode list = p.path("environmentVariables");
+        if (list.isMissingNode()) {
+            boolean outside = s.has("environmentVariables");
+            return new Miss(outside ? "environmentVariables stands outside the package. It belongs to the package that needs it, next to transport."
+                    : "with this entry, a host would start the image and Opsdesk would stop at once: nobody told the host that it needs " + SECRET
+                            + ". A package lists such things in environmentVariables.",
+                    "environmentVariables inside the package", outside ? "next to packages" : "(nothing)");
+        }
+        if (!list.isArray()) {
+            return new Miss("environmentVariables is a list, also when there is only one variable: square brackets around it.", "[ { ... } ]", show(list));
+        }
+        JsonNode v = null;
+        for (JsonNode x : list) {
+            if (SECRET.equals(text(x.path("name")))) v = x;
+        }
+        if (v == null) {
+            return new Miss("environmentVariables does not name the variable that Opsdesk reads. It stands in application.properties, at request-state-secret.", SECRET, show(list));
+        }
+        if (v.has("value") || v.has("default")) {
+            return new Miss("the entry holds a value for " + SECRET + ", and everybody who can read the registry could read it. An entry only names a secret; the host "
+                    + "asks its user for the value.", "no value and no default", "a " + (v.has("value") ? "value" : "default"));
+        }
+        for (String flag : List.of("isRequired", "isSecret")) {
+            JsonNode f = v.path(flag);
+            if (f.isBoolean() && f.booleanValue()) continue;
+            String why = f.isString() ? flag + " is a truth value: true, without quotes."
+                    : flag.equals("isRequired") ? "Opsdesk does not start without " + SECRET + ", so the entry must say that it is required."
+                    : SECRET + " seals the forms of chapter 3. Tell the host that it is a secret, so that it does not show or log the value.";
+            return new Miss(why, flag + ": true", flag + ": " + (f.isMissingNode() ? "(nothing)" : f));
+        }
+        return null;
+    }
+
+    /** Where Opsdesk runs already. */
+    static Miss remote(JsonNode s) {
+        JsonNode list = s.path("remotes");
+        if (list.isMissingNode()) {
+            return new Miss("a host that only wants to reach the running Opsdesk does not find it yet. That is remotes, next to packages.", "a list with one address", "no remotes");
+        }
+        if (!list.isArray()) {
+            return new Miss("remotes is a list, also when there is only one address: square brackets around it.", "[ { ... } ]", show(list));
+        }
+        JsonNode r = list.path(0);
+        if (!"streamable-http".equals(text(r.path("type")))) {
+            return new Miss("the running Opsdesk speaks Streamable HTTP. In an entry, the type of a remote is written streamable-http.", "streamable-http", show(r.path("type")));
+        }
+        if (!text(r.path("url")).replaceAll("/$", "").equals(REMOTE)) {
+            return new Miss("url is the whole address that a client sends its requests to, with https:// and the path.", REMOTE, show(r.path("url")));
+        }
+        return null;
+    }
+
+    static final Pattern PAIR = Pattern.compile("(\"[^\"]*\"|'[^']*'|[^\\s=\"']+)=(\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'|\\S*)");
+
+    static String unquoted(String s) {
+        return s.length() > 1 && (s.startsWith("\"") && s.endsWith("\"") || s.startsWith("'") && s.endsWith("'")) ? s.substring(1, s.length() - 1) : s;
+    }
+
+    /** The labels of the image that a Dockerfile builds: in any spelling Docker accepts, and only those after the last FROM. */
+    static Map<String, String> labels(String dockerfile) {
+        var labels = new LinkedHashMap<String, String>();
+        String joined = dockerfile.replaceAll("(?m)^[ \\t]*#.*$", "").replaceAll("\\\\[ \\t]*\\R(\\s*\\R)*", " ");
+        for (String line : joined.split("\\R")) {
+            String l = line.strip();
+            if (l.matches("(?i)FROM\\s.*")) labels.clear();
+            if (!l.matches("(?i)LABEL\\s.*")) continue;
+            String rest = l.substring(5).strip();
+            Matcher m = PAIR.matcher(rest);
+            if (!m.lookingAt()) { // the old form: LABEL key value
+                String[] kv = rest.split("\\s+", 2);
+                if (kv.length == 2) labels.put(unquoted(kv[0]), unquoted(kv[1].strip()));
+                continue;
+            }
+            do {
+                labels.put(unquoted(m.group(1)), unquoted(m.group(2)));
+            } while (m.find());
+        }
+        return labels;
+    }
+
+    static Miss label(JsonNode s) throws Exception {
+        String dockerfile = Files.readString(Path.of("Dockerfile"));
+        var labels = labels(dockerfile);
+        String owner = labels.get(LABEL);
+        if (owner == null) {
+            boolean early = dockerfile.contains(LABEL) && dockerfile.lines().anyMatch(l -> l.strip().matches("(?i)LABEL\\s.*" + Pattern.quote(LABEL) + ".*"));
+            return new Miss(early ? "the label stands before FROM, so it is not on the image. Each FROM starts a new image, and LABEL belongs below it."
+                    : "nothing on the image says whose it is, so a registry cannot believe the entry. It reads the label " + LABEL + " from the image.",
+                    "LABEL " + LABEL + " in the Dockerfile", labels.isEmpty() ? "no label" : "only " + String.join(", ", labels.keySet()));
+        }
+        if (!owner.equals(NAME)) {
+            return new Miss("the image's label and the entry name two different servers, so a registry would refuse the entry. The label holds exactly what name says in server.json.",
+                    NAME, owner.isEmpty() ? "(empty)" : owner);
+        }
+        return null;
+    }
+
+    static Miss versions(JsonNode s) throws Exception {
+        String image = text(s.path("packages").path(0).path("identifier"));
+        Matcher pom = Pattern.compile("<artifactId>opsdesk</artifactId>\\s*<version>([^<]*)</version>").matcher(Files.readString(Path.of("pom.xml")));
+        var app = new Properties();
+        app.load(new StringReader(Files.readString(Path.of("src/main/resources/application.properties"))));
+        var all = new LinkedHashMap<String, String>();
+        all.put("server.json", text(s.path("version")));
+        all.put("the image's tag", image.substring(image.lastIndexOf(':') + 1));
+        all.put("the pom", pom.find() ? pom.group(1).strip() : "");
+        all.put("spring.ai.mcp.server.version", app.getProperty("spring.ai.mcp.server.version", "").strip());
+        if (all.values().stream().distinct().count() == 1 && !text(s.path("version")).isEmpty()) return null;
+        var seen = new ArrayList<String>();
+        all.forEach((where, v) -> seen.add(where + ": " + (v.isEmpty() ? "(nothing)" : v)));
+        return new Miss("one release has one version, and these four places do not agree yet.", "the same version in all four", String.join(", ", seen));
     }
 
     @Test
     void deprecatedAlias() {
         R.task("deprecated_alias", () -> {
             var m = client();
-            JsonNode oldTool = null, newTool = null;
+            JsonNode old = null, now = null;
             for (JsonNode t : m.call("tools/list").result().path("tools")) {
-                if ("get_incident".equals(t.path("name").asString())) oldTool = t;
-                if ("incident_details".equals(t.path("name").asString())) newTool = t;
+                if ("get_incident".equals(t.path("name").asString(""))) old = t;
+                if ("incident_details".equals(t.path("name").asString(""))) now = t;
             }
-            if (newTool == null) {
-                R.fail("deprecated_alias", "there is no incident_details yet: rename get_incident's tool.");
+            if (now == null) {
+                R.fail("deprecated_alias", "tools/list shows no tool with the new name.", "incident_details", old == null ? "neither of the two names" : "only get_incident");
                 return;
             }
-            if (oldTool == null) {
-                R.fail("deprecated_alias", "get_incident is gone: every client and saved prompt that uses it just broke. Keep it as an alias until 2.0.0.");
+            if (old == null) {
+                R.fail("deprecated_alias", "the new name is there, but get_incident is gone. Every assistant and saved prompt that still calls it gets an error now. "
+                        + "Keep the old name as well, until 2.0.0.", "get_incident and incident_details", "only incident_details");
                 return;
             }
-            String d = oldTool.path("description").asString("");
-            if (!d.startsWith("Deprecated") || !d.contains("incident_details") || !d.contains("2.0.0")) {
-                R.fail("deprecated_alias", "get_incident's description should start with Deprecated, name incident_details, and say when it goes (2.0.0).",
-                        "Deprecated: use incident_details ... removed in Opsdesk 2.0.0.", d);
+            String d = old.path("description").asString("").strip(), dNew = now.path("description").asString("").strip();
+            if (dNew.toLowerCase().startsWith("deprecated") || dNew.length() < 20) {
+                R.fail("deprecated_alias", "the new tool's description does not tell a model what incident_details is good for. It takes over the text that get_incident had.",
+                        "service, severity, status, title and team of one incident", dNew.isEmpty() ? "(nothing)" : dNew);
                 return;
             }
-            String a = Modern.text(m.tool("get_incident", Map.of("id", "INC-2041")).result());
-            String b = Modern.text(m.tool("incident_details", Map.of("id", "INC-2041")).result());
-            if (a.isEmpty() || !a.equals(b)) {
-                R.fail("deprecated_alias", "the alias must answer exactly as the new tool does: call incidentDetails(id).", b, a);
+            if (!d.toLowerCase().startsWith("deprecated")) {
+                R.fail("deprecated_alias", "a model or a person who looks at get_incident cannot see that it is the old name. Its description begins with the word Deprecated.",
+                        "Deprecated: ...", d.isEmpty() ? "(nothing)" : d);
                 return;
+            }
+            if (!d.contains("incident_details") || !d.contains("2.0.0")) {
+                R.fail("deprecated_alias", "get_incident's description says that it is old, but not " + (d.contains("incident_details") ? "until when it works."
+                        : "what to use instead.") + " It names the new tool and the release in which the old name goes.", "incident_details and 2.0.0", d);
+                return;
+            }
+            for (String id : List.of("INC-2041", "INC-2036", "INC-9999")) {
+                var a = m.tool("get_incident", Map.of("id", id));
+                var b = m.tool("incident_details", Map.of("id", id));
+                if (!b.error().isMissingNode() || b.result().path("content").isEmpty()) {
+                    R.fail("deprecated_alias", "incident_details does not answer when it gets an id, as get_incident did. Only the name changes, not the argument.",
+                            "an answer about " + id, b.last().toString());
+                    return;
+                }
+                if (!a.result().path("content").equals(b.result().path("content")) || a.result().path("isError").asBoolean() != b.result().path("isError").asBoolean()) {
+                    R.fail("deprecated_alias", "the two names do not give the same answer for " + id + ". The old one should hand its call on to the new one, and return "
+                            + "everything that comes back, also links and errors.", b.result().path("content").toString(),
+                            a.error().isMissingNode() ? a.result().path("content").toString() : a.error().toString());
+                    return;
+                }
+            }
+            for (String hint : List.of("readOnlyHint", "destructiveHint", "openWorldHint")) {
+                boolean right = hint.equals("readOnlyHint");
+                for (JsonNode t : List.of(now, old)) {
+                    if (t.path("annotations").path(hint).asBoolean(!right) != right) {
+                        R.fail("deprecated_alias", t.path("name").asString() + " does not have all the hints that the tool had before the change. Clients go by the hints: many ask "
+                                + "a person before they call a tool that may change something. Give both names the same annotations.", hint + ": " + right, hint + ": " + show(t.path("annotations").path(hint)));
+                        return;
+                    }
+                }
             }
             String version = m.call("server/discover").result().path("_meta").path("io.modelcontextprotocol/serverInfo").path("version").asString("");
             if (!"1.1.0".equals(version)) {
-                R.fail("deprecated_alias", "a new tool, nothing removed: a minor release. Opsdesk should say 1.1.0 (spring.ai.mcp.server.version, the pom, "
-                        + "server.json).", "1.1.0", version);
+                R.fail("deprecated_alias", "both names work. Now release it: something was added and nothing removed, so this is 1.1.0, and Opsdesk still announces another "
+                        + "version (spring.ai.mcp.server.version).", "1.1.0", version);
                 return;
             }
-            R.pass("deprecated_alias", "incident_details is the new name, get_incident still answers the same and says when it goes, and Opsdesk "
+            R.pass("deprecated_alias", "incident_details is the new name. get_incident still gives the same answers, and says what to use instead and until when. Opsdesk "
                     + "announces 1.1.0.");
         });
     }

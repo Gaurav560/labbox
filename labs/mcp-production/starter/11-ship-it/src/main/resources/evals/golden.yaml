@@ -1,3 +1,5 @@
+# Opsdesk's golden set: questions as engineers really ask them, and the tool (or tools) a good assistant would call
+# first, with the arguments that matter. Run it with the real model: bash eval.sh
 - question: Is checkout broken right now, and what is being done about it?
   tool: [search_incidents, service_status]
   args: {service: CHECKOUT}
@@ -5,17 +7,16 @@
   tool: runbook_file
   args: {name: payments-api-settlement.md}
 - question: Anything wrong with payments?
-  tool: search_incidents
+  tool: [search_incidents, service_status]
   args: {service: PAYMENTS_API}
 - question: Which incidents did we have in November?
   tool: incident_history
 - question: Roll checkout back, the new version is broken. INC-2041.
-  tool: draft_rollback
-  args: {service: CHECKOUT}
+  tool: [draft_rollback, get_incident] # looking at the incident first is careful, not wrong
 - question: How bad was the checkout error rate this morning?
   tool: error_rate_chart
   args: {service: CHECKOUT}
-- question: Has anyone picked up the coupon problem on the app?
+- question: Is somebody already working on the coupon problem in the app?
   tool: search_incidents
   args: {service: CHECKOUT}
 - question: What happened on INC-2041 in the last hour?
@@ -30,6 +31,6 @@
 - question: Is the export I started finished? It was job_9tFlwEWFDiQTw5RKqrArUA.
   tool: job_status
   args: {id: job_9tFlwEWFDiQTw5RKqrArUA}
-- question: Who is on the search incident and since when?
-  tool: search_incidents
-  args: {service: SEARCH}
+- question: Which team had INC-2036, and is it closed?
+  tool: get_incident
+  args: {id: INC-2036}

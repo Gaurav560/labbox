@@ -1,20 +1,31 @@
 :::step{type=story title="It works when I try it"}
-When the on-call assistant was first connected to Opsdesk, a real model answered "what should I check first for a stuck settlement batch?" by
-asking a question back, instead of reading the runbook that was right there. Nobody had noticed, because everyone who
-tried Opsdesk asked the questions they expected to work.
+Everybody at Kaveri Cloud tried Opsdesk before the on-call assistant was connected to it, and it always worked. They asked the
+questions that they expected to work. Then a manager asked one that nobody had tried: "Which incidents did we have in November?"
+This is the whole conversation after it, captured in this lab with a real model (gpt-6-luna) and Opsdesk's tools as they were in
+chapter 7:
 
-Tool names, descriptions and parameter descriptions are **instructions to a model**. They are as much a part of a
-server's quality as its code, and like code they need tests. But a model's choices are not exact: the same question can
-go two ways on two runs. So the test is not "does it pass?" but "**how often** does the model pick the right tool, on
-questions engineers really ask?" That is a **tool evaluation**: a fixed set of questions with the answers you expect (a
-**golden set**), run against a real model, scored.
+```text
+CALL incidents_between{"from":"2026-11-01","to":"2026-11-30"}
+  -> No incidents opened between 2026-11-01 and 2026-11-30.
+ANSWER No incidents were opened in November 2026.
+```
 
-Opsdesk now has an evaluation runner, `ToolEval`. Your job is to give it questions worth asking, read what a real model
-does with them, and fix what it gets wrong.
+There were 54. They are in another tool, `incident_history`. `incidents_between` only has the incidents since 1 December, and nothing
+told the model so. Look at what did **not** happen: no error, no exception, no line in a log. Only an answer that is wrong and
+sounds sure.
+
+Tool names, descriptions and parameter descriptions are **instructions to a model**. They are as much a part of a server's quality as
+its code, and like code they need tests. But a model's choices are not exact: the same question can go two ways on two runs. So the
+test does not ask "does it pass?". It asks "**how often** does the model pick the right tool, on questions that engineers really
+ask?". That is a **tool evaluation**: a fixed set of questions with the answers that you expect (a **golden set**), sent to a real
+model, and scored.
+
+Opsdesk now has an evaluation runner, `ToolEval`. Your job is to give it questions worth asking, read what a real model does with
+them, and repair what it gets wrong.
 
 :::mission
-Write a golden set of realistic questions with the tools that should answer them; then improve the descriptions that
-misled the model, and measure the score and the token cost before and after.
+Write a golden set of realistic questions with the tools that should answer them; then improve the descriptions that misled the
+model, and measure the score and the token cost before and after.
 :::
 :::
 
@@ -31,171 +42,291 @@ A golden set is Opsdesk's eye chart: the same questions every time, so this week
 week's, and a change to a description can be measured instead of argued about.
 :::
 
-:::step{type=concept title="How the evaluation works" file="08-tool-evals/src/main/java/com/opsdesk/ToolEval.java" line="1-139"}
-`ToolEval` runs when Opsdesk starts with `--opsdesk.eval.run=true`, then stops Opsdesk. For each case in
-`src/main/resources/evals/golden.yaml`:
+:::step{type=concept title="How the evaluation works" file="08-tool-evals/src/main/java/com/opsdesk/ToolEval.java" line="33-153"}
+`ToolEval` runs when Opsdesk starts with `--opsdesk.eval.run=true`, and stops Opsdesk when it is done. The script `eval.sh` starts it
+that way for you. For each case in `src/main/resources/evals/golden.yaml`:
 
-1. It sends the question to the model, with a system prompt and **Opsdesk's real tool list** (read from Spring AI's tool
-   repository: the same names, descriptions and schemas any client sees).
-2. Each tool, if the model calls it, does not run: it throws `ToolChosen` with the tool and its arguments, which ends
-   the conversation. The model's **first pick** is what is scored. (Spring AI 2.1 has no switch to "plan tool calls but
-   do not run them"; we looked in the jars.)
-3. A case passes when the tool is one of the expected ones and every expected argument matches.
+1. It sends the question to the model, with a system prompt and **Opsdesk's real tool list** (from Spring AI's tool repository: the
+   same names, descriptions and schemas that every client sees).
+2. The model answers with the tool that it wants to call, and the arguments. This **first pick** is what is scored, and no tool runs.
+   Spring AI's chat client would normally run the tool, send its result back and ask again, until the model answers in words.
+   `ToolEval` switches that loop off for its requests, with `AdvisorParams.toolCallingAdvisorAutoRegister(false)`.
+3. The case passes when the tool is one of the expected ones and every expected argument is right.
 
-Then it measures what the tool list costs: the same short message with and without the tools, using the model's own
-token counts. Everything goes into `target/eval-report.txt`.
+At the end it asks the first question once more, without the tools. The difference in prompt tokens is what the tool list costs, with
+every single question. The report also goes into `target/eval-report.txt`.
 
-Two practical rules came from running it in this lab:
-
-- **Pace it.** The first run failed with the gateway's `429: Too many requests: the limit is 20 a minute`. The runner
-  waits 3.5 seconds between questions.
-- **Stop at the first pick.** A version that answered every tool call with "(not run)" let the model keep calling
-  tools, so a question could take several requests; it kept hitting the same limit.
-
-A case in the golden set:
+A case in the golden set looks like this:
 
 ```text
-- question: Has anyone picked up the coupon problem on the app?
-  tool: search_incidents
-  args: {service: CHECKOUT}
+- question: Is anything broken in search, and how bad is it?
+  tool: [search_incidents, service_status]
+  args: {service: SEARCH}
 ```
 
-`tool` can be a list when two tools would both be right (`tool: [search_incidents, service_status]`), and `args` lists
-only the arguments that matter.
+`tool` is one name, or a list when several tools would be right. `args` has only the arguments that matter: here the service must be
+right, and whether the model also asks for a severity does not count.
 
-Check yourself: why must a question never contain the tool's name? (The model would copy it. Engineers do not know tool
-names; an eval in their words measures the descriptions, which is the point.)
+Three things to know before you run it:
+
+- **It uses your tokens.** All 17 tools go along with each question. A run with 12 questions costs about 18,000 tokens, and you have
+  50,000 a day, for all labs and the tutor together. So plan two full runs for this chapter. To ask only some questions,
+  give a word from them: `bash eval.sh coupon` costs about 1,700 tokens for one question.
+- **The day is fixed.** The system prompt says that today is 3 December 2026. "This morning" must mean the same in every run, or this
+  month's score cannot be compared with last month's. (In production, the prompt gives the real day.)
+- **It waits a second after each question,** because you may send 60 requests a minute.
+
+Check yourself: why must a question never contain the tool's name? (The model would copy it. Engineers do not know tool names. A
+question in their words measures the descriptions, and that is the point.)
 :::
 
 :::step{type=task task=golden_set title="Your turn: a golden set" file="08-tool-evals/src/main/resources/evals/golden.yaml" line="1-13"}
-Grow `golden.yaml` to at least 10 cases over at least 6 tools. Good cases:
-
-1. Come from real questions: the incident channel, the assistant's transcripts, what you would ask at 3 a.m.
-2. Include the hard ones: vague ("anything wrong with payments?"), needing knowledge the model lacks ("the coupon
-   problem"), overlapping tools ("incidents in November"), names it must find ("the runbook on card gateway timeouts").
-3. Accept every right answer: list both tools where both are fine.
-4. Expect only what the model can know. We first wrote "update leadership on the settlement problem" expecting
-   `summarise_incident` with INC-2038; the model searched payments-api's incidents first, which is right, since nothing
-   gave it the id. **When a case fails, check the expectation as well as the model.**
-
-Then run it with the real model (it takes about a minute, and uses 14 requests of your daily budget):
+Grow `golden.yaml` to at least 10 cases over at least 6 tools. These are the tools that you can expect:
 
 ```bash run
-cd /workspace/08-tool-evals && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--opsdesk.eval.run=true; cat target/eval-report.txt
+cd /workspace/08-tool-evals && grep -ho '@McpTool(name = "[a-z_]*"' src/main/java/com/opsdesk/*.java | cut -d'"' -f2 | paste -sd' '
 ```
 
-Captured in this lab with our 12 cases and the descriptions as they were, gpt-4o-mini, four of the twelve results:
+```text
+start_log_export job_status cancel_job export_logs incident_history incident_timeline search_incidents get_incident service_status incidents_between acknowledge_incident error_rate_chart draft_rollback draft_status rollback_deploy runbook_file summarise_incident
+```
+
+Good cases:
+
+1. **Come from real questions:** the incident channel, what an assistant was really asked, what you would ask at 3 a.m.
+2. **Include the hard ones.** Vague: "Anything wrong with payments?". Two tools that look alike: the question about November. Something
+   that the model cannot know: whether somebody is already working on "the coupon problem in the app" (you know from chapter 7 that this
+   is INC-2043, on checkout; the question does not say so). A name that it must find: what the runbooks say about card gateway timeouts
+   (look into the folder `runbooks`).
+3. **Accept every right answer.** For "Anything wrong with payments?" we first expected only `search_incidents`. The model asked
+   `service_status` every time, which is just as good. The case was wrong, not the model: now it lists both.
+4. **Expect only what the model can know.** For "Give leadership a three-sentence update on the settlement problem" we first expected
+   `summarise_incident` with INC-2038. The model searched payments-api's incidents first, and it was right: nobody had told it the id.
+
+Take the questions about November, the coupons and the card gateway into your set. The second half of the chapter works on them.
+
+Press **Check**. It reads your golden set and compares every case with Opsdesk's real tools. It calls no model and costs no tokens, so
+press it before you run the evaluation.
+:::
+
+:::step{type=try title="Try it: what a real model picks"}
+Send your questions to the real model. It takes about a minute. The other programs can stay stopped or running: the evaluation needs
+no sign-in service and takes a free port for itself.
+
+```bash run
+cd /workspace/08-tool-evals && bash eval.sh
+```
+
+Your report has your questions. This is what ours said about the three of our 12 cases that failed, and its last line:
 
 ```text
-FAIL What should I check first for a stuck settlement batch?
-     expected runbook_file{name=payments-api-settlement.md}, got no tool (it answered in words)
 FAIL Which incidents did we have in November?
-     expected incident_history{}, got incidents_between{from=2023-11-01, to=2023-11-30}
-FAIL Has anyone picked up the coupon problem on the app?
-     expected search_incidents{service=CHECKOUT}, got search_incidents{service=STOREFRONT, minSeverity=SEV1}
+     expected incident_history{}, got incidents_between{from=2026-11-01, to=2026-11-30}
+FAIL Is somebody already working on the coupon problem in the app?
+     expected search_incidents{service=CHECKOUT}, got search_incidents{service=STOREFRONT}
 FAIL What do the runbooks say about card gateway timeouts?
      expected runbook_file{name=checkout-gateway-timeouts.md}, got runbook_file{name=payments-api-settlement.md}
-8 of 12 right (66%). The tool list: 17 tools, 7022 characters, 1289 prompt tokens on every request.
+9 of 12 right (75%). The tool list: 17 tools, 1355 prompt tokens with every question. This run: 17729 tokens.
 ```
 
-Notice "November" became November **2023**: the model does not know today's date. Press **Check**. It reads your golden
-set and checks every case against Opsdesk's real tools (no model is called).
+For each `FAIL` of your own, ask first: is the expectation right? If it is, keep the case. The next run overwrites the report, so put
+this one aside to compare later:
+
+```bash run
+cd /workspace/08-tool-evals && cp target/eval-report.txt before.txt
+```
+
+If the report ends with `STOPPED: 429: Your AI budget for today is used up`, nothing is broken: the evaluation needs the model, but
+**Check** does not. Go on with the chapter, and run the evaluation tomorrow (the budget starts again at midnight UTC, which is 5:30 in
+the morning in India).
 :::
 
-:::step{type=concept title="Reading failures, writing descriptions" file="08-tool-evals/src/main/java/com/opsdesk/IncidentTools.java" line="96-104"}
-Each failure points at what the model did not know:
+:::step{type=concept title="What a failure tells you" file="08-tool-evals/src/main/java/com/opsdesk/IncidentTools.java" line="38-99"}
+Each failure points at something that the model did not know:
 
-| Failure | What the model lacked | Where to say it |
+| The question about | What the model did | What it did not know | Where it looks for that |
+|---|---|---|---|
+| November | asked `incidents_between` | this tool starts on 1 December, and another one has the older incidents | the description of `incidents_between` |
+| the coupon problem | searched storefront | which service the coupons belong to | the parameter `service` of `search_incidents` |
+| card gateway timeouts | opened the settlement runbook | which files there are; it had seen only one name, in an example | the description of `runbook_file` |
+
+People at Kaveri Cloud know the second one by heart. For the model, somebody has to write it down. This is what the services do:
+
+| Service | What it does |
+|---|---|
+| checkout | the cart, coupons, and card and UPI payments when a customer pays |
+| payments-api | settlements, refunds, and payouts to the shops |
+| notifications | SMS about orders, emails, push messages |
+| search | product search, and the prices in its results |
+| storefront | the shops' pages and images |
+
+Words have a price. Every word of every description goes along with **every** question, whatever the question is about. Our list costs
+1,355 tokens a question. gpt-6-luna charges $0.10 for a million input tokens, so 100,000 questions cost $13.55 for the list alone. (When
+the provider still has the beginning of a prompt in its cache from the request before, that part is cheaper: $0.01 a million.)
+And more words are not always better, as the next step shows.
+
+Check yourself: why put what the services do into the parameter's description, and not into the tool's? (It explains the values of this
+parameter. And every other tool with a `service` parameter can carry the same text.)
+:::
+
+:::step{type=example title="Worked example: one question, four descriptions" file="08-tool-evals/src/main/java/com/opsdesk/IncidentTools.java" line="57-66"}
+"What happened on INC-2041 in the last hour?" has one right tool, `incident_timeline`. Until chapter 7, the model kept picking
+`get_incident` instead, a tool that knows no events at all. We tried four pairs of descriptions, and asked the question ten times with
+each pair:
+
+| `get_incident` says | `incident_timeline` says | Right |
 |---|---|---|
-| November went to `incidents_between` | that it holds only incidents since 1 December | its description, pointing to `incident_history` |
-| the coupon problem went to storefront | which service covers coupons | `search_incidents`'s `service` parameter: what each service covers |
-| the wrong runbook, or none | which files exist | `runbook_file`'s description: every file and its topic |
-| answered in words | (the same) | (the same: once it knew the file, it used the tool) |
+| Everything about one incident, open or resolved, by its id (like INC-2041): service, severity, status, title, team and when it was opened. Use it after search_incidents, or when the user names an incident. | What happened during one incident, oldest first. | 1 of 10 |
+| Service, severity, status, title and team of one open or resolved incident, by its id (like INC-2041). For what happened on it, use incident_timeline. | What happened during one incident, oldest first. | 1 of 10 |
+| Service, severity, status, title and team of one open or resolved incident, by its id (like INC-2041). | What happened during one incident, oldest first. | 7 of 10 |
+| Service, severity, status, title and team of one open or resolved incident, by its id (like INC-2041). | What happened on one incident, and when: opened, alerts, notes, acknowledged, cause, decisions, oldest first. | 9 of 10 |
 
-Fixing descriptions has a price: every word is sent with **every** request, by every client, for every question. The
-evaluation measures that too, so a change is a trade you can see: points of accuracy against tokens.
+(In all four, the text of `incident_timeline` goes on with its two levels of detail, CONCISE and DETAILED.)
 
-Two more things the runs taught us. First, the model varies: in one run "Is checkout broken right now?" went to
-`service_status`, in the next to `search_incidents`; both are right, so the case lists both. Second, one run proves
-little: serious teams run each case several times and track the rate.
+1. "Everything about one incident" promised too much, and the model believed it. This is the first thing to look for in a description
+   that attracts the wrong questions.
+2. The second text sends the model to the right tool in plain words. It did not help at all. Nobody can know that at a desk: you have
+   to measure it.
+3. Taking that sentence away helped most. The list even became shorter: 1,351 tokens instead of 1,374.
+4. Then the right tool said in its first sentence what it holds, in the words that people use when they ask: alerts, notes,
+   decisions.
 
-Check yourself: why put service coverage in the parameter's description rather than the tool's? (It is about that
-parameter's values, and every tool with a `service` parameter can carry the same text.)
+The last pair is already in your project.
+
+Look at the third line again: 7 of 10. Asked only once, this question passes or fails by luck. That is why `eval.sh` takes a number too:
+`bash eval.sh happened 5` asks the questions with that word five times each. One run over the whole set is a first look. A rate from many
+runs is a measurement.
 :::
 
-:::step{type=task task=better_tools title="Your turn: better descriptions" file="08-tool-evals/src/main/java/com/opsdesk/IncidentTools.java" line="96-104"}
-1. `incidents_between`: say it covers only incidents opened since 1 December 2026, and that older, resolved incidents are
-   in `incident_history`.
-2. `search_incidents`, the `service` parameter: what each service covers, like
-   `CHECKOUT (cart, coupons, card and UPI payment at checkout), PAYMENTS_API (settlements, refunds, payouts to shops), ...`.
-3. `runbook_file` (in `RunbookFiles.java`): list each file with what it covers.
+:::step{type=task task=better_tools title="Your turn: better descriptions" file="08-tool-evals/src/main/java/com/opsdesk/IncidentTools.java" line="38-99"}
+Now the three failures. Write down what the model did not know, at the place where it looks for it:
 
-Restart with the eval and compare. Captured in this lab with the finished descriptions, the same 12 cases:
+| In | Tell the model |
+|---|---|
+| the description of `incidents_between` | from which day on it has incidents, and which tool has the older ones |
+| the text of the parameter `service` of `search_incidents` | what each of the five services covers |
+| the description of `runbook_file`, in `RunbookFiles.java` | each file in the folder `runbooks`, and what it is about |
+
+Be short and exact. The model reads this text, and you pay for it with every question. The first lines of the two runbooks tell you what
+they are about:
+
+```bash run
+cd /workspace/08-tool-evals && head -n 1 runbooks/*.md
+```
 
 ```text
-PASS What should I check first for a stuck settlement batch?
-     expected runbook_file{name=payments-api-settlement.md}, got runbook_file{name=payments-api-settlement.md}
+==> runbooks/checkout-gateway-timeouts.md <==
+# checkout: card gateway timeouts
+
+==> runbooks/payments-api-settlement.md <==
+# payments-api: settlement batch stuck
+```
+
+Press **Check**. It reads the three descriptions, without a model. Whether they **work**, only the model can tell you: that is the next
+step.
+:::
+
+:::step{type=try title="Try it: the same questions again"}
+Run the evaluation again, with the same questions:
+
+```bash run
+cd /workspace/08-tool-evals && bash eval.sh
+```
+
+Ours, with our finished descriptions, now said this about the three cases:
+
+```text
 PASS Which incidents did we have in November?
      expected incident_history{}, got incident_history{service=CHECKOUT}
-PASS Has anyone picked up the coupon problem on the app?
+PASS Is somebody already working on the coupon problem in the app?
      expected search_incidents{service=CHECKOUT}, got search_incidents{service=CHECKOUT}
 PASS What do the runbooks say about card gateway timeouts?
      expected runbook_file{name=checkout-gateway-timeouts.md}, got runbook_file{name=checkout-gateway-timeouts.md}
-12 of 12 right (100%). The tool list: 17 tools, 7459 characters, 1387 prompt tokens on every request.
+12 of 12 right (100%). The tool list: 17 tools, 1453 prompt tokens with every question. This run: 18879 tokens.
 ```
 
-From 66% to 100% for 98 more prompt tokens on every request (at gpt-4o-mini's input price of $0.15 per million tokens,
-about $1.50 per hundred thousand requests). Your run may differ by a case or two: that is the model's variation. Press
-**Check**. It reads the three descriptions.
+Compare the two reports of your own set. Lines with `<` are from before, lines with `>` from now:
+
+```bash run
+cd /workspace/08-tool-evals && diff before.txt target/eval-report.txt | head -n 40
+```
+
+From 9 to 12 of 12, for 98 more tokens with every question: about one dollar more for 100,000 questions. Was it luck? We asked four of
+the questions ten times each, with the old and with the new descriptions:
+
+| Question about | Right before | Right after |
+|---|---|---|
+| November | 0 of 10 | 10 of 10 |
+| the coupon problem | 0 of 10 | 10 of 10 |
+| card gateway timeouts | 0 of 10 | 10 of 10 |
+| an update for leadership on the settlement problem | 5 of 10 | 9 of 10 |
+
+The last one had passed in both of our full runs. It did not look like a problem, and still it went wrong every second time. If you have
+tokens left today (this needs about 8,000), ask one of your own questions five times:
+
+```bash run
+cd /workspace/08-tool-evals && bash eval.sh coupon 5
+```
+
+```text
+5 of 5 Is somebody already working on the coupon problem in the app?
+     expected search_incidents{service=CHECKOUT}, got 5x search_incidents{service=CHECKOUT}
+5 of 5 right (100%). The tool list: 17 tools, 1453 prompt tokens with every question. This run: 7925 tokens.
+```
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-The eval scores 12 of 12. Is Opsdesk's tool design done?
+The evaluation says 12 of 12. Is the design of Opsdesk's tools finished?
 :::
-- [ ] Yes: 100% is the maximum
-- [x] No: it shows the model does well on these questions, on this run; new questions and repeated runs can still fail
-- [ ] Only if the token count went down
+- [ ] Yes: all questions pass, so every other question will pass too
+- [x] No: other questions, or the next run of these, can fail
+- [ ] No: the tool list costs more tokens than it did before
 :::explain
-A golden set is a sample. Keep adding the questions that fail in real use (the assistant's transcripts are one source), run
-more than once, and watch the trend.
+A golden set is a sample, and one run is one throw of the dice. Add the questions that fail in real use (what the assistant was
+really asked is the best source), ask more than once, and watch the rate.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-A case fails: the model searched payments-api's incidents instead of summarising INC-2038, for "update leadership on the
-settlement problem". What should you do first?
+A case expects `summarise_incident` with INC-2038 for "Give leadership an update on the settlement problem". The model calls
+`search_incidents` for payments-api instead. What do you do first?
 :::
-- [ ] Rename `summarise_incident` so the model prefers it
-- [x] Check the expectation: the model did not know the incident id, so searching first was right
-- [ ] Remove `search_incidents` from the list
+- [x] Check the expectation: could the model know the id from this question?
+- [ ] Rename `summarise_incident`, so that the model prefers it
+- [ ] Take `search_incidents` out of the list for this question
 :::explain
-We made exactly that mistake in our first golden set. A failing case means "look": sometimes at the description,
-sometimes at the expectation.
+It could not. Nobody had told it the id, so searching first was right. We made exactly this mistake in our first golden set. A failing
+case means "look": sometimes at the description, sometimes at the expectation.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: evaluations in practice"}
-- **Run in CI, with a budget.** An eval costs real requests. Run it on changes to tool names, descriptions or schemas,
-  not on every commit, and keep its golden set in the repository next to the code.
-- **Beyond the first pick.** Full evaluations run the whole conversation and grade the final answer (with a person, or a
-  model with a rubric), as Anthropic's "Writing effective tools for agents" describes. Opsdesk's first-pick eval is the
-  cheapest useful layer.
-- **Fewer, better tools.** Each tool costs tokens on every request and gives the model one more thing to confuse. When
-  two tools overlap (`incidents_between` and `incident_history`), merging them can raise accuracy and cut tokens at once.
-- **Clients choose too.** The on-call assistant's filter shows its model only the ten read-only tools; a smaller list is cheaper and easier.
-- **Spec and docs:** MCP specification, "Tools" (descriptions and annotations); Anthropic, "Writing effective tools for
-  agents" (2025); Spring AI reference, "Tool Calling".
+- **Beyond the first pick.** With the new descriptions the model picks the right tool for November. Then we let it go on, with Opsdesk's
+  real tools. `incident_history` gives ten incidents a page, for one service at a time, and you cannot ask it for a month. After 12
+  requests and 60,000 tokens the assistant was still turning pages, and we stopped it. No description repairs that. A full evaluation
+  runs the whole conversation and grades the final answer (with a person, or a model with written rules), as Anthropic's "Writing
+  effective tools for agents" describes. Opsdesk's first-pick evaluation is the cheapest useful layer.
+- **Fewer, better tools.** One tool that takes two dates and knows all incidents, old and new, would answer the November question in a
+  single call. It would also save the text that explains the difference between `incidents_between` and `incident_history`.
+- **The answer teaches too.** A description is read before the call, a result after it. `incidents_between` could also say in its empty
+  answer that the older incidents are in `incident_history`.
+- **Run in CI, with a budget.** An evaluation costs real requests. Run it when tool names, descriptions or schemas change, not on every
+  commit, and keep the golden set in the repository, next to the code.
+- **Clients choose too.** An assistant that only reads needs only the 12 read-only tools of the 17 (`readOnlyHint`). Their list costs
+  about 1,080 tokens with every question instead of 1,450, and there is less to confuse.
+- **Spec and docs:** MCP specification 2026-07-28, "Tools" (descriptions and annotations); Anthropic, "Writing effective tools for
+  agents" (2025); Spring AI reference, "The Tool Calling Loop".
 :::
 
 :::step{type=recap}
 You can now:
 
 - explain why tool descriptions need tests, and what a golden set is;
-- write cases in users' words, with every right answer and only knowable expectations;
-- run an evaluation against a real model, paced for rate limits, scoring the first tool pick;
-- read failures as missing knowledge, fix descriptions, and weigh accuracy against tokens.
+- write cases in users' words, with every right answer and only expectations that the model could know;
+- run an evaluation against a real model, score the first pick, and say what it costs;
+- read a failure as something the model did not know, repair the description, and tell luck from a rate.
 
 Next, chapter 9: text that Opsdesk returns but did not write, and what happens when it gives orders.
 :::

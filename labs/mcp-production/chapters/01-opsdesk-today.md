@@ -47,31 +47,40 @@ everything else is plain Spring:
 | `DoorConfig`, `ApiKeyFilter` | which web pages and host names may knock, and the API key | 403, 421 or 401 |
 | `ApprovalController` | the change manager's approval pages, for people in a browser | nothing |
 
-Now `application.properties`, top to bottom. Line 3: `protocol=MODERN`, the **2026-07-28** protocol. There are no
-sessions: every request carries the protocol version and the client's details in `_meta`, plus the headers
-`Mcp-Method`, `MCP-Protocol-Version` and (for a tool, prompt or resource) `Mcp-Name`, which Opsdesk checks against the
-body. Lines 12 to 18: Opsdesk's **own model**, through the LabBox gateway, for `summarise_incident`, with a small retry
-budget. Lines 25 to 28: **caching hints**: `server/discover` may be reused for an hour and lists for five minutes, by
-anyone (`PUBLIC`). Lines 31 to 34: the **door**. Requests from other web pages get 403, requests addressed to another
-host name get 421 (a host includes its port), and every path needs `Authorization: Bearer <key>`, with the key read
-from the environment variable `OPSDESK_API_KEY`, which your lab machine sets.
+Now `application.properties`, top to bottom:
 
-Two scripts talk to it by hand. `modern.sh` sends one 2026 request with `curl` (and sends the key for you); `wire.sh` is
-from the older, session-based protocol and no longer gets in. Start Opsdesk, and in a second tab ask what it offers:
+| Lines | Setting | What it does |
+|---|---|---|
+| 3 | `protocol=MODERN` | the **2026-07-28** protocol. There are no sessions: every request carries the protocol version and the client's details in `_meta`, plus the headers `Mcp-Method`, `MCP-Protocol-Version` and (for a tool, prompt or resource) `Mcp-Name`, which Opsdesk checks against the body |
+| 12 to 15 | address, key and name of a model | Opsdesk's **own model**, through the LabBox gateway. `summarise_incident` writes with it, in at most 200 tokens |
+| 17 and 18 | `max-retries`, `timeout` | when a call to that model fails, Opsdesk tries once more and then gives up. One try may take 20 seconds |
+| 25 to 28 | `ttl` and `cache-scope` | **caching hints**: `server/discover` may be reused for an hour and lists for five minutes, by anyone (`PUBLIC`) |
+| 31 | `allowed-origins` | the **door**: a request from any other web page gets 403 |
+| 32 | `allowed-hosts` | a request addressed to another host name gets 421. A host includes its port |
+| 34 | `api-key` | every path except the approval pages needs `Authorization: Bearer <key>`, or it gets 401. The key comes from the environment variable `OPSDESK_API_KEY`, which your lab machine sets. If the variable is empty, Opsdesk refuses to start: a request without a key would then have the right one |
+
+Lines 17 and 18 are there because a person is waiting. We pointed Opsdesk at a model that was down: two calls, half a second
+apart, and 1.2 seconds after the question the tool answered with the incident's own timeline instead of a summary.
+
+Two scripts talk to Opsdesk by hand. `modern.sh` sends one 2026 request with `curl`, with the key, and prints the JSON answer.
+`wire.sh` is from the older protocol: it asks for a session, gets none, and says that no MCP server answered.
+
+Start Opsdesk. The first start compiles the code, so give it a few seconds, until the log says `Started OpsdeskApplication`:
 
 ```bash run
 cd /workspace/01-opsdesk-today && mvn -q -o spring-boot:run
 ```
 
+It keeps running in this terminal. Open a second terminal and ask what Opsdesk offers. The last line knocks without the key:
+
 ```bash run
-cd /workspace/01-opsdesk-today && bash modern.sh tools/list | jq -r '.result.tools[].name' | tr '\n' ' '; echo
+cd /workspace/01-opsdesk-today
+bash modern.sh tools/list | jq -r '.result.tools[].name' | tr '\n' ' '; echo
 curl -s -w ' %{http_code}\n' -X POST localhost:8080/mcp
 ```
 
-Captured in this lab with the starter:
-
 ```text
-acknowledge_incident error_rate_chart export_logs get_incident incident_history incident_timeline incidents_between runbook_file search_incidents service_status summarise_incident
+acknowledge_incident error_rate_chart export_logs get_incident incident_history incident_timeline incidents_between runbook_file search_incidents service_status summarise_incident 
 {"error":"Opsdesk needs an API key: send Authorization: Bearer <key>."} 401
 ```
 
@@ -79,7 +88,8 @@ Eleven tools, and a stranger without the key is turned away before MCP sees the 
 
 Check yourself: a gateway in front of Opsdesk wants to send every `acknowledge_incident` call to an audited pool. Does it
 have to parse the JSON body? (No. On the 2026 protocol the tool's name is in the `Mcp-Name` header, and Opsdesk refuses
-a request whose header disagrees with its body.)
+a request whose header disagrees with its body. The gateway must read the header the way MCP does, though: the name may
+arrive encoded. Chapter 7 shows what goes wrong otherwise.)
 :::
 
 :::step{type=concept title="Resources, and how long they may be reused" file="01-opsdesk-today/src/main/java/com/opsdesk/OverviewResource.java" line="1-20"}
@@ -128,21 +138,38 @@ public String onCallNow() {
 :::
 
 :::step{type=task task=desk_overview title="Your turn: the desk overview" file="01-opsdesk-today/src/main/java/com/opsdesk/OverviewResource.java" line="15-19"}
-In `OverviewResource.java`, replace the TODO with a method:
+In `OverviewResource.java`, replace the TODO with a method that gives the platform team its overview. The worked example has
+the shape. These are the values:
 
-1. `@McpResource(uri = "opsdesk://overview", name = "overview", title = "Desk overview", mimeType = "text/markdown",
-   ttlMs = 60000, cacheScope = io.modelcontextprotocol.modern.McpSchema.CacheScope.PUBLIC, description = "...")` (import
-   `org.springframework.ai.mcp.annotation.McpResource`).
-2. Return a Markdown table: the header `| Service | Open | Worst |`, the line `|---|---|---|`, then one row per service
-   in `IncidentStore.SERVICES`: `| checkout | 2 | SEV2 INC-2041 |`, with `none` when nothing is open.
+| What | Value |
+|---|---|
+| the URI | `opsdesk://overview` |
+| the name and the title | `overview`, and `Desk overview` |
+| the MIME type | the one for Markdown, so a host can draw the table |
+| the caching hint | one minute, and the same for everyone |
+| the description | your own words: what will a host find here? |
 
-Restart Opsdesk and read it:
+The text is a Markdown table. Its first two lines are the header, `| Service | Open | Worst |`, and the line of dashes,
+`|---|---|---|`. Then comes one row for each service in `IncidentStore.SERVICES`, like `| checkout | 2 | SEV2 INC-2041 |`: the
+service, how many of its incidents are open, and the severity and id of the worst one. When nothing is open, the last cell
+says `none`.
+
+Press **Check**. It reads the resource with a 2026 MCP client and compares every row with Opsdesk's data. Then it looks at the
+caching hint, and at what the list of resources says about the overview.
+:::
+
+:::step{type=try title="Try it: the whole company in a few lines"}
+A change in the code needs a restart. Go to the first terminal, stop Opsdesk with **Ctrl+C**, and start it again:
+
+```bash run
+cd /workspace/01-opsdesk-today && mvn -q -o spring-boot:run
+```
+
+Then read your resource in the second terminal:
 
 ```bash run
 cd /workspace/01-opsdesk-today && bash modern.sh resources/read '{"uri":"opsdesk://overview"}' opsdesk://overview | jq -r '.result.contents[0].text'
 ```
-
-Captured in this lab with the finished code:
 
 ```text
 | Service | Open | Worst |
@@ -154,15 +181,24 @@ Captured in this lab with the finished code:
 | storefront | 0 | none |
 ```
 
-The whole company's state in six lines: the payments-api settlement batch (INC-2038) is the one to worry about. Press
-**Check**. It reads the resource with a 2026 MCP client and compares every row with Opsdesk's data, and its caching hint.
-:::
+The payments-api settlement batch (INC-2038) is the one to worry about. And the caching hint travels next to the text:
 
-:::step{type=concept title="Code that can never run" file="01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java" line="164-250"}
-Read Opsdesk's start-up log. Captured in this lab with the starter:
+```bash run
+bash modern.sh resources/read '{"uri":"opsdesk://overview"}' opsdesk://overview | jq -c '.result | {ttlMs, cacheScope}'
+```
 
 ```text
-WARN 75 --- [opsdesk] [           main] o.s.a.m.a.common.ModernMethodSupport     : Skipping method on the 2026-07-28 (modern) server: Modern (2026-07-28) methods must not declare parameter of type org.springframework.ai.mcp.annotation.context.McpSyncRequestContext; use McpModernRequestContext instead. Method: rollbackDeploy in com.opsdesk.IncidentTools
+{"ttlMs":60000,"cacheScope":"public"}
+```
+:::
+
+:::step{type=concept title="Code that can never run" file="01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java" line="164-236"}
+Look at what Opsdesk printed when it started, in the first terminal. Two lines are warnings (`WARN`). One says that no key is
+configured for request state: that is chapter 3's subject, and nothing uses it yet. The other one is about our code (its
+beginning, the time and the names, is left out here):
+
+```text
+Skipping method on the 2026-07-28 (modern) server: Modern (2026-07-28) methods must not declare parameter of type org.springframework.ai.mcp.annotation.context.McpSyncRequestContext; use McpModernRequestContext instead. Method: rollbackDeploy in com.opsdesk.IncidentTools
 ```
 
 `rollback_deploy` (line 168) rolls a service back in production. It was written for the older protocol: it takes a
@@ -171,8 +207,8 @@ asking the engineer to confirm, then **waits** on the open connection for the an
 protocol has none. So Spring AI skips the method at start-up, with a warning, not an error: Opsdesk starts, and the tool
 is simply missing from the list above.
 
-That is the safe way to lose a tool, but it leaves a trap: 80 lines that look alive, are reviewed and maintained, and can
-never run. The next person to read `IncidentTools` will think Opsdesk can roll back. Dead code like this belongs in the
+That is the safe way to lose a tool, but it leaves a trap: about 70 lines that look alive, are reviewed and maintained, and
+can never run. The next person to read `IncidentTools` will think Opsdesk can roll back. Dead code like this belongs in the
 version history, not in the file. Chapters 2 and 3 of this course build the rollback again, the 2026 way: a draft in a
 handle, and a confirmation that travels in the requests themselves.
 
@@ -183,26 +219,36 @@ cannot run anyway, and while it stays, the code says Opsdesk can do something it
 ever need to read it again.)
 :::
 
-:::step{type=task task=clean_start title="Your turn: a clean start" file="01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java" line="164-250"}
-1. In `IncidentTools.java`, delete the TODO, the `rollback_deploy` method and its helper `askForApproval` (everything
-   from the TODO down to the comment above `withRunbookLink`).
-2. Delete the import of `org.springframework.ai.mcp.annotation.context.McpSyncRequestContext`.
-3. Delete `RollbackConfirmation.java`.
+:::step{type=task task=clean_start title="Your turn: a clean start" file="01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java" line="164-236"}
+The editor shows lines 164 to 236: the TODO, `rollback_deploy` and its helper `askForApproval`.
 
-Leave `ApprovalStore` and the constructor alone: the new rollback uses them. Restart Opsdesk and look at the start-up
-log again: no "Skipping method" line. The tool list is the same eleven tools, because the old rollback was never on it.
+1. Delete those lines, and no more. The comment that comes next, `The incident's details, plus a link ...`, belongs to
+   `withRunbookLink`, which `get_incident` needs.
+2. Delete the import of `McpSyncRequestContext` at the top of the file. Nothing uses it now.
+3. Delete the file `RollbackConfirmation.java`: in the editor's file list, or with the command below.
+4. Two of the class's helpers have no user any more: `deploys` and `approvals`. Take them out of the fields and the
+   constructor. (**Check** does not insist on this one. A colleague who reads your change would.)
+
+```bash run
+rm /workspace/01-opsdesk-today/src/main/java/com/opsdesk/RollbackConfirmation.java
+```
+
+`DeployStore` and `ApprovalStore` themselves stay in the project: the new rollback of chapters 2 and 3 needs them.
+
+Restart Opsdesk (**Ctrl+C**, then the same start command) and read the log again: the "Skipping method" line is gone. The tool
+list is the same eleven tools, because the old rollback was never on it.
 
 Press **Check**. It reads `IncidentTools.java`, looks for `RollbackConfirmation.java`, and lists the tools to make sure
-nothing else went.
+nothing else went. It also tries `ApiKeyFilter` with an empty key: nobody may get in then.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 A tool method takes `McpSyncRequestContext`, and the server runs `protocol=MODERN`. What happens at start-up?
 :::
-- [ ] The app fails to start
-- [x] Spring AI skips the method with a warning; the app starts without that tool
-- [ ] The tool works, but without elicitation
+- [x] The app starts with a warning, and the tool is missing from the list
+- [ ] The app does not start, and an error names the method
+- [ ] The tool is listed and works, but its question to the engineer is left out
 :::explain
 A modern server has no session to give such a method, so it is skipped. Read the start-up log after any change of
 protocol: a missing tool only shows up there.
@@ -213,9 +259,9 @@ protocol: a missing tool only shows up there.
 :::question
 Which Opsdesk result should carry `cacheScope` PRIVATE?
 :::
-- [ ] The on-call policy
-- [ ] The desk overview
-- [x] An incident's screenshot, which can show a customer's order
+- [ ] The on-call policy, because it is meant for engineers only
+- [ ] The desk overview, because it changes whenever an incident does
+- [x] An incident's screenshot, because it can show a customer's name and order
 :::explain
 `PUBLIC` means a gateway may give one caller's copy to another. Anything that differs by caller, or can hold personal
 data, is `PRIVATE`.

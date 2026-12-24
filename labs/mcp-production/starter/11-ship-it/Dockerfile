@@ -1,8 +1,12 @@
-# Opsdesk's container image (chapter 11): the stdio server, as a registry's OCI package starts it.
-# Build: mvn -q -o package -DskipTests && docker build -t ghcr.io/kaveri-cloud/opsdesk:1.1.0 .
-FROM eclipse-temurin:21-jre
-# TODO (task server_json): the registry checks who owns an image by this label: the server's name from server.json.
-COPY target/opsdesk-*.jar /app/opsdesk.jar
+# Opsdesk's container image (chapter 11): a host starts it and talks to it over standard input and output.
+# Kaveri Cloud's pipeline builds it, on a computer that has Docker:
+#   mvn clean package && docker build -t ghcr.io/kaveri-cloud/opsdesk:1.1.0 .
+FROM eclipse-temurin:25-jre
+# TODO (task server_json): prove that this image is Kaveri Cloud's, so that a registry believes your entry.
+WORKDIR /app
+COPY target/opsdesk-*.jar opsdesk.jar
+# The tool runbook_file reads the files in this folder (opsdesk.runbook-dir).
+COPY runbooks runbooks
 # Never run as root inside the container.
 USER 10001
-ENTRYPOINT ["java", "-jar", "/app/opsdesk.jar", "--spring.profiles.active=stdio"]
+ENTRYPOINT ["java", "-jar", "opsdesk.jar", "--spring.profiles.active=stdio"]

@@ -74,8 +74,8 @@ public class HistoryTools {
 
     @McpTool(name = "incident_timeline", title = "Incident timeline",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
-            description = "What happened during one incident, oldest first. CONCISE (the default) gives only the key "
-                    + "events: opened, acknowledged, cause, decisions. DETAILED adds every alert and note, up to about "
+            description = "What happened on one incident, and when: opened, alerts, notes, acknowledged, cause, decisions, "
+                    + "oldest first. CONCISE (the default) gives only the key events, DETAILED every entry, up to about "
                     + "1,000 tokens.")
     public CallToolResult incidentTimeline(
             @McpToolParam(description = "The incident id, like INC-2041") String id,

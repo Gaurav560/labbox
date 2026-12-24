@@ -76,6 +76,7 @@ public class ToolTracing {
                     } catch (RuntimeException e) {
                         span.recordException(e);
                         span.setStatus(StatusCode.ERROR);
+                        span.setAttribute("error.type", e.getClass().getName());
                         span.end();
                         throw e;
                     }

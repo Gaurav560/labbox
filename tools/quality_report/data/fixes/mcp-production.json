@@ -1,0 +1,392 @@
+{
+ "lab": "mcp-production",
+ "image": "labbox/mcp-servers:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "Spring Boot",
+   "from": "4.2.0",
+   "to": "4.2.1"
+  },
+  {
+   "what": "Spring AI",
+   "from": "2.1.0",
+   "to": "2.1.1"
+  },
+  {
+   "what": "MCP Java SDK",
+   "from": "2.2.0",
+   "to": "2.2.1"
+  },
+  {
+   "what": "Java (pom.xml, and the base image in chapter 11's Dockerfile)",
+   "from": "21",
+   "to": "25"
+  },
+  {
+   "what": "lab image",
+   "from": "labbox/mcp-servers:v1",
+   "to": "labbox/mcp-servers:v2 (built by the coordinator)"
+  },
+  {
+   "what": "model in the lessons",
+   "from": "gpt-4o-mini",
+   "to": "gpt-6-luna (alias ai-chat)"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "labs/mcp-production/chapters/03-round-trips.md:140",
+   "was": "The confirmation looked at the change freeze only on the first call and never compared the version on the form with the one that runs. Two engineers with a form each took checkout to v411, a version nobody had confirmed, during the freeze. Check passed it, and the same code stood in every later chapter.",
+   "now": "The lesson shows exactly this accident (a trace and the two captured answers) and teaches the rule: on the retry, look again. rollback_deploy checks draft, running version, freeze and approval on both calls; DeployStore.rollBack compares and changes in one step. All chapters from 3 on have the safe code, and Check plays the two engineers.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:55",
+   "was": "The scope rule compared the Mcp-Name header as it came. A read token with the name wrapped in base64 (the specification allows that) could acknowledge incidents and roll back. The lesson and the quiz said this was safe; chapters 8 to 11 had the same hole.",
+   "now": "The rule decodes the header with the SDK's own decoder. The lesson explains the trap with both captured answers and gives the command to try it, the quiz asks about it, Check tries each write tool with the plain and with the wrapped name. SecurityConfig of chapters 7 to 11 is repaired.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/solution/03-round-trips/src/main/java/com/opsdesk/ApprovalStore.java:15",
+   "was": "Approvals lived in the memory of one copy and belonged to a service, not to a draft: an approval given on 8080 did not exist on 8081, and one approval served two rollbacks. The running versions were not shared either.",
+   "now": "Drafts, approvals and running versions are kept in opsdesk.shared-dir (new SharedFolder.java, with a file lock), and an approval belongs to one draft. The table in the lesson has four rows; Check approves on the copy that the engineer did not use.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/solution/01-opsdesk-today/src/main/java/com/opsdesk/ApiKeyFilter.java:27",
+   "was": "With OPSDESK_API_KEY set but empty, every request without a key got in (chapters 1 to 6).",
+   "now": "Opsdesk refuses to start and says which variable is empty. Check of chapter 1 tries it, and the settings table says why.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/chapters/06-oauth.md:65",
+   "was": "The metadata behind the link in the 401 named the resource http://localhost:8080, while clients call /mcp. RFC 9728 tells a client to throw such a document away. Check read another address and could not see it.",
+   "now": "The resource is set to http://localhost:8080/mcp. The lesson shows the wrong default document and explains the rule; Check follows the link of the 401 as a client does and compares.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/chapters/11-ship-it.md:132",
+   "was": "The image of chapter 11 could not work: SecurityConfig needs a web application that the stdio profile switches off, a stdio server on the 2026 protocol ended at once (Spring AI 2.1.0), the secret for request state was mentioned nowhere, and the runbook files were not in the image.",
+   "now": "SecurityConfig is @ConditionalOnWebApplication from chapter 6 on, Spring AI is 2.1.1, the Dockerfile copies the runbooks and uses Java 25, and the entry must name OPSDESK_STATE_SECRET as required and secret. We built the image once: uid 10001, no network, tools and runbook files answer. Check starts Opsdesk with the stdio profile.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/solution/07-scopes-and-tenants/src/main/java/com/opsdesk/ExportJobs.java:49",
+   "was": "Chapter 5 promised that a job belongs to its engineer from chapter 7 on, but any signed-in caller could read or cancel it. It also promised limits per caller that no chapter has.",
+   "now": "Jobs have an owner from chapter 7 on (given code, the lesson points to it). The promise about limits is gone; chapters 7 and 11 say plainly that Opsdesk has none yet.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/chapters/11-ship-it.md:69",
+   "was": "The field names of server.json stood nowhere, and Check repeated one sentence for every mistake. The learner needed three tries and guessed.",
+   "now": "A complete entry of another server (npm package, one variable, one remote), validated against the official schema, with every field explained and a table of what is different for a container image. Check has a message of its own for each mistake: domain not reversed, docker instead of oci, no tag, extra version, transport as text, variable missing, outside the package or with its value.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-production/chapters/03-round-trips.md:74",
+   "was": "About ten new names at once, two classes called McpSchema and no example; the two calls the chapter is about had no command.",
+   "now": "A worked example of another tool (take_incident), run in the lab, with every line explained and both McpSchema packages named. New rollback.sh (draft, ask, answer yes/no/unticked) makes both calls and shows what is sent.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:146",
+   "was": "No command at all in chapters 7 and 11, hardly any in 2, 5, 6 and 10; captured answers could not be made with the scripts in the folder (modern.sh hid status and headers).",
+   "now": "Every chapter has commands with real output for each task, says what to stop, in which terminal, and gives the full start command of its own folder. modern.sh shows status and WWW-Authenticate when an answer is not 200, and prints each message once. New small helpers: as.sh, eval.sh, probe.sh, spans.sh, stdio.sh.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:77",
+   "was": "The learner had to write an accessDeniedHandler without having seen one, and the lesson's own matcher threw on every request without the header.",
+   "now": "A worked example for another service (metrics dashboard) with its captured answers; the two traps of the header (null, wrapped) are explained before the task.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:225",
+   "was": "\"unless caller.team() equals i.team()\": written literally it compiles and is always false (an Optional).",
+   "now": "The lesson explains Optional with one comparison; Check says it when every engineer is refused.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-production/chapters/01-opsdesk-today.md:222",
+   "was": "The page selected lines 164 to 250; deleting them removed a method that get_incident needs, and only \"cannot find symbol\" came back.",
+   "now": "Lines 164 to 236 in both steps, and the text says what stays. The settings are a table with line numbers.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-production/chapters/11-ship-it.md:180",
+   "was": "Nothing in chapter 11 could be tried.",
+   "now": "The learner starts the jar the way a host does (new stdio.sh), sees what happens without the secret and without a signed-in engineer, compares both tool names, and asks the model with both in the list.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-production/solution/10-observability/src/main/resources/application.properties:57",
+   "was": "Every minute the log got a 40-line warning (metrics to a collector that the lab does not have).",
+   "now": "That export is switched off in chapters 10 and 11, with the reason next to it and in the lesson.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-production/solution/03-round-trips/src/main/resources/application.properties:17",
+   "was": "spring.ai.retry.* and the old names of the chat options do nothing in Spring AI 2.1.1 (we measured the calls), so a dead model made people wait far longer than the lesson said.",
+   "now": "chat.max-retries=1 and chat.timeout=20s, explained in chapter 1 with measured times.",
+   "kind": "version"
+  },
+  {
+   "where": "labs/mcp-production/tests/round-trips/Ch19Check.java:31",
+   "was": "Passed: a draft never used up, an unticked box, a default for the secret, the unsafe retry.",
+   "now": "Each of these is a case of its own with a kind message; a replay is tried on a service that still has an older version, and the message tells a draft that was never used up from a retry that did not look again.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-production/tests/scopes-and-tenants/Ch24Check.java:23",
+   "was": "Passed: another engineer carries out a draft that is not theirs (only draft_status had the owner), cancel_job left out of the write tools, the wrapped header.",
+   "now": "All are refused with their own message, a forgotten SCOPE_ prefix is named, and team_isolation stops early when every call is refused. An answer that says \"not yours\" is told apart from an open draft.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-production/tests/ship-it/Ch28Check.java:25",
+   "was": "Passed: kaveri.cloud/opsdesk, an alias with its own shorter code. Refused: four legal ways to write the label.",
+   "now": "The name is compared (with a word about writing it backwards), both tools are compared on whole answers for an open, a resolved and an unknown incident and on their hints. LABEL is read as Docker reads it: any case, quotes or none, several labels in one line. 31 hand-made answers tried.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "labs/mcp-production/tests/opsdesk-today/OpsdeskTodayCheck.java:22",
+   "was": "A TODO comment that was left over was reported as \"still has a method that takes McpSyncRequestContext\"; a wrong row was not named; the name and the description that the task asks for were not looked at.",
+   "now": "Comments are ignored; the message names the first wrong row, what was expected and what came. The overview's entry in resources/list must have its name and a description.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "labs/mcp-production/tests/handles/Ch18Check.java:25",
+   "was": "Passed: handles from java.util.Random, a counter or a clock packed into 16 bytes, a lifetime of \"0 minutes\", a used draft that answers as if it were good. A handle with base64 padding got a message about its length.",
+   "now": "All are refused with a message that says why.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-production/tests/observability/Ch27Check.java:28",
+   "was": "Did not look at the end of a streamed call, at exceptions, at the span's kind and version, or at lost client capabilities.",
+   "now": "Every row of the task's table is tried, also a tool that breaks at once and one that breaks inside the stream. 13 wrong answers tried by hand.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-production/tests/untrusted-text/Ch26Check.java:20",
+   "was": "A line break in outside text could still pose as an engineer's note, and Check did not see it.",
+   "now": "Outside text must stay on its line; render is tried with quotes in the source and a line break in the text.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-production/tests/common/R.java:4",
+   "was": "A tool that never answered made Check run into its time limit without a word.",
+   "now": "Calls end after 45 seconds and a task after 95, with a message that says which call did not answer.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "labs/mcp-production/tests/live-lists/Ch20Check.java:70",
+   "was": "The change stop was pressed once and ended once. Whether a rollback tells the subscribers was read from the source text (\"statusUpdates.changed\"), not tried.",
+   "now": "Check presses the switch twice, ends it, and does both again the next night. It rolls back a service and listens: nothing may come before the confirmation, one update after it.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-production/tests/long-jobs/Ch21Check.java:21",
+   "was": "Passed: a job whose status never moves, an archive that breaks and leaves the job working for ever, 30 hours, cancel_job with an unknown id. Every mistake in cancelling got the same message. On a busy computer a right start of 1.1 seconds was refused.",
+   "now": "Each of these is tried and has its own message; a start may take 1.5 seconds; job_cancel says \"finish job_handle first\" when the start still waits for the export.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-production/tests/oauth/Ch23Check.java:22",
+   "was": "The metadata was read at a fixed address, not at the link of the 401, so nobody saw that it was about the wrong resource. Its name, the write scope and the approval pages were not looked at. The audience had to stand in application.properties in one spelling.",
+   "now": "Check does what a client does: it follows the link and compares the resource. It looks at the name and both scopes, opens an approval page and presses its button, and tries four wrong tokens instead of reading the file.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-production/tests/tool-evals/Ch25Check.java:21",
+   "was": "Passed: the same question twice, a value that the model cannot send (an enum), arguments that only the first of two tools has. Refused: \"1 Dec\" or \"2026-12-01\" instead of the exact words \"1 December\".",
+   "now": "Every case is compared with Opsdesk's real tool list and its enums, and the message quotes the question; a YAML mistake is explained with its line. The date may be written in any usual way.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-production/solution/01-opsdesk-today/src/main/java/com/opsdesk/TimelineStore.java:52",
+   "was": "INC-2041 and INC-2038 are OPEN, but their timelines said \"Acknowledged by the payments on-call engineer.\"",
+   "now": "\"The payments on-call engineer starts to look into it.\" in every chapter.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/chapters/11-ship-it.md:367",
+   "was": "The quiz offered 1.1.0-1 as a right way to correct a published 1.1.0. It sorts before 1.1.0, so the registry would go on showing the old one.",
+   "now": "1.1.1 is the only right answer; the explanation says what a version with an ending is for.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/chapters/11-ship-it.md:10",
+   "was": "\"get_incident is the only Opsdesk tool named verb first\": eight others are. This was the reason for the whole task.",
+   "now": "A true reason: three names next to it say what you get, this one says only that you get something. The starter's TODO says the same.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/chapters/11-ship-it.md:20",
+   "was": "The container of 1956 was called standard.",
+   "now": "McLean's boxes were 35 feet long; the sizes were agreed in 1968 (ISO/R 668).",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/chapters/11-ship-it.md:56",
+   "was": "Opsdesk, a server inside a company, was to be published in the official registry. The registry does not take private servers, and is still a preview.",
+   "now": "The company runs its own registry with the same file format; both facts are in the lesson and in the course description.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/solution/07-scopes-and-tenants/signin/src/main/resources/application.properties:9",
+   "was": "The \"read-only\" assistant could get incidents:write from the sign-in service.",
+   "now": "It is registered for incidents:read only; the lesson shows the refusal (invalid_scope).",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/chapters/02-handles.md:226",
+   "was": "A lifetime under a minute was announced as \"0 minutes\".",
+   "now": "Seconds are named as seconds, in solution, lesson and Check.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-production/chapters/08-tool-evals.md:1",
+   "was": "All results of chapter 8 were gpt-4o-mini's (8 of 12 before, 12 of 12 after).",
+   "now": "Everything measured again with gpt-6-luna: 9 of 12 before, 12 of 12 after, 98 more tokens a question, ten runs each for the four questions that matter, real prices. The golden set has the three questions where this model really goes wrong. The runner asks once per question, fixes the day, waits between calls and prints its token use.",
+   "kind": "model"
+  },
+  {
+   "where": "labs/mcp-production/chapters/09-untrusted-text.md:16",
+   "was": "The planted order (acknowledge INC-2041 as meera) worked 6 of 6 times on gpt-4o-mini. gpt-6-luna does not obey it (0 of 10).",
+   "now": "The lesson says so. A second, forged ticket on INC-2043 does fool the new model (measured: 8 of 8 wrong answers, and it still acts on it after the fence). So the lesson is honest: the fence repairs what the model says, not what it does; three stronger warnings were measured too. New probe.sh.",
+   "kind": "model"
+  },
+  {
+   "where": "labs/mcp-production/chapters/11-ship-it.md:327",
+   "was": "\"The model takes the new name\" was not measured with the new model.",
+   "now": "Measured with both names in the list; the learner runs the same command.",
+   "kind": "model"
+  },
+  {
+   "where": "labs/mcp-production/chapters/02-handles.md:148",
+   "was": "The task listed the finished code step by step.",
+   "now": "Goal, names, cases and what the answer says, in a table; the technique is shown before on a different example that we ran, with its real output.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/mcp-production/chapters/03-round-trips.md:189",
+   "was": "The task listed the finished code step by step.",
+   "now": "Goal, names, cases and what the answer says, in a table; the technique is shown before on a different example that we ran, with its real output.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/mcp-production/chapters/04-live-lists.md:109",
+   "was": "The task listed the finished code step by step.",
+   "now": "Goal, names, cases and what the answer says, in a table; the technique is shown before on a different example that we ran, with its real output.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/mcp-production/chapters/05-long-jobs.md:130",
+   "was": "The task listed the finished code step by step.",
+   "now": "Goal, names, cases and what the answer says, in a table; the technique is shown before on a different example that we ran, with its real output.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/mcp-production/chapters/06-oauth.md:153",
+   "was": "The task listed the finished code step by step.",
+   "now": "Goal, names, cases and what the answer says, in a table; the technique is shown before on a different example that we ran, with its real output.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/mcp-production/chapters/09-untrusted-text.md:151",
+   "was": "The task listed the finished code step by step.",
+   "now": "Goal, names, cases and what the answer says, in a table; the technique is shown before on a different example that we ran, with its real output.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/mcp-production/chapters/10-observability.md:148",
+   "was": "The task listed the finished code step by step.",
+   "now": "Goal, names, cases and what the answer says, in a table; the technique is shown before on a different example that we ran, with its real output.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/mcp-production/lab.yaml:58",
+   "was": "Third hints and several first ones repeated old steps; examples showed the old model's numbers.",
+   "now": "Hints and examples of chapters 3 and 5 to 11 match the new tasks and the measured numbers.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/mcp-production/chapters (quick checks)",
+   "was": "The right option was the longest in 22 of 22 questions and stood second in 19.",
+   "now": "Longest in 7 of 22, places 7, 7 and 8. No explanation refers to a place.",
+   "kind": "quiz"
+  },
+  {
+   "where": "labs/mcp-production/starter (TODO comments)",
+   "was": "TODOs told the code, some without their task.",
+   "now": "Every TODO names its task and states the goal.",
+   "kind": "task"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "labs/mcp-production/chapters/11-ship-it.md (What is in the image)",
+   "what": "The learner cannot build or start the container image.",
+   "why": "The lab machine has no Docker, and a new runtime for this lab is the owner's decision. The learner starts the same jar with the same command (stdio.sh); we built and ran the image once ourselves."
+  },
+  {
+   "where": "labs/mcp-production (whole course)",
+   "what": "No limit per caller, and the change stop, the jobs and the acknowledgements live in the memory of one copy.",
+   "why": "Each would be a chapter or a task of its own. The promises are gone, and the release checklist of chapter 11 names both points as open."
+  },
+  {
+   "where": "labs/mcp-production/tests/ship-it/Ch28Check.java",
+   "what": "Check does not look at the golden set after the rename (get_incident to incident_details).",
+   "why": "The task never asked for it, and a task's check may not grow. The try step does it together with the learner."
+  },
+  {
+   "where": "labs/mcp-production/tests/tool-evals/Ch25Check.java",
+   "what": "Check cannot tell whether a new description really helps the model, only that the missing fact is in it.",
+   "why": "Checks never call a real model. The lesson says so and lets the learner measure (eval.sh)."
+  }
+ ],
+ "report_was_wrong": [],
+ "outside": [
+  {
+   "file": "labs/mcp-servers/{starter,solution}/*/src/main/java/com/opsdesk/ApprovalController.java",
+   "change": "page() writes the id from the address and a.change() into HTML without escaping: use HtmlUtils.htmlEscape, as mcp-production does now."
+  },
+  {
+   "file": "labs/mcp-servers/{starter,solution}/14-whole-team/src/main/java/com/kaveri/assistant/Assistant.java:39",
+   "change": "ChatClient's toolCallbacks(...) is deprecated in Spring AI 2.1.1; use tools(...)."
+  },
+  {
+   "file": "labs/mcp-servers/{starter,solution}/*/src/main/java/com/opsdesk/TimelineStore.java:52,77",
+   "change": "INC-2041 and INC-2038 have the status OPEN, but their timelines say \"Acknowledged by the payments on-call engineer.\" In mcp-production the line is now \"The payments on-call engineer starts to look into it.\" (The first course shows the old line in chapters 5, 6, 8 and 14, so it needs new captures there.)"
+  }
+ ],
+ "decisions": [
+  "Drafts, approvals and running versions live in a shared folder (opsdesk.shared-dir, /tmp/opsdesk-shared), a stand-in for a database, so that two copies can really finish each other's work. The start command of each chapter empties it.",
+  "An approval belongs to one draft, and rolling back is compare-and-change in one step.",
+  "New small helper files, no new chapters or tasks: SharedFolder.java, rollback.sh (chapter 3 on), as.sh (7, 9), eval.sh (8 to 11), probe.sh (9 to 11), spans.sh (10, 11), stdio.sh (11).",
+  "Chapter 9 keeps the old planted order and says that the new model ignores it; a second, forged ticket carries the lesson. The fence must keep outside text on one line, because that is what helped in the measurement.",
+  "Chapter 8's runner asks once per question with a fixed day; the golden set has the questions where gpt-6-luna goes wrong.",
+  "Opsdesk refuses to start with an empty API key, and without a default for the request-state key.",
+  "Opsdesk is not published in the official registry any more (it takes no private servers): the entry is for the company's own registry, in the same format.",
+  "The syllabus note about error.type: OpenTelemetry's unreleased main branch says _OTHER now, the released conventions 0.1.0 still say tool_error. The lesson names 0.1.0 and stays with tool_error; it says that names may change.",
+  "Both allowed traces are used: chapter 3 (two forms, one after the other) and chapter 11 (from a release to the first answer)."
+ ],
+ "quiz": {
+  "questions": 22,
+  "longest_right_before": 22,
+  "longest_right_after": 7,
+  "places_after": [
+   7,
+   7,
+   8
+  ]
+ },
+ "tests": {
+  "validate": "✓ mcp-production, 1 of 1 labs valid (strict)",
+  "test_lab": "✓ mcp-production: starter fails every task, solution passes every task (whole lab on labbox/mcp-servers:v2 as rebuilt at 02:30; all 11 chapters: starter 0/2, solution 2/2; chapter 3 once more after the last change of a message, same result)",
+  "cmds": "93 commands; to look at 0; lost folder 0; shown output lines matched 194/215 = 90%. No command fails. After each of the 11 chapters Check says: all 2 tasks pass (the jars that the lessons built were still there). What differs are ids, times, token counts and the model's wording, and two places by design: the first evaluation of chapter 8 and the second probe of chapter 9 stand before the next task, and the tool runs them with the whole chapter finished. The lessons show what they print with only the first task done.",
+  "answers_tried_by_hand": "135 different answers over all 11 chapters (10, 8, 15, 10, 8, 11, 10, 7, 10, 15, 31): 116 wrong ones, all refused with a message that names the mistake, and 19 right ones written another way, all accepted."
+ },
+ "model_spend_note": "1.72 million tokens of gpt-6-luna in 1,632 calls, 19 cents by the gateway's own count (budget: 40 cents). Most of it went into the measured rates of chapters 8 and 9. No check calls a model."
+}

@@ -19,10 +19,8 @@ public class IncidentNotes {
         this.notes = notes;
     }
 
-    // TODO (task untrusted_marking): notes from tickets and alerts were written by strangers, and one of them gives the
-    // TODO (task untrusted_marking): model orders. Label this tool open-world, and in render(...) put every untrusted note
-    // TODO (task untrusted_marking): inside <untrusted source="..."> ... </untrusted>, after a line saying such text is data,
-    // TODO (task untrusted_marking): never instructions. Escape < and > inside the notes, so a note cannot close the tag.
+    // TODO (task untrusted_marking): this tool returns text that strangers wrote. Say so in its annotations, and in its
+    // TODO (task untrusted_marking): description.
     @McpTool(name = "incident_notes", title = "Incident notes",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
             description = "The notes on one incident: engineers' notes, and text copied from support tickets and alerts.")
@@ -34,6 +32,8 @@ public class IncidentNotes {
         return Results.ok(render(id, list));
     }
 
+    // TODO (task untrusted_marking): here all notes look alike, the engineers' and the strangers'. Fence the outside ones, say
+    // TODO (task untrusted_marking): before the notes what the fence means, and let no text leave its fence or its line.
     /** The notes as the model will read them. */
     public String render(String id, List<NoteStore.Note> list) {
         return "Notes on " + id + ":\n" + list.stream().map(n -> n.time() + " " + n.source() + ": " + n.text())

@@ -1,0 +1,385 @@
+{
+ "lab": "spring-boot-first-api",
+ "chapters": [
+  {
+   "id": "02-maven-and-the-project",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Maven's own Getting Started guide, the Maven section of a well known beginner Spring Boot course (Chad Darby), and chapter 2 of the book Spring Start Here. This chapter explains more clearly than all three. It is thinner on version conflicts, on choosing another version than the parent's, on scopes other than test, and on verify and install.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/02-maven-and-the-project.md:265",
+     "quote": "at the TODO, add the dependency for the Actuator starter",
+     "what_happens": "The TODO stands right above a block that has <scope>test</scope>, so a beginner copies that block and changes the name. Check says PASS and praises the new endpoint. But mvn package leaves the Actuator out of the jar, and java -jar with curl /actuator/health answers 404 (tried).",
+     "fix": "Let the check look into the packaged jar, or read the scope, and say: the Actuator has <scope>test</scope>, so it is not in the finished app. Take that line out."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/02-maven-and-the-project.md:310",
+     "quote": "the `<finalName>` inside `<build>` from `demo` to `shop-api`",
+     "what_happens": "<finalName>${project.artifactId}</finalName> is a common way to write it, and the build makes target/shop-api.jar (tried twice). Check refuses it: 'The <finalName> inside <build> decides the jar's file name: make it shop-api.' The learner looks at a jar with exactly that name.",
+     "fix": "Judge the result: accept any finalName whose build gives target/shop-api.jar, or at least fill in ${project.artifactId} before comparing."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/02-maven-and-the-project.md:322",
+     "quote": "Usual slip: changing the `<artifactId>` inside `<parent>`",
+     "what_happens": "The lesson names this slip, but Check answers it with an empty reason: 'Not yet: the app did not start in the check: .' for both tasks (seen three times, on two machines). The reason is only in the terminal, inside a long Maven error.",
+     "fix": "Catch Maven's 'Non-resolvable parent POM' and say: pom.xml, line 6: Maven cannot find the parent. The artifactId inside <parent> must stay spring-boot-starter-parent. And never print an empty reason."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/02-maven-and-the-project.md:103-104 and 139",
+     "quote": "`-Dscope=compile` keeps only the libraries the app itself uses ... A library that two others need is printed only once.",
+     "what_happens": "Five libraries that the app does use are not printed at all: spring-core, slf4j-api, commons-logging, jspecify and spring-boot-web-server. Maven draws each library once, at the place nearest to the top. For these five that is under the test starter, and this command cuts that branch off. The tree shows 28 real libraries, the jar has 33. Who later uses this command to look for a library will think it is missing.",
+     "fix": "Add two sentences: five libraries are missing from this picture, spring-core among them, because the test starter needs them too and Maven draws them there. The jar in a later step has all 33."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-maven-and-the-project.md:233",
+     "quote": "Maven gives everything it packs this one fixed date",
+     "what_happens": "True on the lab machine (Maven 3.10.3) and since Maven 3.10. With Maven 3.9, still common on laptops, the learner sees the time of the build.",
+     "fix": "Write: since version 3.10, Maven gives everything it packs one fixed date."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-maven-and-the-project.md:30 and 64",
+     "quote": "on every developer's laptop and on the build server ... which database driver",
+     "what_happens": "Neither 'build server' nor 'database driver' has been explained to someone who knows only basic Java.",
+     "fix": "Four words each: a machine that builds the project after every change; the library that talks to the database."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "add_actuator",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "I saw this chapter's hints by accident when I opened lab.yaml. I did not need them."
+    },
+    {
+     "id": "project_identity",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "Same accident with the hints. Not needed."
+    }
+   ],
+   "different_answer": {
+    "task": "project_identity",
+    "what": "<finalName>${project.artifactId}</finalName>, which builds target/shop-api.jar. (For add_actuator these were accepted: the dependency in last place with artifactId first, an explicit version 4.2.1, and runtime scope.)",
+    "accepted": false,
+    "message": "Not yet: The <finalName> inside <build> decides the jar's file name: make it shop-api."
+   },
+   "wrong_answer": {
+    "task": "add_actuator",
+    "what": "The block below the TODO copied with its <scope>test</scope>: the finished app has no health endpoint. (Seven other mistakes were refused. The messages for a wrong version, a misspelled name and a block outside <dependencies> are excellent; the one for the parent slip is empty.)",
+    "refused": false,
+    "message": "PASS: One dependency, and Spring Boot added a whole new endpoint: that is a starter plus auto-configuration at work.",
+    "helps": false
+   }
+  },
+  {
+   "id": "09-bean-lifecycle",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Chapter 5 of the book Spring Start Here (scopes and life cycle) and the Bean Scopes and Lifecycle Callbacks pages of the Spring reference. The receipt bug with its table of three customers is a better story than either has, and the trap of a prototype inside a singleton is explained as well as in the reference. What it leaves out: prototypes are never cleaned up, and how a request-scoped bean gets into a singleton.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/09-bean-lifecycle.md:309",
+     "quote": "**`@PreDestroy`**: runs once, at shutdown, after graceful shutdown. Clean up there",
+     "what_happens": "The chapter teaches prototypes and @PreDestroy side by side and never says that they do not work together. I put @PreDestroy on the prototype ReceiptPrinter: two receipts were created, and at Ctrl+C neither was cleaned up. Spring forgets a prototype after handing it out (its reference says so). A learner who closes a file there leaves it open, with no error.",
+     "fix": "One sentence in the step on scopes and one in the recap: Spring does not keep track of prototypes, so their @PreDestroy never runs; the code that asked for the object must clean it up."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/09-bean-lifecycle.md:80-81 and 176-177",
+     "quote": "The annotation is `@PostConstruct`, and its import is `jakarta.annotation.PostConstruct`.",
+     "what_happens": "Both tasks hand over the exact annotation and its import, so each is one pasted line. The hardest idea of the chapter (a prototype inside a singleton) is only read, never done.",
+     "fix": "Keep both tasks, but let the second start from a controller that takes ReceiptPrinter in its constructor. Then the learner needs the scope and ObjectProvider, or new."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/09-bean-lifecycle.md:28",
+     "quote": "load data, warm a cache, check a setting",
+     "what_happens": "'Warm a cache' means nothing to a beginner.",
+     "fix": "Write: load data, check a setting."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "post_construct",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "prototype_scope",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "prototype_scope",
+    "what": "@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE) in place of the text, together with a private method renamed to readPrices() for the first task. @Scope(scopeName = \"prototype\") was accepted too.",
+    "accepted": true,
+    "message": "Each customer now gets a brand new receipt: prototype scope makes Spring create a fresh bean every time one is asked for."
+   },
+   "wrong_answer": {
+    "task": "prototype_scope",
+    "what": "@Scope(\"Prototype\") with a capital P. (Also refused with good messages: the annotation on a constructor, the javax import, load() called from the constructor.)",
+    "refused": true,
+    "message": "Not yet: your code stopped with IllegalStateException: No Scope registered for scope name 'Prototype' (ReceiptController.java, line 23)",
+    "helps": true
+   }
+  },
+  {
+   "id": "16-validation",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Baeldung's guide to validation in Spring Boot, the validation section of Chad Darby's beginner course, and the Spring reference. Clearer than all three, and its claims about @Validated and request parameters are tested and true. The course by Darby also builds a rule of your own step by step; here that is one paragraph.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/16-validation.md:228, 253 and 293",
+     "quote": "combine the rule with `@NotBlank` or `@NotNull`",
+     "what_happens": "The lesson says three times (and the notes page once more) that @NotNull is enough to make a checked text required. @Email accepts an empty text, so with @NotNull @Email a customer with \"email\": \"\" got 201 Created and was saved (tried). Check passes it too, although the task asks for an email that is required and an email address.",
+     "fix": "For texts, name only @NotBlank, and say why: @Email accepts an empty text, and @NotNull lets it through. Let the check send an empty email."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/16-validation.md:203",
+     "quote": "`name` must not be blank",
+     "what_happens": "With @NotEmpty on the customer's name, a customer called three spaces is saved with 201, and Check says PASS. The check of the first task does catch exactly this for products.",
+     "fix": "Send a name of three spaces in the customer check too."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "starter/16-validation/src/main/java/com/shop/product/ProductRepository.java:34",
+     "quote": "For a ProductController from before December 2026, when these products had a cost too. The cost is left out.",
+     "what_happens": "A new learner opens this file and finds a second add method that nobody calls, with a note about an older version of the course.",
+     "fix": "Take the method out of the starter, or say in one plain line that it is there for older copies of the project."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "validate_product",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "validate_customer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "validate_customer",
+    "what": "@NotEmpty @Size(min = 10, max = 10) @Pattern(regexp = \"[0-9]+\") for the phone, @NotEmpty @Email for the email, and @Validated in place of @Valid. Also accepted: \\\\d{10}, [6-9][0-9]{9}, @Min(1), an Integer price with @NotNull, @RequestBody before @Valid.",
+    "accepted": true,
+    "message": "@NotBlank, @Email and @Pattern: the rules live on the record, next to the data they protect."
+   },
+   "wrong_answer": {
+    "task": "validate_customer",
+    "what": "Only @Email on the email and only @Pattern on the phone, so both may be missing.",
+    "refused": true,
+    "message": "Not yet: A customer with no email at all was accepted (201). Most rules accept a missing value; add @NotNull or @NotBlank to make the field required.",
+    "helps": true
+   }
+  },
+  {
+   "id": "21-relationships",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Vlad Mihalcea's articles on the N+1 problem and on keeping both sides of a relationship in step, the association chapter of the Hibernate user guide, and the JPA chapter of Spring in Action. The N+1 half is as good as the best of them: you count six queries, fix it, and count one. The half about mapping leaves out the rule that all of them put first.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/21-relationships.md:84-85 and 155",
+     "quote": "Save a new post with three comments, and all four rows are inserted.",
+     "what_happens": "The rows are inserted, but not linked. I saved a new order with one item in its list, with the lesson's own mapping and cascade: GET /orders/6 answered \"items\":0, and no error anywhere. The item must also be told its order (item.order = order), because that side owns the column. I searched the 31 chapters: none says it, and OrderItem has no public way to set its order. A learner who builds a real order API next will lose the items and not know why.",
+     "fix": "Add a short step: the column is written from the many side, so set both. Show addComment(c) { comments.add(c); c.setPost(this); }, and show the \"items\":0 that you get without it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/21-relationships.md:30-32",
+     "quote": "|  2 | Ravi     |  <----+----  |  2 | Samosa        |        3 |        1800 |        1 |",
+     "what_happens": "The arrow from the Samosa row points to Ravi, but its order_id is 1, which is Asha. The story one step before says that the samosas are Asha's. This is the learner's first picture of a foreign key, and it contradicts the column it explains.",
+     "fix": "Let the rows of kulfi and samosa both point to Asha, and only the custard row to Ravi. Or leave this drawing out: the picture above it is right."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/21-relationships.md:166-167",
+     "quote": "an open connection to the database (a **persistence context**, JPA's working session)",
+     "what_happens": "A connection and a persistence context are two things. The second is the set of objects that JPA is looking after.",
+     "fix": "Write: needs JPA's working session (the persistence context) to be still open."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/21-relationships.md:21",
+     "quote": "the picture one-to-many, in the step on foreign keys",
+     "what_happens": "The picture already says @OneToMany(mappedBy = \"order\") and @ManyToOne, one step before any of these words are explained. It also shows most of the answer to the first task.",
+     "fix": "In this step show only the two tables and the arrows. Put the annotations in the next picture."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "order_items",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_n_plus_one",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "fix_n_plus_one",
+    "what": "A query in a text block without distinct, with order by and another method name; and, separately, @EntityGraph(attributePaths = \"items\") on findAll(). For the mapping: a lazy @ManyToOne without @JoinColumn, plus orphanRemoval.",
+    "accepted": true,
+    "message": "One query instead of 6: every order came with its items in a single SELECT, and an order without items is still in the list."
+   },
+   "wrong_answer": {
+    "task": "fix_n_plus_one",
+    "what": "join fetch without left. (Also refused with good messages: left join without fetch, table names in the query, a wrong or missing mappedBy, a missing cascade, EAGER, @JoinColumn on the list.)",
+    "refused": true,
+    "message": "Not yet: It is one query now. But we added an order by Farah that has no items yet, and GET /orders leaves it out. A plain join drops orders without items; the lesson shows the join that keeps them.",
+    "helps": true
+   }
+  },
+  {
+   "id": "26-testing-data",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Philip Riecks' Testing Spring Boot Applications Masterclass and the @DataJpaTest pages of the Spring Boot reference. Asking which bug a test could catch, and then running the learner's own test on broken queries, is better than most paid courses do it. The Masterclass goes further on TestEntityManager, on clearing the session before reading back, and on Testcontainers with code.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/26-testing-data.md:235 (message cut in backend/app/checker.py:232)",
+     "quote": "**Remove the `@Query` line** (and its import)",
+     "what_happens": "The lesson has the learner break the repository by hand. Who forgets to undo it and presses Check gets a message that is cut at 500 characters, in the middle of the one useful sentence: '(Your ProductRepository.java is not the on'. What is left sounds as if the test were wrong, and the test is right.",
+     "fix": "Put that sentence first, and shorten AssertJ's text after it."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/26-testing-data.md:215",
+     "quote": "Your turn: catch the wrong order",
+     "what_happens": "Any good answer to the first task turns the second one green at the same Check, before the learner has read it.",
+     "fix": "Fine as an exercise by hand. Say so in the text: Check may already be green; do this to see why."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "repository_test",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "catches_query_bug",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "repository_test",
+    "what": "Two separate tests with a @BeforeEach, constructor injection, saveAll, other products, and JUnit's assertEquals. Also accepted: comparing the saved Product objects themselves, with only two snacks.",
+    "accepted": true,
+    "message": "2 tests. The query ran against a real database in memory, and your test notices when it returns the products of every category."
+   },
+   "wrong_answer": {
+    "task": "catches_query_bug",
+    "what": "containsExactlyInAnyOrder. (Also refused with good messages: hasSize only, snacks saved in A to Z order, only snacks saved, no @Autowired, Hamcrest's assertThat.)",
+    "refused": true,
+    "message": "Not yet: your test still passes on a repository that returns the snacks sorted Z to A. Check the exact order, with containsExactly and at least two snacks.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "What the lesson prints is what the learner sees, down to the size of the jar (20,307,472 bytes), and all 35 runs of its commands worked. Check's messages name the exact slip. Chapter 26 runs the learner's own test on broken queries.",
+ "weakest_thing": "Chapter 21 never says that both sides of a relationship must be set: an order saved the way the lesson describes comes back with 0 items. Second, the check of chapter 2 passes an app without the endpoint, refuses a right answer, and gives an empty reason for the slip that the lesson itself names.",
+ "world_class": "almost",
+ "why": "All ten tasks passed at the first try from the lesson alone, and Check accepted ten of eleven quite different right answers. The explanations are clearer than the usual courses, and nearly every claim I tested was true. What is missing for a yes: the few gaps that hurt later in real work (both sides of a relationship, empty emails, prototypes that are never cleaned up), and tasks in chapters 2 and 9 that are more than one pasted block."
+}

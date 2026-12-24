@@ -21,9 +21,11 @@ class Ch20Check {
 
     /** Opsdesk lets in only its own host names, port included: this check's port. */
     @org.springframework.test.context.DynamicPropertySource
-    static void door(org.springframework.test.context.DynamicPropertyRegistry r) {
+    static void door(org.springframework.test.context.DynamicPropertyRegistry r) throws Exception {
         r.add("server.port", () -> PORT);
         r.add("opsdesk.allowed-hosts", () -> "127.0.0.1:" + PORT + ",localhost:" + PORT);
+        String shared = java.nio.file.Files.createTempDirectory("ch20-shared").toString();  // every service runs its newest version
+        r.add("opsdesk.shared-dir", () -> shared);
     }
 
     @LocalServerPort
@@ -55,25 +57,48 @@ class Ch20Check {
                 var changed = l.next("notifications/tools/list_changed", 5000);
                 var during = tools(m);
                 if (during.contains("rollback_deploy") || during.contains("draft_rollback")) {
-                    R.fail("tool_list_changed", "with the change stop on, the tools that change production must leave the list: in ChangeStop.start(), "
-                            + "keep each tool (tools.find(null, name)) and remove it (tools.remove(name)).", "no draft_rollback, no rollback_deploy", during.toString());
+                    R.fail("tool_list_changed", "with the change stop on, the tools that change production must leave the list: in ChangeStop.start(), keep "
+                            + "each tool of CHANGE_TOOLS in removed, and take it out of the repository.", "no draft_rollback, no rollback_deploy", during.toString());
                     return;
                 }
                 if (changed == null) {
                     R.fail("tool_list_changed", "the tools left the list, but the listening client heard nothing (notifications/tools/list_changed).");
                     return;
                 }
-                admin("DELETE");
+                int twice = admin("POST");
+                if (twice != 200) {
+                    R.fail("tool_list_changed", "the platform lead pressed the switch twice, and the second POST /admin/change-stop failed. When the change stop is "
+                            + "on already, start() must do nothing.", "200", String.valueOf(twice));
+                    return;
+                }
+                int ended = admin("DELETE");
                 var back = l.next("notifications/tools/list_changed", 5000);
                 var after = tools(m);
-                if (!after.contains("rollback_deploy") || !after.contains("draft_rollback") || back == null) {
-                    R.fail("tool_list_changed", "when the change stop ends, put the kept tools back (tools.add) so clients hear the list changed again.",
-                            "rollback_deploy and draft_rollback back", after.toString());
+                if (ended != 200 || !after.contains("rollback_deploy") || !after.contains("draft_rollback") || back == null) {
+                    R.fail("tool_list_changed", "the change stop was started twice and ended once. Now both tools must be back in the list. Put every kept tool "
+                            + "back in end(), and let a second start() do nothing (it must not keep a tool that is not there).",
+                            "DELETE answers 200; rollback_deploy and draft_rollback are back", "DELETE answered " + ended + "; " + after);
                     return;
                 }
             }
-            R.pass("tool_list_changed", "The change stop took draft_rollback and rollback_deploy out of the list, and its end put them back; a "
-                    + "listening client heard tools/list_changed both times.");
+            // The next night: the switch must work again.
+            int again = admin("POST");
+            var secondStop = tools(m);
+            int end = admin("DELETE");
+            var secondEnd = tools(m);
+            int idle = admin("DELETE");
+            if (again != 200 || secondStop.contains("rollback_deploy") || end != 200 || !secondEnd.contains("rollback_deploy")) {
+                R.fail("tool_list_changed", "the second change stop did not work. Forget the kept tools at the end of end() (removed must be empty again), or the "
+                        + "next start() believes that the stop is still on.", "out of the list, then back again",
+                        "POST " + again + ", during " + secondStop.contains("rollback_deploy") + ", DELETE " + end + ", after " + secondEnd.contains("rollback_deploy"));
+                return;
+            }
+            if (idle != 200 || !tools(m).contains("rollback_deploy")) {
+                R.fail("tool_list_changed", "DELETE /admin/change-stop without a change stop should change nothing.", "200", String.valueOf(idle));
+                return;
+            }
+            R.pass("tool_list_changed", "The change stop took draft_rollback and rollback_deploy out of the list, and its end put them back, also when the "
+                    + "switch is pressed twice and on the next night. A listening client heard tools/list_changed each time.");
         });
     }
 
@@ -84,7 +109,8 @@ class Ch20Check {
             try (var l = m.listen(Map.of("resourceSubscriptions", List.of("opsdesk://status/checkout")))) {
                 var ack = l.next("notifications/subscriptions/acknowledged", 5000);
                 if (ack == null || !ack.path("params").path("notifications").path("resourceSubscriptions").toString().contains("opsdesk://status/checkout")) {
-                    R.fail("status_subscription", "Opsdesk did not accept the resource subscription: set spring.ai.mcp.server.modern.resource-subscribe=true.",
+                    R.fail("status_subscription", "Opsdesk did not accept the resource subscription. Turn it on in application.properties "
+                            + "(spring.ai.mcp.server.modern.resource-subscribe).",
                             "acknowledged with resourceSubscriptions", String.valueOf(ack));
                     return;
                 }
@@ -97,8 +123,8 @@ class Ch20Check {
                 m.tool("acknowledge_incident", Map.of("id", "INC-2041", "engineer", "check"));
                 var upd = l.next("notifications/resources/updated", 5000);
                 if (upd == null || !"opsdesk://status/checkout".equals(upd.path("params").path("uri").asString())) {
-                    R.fail("status_subscription", "INC-2041 (checkout) was acknowledged, but the subscriber heard nothing. Implement StatusUpdates.changed "
-                            + "(resourceUpdated) and call it from acknowledge_incident.", "notifications/resources/updated for opsdesk://status/checkout", String.valueOf(upd));
+                    R.fail("status_subscription", "INC-2041 (checkout) was acknowledged, but checkout's subscriber did not hear that opsdesk://status/checkout was "
+                            + "updated. Finish StatusUpdates.changed, and call it from acknowledge_incident after the incident is acknowledged.", "notifications/resources/updated for opsdesk://status/checkout", String.valueOf(upd));
                     return;
                 }
                 var read = m.call("resources/read", Map.of("uri", "opsdesk://status/checkout"), "opsdesk://status/checkout").result();
@@ -107,14 +133,36 @@ class Ch20Check {
                     return;
                 }
             }
-            String src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/com/opsdesk/RollbackDrafts.java"));
-            if (!src.contains("statusUpdates.changed")) {
-                R.fail("status_subscription", "a rollback changes the version a service runs: call statusUpdates.changed(...) after deploys.rollBack in "
-                        + "RollbackDrafts too.");
-                return;
+            m.capabilities = Map.of("elicitation", Map.of("form", Map.of()));
+            try (var l = m.listen(Map.of("resourceSubscriptions", List.of("opsdesk://status/storefront")))) {
+                l.next("notifications/subscriptions/acknowledged", 5000);
+                String draft = Modern.text(m.tool("draft_rollback", Map.of("service", "STOREFRONT", "reason", "check")).result());
+                var h = java.util.regex.Pattern.compile("rb_[A-Za-z0-9_-]+").matcher(draft);
+                String handle = h.find() ? h.group() : "";
+                var asked = m.tool("rollback_deploy", Map.of("handle", handle));
+                if (l.next("notifications/resources/updated", 1000) != null) {
+                    R.fail("status_subscription", "nobody has confirmed the rollback of storefront yet, and its subscriber was told already that something changed. "
+                            + "Call statusUpdates.changed after deploys.rollBack has changed the version.");
+                    return;
+                }
+                m.call("tools/call", Map.of("name", "rollback_deploy", "arguments", Map.of("handle", handle),
+                        "inputResponses", Map.of("confirm", Map.of("action", "accept", "content", Map.of("confirm", true))),
+                        "requestState", asked.result().path("requestState").asString("")), "rollback_deploy");
+                var upd = l.next("notifications/resources/updated", 5000);
+                if (upd == null || !"opsdesk://status/storefront".equals(upd.path("params").path("uri").asString())) {
+                    R.fail("status_subscription", "storefront was rolled back, so its status shows another version now, and its subscriber heard nothing. Call "
+                            + "statusUpdates.changed(...) in RollbackDrafts too, after the rollback.", "notifications/resources/updated for opsdesk://status/storefront",
+                            String.valueOf(upd));
+                    return;
+                }
+                var read = m.call("resources/read", Map.of("uri", "opsdesk://status/storefront"), "opsdesk://status/storefront").result();
+                if (!read.path("contents").toString().contains("v301")) {
+                    R.fail("status_subscription", "after the rollback, reading the status should show v301.", "running v301", read.toString());
+                    return;
+                }
             }
             R.pass("status_subscription", "A checkout subscriber heard about INC-2041's acknowledgement (and nothing about search's), then read the "
-                    + "new status; rollbacks announce their change too.");
+                    + "new status. A storefront subscriber heard about its rollback, and only once it had happened.");
         });
     }
 }

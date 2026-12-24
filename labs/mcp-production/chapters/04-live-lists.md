@@ -29,7 +29,7 @@ Thomas Edison's improved stock ticker for the Gold and Stock Telegraph Company, 
 `subscriptions/listen` is a ticker for an MCP server: the client says which tape it wants, and the server prints to it.
 :::
 
-:::step{type=concept title="subscriptions/listen" file="04-live-lists/listen.sh" line="1-9"}
+:::step{type=concept title="subscriptions/listen" file="04-live-lists/listen.sh" line="1-10"}
 From the 2026-07-28 specification ("Subscriptions"), which replaces the old `resources/subscribe` and the session's GET
 stream:
 
@@ -46,94 +46,221 @@ A notification only says **that** something changed, not what: on `tools/list_ch
 again; on `resources/updated`, it reads the resource again. The notification also makes any cached copy stale at once,
 whatever its `ttlMs` said.
 
-In Spring AI on a modern server, the tool list lives in an `InMemorySyncToolRepository` bean: `find(null, name)` gives
-a registered tool, `remove(name)` takes it out, `add(tool)` puts it back. We tried it in this lab: removing or adding a
-tool sends `tools/list_changed` to every listener by itself. `listen.sh` in your folder opens a stream with `curl` and
-prints each message as it comes.
+Open a stream yourself. Stop the Opsdesk of chapter 3 if it still runs (**Ctrl+C** in its terminal: both want port 8080), and
+start this chapter's:
+
+```bash run
+rm -rf /tmp/opsdesk-shared && cd /workspace/04-live-lists && mvn -q -o spring-boot:run
+```
+
+In a second terminal, `listen.sh` opens a stream with `curl` and prints each message as it comes. This one asks for two
+things: changes of the tool list, and changes of checkout's status.
+
+```bash run
+cd /workspace/04-live-lists && bash listen.sh '{"toolsListChanged":true,"resourceSubscriptions":["opsdesk://status/checkout"]}'
+```
+
+```text
+{"jsonrpc":"2.0","method":"notifications/subscriptions/acknowledged","params":{"notifications":{"toolsListChanged":true},"_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
+```
+
+Compare the two filters. You asked for checkout's status, and the acknowledgement left it out, without an error. Opsdesk does not
+support that yet; it is your second task. A client that does not read the acknowledgement would wait for news that never
+comes. End the stream with **Ctrl+C**. (The 7 is the id that `listen.sh` gave its request.)
 
 Check yourself: why does the notification not include the new list? (Lists can be large, and clients may filter or page
 them; a small "it changed" lets each client re-read only if and when it needs to.)
 :::
 
-:::step{type=task task=tool_list_changed title="Your turn: the change stop" file="04-live-lists/src/main/java/com/opsdesk/ChangeStop.java" line="29-42"}
-`AdminController` gives the platform lead a switch: `POST /admin/change-stop` starts it, `DELETE` ends it. It calls
-`ChangeStop`, which you finish:
+:::step{type=example title="Worked example: one tool leaves the list, and comes back"}
+On a modern server, Spring AI keeps the tools in a bean, an `InMemorySyncToolRepository`. It can be changed while Opsdesk runs.
+Suppose the metrics store is down. Then nobody should be offered `error_rate_chart`, because it can only fail. This code is not
+in your project; we added it to a copy of Opsdesk to try it:
 
-1. `start()`: for each name in `CHANGE_TOOLS` (`draft_rollback`, `rollback_deploy`), keep the tool
-   (`tools.find(null, name)`) in `removed`, then `tools.remove(name)`. Starting twice must change nothing.
-2. `end()`: `tools.add(...)` every kept tool, and clear `removed`.
+```java
+McpSyncTool chart = tools.find(null, "error_rate_chart");   // 1
+tools.remove("error_rate_chart");                           // 2
 
-Restart Opsdesk. In one terminal, listen:
+// ... later, when the metrics store answers again:
+tools.add(chart);                                           // 3
+```
+
+1. `find` gives back the registered tool: its name, its description, and the code that runs it. The first argument is the
+   request that asks; nobody is asking here, so it is `null`.
+2. The tool is out of the list, and every listening client hears `tools/list_changed` by itself. You send nothing.
+3. The same object goes back in. Whoever listens hears it again.
+
+A client that still has the old list and calls the tool in between gets this answer, captured:
+
+```text
+{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Unknown tool: error_rate_chart"}}
+```
+
+So a tool that left the list cannot be called either. That makes this good enough for a safety switch.
+
+Two details that we checked, because they matter when something happens twice. After the first `remove`, `find` returns `null`,
+and a second `remove` returns `false` and tells nobody. But adding a tool that is there already is an error:
+
+```text
+java.lang.IllegalArgumentException: Tool with name 'error_rate_chart' already exists
+```
+:::
+
+:::step{type=task task=tool_list_changed title="Your turn: the change stop" file="04-live-lists/src/main/java/com/opsdesk/ChangeStop.java" line="32-41"}
+`AdminController` gives the platform lead a switch: `POST /admin/change-stop` starts the change stop, `DELETE` ends it. It
+calls `ChangeStop`, which you finish. `CHANGE_TOOLS` names the two tools that change production, `removed` is a list for the
+tools you take out, and `active()` says whether the stop is on.
+
+| Call | What must happen |
+|---|---|
+| `start()` | both tools leave the list, and `removed` keeps them |
+| `start()` again, while the stop is on | nothing changes, and nothing fails: at night, people press a switch twice |
+| `end()` | both tools are back, and `removed` is empty, so the next change stop works too |
+| `end()`, when no stop is on | nothing changes, and nothing fails |
+
+Press **Check**. It listens, presses the switch in all of these ways, and reads the list each time.
+:::
+
+:::step{type=try title="Try it: stop all changes"}
+Stop Opsdesk in the first terminal (**Ctrl+C**) and start it again with your code:
+
+```bash run
+rm -rf /tmp/opsdesk-shared && cd /workspace/04-live-lists && mvn -q -o spring-boot:run
+```
+
+In the second terminal, listen for changes of the tool list:
 
 ```bash run
 cd /workspace/04-live-lists && bash listen.sh '{"toolsListChanged":true}'
 ```
 
-In another, with the key (every path except the approval pages needs it):
-`curl -X POST localhost:8080/admin/change-stop -H "Authorization: Bearer $OPSDESK_API_KEY"`, then the same with
-`-X DELETE`.
-Captured in this lab with the finished code, the tool list during the stop:
+In a third terminal, press the switch. It needs Opsdesk's key, like every path except the approval pages:
 
-```text
-["acknowledge_incident","draft_status","error_rate_chart","export_logs","get_incident","incident_history","incident_timeline","incidents_between","runbook_file","search_incidents","service_status","summarise_incident"]
+```bash run
+cd /workspace/04-live-lists
+curl -sS -X POST localhost:8080/admin/change-stop -H "Authorization: Bearer $OPSDESK_API_KEY"; echo
+bash modern.sh tools/list | jq -c '[.result.tools[].name]'
+bash modern.sh tools/call '{"name":"draft_rollback","arguments":{"service":"SEARCH","reason":"INC-2044 old prices"}}' draft_rollback
+curl -sS -X DELETE localhost:8080/admin/change-stop -H "Authorization: Bearer $OPSDESK_API_KEY"; echo
+bash modern.sh tools/list | jq -c '[.result.tools[].name]'
 ```
 
-and the listener's stream (a status subscription was open too; its line is explained in the next step):
+```text
+Change stop is ON: changes to production are not offered.
+["acknowledge_incident","draft_status","error_rate_chart","export_logs","get_incident","incident_history","incident_timeline","incidents_between","runbook_file","search_incidents","service_status","summarise_incident"]
+HTTP/1.1 400 
+{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Unknown tool: draft_rollback"}}
+Change stop is off.
+["acknowledge_incident","draft_rollback","draft_status","error_rate_chart","export_logs","get_incident","incident_history","incident_timeline","incidents_between","rollback_deploy","runbook_file","search_incidents","service_status","summarise_incident"]
+```
+
+During the stop, the list has 12 tools, and a client that calls `draft_rollback` from memory is refused. After it, both tools
+are back. And this is what the second terminal printed:
 
 ```text
-{"jsonrpc":"2.0","method":"notifications/subscriptions/acknowledged","params":{"notifications":{"toolsListChanged":true,"resourceSubscriptions":["opsdesk://status/checkout"]},"_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
+{"jsonrpc":"2.0","method":"notifications/subscriptions/acknowledged","params":{"notifications":{"toolsListChanged":true},"_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
 {"jsonrpc":"2.0","method":"notifications/tools/list_changed","params":{"_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
 {"jsonrpc":"2.0","method":"notifications/tools/list_changed","params":{"_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
-{"jsonrpc":"2.0","method":"notifications/resources/updated","params":{"uri":"opsdesk://status/checkout","_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
 {"jsonrpc":"2.0","method":"notifications/tools/list_changed","params":{"_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
 {"jsonrpc":"2.0","method":"notifications/tools/list_changed","params":{"_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
 ```
 
 Notice the pairs: two tools removed, two notifications; two added back, two more. A good client waits a moment and
-re-reads once. Press **Check**. It listens, starts and ends the change stop, and reads the list each time.
-:::
+re-reads once.
 
-:::step{type=concept title="Resources that announce their changes" file="04-live-lists/src/main/java/com/opsdesk/OpsdeskResources.java" line="66-79"}
-Opsdesk now has a status resource per service, `opsdesk://status/{service}`, public with a 30-second TTL. Captured in this
-lab:
+And an engineer who has the confirmation form of chapter 3 open right now? We tried it: asked before the switch, and answered
+yes during the stop. The retry is a call of `rollback_deploy`, and that tool is gone:
 
 ```text
-{"text":"checkout: 2 open: INC-2041 SEV2 acknowledged, INC-2043 SEV3 acknowledged; running v413.","ttlMs":30000,"cacheScope":"public"}
+error -32602: Unknown tool: rollback_deploy
+```
+:::
+
+:::step{type=concept title="Resources that announce their changes" file="04-live-lists/src/main/java/com/opsdesk/OpsdeskResources.java" line="66-78"}
+Opsdesk has a status resource per service, `opsdesk://status/{service}`, public with a 30-second TTL. Read checkout's:
+
+```bash run
+bash modern.sh resources/read '{"uri":"opsdesk://status/checkout"}' opsdesk://status/checkout | jq -c '.result | {text: .contents[0].text, ttlMs, cacheScope}'
 ```
 
-A client that cares can now put `opsdesk://status/checkout` in `resourceSubscriptions` and stop polling. For that, two
+```text
+{"text":"checkout: 2 open: INC-2041 SEV2 open, INC-2043 SEV3 acknowledged; running v413.","ttlMs":30000,"cacheScope":"public"}
+```
+
+A client that cares can put `opsdesk://status/checkout` in `resourceSubscriptions` and stop polling. For that, two
 things must be true:
 
-1. **The server accepts resource subscriptions.** Spring AI's default is not to. Captured in this lab before this task,
-   a listener asked for tools and checkout's status; the acknowledgement quietly left the status out:
+1. **The server accepts resource subscriptions.** Spring AI's default is not to: that is why the acknowledgement at the start
+   of this chapter left the status out. The setting is `spring.ai.mcp.server.modern.resource-subscribe`, a boolean.
+2. **Your code says when it changed.** Spring AI cannot know that acknowledging INC-2041 changes checkout's status. Only you
+   know that. The resources live in a repository bean too, an `InMemorySyncResourceRepository`, and its method
+   `resourceUpdated(uri)` notifies exactly the subscribers of that URI.
 
-   ```text
-   {"jsonrpc":"2.0","method":"notifications/subscriptions/acknowledged","params":{"notifications":{"toolsListChanged":true},"_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
-   ```
+An example with another resource. An engineer saves a new version of checkout's runbook, and Opsdesk tells whoever follows it:
 
-   `spring.ai.mcp.server.modern.resource-subscribe=true` turns it on.
-2. **Your code says when it changed.** Spring AI cannot know that acknowledging INC-2041 changes checkout's status. The
-   `InMemorySyncResourceRepository` bean has `resourceUpdated(uri)`, which notifies exactly the subscribers of that URI.
-   `StatusUpdates.changed(service)` is the one place Opsdesk will do it from.
+```java
+resources.ifAvailable(r -> r.resourceUpdated("opsdesk://runbooks/checkout"));
+```
+
+`resources` is an `ObjectProvider`, Spring's way to say "this bean, if there is one". `ifAvailable` runs the code with the bean,
+or does nothing when Opsdesk runs without that repository.
+
+The order matters. A client reads the resource again the moment it hears the news. So first change the thing, then
+announce it. The other way round, a fast client reads the old text, and nobody tells it again.
 
 Check yourself: INC-2044 (search) is acknowledged. Who should hear about it? (Only subscribers of
 `opsdesk://status/search`. A checkout subscriber must not be woken for search's news.)
 :::
 
-:::step{type=task task=status_subscription title="Your turn: status subscribers" file="04-live-lists/src/main/java/com/opsdesk/StatusUpdates.java" line="16-23"}
-1. In `StatusUpdates.changed(service)`: `resources.ifAvailable(r -> r.resourceUpdated("opsdesk://status/" + service))`.
-2. Call `statusUpdates.changed(i.service())` in `acknowledge_incident` after the incident is acknowledged (`IncidentTools`,
-   at its TODO), and `statusUpdates.changed(d.service())` in `RollbackDrafts` after a rollback.
-3. Set `spring.ai.mcp.server.modern.resource-subscribe=true`.
+:::step{type=task task=status_subscription title="Your turn: status subscribers" file="04-live-lists/src/main/java/com/opsdesk/StatusUpdates.java" line="17-22"}
+Let clients follow a service's status:
 
-Restart, listen to checkout's status, and acknowledge INC-2041 from another terminal:
+1. `StatusUpdates.changed(service)` tells the subscribers of that service's status resource that it was updated. This is the
+   one place in Opsdesk that does it.
+2. Call it in the two places where a status changes: in `acknowledge_incident` (`IncidentTools`, at its TODO), for the
+   incident's service, and in `RollbackDrafts` (at its TODO), for the service that was rolled back.
+3. Let clients subscribe to resources at all, in `application.properties`.
+
+Press **Check**. It subscribes to checkout's status, acknowledges a search incident (no news expected), then a checkout one.
+Then it follows storefront through a whole rollback: no news at the question, one at the change.
+:::
+
+:::step{type=try title="Try it: hear the news"}
+Stop Opsdesk in the first terminal and start it again. Then follow checkout's status in the second terminal:
 
 ```bash run
-cd /workspace/04-live-lists && bash modern.sh tools/call '{"name":"acknowledge_incident","arguments":{"id":"INC-2041","engineer":"meera"}}' acknowledge_incident
+rm -rf /tmp/opsdesk-shared && cd /workspace/04-live-lists && mvn -q -o spring-boot:run
 ```
 
-The listener should print `notifications/resources/updated` for `opsdesk://status/checkout`, as in the stream above. Press
-**Check**. It subscribes to checkout's status, acknowledges a search incident (no news expected), then a checkout one.
+```bash run
+cd /workspace/04-live-lists && bash listen.sh '{"resourceSubscriptions":["opsdesk://status/checkout"]}'
+```
+
+```text
+{"jsonrpc":"2.0","method":"notifications/subscriptions/acknowledged","params":{"notifications":{"resourceSubscriptions":["opsdesk://status/checkout"]},"_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
+```
+
+This time the acknowledgement repeats what you asked for. In the third terminal, two engineers take an incident each, one in
+search and one in checkout:
+
+```bash run
+cd /workspace/04-live-lists
+bash modern.sh tools/call '{"name":"acknowledge_incident","arguments":{"id":"INC-2044","engineer":"arjun"}}' acknowledge_incident | jq -r '.result.content[0].text'
+bash modern.sh tools/call '{"name":"acknowledge_incident","arguments":{"id":"INC-2041","engineer":"meera"}}' acknowledge_incident | jq -r '.result.content[0].text'
+bash modern.sh resources/read '{"uri":"opsdesk://status/checkout"}' opsdesk://status/checkout | jq -r '.result.contents[0].text'
+```
+
+```text
+INC-2044 acknowledged by arjun.
+INC-2041 acknowledged by meera.
+checkout: 2 open: INC-2041 SEV2 acknowledged, INC-2043 SEV3 acknowledged; running v413.
+```
+
+The second terminal printed one line, for checkout, and none for search:
+
+```text
+{"jsonrpc":"2.0","method":"notifications/resources/updated","params":{"uri":"opsdesk://status/checkout","_meta":{"io.modelcontextprotocol/subscriptionId":7}}}
+```
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -141,9 +268,9 @@ The listener should print `notifications/resources/updated` for `opsdesk://statu
 Opsdesk's tool list is cached for 5 minutes (`list-ttl=5m`). The change stop starts. When does a listening client stop
 offering `rollback_deploy`?
 :::
-- [ ] After the 5 minutes run out
-- [x] At once: `tools/list_changed` makes the cached list stale, and the client re-reads it
-- [ ] Only after reconnecting
+- [ ] After the 5 minutes, because a cached list stays fresh for as long as its TTL says
+- [x] At once: it hears `tools/list_changed` and reads the list again
+- [ ] When it connects again, because a list belongs to a connection
 :::explain
 TTLs and notifications work together: the TTL avoids pointless re-reads, the notification forces a re-read when it
 matters. A client that does not listen still waits for the TTL, which is why critical changes should not rely on TTL
@@ -156,12 +283,12 @@ alone.
 A client asks to subscribe to `opsdesk://status/checkout`, but the server does not support resource subscriptions. What
 does the client see?
 :::
-- [ ] An error on `subscriptions/listen`
+- [ ] An error as the answer to `subscriptions/listen`, with the resource it cannot follow
+- [ ] A stream that opens and stays silent, with no acknowledgement
 - [x] An acknowledgement whose filter leaves `resourceSubscriptions` out
-- [ ] Nothing at all
 :::explain
-We captured it: the server acknowledges only what it will honour. A careful client compares the acknowledgement with
-its request and falls back (here: reading the status now and then).
+You saw it at the start of this chapter: the server acknowledges only what it will honour. A careful client compares the
+acknowledgement with its request and falls back (here: reading the status now and then).
 :::
 :::
 

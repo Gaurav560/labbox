@@ -10,7 +10,15 @@
       "identifier": "ghcr.io/kaveri-cloud/opsdesk:1.1.0",
       "transport": {
         "type": "stdio"
-      }
+      },
+      "environmentVariables": [
+        {
+          "name": "OPSDESK_STATE_SECRET",
+          "description": "The key that seals Opsdesk's request state: at least 32 random characters.",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
     }
   ],
   "remotes": [

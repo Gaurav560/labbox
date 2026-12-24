@@ -1,6 +1,5 @@
 package com.opsdesk;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -8,27 +7,37 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /**
- * Kaveri Cloud's change approvals. During a change freeze, the change manager approves each production change on a
- * web page (ApprovalController); Opsdesk only opens the request and checks whether it was approved.
+ * Kaveri Cloud's change approvals. During a change freeze, the change manager approves each draft on a web page
+ * (ApprovalController); Opsdesk only opens the request and checks whether it was approved. An approval is for one draft and
+ * no other. Every copy of Opsdesk sees the same ones (SharedFolder): the manager may approve on another copy.
  */
 @Component
 public class ApprovalStore {
 
-    public record Approval(String id, String service, String change, String sessionId, boolean approved, boolean used) {}
+    public record Approval(String id, String draft, String change, boolean approved) {
+    }
 
-    private final List<Approval> approvals = new ArrayList<>();
+    private static final int FIRST = 5012;
+
+    private final SharedFolder shared;
     private final Environment env;
-    private int next = 5012;
 
-    public ApprovalStore(Environment env) {
+    public ApprovalStore(SharedFolder shared, Environment env) {
+        this.shared = shared;
         this.env = env;
     }
 
-    /** Opens an approval request for a change, remembering which MCP session asked, and returns it. */
-    public synchronized Approval request(String service, String change, String sessionId) {
-        var a = new Approval("CHG-" + next++, service, change, sessionId, false, false);
-        approvals.add(a);
-        return a;
+    /** Opens an approval request for a draft, or returns the one that is already open for it. */
+    public Approval request(String draft, String change) {
+        return shared.alone(() -> {
+            int n = FIRST;
+            for (var a = find("CHG-" + n); a.isPresent(); a = find("CHG-" + ++n)) {
+                if (a.get().draft().equals(draft)) {
+                    return a.get();
+                }
+            }
+            return save(new Approval("CHG-" + n, draft, change, false));
+        });
     }
 
     /** The page where the change manager approves a request. */
@@ -36,31 +45,32 @@ public class ApprovalStore {
         return "http://localhost:" + env.getProperty("local.server.port", "8080") + "/approvals/" + a.id();
     }
 
-    /** An approved request for this service that no change has used yet. */
-    public synchronized Optional<Approval> approved(String service) {
-        return approvals.stream().filter(a -> a.service().equals(service) && a.approved() && !a.used()).findFirst();
-    }
-
-    public synchronized Optional<Approval> find(String id) {
-        return approvals.stream().filter(a -> a.id().equals(id)).findFirst();
-    }
-
-    synchronized Approval approve(String id) {
-        return replace(id, a -> new Approval(a.id(), a.service(), a.change(), a.sessionId(), true, a.used()));
-    }
-
-    /** Marks an approval as used: one approval, one change. */
-    public synchronized void use(String id) {
-        replace(id, a -> new Approval(a.id(), a.service(), a.change(), a.sessionId(), a.approved(), true));
-    }
-
-    private Approval replace(String id, java.util.function.UnaryOperator<Approval> change) {
-        for (int i = 0; i < approvals.size(); i++) {
-            if (approvals.get(i).id().equals(id)) {
-                approvals.set(i, change.apply(approvals.get(i)));
-                return approvals.get(i);
+    /** The change manager's approval of this draft, if there is one. */
+    public Optional<Approval> approved(String draft) {
+        int n = FIRST;
+        for (var a = find("CHG-" + n); a.isPresent(); a = find("CHG-" + ++n)) {
+            if (a.get().draft().equals(draft) && a.get().approved()) {
+                return a;
             }
         }
-        throw new IllegalArgumentException("No approval request " + id);
+        return Optional.empty();
+    }
+
+    /** The approval request with this id, like CHG-5012. */
+    public Optional<Approval> find(String id) {
+        if (!id.matches("CHG-\\d{1,9}")) {
+            return Optional.empty();
+        }
+        return shared.read("approvals", id).map(l -> new Approval(l.get(0), l.get(1), l.get(2), Boolean.parseBoolean(l.get(3))));
+    }
+
+    /** The change manager says yes. */
+    Optional<Approval> approve(String id) {
+        return find(id).map(a -> save(new Approval(a.id(), a.draft(), a.change(), true)));
+    }
+
+    private Approval save(Approval a) {
+        shared.write("approvals", a.id(), List.of(a.id(), a.draft(), a.change(), String.valueOf(a.approved())));
+        return a;
     }
 }

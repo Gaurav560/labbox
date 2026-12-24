@@ -12,6 +12,9 @@ case "$CLIENT" in
   payments-oncall) SECRET=lab-only-payments-secret ;;
   growth-oncall) SECRET=lab-only-growth-secret ;;
   platform-lead) SECRET=lab-only-lead-secret ;;
+  *) echo "No client $CLIENT. Clients: assistant, payments-oncall, growth-oncall, platform-lead." >&2; exit 1 ;;
 esac
-curl -s -u "$CLIENT:$SECRET" -d grant_type=client_credentials --data-urlencode "scope=$SCOPE" \
-  --data-urlencode "resource=$RESOURCE" http://localhost:9090/oauth2/token | jq -r .access_token
+OUT=$(curl -sS -u "$CLIENT:$SECRET" -d grant_type=client_credentials --data-urlencode "scope=$SCOPE" \
+  --data-urlencode "resource=$RESOURCE" http://localhost:9090/oauth2/token) ||
+  { echo "No answer from the sign-in service: start it first, in the folder signin." >&2; exit 1; }
+jq -er '.access_token // empty' <<< "$OUT" 2> /dev/null || { echo "The sign-in service gave no token: $OUT" >&2; exit 1; }

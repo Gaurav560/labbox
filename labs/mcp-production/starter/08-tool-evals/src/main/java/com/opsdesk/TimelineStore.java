@@ -49,7 +49,7 @@ public class TimelineStore {
     private static List<Entry> inc2041() {
         var notes = Map.of(
                 "09:12", new Entry("09:12", "Opened by an alert: card payment timeouts above 2% on checkout.", true),
-                "09:18", new Entry("09:18", "Acknowledged by the payments on-call engineer.", true),
+                "09:18", new Entry("09:18", "The payments on-call engineer starts to look into it.", true),
                 "09:31", new Entry("09:31", "Note: only the Mumbai bank gateway times out; the other gateways are fine.", false),
                 "09:47", new Entry("09:47", "Suspected cause: checkout v413 lowered the gateway connection pool from 200 to 50.", true),
                 "10:05", new Entry("10:05", "Rollback of checkout to v412 proposed; waiting for the change freeze owner.", true),
@@ -74,7 +74,7 @@ public class TimelineStore {
     private static List<Entry> inc2038() {
         var out = new ArrayList<Entry>();
         out.add(new Entry("02:07", "Opened by an alert: the settlement batch has not finished.", true));
-        out.add(new Entry("02:15", "Acknowledged by the payments on-call engineer.", true));
+        out.add(new Entry("02:15", "The payments on-call engineer starts to look into it.", true));
         int waiting = 1284;
         for (var t = LocalTime.of(2, 20); !t.isAfter(LocalTime.of(15, 55)); t = t.plusMinutes(5)) {
             if (t.equals(LocalTime.of(3, 0))) {

@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The platform team's switch for the change stop: POST to start, DELETE to end. Not part of MCP; like every path except
- * the approval pages, it needs Opsdesk's API key.
+ * the approval pages, it needs an access token (SecurityConfig).
  */
 @RestController
 public class AdminController {

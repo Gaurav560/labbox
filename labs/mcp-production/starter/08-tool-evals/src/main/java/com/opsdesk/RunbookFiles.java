@@ -25,7 +25,8 @@ public class RunbookFiles {
         this.folder = Path.of(folder).toAbsolutePath().normalize();
     }
 
-    // TODO (task better_tools): the model cannot guess file names: list each runbook file with what it covers.
+    // TODO (task better_tools): asked about card gateway timeouts, the model opened the settlement runbook, the only file
+    // TODO (task better_tools): name it had seen. Say which files there are, and what each one is about.
     @McpTool(name = "runbook_file", title = "Team runbook file",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
             description = "Reads one of the teams' runbook files, like payments-api-settlement.md. Give the file name only.")

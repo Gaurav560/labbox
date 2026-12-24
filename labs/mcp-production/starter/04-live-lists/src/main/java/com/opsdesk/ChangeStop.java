@@ -29,14 +29,14 @@ public class ChangeStop {
         return !removed.isEmpty();
     }
 
-    /** Starts the change stop. */
+    /** Starts the change stop. Doing it twice changes nothing. */
     public synchronized void start() {
-        // TODO (task tool_list_changed): for each name in CHANGE_TOOLS, keep the tool (tools.find(null, name)) in removed,
-        // TODO (task tool_list_changed): then tools.remove(name). Spring AI tells every listening client the list changed.
+        // TODO (task tool_list_changed): take every tool in CHANGE_TOOLS out of the tool list, and keep it in removed for later.
+        // TODO (task tool_list_changed): If the change stop is on already, do nothing.
     }
 
     /** Ends the change stop. */
     public synchronized void end() {
-        // TODO (task tool_list_changed): add every kept tool back (tools.add(tool)) and forget them.
+        // TODO (task tool_list_changed): put every kept tool back into the list and forget it, so the next change stop works too.
     }
 }

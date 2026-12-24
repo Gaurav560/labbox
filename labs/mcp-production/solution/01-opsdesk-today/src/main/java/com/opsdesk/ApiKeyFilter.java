@@ -23,6 +23,9 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     private final byte[] key;
 
     public ApiKeyFilter(@Value("${opsdesk.api-key}") String key) {
+        if (key.isBlank()) { // a request without a key would then have the right one
+            throw new IllegalStateException("opsdesk.api-key is empty. Set OPSDESK_API_KEY: without a key, everybody would get in.");
+        }
         this.key = key.getBytes(StandardCharsets.UTF_8);
     }
 

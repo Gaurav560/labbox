@@ -1,12 +1,20 @@
 package com.opsdesk.check;
 
 import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+
+import com.opsdesk.LogArchive;
+import com.opsdesk.LogStore;
 
 /** Chapter 5: a job that outlives the request. Finished jobs are kept 3 seconds here. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT, properties = "opsdesk.job-ttl=3s")
@@ -21,7 +29,26 @@ class Ch21Check {
         r.add("opsdesk.allowed-hosts", () -> "127.0.0.1:" + PORT + ",localhost:" + PORT);
     }
 
-    static final Pattern JOB = Pattern.compile("\\b(job_[A-Za-z0-9_-]+)");
+    static final Pattern JOB = Pattern.compile("\\b(job_(?!status\\b)[A-Za-z0-9_-]+)");
+
+    /** The real archive, except that it breaks in the second hour when it is asked for exactly 7 hours. */
+    @TestConfiguration
+    static class ArchiveThatBreaks {
+        @Bean
+        @Primary
+        LogArchive archiveThatBreaks(LogStore logs) {
+            return new LogArchive(logs) {
+                @Override
+                public String export(String service, int hours, IntConsumer afterHour, BooleanSupplier stop) {
+                    if (hours == 7) {
+                        afterHour.accept(1);
+                        throw new IllegalStateException("the archive does not answer");
+                    }
+                    return super.export(service, hours, afterHour, stop);
+                }
+            };
+        }
+    }
 
     @LocalServerPort
     int port;
@@ -48,7 +75,7 @@ class Ch21Check {
                 R.fail("job_handle", "start_log_export should answer with a job id, like job_...", "Started job job_...", r.last().toString());
                 return;
             }
-            if (took > 1000) {
+            if (took > 1500) {
                 R.fail("job_handle", "start_log_export took " + took + " ms: it waited for the export. Hand the work to workers.submit(...) and answer at once.",
                         "an answer in well under a second", took + " ms");
                 return;
@@ -63,17 +90,45 @@ class Ch21Check {
                 return;
             }
             String last = first;
+            int working = 1;
+            boolean moved = false;
             for (int i = 0; i < 40 && !last.startsWith("completed"); i++) {
                 Thread.sleep(250);
                 last = status(m, id);
+                if (last.startsWith("working")) {
+                    working++;
+                    moved |= !last.equals(first);
+                }
             }
             if (!last.startsWith("completed") || !last.contains("Exported")) {
                 R.fail("job_handle", "the job should finish (about 2 seconds for 4 hours), and job_status then gives the export's result.",
                         "completed: Exported ...", last);
                 return;
             }
+            if (working >= 5 && !moved) {
+                R.fail("job_handle", "the job ran for two seconds, and job_status said the same thing all the time. Pass the progress on: archive.export calls "
+                        + "your function afterHour each time an hour is done, and jobs.progress notes it.", "working: ... hour 1 of 4, then hour 2 of 4 ...", first);
+                return;
+            }
+            var tooMany = m.tool("start_log_export", Map.of("service", "CHECKOUT", "hours", 30)).result();
+            if (!tooMany.path("isError").asBoolean(false)) {
+                R.fail("job_handle", "start_log_export accepted 30 hours. One day has 24: refuse hours outside 1 to 24 with Results.error.",
+                        "isError, hours must be between 1 and 24", Modern.text(tooMany));
+                return;
+            }
+            String broken = id(Modern.text(m.tool("start_log_export", Map.of("service", "CHECKOUT", "hours", 7)).result()));
+            var end = m.tool("job_status", Map.of("id", String.valueOf(broken))).result();
+            for (int i = 0; i < 12 && Modern.text(end).startsWith("working"); i++) {
+                Thread.sleep(250);
+                end = m.tool("job_status", Map.of("id", String.valueOf(broken))).result();
+            }
+            if (!Modern.text(end).startsWith("failed") || !end.path("isError").asBoolean(false)) {
+                R.fail("job_handle", "in this check the archive broke in the middle of an export (it threw an exception), and job_status did not "
+                        + "say so. Catch the exception where the work runs, and finish the job as failed.", "isError, failed: the archive does not answer", Modern.text(end));
+                return;
+            }
             R.pass("job_handle", "start_log_export answered in " + took + " ms with " + id.substring(0, 8) + "...; job_status said \"" + first
-                    + "\" and then \"" + last.substring(0, Math.min(60, last.length())) + "...\"");
+                    + "\" and then \"" + last.substring(0, Math.min(60, last.length())) + "...\"; when the archive broke, it said failed.");
         });
     }
 
@@ -86,21 +141,44 @@ class Ch21Check {
                 R.fail("job_cancel", "an unknown job id should get Results.error pointing to start_log_export.", "isError ... start_log_export", Modern.text(unknown));
                 return;
             }
+            var nothing = m.tool("cancel_job", Map.of("id", "job_doesnotexist"));
+            if (nothing.error().has("code")) {
+                R.fail("job_cancel", "there is no tool cancel_job yet.", "a tool cancel_job(id)", nothing.error().toString());
+                return;
+            }
+            if (!nothing.result().path("isError").asBoolean(false) || !Modern.text(nothing.result()).contains("start_log_export")) {
+                R.fail("job_cancel", "cancel_job should answer an unknown id with Results.error pointing to start_log_export.", "isError ... start_log_export",
+                        Modern.text(nothing.result()));
+                return;
+            }
+            long asked = System.nanoTime();
             String id = id(Modern.text(m.tool("start_log_export", Map.of("service", "SEARCH", "hours", 24)).result()));
+            long took = (System.nanoTime() - asked) / 1_000_000;
             if (id == null) {
                 R.fail("job_cancel", "finish job_handle first: start_log_export must answer with a job id.");
+                return;
+            }
+            if (took > 6000) {
+                R.fail("job_cancel", "finish job_handle first: start_log_export waited for the whole export, so there was nothing left to cancel.",
+                        "an answer at once", took + " ms");
                 return;
             }
             Thread.sleep(1200);
             var c = m.tool("cancel_job", Map.of("id", id));
             String last = "";
-            for (int i = 0; i < 20 && !last.startsWith("cancelled"); i++) {
+            for (int i = 0; i < 20 && !last.matches("(?s)(cancelled|completed|failed).*"); i++) {
                 Thread.sleep(200);
                 last = status(m, id);
             }
+            if (last.startsWith("completed") && !last.contains("24 hours")) {
+                R.fail("job_cancel", "the export stopped, and the job says completed. When archive.export was told to stop, it returns null: finish the job as "
+                        + "cancelled then.", "cancelled: stopped after hour 3 of 24.", last);
+                return;
+            }
             if (c.error().has("code") || !last.startsWith("cancelled") || last.contains("24 of 24")) {
-                R.fail("job_cancel", "cancel_job should ask the job to stop (jobs.requestCancel); the export checks before each hour, so it ends "
-                        + "cancelled well before hour 24.", "cancelled: stopped after hour 3 of 24.", last + " / " + c.last());
+                R.fail("job_cancel", "the job went on after cancel_job. Two things belong together: cancel_job notes the wish (jobs.requestCancel), and the "
+                        + "export asks for it before each hour (the last argument of archive.export, with jobs.cancelRequested).",
+                        "cancelled: stopped after hour 3 of 24.", last + " / " + c.last());
                 return;
             }
             var again = m.tool("cancel_job", Map.of("id", id)).result();

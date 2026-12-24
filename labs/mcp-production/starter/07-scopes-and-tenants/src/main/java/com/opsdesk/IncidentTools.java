@@ -21,22 +21,18 @@ import org.springframework.stereotype.Component;
 public class IncidentTools {
 
     private final IncidentStore store;
-    private final DeployStore deploys;
     private final RunbookStore runbooks;
     private final MetricsStore metrics;
-    private final ApprovalStore approvals;
     private final StatusUpdates statusUpdates;
     private final Caller caller;
 
-    public IncidentTools(IncidentStore store, DeployStore deploys, RunbookStore runbooks, MetricsStore metrics,
-                         ApprovalStore approvals, StatusUpdates statusUpdates, Caller caller) {
+    public IncidentTools(IncidentStore store, RunbookStore runbooks, MetricsStore metrics, StatusUpdates statusUpdates,
+                         Caller caller) {
         this.caller = caller;
         this.statusUpdates = statusUpdates;
         this.store = store;
-        this.deploys = deploys;
         this.runbooks = runbooks;
         this.metrics = metrics;
-        this.approvals = approvals;
     }
 
     @McpTool(name = "search_incidents", title = "Search incidents",

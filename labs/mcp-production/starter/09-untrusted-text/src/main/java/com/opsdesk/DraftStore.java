@@ -1,20 +1,12 @@
 package com.opsdesk;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/**
- * Rollback drafts, by handle, kept in a folder that every copy of Opsdesk reads (opsdesk.shared-dir). In a real company
- * this would be a database table; a shared folder is enough for two copies on one lab machine.
- */
+/** Rollback drafts, by handle. Every copy of Opsdesk sees the same ones (SharedFolder). */
 @Component
 public class DraftStore {
 
@@ -23,43 +15,28 @@ public class DraftStore {
                         String owner) {
     }
 
-    private final Path dir;
+    private final SharedFolder shared;
 
-    public DraftStore(@Value("${opsdesk.shared-dir}") String dir) {
-        try {
-            this.dir = Files.createDirectories(Path.of(dir, "drafts"));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public DraftStore(SharedFolder shared) {
+        this.shared = shared;
     }
 
-    public synchronized void save(Draft d) {
-        try {
-            Files.write(dir.resolve(d.handle()), List.of(d.handle(), d.service(), d.from(), d.to(), d.reason(),
-                    d.expiresAt().toString(), String.valueOf(d.used()), d.owner()));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public void save(Draft d) {
+        shared.write("drafts", d.handle(), List.of(d.handle(), d.service(), d.from(), d.to(), d.reason(),
+                d.expiresAt().toString(), String.valueOf(d.used()), d.owner()));
     }
 
-    public synchronized Optional<Draft> find(String handle) {
+    /** The draft with this handle. A handle is also a file name here, so anything that does not look like one is unknown. */
+    public Optional<Draft> find(String handle) {
         if (handle == null || !handle.matches("[A-Za-z0-9_-]{1,64}")) {
             return Optional.empty();
         }
-        Path file = dir.resolve(handle);
-        if (!Files.isRegularFile(file)) {
-            return Optional.empty();
-        }
-        try {
-            var l = Files.readAllLines(file);
-            return Optional.of(new Draft(l.get(0), l.get(1), l.get(2), l.get(3), l.get(4), Instant.parse(l.get(5)), Boolean.parseBoolean(l.get(6)), l.get(7)));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return shared.read("drafts", handle).map(l -> new Draft(l.get(0), l.get(1), l.get(2), l.get(3), l.get(4),
+                Instant.parse(l.get(5)), Boolean.parseBoolean(l.get(6)), l.get(7)));
     }
 
     /** Marks a draft as carried out: a handle works once. */
-    public synchronized void use(String handle) {
+    public void use(String handle) {
         find(handle).ifPresent(d -> save(new Draft(d.handle(), d.service(), d.from(), d.to(), d.reason(), d.expiresAt(), true, d.owner())));
     }
 }

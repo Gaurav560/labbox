@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,10 @@ import com.opsdesk.ToolEval;
 class Ch25Check {
 
     static final FakeAuth AUTH = new FakeAuth();
+    /** Any way to say December: "since 1 December 2026", "from December 1", "2026-12-01", "1.12.2026". */
+    static final Pattern DECEMBER = Pattern.compile("(?i)\\bdec(ember)?\\b|2026-12-01|\\b0?1[./]12\\b|\\b12/0?1\\b");
+    static final List<String> SERVICES = List.of("CHECKOUT", "PAYMENTS_API", "NOTIFICATIONS", "SEARCH", "STOREFRONT");
+    static final List<String> FILES = List.of("payments-api-settlement.md", "checkout-gateway-timeouts.md");
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
@@ -41,44 +46,39 @@ class Ch25Check {
         return m;
     }
 
+    @SuppressWarnings("unchecked")
+    static Map<String, Map<String, Object>> parameters(io.modelcontextprotocol.modern.McpSchema.Tool t) {
+        return (Map<String, Map<String, Object>>) t.inputSchema().getOrDefault("properties", Map.of());
+    }
+
     @Test
     void goldenSet() {
         R.task("golden_set", () -> {
             List<ToolEval.Case> cases;
             try {
                 cases = ToolEval.golden();
+            } catch (ClassCastException | NullPointerException e) {
+                R.fail("golden_set", "evals/golden.yaml must be a list of cases. Each case starts with \"- question:\"; its tool: and args: stand in the lines "
+                        + "below, two spaces to the right.");
+                return;
             } catch (Exception e) {
-                R.fail("golden_set", "evals/golden.yaml could not be read: " + e.getMessage());
+                R.fail("golden_set", "evals/golden.yaml is not valid YAML (a question with a colon in it needs quotes around it): " + e.getMessage());
                 return;
             }
             var all = byName();
             var used = new HashSet<String>();
+            var asked = new HashSet<String>();
             for (var c : cases) {
-                if (c.question() == null || c.question().isBlank()) {
-                    R.fail("golden_set", "every case needs a question.");
+                String error = wrong(c, all);
+                if (error != null) {
+                    R.fail("golden_set", error);
                     return;
                 }
-                for (var t : c.tools()) {
-                    if (!all.containsKey(t)) {
-                        R.fail("golden_set", "the case \"" + c.question() + "\" expects a tool Opsdesk does not have.", "one of " + all.keySet(), t);
-                        return;
-                    }
-                    if (c.question().contains(t)) {
-                        R.fail("golden_set", "\"" + c.question() + "\" names the tool it expects. Engineers do not know tool names: write the question in "
-                                + "their words, or the eval measures nothing.");
-                        return;
-                    }
-                    used.add(t);
+                if (!asked.add(c.question().strip().toLowerCase())) {
+                    R.fail("golden_set", "\"" + c.question() + "\" stands in the set twice: that counts one result double, and tells you nothing new.");
+                    return;
                 }
-                @SuppressWarnings("unchecked")
-                var props = (Map<String, Object>) all.get(c.tools().get(0)).inputSchema().getOrDefault("properties", Map.of());
-                for (var k : c.args().keySet()) {
-                    if (!props.containsKey(k)) {
-                        R.fail("golden_set", "the case \"" + c.question() + "\" expects an argument " + k + ", which " + c.tools().get(0) + " does not have.",
-                                props.keySet().toString(), k);
-                        return;
-                    }
-                }
+                used.addAll(c.tools());
             }
             if (cases.size() < 10 || used.size() < 6) {
                 R.fail("golden_set", "a useful golden set has at least 10 cases over at least 6 tools.", "10 cases, 6 tools",
@@ -89,31 +89,60 @@ class Ch25Check {
         });
     }
 
+    /** What makes a case useless, or null when it is fine. */
+    static String wrong(ToolEval.Case c, Map<String, io.modelcontextprotocol.modern.McpSchema.Tool> all) {
+        if (c.question() == null || c.question().isBlank()) return "every case needs a question.";
+        String the = "the case \"" + c.question() + "\" ";
+        for (var t : c.tools()) {
+            if (t.equals("null")) return the + "does not say which tool it expects: add a line tool: ...";
+            if (!all.containsKey(t)) return the + "expects " + t + ", a tool that Opsdesk does not have. Its tools: " + String.join(", ", all.keySet().stream().sorted().toList()) + ".";
+            if (c.question().contains(t)) {
+                return "\"" + c.question() + "\" names the tool it expects. Engineers do not know tool names: write the question in their words, or the "
+                        + "evaluation measures nothing.";
+            }
+            for (var arg : c.args().entrySet()) {
+                var p = parameters(all.get(t)).get(arg.getKey());
+                if (p == null) {
+                    return the + "expects the argument " + arg.getKey() + ", but " + t + " has none with this name (it has: "
+                            + String.join(", ", parameters(all.get(t)).keySet()) + "). "
+                            + (c.tools().size() > 1 ? "With several tools in one case, expect only arguments that all of them have." : "");
+                }
+                if (p.get("enum") instanceof List<?> values && values.stream().noneMatch(v -> String.valueOf(v).equalsIgnoreCase(String.valueOf(arg.getValue())))) {
+                    return the + "expects " + arg.getKey() + ": " + arg.getValue() + ". The model can only send one of " + values + ", so this case would fail every time.";
+                }
+            }
+        }
+        return null;
+    }
+
     @Test
     void betterTools() {
         R.task("better_tools", () -> {
             var all = byName();
             String between = all.get("incidents_between").description();
-            if (!between.contains("incident_history") || !between.contains("1 December")) {
-                R.fail("better_tools", "incidents_between should say it covers only incidents since 1 December, and point to incident_history "
-                        + "for older ones: the model sent \"incidents in November\" to it.", "... since 1 December ... incident_history", between);
+            if (!between.contains("incident_history") || !DECEMBER.matcher(between).find()) {
+                R.fail("better_tools", "incidents_between should say from which day on it has incidents (1 December), and name the tool that has the older ones "
+                        + "(incident_history): the model sent \"incidents in November\" to it, and found none.", "... since 1 December ... incident_history ...", between);
                 return;
             }
-            @SuppressWarnings("unchecked")
-            var service = (Map<String, Object>) ((Map<String, Object>) all.get("search_incidents").inputSchema().get("properties")).get("service");
-            String sd = String.valueOf(service.get("description")).toLowerCase();
-            if (!sd.contains("coupon") || !sd.contains("settlement")) {
-                R.fail("better_tools", "search_incidents's service parameter should say what each service covers (coupons are checkout's, settlements "
-                        + "payments-api's): the model sent \"the coupon problem\" to storefront.", "CHECKOUT (cart, coupons, ...), PAYMENTS_API (settlements, ...)", sd);
+            String covers = String.valueOf(parameters(all.get("search_incidents")).get("service").get("description"));
+            String flat = covers.toUpperCase().replaceAll("[ -]", "_");
+            var missing = SERVICES.stream().filter(s -> !flat.contains(s)).toList();
+            if (!missing.isEmpty() || !flat.contains("COUPON") || !flat.contains("SETTLEMENT")) {
+                R.fail("better_tools", "the text of search_incidents's parameter service should say what each of the five services covers (coupons are checkout's, "
+                        + "settlements are payments-api's). Not in it yet: " + String.join(", ", java.util.stream.Stream.concat(missing.stream(),
+                                java.util.stream.Stream.of("coupons", "settlements").filter(w -> !flat.contains(w.toUpperCase().substring(0, w.length() - 1)))).toList())
+                        + ".", "every service, with what it covers", covers);
                 return;
             }
-            String rf = all.get("runbook_file").description();
-            if (!rf.contains("payments-api-settlement.md") || !rf.contains("checkout-gateway-timeouts.md")) {
-                R.fail("better_tools", "runbook_file should list every runbook file and what it covers: the model cannot guess names.",
-                        "payments-api-settlement.md (...), checkout-gateway-timeouts.md (...)", rf);
+            String files = all.get("runbook_file").description();
+            var unnamed = FILES.stream().filter(f -> !files.contains(f)).toList();
+            if (!unnamed.isEmpty()) {
+                R.fail("better_tools", "the description of runbook_file should name every file in the folder runbooks and say what it is about: the model cannot "
+                        + "guess names. Not in it yet: " + String.join(", ", unnamed) + ".", "every file name, with its subject", files);
                 return;
             }
-            R.pass("better_tools", "The three descriptions now carry what the model was missing: the dates incidents_between covers, what each "
+            R.pass("better_tools", "The three descriptions now carry what the model was missing: the days incidents_between covers, what each "
                     + "service is for, and the runbook files.");
         });
     }
