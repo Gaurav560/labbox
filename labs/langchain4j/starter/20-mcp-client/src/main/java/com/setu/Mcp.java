@@ -17,14 +17,14 @@ public final class Mcp {
     private Mcp() {
     }
 
-    // TODO (task mcp_client): start the filesystem MCP server as a subprocess and connect to it.
-    //   transport: StdioMcpTransport.builder().command(List.of("mcp-server-filesystem", folder.toString())).build()
-    //   client:    DefaultMcpClient.builder().key("notices").transport(transport).build()
+    // TODO (task mcp_client): start the filesystem server as a child process and connect to it. The program is
+    //   mcp-server-filesystem, and its one argument is the folder it may use. The client's key is "notices".
+    //   You need two objects: a transport that starts the program, and a client that talks through it.
     public static McpClient filesystem(Path folder) {
         return null;
     }
 
-    /** Every tool the server offers (14 of them, including write_file and move_file) becomes Setu's tool. */
+    /** Every tool the server offers (18 of them, including write_file and delete_file) becomes Setu's tool. */
     public static Assistant assistantWithAllTools(ChatModel model, McpClient client) {
         return AiServices.builder(Assistant.class)
                 .chatModel(model)
@@ -32,9 +32,9 @@ public final class Mcp {
                 .build();
     }
 
-    // TODO (task mcp_tool_provider): build the Assistant like assistantWithAllTools above, but give Setu only the two
-    //   tools it needs to read notices: add .filterToolNames("list_directory", "read_text_file") to the
-    //   McpToolProvider builder.
+    // TODO (task mcp_tool_provider): this Assistant has no tools at all. Give it the server's tools, but only the two it
+    //   needs to read notices: list_directory and read_text_file. assistantWithAllTools above shows how it gets
+    //   all of them.
     public static Assistant assistant(ChatModel model, McpClient client) {
         return AiServices.create(Assistant.class, model);
     }

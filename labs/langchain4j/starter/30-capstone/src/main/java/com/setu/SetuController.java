@@ -33,9 +33,9 @@ public class SetuController {
         this.usage = usage;
     }
 
-    // TODO (task answer_with_sources): POST /chat. Ask setu.chat(passenger, message): it returns a Result<String>.
-    //   Return a ChatReply with the passenger, result.content() as the answer, and as sources the distinct "file_name"
-    //   of each content's text segment: content.textSegment().metadata().getString("file_name").
+    // TODO (task answer_with_sources): answer POST /chat, as in chapter 18, and add the sources. setu.chat now returns a
+    //   Result: the answer, and the pieces of the rule book that retrieval found for it. The reply lists the
+    //   file each piece came from (its metadata "file_name"), and each file only once.
 
     @GetMapping("/usage")
     public Map<String, Integer> usage() {

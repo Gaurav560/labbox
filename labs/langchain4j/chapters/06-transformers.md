@@ -53,14 +53,22 @@ Softmax of the scores [2, 1, 0] at temperature 1:
 | `Math.exp` | 1.000 | 0.368 | 0.135 |
 | divide by the sum (1.503) | **0.665** | **0.245** | **0.090** |
 
-At temperature 0.5, divide first: [4, 2, 0], and the same steps give 0.867, 0.117, 0.016: sharper. In Java the three
-steps are three loops over the array: find the maximum of `score / temperature`; fill a new array with
-`Math.exp(score / temperature - max)` and add them up; divide each by the sum.
+At temperature 0.5, divide first: [4, 2, 0], and the same steps give 0.867, 0.117, 0.016: sharper. In Java each row of the
+table is one loop over the array. The largest value must be known before the second loop starts, and the sum before the
+third.
 :::
 
 :::step{type=task task=softmax_temperature title="Your turn: softmax with temperature" file="06-transformers/src/main/java/com/setu/Attention.java" line="9-14"}
-Finish `Attention.softmax(scores, temperature)`: divide every score by the temperature, subtract the largest of
-those, take `Math.exp` of each, and divide each by their sum.
+Finish `Attention.softmax(scores, temperature)`: the by-hand table above, for any number of scores and any temperature
+above zero.
+
+- The result has one probability per score, in the same order, and they add up to 1.
+- The temperature comes first: divide every score by it before anything else.
+- `softmax([2, 1, 0], 1.0)` gives about [0.665, 0.245, 0.090], and `softmax([2, 1, 0], 0.5)` gives about
+  [0.867, 0.117, 0.016].
+- Scores of 1000 and 999 must work too. `Math.exp(1000)` is `Infinity`, so subtract the largest value first, as in the
+  table.
+- Do not change the `scores` array you were given: fill a new one.
 
 The usual slip: multiplying by the temperature instead of dividing. Then a low temperature flattens the
 probabilities instead of sharpening them, the opposite of what the setting means.
@@ -91,8 +99,8 @@ bigger. In **2018** OpenAI trained one to predict the next word over thousands o
 Pre-trained Transformer**: GPT. Google's BERT, the same year, used transformers to understand search queries.
 
 :::solved
-**Every word sees every word.** Attention removed the bottleneck of reading in order. A transformer with 128,000 tokens
-of context relates the last word of a long document directly to the first.
+**Every word sees every word.** Attention removed the bottleneck of reading in order. A transformer can relate the last
+word of a long document directly to the first.
 :::
 
 :::timeline
@@ -125,10 +133,19 @@ For one token, attention does three things:
 3. mix the values with those weights (a high weight passes on most of that token's information).
 
 :::diagram{name="l4j-attention"}
-The real weights from this chapter's example (re-run on 26 November).
+The real weights from this chapter's example.
 :::
 
-Your task is steps 1 and 2: the **attention weights**. They are the part that decides; step 3 is a weighted sum.
+Your task is steps 1 and 2: the **attention weights**. They are the part that decides; step 3 is a weighted sum. Here they
+are by hand, for a query [2, 0] and three keys of two numbers each, so d is 2:
+
+| Step | key [1, 5] | key [0, 3] | key [2, 2] |
+|---|---|---|---|
+| dot product with the query | 2 | 0 | 4 |
+| divide by √2 (1.414) | 1.414 | 0 | 2.828 |
+| softmax at temperature 1 | **0.187** | **0.045** | **0.768** |
+
+The third word gets most of the attention: its key points the same way as the query.
 
 A real transformer does this for every token at once, with dozens of attention **heads** per layer (each learning a
 different kind of relation: grammar, meaning, who did what) and dozens of layers. The queries, keys and values are not
@@ -136,11 +153,16 @@ written by anyone; they are learned in training, the same way your neuron learne
 :::
 
 :::step{type=task task=attention_weights title="Your turn: attention weights" file="06-transformers/src/main/java/com/setu/Attention.java" line="25-29"}
-Finish `Attention.weights(query, keys)`: for each key, the score is `dot(query, key) / Math.sqrt(query.length)`;
-return `softmax` of those scores at temperature 1.0.
+Finish `Attention.weights(query, keys)`: how much does one word attend to each of the others?
 
-The usual slip: `Math.sqrt(keys.length)`, the number of keys, instead of the vector length. With three keys of three
-numbers each the result happens to be the same, so check which one you used.
+- `query` is the query vector of that word. `keys[i]` is the key vector of word `i`, as long as the query.
+- The result has one weight per key, in the same order, and the weights add up to 1.
+- Two of the calculations are ready: `dot` is given, and you have just written `softmax`. For the table above, the result
+  is about [0.187, 0.045, 0.768].
+
+The usual slip: dividing by the square root of the **number of keys** instead of the length of the vectors. In
+`Setu.java` there are three keys of three numbers each, so both give the same result and you would not notice. Check
+also tries other sizes.
 
 ```bash run
 cd /workspace/06-transformers && mvn -q compile exec:java
@@ -150,8 +172,6 @@ Press **Check**.
 :::
 
 :::step{type=try title="Temperature, and what 'it' attends to"}
-(We ran the solution again on 26 November: exactly this output.)
-
 ```text
 $ mvn -q compile exec:java
 temperature 0.2: late 1.00  early 0.00  smoothly 0.00  backwards 0.00  
@@ -167,13 +187,13 @@ At temperature 0.2, "late" is practically certain (1.00). At 1.0 it is 73% likel
 see from a chat model with a high temperature.
 
 In the second part, "it" gives the train 0.46 of its attention and the station 0.18. These query and key vectors were
-written by hand for the example; in a real model they are learned, there are 768 to 12,288 numbers instead of 3, and
-a single sentence passes through 96 layers of this.
+written by hand for the example. In a real model they are learned, the vectors are far longer than 3 numbers (GPT-3 keeps
+12,288 numbers for every token), and a sentence passes through many layers of this (96 in GPT-3).
 :::
 
 :::step{type=concept title="Putting it all together: how an LLM answers"}
-You have now built, in miniature, every part of a language model. Here is how they fit when Setu asks gpt-4o-mini a
-question:
+You have now built, in miniature, every part of a language model. Here is how they fit when Setu asks the course's model
+a question:
 
 :::diagram{name="l4j-llm-pipeline"}
 The six steps, with this course's real numbers where it has them.
@@ -197,9 +217,9 @@ parallel pass, but every output token needs a full run of the model.
 :::question
 You ask a chat model the same question twice with temperature 1.0 and get two different answers. Why?
 :::
-- [ ] The model learned something between the two calls
-- [x] Each token is sampled from probabilities, so different choices lead to different answers
-- [ ] The server is broken
+- [ ] The model learned something from the first call
+- [x] Each token is drawn by chance from the likely ones
+- [ ] The second call went to a newer copy of the model
 :::explain
 The model is the same; the sampling differs. One different early token sends the rest of the answer in another
 direction. With temperature 0 the answers become (almost) the same every time.
@@ -210,9 +230,9 @@ direction. With temperature 0 the answers become (almost) the same every time.
 :::question
 What made transformers better than the recurrent networks before them?
 :::
-- [ ] They use fewer parameters
-- [x] Every token attends to every other token at once, so nothing fades and training runs in parallel
-- [ ] They only work in English
+- [ ] They need fewer parameters for the same text
+- [ ] They read a text one word at a time, in order
+- [x] Every token can look at all others at once
 :::explain
 Recurrent networks read one word at a time and forgot the beginning. Attention connects every pair directly, and the
 parallel computation suits graphics cards, so transformers could be trained much bigger.
@@ -223,12 +243,12 @@ parallel computation suits graphics cards, so transformers could be trained much
 :::question
 Why does a long answer take longer than a long question?
 :::
-- [ ] The model reads questions faster because they are shorter
-- [x] The question is read in one pass, but each answer token needs its own full pass of the model
-- [ ] Answers go through more servers
+- [x] Each token of the answer needs its own pass
+- [ ] An answer has more tokens than any question
+- [ ] The question is not read, only looked up
 :::explain
-Generation is a loop, one token per pass. That is also why streaming exists (chapter 16): show each token as soon as
-it is made.
+The question is read in one pass. The answer is a loop: one pass of the whole model for each token. That is also why streaming
+exists (chapter 16): show each token as soon as it is made.
 :::
 :::
 
@@ -239,14 +259,14 @@ parallel, whose results are joined and passed on.
 **Position.** Attention alone ignores order ("train left station" and "station left train" look alike), so
 transformers add position information to each token's vector.
 
-**Causal masking.** A model generating text must not peek at words that come later, so each token attends only to the
-tokens before it.
+**Causal masking.** A model generating text must not peek at words that come later, so each token attends only to itself
+and to the tokens before it.
 
 **The KV cache.** Recomputing every key and value for every new token would be wasteful. Servers keep them in memory
 between steps, which is one reason long contexts need a lot of memory.
 
 **Top-p and top-k.** Besides temperature, APIs offer `top_p` (sample only from the most likely tokens that together
-make up p of the probability) and `top_k`. Chapter 10 sets them from LangChain4j.
+make up p of the probability) and `top_k` (only from the k most likely). Chapter 10 shows their names in LangChain4j.
 :::
 
 :::step{type=recap}

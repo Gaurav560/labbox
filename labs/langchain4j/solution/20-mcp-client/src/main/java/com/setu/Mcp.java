@@ -28,7 +28,7 @@ public final class Mcp {
                 .build();
     }
 
-    /** Every tool the server offers (14 of them, including write_file and move_file) becomes Setu's tool. */
+    /** Every tool the server offers (18 of them, including write_file and delete_file) becomes Setu's tool. */
     public static Assistant assistantWithAllTools(ChatModel model, McpClient client) {
         return AiServices.builder(Assistant.class)
                 .chatModel(model)

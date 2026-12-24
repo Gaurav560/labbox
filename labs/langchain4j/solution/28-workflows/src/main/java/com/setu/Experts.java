@@ -13,8 +13,9 @@ public final class Experts {
 
     public interface RefundDesk {
         @SystemMessage(fromResource = "setu-system.txt")
-        @UserMessage("You handle refunds. Cancelled 24 hours or more before departure: full refund; less: half; refunds take"
-                + " 5 working days. Answer this passenger in two sentences: {{message}}")
+        @UserMessage("You handle refunds. More facts, the refund rules: cancelled 24 hours or more before departure, full refund;"
+                + " less, half; refunds take 5 working days. Tell this passenger kindly what they get back, and when, in two"
+                + " sentences: {{message}}")
         @Agent("Answers refund questions")
         String answer(@V("message") String message);
     }

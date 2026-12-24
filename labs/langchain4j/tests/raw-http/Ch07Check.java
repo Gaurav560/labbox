@@ -22,12 +22,16 @@ class Ch07Check {
             FAKE.reset();
             String got = Http.send(FAKE.baseUrl(), "lab-key-123", "Which trains do you run?");
             if (FAKE.chatRequests.isEmpty()) {
-                R.fail("send_request", "Http.send did not reach the model: nothing was POSTed to " + FAKE.baseUrl() + "/chat/completions. Build an HttpRequest for that address, with POST(BodyPublishers.ofString(body(question))), and send it with CLIENT.");
+                R.fail("send_request", FAKE.wrongAddress() == null
+                        ? "Http.send did not reach the model: nothing was POSTed to " + FAKE.baseUrl() + "/chat/completions. Build an HttpRequest for that address with your JSON as the body of a POST, and send it with CLIENT."
+                        : "A request arrived, but at an address that the server does not have. The address is baseUrl followed by /chat/completions.",
+                        FAKE.baseUrl() + "/chat/completions", FAKE.wrongAddress() == null ? "no request" : FAKE.wrongAddress());
                 return;
             }
             String auth = FAKE.authorizations.get(FAKE.authorizations.size() - 1);
             if (!"Bearer lab-key-123".equals(auth)) {
-                R.fail("send_request", "The request reached the model, but without the key: add the header Authorization with the value \"Bearer \" + apiKey.",
+                R.fail("send_request", auth.equals("lab-key-123") ? "The key arrived, but the server also needs the word Bearer and a space in front of it."
+                        : "The request reached the model, but without the key. It goes in the header Authorization: the word Bearer, a space, and the key.",
                         "Bearer lab-key-123", String.valueOf(auth));
                 return;
             }
@@ -58,7 +62,10 @@ class Ch07Check {
             String want = "We run three trains: the \"Ghat Express\",\nthe Konkan Breeze and the Monsoon Mail.";
             String got = Http.answer(json);
             if (!want.equals(got)) {
-                R.fail("read_answer", "Http.answer did not return the answer's text. Read the JSON with JSON.readTree, then take path(\"choices\").path(0).path(\"message\").path(\"content\") as a String.",
+                R.fail("read_answer", got != null && got.isEmpty()
+                        ? "Http.answer returned an empty text. choices is a list, so you must first take its first element; a wrong name anywhere on the way also gives an empty text, without an error."
+                        : got != null && got.startsWith("\"") ? "That is the JSON form of the text, with its quotes and \\n. Take the value as a String instead (asString)."
+                        : "Http.answer did not return the answer's text. Read the JSON into a tree, then walk down: the first of choices, its message, its content.",
                         want, String.valueOf(got));
                 return;
             }

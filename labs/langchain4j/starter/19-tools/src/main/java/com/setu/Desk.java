@@ -9,8 +9,8 @@ public final class Desk {
     private Desk() {
     }
 
-    // TODO (task tools_in_service): build the Assistant with AiServices.builder(Assistant.class), the model,
-    //   and .tools(tools), so the model can call RailTools' @Tool methods.
+    // TODO (task tools_in_service): this Assistant has no tools, so the model must guess fares and dates.
+    //   Give it the tools that this method receives.
     public static Assistant assistant(ChatModel model, RailTools tools) {
         return AiServices.create(Assistant.class, model);
     }

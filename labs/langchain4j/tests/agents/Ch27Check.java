@@ -37,7 +37,7 @@ class Ch27Check {
             script();
             TopicClassifier classifier = Agents.classifier(model());
             if (classifier == null) {
-                R.fail("first_agent", "Agents.classifier(model) returned null. Build it with AgenticServices.agentBuilder(TopicClassifier.class), .chatModel(model), .outputKey(\"topic\") and .build().");
+                R.fail("first_agent", "Agents.classifier(model) returned null. Build an agent from the TopicClassifier interface, the way the writer below it is built.");
                 return;
             }
             Topic got = classifier.classify("The train was late again!");
@@ -52,11 +52,11 @@ class Ch27Check {
             try {
                 pair.handle("The train was late again!");
             } catch (RuntimeException e) {
-                R.fail("first_agent", "The classifier works alone, but the next agent could not find \"topic\" in the shared scope. Add .outputKey(\"topic\") to the classifier's builder.");
+                R.fail("first_agent", "The classifier works alone, but the next agent could not find \"topic\" in the shared scope. Tell the classifier's builder under which name to store the answer: its output key is \"topic\".");
                 return;
             }
             if (FAKE.chatRequests.size() < 2 || !FAKE.chatRequests.get(1).contains("COMPLAINT team")) {
-                R.fail("first_agent", "The writer did not receive the topic. Add .outputKey(\"topic\") to the classifier's builder.");
+                R.fail("first_agent", "The writer did not receive the topic. The classifier's output key must be \"topic\".");
                 return;
             }
             R.pass("first_agent", "An agent: an AI Service with a description, whose answer lands in the shared scope as \"topic\".");
@@ -66,20 +66,33 @@ class Ch27Check {
     @Test
     void sequenceWorkflow() {
         R.task("sequence_workflow", () -> {
-            DeskWorkflow desk = Agents.desk(model());
+            DeskWorkflow desk;
+            try {
+                desk = Agents.desk(model());
+            } catch (RuntimeException e) {
+                if (Agents.classifier(model()) != null) throw e;
+                R.fail("sequence_workflow", "The desk needs the agent from Agents.classifier(model), which still returns null: finish the task before this one (first_agent) first.");
+                return;
+            }
             if (desk == null) {
-                R.fail("sequence_workflow", "Agents.desk(model) returned null. Build it with AgenticServices.sequenceBuilder(DeskWorkflow.class), .subAgents(classifier(model), writer(model)), .outputKey(\"reply\") and .build().");
+                R.fail("sequence_workflow", "Agents.desk(model) returned null. Build a sequence from the DeskWorkflow interface, and give it the two agents.");
                 return;
             }
             script();
-            String got = desk.handle("The 7:15 was 40 minutes late!");
+            String got;
+            try {
+                got = desk.handle("The 7:15 was 40 minutes late!");
+            } catch (RuntimeException e) {
+                R.fail("sequence_workflow", "The workflow stopped: " + R.firstLine(e) + ". The writer needs the \"topic\" that the classifier stores, so the classifier must run first, and its output key must be \"topic\".");
+                return;
+            }
             if (FAKE.chatRequests.size() != 2 || !FAKE.chatRequests.get(0).contains("Which team should handle")) {
-                R.fail("sequence_workflow", "The desk should call the classifier first, then the writer: subAgents(classifier(model), writer(model)), in that order.",
+                R.fail("sequence_workflow", "The desk should call the classifier first, then the writer: sub-agents run in the order you give them.",
                         "2 model calls, classifier first", FAKE.chatRequests.size() + " model calls");
                 return;
             }
             if (!"Sorry about the delay. Our complaints team will reply within a day.".equals(got)) {
-                R.fail("sequence_workflow", "handle(...) should return the writer's reply: give the sequence .outputKey(\"reply\").",
+                R.fail("sequence_workflow", "handle(...) should return the writer's reply. Tell the sequence which value of the scope is its answer: its output key is \"reply\".",
                         "Sorry about the delay. Our complaints team will reply within a day.", String.valueOf(got));
                 return;
             }

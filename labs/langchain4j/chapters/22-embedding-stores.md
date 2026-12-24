@@ -70,49 +70,60 @@ Facebook's data centre at Prineville, Oregon.
 :::
 :::
 
-:::step{type=example title="Worked example: one entry" file="22-embedding-stores/src/main/java/com/setu/Store.java" line="31-37"}
-Storing one card takes three lines (only to read; your task loops over all of them):
+:::step{type=example title="Worked example: one entry"}
+The operations team wants its notices searchable too. Storing **one** notice takes three steps (only to read; this code is not
+in your project):
 
 ```java
-TextSegment segment = TextSegment.from("Bicycles travel in the guard's van for Rs 60.",
-        Metadata.from("title", "Luggage").put("type", "rule"));
-Embedding embedding = model.embed(segment).content();   // one call to the embedding model
-store.add(embedding, segment);                           // vector + text + metadata
+TextSegment segment = TextSegment.from("The Konkan Breeze runs 40 minutes late on 29 November.",
+        Metadata.from("from", "operations").put("day", "2026-11-29"));
+Embedding embedding = model.embed(segment).content();     // one call to the embedding model
+notices.add(embedding, segment);                          // vector + text + metadata
 ```
+
+`Metadata.from(key, value)` starts the little map, and every `.put(key, value)` adds one more pair. The keys are your own
+choice; what matters is that the code that reads them later uses the same ones.
 
 `model.embed(...)` returns a `Response<Embedding>` (like a chat model, an embedding model reports token usage), so
 `.content()` gets the vector. For many texts, `model.embedAll(segments)` embeds them in one request, which is faster
 and kinder to rate limits.
+
+`notices` is an `EmbeddingStore<TextSegment>`: a store whose entries are segments. The simplest one lives in memory:
+`new InMemoryEmbeddingStore<>()`. It is empty again when the program ends.
 :::
 
 :::step{type=task task=store_cards title="Your turn: store the cards" file="22-embedding-stores/src/main/java/com/setu/Store.java" line="31-37"}
-Finish `Store.load(model, cards)`:
+`Store.load(model, cards)` returns an empty store. Fill it: afterwards it holds **one entry for each card**, and each entry has
 
-1. create an `InMemoryEmbeddingStore<TextSegment>`;
-2. for each card, make a `TextSegment` with the card's text and `Metadata.from("title", card.title()).put("type",
-   card.type())`;
-3. embed the segment (`model.embed(segment).content()`) and add the embedding and the segment to the store;
-4. return the store.
+- the embedding of the card's text,
+- the card's text itself, as a `TextSegment`,
+- two pairs of metadata: `title` and `type`, with the values of this card.
 
-The usual slip: `TextSegment.from(card.text())` without the metadata. Nothing fails, and the search still finds the
-right cards, but there is no title to show. We tried it on 26 November: every answer was `[null]`.
+`Cards.java` shows what a card is: a record, so you read its parts with `card.title()`, `card.type()` and `card.text()`. The
+six cards give a store with six entries.
+
+The usual slip: a segment with only the text. Nothing fails, and the search still finds the right cards, but there is no
+title to show. The first three questions of `Setu.java` then print `[null]`.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Searching, and what a score means" file="22-embedding-stores/src/main/java/com/setu/Store.java" line="39-44"}
-A search is a request with the question's embedding and two limits:
+A search is a request with the question's embedding and two limits. With the notices of the example:
 
 ```java
 EmbeddingSearchRequest request = EmbeddingSearchRequest.builder()
-        .queryEmbedding(model.embed(question).content())
-        .maxResults(3)       // at most this many
-        .minScore(0.7)       // and only if this relevant
+        .queryEmbedding(model.embed("Is my train late on Sunday?").content())
+        .maxResults(1)      // at most this many
+        .minScore(0.65)     // and only entries that score at least this
         .build();
-List<EmbeddingMatch<TextSegment>> matches = store.search(request).matches();   // best first
+for (EmbeddingMatch<TextSegment> match : notices.search(request).matches()) {      // best first
+    System.out.println(match.score() + "  " + match.embedded().text());
+}
 ```
 
-Each `EmbeddingMatch` has the `score`, the `embedded()` segment (text and metadata) and its id.
+Each `EmbeddingMatch` has the `score`, the `embedded()` segment and its id. The segment gives back what you stored: `text()`,
+and `metadata()`, where `getString("day")` reads one value.
 
 :::diagram{name="l4j-vector-search"}
 The real scores of all six cards for two questions; the dashed line is minScore(0.7).
@@ -120,31 +131,36 @@ The real scores of all six cards for two questions; the dashed line is minScore(
 
 Read the scores carefully. LangChain4j's **score** is not the cosine similarity of chapter 5: it is rescaled to run
 from 0 to 1, as **(cosine + 1) / 2**. So a score of **0.5 means a cosine of 0**: unrelated, not "half relevant". Here
-are the real top three scores for two questions, with no threshold:
+are the real top three scores for two questions about Setu's cards, with no threshold:
 
 ```text
 Can I take my bicycle?  0.712 Luggage  0.645 Lost property  0.612 Pets
 What is the capital of France?  0.543 Accessibility  0.538 Lost property  0.526 Luggage
 ```
 
-The right card scores 0.71; unrelated cards still score 0.6 or more; and a question about France, which no card
-answers, scores 0.54. When we first wrote this chapter with `minScore(0.5)`, the France question returned two cards.
-(We ran it again on 26 November, and every score was the same to three decimals.) For this model and these cards,
-**0.7** separates the right answers from the noise. That number is not universal: test
+The right card scores 0.71. Two cards that do not answer the question still score above 0.6. And a question about France,
+which no card answers, still gets 0.54 for its best card. With a minimum of 0.5 the France question would return two cards.
+For this model and these cards, **0.7** separates the right answers from the noise. That number is not universal: test
 your threshold on your own real questions, and test it again whenever you change the embedding model.
 :::
 
 :::step{type=task task=search_store title="Your turn: search with a threshold" file="22-embedding-stores/src/main/java/com/setu/Store.java" line="39-44"}
-Finish `Store.search(store, model, question, max)`:
+Finish `Store.search(store, model, question, max)`. It returns the **titles** of the cards that are closest in meaning to the
+question:
 
-1. build an `EmbeddingSearchRequest` with the question's embedding, `maxResults(max)` and `minScore(0.7)`;
-2. search the store;
-3. return `match.embedded().metadata().getString("title")` for each match, best first (the matches already come in
-   that order).
+- the best one first (the matches already come in that order);
+- at most `max` of them;
+- only cards that score at least **0.7**. When no card does, the list is empty.
 
-The usual slip: a lower threshold, such as `minScore(0.5)`. We tried it on 26 November: every question got two cards,
-so the bag question also got Luggage, the rain question Lost property, and the France question got Accessibility and
-Lost property.
+| Question | max | Titles |
+|---|---|---|
+| Can I take my bicycle? | 2 | `[Luggage]` |
+| What is the capital of France? | 2 | `[]` |
+
+The usual slip: a lower minimum, such as 0.5. Then every question gets two cards: the bicycle question also finds Lost
+property, the bag question Luggage, and the France question finds Accessibility and Lost property.
+
+Now run it:
 
 ```bash run
 cd /workspace/22-embedding-stores && mvn -q compile exec:java
@@ -154,8 +170,9 @@ Press **Check**.
 :::
 
 :::step{type=try title="The right card, or none"}
+The embedding model gives the same numbers for the same text, so your output should look like this one:
+
 ```text
-$ mvn -q compile exec:java
 dimensions: 1536
 Can I take my bicycle? -> [Luggage]
 My train is stuck because of rain -> [Monsoon]
@@ -166,23 +183,22 @@ Can I take my bicycle?  0.712 Luggage  0.645 Lost property  0.612 Pets
 What is the capital of France?  0.543 Accessibility  0.538 Lost property  0.526 Luggage
 ```
 
-(The same output on 26 November.)
+(The last digit of a score can differ by one from run to run.)
 
-Each question finds exactly its card: the bicycle question finds Luggage (bicycles travel in the guard's van), the
-rain finds Monsoon, the forgotten bag finds Lost property, though none of them shares the card's key words. And the
-France question finds **nothing**, which is exactly what Setu needs to know: no card answers this, so it should not
-pretend.
+Each question finds exactly its card. The third one is the most interesting: the Lost property card says "Items found on
+trains are kept at Pune station". It never says "bag" or "left", and it is still the closest in meaning. And the France
+question finds **nothing**, which is exactly what Setu needs to know: no card answers this, so it should not pretend.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 You switch from text-embedding-3-small to a different embedding model. What must you do with the store?
 :::
-- [ ] Nothing: vectors are vectors
-- [x] Re-embed every stored text with the new model, and re-test the threshold
-- [ ] Only change minScore
+- [ ] Nothing: the vectors of all models mean the same
+- [ ] Change only minScore, because the new model gives other scores
+- [x] Embed every stored text again, and test the threshold again
 :::explain
-Vectors from different models live in different spaces (and may have different lengths). Mixing them makes every
+Vectors from different models live in different spaces, and they may have different lengths. Mixing them makes every
 score meaningless.
 :::
 :::
@@ -191,11 +207,12 @@ score meaningless.
 :::question
 A match has score 0.5. What does that mean in LangChain4j?
 :::
-- [ ] It is half relevant
-- [x] Cosine similarity 0: unrelated
-- [ ] It is the best possible match
+- [x] A cosine similarity of 0: the texts are unrelated
+- [ ] The card answers about half of the question
+- [ ] A good match, because most scores are lower than that
 :::explain
-Scores are (cosine + 1) / 2, so 0.5 is the middle of the scale: no similarity at all.
+Scores are (cosine + 1) / 2, so 0.5 is where the cosine is 0. In this chapter even the card that fits a question about France
+best scores 0.54.
 :::
 :::
 
@@ -203,12 +220,12 @@ Scores are (cosine + 1) / 2, so 0.5 is the middle of the scale: no similarity at
 :::question
 Why keep metadata (title, type) with each segment?
 :::
-- [ ] The embedding model needs it
-- [x] To filter searches and to show or cite where an answer came from
-- [ ] To make vectors smaller
+- [ ] The embedding model needs a title to make a good vector
+- [x] To show or cite where a match came from, and to filter a search
+- [ ] It makes the vectors smaller, so that the search is faster
 :::explain
-Metadata turns a match into something useful: which card, which file, which rule, and only rules, not service notes,
-when you filter.
+Metadata turns a match into something useful: which card, which file, which rule. With a filter you can also search only the
+rules and leave out the service notes.
 :::
 :::
 

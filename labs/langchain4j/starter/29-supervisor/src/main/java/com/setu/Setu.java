@@ -7,8 +7,11 @@ public class Setu {
 
     public static void main(String[] args) {
         ChatModel model = Models.chatModel(System.getenv("OPENAI_BASE_URL"), System.getenv("OPENAI_API_KEY"), new Trace());
-        String request = "We are 2 adults going from Pune to Ratnagiri next Sunday. What is the date, and the total fare?";
-        System.out.println("> " + request);
-        System.out.println(Supervisor.supervisor(model).invoke(request));
+        for (String request : new String[] {
+                "We are 2 adults going from Pune to Ratnagiri next Sunday. What is the date, and the total fare?",
+                "What is the fare for 2 adults to Goa next Sunday?"}) {
+            System.out.println("\n> " + request);
+            System.out.println(Supervisor.supervisor(model).invoke(request));
+        }
     }
 }

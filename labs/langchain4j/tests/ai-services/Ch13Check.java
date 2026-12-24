@@ -33,7 +33,12 @@ class Ch13Check {
             FAKE.script = b -> FakeOpenAi.Reply.text("Hello! I am Setu.");
             Assistant setu = Desk.assistant(model());
             if (setu == null) {
-                R.fail("ai_service", "Desk.assistant returned null. Return AiServices.create(Assistant.class, model): LangChain4j writes the class for you.");
+                R.fail("ai_service", "Desk.assistant returned null. LangChain4j's AiServices can write the class for you: give it the interface and the model, and return what it makes.");
+                return;
+            }
+            if (!java.lang.reflect.Proxy.isProxyClass(setu.getClass())) {
+                R.fail("ai_service", "Your assistant answers, but you wrote its code yourself. Let LangChain4j make the implementation of Assistant, with AiServices.",
+                        "an object made by AiServices", setu.getClass().getName());
                 return;
             }
             String got = setu.chat("Who are you?");
@@ -58,11 +63,11 @@ class Ch13Check {
             List<String> system = FakeOpenAi.texts(req, "system");
             String want = Files.readString(Path.of("src/main/resources/setu-system.txt")).strip();
             if (system.isEmpty()) {
-                R.fail("system_annotation", "The model got no system message. Annotate chat(...) in Assistant.java with @SystemMessage(fromResource = \"setu-system.txt\") (import dev.langchain4j.service.SystemMessage).");
+                R.fail("system_annotation", "The model got no system message. Put an annotation on chat(...) in Assistant.java that takes the instructions from the file setu-system.txt. The annotation is in the package dev.langchain4j.service.");
                 return;
             }
             if (!want.equals(system.get(0).strip())) {
-                R.fail("system_annotation", "The system message should be the text of setu-system.txt: use fromResource = \"setu-system.txt\".", want, system.get(0));
+                R.fail("system_annotation", "The model got a system message, but not the text of setu-system.txt. Let the annotation read the file (fromResource), so that a change of the file changes Setu.", want, system.get(0));
                 return;
             }
             R.pass("system_annotation", "Instructions in a resource file, attached by an annotation: no prompt text mixed into your Java code.");

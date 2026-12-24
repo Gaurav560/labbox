@@ -6,9 +6,9 @@ public final class Attention {
     private Attention() {
     }
 
-    // TODO (task softmax_temperature): turn scores into probabilities that add up to 1.
-    //   Divide every score by temperature, subtract the largest of those (so Math.exp never overflows),
-    //   take Math.exp of each, then divide each by their sum.
+    // TODO (task softmax_temperature): turn scores into probabilities that add up to 1, sharper at a low temperature,
+    //   flatter at a high one. The lesson works it out by hand. Scores as large as 1000 must work too, so subtract
+    //   the largest one before Math.exp.
     public static double[] softmax(double[] scores, double temperature) {
         return new double[scores.length];
     }
@@ -22,8 +22,8 @@ public final class Attention {
         return sum;
     }
 
-    // TODO (task attention_weights): how much one word (its query) attends to each word (their keys):
-    //   score[i] = dot(query, keys[i]) / Math.sqrt(query.length), then softmax(score, 1.0).
+    // TODO (task attention_weights): how much one word (its query) attends to each word (their keys). Score every key,
+    //   then turn the scores into weights that add up to 1 (dot and softmax are in this class).
     public static double[] weights(double[] query, double[][] keys) {
         return new double[keys.length];
     }

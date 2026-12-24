@@ -9,8 +9,8 @@ public final class Desk {
     private Desk() {
     }
 
-    // TODO (task ai_service): let LangChain4j implement the Assistant interface for this model,
-    //   with AiServices.create(Assistant.class, model).
+    // TODO (task ai_service): Assistant is only an interface: nobody has written its chat method. Let LangChain4j make an
+    //   object that implements it, using this model.
     public static Assistant assistant(ChatModel model) {
         return null;
     }

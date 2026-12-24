@@ -33,12 +33,15 @@ class Ch23Check {
             EmbeddingStore<TextSegment> store = Rag.ingest(model, Path.of("docs"));
             var all = store.search(EmbeddingSearchRequest.builder().queryEmbedding(model.embed("instrument").content()).maxResults(50).minScore(0.0).build()).matches();
             if (all.isEmpty()) {
-                R.fail("ingest_rules", "The store is empty. Load the documents with FileSystemDocumentLoader.loadDocuments(folder, new TextDocumentParser()) and ingest them with an EmbeddingStoreIngestor.");
+                R.fail("ingest_rules", "The store is empty. Load the documents of the folder, and give them to an EmbeddingStoreIngestor that knows your store and the embedding model.");
                 return;
             }
-            if (all.size() < 6) {
-                R.fail("ingest_rules", "The store has " + all.size() + " pieces: the documents were not split. Give the ingestor .documentSplitter(DocumentSplitters.recursive(300, 30)).",
-                        "about 10 pieces of at most 300 characters", String.valueOf(all.size()));
+            int longest = all.stream().mapToInt(m -> m.embedded().text().length()).max().orElse(0);
+            if (longest > 300) {
+                R.fail("ingest_rules", all.size() <= 5
+                        ? "The store has " + all.size() + " pieces, one for each file: the documents were not split. Give the ingestor a document splitter."
+                        : "The documents were split, but the pieces are too long. A piece may have at most 300 characters.",
+                        "pieces of at most 300 characters", all.size() + " pieces, the longest with " + longest + " characters");
                 return;
             }
             String top = all.get(0).embedded().text();
@@ -71,7 +74,7 @@ class Ch23Check {
             List<String> users = FakeOpenAi.texts(FAKE.chat(-1), "user");
             String user = users.isEmpty() ? "" : users.get(users.size() - 1);
             if (!user.contains("Musical instruments up to 1.5 metres")) {
-                R.fail("rag_answer", "The model got the question without the rules. Build the Assistant with .contentRetriever(retriever(store, embeddingModel)), so the closest pieces travel with the question.",
+                R.fail("rag_answer", "The model got the question without the rules. Build the Assistant with a content retriever (the method retriever makes one), so the closest pieces travel with the question.",
                         "the question plus the luggage rules", user.length() > 160 ? user.substring(0, 160) + "..." : user);
                 return;
             }

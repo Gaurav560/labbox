@@ -33,10 +33,19 @@ class Ch01Check {
         });
     }
 
+    /** The check's own count, so a changed mistakes(...) in the learner's file cannot move the answer. */
+    static int wrong(int threshold, int[] late, boolean[] complained) {
+        int n = 0;
+        for (int i = 0; i < late.length; i++) {
+            if ((late[i] >= threshold) != complained[i]) n++;
+        }
+        return n;
+    }
+
     static int reference(int[] late, boolean[] complained) {
         int best = Integer.MAX_VALUE, fewest = Integer.MAX_VALUE;
         for (int c : late) {
-            int wrong = Learn.mistakes(c, late, complained);
+            int wrong = wrong(c, late, complained);
             if (wrong < fewest || (wrong == fewest && c < best)) {
                 best = c;
                 fewest = wrong;
@@ -51,19 +60,27 @@ class Ch01Check {
             int[][] lates = {
                 {0, 2, 5, 8, 12, 15, 18, 25, 30, 45},
                 {40, 3, 20, 7, 33, 1},
-                {10, 20, 30, 40}};
+                {10, 20, 30, 40},
+                {40, 10, 30, 20}};  // the same trains in a mixed order: the larger of the two tied delays comes first
             boolean[][] complaints = {
                 {false, false, false, false, true, false, true, true, true, true},
                 {true, false, true, false, true, false},
-                {false, true, false, true}};
+                {false, true, false, true},
+                {true, false, false, true}};
             for (int i = 0; i < lates.length; i++) {
                 int want = reference(lates[i], complaints[i]);
                 int got = Learn.bestThreshold(lates[i], complaints[i]);
                 if (got != want) {
-                    String hint = i == 2
-                            ? "In this data two thresholds make the same number of mistakes: return the smaller one."
-                            : "Try each value of minutesLate as the threshold, count its mistakes with mistakes(...), keep the one with the fewest.";
-                    R.fail("learn_threshold", "Learn.bestThreshold(" + java.util.Arrays.toString(lates[i]) + ", ...) is not the best threshold. " + hint,
+                    int[] late = lates[i];
+                    int gotWrong = wrong(got, late, complaints[i]), wantWrong = wrong(want, late, complaints[i]);
+                    boolean candidate = java.util.Arrays.stream(late).anyMatch(m -> m == got);
+                    String hint = !candidate
+                            ? "You returned " + got + ", which is not one of the delays in the list. Try only the values in minutesLate."
+                            : gotWrong == wantWrong
+                                    ? "You returned " + got + ". " + want + " makes just as few mistakes (" + wantWrong + ") and is smaller, so keep " + want + "."
+                                    : "You returned " + got + ", which gets " + gotWrong + " examples wrong; " + want + " gets only " + wantWrong
+                                            + " wrong. Try each value of minutesLate as the threshold, count its mistakes with mistakes(...), keep the one with the fewest.";
+                    R.fail("learn_threshold", "Learn.bestThreshold(" + java.util.Arrays.toString(late) + ", ...) is not the best threshold. " + hint,
                             String.valueOf(want), String.valueOf(got));
                     return;
                 }

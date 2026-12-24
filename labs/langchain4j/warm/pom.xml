@@ -7,15 +7,15 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.2.0</version>
+    <version>4.2.1</version>
     <relativePath/>
   </parent>
   <groupId>com.setu</groupId>
   <artifactId>warm</artifactId>
   <version>1.0</version>
   <properties>
-    <java.version>21</java.version>
-    <langchain4j.version>1.24.0</langchain4j.version>
+    <java.version>25</java.version>
+    <langchain4j.version>1.25.0</langchain4j.version>
     <start-class>com.setu.WarmApplication</start-class>
   </properties>
   <dependencyManagement>
@@ -37,8 +37,8 @@
     <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-mcp</artifactId></dependency>
     <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-easy-rag</artifactId></dependency>
     <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-micrometer-metrics</artifactId></dependency>
-    <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-community-mcp-server</artifactId><version>1.24.0-beta34</version></dependency>
-    <dependency><groupId>com.openai</groupId><artifactId>openai-java</artifactId><version>4.111.0</version></dependency>
+    <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-community-mcp-server</artifactId><version>1.25.0-beta35</version></dependency>
+    <dependency><groupId>com.openai</groupId><artifactId>openai-java</artifactId><version>5.12.1</version></dependency>
     <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-open-ai-spring-boot4-starter</artifactId></dependency>
     <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-spring-boot4-starter</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
@@ -51,6 +51,7 @@
   <build>
     <plugins>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
+      <!-- No version here on purpose: Maven then also stores the list of versions, which a project that names none needs. -->
       <plugin><groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId></plugin>
     </plugins>
   </build>

@@ -32,15 +32,31 @@ class Ch22Check {
             EmbeddingStore<TextSegment> store = Store.load(model, Cards.ALL);
             var all = store.search(EmbeddingSearchRequest.builder().queryEmbedding(model.embed("refund").content()).maxResults(20).minScore(0.0).build()).matches();
             if (all.size() != Cards.ALL.size()) {
-                R.fail("store_cards", "The store holds " + all.size() + " entries; it should hold one per card. For each card, embed a TextSegment and store.add(embedding, segment).",
+                R.fail("store_cards", "The store holds " + all.size() + " entries; it should hold one per card. Go through the cards; for each one, embed its segment and add the embedding and the segment to the store.",
                         String.valueOf(Cards.ALL.size()), String.valueOf(all.size()));
                 return;
             }
             TextSegment top = all.get(0).embedded();
             if (top == null || !"Refunds".equals(top.metadata().getString("title")) || !"rule".equals(top.metadata().getString("type"))) {
-                R.fail("store_cards", "Keep the card's title and type as metadata: TextSegment.from(card.text(), Metadata.from(\"title\", card.title()).put(\"type\", card.type())), and add the segment with its embedding.",
+                R.fail("store_cards", top == null ? "The store has the embeddings, but not the cards behind them. Add each embedding together with its segment."
+                        : "The segment must also carry the card's title and type, as metadata with the keys \"title\" and \"type\".",
                         "metadata title=Refunds, type=rule", top == null ? "no segment stored" : top.metadata().toMap().toString());
                 return;
+            }
+            for (var match : all) {
+                TextSegment stored = match.embedded();
+                String title = stored.metadata().getString("title");
+                Cards.Card card = Cards.ALL.stream().filter(c -> c.title().equals(title)).findFirst().orElse(null);
+                if (card == null || !card.text().equals(stored.text())) {
+                    R.fail("store_cards", "Each segment must hold the whole text of its card, because that is what will be read later. Make the segment from card.text().",
+                            card == null ? "one entry for each card, with its own title" : card.text(), title + ": " + stored.text());
+                    return;
+                }
+                if (dev.langchain4j.store.embedding.CosineSimilarity.between(match.embedding(), model.embed(card.text()).content()) < 0.999) {
+                    R.fail("store_cards", "The entry \"" + title + "\" has the embedding of another text. Embed the card's text: the search compares questions with what the card says.",
+                            "the embedding of the card's text", "the embedding of something else, perhaps the title");
+                    return;
+                }
             }
             R.pass("store_cards", "Six cards, each stored as a vector with its text and metadata: an embedding store, in memory.");
         });
@@ -58,13 +74,34 @@ class Ch22Check {
             List<String> got = Store.search(store, model, "Can I take my bicycle?", 3);
             if (!List.of("Luggage").equals(got)) {
                 String hint = got != null && got.size() > 1 && got.get(0).equals("Luggage")
-                        ? "Luggage is first, but weaker matches came too: add minScore(0.7) to the request."
-                        : "Embed the question, search with EmbeddingSearchRequest (queryEmbedding, maxResults(max), minScore(0.7)), and return each match's \"title\" metadata.";
+                        ? "Luggage is first, but weaker matches came too. The request also needs a minimum score, 0.7."
+                        : "Embed the question, ask the store for the closest entries (at most max, scoring at least 0.7), and return each match's title.";
                 R.fail("search_store", "search(\"Can I take my bicycle?\") should find only the Luggage card. " + hint, "[Luggage]", String.valueOf(got));
                 return;
             }
             if (!List.of("Monsoon").equals(Store.search(store, model, "Heavy rain on the ghat", 1))) {
                 R.fail("search_store", "search(\"Heavy rain on the ghat\", 1) should find the Monsoon card.", "[Monsoon]", String.valueOf(Store.search(store, model, "Heavy rain on the ghat", 1)));
+                return;
+            }
+            // Two cards score over 0.7 here, so max decides how many come back.
+            List<String> one = Store.search(store, model, "refund for my luggage", 1);
+            if (!List.of("Refunds").equals(one)) {
+                R.fail("search_store", "Two cards match \"refund for my luggage\", and max is 1, so only the better one should come back. Give max to the search request.", "[Refunds]", String.valueOf(one));
+                return;
+            }
+            // Three cards with known scores for the bicycle question: 1.00, 0.71 and 0.69. The limit is between the last two.
+            EmbeddingStore<TextSegment> three = new dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore<>();
+            String[][] texts = {{"Bicycles", "A bicycle travels in the guard's van."}, {"Day trips", "refund, luggage, bicycle, pet, wheelchair, instrument"},
+                {"All rules", "refund, luggage, bicycle, pet, heavy rain, wheelchair, instrument, landslide"}};
+            for (String[] t : texts) {
+                TextSegment s = TextSegment.from(t[1], dev.langchain4j.data.document.Metadata.from("title", t[0]).put("type", "rule"));
+                three.add(model.embed(s).content(), s);
+            }
+            List<String> near = Store.search(three, model, "Can I take my bicycle?", 3);
+            if (!List.of("Bicycles", "Day trips").equals(near)) {
+                R.fail("search_store", String.valueOf(near).contains("All rules")
+                        ? "A card that scores only 0.69 came back too. A card counts from a score of 0.7."
+                        : "A card that scores 0.71 is missing. A card counts from a score of 0.7.", "[Bicycles, Day trips]", String.valueOf(near));
                 return;
             }
             R.pass("search_store", "Search by meaning with a sensible threshold: the right card, and nothing that merely scored above zero.");

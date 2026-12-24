@@ -31,8 +31,8 @@ public final class Faq {
         return MODEL.embed(text).content().vector();
     }
 
-    // TODO (task closest_question): embed the passenger's question, compare it (Vectors.cosine) with the embedding
-    //   of every question in ENTRIES, and return the answer of the most similar one.
+    // TODO (task closest_question): return the answer that belongs to the FAQ question closest in meaning to the
+    //   passenger's question. embed(...) gives the vectors, Vectors.cosine compares two of them.
     public static String answer(String question) {
         return "Sorry, I don't know that yet.";
     }

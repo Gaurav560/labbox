@@ -14,8 +14,8 @@ public final class Announcements {
     private Announcements() {
     }
 
-    // TODO (task prompt_template): fill DELAY's blanks with apply(Map.of(...)) (keys train, destination, minutes)
-    //   and return the resulting prompt's text.
+    // TODO (task prompt_template): return the finished announcement prompt: DELAY with its three blanks filled from the
+    //   parameters.
     public static String delayPrompt(String train, String destination, int minutes) {
         return "";
     }

@@ -10,13 +10,13 @@ public final class Supervisor {
 
     /** House rules for the planner: what it cannot know from the agents' descriptions alone. */
     static final String CONTEXT = "The fare agent returns the fare for ONE adult. When several adults travel, multiply"
-            + " that fare by the number of adults, and show the sum in the answer.";
+            + " that fare by the number of adults, and show the sum in the answer. Answer in English.";
 
     private Supervisor() {
     }
 
-    // TODO (task tool_agent): the fare agent needs the fare tool: AgenticServices.agentBuilder(Specialists.FareAgent.class),
-    //   the model, .tools(new RailTools()), outputKey("fare"), build().
+    // TODO (task tool_agent): make an agent of Specialists.FareAgent that can look up a fare: it needs the RailTools, and it
+    //   stores its answer in the shared scope as "fare".
     public static Specialists.FareAgent fareAgent(ChatModel model) {
         return null;
     }
@@ -29,9 +29,9 @@ public final class Supervisor {
                 .build();
     }
 
-    // TODO (task supervisor_agent): AgenticServices.supervisorBuilder() with chatModel(model),
-    //   subAgents(fareAgent(model), dateAgent(model)), supervisorContext(CONTEXT) and
-    //   responseStrategy(SupervisorResponseStrategy.SUMMARY), build().
+    // TODO (task supervisor_agent): make a supervisor that plans with the two agents above. It must know the house rules in
+    //   CONTEXT, and answer the passenger with a summary of the whole request, not with the last agent's
+    //   raw result.
     public static SupervisorAgent supervisor(ChatModel model) {
         return null;
     }

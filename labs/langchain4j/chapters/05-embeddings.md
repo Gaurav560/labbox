@@ -31,8 +31,7 @@ for "refund" and "money back" point almost the same way; "luggage" points somewh
 are these two meanings?" becomes "how small is the angle between these two arrows?".
 
 :::diagram{name="l4j-embedding-space"}
-Real cosine scores from this chapter's model (re-run on 26 November): related pairs score higher, unrelated pairs
-are still far from zero.
+Real cosine scores from this chapter's model: related pairs score higher, unrelated pairs are still far from zero.
 :::
 
 Two kinds of models use embeddings. **Embedding models** (like this one, or OpenAI's text-embedding-3-small with 1,536
@@ -96,17 +95,37 @@ Work it out by hand for two 2-number vectors, a = [3, 4] and b = [4, 3]:
 | cosine | 24 / (5 × 5) | **0.96** |
 
 Nearly the same direction: very similar. Notice that the lengths are divided out, so [3, 4] and [30, 40] have cosine 1:
-same direction, same meaning, however long the arrow. In Java, one loop can build the three sums at once (the dot
-product, and the two sums of squares), then one line divides.
+same direction, same meaning, however long the arrow.
+
+One part of the table in Java, the length of a single vector (only to read; it is not in your project):
+
+```java
+static double length(float[] v) {
+    double sum = 0;
+    for (float x : v) {
+        sum += x * x;           // 3 × 3 = 9, then 4 × 4 = 16: 25 together
+    }
+    return Math.sqrt(sum);      // the square root of 25 is 5
+}
+```
+
+The dot product is another sum built in a loop, this time over two arrays at once.
 :::
 
 :::step{type=task task=cosine title="Your turn: cosine similarity" file="05-embeddings/src/main/java/com/setu/Vectors.java" line="9-13"}
-Finish `Vectors.cosine(a, b)`: the dot product of `a` and `b`, divided by the length of `a` times the length of `b`
-(a length is the square root of the sum of the squares, `Math.sqrt`).
+Finish `Vectors.cosine(a, b)`: follow the table above, for vectors of any length. `a` and `b` always have the same length.
 
-1. Three `double` sums: `dot`, `na`, `nb`.
-2. One loop: `dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i];`
-3. `return dot / (Math.sqrt(na) * Math.sqrt(nb));`
+These must come out right:
+
+| a | b | cosine | why |
+|---|---|---|---|
+| [1, 0] | [0, 1] | 0 | right angles |
+| [1, 2, 3] | [1, 2, 3] | 1 | the same direction |
+| [1, 2] | [10, 20] | 1 | ten times as long, still the same direction |
+| [1, 2] | [-1, -2] | -1 | opposite directions |
+| [3, 4] | [4, 3] | 0.96 | the example above |
+
+Use `double` for your sums: 384 small `float` products lose accuracy when they are added up as `float`.
 
 The usual slip: returning the dot product alone. [3, 4] and [30, 40] then score 24 and 240 against [4, 3], though
 they point the same way.
@@ -127,35 +146,52 @@ Searching by meaning is then three steps, and you will write them:
 2. compare it with the embedding of every FAQ question, with your `cosine`;
 3. return the answer of the FAQ question with the **highest** score.
 
+The third step is a pattern you will use often: walk through a map and keep the best entry so far. Here it finds the
+station with the longest platform (only to read; it is not in your project):
+
+```java
+String longest = null;
+int best = -1;                                              // lower than any real platform
+for (Map.Entry<String, Integer> e : platformMetres.entrySet()) {
+    if (e.getValue() > best) {                              // better than the best so far?
+        best = e.getValue();
+        longest = e.getKey();                               // remember who it was
+    }
+}
+```
+
 This is called **semantic search**, and it is the same thing a vector database does for millions of documents
 (chapter 22), just with a loop instead of an index. It is also the "retrieval" in retrieval-augmented generation:
 find the right text first, then give it to the language model to answer from (chapter 23).
 :::
 
 :::step{type=task task=closest_question title="Your turn: answer by meaning" file="05-embeddings/src/main/java/com/setu/Faq.java" line="34-38"}
-Finish `Faq.answer(question)`: embed the question, compare it with the embedding of each question in `ENTRIES` using
-`Vectors.cosine`, and return the answer of the most similar one.
+Finish `Faq.answer(question)`: return the **answer** that belongs to the FAQ question closest in meaning to the
+passenger's question.
 
-1. `float[] q = embed(question);`
-2. For each `e` in `ENTRIES.entrySet()`: `double score = Vectors.cosine(q, embed(e.getKey()));` (the key is the FAQ
-   question), keeping the best score and `e.getValue()`, its answer.
-3. Return the best answer.
+- In `ENTRIES`, the key is the FAQ question and the value is its answer. Compare questions with questions.
+- `embed(text)` gives you the vector of any text; your own `Vectors.cosine` compares two of them.
+- Embed the passenger's question once, before the loop: embedding is the slow part.
+- A cosine is never lower than -1. Choose the starting value of your best score with that in mind.
 
-The usual slip: comparing the question with the entries' **answers** (`e.getValue()`) instead of their questions. It often still
-works, which makes it hard to notice; questions match questions best.
+When it works, "How heavy can my suitcase be?" gets the 40 kg answer, although it shares no important word
+with the FAQ question.
+
+The usual slip: comparing the passenger's question with the entries' **answers** instead of their questions. It often
+still works, which makes it hard to notice; questions match questions best.
 
 ```bash run
 cd /workspace/05-embeddings && mvn -q compile exec:java
 ```
 
-The first run takes a few seconds longer: the model loads into memory.
+The first run takes a few seconds longer: the model loads into memory. (If you run this project on your own computer, Java 25
+first prints four lines that begin with `WARNING`. They say that the model's engine, ONNX Runtime, is native code and not
+Java. That is fine. This lab's machine already allows it, so you do not see them here.)
 
 Press **Check**.
 :::
 
 :::step{type=try title="Suitcase finds baggage"}
-(We ran the solution again on 26 November: exactly this output.)
-
 ```text
 $ mvn -q compile exec:java
 'refund' is 384 numbers, starting [-0.0457914, -0.028513711, 0.037330087, -0.004741748, -0.0062468387]
@@ -184,13 +220,12 @@ own data.
 A passenger asks "Is there a canteen on board?". No FAQ question contains "canteen" or "board". What will `Faq.answer`
 return?
 :::
-- [x] The food answer: "canteen on board" is close in meaning to "food on the train"
-- [ ] Nothing, because no keyword matches
-- [ ] A random answer
+- [x] The food answer, because its meaning is closest
+- [ ] Nothing, because no question contains these words
+- [ ] The first answer of the list, because no word fits
 :::explain
-Embeddings compare meaning, so the food question wins (we ran it, again on 26 November: it returns "The Ghat Express
-has a pantry car; the other trains stop at Lonavala for 10 minutes."). But semantic
-search always returns **something**: asked "What is the capital of France?", the same code answers "Each passenger may
+Embeddings compare meaning, so the food question wins: the code returns "The Ghat Express has a pantry car; the other
+trains stop at Lonavala for 10 minutes." But semantic search always returns **something**: asked "What is the capital of France?", the same code answers "Each passenger may
 carry 40 kg of luggage free of charge." Real systems also check that the best score is good enough (chapter 22).
 :::
 :::
@@ -199,9 +234,9 @@ carry 40 kg of luggage free of charge." Real systems also check that the best sc
 :::question
 What does cosine similarity measure?
 :::
-- [ ] How long two vectors are
-- [x] How closely two vectors point in the same direction
-- [ ] How many numbers two vectors share
+- [ ] How long two vectors are, compared with each other
+- [x] How closely two vectors point the same way
+- [ ] How many numbers two vectors have in common
 :::explain
 It ignores length and keeps direction. For embeddings, direction is meaning.
 :::
@@ -211,12 +246,13 @@ It ignores length and keeps direction. For embeddings, direction is meaning.
 :::question
 Why does the course run BGE small inside the program instead of calling an embedding API here?
 :::
-- [ ] It is more accurate than every API
-- [x] It needs no network, no key and costs nothing, and 384 dimensions are plenty for short FAQ questions
-- [ ] APIs cannot produce embeddings
+- [ ] It is more accurate than any embedding model behind an API
+- [ ] LangChain4j cannot call an embedding API without Spring
+- [x] It is free, needs no network, and is good enough here
 :::explain
-Small local embedding models are a real production choice for short texts and private data. Chapter 22 compares them
-with OpenAI's embedding model, which has 1,536 dimensions and costs $0.02 per million tokens.
+384 dimensions are plenty for short FAQ questions, and no key is needed. Small local embedding models are a real production
+choice for short texts and private data. Chapter 22 compares them with OpenAI's embedding model, which has 1,536 dimensions
+and costs $0.02 per million tokens.
 :::
 :::
 

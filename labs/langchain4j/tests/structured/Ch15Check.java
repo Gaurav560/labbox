@@ -56,7 +56,7 @@ class Ch15Check {
             try {
                 m = Reader.class.getMethod("topic", String.class);
             } catch (NoSuchMethodException e) {
-                R.fail("classify_topic", "Reader has no method topic(String). Add: Topic topic(String message), with @UserMessage(\"Which team should handle this passenger message? {{it}}\").");
+                R.fail("classify_topic", "Reader has no method named topic that takes one String. Add it, with Topic as its return type and the question to the model in a @UserMessage.");
                 return;
             }
             if (m.getReturnType() != Topic.class) {
@@ -69,7 +69,7 @@ class Ch15Check {
             JsonNode req = FAKE.chat(-1);
             String user = FakeOpenAi.texts(req, "user").isEmpty() ? "" : FakeOpenAi.texts(req, "user").get(0);
             if (!user.equals("Which team should handle this passenger message? I cancelled yesterday, where is my money?")) {
-                R.fail("classify_topic", "Use the @UserMessage text from the TODO, with {{it}} for the message.", "Which team should handle this passenger message? I cancelled...", user);
+                R.fail("classify_topic", "The model must read the question from the TODO, followed by the passenger's message. Check the text of the @UserMessage and the blank in it.", "Which team should handle this passenger message? I cancelled...", user);
                 return;
             }
             if (got != Topic.REFUND) {

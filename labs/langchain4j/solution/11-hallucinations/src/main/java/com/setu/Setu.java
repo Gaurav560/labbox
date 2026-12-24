@@ -11,8 +11,8 @@ public class Setu {
     public static void main(String[] args) throws Exception {
         ChatModel model = OpenAiChatModel.builder().baseUrl(System.getenv("OPENAI_BASE_URL"))
                 .apiKey(System.getenv("OPENAI_API_KEY")).modelName("ai-chat").temperature(0.0).build();
-        String[] questions = {"What time does the Ghat Express leave Pune?", "How much is a ticket from Pune to Karjat?",
-                "Does the Konkan Breeze run on Tuesdays?"};
+        String[] questions = {"What time does the Ghat Express leave Pune?", "Do children need a ticket?",
+                "Can my dog travel with me?"};
         for (String q : questions) {
             System.out.println("Q: " + q);
             String plain = model.chat(SystemMessage.from(Honest.SYSTEM), UserMessage.from(q)).aiMessage().text();

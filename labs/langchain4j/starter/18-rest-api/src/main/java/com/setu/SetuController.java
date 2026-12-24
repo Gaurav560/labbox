@@ -22,6 +22,6 @@ public class SetuController {
         this.setu = setu;
     }
 
-    // TODO (task chat_endpoint): POST /chat. Take a ChatRequest from the request body, ask
-    //   setu.chat(passenger, message), and return a ChatReply with the passenger and the answer.
+    // TODO (task chat_endpoint): answer POST /chat. The JSON body is a ChatRequest; the reply is a ChatReply with the
+    //   same passenger and Setu's answer to the message.
 }

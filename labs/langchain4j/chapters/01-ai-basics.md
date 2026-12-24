@@ -68,8 +68,8 @@ Alan Turing in 1951, a year after he asked "Can machines think?"
 :::before{title="Rules, written by hand"}
 The name **artificial intelligence** was coined for a summer workshop at Dartmouth College in **1956**. For the next
 thirty years most AI was rules. **Expert systems** of the 1970s and 1980s, such as MYCIN for infections or XCON for
-configuring computers at Digital Equipment Corporation, held thousands of hand-written "if this, then that" rules.
-They worked inside their small worlds, and broke at the edges: every situation nobody wrote a rule for got no answer,
+configuring computers at Digital Equipment Corporation, held hand-written "if this, then that" rules: about 500 in
+MYCIN, several thousand in XCON. They worked inside their small worlds, and broke at the edges: every situation nobody wrote a rule for got no answer,
 and every new rule could break an old one.
 :::
 
@@ -90,15 +90,16 @@ to questions nobody wrote a rule, or an example, for.
 - **1950** Alan Turing asks "Can machines think?"
 - **1956** The Dartmouth workshop names the field: artificial intelligence.
 - **1959** Arthur Samuel coins "machine learning".
-- **1980s** Expert systems: thousands of hand-written rules.
+- **1980s** Expert systems: hundreds to thousands of hand-written rules.
 - **2012** AlexNet: deep learning wins at seeing.
 - **2017** The transformer paper, "Attention Is All You Need".
 - **2022** ChatGPT opens to the public on 30 November.
 :::
 
 :::funfact
-Samuel's draughts program, written on an IBM 701, beat a strong human player in 1962. IBM's shares reportedly rose
-the morning after Samuel first demonstrated it on television in 1956.
+Samuel first wrote his draughts program for an IBM 701. In 1962 it won a game against Robert Nealey, who called himself a
+master; in the rematch Nealey won. IBM's shares reportedly rose the morning after Samuel first showed the program on
+television in 1956.
 :::
 
 In **1966** Joseph Weizenbaum at MIT wrote **ELIZA**, a program that played a therapist by turning a person's sentences back into questions with a few hand-written rules. People confided in it anyway, which troubled him for the rest of his life.
@@ -166,8 +167,8 @@ Press **Check**.
 :::
 
 :::step{type=try title="Where rules break"}
-With the rules written, `Setu.java` asks them four questions (we ran the solution again on 26 November: exactly this
-output):
+With the rules written, `Setu.java` asks them four questions. (The outputs in this course are real: we ran this code in a
+lab machine like yours and copied what it printed.)
 
 ```text
 $ mvn -q compile exec:java
@@ -226,7 +227,8 @@ Finish `Learn.bestThreshold(minutesLate, complained)`:
 3. return the threshold with the fewest mistakes; if two tie, return the smaller one.
 
 The usual slip: replacing the best on a tie (`<=` instead of `<` when comparing mistakes). Then 18 wins the tie with
-12, because it comes later in the list.
+12, because it comes later in the list. And do not count on the list being sorted: Check also gives you delays in a
+mixed order.
 
 ```bash run
 cd /workspace/01-ai-basics && mvn -q compile exec:java
@@ -253,9 +255,9 @@ this course, however large, is right most of the time, not every time.
 A rule-based Setu and a machine-learning Setu both answer "Is my bag too heavy?" correctly. A new question arrives:
 "Can I carry my harmonium?" Which one is more likely to cope?
 :::
-- [ ] The rule-based one: rules are exact
-- [x] The learned one, if it learned from enough examples of similar questions
-- [ ] Neither: computers cannot understand new questions
+- [ ] The rule-based one, because its rules are exact
+- [x] The learned one, because it has seen similar questions
+- [ ] Neither of them, because the word "harmonium" is new to both
 :::explain
 A rule only covers the words someone thought of. A model that learned from many examples of luggage questions can
 match a new one that is similar in meaning. That is also its weakness: it will answer confidently even when its
@@ -267,9 +269,9 @@ examples did not really cover the question.
 :::question
 ChatGPT is in which of the four circles?
 :::
-- [ ] Only AI
-- [ ] AI and machine learning, but not deep learning
-- [x] All four: AI, machine learning, deep learning and generative AI
+- [ ] Only the outer one, artificial intelligence
+- [ ] The outer two, AI and machine learning
+- [x] All four, down to generative AI
 :::explain
 It is a deep neural network (deep learning), trained from data (machine learning), that writes new text (generative),
 and all of that is a kind of AI.
@@ -280,9 +282,9 @@ and all of that is a kind of AI.
 :::question
 In machine learning, what does the programmer write?
 :::
-- [ ] Every rule, by hand
-- [x] The learning procedure and the data it learns from; the rule comes out of training
-- [ ] Nothing: the model writes itself
+- [x] The procedure that learns the rule from data
+- [ ] Every rule, in the order the program tries them
+- [ ] The threshold, after looking at the examples
 :::explain
 You wrote `bestThreshold`, the search; the threshold, 12, came from the data. Real machine learning works the same
 way, with far bigger searches over far more numbers.

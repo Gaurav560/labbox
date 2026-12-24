@@ -29,9 +29,15 @@ class Ch06Check {
             double[][] scores = {{4.0, 2.5, 2.0, -1.0}, {1, 1, 1}, {0.5, -0.5}};
             for (double[] s : scores) {
                 for (double t : new double[] {1.0, 0.2, 2.0}) {
-                    double[] got = Attention.softmax(s, t);
+                    double[] given = s.clone();
+                    double[] got = Attention.softmax(given, t);
+                    if (!Arrays.equals(given, s)) {
+                        R.fail("softmax_temperature", "softmax changed the scores array that it was given. Fill a new array and return that one: the caller may still need the scores.",
+                                Arrays.toString(s), Arrays.toString(given));
+                        return;
+                    }
                     if (!close(got, ref(s, t))) {
-                        String hint = t != 1.0 && close(Attention.softmax(s, 1.0), ref(s, 1.0))
+                        String hint = t != 1.0 && close(Attention.softmax(s.clone(), 1.0), ref(s, 1.0))
                                 ? "Right at temperature 1, wrong at " + t + ": divide every score by the temperature first."
                                 : "exp of each (score / temperature, minus the largest), each divided by the sum of them.";
                         R.fail("softmax_temperature", "softmax(" + Arrays.toString(s) + ", " + t + ") is wrong. " + hint,
@@ -50,23 +56,39 @@ class Ch06Check {
         });
     }
 
+    static double[] scores(double[] q, double[][] k, double divisor) {
+        double[] s = new double[k.length];
+        for (int i = 0; i < k.length; i++) {
+            for (int j = 0; j < q.length; j++) s[i] += q[j] * k[i][j];
+            s[i] /= divisor;
+        }
+        return s;
+    }
+
     @Test
     void attentionWeights() {
         R.task("attention_weights", () -> {
-            double[] q = {1.0, 1.0, 0.0};
-            double[][] k = {{1.0, 0.9, 0.1}, {0.1, 0.2, 1.0}, {0.8, 0.7, 0.3}};
-            double[] scores = new double[k.length];
-            for (int i = 0; i < k.length; i++) scores[i] = Attention.dot(q, k[i]) / Math.sqrt(q.length);
-            double[] want = ref(scores, 1.0);
-            double[] got = Attention.weights(q, k);
-            if (!close(got, want)) {
-                double[] unscaled = new double[k.length];
-                for (int i = 0; i < k.length; i++) unscaled[i] = Attention.dot(q, k[i]);
-                String hint = close(got, ref(unscaled, 1.0))
-                        ? "Almost: divide each dot product by Math.sqrt(query.length) before the softmax (that is the scaling)."
-                        : "For each key: dot(query, key) / Math.sqrt(query.length); then softmax of those scores at temperature 1.";
-                R.fail("attention_weights", "Attention.weights is not right. " + hint, Arrays.toString(want), Arrays.toString(got));
-                return;
+            // The second case has three keys of two numbers: only there does the number of keys differ from the vector length.
+            double[][] qs = {{1.0, 1.0, 0.0}, {2.0, 0.0}};
+            double[][][] ks = {{{1.0, 0.9, 0.1}, {0.1, 0.2, 1.0}, {0.8, 0.7, 0.3}}, {{1.0, 5.0}, {0.0, 3.0}, {2.0, 2.0}}};
+            for (int c = 0; c < qs.length; c++) {
+                double[] q = qs[c];
+                double[][] k = ks[c];
+                double[] want = ref(scores(q, k, Math.sqrt(q.length)), 1.0);
+                double[] got = Attention.weights(q, k);
+                if (!close(got, want)) {
+                    if (!close(Attention.softmax(new double[] {2, 1, 0}, 1.0), ref(new double[] {2, 1, 0}, 1.0))) {
+                        R.fail("attention_weights", "The last step of Attention.weights is your softmax, which is not right yet: finish the task before this one (softmax_temperature) first.");
+                        return;
+                    }
+                    String hint = close(got, ref(scores(q, k, 1.0), 1.0))
+                            ? "Almost: the scaling is missing. Divide each dot product by the square root of the vector length before the softmax."
+                            : close(got, ref(scores(q, k, Math.sqrt(k.length)), 1.0))
+                                    ? "Here there are " + k.length + " keys of " + q.length + " numbers. Divide by the square root of the vector length (" + q.length + "), not of the number of keys (" + k.length + ")."
+                                    : "For each key: its dot product with the query, divided by the square root of the vector length; then softmax of those scores at temperature 1.";
+                    R.fail("attention_weights", "Attention.weights(" + Arrays.toString(q) + ", " + Arrays.deepToString(k) + ") is not right. " + hint, Arrays.toString(want), Arrays.toString(got));
+                    return;
+                }
             }
             R.pass("attention_weights", "Scaled dot-product attention: how each word decides which other words matter, inside every transformer.");
         });

@@ -18,8 +18,8 @@ public class Setu {
                     .apiKey(System.getenv("OPENAI_API_KEY")).modelName("ai-chat").temperature(0.0).build();
             String q = "The notices are in " + notices + ". Is any work planned that affects the Konkan Breeze?";
             System.out.println("\n> " + q);
-            System.out.println("all 14 tools: " + Mcp.assistantWithAllTools(model, files).chat(q));
-            System.out.println("two tools:    " + Mcp.assistant(model, files).chat(q));
+            System.out.println("all tools: " + Mcp.assistantWithAllTools(model, files).chat(q));
+            System.out.println("two tools: " + Mcp.assistant(model, files).chat(q));
         }
     }
 }

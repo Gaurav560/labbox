@@ -16,8 +16,8 @@ predicts the next word, and let it write its own announcement.
 
 :::step{type=concept title="How computers learned to handle language"}
 **Natural language processing** (NLP) is the part of computer science that makes programs work with human language:
-translation, search, spam filters, voice assistants, chatbots. It has been rebuilt four times, and each time the rules
-got smaller and the data bigger:
+translation, search, spam filters, voice assistants, chatbots. It has gone through four eras. In each new one people wrote
+fewer rules by hand, and the programs learned from more text:
 
 | Era | How it worked | Its weakness |
 |---|---|---|
@@ -108,14 +108,20 @@ A `TreeMap` keeps its keys sorted A to Z, which makes counts easy to read and to
 :::
 
 :::step{type=task task=count_words title="Your turn: a bag of words" file="03-language-models/src/main/java/com/setu/Words.java" line="26-29"}
-Finish `Words.count(text)`: split the text with `split`, and count how often each word appears, in a map sorted A to Z.
-An empty text has no words.
+Finish `Words.count(text)`: how often does each word of the text appear?
 
-1. `Map<String, Integer> counts = new TreeMap<>();`
-2. For each word of `split(text)`: `counts.merge(word, 1, Integer::sum);`
-3. `return counts;`
+- A word is whatever `split` gives you, so "The" and "the" count together, and commas are gone.
+- The result lists the words A to Z (digits come before letters).
+- An empty text has no words, so its result is an empty map.
 
-The usual slip: a `HashMap`. The counts are right, but the words come out in no particular order, and the Check
+| `Words.count(...)` of | gives |
+|---|---|
+| `"The Ghat Express, the GHAT express! Platform 2."` | `{2=1, express=2, ghat=2, platform=1, the=2}` |
+| `""` | `{}` |
+
+The trains example above counts names in a list. Here the names are the words of a sentence.
+
+The usual slip: a `HashMap`. The counts are right, but the words come out in no particular order, and Check
 expects them A to Z.
 
 This is called a **bag of words**: you keep the counts and throw away the order, as if the words were shaken in a
@@ -185,8 +191,6 @@ after 'lonavala' comes 'will'
 the ghat express to lonavala will leave from platform one
 ```
 
-(We ran the solution again on 26 November: exactly this output.)
-
 :::diagram{name="l4j-bigram-chain"}
 The generated sentence, step by step, with the count that chose each next word in the eight announcements.
 :::
@@ -204,9 +208,9 @@ Keep that sentence in mind: it explains hallucinations in chapter 11.
 :::question
 You train the bigram model on 10,000 announcements instead of 8. What happens?
 :::
-- [x] Its predictions get better, but it still only looks at one word back
-- [ ] It starts to understand trains
-- [ ] It gets worse, because there is too much data
+- [ ] It begins to understand what a train is
+- [x] Its guesses improve, but it still sees one word
+- [ ] It gets worse, because there are too many words
 :::explain
 More data gives better counts, so more natural sentences. But the model's view, one word, stays the same. Bigger
 language models improved in both ways at once: more data, and a far longer view of the text.
@@ -217,9 +221,9 @@ language models improved in both ways at once: more data, and a far longer view 
 :::question
 What does a bag of words throw away?
 :::
-- [ ] The words
-- [ ] How often each word appears
 - [x] The order of the words
+- [ ] How often each word appears
+- [ ] The words that are very common
 :::explain
 "Dog bites man" and "man bites dog" have the same bag of words. Order carries meaning, which is why language models
 predict words in sequence.
@@ -230,9 +234,9 @@ predict words in sequence.
 :::question
 What single task is a modern LLM trained on?
 :::
-- [ ] Answering questions from a database
-- [x] Predicting the next piece of text, given the text before it
-- [ ] Translating between languages
+- [ ] Answering questions from a large database
+- [ ] Translating sentences between languages
+- [x] Predicting the next piece of a text
 :::explain
 Answering, translating and summarising all come out of that one skill, learned at enormous scale. Chat models get
 extra training on top (chapter 11) so the continuation is a helpful answer.

@@ -18,10 +18,13 @@ class Ch11Check {
     @AfterAll
     static void stop() { FAKE.stop(); }
 
+    /** A curly apostrophe, as some keyboards and web pages write it, counts as a straight one. */
+    static String plain(String s) { return s == null ? null : s.replace('\u2019', '\''); }
+
     @Test
     void honestPrompt() {
         R.task("honest_prompt", () -> {
-            String s = Honest.honestSystem();
+            String s = plain(Honest.honestSystem());
             if (s == null || !s.contains("You are Setu")) {
                 R.fail("honest_prompt", "Keep Setu's instructions: start from SYSTEM and add to it.", "SYSTEM plus a new instruction", String.valueOf(s));
                 return;
@@ -33,6 +36,11 @@ class Ch11Check {
             }
             if (!s.toLowerCase().contains("invent") && !s.toLowerCase().contains("make up") && !s.toLowerCase().contains("guess")) {
                 R.fail("honest_prompt", "Also forbid inventing: say it must never invent (or make up, or guess) times, fares or rules.");
+                return;
+            }
+            if (!s.toLowerCase().contains("station")) {
+                R.fail("honest_prompt", "The passenger still needs an answer from somebody: when Setu does not know, it should suggest the station office. Add that to the instruction.",
+                        "... suggest the station office ...", s);
                 return;
             }
             R.pass("honest_prompt", "Permission to say I don't know is the cheapest defence against hallucinations.");
@@ -48,18 +56,34 @@ class Ch11Check {
             String got = Honest.ask(model, "When does the Ghat Express leave Pune?");
             JsonNode req = FAKE.chat(-1);
             List<String> system = FakeOpenAi.texts(req, "system");
-            String sys = system.isEmpty() ? "" : system.get(0);
+            String sys = system.isEmpty() ? "" : plain(system.get(0));
             if (!sys.contains("Ghat Express: Pune 07:15")) {
                 R.fail("grounded_answer", "The model never saw the timetable. Build the system message from honestSystem(), a blank line, \"Facts:\" and facts().",
                         "a system message containing the timetable", sys.length() > 120 ? sys.substring(0, 120) + "..." : sys);
                 return;
             }
-            if (!sys.contains("I don't know") || !sys.contains("Facts:")) {
-                R.fail("grounded_answer", "Use honestSystem() (not SYSTEM) and put \"Facts:\" before the timetable, so the model knows what the facts are.");
+            if (!sys.contains("I don't know")) {
+                R.fail("grounded_answer", plain(Honest.honestSystem()).contains("I don't know")
+                        ? "The timetable is there, but not your honest instructions. Begin the system message with honestSystem(), not with SYSTEM."
+                        : "The system message begins with honestSystem(), and that does not say I don't know yet: finish the task before this one (honest_prompt) first.");
+                return;
+            }
+            if (!sys.contains("Facts:")) {
+                R.fail("grounded_answer", "The timetable is there, but the model is not told what it is. Put the heading Facts: before it, on its own line.");
+                return;
+            }
+            if (!java.util.regex.Pattern.compile("\\n[ \\t]*\\r?\\n[ \\t]*Facts:[ \\t]*\\r?\\n").matcher(sys).find()) {
+                int at = sys.indexOf("Facts:");
+                R.fail("grounded_answer", "Everything is in the system message, but its parts run into each other. Put an empty line before Facts: and start the timetable on a new line.",
+                        "...rules.\n\nFacts:\nSahyadri Rail...", "..." + sys.substring(Math.max(0, at - 12), Math.min(sys.length(), at + 24)) + "...");
                 return;
             }
             if (!FakeOpenAi.texts(req, "user").equals(List.of("When does the Ghat Express leave Pune?"))) {
                 R.fail("grounded_answer", "Send the question, unchanged, as the user message.");
+                return;
+            }
+            if (!FakeOpenAi.systemFirst(req)) {
+                R.fail("grounded_answer", "Both messages arrived, but in the wrong order. The instructions and the facts come first, then the question.", "system, user", "user, system");
                 return;
             }
             if (!"The Ghat Express leaves Pune at 07:15.".equals(got)) {

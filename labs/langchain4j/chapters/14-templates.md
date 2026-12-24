@@ -23,14 +23,24 @@ static final PromptTemplate DELAY = PromptTemplate.from(
                 + "is running {{minutes}} minutes late. Apologise once.");
 ```
 
-`apply(Map.of("train", ..., "destination", ..., "minutes", ...))` fills every blank and returns a `Prompt`; its
-`text()` is the finished string, and `toUserMessage()` turns it straight into a `UserMessage`.
+This one is in your project. Here is how a template is filled, on another one (only to read): a note about lost property.
+
+```java
+PromptTemplate found = PromptTemplate.from(
+        "Write one friendly sentence for the notice board: somebody found a {{item}} at {{place}}.");
+Prompt prompt = found.apply(Map.of("item", "blue umbrella", "place", "Karjat"));
+System.out.println(prompt.text());
+// Write one friendly sentence for the notice board: somebody found a blue umbrella at Karjat.
+```
+
+`apply` takes a map: each key is the name of a blank, without the braces, and each value is what goes in. It returns a
+`Prompt`. Its `text()` is the finished string, and `toUserMessage()` turns it straight into a `UserMessage`.
 
 Three rules keep templates safe:
 
 1. **Every variable needs a value.** A blank with no value in the map is an error, not an empty string, so a typo in
-   a key fails loudly instead of sending "the {{trian}} to Karjat". (We tried it: `IllegalArgumentException: Value
-   for the variable 'question' is missing`.)
+   a key fails loudly instead of sending "somebody found a {{itme}} at Karjat". The error says which blank it is:
+   `IllegalArgumentException: Value for the variable 'item' is missing`.
 2. **Values are inserted as text.** Whatever a passenger typed goes in as words in the prompt. It cannot change the
    template, but the model still reads it, so it can still try to give the model instructions (prompt injection,
    chapter 25).
@@ -61,42 +71,60 @@ facts of each case).
 :::
 
 :::step{type=task task=prompt_template title="Your turn: fill the template" file="14-templates/src/main/java/com/setu/Announcements.java" line="17-21"}
-Finish `Announcements.delayPrompt(train, destination, minutes)`: fill `DELAY` with
-`apply(Map.of("train", train, "destination", destination, "minutes", minutes))` and return the prompt's `text()`.
+Finish `Announcements.delayPrompt(train, destination, minutes)`: fill the three blanks of `DELAY` from the three parameters,
+and return the finished text. For `delayPrompt("Konkan Breeze", "Ratnagiri", 25)` that is:
 
-The usual slip: returning the `Prompt` itself as text (`toString()`): you get the object's description, not the
-finished sentence.
+```text
+Write one short, calm station announcement in English and Marathi: the Konkan Breeze to Ratnagiri is running 25 minutes late. Apologise once.
+```
+
+The minutes are an `int`; a value in the map does not have to be a text.
+
+The usual slip: returning the `Prompt` as text, with `toString()`. That is the object's description,
+`Prompt { text = "Write one short ..." }`, not the sentence.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Templates inside an AI Service" file="14-templates/src/main/java/com/setu/StationDesk.java" line="6-13"}
-In an AI Service, the template goes in the `@UserMessage` annotation, and the method's parameters fill it:
+In an AI Service, the template goes in the `@UserMessage` annotation, and the method's parameters fill it. The note about
+lost property as a service (only to read):
 
 ```java
-@UserMessage("A passenger at {{station}} station asks: {{question}}")
-String ask(@V("station") String station, @V("question") String question);
+@UserMessage("Write one friendly sentence for the notice board: somebody found a {{item}} at {{place}}.")
+String notice(@V("item") String item, @V("place") String place);
 ```
 
-`@V("station")` says "this parameter's value goes in the `{{station}}` blank". When a method has a single parameter and
+`@V("item")` says "this parameter's value goes in the `{{item}}` blank". When a method has a single parameter and
 no `@V`, its value is called `{{it}}`: `@UserMessage("Translate to Marathi: {{it}}") String translate(String text);`.
+
+`StationDesk` needs the same: today its method `ask` has a station and a question, and no sentence that joins them.
 
 Why does Setu need the station at all? Because the same question means different things in different places: "How do
 I get to the town centre?" has one answer at Lonavala and another at Ratnagiri. Putting the station in the prompt is
 **context**, the same idea as grounding in chapter 11, on a small scale.
 
-If you forget a `@V`, LangChain4j stops at once with a clear error naming the parameter. We tried it: "The parameter
+If you forget a `@V`, LangChain4j stops at once with an error that names the parameter: "The parameter
 'station' in the method 'ask' of the class com.setu.StationDesk must be annotated with either
 dev.langchain4j.service.UserMessage, dev.langchain4j.service.V, ...". With two or more parameters, each one must say
-which blank it fills.
+which blank it fills. (That is also the error you get if you run the program before the next task.)
 :::
 
 :::step{type=task task=template_service title="Your turn: a template on the station desk" file="14-templates/src/main/java/com/setu/StationDesk.java" line="8-12"}
-In `StationDesk.java`, annotate `ask` with `@UserMessage("A passenger at {{station}} station asks: {{question}}")` and
-its parameters with `@V("station")` and `@V("question")` (imports from `dev.langchain4j.service`).
+In `StationDesk.java`, finish the method `ask`, so that the model reads the station and the question in one sentence. For
+`ask("Lonavala", "Where is the cloakroom?")` the user message must be exactly:
 
-The usual slip: a name that does not match, such as `@V("stationName")` for the `{{station}}` blank. The template
-then has a blank nobody fills, and the call fails with the "is missing" error above.
+```text
+A passenger at Lonavala station asks: Where is the cloakroom?
+```
+
+Put that sentence on the method as a template with two named blanks, and say for each of the two parameters which blank it
+fills. Both annotations are imported from `dev.langchain4j.service`.
+
+The usual slip: two names that do not match, such as `@V("stationName")` for the blank `{{station}}`. Then nobody fills
+the blank, and the call fails with "Value for the variable 'station' is missing".
+
+Now run it. The program prints the finished announcement prompt and its answer, then asks both station desks the same question:
 
 ```bash run
 cd /workspace/14-templates && mvn -q compile exec:java
@@ -106,45 +134,39 @@ Press **Check**.
 :::
 
 :::step{type=try title="Two templates at work"}
+One real run. The prompt is the same for you, the answers will differ:
+
 ```text
-$ mvn -q -o compile exec:java
+$ mvn -q compile exec:java
 PROMPT: Write one short, calm station announcement in English and Marathi: the Konkan Breeze to Ratnagiri is running 25 minutes late. Apologise once.
-**English Announcement:**
+English: The Konkan Breeze to Ratnagiri is running 25 minutes late. We apologise for the delay.
 
-"Attention please, the Konkan Breeze train to Ratnagiri is running 25 minutes late. We apologize for the inconvenience and appreciate your understanding. Thank you."
+मराठी: रत्नागिरीला जाणारी कोकण ब्रीझ २५ मिनिटे उशिराने धावत आहे. गैरसोयीबद्दल आम्ही दिलगीर आहोत.
 
----
+At Lonavala: Lonavala station is close to the town centre. You can walk there in about 10–15 minutes, or take an auto-rickshaw from outside the station.
 
-**Marathi Announcement:**
-
-"कृपया लक्ष द्या, रत्नागिरीसाठीचा कोंकण ब्रीज ट्रेन २५ मिनिटे उशीराने येत आहे. यामुळे होणाऱ्या असुविधेसाठी आम्ही क्षमा मागतो आणि तुमच्या समजुतीसाठी आभारी आहोत. धन्यवाद."
-
-At Lonavala: You can take a local taxi or an auto-rickshaw from Lonavala station to the town centre. It's a short ride, usually taking around 10-15 minutes. Alternatively, you can also walk if you prefer, as it's not too far.
-
-At Ratnagiri: You can take a local taxi or auto-rickshaw from Ratnagiri station to the town centre, which is about 2-3 kilometers away. Alternatively, there may be local buses available. Please check the latest schedules at the station.
+At Ratnagiri: From Ratnagiri station, take an auto-rickshaw or taxi to the town centre. Ask the driver for the main market or bus stand, depending on where you’re headed.
 ```
 
-(We ran it again on 26 November: the same prompt, English and Marathi again, and new wording for both stations.)
-
 The announcement prompt is exactly the template with the three values in place, and the model followed every part
-of it: English, Marathi, one apology. The station desk answered the same question differently for Lonavala and
-Ratnagiri, because the station travelled in the prompt. (Are the distances right? The model knows Indian towns in
-general, not Sahyadri Rail's stations; "about 2-3 kilometers" is plausible, not checked. Our re-run said "around
-10-15 minutes" for both towns instead: when the model is guessing, the details change from run to run. Facts from the railway's own
-documents come in chapter 23.)
+of it: English, Marathi, one apology in each. The station desk answered the same question differently for Lonavala and
+Ratnagiri, because the station travelled in the prompt.
+
+Is the walk in Lonavala really 10 to 15 minutes? Nobody checked. The model knows Indian towns in general, not Sahyadri Rail's
+stations, and its details change from run to run. Facts from the railway's own documents come in chapter 23.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 A passenger types `{{station}}` into the question box. What reaches the model?
 :::
-- [ ] The station name, because the template fills it in
-- [x] The literal text {{station}}: values are inserted once, they are not templates themselves
-- [ ] An error
+- [ ] The station's name, because the template fills it in
+- [ ] Nothing: LangChain4j stops with an error message
+- [x] The text `{{station}}`, just as it was typed
 :::explain
-Filling happens once, on the template. What the passenger typed is just a value. (We tried it: "Is {{station}}
-near?" came out as "At Pune: Is {{station}} near?".) (It is still text the model reads,
-which is why chapter 25 guards the input.)
+Filling happens once, on the template. What the passenger typed is just a value: with the template "At {{station}}: {{question}}",
+the station Pune and the question "Is {{station}} near?", the result is "At Pune: Is {{station}} near?". It is still text
+the model reads, which is why chapter 25 guards the input.
 :::
 :::
 
@@ -164,17 +186,17 @@ A method has one parameter and no `@V`. What is its template variable called?
 :::question
 Why does a missing template value fail loudly instead of leaving the blank empty?
 :::
-- [ ] To save tokens
-- [x] So a typo is caught at once instead of sending a broken prompt to the model
-- [ ] Because the model cannot read braces
+- [ ] So that no tokens are spent on an empty line
+- [x] So that a typo is noticed at once
+- [ ] So that the model can ask for the missing value
 :::explain
 A broken prompt still gets an answer, just a worse one, and nobody notices. Failing fast is safer.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: templates in production"}
-**Built-in variables.** LangChain4j fills `{{current_date}}`, `{{current_time}}` and `{{current_date_time}}` for you.
-Chapter 15's model got a date wrong; giving it today's date in the template is the first fix.
+**Built-in variables.** LangChain4j fills `{{current_date}}`, `{{current_time}}` and `{{current_date_time}}` for you. A model
+that reads "this Saturday" needs to know what day it is today; chapter 15 tells it so in the template.
 
 **Templates from files.** `@UserMessage(fromResource = "announcement.txt")` loads a template like a system message.
 

@@ -61,24 +61,44 @@ class Ch18Check {
         R.task("chat_endpoint", () -> {
             FAKE.reset();
             FAKE.script = b -> FakeOpenAi.Reply.text("You asked about the Konkan Breeze.");
-            var res = mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"passenger\": \"meera\", \"message\": \"What did I ask?\"}")).andReturn().getResponse();
+            org.springframework.mock.web.MockHttpServletResponse res;
+            try {
+                res = mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"passenger\": \"meera\", \"message\": \"What did I ask?\"}")).andReturn().getResponse();
+            } catch (jakarta.servlet.ServletException e) {
+                String why = String.valueOf(e.getMessage()).lines().findFirst().orElse("");
+                R.fail("chat_endpoint", why.contains("'passenger'")
+                        ? "Your method ran, but the passenger was null: Spring did not read the ChatRequest from the JSON. Tell it with @RequestBody in front of the parameter."
+                        : "Your method was called and stopped with an error.", "{\"passenger\":\"meera\",\"answer\":\"...\"}", why);
+                return;
+            }
             if (res.getStatus() == 404 || res.getStatus() == 405) {
-                R.fail("chat_endpoint", "POST /chat answered " + res.getStatus() + ": there is no method for it yet. Add @PostMapping(\"/chat\") with a @RequestBody ChatRequest parameter.", "200", String.valueOf(res.getStatus()));
+                R.fail("chat_endpoint", "POST /chat answered " + res.getStatus() + ": SetuController has no method for it yet. Add one that takes a ChatRequest from the request body, and map it to POST /chat.", "200", String.valueOf(res.getStatus()));
                 return;
             }
             if (res.getStatus() != 200) {
-                R.fail("chat_endpoint", "POST /chat answered " + res.getStatus() + ".", "200", String.valueOf(res.getStatus()));
+                R.fail("chat_endpoint", "POST /chat answered " + res.getStatus() + (res.getStatus() == 400 || res.getStatus() == 415
+                        ? ": your method did not accept the JSON body. The ChatRequest parameter must be read from the request body." : "."), "200", String.valueOf(res.getStatus()));
                 return;
             }
             JsonNode body = JSON.readTree(res.getContentAsString());
             if (!"meera".equals(body.path("passenger").asString()) || !"You asked about the Konkan Breeze.".equals(body.path("answer").asString())) {
-                R.fail("chat_endpoint", "Return new ChatReply(request.passenger(), the answer from setu.chat(passenger, message)).",
+                R.fail("chat_endpoint", "The reply should be a ChatReply with two fields: the passenger from the request, and the answer Setu gave.",
                         "{\"passenger\":\"meera\",\"answer\":\"You asked about the Konkan Breeze.\"}", res.getContentAsString());
                 return;
             }
             if (FAKE.chatRequests.isEmpty() || !FakeOpenAi.texts(FAKE.chat(-1), "user").contains("What did I ask?")) {
-                R.fail("chat_endpoint", "The endpoint should pass the message to setu.chat(passenger, message).");
+                List<String> sent = FAKE.chatRequests.isEmpty() ? List.of() : FakeOpenAi.texts(FAKE.chat(-1), "user");
+                R.fail("chat_endpoint", sent.contains("meera") ? "Setu got the passenger's name as the message: the two arguments are swapped. The passenger comes first, then the message."
+                        : "The endpoint should pass the passenger's message to Setu.", "[What did I ask?]", sent.toString());
+                return;
+            }
+            // Another passenger: Setu must keep the two conversations apart.
+            mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"passenger\": \"ravi\", \"message\": \"And what did I ask?\"}")).andReturn();
+            if (!FakeOpenAi.texts(FAKE.chat(-1), "user").equals(java.util.List.of("And what did I ask?"))) {
+                R.fail("chat_endpoint", "Ravi's request carried Meera's message, so both share one conversation. Give Setu the passenger from the request as the memory id.",
+                        "[And what did I ask?]", FakeOpenAi.texts(FAKE.chat(-1), "user").toString());
                 return;
             }
             R.pass("chat_endpoint", "Setu is a web API: JSON in, JSON out, a conversation per passenger.");

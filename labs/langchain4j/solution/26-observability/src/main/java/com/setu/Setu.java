@@ -12,6 +12,6 @@ public class Setu {
         double rate = Eval.passRate(setu, Eval.GOLDEN);
         System.out.printf("golden set: %.0f%% of %d questions passed%n", rate * 100, Eval.GOLDEN.size());
         System.out.printf("usage: %d calls, %d tokens in, %d tokens out, $%.6f%n", log.calls(), log.inputTokens(),
-                log.outputTokens(), log.inputTokens() * 0.15 / 1e6 + log.outputTokens() * 0.60 / 1e6);
+                log.outputTokens(), log.inputTokens() * 0.10 / 1e6 + log.outputTokens() * 0.50 / 1e6);
     }
 }

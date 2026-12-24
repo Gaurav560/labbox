@@ -53,16 +53,23 @@ class Ch24Check {
             try (FakeOllama ollama = new FakeOllama()) {
                 ChatModel model = Local.ollama(ollama.url(), "qwen2.5:0.5b");
                 if (model == null) {
-                    R.fail("ollama_model", "Local.ollama returned null. Build an OllamaChatModel with baseUrl(baseUrl), modelName(modelName) and temperature(0.0).");
+                    R.fail("ollama_model", "Local.ollama returned null. Build an OllamaChatModel with its builder: the address, the model name and the temperature.");
                     return;
                 }
-                String got = model.chat("What is a hill railway?");
+                String got;
+                try {
+                    got = model.chat("What is a hill railway?");
+                } catch (RuntimeException e) {
+                    R.fail("ollama_model", "The question did not reach Ollama. Give the builder baseUrl exactly as it is, the root of the server: OllamaChatModel adds Ollama's own path, /api/chat, by itself.",
+                            "a call to " + ollama.url() + "/api/chat", R.shortError(e));
+                    return;
+                }
                 if (ollama.bodies.isEmpty() || !ollama.bodies.get(0).contains("qwen2.5:0.5b")) {
-                    R.fail("ollama_model", "The request did not reach Ollama with the model name: use .baseUrl(baseUrl) and .modelName(modelName).");
+                    R.fail("ollama_model", "The request did not reach the server at baseUrl with the given model name. Use both parameters on the builder.");
                     return;
                 }
                 if (!ollama.bodies.get(0).replace(" ", "").contains("\"temperature\":0.0")) {
-                    R.fail("ollama_model", "Set .temperature(0.0) too, so the local model answers steadily.");
+                    R.fail("ollama_model", "The model answers, but its temperature is not zero. Set it, so the local model answers steadily.");
                     return;
                 }
                 if (!"A hill railway climbs mountains.".equals(got)) {
@@ -80,17 +87,39 @@ class Ch24Check {
             FAKE.reset();
             ChatModel small = OpenAiChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("small-model").build();
             ChatModel large = OpenAiChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("large-model").build();
-            ChatModel routed = Local.routing(small, large);
-            routed.chat("Hi!");
-            String first = FAKE.chat(-1).path("model").asString();
-            routed.chat("x".repeat(200));
-            String second = FAKE.chat(-1).path("model").asString();
-            if (!"small-model".equals(first)) {
-                R.fail("routing_model", "\"Hi!\" went to " + first + "; short messages should go to the small model. Build a RoutingChatModel with routes simple and complex and the length rule from the TODO.", "small-model", first);
+            ChatModel routed;
+            try {
+                routed = Local.routing(small, large);
+            } catch (RuntimeException e) {
+                R.fail("routing_model", String.valueOf(e.getMessage()).contains("defaultRoute")
+                        ? "The two routes are there, but the model also needs a default route: the one that answers when the router cannot decide."
+                        : "Local.routing could not build the model.", "a routing model", R.shortError(e));
                 return;
             }
-            if (!"large-model".equals(second)) {
-                R.fail("routing_model", "A 200-character message went to " + second + "; messages over 120 characters should go to the large model.", "large-model", second);
+            // 120 characters is still short; 121 is long.
+            String[] messages = {"Hi!", "x".repeat(200), "x".repeat(120), "x".repeat(121)};
+            for (String m : messages) {
+                boolean isLong = m.length() > 120;
+                String want = isLong ? "large-model" : "small-model";
+                String what = m.length() < 10 ? "\"" + m + "\"" : "A message of " + m.length() + " characters";
+                String got;
+                try {
+                    routed.chat(m);
+                    got = FAKE.chat(-1).path("model").asString();
+                } catch (RuntimeException e) {
+                    R.fail("routing_model", what + " reached no model. The router must return the name of one of your two routes, simple or complex, spelled exactly as in the routes.", want, R.shortError(e));
+                    return;
+                }
+                if (!want.equals(got)) {
+                    R.fail("routing_model", what + " went to the " + got.replace("-", " ") + ". " + (isLong
+                            ? "Messages of more than 120 characters should go to the large model."
+                            : "Messages of up to 120 characters should go to the small model."), want, got);
+                    return;
+                }
+            }
+            if (routed instanceof dev.langchain4j.model.chat.router.RoutingChatModel r && !"complex".equals(r.defaultRoute())) {
+                R.fail("routing_model", "Both kinds of message reach the right model. But when the router cannot decide, the complex route should answer: make it the default route.",
+                        "complex", String.valueOf(r.defaultRoute()));
                 return;
             }
             R.pass("routing_model", "One ChatModel that picks the right model per request: cheap for greetings, capable for the hard ones.");

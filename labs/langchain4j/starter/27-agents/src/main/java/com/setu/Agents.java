@@ -9,8 +9,8 @@ public final class Agents {
     private Agents() {
     }
 
-    // TODO (task first_agent): build the classifier agent with AgenticServices.agentBuilder(TopicClassifier.class),
-    //   the model, and outputKey("topic"), so its answer is stored in the shared scope as "topic".
+    // TODO (task first_agent): make an agent of TopicClassifier, as the writer below is made of ReplyWriter. Its answer
+    //   belongs in the shared scope under the name "topic": the writer looks for it there.
     public static TopicClassifier classifier(ChatModel model) {
         return null;
     }
@@ -22,8 +22,8 @@ public final class Agents {
                 .build();
     }
 
-    // TODO (task sequence_workflow): join the two agents: AgenticServices.sequenceBuilder(DeskWorkflow.class),
-    //   subAgents(classifier(model), writer(model)), outputKey("reply"), build().
+    // TODO (task sequence_workflow): make one DeskWorkflow that runs the two agents above, one after the other: first the
+    //   classifier, then the writer. What the workflow gives back is the writer's "reply".
     public static DeskWorkflow desk(ChatModel model) {
         return null;
     }

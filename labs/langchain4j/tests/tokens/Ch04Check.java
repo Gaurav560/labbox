@@ -11,7 +11,7 @@ import dev.langchain4j.model.openai.OpenAiTokenCountEstimator;
 
 class Ch04Check {
 
-    static final OpenAiTokenCountEstimator E = new OpenAiTokenCountEstimator("gpt-4o-mini");
+    static final OpenAiTokenCountEstimator E = new OpenAiTokenCountEstimator("gpt-6-luna");
 
     @Test
     void countTokens() {
@@ -20,7 +20,8 @@ class Ch04Check {
                 int want = E.estimateTokenCountInText(t);
                 int got = Tokens.count(t);
                 if (got != want) {
-                    R.fail("count_tokens", "Tokens.count(\"" + t + "\") is not what gpt-4o-mini's tokenizer says. Return ESTIMATOR.estimateTokenCountInText(text).",
+                    String hint = got == t.length() ? "That is the number of Java characters; the model counts tokens." : got == 0 ? "It returns 0." : "";
+                    R.fail("count_tokens", "Tokens.count(\"" + t + "\") is not what the model's tokenizer says. " + hint + " Ask ESTIMATOR to count the tokens in one text, as the example does.",
                             String.valueOf(want), String.valueOf(got));
                     return;
                 }

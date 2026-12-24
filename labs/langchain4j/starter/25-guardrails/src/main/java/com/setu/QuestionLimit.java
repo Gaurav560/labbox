@@ -10,9 +10,9 @@ public class QuestionLimit implements InputGuardrail {
     public static final int MAX = 300;
     public static final String TOO_LONG = "That question is too long for me. Please ask it in at most 300 characters.";
 
-    // TODO (task question_limit): if the question (userMessage.singleText()) is longer than MAX characters, return
-    //   fatal(TOO_LONG): the call stops with an InputGuardrailException and the model is never called.
-    //   Otherwise return success().
+    // TODO (task question_limit): every question passes, however long. Stop a question of more than MAX characters here, with
+    //   the message TOO_LONG, so that the model is never called. A question of exactly MAX characters may
+    //   still pass.
     @Override
     public InputGuardrailResult validate(UserMessage userMessage) {
         return success();

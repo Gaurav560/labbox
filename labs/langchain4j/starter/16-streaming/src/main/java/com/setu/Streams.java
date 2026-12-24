@@ -23,15 +23,15 @@ public final class Streams {
                 .build();
     }
 
-    // TODO (task stream_tokens): call model.chat(question, handler) with a StreamingChatResponseHandler that passes
-    //   each partial response to onToken, completes the future with the ChatResponse when the answer is complete,
-    //   and completes it exceptionally on an error. Return the future.
+    // TODO (task stream_tokens): ask the model, and return a future at once. While the model writes, onToken gets each
+    //   piece. When the answer is complete, the future gets the whole ChatResponse. If the call fails, the future
+    //   gets the error, so nobody waits forever.
     public static CompletableFuture<ChatResponse> stream(StreamingChatModel model, String question, Consumer<String> onToken) {
         return new CompletableFuture<>();
     }
 
-    // TODO (task token_stream): start setu.chat(question), a TokenStream: onPartialResponse(onToken), then complete
-    //   the future with the whole answer's text on onCompleteResponse, completeExceptionally on onError, and start().
+    // TODO (task token_stream): the same promise with the AI Service: each piece to onToken, the whole answer's text into
+    //   the future at the end, or the error if the call fails. Remember that a TokenStream waits until it is started.
     public static CompletableFuture<String> ask(StreamingAssistant setu, String question, Consumer<String> onToken) {
         return new CompletableFuture<>();
     }

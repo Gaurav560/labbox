@@ -32,7 +32,7 @@ When an AI Service method returns a record, LangChain4j:
 2. sends the schema with the request, asking the model to answer with JSON that fits it;
 3. parses the JSON answer into a `TripRequest` with a JSON library.
 
-Here is the real request Setu sent, from the gateway's log (shortened):
+Here is the important part of the request Setu sends for the message above, from the gateway's log:
 
 ```json
 "response_format": {"type": "json_schema", "json_schema": {"name": "TripRequest", "strict": true,
@@ -47,7 +47,7 @@ Here is the real request Setu sent, from the gateway's log (shortened):
 and the model's real answer, which LangChain4j turned into the record:
 
 ```json
-{"from":"Pune","to":"Karjat","date":"2026-11-26","passengers":3}
+{"from":"Pune","to":"Karjat","date":"2026-11-28","passengers":3}
 ```
 
 **Check yourself:** what does `"additionalProperties": false` stop? (The model adding fields the record does not
@@ -97,7 +97,14 @@ With those, every AI Service method that returns a record, an enum, a list or a 
 them, LangChain4j falls back to the 2023 way: it adds instructions to the prompt ("You must answer strictly in the
 following JSON format...") and hopes, which works most of the time with good models and fails occasionally.
 
-An **enum** works the same way. The schema for `Topic` that Setu sent says the answer must be one of six values:
+The return type alone decides. A yes or no question, for example, is a method that returns a `boolean` (only to read):
+
+```java
+@UserMessage("Is this message a complaint? {{it}}")
+boolean complaint(String message);      // "The 7:15 was late again!" gives true
+```
+
+An **enum** works the same way. The schema for `Topic` that Setu sends says the answer must be one of six values:
 
 ```json
 "properties": {"value": {"type": "string", "enum": ["TIMETABLE", "FARES", "LUGGAGE", "REFUND", "COMPLAINT", "OTHER"]}}
@@ -107,8 +114,12 @@ The model answered `{"value":"TIMETABLE"}`, and LangChain4j returned `Topic.TIME
 is one of the most useful things a model does in a real system: routing messages, tagging tickets, choosing a team.
 :::
 
-:::step{type=task task=extract_trip title="Your turn: extract a TripRequest" file="15-structured/src/main/java/com/setu/Reader.java" line="8-11"}
-In `Reader.java`, change the return type of `trip` from `String` to `TripRequest`. Keep the `@UserMessage`.
+:::step{type=task task=extract_trip title="Your turn: extract a TripRequest" file="15-structured/src/main/java/com/setu/Reader.java" line="8-12"}
+In `Reader.java`, the method `trip` returns a `String`, so the booking system would get a text. Make it return the four
+fields of a `TripRequest`. Only the return type changes; the method's name, its parameter and its prompt stay.
+
+(The prompt begins with a fixed day: "For you, today is always Monday 23 November 2026". Without it the model would count from the
+real date of today, and your run would print other dates than this lesson. A real booking system sends the real date.)
 
 The usual slip: keeping `String` and parsing the JSON yourself. It works, until the day the model adds a sentence
 before the JSON; with the record as the return type, LangChain4j sends the schema and does the parsing.
@@ -116,14 +127,23 @@ before the JSON; with the record as the return type, LangChain4j sends the schem
 Press **Check**.
 :::
 
-:::step{type=task task=classify_topic title="Your turn: classify with an enum" file="15-structured/src/main/java/com/setu/Reader.java" line="13-14"}
-Add a method to `Reader`: `Topic topic(String message)`, annotated with
-`@UserMessage("Which team should handle this passenger message? {{it}}")`.
+:::step{type=task task=classify_topic title="Your turn: classify with an enum" file="15-structured/src/main/java/com/setu/Reader.java" line="14-15"}
+Add a second method to `Reader`, for the complaints team:
 
-The usual slip: returning `String` instead of `Topic`. The model then answers in free text ("This message is a
-complaint about a delay"), and your code has nothing to `switch` on. (The template's `{{it}}` could also be
-`{{message}}` here: we tried, and it works, because this project is compiled with parameter names. `{{it}}` works
-either way.)
+| | |
+|---|---|
+| its name | `topic` |
+| it takes | the passenger's message, a `String` |
+| it returns | the team that should handle it, a `Topic` |
+| the model reads | `Which team should handle this passenger message?`, then one space, then the message |
+
+The method above it and the complaint example show how a message gets into the text.
+
+The usual slip: returning `String` instead of `Topic`. The model then answers in free text ("Customer Support should handle this
+complaint about a delayed service and lack of announcements."), and your code has nothing to `switch` on.
+
+Now open `Setu.java`, the program. Remove the `//` in front of its last lines, from `passengers + 1` to the end of the loop:
+they need the record and the method you have just made. Then run it:
 
 ```bash run
 cd /workspace/15-structured && mvn -q compile exec:java
@@ -133,16 +153,12 @@ Press **Check**.
 :::
 
 :::step{type=try title="Fields, not paragraphs, and one wrong date"}
-:::diagram{name="l4j-structured"}
-The real extraction: the shape is guaranteed, the date is not.
-:::
-
-(We ran it twice more on 26 November: exactly this output both times, the wrong date included. The gateway's log
-shows the enum schema with its six values, `"strict": true`, and the answer `{"value":"TIMETABLE"}`.)
+The program reads two bookings and sorts four messages. One real run:
 
 ```text
 $ mvn -q compile exec:java
-TripRequest[from=Pune, to=Karjat, date=2026-11-26, passengers=3]
+TripRequest[from=Pune, to=Karjat, date=2026-11-28, passengers=3]
+TripRequest[from=Pune, to=Ratnagiri, date=2027-03-01, passengers=2]
 passengers + 1 = 4
 COMPLAINT  <- The 7:15 was 40 minutes late again and nobody announced anything!
 LUGGAGE  <- Can I carry a bicycle on the Konkan Breeze?
@@ -150,24 +166,46 @@ REFUND  <- I cancelled yesterday, where is my money?
 TIMETABLE  <- Does the Monsoon Mail stop at Khandala?
 ```
 
-A real `TripRequest`: `trip.passengers() + 1` is arithmetic on an `int`, no parsing in sight. Four messages, four
-sensible queues: the late train is a COMPLAINT, the bicycle is LUGGAGE, the missing money is a REFUND.
+Two real `TripRequest`s: `trip.passengers() + 1` is arithmetic on an `int`, no parsing in sight. Now check the values.
 
-Now look at the date. The message said "this coming Saturday", the prompt said today is 2026-11-23 (a Monday), and the
-model answered **2026-11-26**, which is a Thursday. Saturday is 2026-11-28. The schema guaranteed a string in the date
-field; nothing guaranteed the right date. Models are poor at calendar arithmetic, for the same reason they are poor at
-counting (chapter 4): they predict likely text, they do not compute. The fix is to let Java compute: the model can
-extract "Saturday" as a word, and `LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.SATURDAY))` does the
-arithmetic. Chapter 19 gives Setu tools for exactly this.
+**The first date is right.** The message said "this coming Saturday", the prompt said that today is Monday 23 November, and
+that Saturday is the 28th.
+
+**The second date is wrong.** This was the message: "2 tickets from Pune to Ratnagiri for the day after my exam, please. The
+exam is on the last Thursday of February." In February 2027 that Thursday is the 25th, so the passenger wants to travel on
+**26 February**. The model answered 1 March. We asked ten times: seven times 1 March, three times 5 March, and
+never the right day.
+
+:::diagram{name="l4j-structured"}
+The real extraction: the shape is guaranteed, the date is not.
+:::
+
+The schema guaranteed a text in the date field; nothing guaranteed the right date. A model predicts likely text, it does not
+compute. One easy step, "the coming Saturday", works. Several steps in a row (go to February, find its last Thursday, add a
+day) go wrong, and the wrong answer looks exactly as sure as the right one.
+
+The fix is to let Java compute. The model takes out what the passenger wrote, and Java does the calendar:
+
+```java
+LocalDate exam = LocalDate.of(2027, 2, 1).with(TemporalAdjusters.lastInMonth(DayOfWeek.THURSDAY));
+System.out.println(exam.plusDays(1));      // 2027-02-26
+```
+
+Chapter 19 gives Setu tools for exactly this.
+
+**The four messages** went to four sensible teams. But maybe your last line says `OTHER`. We asked "Does the Monsoon Mail stop at
+Khandala?" twenty times: `TIMETABLE` 14 times, `OTHER` 6 times. The enum guarantees one of six values, not always the
+same one, and the model sees only their names. So tell it what a name means. With the words "TIMETABLE is for times, stops
+and running days of trains; OTHER only if no team fits." in the prompt, the answer was `TIMETABLE` twenty times out of twenty.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 With a strict JSON schema, can the model return a `TripRequest` with the wrong destination?
 :::
-- [ ] No: the schema guarantees correct answers
-- [x] Yes: the schema guarantees the shape, not that the values are right
-- [ ] No: LangChain4j checks the values
+- [ ] No: the schema makes sure that the answer is right
+- [x] Yes: the schema fixes the shape, not the facts
+- [ ] No: LangChain4j compares the values with the message
 :::explain
 Strict schemas remove parsing failures, not mistakes. Validate important values in Java (is "Karjat" a real station?
 is the date in the future?) before acting on them.
@@ -178,9 +216,9 @@ is the date in the future?) before acting on them.
 :::question
 Why is an enum a good return type for classification?
 :::
-- [x] The model can only choose one of your values, and your code can switch on it
-- [ ] Enums are cheaper in tokens
-- [ ] The model understands Java enums natively
+- [ ] An enum needs fewer tokens than a word of text
+- [ ] The model has learned the enums of Java by heart
+- [x] The answer is always one of your own values
 :::explain
 The schema lists the allowed values, so the answer is always one your code handles. A free-text answer like "probably
 a refund question" would need parsing.
@@ -191,11 +229,12 @@ a refund question" would need parsing.
 :::question
 What do `@Description` annotations on record fields do?
 :::
-- [ ] Nothing at run time
-- [x] They become descriptions in the JSON schema, which the model reads
-- [ ] They validate the values
+- [x] They tell the model what each field means
+- [ ] They check the values that the model returns
+- [ ] They are notes for programmers, nothing more
 :::explain
-They are instructions per field. "travel date as YYYY-MM-DD" is how the model knew which date format to use.
+They become descriptions in the JSON schema, which the model reads: instructions for each field. "travel date as YYYY-MM-DD"
+is how the model knew which date format to use.
 :::
 :::
 
@@ -224,6 +263,7 @@ You can now:
 Next, chapter 16: streaming. Answers that appear word by word, like ChatGPT's.
 
 :::photo{src="/lesson-images/langchain4j/l4j-15-notes.webp" alt="Sketchnote, Answers as Java objects (records, enums and a JSON schema): Return a record or an enum, and LangChain4j sends a strict JSON schema. The shape is guaranteed; the values are not. The flow: Message, JSON schema, Model's JSON, TripRequest. What we found: 4 messages, 4 right queues from the enum; this coming Saturday became a Thursday, twice; let Java do the date arithmetic; check important values before acting." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (The Saturday that became a Thursday was a mistake of the course's older model, gpt-4o-mini. The
+newer model gets that date right, and the exam's date wrong.)
 :::
 :::

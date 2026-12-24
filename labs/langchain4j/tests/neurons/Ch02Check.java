@@ -33,6 +33,18 @@ class Ch02Check {
         });
     }
 
+    /** train makes its guesses with fire: while fire is wrong, a failed training says nothing about train. */
+    static boolean fireIsRight() {
+        return Neuron.fire(new double[] {1, 0}, new double[] {0.5, 0.5}, -0.4) == 1
+                && Neuron.fire(new double[] {0, 0}, new double[] {0.9, 0.9}, -0.1) == 0
+                && Neuron.fire(new double[] {1, 1}, new double[] {0.5, -0.5}, 0.0) == 0;
+    }
+
+    static void failTraining(String message) {
+        R.fail("train_neuron", fireIsRight() ? message
+                : "Neuron.train makes its guesses with Neuron.fire, which is not right yet: finish the task before this one (neuron_fire) first.");
+    }
+
     static String mistakes(double[][] xs, int[] ys, Neuron.Weights w) {
         for (int i = 0; i < xs.length; i++) {
             if (Neuron.fire(xs[i], w.w(), w.bias()) != ys[i]) {
@@ -53,7 +65,7 @@ class Ch02Check {
                 Neuron.Weights w = Neuron.train((double[][]) s[1], (int[]) s[2], 20, 0.1);
                 String wrong = w == null ? "train returned null" : mistakes((double[][]) s[1], (int[]) s[2], w);
                 if (wrong != null) {
-                    R.fail("train_neuron", "After training on " + s[0] + " for 20 epochs the neuron still gets an example wrong: " + wrong
+                    failTraining("After training on " + s[0] + " for 20 epochs the neuron still gets an example wrong: " + wrong
                             + ". For each example: error = answer - fire(...); then add rate * error * input to each weight, and rate * error to the bias.");
                     return;
                 }
@@ -69,7 +81,7 @@ class Ch02Check {
             Neuron.Weights w = Neuron.train(xs, ys, 200, 0.1);
             String wrong = mistakes(xs, ys, w);
             if (wrong != null) {
-                R.fail("train_neuron", "The neuron learned AND and OR, but not a new rule from 40 examples (200 epochs): " + wrong
+                failTraining("The neuron learned AND and OR, but not a new rule from 40 examples (200 epochs): " + wrong
                         + ". Make sure every epoch goes through every example, and updates use that example's own inputs.");
                 return;
             }

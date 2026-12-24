@@ -9,8 +9,8 @@ public final class Models {
     private Models() {
     }
 
-    // TODO (task chat_model): build an OpenAiChatModel with OpenAiChatModel.builder(): the baseUrl, the apiKey,
-    //   and the model name "ai-chat" (the alias the LabBox gateway gives this course).
+    // TODO (task chat_model): a chat model that talks to the server at baseUrl, with the key apiKey. The model's name is
+    //   "ai-chat", the alias of this course.
     public static ChatModel chatModel(String baseUrl, String apiKey) {
         return null;
     }

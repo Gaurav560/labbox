@@ -30,7 +30,7 @@ class Ch25Check {
             String longQuestion = "Please tell me everything about the Konkan Breeze. ".repeat(7);
             try {
                 setu.chat(longQuestion);
-                R.fail("question_limit", "A " + longQuestion.length() + "-character question went through. In validate(...), return fatal(TOO_LONG) when userMessage.singleText().length() > MAX.");
+                R.fail("question_limit", "A " + longQuestion.length() + "-character question went through. When the question is longer than MAX, validate must return a fatal result with the message TOO_LONG.");
                 return;
             } catch (InputGuardrailException e) {
                 if (!e.getMessage().contains(QuestionLimit.TOO_LONG)) {
@@ -54,6 +54,13 @@ class Ch25Check {
                 R.fail("question_limit", "Short questions should reach the model: return success() when the question is not too long.");
                 return;
             }
+            try {
+                setu.chat("x".repeat(QuestionLimit.class.getDeclaredField("MAX").getInt(null) + 1));
+                R.fail("question_limit", "A question of 301 characters went through: one more than MAX is already too long.");
+                return;
+            } catch (InputGuardrailException e) {
+                // refused, as it should be
+            }
             R.pass("question_limit", "Over 300 characters never reaches the model: refused for free, before a single token is paid for.");
         });
     }
@@ -67,7 +74,7 @@ class Ch25Check {
             String got = setu.chat("Ravi's number?");
             String want = "Call Ravi on [number removed] or [number removed] today.";
             if (!want.equals(got)) {
-                R.fail("phone_redactor", "Every mobile number in the answer should become [number removed]: return successWith(MOBILE.matcher(text).replaceAll(REMOVED)).", want, got);
+                R.fail("phone_redactor", "Every mobile number in the answer should become [number removed]. When MOBILE finds a number, let the answer pass with a new text (successWith).", want, got);
                 return;
             }
             FAKE.script = b -> FakeOpenAi.Reply.text("The Ratnagiri fare is Rs 420 and the train number is 12345.");

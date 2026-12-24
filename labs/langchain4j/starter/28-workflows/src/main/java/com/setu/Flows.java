@@ -14,19 +14,19 @@ public final class Flows {
         return AgenticServices.agentBuilder(type).chatModel(model).outputKey(outputKey).build();
     }
 
-    // TODO (task conditional_route): send each message to one desk, by the "topic" in the scope:
-    //   AgenticServices.conditionalBuilder()
-    //     .subAgents(scope -> scope.readState("topic", Topic.OTHER) == Topic.REFUND, the RefundDesk agent)
-    //     .subAgents(scope -> scope.readState("topic", Topic.OTHER) == Topic.TIMETABLE, the TimetableDesk agent)
-    //     .subAgents(scope -> the topic is neither, the GeneralDesk agent)
-    //   Build each desk with agent(Experts.RefundDesk.class, model, "reply"), and so on. Then build().
+    // TODO (task conditional_route): return a workflow that sends each message to exactly one desk, by the "topic" in the scope:
+    //     REFUND to Experts.RefundDesk,
+    //     TIMETABLE to Experts.TimetableDesk,
+    //     every other topic to Experts.GeneralDesk.
+    //   The helper method agent above builds a desk. Every desk stores its answer as "reply".
+    //   A topic may be missing in the scope: read it with Topic.OTHER as the default.
     public static UntypedAgent desks(ChatModel model) {
         return null;
     }
 
-    // TODO (task review_loop): improve the reply until it scores 0.8: AgenticServices.loopBuilder()
-    //   .subAgents(agent(Review.ReplyScorer.class, model, "score"), agent(Review.ReplyEditor.class, model, "reply"))
-    //   .maxIterations(3).exitCondition(scope -> scope.readState("score", 0.0) >= 0.8).build()
+    // TODO (task review_loop): return a loop of two agents: Review.ReplyScorer stores its number as "score", then
+    //   Review.ReplyEditor stores a better text as "reply". Stop as soon as the score is 0.8 or more, and after
+    //   three rounds in any case.
     public static UntypedAgent reviewLoop(ChatModel model) {
         return null;
     }

@@ -59,89 +59,128 @@ Every one of them is itself an agent, so they nest: this chapter's help desk is 
 condition and whose third step is a loop.
 
 :::diagram{name="l4j-workflow"}
-Real runs on 26 November, with the number of model calls each took.
+Four runs, one box for each step. A reply that scores below 0.8 takes two calls more: an edit, and a new score.
 :::
 
-Conditions and exit tests are plain Java lambdas that read the scope, so **code** makes every decision about which
-step runs next.
+Conditions and exit tests are plain Java lambdas (small functions, written `scope -> ...`) that read the scope. So **code**
+makes every decision about which step runs next.
 :::
 
 :::step{type=example title="Worked example: two checks at once" file="28-workflows/src/main/java/com/setu/Flows.java" line="13-15"}
-When two agents do not depend on each other, a parallel workflow runs them at the same time (only to read, it is not
-in your project). Here a complaint is summarised for the duty manager while its urgency is rated:
+When two agents do not depend on each other, a parallel workflow runs them at the same time. Here a complaint is summarised
+for the duty manager while its urgency is rated (only to read; it is not in your project):
 
 ```java
-AgenticServices.parallelBuilder()
+UntypedAgent report = AgenticServices.parallelBuilder()
         .subAgents(summaryAgent, urgencyAgent)          // both read "message" from the scope
-        .executor(Executors.newFixedThreadPool(2))      // two threads: the calls overlap
         .output(scope -> scope.readState("urgency") + ": " + scope.readState("summary"))
+        .build();
+Object text = report.invoke(Map.of("message", "The 7:15 was 40 minutes late again and nobody announced anything!"));
+```
+
+```text
+MEDIUM: The 7:15 service was 40 minutes late again, and no announcements were made.
+```
+
+An `UntypedAgent` is a workflow without an interface of its own: you give it a map of values for the scope. `output(...)`
+combines what the two agents wrote into one result. LangChain4j runs each agent on its own thread.
+
+Two calls that overlap finish in about the time of the slower one. In three runs of this example the parallel workflow took
+1.1 to 1.7 seconds. A sequence of the same two agents took 2.7 to 3.5 seconds. The cost is the same: two calls are two calls.
+:::
+
+:::step{type=concept title="Routing with conditions" file="28-workflows/src/main/java/com/setu/TopicClassifier.java" line="10-12"}
+`conditionalBuilder()` takes pairs: a condition, and the agent that runs when the condition is true. Here is one that answers
+a passenger in the right language (only to read):
+
+```java
+UntypedAgent writers = AgenticServices.conditionalBuilder()
+        .subAgents(scope -> scope.readState("language", "en").equals("mr"), marathiWriter)
+        .subAgents(scope -> !scope.readState("language", "en").equals("mr"), englishWriter)
         .build();
 ```
 
-Two calls that overlap finish in about the time of the slower one, instead of the two added together. The cost is
-the same: two calls are two calls. `output(...)` combines what the sub-agents wrote into the workflow's result.
-:::
+`scope.readState("language", "en")` reads the value `language` from the scope. The second argument is the default: the value
+you get when nobody has written a language. In a real run with `language` set to `mr`, only the Marathi writer was called.
+Without any language, only the English one was.
 
-:::step{type=concept title="Routing with conditions" file="28-workflows/src/main/java/com/setu/Flows.java" line="17-25"}
-`conditionalBuilder()` takes pairs of a condition and an agent:
+**Every agent whose condition is true runs.** There is no "else". So check two things when you write conditions:
 
-```java
-.subAgents(scope -> scope.readState("topic", Topic.OTHER) == Topic.REFUND, refundDesk)
-```
+- They must not overlap. The second quick check shows what happens if they do.
+- Together they must cover every case. A message that matches no condition gets no reply at all.
 
-`readState("topic", Topic.OTHER)` reads the classifier's answer, with a default if it is missing. Every agent whose
-condition is true runs. So the conditions must not overlap (the second quick check shows what happens if they do), and together they must cover every topic:
-REFUND, TIMETABLE, and "neither" for everything else. A message that matched no condition would get no reply.
-
-The three desks are in `Experts.java`: each is an agent with its own instructions and the output key `reply`.
+In Setu's desk the value to read is `topic`, which the classifier of chapter 27 writes. It is a `Topic`, an enum, so it can
+be compared with `==`. The three desks are in `Experts.java`, each an agent with its own instructions.
 :::
 
 :::step{type=task task=conditional_route title="Your turn: route to a desk" file="28-workflows/src/main/java/com/setu/Flows.java" line="17-25"}
-Finish `Flows.desks(model)`:
+`Flows.desks(model)` returns `null`. Make it return a conditional workflow in which exactly one desk answers:
 
-1. start with `AgenticServices.conditionalBuilder()`;
-2. `.subAgents(scope -> scope.readState("topic", Topic.OTHER) == Topic.REFUND, agent(Experts.RefundDesk.class, model,
-   "reply"))`;
-3. the same for `Topic.TIMETABLE` and `Experts.TimetableDesk`;
-4. a third pair for every other topic (neither REFUND nor TIMETABLE) and `Experts.GeneralDesk`, then `.build()`.
+| `topic` in the scope | Who answers |
+|---|---|
+| `REFUND` | `Experts.RefundDesk` |
+| `TIMETABLE` | `Experts.TimetableDesk` |
+| `FARES`, `COMPLAINT`, `OTHER`, or nothing at all | `Experts.GeneralDesk` |
 
-The usual slip: leaving out the third pair. There is no error. We tried it on 26 November with the topic OTHER ("Do
-you sell gift cards?"): no desk ran, and the workflow's answer was `null`.
+Build each desk with the helper method `agent(type, model, outputKey)` at the top of the file. Every desk stores its answer
+under the same name, `reply`, because the next step of the help desk reads it there.
+
+Two usual slips:
+
+- **No third desk.** For "Do you sell gift cards?" (topic `OTHER`) no desk runs, and there is no error: the workflow's
+  answer is `null`. In the whole help desk the next agent then misses the reply: `Missing argument: reply`.
+- **`||` in the third condition.** "Not REFUND **or** not TIMETABLE" is true for every topic, so two desks run.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="A loop with a ceiling" file="28-workflows/src/main/java/com/setu/Review.java" line="13-25"}
-The review loop has two agents from `Review.java`: `ReplyScorer` reads `reply` and writes `score` (a `double` from 0
-to 1), and `ReplyEditor` reads `reply` and writes a better `reply`.
+A loop runs its agents again and again until a condition is true. The station's notice board has room for 200 characters, and
+the office writes long notices (only to read):
 
 ```java
-AgenticServices.loopBuilder()
-        .subAgents(scorer, editor)
-        .maxIterations(3)
-        .exitCondition(scope -> scope.readState("score", 0.0) >= 0.8)
+UntypedAgent shorten = AgenticServices.loopBuilder()
+        .subAgents(noticeShortener)                     // reads "notice", writes a shorter "notice"
+        .maxIterations(4)
+        .exitCondition(scope -> scope.readState("notice", "").length() <= 200)
         .build();
 ```
 
-The exit condition is tested after each sub-agent, so a reply that scores 0.8 at once leaves before the editor runs:
-one call. A reply that never scores 0.8 stops after three rounds: six calls. **`maxIterations` is a cost ceiling**: a
-loop without one, with a strict scorer, would call the model until your budget ran out. (Without the call, the
-ceiling is 2,147,483,647 rounds: we read the default in the 1.24 jar, `Integer.MAX_VALUE`.)
+A real run with a notice of 318 characters: 250 after the first round, 179 after the second. That fits, so the loop ended
+after two calls. With a board of only 100 characters it never got there: the model would not leave out more, and after four
+rounds `maxIterations(4)` ended the loop, with 173 characters.
+
+Three things to know:
+
+- **The exit condition is tested after each agent**, not only at the end of a round. With two agents in the loop, the second
+  one may never run.
+- The first agent always runs: nothing is tested before it.
+- **`maxIterations` is a cost ceiling.** Without it the loop may run 2,147,483,647 rounds (the largest `int` in Java), or
+  until your budget is gone.
+
+Setu's review loop has two agents, both in `Review.java`. One gives the reply a score, the other writes a better reply:
+
+| Agent | Reads | Writes |
+|---|---|---|
+| `ReplyScorer` | `reply` | `score`, a number from 0.0 to 1.0 |
+| `ReplyEditor` | `reply` | `reply`, a better text |
 :::
 
-:::step{type=task task=review_loop title="Your turn: the review loop" file="28-workflows/src/main/java/com/setu/Flows.java" line="27-33"}
-Finish `Flows.reviewLoop(model)`:
+:::step{type=task task=review_loop title="Your turn: the review loop" file="28-workflows/src/main/java/com/setu/Flows.java" line="27-32"}
+`Flows.reviewLoop(model)` returns `null`. Make it return a loop of the scorer and then the editor, each storing its result
+under the name in the table above. A score of 0.8 is good enough, and three rounds are the most you want to pay for:
 
-1. `AgenticServices.loopBuilder()`;
-2. `.subAgents(agent(Review.ReplyScorer.class, model, "score"), agent(Review.ReplyEditor.class, model, "reply"))`;
-3. `.maxIterations(3)`;
-4. `.exitCondition(scope -> scope.readState("score", 0.0) >= 0.8)`, then `.build()`.
+| The scores that come back | What must happen |
+|---|---|
+| 0.8 at once | One call: the loop ends before the editor runs |
+| 0.3, then 0.9 | Score, edit, score: three calls |
+| 0.2 every time | Three rounds, six calls, then it stops |
 
-The usual slip: forgetting `.maxIterations(3)`. On a good reply nothing seems wrong; on a reply the scorer never
-likes, the loop has no ceiling at all (see above).
+The usual slip is to forget the maximum. With a good reply nothing seems wrong. With a reply that the scorer never likes,
+the loop has no end.
 
-`Flows.desk(model)` joins everything: classifier, desks, review loop. `Trace` prints the start of every prompt, so
-you can see each agent work:
+`Flows.desk(model)`, below it, joins everything: classifier, desks, review loop. `Trace` prints each model call, the start of
+the prompt and then the answer, so you can watch the agents work:
 
 ```bash run
 cd /workspace/28-workflows && mvn -q compile exec:java
@@ -151,59 +190,70 @@ Press **Check**.
 :::
 
 :::step{type=try title="Three paths through one workflow"}
-```text
-$ mvn -q compile exec:java
+One real run. Your words may differ:
 
+```text
 > I cancelled my Ratnagiri ticket 3 days before, how much do I get back?
   [model call] Which team should handle this passenger message? Answer with...
-  [model call] You handle refunds. Cancelled 24 hours or more before depart...
+    -> REFUND
+  [model call] You handle refunds. More facts, the refund rules: cancelled ...
+    -> You’ll receive a full refund of Rs 420, since you cancelled more than 24 hours before departure. It should arrive within 5 working days.
   [model call] Score this reply to a railway passenger from 0.0 to 1.0: 1.0...
-You will receive a full refund for your Ratnagiri ticket since you cancelled it 3 days before departure. Refunds typically take 5 working days to process.
+    -> 0.5
+  [model call] Rewrite this reply to a railway passenger: at most two sente...
+    -> You’re eligible for a full refund of Rs 420 because you cancelled more than 24 hours before departure. Refund processing may take up to 5 working days.
+  [model call] Score this reply to a railway passenger from 0.0 to 1.0: 1.0...
+    -> 0.9
+You’re eligible for a full refund of Rs 420 because you cancelled more than 24 hours before departure. Refund processing may take up to 5 working days.
 
 > When does the Monsoon Mail reach Karjat?
   [model call] Which team should handle this passenger message? Answer with...
+    -> TIMETABLE
   [model call] You handle timetable questions, using only the facts. Answer...
+    -> The Monsoon Mail reaches Karjat at 18:40.
   [model call] Score this reply to a railway passenger from 0.0 to 1.0: 1.0...
-  [model call] Rewrite this reply to a railway passenger: at most two sente...
-  [model call] Score this reply to a railway passenger from 0.0 to 1.0: 1.0...
-The Monsoon Mail arrives in Karjat at 18:40 and departs from Pune at 16:05. Please check the schedule for any updates.
+    -> 1.0
+The Monsoon Mail reaches Karjat at 18:40.
 
 > the review loop alone, on a bad reply:
   [model call] Score this reply to a railway passenger from 0.0 to 1.0: 1.0...
+    -> 0.0
   [model call] Rewrite this reply to a railway passenger: at most two sente...
+    -> We’re sorry for the inconvenience. We’re checking on your refund and will share any updates as soon as we can.
   [model call] Score this reply to a railway passenger from 0.0 to 1.0: 1.0...
-score 0.8: Dear passenger, we sincerely apologize for the inconvenience you've experienced. While we cannot guarantee specific outcomes, we are working to resolve the issue as quickly as possible.
+    -> 0.9
+score 0.9: We’re sorry for the inconvenience. We’re checking on your refund and will share any updates as soon as we can.
 ```
 
-(We ran it again on 26 November. The refund path was the same, word for word. This time the Monsoon Mail reply,
-"The Monsoon Mail arrives at Karjat at 18:40. It operates daily from Pune.", passed review at once, so the run took
-9 calls, not 11. The bad reply again scored 0.8 after one edit, worded differently.)
+Follow the three paths. The refund message went to the refund desk, which used the 24-hour rule and the fare correctly. The
+scorer gave it 0.5, so the editor made the words more careful ("You’ll receive" became "You’re eligible for"), and the
+new text passed. The timetable question passed at once. The bad reply ("SO sorry!!!", a free ticket, a call from the manager)
+lost its promises in one edit.
 
-Follow the trace. The refund message went to the refund desk, which applied the 24-hour rule correctly, and the
-reply passed review at once. The timetable question went to the timetable desk; its reply scored below 0.8, was
-rewritten and passed. The bad reply ("SO sorry!!!", a free ticket, a personal call from the manager) lost its
-promises in one edit.
+Three lessons from the runs in the lab:
 
-Two real lessons from this run:
-
-1. **Agents multiply calls.** Three jobs took 11 model calls. On our first attempt, the run stopped half-way with
-   `Too many requests: the limit is 20 a minute`: the gateway's rate limit, reached after two runs in one minute.
-   Count calls per request before you go live, and set budgets.
-2. **The same input can take another path.** In an earlier run, the Monsoon Mail reply ("The Monsoon Mail reaches
-   Karjat at 18:40. It operates daily from Pune.") passed review at once. A score from a model is a model's
-   judgement, not a measurement: the loop's ceiling keeps it safe either way.
+1. **Agents multiply calls.** Three jobs took 11 model calls, in five runs of five. Your gateway allows 60 calls a minute, and
+   every provider has such a limit. Count the calls of one request before you go live, and set a budget.
+2. **A score from a model is a judgement, not a measurement.** The desk wrote exactly the same refund reply many times, and
+   the scorer gave it 0.0, 0.4, 0.5 or 0.7. The ceiling keeps the loop safe either way.
+3. **A score measures only what its prompt asks for.** In one experiment the editor could read the passenger's message too.
+   In five runs of five it then replaced the answer with "Your refund depends on the ticket’s fare and cancellation rules, so
+   please check your cancellation receipt for the amount", or words like it. The Rs 420 was gone, and the scorer gave this
+   empty reply 1.0: kind, clear, two sentences, no promises. Nothing in its prompt asks whether the reply is **useful**. So
+   test the whole desk with golden questions, as in chapter 26, before you trust a loop.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-A scorer that never gives more than 0.5 meets this loop. How many model calls does one review take?
+A scorer that never gives more than 0.5 meets Setu's review loop. How many model calls does one review take?
 :::
-- [ ] One
-- [ ] It never stops
-- [x] Six: three rounds of score and edit, then `maxIterations` stops it
+- [ ] Two: one score, then one edit
+- [ ] As many as the budget allows
+- [x] Six: three scores, three edits
 :::explain
-We tried it on 26 November with an exit score of 1.1, which nothing can reach: exactly six calls, then it stopped.
-The ceiling is the point. Without it, a strict scorer would loop until the budget or the rate limit stopped it.
+Three rounds of two agents, then `maxIterations(3)` ends the loop. In a test with an exit score of 1.1, which nothing can
+reach, it was exactly six calls. Notice what runs last: the editor. When the ceiling ends the loop, nobody has scored the text
+that goes out.
 :::
 :::
 
@@ -211,13 +261,13 @@ The ceiling is the point. Without it, a strict scorer would loop until the budge
 :::question
 Two desks' conditions are both true for one message. What happens?
 :::
-- [ ] Only the first runs
-- [x] Both run, you pay for both, and you cannot count on which `reply` is kept
-- [ ] The workflow fails
+- [ ] Only the desk that you gave first runs
+- [x] Both run, and one reply overwrites the other
+- [ ] The workflow stops with an error message
 :::explain
-Every agent with a true condition runs. We tried it five times on 26 November with the refund desk and the general
-desk both true: both ran every time (two calls), and the reply that was kept was sometimes the refund desk's,
-sometimes the general desk's, whichever order we gave them. Make the conditions exclusive, and cover every case.
+Agents whose conditions are true run at the same time, and each writes `reply`. The one that finishes last wins. In six runs
+with the refund desk and the general desk, both were called and paid for every time. Three times the refund desk's answer was
+kept, and three times the general desk's "I don’t know the refund amount". Make the conditions exclusive.
 :::
 :::
 
@@ -225,20 +275,21 @@ sometimes the general desk's, whichever order we gave them. Make the conditions 
 :::question
 What does a parallel workflow save?
 :::
-- [x] Time: independent calls overlap
-- [ ] Money: parallel calls are cheaper
-- [ ] Tokens
+- [x] Waiting time, because the calls overlap
+- [ ] Money, because two calls are billed as one
+- [ ] Tokens, because the agents share one prompt
 :::explain
-Each call is billed the same. Parallel runs only reduce how long the passenger waits.
+Each call sends its own prompt and is billed as usual. Only the waiting gets shorter.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: workflows in practice"}
-**Exit at the end.** `.testExitAtLoopEnd(true)` checks the exit condition only after a whole round, when every
-sub-agent must run before stopping.
+**Exit at the end.** `.testExitAtLoopEnd(true)` checks the exit condition only after a whole round. Use it when every agent
+of the loop must run before the loop may stop.
 
-**Errors.** Every workflow builder has `.errorHandler(...)`, which can retry a failed step, skip it, or stop. Rate
-limits (`429`) are worth retrying after a pause; a missing scope value is a bug.
+**Errors.** Every workflow builder has `.errorHandler(...)`. It decides what happens when an agent fails: run it again, put a
+result of your own in its place, or stop. Rate limits (`429`) are worth another try after a pause. A missing scope value is a
+bug: repair it.
 
 **Parallel over a list.** `parallelMapperBuilder()` runs one agent for each item of a list in the scope, for example
 one summary per complaint in a batch.
@@ -258,6 +309,6 @@ You can now:
 Next, chapter 29: supervisor agents. A model plans which agents to call, and in which order.
 
 :::photo{src="/lesson-images/langchain4j/l4j-28-notes.webp" alt="Handwritten notes titled Workflows, code decides the path, agents do the steps: a workflow joins agents with code, one after another, by a condition, in a loop or at the same time, and every workflow is itself an agent; classify, a condition picks one desk, score the reply, edit if below 0.8, stop at 0.8 or after 3 rounds; three jobs took 9 to 11 model calls; a scorer that never passes took exactly 6 calls; with no desk for a topic the answer is null; with two true conditions both run and either reply may win" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (The three jobs took 9 to 11 calls with an older model; today they take 11.)
 :::
 :::

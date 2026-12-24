@@ -7,7 +7,7 @@ description: "Learn AI engineering in Java with LangChain4j: how language models
   with LangChain4j, model parameters, hallucinations and token costs, AI Services, prompt templates, structured output,
   streaming, chat memory, a Spring Boot AI API, tools, MCP clients and servers, embedding stores, RAG, local models,
   guardrails, observability and testing, and agents and agentic workflows, by building Setu, the passenger help desk
-  of Sahyadri Rail, with LangChain4j 1.24."
+  of Sahyadri Rail, with LangChain4j 1.25."
 language: java
 track: ai
 tags: [java, ai, langchain4j]
@@ -22,21 +22,23 @@ before_you_start:
     use a small web service.
   needs:
   - know: Java, meaning classes, interfaces, lists, maps and records
-    why: Every chapter writes Java with LangChain4j.
+    why: You write Java in every chapter, first plain Java, then with LangChain4j.
     lab: java-basics
     where: chapters 1 to 16
   - know: Building a small REST endpoint (helpful for the later chapters)
     why: The help desk goes on the web in the last part.
     lab: spring-boot-first-api
     where: chapters 3 to 7, Your first endpoints to Configuration and profiles
-image: labbox/langchain4j:v1
+image: labbox/langchain4j:v2
 resources: m
 workspace:
   mount_path: /workspace
   shell: /bin/bash
   # Maven's own Java process at about half its memory (244 to 122 MB measured on a Spring Boot app, builds about 20%
   # faster); the learner's app is untouched. Owner, 2 December: memory savings per lab.
-  env: { MAVEN_OPTS: "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k" }
+  # The last option: the embedding model of chapter 5 loads a native library (ONNX Runtime). Without it Java 25 prints four
+  # WARNING lines before the program's own output.
+  env: { MAVEN_OPTS: "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k --enable-native-access=ALL-UNNAMED" }
   network: lab
 llm:
   enabled: true
@@ -142,12 +144,12 @@ chapters:
   folder: 04-tokens
   tasks:
   - id: count_tokens
-    title: count tokens like gpt-4o-mini
+    title: count tokens like the model
     xp: 20
     hints:
-    - Tokens.count returns 0. The ESTIMATOR above it already knows gpt-4o-mini's tokenizer.
-    - OpenAiTokenCountEstimator has a method that counts the tokens in one text.
-    - Return what ESTIMATOR.estimateTokenCountInText gives for the text.
+    - Tokens.count returns 0. The ESTIMATOR above it already knows the model's tokenizer; count has to ask it.
+    - OpenAiTokenCountEstimator has two counting methods, one for a single text and one for a list of chat messages. You need the first.
+    - The lesson's example calls the method you need, estimateTokenCountInText. Return what it gives for text.
     examples:
     - call: count("Lonavala")
       gives: '3'
@@ -272,7 +274,7 @@ chapters:
     hints:
     - ask returns an empty string. Build ChatCompletionCreateParams with its builder first.
     - 'The params builder takes the model alias, then addSystemMessage and addUserMessage, then build().'
-    - 'Send with client.chat().completions().create(params); the text is in choices().get(0).message().content(), an Optional.'
+    - 'Send the parameters with create. Then walk to the text: the first of choicesOrThrow(), its messageOrThrow(), its content(), which is an Optional.'
     examples:
     - call: ask(client, "Which trains do you run?")
       gives: Setu's answer as a String
@@ -291,7 +293,7 @@ chapters:
     - The model name is the gateway's alias for this course, ai-chat. Return the built model as a ChatModel.
     examples:
     - call: chatModel(gateway, key).chat("Hello")
-      gives: a real answer from gpt-4o-mini
+      gives: a real answer from the model (gpt-6-luna)
   - id: system_message
     title: send a system message and a user message
     xp: 20
@@ -317,7 +319,7 @@ chapters:
     - Add the temperature call before build(), with the value zero as a double.
     examples:
     - call: steadyModel(...).chat(a slogan question) three times
-      gives: the same slogan three times
+      gives: slogans that hardly change
   - id: short_answer
     title: limit one answer's length
     xp: 20
@@ -354,7 +356,7 @@ chapters:
     - Join them into one string for SystemMessage.from(...), send it with the question, and return the answer's text.
     examples:
     - call: ask(model, "Does the Konkan Breeze run on Tuesdays?")
-      gives: No, it does not run on Tuesdays.
+      gives: No. The Konkan Breeze runs daily except Tuesday.
 - id: usage
   title: Response metadata and token usage
   file: chapters/12-usage.md
@@ -370,7 +372,7 @@ chapters:
     - Return a new Usage made from the input token count and the output token count.
     examples:
     - call: usage(response to "Hi!")
-      gives: Usage[inputTokens=37, outputTokens=9]
+      gives: Usage[inputTokens=36, outputTokens=17]
   - id: answer_cost
     title: turn tokens into dollars
     xp: 20
@@ -380,7 +382,7 @@ chapters:
     - Add the input part and the output part; the price constants are doubles, so keep them first in the formula.
     examples:
     - call: dollars(new Usage(180, 60))
-      gives: '0.000063'
+      gives: '0.000048'
 - id: ai-services
   title: AI Services
   file: chapters/13-ai-services.md
@@ -430,7 +432,7 @@ chapters:
     hints:
     - LangChain4j refuses ask(...) because it does not know where station and question go.
     - The UserMessage annotation holds the template; the V annotation names the blank a parameter fills.
-    - Put the template from the TODO on the method, and V("station"), V("question") (with @) on the two parameters.
+    - Put the sentence from the TODO on the method, with station and question in double braces, and give each of the two parameters a V annotation with the same name.
     examples:
     - call: ask("Lonavala", "Where is the cloakroom?")
       gives: 'user message: A passenger at Lonavala station asks: Where is the cloakroom?'
@@ -475,7 +477,7 @@ chapters:
     - Pass each partial response to onToken, complete the future in onCompleteResponse, and completeExceptionally in onError.
     examples:
     - call: stream(model, "Why do trains slow down on a ghat?", print)
-      gives: 56 pieces, the first after about a second
+      gives: about 40 pieces, the first after about a second
   - id: token_stream
     title: a streaming AI Service
     xp: 20
@@ -513,7 +515,7 @@ chapters:
     - call: chat("ravi", "What did I lose?") after Ravi lost an umbrella
       gives: your umbrella
     - call: chat("asha", "What did I lose?")
-      gives: a question back, not Ravi's umbrella
+      gives: an answer that knows nothing about Ravi's umbrella
 - id: rest-api
   title: An AI REST API with Spring Boot
   file: chapters/18-rest-api.md
@@ -569,7 +571,7 @@ chapters:
     - Pass the RailTools object to that method, with the chat model, then build().
     examples:
     - call: chat("3 tickets to Karjat this Saturday?")
-      gives: 28 November, Rs 420
+      gives: the date of the coming Saturday, and Rs 420
       note: the model called nextDate and fare
 - id: mcp-client
   title: 'MCP: using a filesystem MCP server'
@@ -586,7 +588,7 @@ chapters:
     - The command is mcp-server-filesystem followed by the folder; give the transport to DefaultMcpClient.builder() with the key notices.
     examples:
     - call: filesystem(notices).listTools()
-      gives: 14 tools, list_directory and read_text_file among them
+      gives: 18 tools, list_directory and read_text_file among them
   - id: mcp_tool_provider
     title: offer only two of the tools
     xp: 20
@@ -666,7 +668,7 @@ chapters:
     - An EmbeddingStoreIngestor with a recursive splitter of 300 characters and overlap 30, the model and a store ingests them.
     examples:
     - call: ingest(model, docs)
-      gives: a store with about 10 pieces, each knowing its file_name
+      gives: a store with 12 pieces, each knowing its file_name
   - id: rag_answer
     title: answer from the rules
     xp: 20
@@ -746,7 +748,7 @@ chapters:
     hints:
     - onResponse is empty, so nothing is counted.
     - context.chatResponse().metadata().tokenUsage() has inputTokenCount() and outputTokenCount().
-    - Increment calls, then addAndGet each token count to its AtomicInteger.
+    - Increment calls first. Then, only when tokenUsage() is not null, use addAndGet to add each count to its AtomicInteger.
     examples:
     - call: two questions, 42 tokens in and 8 out each
       gives: 2 calls, 84 in, 16 out
@@ -756,7 +758,7 @@ chapters:
     hints:
     - passRate returns 0 without asking anything.
     - Loop over the golden list, ask assistant.chat(question), and test the answer with contains(...).
-    - Lower-case both texts with Locale.ROOT, count the passes, and divide by the list size as a double.
+    - Lower-case both texts with Locale.ROOT. Count the passes, print a MISSED line for every other answer, and divide by the list size as a double.
     examples:
     - call: 4 golden questions, 3 answered right
       gives: '0.75'
@@ -841,7 +843,7 @@ chapters:
     - Add CONTEXT with supervisorContext, and the SUMMARY response strategy, then build().
     examples:
     - call: 'invoke("2 adults to Ratnagiri next Sunday: date and total fare?")'
-      gives: 2026-11-29 and 840 rupees
+      gives: the date of the coming Sunday, and 840 rupees
 - id: capstone
   title: 'Capstone: Setu goes live'
   file: chapters/30-capstone.md

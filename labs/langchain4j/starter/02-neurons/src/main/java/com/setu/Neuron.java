@@ -10,15 +10,15 @@ public final class Neuron {
     private Neuron() {
     }
 
-    // TODO (task neuron_fire): multiply each input by its weight, add them up, add the bias.
-    //   Return 1 if the total is greater than 0, otherwise 0.
+    // TODO (task neuron_fire): weigh the inputs, add the bias once, and decide: 1 when the total is greater than 0,
+    //   otherwise 0. It must work for any number of inputs.
     public static int fire(double[] inputs, double[] weights, double bias) {
         return 0;
     }
 
-    // TODO (task train_neuron): the perceptron rule. Start with every weight and the bias at 0. For each epoch, for
-    //   each example x with answer y: guess = fire(x, w, bias); error = y - guess;
-    //   then w[i] += rate * error * x[i] for every input, and bias += rate * error. Return the weights.
+    // TODO (task train_neuron): learn the weights and the bias from the examples, with the perceptron rule (the five
+    //   steps in the lesson). xs[k] are the inputs of example k, ys[k] is its right answer.
+    //   Go through all the examples `epochs` times, starting from zeros, and return what you learned.
     public static Weights train(double[][] xs, int[] ys, int epochs, double rate) {
         return new Weights(new double[xs[0].length], 0);
     }

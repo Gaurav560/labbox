@@ -12,8 +12,8 @@ public class UsageLog implements ChatModelListener {
     final AtomicInteger inputTokens = new AtomicInteger();
     final AtomicInteger outputTokens = new AtomicInteger();
 
-    // TODO (task usage_listener): count every response. Add 1 to calls, and add the response's input and output
-    //   tokens (context.chatResponse().metadata().tokenUsage()) to inputTokens and outputTokens.
+    // TODO (task usage_listener): LangChain4j calls this method after every answer. Count the call, and add the answer's
+    //   tokens, in and out, to the two totals.
     @Override
     public void onResponse(ChatModelResponseContext context) {
     }

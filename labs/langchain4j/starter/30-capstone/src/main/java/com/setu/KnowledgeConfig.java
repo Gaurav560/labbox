@@ -21,23 +21,26 @@ import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
 @Configuration
 public class KnowledgeConfig {
 
-    // TODO (task rules_store): index the rule book when the app starts, as chapter 23 did, but from the classpath:
-    //   List<Document> docs = ClassPathDocumentLoader.loadDocuments("rules", new TextDocumentParser());
-    //   ingest them into a new InMemoryEmbeddingStore with an EmbeddingStoreIngestor (DocumentSplitters.recursive(300, 30),
-    //   the embedding model, the store), and return the store.
+    // TODO (task rules_store): the rule book is empty. Fill it when the app starts, as in chapter 23: pieces of at most 300
+    //   characters, up to 30 of overlap. One thing is new: the files are inside the app, in the resources folder
+    //   "rules", so a different loader reads them. The classes you need are imported above. Return the store
+    //   when it is full.
     @Bean
     EmbeddingStore<TextSegment> rulesStore(EmbeddingModel embeddingModel) {
         return new InMemoryEmbeddingStore<>();
     }
 
-    /** The only ContentRetriever bean, so every @AiService uses it. */
+    /**
+     * The only ContentRetriever bean, so every @AiService uses it. Its threshold is lower than chapter 23's 0.7: for "Can I
+     * bring my dog?" the pets rules score only 0.687.
+     */
     @Bean
     ContentRetriever rulesRetriever(EmbeddingStore<TextSegment> rulesStore, EmbeddingModel embeddingModel) {
         return EmbeddingStoreContentRetriever.builder()
                 .embeddingStore(rulesStore)
                 .embeddingModel(embeddingModel)
                 .maxResults(3)
-                .minScore(0.7)
+                .minScore(0.65)
                 .build();
     }
 }

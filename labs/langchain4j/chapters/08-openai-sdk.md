@@ -19,17 +19,26 @@ The SDK (`com.openai:openai-java`) has three pieces you will use:
 |---|---|---|
 | The client | `OpenAIClient`, built with `OpenAIOkHttpClient.builder()` | Holds the base URL, the key, timeouts and retries; one per application |
 | The request | `ChatCompletionCreateParams` | A typed request: `.model(...)`, `.addSystemMessage(...)`, `.addUserMessage(...)` |
-| The response | `ChatCompletion` | `choices().get(0).message().content()` |
+| The response | `ChatCompletion` | The JSON of chapter 7 as Java objects: a list of choices, in each a message, in it the content |
 
 The call itself reads like the API's address: `client.chat().completions().create(params)` sends a POST to
 `/chat/completions`. Underneath it is exactly chapter 7's request; you can see the same JSON in `lab requests`.
 
-Two details make the SDK feel like modern Java:
+Three details to know before you write the call:
 
-1. **Optional.** `message().content()` returns an `Optional<String>`, because a message can have no text (when the
-   model asks to call a tool instead, chapter 19). `orElse("")` gives the text or an empty string.
-2. **From the environment.** `OpenAIOkHttpClient.fromEnv()` reads `OPENAI_API_KEY` and `OPENAI_BASE_URL` by itself.
+1. **Optional.** A response comes from another computer, so any field in it can be missing. Version 5 of the SDK, which this
+   course uses, says so in its types: a getter returns an `Optional`, a box that holds one value or nothing. `choices()`
+   gives an `Optional<List<Choice>>`, not the list.
+2. **`...OrThrow()`.** Most getters have a second form for a field that must be there: `choicesOrThrow()` gives the list
+   itself, `messageOrThrow()` the message, and a clear exception if it is missing. For the text of a message, stay with
+   `content()`: a message may have no text (when the model asks to call a tool instead, chapter 19), and that is no error.
+   `orElse("")` gives the text, or an empty text when there is none.
+3. **From the environment.** `OpenAIOkHttpClient.fromEnv()` reads `OPENAI_API_KEY` and `OPENAI_BASE_URL` by itself.
    Your task passes them in explicitly, so the check can point the client at a test server.
+
+Much code on the web is still written for version 4, where `choices()` was the list. In version 5,
+`completion.choices().get(0)` does not compile: "method get in class java.util.Optional<T> cannot be applied to given types".
+When you see that message, use the `...OrThrow()` form.
 
 **Check yourself:** why does a whole application usually share one client? (It holds a connection pool and settings;
 creating one per request wastes connections and time.)
@@ -68,28 +77,57 @@ OpenAIClient client = OpenAIOkHttpClient.builder()
 
 For Setu the base URL is the gateway's, which `Setu.java` reads from `OPENAI_BASE_URL`. A base URL is the address of
 the API without the endpoint: the SDK adds `/chat/completions` itself.
+
+A request is built the same way. This one is not Setu's either: a small translator, which then prints two facts about the response.
+
+```java
+ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
+        .model("ai-chat")
+        .addSystemMessage("Translate the user's sentence into Marathi. Answer with the translation only.")
+        .addUserMessage("The train is ten minutes late.")
+        .build();
+ChatCompletion completion = client.chat().completions().create(params);
+System.out.println("why it stopped: " + completion.choicesOrThrow().get(0).finishReasonOrThrow());
+System.out.println("tokens: " + completion.usage().orElseThrow().totalTokensOrThrow());
+```
+
+It prints:
+
+```text
+why it stopped: stop
+tokens: 47
+```
+
+Read the last lines from left to right, with chapter 7's JSON in mind: the list of choices, its first element (number 0), and in
+it the finish reason. The `usage` stands beside the choices, so it is asked for on `completion` itself.
 :::
 
 :::step{type=task task=sdk_client title="Your turn: the client" file="08-openai-sdk/src/main/java/com/setu/Sdk.java" line="16-19"}
-Finish `Sdk.client(baseUrl, apiKey)`: build an `OpenAIClient` with `OpenAIOkHttpClient.builder()`, the base URL and the
-key: `return OpenAIOkHttpClient.builder().baseUrl(baseUrl).apiKey(apiKey).build();`
+Finish `Sdk.client(baseUrl, apiKey)`: return an `OpenAIClient` whose requests go to the server at `baseUrl`, with the key
+`apiKey`. Setu needs no other setting. The first builder above shows the pattern.
 
-The usual slip: a base URL that already ends in `/chat/completions`. The SDK adds that path itself, so the request
-goes to `.../chat/completions/chat/completions`, which does not exist.
+The usual slip: adding `/chat/completions` to the base URL. The SDK adds that path itself, so the request
+goes to `.../chat/completions/chat/completions`, which does not exist. Hand `baseUrl` to the builder as it is.
 
 Press **Check**.
 :::
 
 :::step{type=task task=sdk_ask title="Your turn: ask the question" file="08-openai-sdk/src/main/java/com/setu/Sdk.java" line="21-26"}
-Finish `Sdk.ask(client, question)`:
+Finish `Sdk.ask(client, question)`. It sends one request to the model `ai-chat`: Setu's instructions (`SYSTEM`) as the system
+message, then the passenger's question, unchanged, as the user message. What it returns:
 
-1. build `ChatCompletionCreateParams` with `.model("ai-chat")`, `.addSystemMessage(SYSTEM)` and
-   `.addUserMessage(question)`;
-2. send it with `client.chat().completions().create(params)`;
-3. return the first choice's message content, `orElse("")`.
+| The first choice's message | `ask` returns |
+|---|---|
+| has a text | that text, as a plain `String` |
+| has no text | `""`, an empty text, and no exception |
 
-The usual slip: `.content().get()`. It works for ordinary answers, and throws `NoSuchElementException` the first
-time a message has no text (chapter 19's tool calls).
+The translator above shows the request. The way to the text is new: from the first choice go to its message, and from the message
+to its content.
+
+The usual slip: `.content().get()`. It works for ordinary answers, and throws a `NoSuchElementException` the first
+time a message has no text.
+
+Then run it:
 
 ```bash run
 cd /workspace/08-openai-sdk && mvn -q compile exec:java
@@ -99,18 +137,24 @@ Press **Check**.
 :::
 
 :::step{type=try title="The same answer, typed"}
+Two runs, one after the other. Your words will differ:
+
 ```text
 $ mvn -q compile exec:java
-We operate several trains on the Sahyadri Rail route between Pune, Lonavala, Karjat, and Ratnagiri. Popular trains include the Sahyadri Express and the Hill-View Special. Please check our schedule for specific times and services.
+Sahyadri Rail runs trains between Pune, Lonavala, Karjat, and Ratnagiri. Which route are you interested in?
 $ mvn -q compile exec:java
-Sahyadri Rail operates scenic trains between Pune, Lonavala, Karjat, and Ratnagiri. We offer various services including passenger trains for leisure travel. For specific train schedules and routes, please check our official website or contact our help desk.
+Hello! Sahyadri Rail runs trains between Pune, Lonavala, Karjat, and Ratnagiri. Please tell me your starting point and destination, and I can help narrow down the route.
 ```
 
-The same question as chapter 7, with not a line of JSON in your code. We ran it twice, and the two answers differ,
-because each token is sampled (chapter 6). (Two more runs on 26 November named no trains at all, and both sent the
-passenger to "our website": the invention below comes and goes, which makes it easy to miss in a quick test.) Now read the first answer again: "Popular trains include the **Sahyadri
-Express** and the **Hill-View Special**." Sahyadri Rail has no such trains. The model invented two plausible names,
-politely and with confidence. Keep that in mind; chapter 11 fixes it.
+The same question as chapter 7, with not a line of JSON in your code. The two answers differ, because each token is
+sampled (chapter 6).
+
+Now look for the name of a train. There is none, although the passenger asked for trains. The model was told about four
+stations and not about the timetable, and gpt-6-luna stays with what it was told. That is not something to rely on. When
+this chapter was first written, an older model, gpt-4o-mini, answered this same question once with "Popular trains include
+the **Sahyadri Express** and the **Hill-View Special**". Sahyadri Rail has no such trains: the older model had invented two
+plausible names, politely and with confidence. The new model did not do this in any of our six runs. It still invents other
+things: in chapter 11 you will catch it making up a rule, and you will fix it.
 
 Notice also what is still missing. The answer is a plain `String`, the call is OpenAI's own, and to switch Setu to
 another provider tomorrow, every line using the SDK would change.
@@ -121,21 +165,22 @@ another provider tomorrow, every line using the SDK would change.
 Sahyadri Rail decides to try a model from another company. How much of `Sdk.java` survives?
 :::
 - [ ] All of it: every model speaks the same API
-- [x] Little: the SDK's classes are OpenAI's; another provider means another SDK, or an OpenAI-compatible endpoint
-- [ ] None of the system message
+- [x] Little: its classes belong to OpenAI's SDK
+- [ ] Everything but the line with the model name
 :::explain
-Provider SDKs tie your code to the provider. An OpenAI-compatible endpoint helps for simple calls, but features differ.
-LangChain4j's `ChatModel` interface (chapter 9) keeps your code the same across 20+ providers.
+Provider SDKs tie your code to the provider. Another company means another SDK, or an endpoint that imitates OpenAI's. That
+helps for simple calls, but features differ. LangChain4j's `ChatModel` interface (chapter 9) keeps your code the same across
+20+ providers.
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why does `message().content()` return an `Optional`?
+Why does `content()` return an `Optional`?
 :::
-- [ ] To make the code longer
-- [x] A message may have no text, for example when the model asks to call a tool instead
-- [ ] Because the network might fail
+- [x] A message may have no text, only a tool request
+- [ ] The network may fail while the answer is read
+- [ ] The answer may be longer than a `String` can be
 :::explain
 A missing value is part of the API, not an error, so the type says so. Network failures are exceptions.
 :::
@@ -145,12 +190,12 @@ A missing value is part of the API, not an error, so the type says so. Network f
 :::question
 What does `OpenAIOkHttpClient.fromEnv()` read?
 :::
-- [x] The key and base URL from environment variables such as OPENAI_API_KEY and OPENAI_BASE_URL
-- [ ] A file in your home folder
-- [ ] Nothing: it connects without a key
+- [ ] A file with the key in your home folder
+- [ ] Nothing: it connects without any key at all
+- [x] Environment variables with key and address
 :::explain
-Configuration from the environment keeps keys out of code and lets the same program talk to OpenAI, a gateway, or a
-test server.
+`OPENAI_API_KEY` and `OPENAI_BASE_URL`, for example. Configuration from the environment keeps keys out of code and lets the
+same program talk to OpenAI, a gateway, or a test server.
 :::
 :::
 
@@ -178,6 +223,6 @@ You can now:
 Next, chapter 9: LangChain4j. One `ChatModel` interface for every provider, and Setu's first LangChain4j app.
 
 :::photo{src="/lesson-images/langchain4j/l4j-08-notes.webp" alt="Sketchnote, The OpenAI Java SDK (the same call, with typed classes): Java classes for every request and answer, so the compiler checks your call. The request sent is the one from chapter 7. The flow: OpenAIClient, ChatCompletionCreateParams, create(params), content(): Optional. What we found: two runs, two different answers; once it invented two train names; content() is empty when a tool is called; it ties your code to one provider." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (The two invented train names came from the course's older model, gpt-4o-mini.)
 :::
 :::

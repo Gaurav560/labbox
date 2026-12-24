@@ -29,6 +29,15 @@ class Ch28Check {
 
     /** Classify as the given topic; each desk answers with its own name, so the check sees which desk ran. */
     static String route(String topic) {
+        desksAnswer(topic);
+        UntypedAgent desks = Flows.desks(model());
+        DeskWorkflow flow = AgenticServices.sequenceBuilder(DeskWorkflow.class)
+                .subAgents(AgenticServices.agentBuilder(TopicClassifier.class).chatModel(model()).outputKey("topic").build(), desks)
+                .outputKey("reply").build();
+        return flow.handle("a message");
+    }
+
+    static void desksAnswer(String topic) {
         FAKE.reset();
         FAKE.script = b -> {
             if (b.contains("Which team should handle")) return FakeOpenAi.Reply.text(topic);
@@ -37,36 +46,66 @@ class Ch28Check {
             if (b.contains("Apologise once")) return FakeOpenAi.Reply.text("general desk");
             return FakeOpenAi.Reply.text("?");
         };
-        UntypedAgent desks = Flows.desks(model());
-        DeskWorkflow flow = AgenticServices.sequenceBuilder(DeskWorkflow.class)
-                .subAgents(AgenticServices.agentBuilder(TopicClassifier.class).chatModel(model()).outputKey("topic").build(), desks)
-                .outputKey("reply").build();
-        return flow.handle("a message");
     }
 
     @Test
     void conditionalRoute() {
         R.task("conditional_route", () -> {
             if (Flows.desks(model()) == null) {
-                R.fail("conditional_route", "Flows.desks(model) returned null. Build it with AgenticServices.conditionalBuilder(), one .subAgents(condition, desk) per desk, and .build().");
+                R.fail("conditional_route", "Flows.desks(model) returned null. Build a conditional workflow, with one pair of a condition and an agent for each desk.");
                 return;
             }
-            String[][] cases = {{"REFUND", "refund desk"}, {"TIMETABLE", "timetable desk"}, {"COMPLAINT", "general desk"}, {"OTHER", "general desk"}};
+            String[][] cases = {{"REFUND", "refund desk"}, {"TIMETABLE", "timetable desk"}, {"FARES", "general desk"}, {"COMPLAINT", "general desk"}, {"OTHER", "general desk"}};
             for (String[] c : cases) {
                 String got = route(c[0]);
                 int deskCalls = FAKE.chatRequests.size() - 1;
                 if (deskCalls != 1) {
-                    R.fail("conditional_route", "For a " + c[0] + " message exactly one desk should answer, but " + deskCalls + " did. Make the conditions exclusive: REFUND, TIMETABLE, and neither.",
+                    R.fail("conditional_route", "For a " + c[0] + " message exactly one desk should answer, but " + deskCalls + " did. " + (deskCalls == 0 ? "No condition was true for this topic, so nobody would answer the passenger. The third desk takes every topic that the other two do not."
+                            : "Two conditions were true at the same time. Make sure that only one can be."),
                             "1 desk", deskCalls + " desks");
                     return;
                 }
                 if (!c[1].equals(got)) {
-                    R.fail("conditional_route", "A " + c[0] + " message went to the wrong desk. Check each condition: scope.readState(\"topic\", Topic.OTHER) == Topic.REFUND, and so on.", c[1], String.valueOf(got));
+                    R.fail("conditional_route", "A " + c[0] + " message went to the wrong desk, or its answer was not stored as \"reply\". Look at the condition in front of each desk.", c[1], String.valueOf(got));
                     return;
                 }
             }
+            // Nobody wrote a topic: the general desk answers this too.
+            desksAnswer("OTHER");
+            String broke = "";
+            try {
+                Flows.desks(model()).invoke(Map.of("message", "a message"));
+            } catch (RuntimeException e) {
+                broke = R.shortError(e);
+            }
+            if (!broke.isEmpty() || FAKE.chatRequests.size() != 1 || !FAKE.lastChat().contains("Apologise once")) {
+                R.fail("conditional_route", "Every topic reaches the right desk. But when there is no topic in the scope at all, the general desk should answer. Read the topic with a default: scope.readState(name, default).",
+                        "general desk", broke.isEmpty() ? FAKE.chatRequests.size() + " desks" : broke);
+                return;
+            }
             R.pass("conditional_route", "Code chose the desk, not the model: REFUND, TIMETABLE and everything else each went to their own agent.");
         });
+    }
+
+    /** More calls than three rounds can need. */
+    static final int TOO_MANY = 12;
+
+    /** One run of the review loop. Writes down who was called; a loop that never ends is stopped, because the fake model then refuses. */
+    static String review(UntypedAgent loop, String reply, List<String> calls, java.util.function.UnaryOperator<String> model) {
+        calls.clear();
+        FAKE.reset();
+        FAKE.script = b -> {
+            if (calls.size() >= TOO_MANY) return FakeOpenAi.Reply.error(400, "the check stopped an endless loop");
+            String agent = b.contains("Score this reply") ? "score" : "edit";
+            calls.add(agent);
+            return FakeOpenAi.Reply.text(model.apply(agent));
+        };
+        try {
+            return String.valueOf(loop.invokeWithAgenticScope(Map.of("reply", reply)).agenticScope().readState("reply"));
+        } catch (RuntimeException e) {
+            if (calls.size() < TOO_MANY) throw e;
+            return null;
+        }
     }
 
     @Test
@@ -74,23 +113,14 @@ class Ch28Check {
         R.task("review_loop", () -> {
             UntypedAgent loop = Flows.reviewLoop(model());
             if (loop == null) {
-                R.fail("review_loop", "Flows.reviewLoop(model) returned null. Build it with AgenticServices.loopBuilder(), .subAgents(scorer, editor), .maxIterations(3), .exitCondition(...) and .build().");
+                R.fail("review_loop", "Flows.reviewLoop(model) returned null. Build a loop with the scorer and the editor, a maximum of three rounds, and a condition for leaving it.");
                 return;
             }
             List<String> calls = new CopyOnWriteArrayList<>();
-            FAKE.reset();
-            FAKE.script = b -> {
-                if (b.contains("Score this reply")) {
-                    calls.add("score");
-                    return FakeOpenAi.Reply.text(calls.stream().filter("score"::equals).count() == 1 ? "0.3" : "0.9");
-                }
-                calls.add("edit");
-                return FakeOpenAi.Reply.text("We are sorry. Your refund will reach you in 5 working days.");
-            };
-            var res = loop.invokeWithAgenticScope(Map.of("reply", "Hello!!! So sorry!!! We will refund you everything immediately, I promise, today, now."));
-            String reply = String.valueOf(res.agenticScope().readState("reply"));
+            String reply = review(loop, "Hello!!! So sorry!!! We will refund you everything immediately, I promise, today, now.", calls,
+                    agent -> agent.equals("edit") ? "We are sorry. Your refund will reach you in 5 working days." : calls.size() == 1 ? "0.3" : "0.9");
             if (!List.of("score", "edit", "score").equals(calls)) {
-                R.fail("review_loop", "Score 0.3, then an edit, then 0.9 should stop the loop. Put the scorer first and the editor second, and exit when scope.readState(\"score\", 0.0) >= 0.8.",
+                R.fail("review_loop", "Score 0.3, then an edit, then 0.9 should stop the loop. The scorer goes first and the editor second, and the loop ends when the \"score\" in the scope is 0.8 or more.",
                         "[score, edit, score]", calls.toString());
                 return;
             }
@@ -98,14 +128,20 @@ class Ch28Check {
                 R.fail("review_loop", "The editor's new reply should replace \"reply\" in the scope: build it with outputKey \"reply\".", "We are sorry. Your refund...", reply);
                 return;
             }
-            calls.clear();
-            FAKE.script = b -> {
-                calls.add(b.contains("Score this reply") ? "score" : "edit");
-                return FakeOpenAi.Reply.text(b.contains("Score this reply") ? "0.2" : "Still not good.");
-            };
-            loop.invokeWithAgenticScope(Map.of("reply", "Bad reply"));
+            // Exactly 0.8 is good enough: the editor must not run.
+            review(loop, "Good reply", calls, agent -> agent.equals("score") ? "0.8" : "Changed for nothing.");
+            if (!List.of("score").equals(calls)) {
+                R.fail("review_loop", "A reply that scores exactly 0.8 is good enough, so the loop should end after one call. Leave the loop at 0.8 or more, not only above 0.8.", "[score]", calls.toString());
+                return;
+            }
+            review(loop, "Bad reply", calls, agent -> agent.equals("score") ? "0.2" : "Still not good.");
+            if (calls.size() >= TOO_MANY) {
+                R.fail("review_loop", "With a reply that never scores 0.8 your loop had no end: the check stopped it after " + TOO_MANY + " model calls. Give the loop a maximum of three rounds. In real life every round costs money.",
+                        "6 calls, then it stops", TOO_MANY + " calls and still going");
+                return;
+            }
             if (calls.size() != 6) {
-                R.fail("review_loop", "A reply that never scores 0.8 should stop after 3 rounds (6 model calls): set .maxIterations(3).", "6 calls", calls.size() + " calls");
+                R.fail("review_loop", "A reply that never scores 0.8 should stop after three rounds, which is 6 model calls. Look at the maximum of the loop.", "6 calls", calls.size() + " calls");
                 return;
             }
             R.pass("review_loop", "Score, edit, score: out as soon as it is good, and never more than three rounds, so the bill has a ceiling.");

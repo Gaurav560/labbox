@@ -13,8 +13,8 @@ public class NoPhoneNumbers implements OutputGuardrail {
     public static final Pattern MOBILE = Pattern.compile("(?<!\\d)(\\+91[ -]?)?[6-9]\\d{4}[ -]?\\d{5}(?!\\d)");
     public static final String REMOVED = "[number removed]";
 
-    // TODO (task phone_redactor): if the answer's text contains a mobile number (MOBILE.matcher(text).find()),
-    //   return successWith(the text with every number replaced by REMOVED). Otherwise return success().
+    // TODO (task phone_redactor): every answer passes as it is. If its text contains a mobile number (the pattern MOBILE
+    //   finds one), let the answer pass with REMOVED in the place of every number.
     @Override
     public OutputGuardrailResult validate(AiMessage responseFromLLM) {
         return success();

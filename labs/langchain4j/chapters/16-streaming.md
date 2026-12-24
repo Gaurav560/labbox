@@ -5,8 +5,7 @@ felt broken.
 
 ChatGPT never feels like that, because its answers appear word by word while the model is still writing. Chapter 6
 explained why that is possible: a model produces one token at a time. **Streaming** sends each piece to you as soon as
-it exists, so the first words appear in under a second, and the passenger reads while the rest arrives.
-
+it exists, so the first words appear after about a second, and the passenger reads while the rest arrives.
 
 Text that arrives a piece at a time is older than chat. Teleprinters such as the **Teletype Model 33** (1963) printed each character the moment it came down the line, about ten a second, and early computer users read every answer that way.
 
@@ -37,14 +36,26 @@ pieces arrive, on another thread:
 | `onError(Throwable)` | If anything fails | Tell the user, log it |
 
 Because the callbacks happen later, on another thread, your method cannot simply `return` the answer. The standard
-Java tool for "a result that arrives later" is `CompletableFuture`: create one, complete it in `onCompleteResponse`
-(or `completeExceptionally` in `onError`), and return it. The caller can then wait with `get()`, or attach more work.
+Java tool for "a result that arrives later" is `CompletableFuture`: an empty box that somebody fills later. A small example
+(only to read):
+
+```java
+CompletableFuture<String> later = new CompletableFuture<>();   // the box, still empty
+new Thread(() -> later.complete("done")).start();              // another thread fills it
+System.out.println(later.get());                               // waits until it is filled, then prints: done
+```
+
+`complete(value)` fills the box with a result. `completeExceptionally(error)` fills it with an error, and then `get()` throws an
+exception instead of returning. If nobody ever calls one of the two, `get()` waits forever.
+
+A streaming method does the same: it creates the future, returns it at once, and the callbacks fill it when the answer is
+complete or when something has failed.
 
 Underneath, the server keeps the HTTP response open and sends lines of **Server-Sent Events**: `data: {...one
 piece...}`, again and again, ending with `data: [DONE]`.
 
 :::diagram{name="l4j-streaming"}
-The measured run below: the first piece after 905 ms, all 56 after 2,103 ms.
+The measured run below: the first piece after 1,116 ms, all 39 after 1,576 ms.
 :::
 :::
 
@@ -73,12 +84,18 @@ model.chat(question, new StreamingChatResponseHandler() {
 :::
 
 :::step{type=task task=stream_tokens title="Your turn: stream with a handler" file="16-streaming/src/main/java/com/setu/Streams.java" line="26-31"}
-Finish `Streams.stream(model, question, onToken)`: create a `CompletableFuture<ChatResponse>`, call
-`model.chat(question, handler)` with a handler that passes each partial response to `onToken`, completes the future in
-`onCompleteResponse`, and completes it exceptionally in
-`onError`. Return the future.
+Finish `Streams.stream(model, question, onToken)`. It asks the model and returns a `CompletableFuture<ChatResponse>` at once, before
+the answer is there. Then your handler does the rest:
 
-The usual slip: completing the future in `onPartialResponse`. A future completes only once, so the caller gets the
+| What happens | What your handler does |
+|---|---|
+| a piece of text arrives | hands it to `onToken` (a `Consumer`: call its method `accept`) |
+| the answer is complete | the future gets the whole `ChatResponse` |
+| the call fails | the future gets the error, so that nobody waits forever |
+
+The handler's outline is in the example above; the future's two methods are in the concept before it.
+
+The usual slip: completing the future in `onPartialResponse`. A future is filled only once, so the caller gets the
 first piece instead of the whole answer.
 
 Press **Check**.
@@ -110,12 +127,13 @@ Forgetting `start()` is the classic mistake: everything compiles, and nothing ev
 :::
 
 :::step{type=task task=token_stream title="Your turn: a streaming AI Service" file="16-streaming/src/main/java/com/setu/Streams.java" line="33-37"}
-Finish `Streams.ask(setu, question, onToken)`: call `setu.chat(question)`, pass partial responses to `onToken`,
-complete a `CompletableFuture<String>` with the answer's text when complete (or exceptionally on an error), call
-`start()`, and return the future.
+Finish `Streams.ask(setu, question, onToken)`. It keeps the same promise with the AI Service: each piece goes to `onToken`, and the
+future that you return gets the **text** of the whole answer at the end (a `String` this time), or the error if the call
+fails. `onCompleteResponse` gives you a `ChatResponse`; the text is in its `aiMessage()`.
 
-The usual slip is the one the concept warned about: no `start()`. Everything compiles, and the future never
-completes.
+The usual slip is the one the concept warned about: no `start()`. Everything compiles, and the future is never filled.
+
+Now run it. The program streams one answer with your handler, each piece in brackets, and a second one through the AI Service:
 
 ```bash run
 cd /workspace/16-streaming && mvn -q compile exec:java
@@ -125,30 +143,40 @@ Press **Check**.
 :::
 
 :::step{type=try title="Watching the model write"}
+One real run. Your pieces and times will differ:
+
 ```text
 $ mvn -q compile exec:java
-[Tr][ains][ slow][ down][ on][ a][ g][hat][ due][ to][ the][ steep][ gradient][,][ which][ increases][ the][ risk][ of][ derail][ment][ and][ requires][ more][ controlled][ braking][ to][ maintain][ safety][.][ Additionally][,][ the][ reduction][ in][ speed][ helps][ manage][ the][ train]['s][ momentum][ and][ ensures][ the][ safety][ of][ passengers][ and][ cargo][ while][ navigating][ the][ challenging][ terrain][.]
-56 pieces; first after 905 ms, all after 2103 ms
-Sahyadri Rail operates scenic trains connecting Pune, Lonavala, Karjat, and Ratnagiri. We offer a range of services including express and local trains. For specific schedules and routes, please check our official website.
-(221 characters)
+[Tr][ains][ slow][ down][ on][ a][ g][hat][ because][ steep][ gradients][ and][ sharp][ curves][ make][ it][ harder][ to][ control][ speed][ and][ maintain][ traction][.][ Lower][ speeds][ also][ reduce][ strain][ on][ the][ brakes][ and][ help][ keep][ the][ train][ safe][.]
+39 pieces; first after 1116 ms, all after 1576 ms
+Sahyadri Rail runs trains between Pune, Lonavala, Karjat, and Ratnagiri. Which route would you like to travel?
+(110 characters)
 ```
 
-(We ran it twice more on 26 November: 55 pieces each time, the first after 1,325 and 1,160 ms, all after 2,188 and
-1,964 ms. The numbers move with the network and the provider's load; the gap between first and last stays.)
-
 The brackets show each piece exactly as it arrived: mostly one token each (`[ g][hat]` is the word "ghat" split by the
-tokenizer, as in chapter 4). The numbers are the point of this chapter: the **first piece arrived after 905 ms**, the
-whole answer after 2103 ms. Without streaming, the passenger would have stared at an empty box for over two seconds;
-with it, they start reading in under one. The total time is the same; the wait you **feel** is less than half.
+tokenizer, as in chapter 4).
+
+The numbers are the point of this chapter. The **first piece arrived after 1,116 ms**, the whole answer after 1,576 ms. For two
+short sentences that is a small win: most of the time passes before the model writes its first word. The longer the answer, the
+more streaming helps. We also asked for about 300 words on how a train climbs a ghat, three times:
+
+| Run | First piece | Whole answer |
+|---|---|---|
+| 1 | 833 ms | 3,658 ms |
+| 2 | 903 ms | 3,867 ms |
+| 3 | 1,050 ms | 4,174 ms |
+
+Without streaming, the passenger would stare at an empty box for four seconds. With it, they start reading after one. The total
+time is the same; the wait you **feel** is a quarter.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 Does streaming make the whole answer arrive sooner?
 :::
-- [ ] Yes, streaming makes the model faster
-- [x] No: the total time is about the same, but the first words appear much sooner
-- [ ] No, it makes everything slower
+- [ ] Yes: the model writes faster when it streams
+- [ ] No: the whole answer takes about twice as long
+- [x] No: only the first words arrive sooner
 :::explain
 The model writes at the same speed either way. Streaming changes when you see the words: time to first token is what
 users feel, total time is what the model needs.
@@ -159,9 +187,9 @@ users feel, total time is what the model needs.
 :::question
 Your streaming AI Service compiles and runs, but nothing ever prints. What did you forget?
 :::
-- [x] start() on the TokenStream
-- [ ] The system message
-- [ ] A bigger maxTokens
+- [ ] The system message in the interface
+- [x] The call of `start()` on the stream
+- [ ] A larger limit for the output tokens
 :::explain
 A TokenStream is only a description until start() is called.
 :::
@@ -171,9 +199,9 @@ A TokenStream is only a description until start() is called.
 :::question
 Where do you read the token usage of a streamed answer?
 :::
-- [ ] In each partial response
-- [x] In the ChatResponse given to onCompleteResponse
-- [ ] It is not available when streaming
+- [x] In the response that `onCompleteResponse` gets
+- [ ] In each partial response, added up by your code
+- [ ] Nowhere: a streamed answer has no token usage
 :::explain
 The complete response carries the metadata of chapter 12, so streaming costs nothing in observability.
 :::
@@ -186,8 +214,9 @@ from an AI Service method with the reactive module), and the page appends each p
 **Threads.** Callbacks run on LangChain4j's HTTP threads. Do quick work there (print, send to a socket); hand anything
 slow to your own executor.
 
-**Cancelling.** If the passenger closes the page, stop paying for tokens nobody will read: LangChain4j 1.24 lets a
-handler cancel the stream (`StreamingHandle.cancel()`; we checked it is in the lab's 1.24).
+**Cancelling.** If the passenger closes the page, stop paying for tokens nobody will read. The callback has a second form,
+`onPartialResponse(PartialResponse piece, PartialResponseContext context)`, and `context.streamingHandle().cancel()` stops the
+stream.
 
 **Errors mid-stream.** A connection can drop after half an answer. Decide what the user sees: the half answer with a
 note, or a retry.
@@ -204,6 +233,6 @@ You can now:
 Next, chapter 17: memory. Setu remembers what each passenger said earlier in the conversation.
 
 :::photo{src="/lesson-images/langchain4j/l4j-16-notes.webp" alt="Sketchnote, Streaming (show each piece as it arrives): The model writes one token at a time. Streaming hands you each piece at once, so the reader starts before the answer ends. The flow: Question, StreamingChatModel, onPartialResponse, onCompleteResponse. What we measured: first piece after 905 ms, all after 2103 ms; same total time, less waiting; a TokenStream does nothing until start(); token usage arrives in onCompleteResponse." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (Its two times are from an older run with gpt-4o-mini; the newer ones stand above.)
 :::
 :::

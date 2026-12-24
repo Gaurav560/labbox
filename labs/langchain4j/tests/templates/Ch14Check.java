@@ -28,7 +28,9 @@ class Ch14Check {
             if (!want.equals(got)) {
                 String hint = got != null && got.contains("{{")
                         ? "Some blanks are still empty: the keys of the map must be exactly train, destination and minutes."
-                        : "Fill the template with DELAY.apply(Map.of(\"train\", train, \"destination\", destination, \"minutes\", minutes)) and return .text().";
+                        : got != null && got.contains("Prompt")
+                        ? "That is the description of a Prompt object. Return the prompt's text."
+                        : "Fill the template DELAY with a map from each blank's name to its value, and return the text of the result.";
                 R.fail("prompt_template", "delayPrompt(\"Monsoon Mail\", \"Karjat\", 10) is not the filled-in template. " + hint, want, String.valueOf(got));
                 return;
             }
@@ -45,8 +47,8 @@ class Ch14Check {
                 desk = AiServices.create(StationDesk.class, OpenAiChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("ai-chat").build());
                 desk.ask("Lonavala", "Where is the cloakroom?");
             } catch (RuntimeException e) {
-                R.fail("template_service", "LangChain4j could not use StationDesk.ask: " + String.valueOf(e.getMessage()).lines().findFirst().orElse("")
-                        + ". Add @UserMessage(\"A passenger at {{station}} station asks: {{question}}\") to the method, and @V(\"station\"), @V(\"question\") to its parameters.");
+                R.fail("template_service", "LangChain4j could not use StationDesk.ask: " + R.firstLine(e)
+                        + ". The method needs the sentence with its two blanks in a @UserMessage, and each parameter needs a @V with the name of the blank it fills.");
                 return;
             }
             JsonNode req = FAKE.chat(-1);

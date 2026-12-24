@@ -13,9 +13,9 @@ public final class RailClient {
     private RailClient() {
     }
 
-    // TODO (task own_server_client): start your server with java and connect to it: a StdioMcpTransport whose
-    //   command is List.of("java", "-cp", classpath, "com.setu.RailMcpServer"), and a DefaultMcpClient with
-    //   key "sahyadri-rail" and that transport.
+    // TODO (task own_server_client): start your own server as a child process and connect to it, as in chapter 20.
+    //   The program is java; tell it where the classes are (-cp and the classpath) and which class to run.
+    //   The client's key is "sahyadri-rail".
     public static McpClient connect(String classpath) {
         return null;
     }

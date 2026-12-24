@@ -6,7 +6,7 @@ English?
 
 Language models do not read letters, and they do not read words. They read **tokens**, and everything about a model,
 what it costs, how fast it answers and how much it can remember, is measured in them. This chapter makes tokens
-visible, with the very tokenizer gpt-4o-mini uses, running offline in your lab.
+visible, with the tokenizer of the course's own model, OpenAI's gpt-6-luna, running offline in your lab.
 
 :::mission
 Count tokens the way the model does, see why the same question costs more in some languages, and fit a long chat
@@ -19,8 +19,8 @@ In chapter 3 you cut text into words. Models cut it into **tokens**: common word
 split into pieces, and anything (an emoji, a typo, a new place name) can always be spelled out from smaller pieces.
 Each token is then a number, an index in the model's vocabulary.
 
-Here is gpt-4o-mini's real tokenizer at work on some Setu text (we ran o200k_base again on 26 November: exactly these
-pieces and ids):
+Here is the real tokenizer of the course's model at work on some Setu text (it is called o200k_base; the number behind
+each piece is its id):
 
 ```text
 3 tokens: [L][onav][ala]  ids [43, 16531, 2528]
@@ -58,9 +58,10 @@ misspelling and new word became `UNKNOWN`, and languages that join words togethe
 fitted.
 :::
 
-OpenAI's GPT-2 (**2019**) applied BPE to raw bytes, so any text in any script can be encoded. The tokenizer of
-gpt-4o and gpt-4o-mini, called **o200k_base**, has about 200,000 tokens, roughly twice its predecessor's, with many more
-pieces for non-English languages. That change made Indian languages noticeably cheaper on newer models.
+OpenAI's GPT-2 (**2019**) applied BPE to raw bytes, so any text in any script can be encoded. The tokenizer that came with
+gpt-4o in **2024**, called **o200k_base**, has about 200,000 tokens, roughly twice its predecessor's, with many more
+pieces for non-English languages. That change made Indian languages noticeably cheaper. OpenAI's models since then,
+gpt-6-luna among them, still use it.
 
 :::solved
 **Any text, a fixed vocabulary.** Subword tokens let a model with a fixed list of about 200,000 pieces read every word in
@@ -71,32 +72,38 @@ every language, plus code and emoji, and that list is what models are priced in.
 - **1994** Philip Gage: byte pair encoding, for compression.
 - **2016** Sennrich, Haddow and Birch: subword units for translation.
 - **2019** GPT-2: byte-level BPE, any text at all.
-- **2024** o200k_base, the tokenizer of gpt-4o and gpt-4o-mini.
+- **2024** o200k_base arrives with gpt-4o; gpt-6-luna still uses it.
 :::
 :::
 
 :::step{type=example title="Worked example: counting tokens in Java" file="04-tokens/src/main/java/com/setu/Tokens.java" line="8"}
-LangChain4j can count tokens exactly as an OpenAI model will, offline, with `OpenAiTokenCountEstimator`:
+LangChain4j can count tokens the way an OpenAI model does, offline, with `OpenAiTokenCountEstimator`:
 
 ```java
-static final OpenAiTokenCountEstimator ESTIMATOR = new OpenAiTokenCountEstimator("gpt-4o-mini");
+static final OpenAiTokenCountEstimator ESTIMATOR = new OpenAiTokenCountEstimator("gpt-6-luna");
 ```
 
-It picks the right tokenizer for the model name (o200k_base for gpt-4o-mini). It does not call OpenAI; it runs the
-tokenizer inside your program. To count the tokens of a whole message list instead of one text, it also has
-`estimateTokenCountInMessages(...)` (only to read; you need only the text version today):
+It picks the right tokenizer for the model name (o200k_base for gpt-6-luna). It does not call OpenAI; it runs the
+tokenizer inside your program, so counting is free. It can count one text, or a whole list of chat messages:
 
 ```java
-int n = ESTIMATOR.estimateTokenCountInText("Pune to Lonavala");   // 6
+ESTIMATOR.estimateTokenCountInText("Pune to Lonavala");                   // 6: [P][une][ to][ L][onav][ala]
+ESTIMATOR.estimateTokenCountInMessages(List.of(UserMessage.from("Hi")));  // 8: a few extra tokens mark each message
 ```
+
+The second number is an estimate: every message is wrapped in a few tokens that say who is speaking, and their number
+differs a little from model to model. (gpt-6-luna itself counts 7 for this message.) You need only the text version today.
 
 Counting matters before you call a model, too: to check a question is not too long, to estimate a bill, or to decide
 what fits in the context window.
 :::
 
 :::step{type=task task=count_tokens title="Your turn: count like the model" file="04-tokens/src/main/java/com/setu/Tokens.java" line="13-16"}
-Finish `Tokens.count(text)`: return how many tokens gpt-4o-mini sees, by asking `ESTIMATOR`: one line,
-`return ESTIMATOR.estimateTokenCountInText(text);`.
+Finish `Tokens.count(text)`: return how many tokens the course's model reads in this one text. `ESTIMATOR` is ready at the
+top of the class, and the example above shows what you can ask it.
+
+`Setu.java` then prints the count for five short texts: a place name, the same question in three languages, and three
+emojis. Before you run it, guess: which of the three questions needs the most tokens?
 
 The usual slip: `text.length()`, which counts Java characters. It happens to give 6 for the three emojis, and 8
 instead of 3 for "Lonavala".
@@ -119,7 +126,7 @@ $ mvn -q compile exec:java
 ```
 
 The same question about the morning train: 9 tokens in English, 13 in Hinglish, and 18 in Marathi, twice the English.
-At the course model's prices ($0.15 per million input tokens) that is still a tiny fraction of a paisa per question,
+At the course model's prices ($0.10 per million input tokens) that is still a tiny fraction of a paisa per question,
 but across four hundred calls a day for a year, and with long answers in Marathi too, the language of your users is a
 real line in the budget.
 
@@ -130,7 +137,7 @@ is 3 tokens while the 38-letter English question is 9: the more common the words
 
 :::step{type=concept title="The context window"}
 A model reads its whole input at once, and that input has a hard size limit, counted in tokens: the **context window**.
-For gpt-4o-mini it is **128,000 tokens** (about 300 pages of English), and an answer can be up to 16,384 tokens long.
+For gpt-6-luna it is **1,050,000 tokens** (about 2,500 pages of English), and an answer can be up to 128,000 tokens long.
 GPT-3 in 2020 had 2,048.
 
 Everything you send counts against it: the instructions (the "system message"), the conversation so far, any documents
@@ -176,7 +183,7 @@ With a budget of 40 tokens, the model sees:
 ```
 
 With 40 tokens to spend, only the last two messages fit: 9 tokens, then 25 (34 in all); the next one, 14 tokens,
-would make 48. (Re-run on 26 November: the same output.) The model would know about the 7:15 Ghat Express and the lower
+would make 48. The model would know about the 7:15 Ghat Express and the lower
 berth, but not that the passenger is travelling with her grandmother, or that the trip is next Sunday. If the next
 question is "Which day did I say?", it cannot know. That is the trade-off of every chat memory: what to keep, and what
 it costs to keep it.
@@ -186,9 +193,9 @@ it costs to keep it.
 :::question
 A passenger's chat is 100 messages long, and each message is sent again with every new question. What grows fastest?
 :::
-- [ ] The answer length
-- [x] The input tokens per call, and so the cost and the wait
+- [ ] The length of each new answer
 - [ ] Nothing: the model remembers the chat for free
+- [x] The input tokens of every call
 :::explain
 The model has no memory, so the history is input every time. A long chat means long inputs, which cost more and make
 the model slower to start answering. Chapter 17 shows LangChain4j's chat memories, which keep it bounded.
@@ -199,9 +206,9 @@ the model slower to start answering. Chapter 17 shows LangChain4j's chat memorie
 :::question
 Why does the same question usually need more tokens in Marathi than in English?
 :::
-- [ ] Marathi words are longer
-- [x] The tokenizer learned its pieces mostly from English text, so other scripts get smaller pieces
-- [ ] The model translates it to English first
+- [ ] Marathi words are longer than English words
+- [x] The tokenizer learned mostly from English text
+- [ ] The model first translates Marathi into English
 :::explain
 Tokenizers learn their vocabulary from their training text. Pieces for frequent English words are whole words; for
 less frequent scripts they are smaller, so the same meaning takes more of them.
@@ -212,12 +219,12 @@ less frequent scripts they are smaller, so the same meaning takes more of them.
 :::question
 What counts against the context window?
 :::
-- [x] Everything sent in the request, plus the answer: instructions, history, documents and the question
-- [ ] Only the user's question
-- [ ] Only the model's answer
+- [x] The whole request and the answer
+- [ ] Only the passenger's newest question
+- [ ] The request, but not the answer
 :::explain
-The window covers input and output together. Pasting a long document into a prompt leaves less room for the
-conversation and the answer.
+The window covers input and output together: instructions, history, documents, the question and the answer. Pasting a long
+document into a prompt leaves less room for the conversation and the answer.
 :::
 :::
 
@@ -228,20 +235,20 @@ will build exactly that as a guardrail in chapter 25.
 **Every model has its own tokenizer.** Claude, Gemini and Llama each split text differently, so the same text is a
 different number of tokens. LangChain4j's `TokenCountEstimator` interface has an implementation per provider.
 
-**Output tokens cost more.** For gpt-4o-mini, output tokens cost four times as much as input tokens, and they are
+**Output tokens cost more.** For gpt-6-luna, output tokens cost five times as much as input tokens, and they are
 generated one at a time, so a long answer is both dearer and slower than a long question. Asking for short answers is
 the cheapest optimisation there is (chapter 10).
 
-**Long context is not free attention.** A model with a 128,000-token window can read 300 pages, but it uses the
-beginning and end of a long input more reliably than the middle. Retrieval (chapter 23) sends only the relevant pages
-instead.
+**Long context is not free attention.** A model with a million-token window can read thousands of pages, but you pay for
+every page on every call, and models tend to use the beginning and the end of a long input more reliably than the middle.
+Retrieval (chapter 23) sends only the relevant pages instead.
 :::
 
 :::step{type=recap}
 You can now:
 
 - explain tokens, subword pieces and why rare words and scripts take more of them;
-- count tokens exactly as gpt-4o-mini does, offline, with `OpenAiTokenCountEstimator`;
+- count the tokens of a text as the model does, offline, with `OpenAiTokenCountEstimator`;
 - explain the context window and what counts against it;
 - keep the newest part of a conversation that fits a token budget.
 

@@ -28,6 +28,19 @@ class Ch16Check {
         return OpenAiStreamingChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("ai-chat").build();
     }
 
+    /** The server answers with an error: the future must complete with it, not leave the caller waiting. */
+    static boolean failsWhenTheServerFails(java.util.function.Supplier<CompletableFuture<?>> call) throws InterruptedException {
+        FAKE.script = b -> FakeOpenAi.Reply.error(500, "the model server is down");
+        try {
+            call.get().get(5, TimeUnit.SECONDS);
+            return true;
+        } catch (java.util.concurrent.TimeoutException e) {
+            return false;
+        } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
+            return true;
+        }
+    }
+
     @Test
     void streamTokens() {
         R.task("stream_tokens", () -> {
@@ -39,7 +52,9 @@ class Ch16Check {
             try {
                 r = f.get(10, TimeUnit.SECONDS);
             } catch (java.util.concurrent.TimeoutException e) {
-                R.fail("stream_tokens", "The future never completed. Call model.chat(question, handler), and in onCompleteResponse complete the future with the ChatResponse.");
+                R.fail("stream_tokens", FAKE.chatRequests.isEmpty()
+                        ? "The model was never asked. Call the streaming model's chat method with the question and your handler."
+                        : "The model answered, but the future never completed. When the complete response arrives (onCompleteResponse), put it into the future.");
                 return;
             }
             if (pieces.size() < 2) {
@@ -48,6 +63,11 @@ class Ch16Check {
             }
             if (!ANSWER.equals(String.join("", pieces)) || r == null || !ANSWER.equals(r.aiMessage().text())) {
                 R.fail("stream_tokens", "The pieces, joined, should be the whole answer, and the future should hold the complete ChatResponse.", ANSWER, String.join("", pieces));
+                return;
+            }
+            if (!failsWhenTheServerFails(() -> Streams.stream(model(), "Why slow?", p -> { }))) {
+                R.fail("stream_tokens", "The answer streams well. But when the server replies with an error, your future never completes, and the program would wait forever. In onError, give the error to the future.",
+                        "a future that completes with the error", "still waiting after 5 seconds");
                 return;
             }
             R.pass("stream_tokens", "Each piece arrived as the model wrote it, then the complete response with its usage: streaming, the low-level way.");
@@ -65,7 +85,9 @@ class Ch16Check {
             try {
                 got = Streams.ask(setu, "Why slow?", pieces::add).get(10, TimeUnit.SECONDS);
             } catch (java.util.concurrent.TimeoutException e) {
-                R.fail("token_stream", "The future never completed. A TokenStream does nothing until start(): set onPartialResponse, onCompleteResponse and onError, then call start().");
+                R.fail("token_stream", FAKE.chatRequests.isEmpty()
+                        ? "The model was never asked. A TokenStream does nothing until you start it: set its callbacks first, then call start()."
+                        : "The model answered, but the future never completed. In onCompleteResponse, put the whole answer's text into the future.");
                 return;
             }
             if (pieces.size() < 2 || !ANSWER.equals(String.join("", pieces))) {
@@ -74,6 +96,11 @@ class Ch16Check {
             }
             if (!ANSWER.equals(got)) {
                 R.fail("token_stream", "Complete the future with the whole answer's text: response.aiMessage().text() in onCompleteResponse.", ANSWER, String.valueOf(got));
+                return;
+            }
+            if (!failsWhenTheServerFails(() -> Streams.ask(setu, "Why slow?", p -> { }))) {
+                R.fail("token_stream", "The answer streams well. But when the server replies with an error, your future never completes, and the program would wait forever. Give the error to the future in onError.",
+                        "a future that completes with the error", "still waiting after 5 seconds");
                 return;
             }
             R.pass("token_stream", "An AI Service that streams: the method returns a TokenStream, and start() sets the words flowing.");

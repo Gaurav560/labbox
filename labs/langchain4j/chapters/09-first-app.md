@@ -27,10 +27,10 @@ Java systems.
 LangChain4j started in **early 2023** to fix that, led by Dmytro Liubarskyi. Despite the name, it is not a port of the
 Python library: it was designed for Java from the start, with interfaces, builders, annotations, POJOs and integrations
 for **Spring Boot**, **Quarkus** (built with Red Hat), **Helidon** and **Micronaut**. Its 1.0 release in **2025**
-promised a stable core API; this course uses **1.24**.
+promised a stable core API; this course uses **1.25**, from December 2026.
 
 :::solved
-**Unified APIs and a toolbox.** One API for 20+ model providers and 30+ embedding stores, so switching is a dependency
+**Unified APIs and a toolbox.** One API for 20+ model providers and 40+ embedding stores, so switching is a dependency
 and a builder, plus ready-made pieces for memory, tools, retrieval, guardrails and agents.
 :::
 
@@ -39,7 +39,7 @@ and a builder, plus ready-made pieces for memory, tools, retrieval, guardrails a
 - **2023** LangChain4j begins.
 - **2024** Integrations for Quarkus and Spring Boot mature.
 - **2025** LangChain4j 1.0: a stable core.
-- **2026** LangChain4j 1.24, the version in this course.
+- **2026** LangChain4j 1.25, in December: the version in this course.
 :::
 
 :::usedby{title="Used for"}
@@ -87,15 +87,23 @@ The getting-started page of the LangChain4j documentation builds a model like th
 project):
 
 ```java
-OpenAiChatModel model = OpenAiChatModel.builder()
+ChatModel model = OpenAiChatModel.builder()
         .apiKey(System.getenv("OPENAI_API_KEY"))
-        .modelName("gpt-4o-mini")
+        .modelName("gpt-6-luna")
+        .reasoningEffort("none")
         .build();
 String answer = model.chat("Say 'Hello World'");
 ```
 
-Setu needs one more line: `.baseUrl(baseUrl)`, so the requests go to the LabBox gateway instead of
-`https://api.openai.com/v1`, and its model name is the gateway's alias, `"ai-chat"`.
+A builder again, as in chapter 8: one method per setting, then `build()`. Two of these lines are different for Setu:
+
+1. **`.modelName("gpt-6-luna")`** is the model's own name. The LabBox gateway knows only its aliases, and the alias of this
+   course is `"ai-chat"`. Behind it is the same gpt-6-luna.
+2. **`.reasoningEffort("none")`** switches off the model's "thinking" before the answer, which makes it faster and cheaper. The
+   gateway already does this for every call, so Setu does not need the line. In your own project, with a key from OpenAI, you do.
+
+And one setting is missing. This code talks to `https://api.openai.com/v1`, OpenAI's own address, because it names no other.
+The builder has a method for the server's address, with the same name as in chapter 8's SDK: `baseUrl`.
 
 The dependency is one module, in `pom.xml`, with its version from the LangChain4j BOM (bill of materials), so every
 LangChain4j module you add later has a matching version:
@@ -109,11 +117,18 @@ LangChain4j module you add later has a matching version:
 :::
 
 :::step{type=task task=chat_model title="Your turn: Setu's first ChatModel" file="09-first-app/src/main/java/com/setu/Models.java" line="12-16"}
-Finish `Models.chatModel(baseUrl, apiKey)`: build an `OpenAiChatModel` with `.baseUrl(baseUrl)`, `.apiKey(apiKey)` and
-`.modelName("ai-chat")`, and return it.
+Finish `Models.chatModel(baseUrl, apiKey)`: return a chat model that
 
-The usual slip: `.modelName("gpt-4o-mini")`, the real model's name. The gateway accepts only its aliases and answers
-400, "Unknown model" (chapter 7 showed the message).
+- sends its requests to the server at `baseUrl`,
+- with the key `apiKey`,
+- for the model with the alias `ai-chat`.
+
+Two usual slips, and what each one prints when the program runs:
+
+| The slip | What you see |
+|---|---|
+| the model's own name, `gpt-6-luna` | `InvalidRequestException`, "Unknown model 'gpt-6-luna'. Labs use model aliases: ai-chat, ..." |
+| no address | `UnresolvedModelServerException`: the request goes to OpenAI's own address, and your lab machine has no internet |
 
 Press **Check**.
 :::
@@ -131,18 +146,35 @@ Pass them to `model.chat(...)` in order, system first. Models are trained to giv
 the user's text, which is why instructions belong there. The documentation adds a warning worth remembering: never
 let a user write into the system message, because then the user controls the instructions.
 
+Here are two messages in one call, for a small translator (only to read):
+
+```java
+ChatResponse response = model.chat(
+        SystemMessage.from("Translate the user's sentence into Marathi. Answer with the translation only."),
+        UserMessage.from("The train is ten minutes late."));
+System.out.println(response.finishReason());      // STOP
+System.out.println(response.aiMessage());         // AiMessage { text = "गाडी दहा मिनिटे उशिरा आहे.", thinking = null, ... }
+```
+
+`chat` with messages returns a `ChatResponse`, not a text. Its `finishReason()` says why the model stopped, and its `aiMessage()`
+is the answer as an object. When you print that object, you see all its fields; `text()` gives only the words.
+
 A language model has no memory between calls (chapter 4), so these messages are everything it knows about this
 conversation. To continue a conversation, you would pass the earlier messages again:
 `model.chat(system, firstQuestion, firstAnswer, secondQuestion)`. Chapter 17 lets a chat memory do that for you.
 :::
 
 :::step{type=task task=system_message title="Your turn: give Setu its instructions" file="09-first-app/src/main/java/com/setu/Desk.java" line="16-20"}
-Finish `Desk.ask(model, question)`: call `model.chat(...)` with `SystemMessage.from(SYSTEM)` and
-`UserMessage.from(question)`, and return the text of the answer's `AiMessage`:
-`return model.chat(SystemMessage.from(SYSTEM), UserMessage.from(question)).aiMessage().text();`
+`Desk.ask(model, question)` sends only the question today, so the model does not know that it is Setu. Finish it:
 
-The usual slip: returning `aiMessage().toString()` (or the message itself as text): you get the object printed
-with its class name and fields, not the passenger's answer.
+1. send two messages in one call: Setu's instructions (`SYSTEM`) as a system message, then the passenger's question, unchanged,
+   as a user message;
+2. return the text of the answer: only the words, as a plain `String`.
+
+The usual slip: returning the message as an object, with `toString()`. The passenger would read
+`AiMessage { text = "Hello! ...", thinking = null, ... }` instead of the words.
+
+Now run it. `Setu.java` asks the same question twice, once without your instructions and once with them:
 
 ```bash run
 cd /workspace/09-first-app && mvn -q compile exec:java
@@ -152,17 +184,17 @@ Press **Check**.
 :::
 
 :::step{type=try title="With and without instructions"}
-(We ran it again on 26 November: the same two introductions, in slightly different words.)
+One real run. Your words will differ a little:
 
 ```text
 $ mvn -q compile exec:java
-Without instructions: Hello! I'm an AI language model created by OpenAI. I'm here to help answer your questions, provide information, and assist with various topics. What can I help you with today?
-As Setu:              Hello! I am Setu, the help desk assistant for Sahyadri Rail. I'm here to assist you with any questions or information you may need about our railway services.
+Without instructions: Hello! I’m ChatGPT, an AI assistant. I can help answer questions, explain ideas, write and edit, brainstorm, and more.
+As Setu:              Hello! I’m Setu, Sahyadri Rail’s help desk assistant. How can I help you today?
 ```
 
-The same question, the same model, two different assistants. Without instructions the model introduces itself as a
-general AI assistant; with the system message it is Setu, polite and short, as told. Nothing about the model changed:
-only the messages. That is the first lesson of AI engineering: **most of the behaviour you want comes from what you
+The same question, the same model, two different assistants. Without instructions the model introduces itself as
+ChatGPT, a general AI assistant; with the system message it is Setu, polite and short, as told. Nothing about the model
+changed: only the messages. That is the first lesson of AI engineering: **most of the behaviour you want comes from what you
 send**, and LangChain4j's job is to make sending the right things easy.
 :::
 
@@ -170,9 +202,9 @@ send**, and LangChain4j's job is to make sending the right things easy.
 :::question
 `Models.chatModel` returns `ChatModel`, not `OpenAiChatModel`. What does that buy Setu?
 :::
-- [ ] Nothing, it is the same object
-- [x] The rest of the code depends only on the interface, so the provider can change in one place
-- [ ] Faster answers
+- [ ] Faster answers, because an interface holds no data
+- [ ] Nothing: at run time it is the same object anyway
+- [x] The provider can be changed in one place
 :::explain
 It is the same object at run time, but the code that uses it cannot depend on anything OpenAI-specific. Swapping
 providers becomes a one-method change, and tests can pass in a fake model.
@@ -183,9 +215,9 @@ providers becomes a one-method change, and tests can pass in a fake model.
 :::question
 Where should Setu's instructions ("You are Setu... answer in three sentences") go?
 :::
-- [x] In a SystemMessage, first
-- [ ] Appended to every user question
-- [ ] In the model name
+- [x] In a system message, before the question
+- [ ] At the end of every question of a passenger
+- [ ] In an `AiMessage`, as if Setu had said them
 :::explain
 The system message is where models expect instructions, and it keeps them separate from the passenger's text.
 :::
@@ -195,9 +227,9 @@ The system message is where models expect instructions, and it keeps them separa
 :::question
 What does the LangChain4j BOM in `pom.xml` do?
 :::
-- [ ] It downloads models
-- [x] It fixes the versions of all LangChain4j modules, so they always match
-- [ ] It replaces the Spring Boot parent
+- [ ] It downloads the models that the program calls
+- [x] It gives all LangChain4j modules the same version
+- [ ] It adds every LangChain4j module to the program
 :::explain
 With the BOM imported, you add modules without versions and they all come from the same release. Mixing module
 versions is a classic source of strange errors.
@@ -211,8 +243,8 @@ production concerns of chapter 7.
 **Logging.** `.logRequests(true).logResponses(true)` prints every request and response, the fastest way to see what
 LangChain4j actually sent (chapter 26 adds proper observability).
 
-**Async.** `model.chatAsync(request)` returns a `CompletableFuture<ChatResponse>` (we checked: it is in 1.24's
-`ChatModel`).
+**Async.** `model.chatAsync(request)` returns a `CompletableFuture<ChatResponse>`: your thread does not wait while the
+model writes, and you say what happens when the answer is there.
 
 **Other model types.** `EmbeddingModel` (chapter 22), `ImageModel`, `ModerationModel` and `ScoringModel` follow the
 same pattern: an interface, and a provider module per company.

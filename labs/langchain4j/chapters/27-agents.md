@@ -27,8 +27,8 @@ looping or wandering off. Frameworks for teams of agents followed, such as Micro
 
 In **December 2024** Anthropic's essay *Building effective agents* drew the line most teams now use: **workflows**,
 where code decides the order of the steps, and **agents**, where the model decides. Its advice was to prefer the
-simplest one that works. LangChain4j's `langchain4j-agentic` module, released in **2025**, offers both. (In 1.24 it is still a beta module:
-this lab uses version `1.24.0-beta34`, so names may change.)
+simplest one that works. LangChain4j's `langchain4j-agentic` module, released in **2025**, offers both. (It is still a beta
+module: this lab uses version `1.25.0-beta35`, and names may change.)
 
 :::solved
 **Small, testable steps.** Each agent is an AI Service with one job; workflows join them with code you can read.
@@ -80,52 +80,71 @@ AgenticServices.agentBuilder(ReplyWriter.class)
 ```
 
 The result is a normal Java object: `writer.write("My train was late", Topic.COMPLAINT)` works on its own, which
-makes each agent easy to test.
+makes each agent easy to test. The output key only matters when agents work together: it is the name under which the others
+find this agent's answer.
 :::
 
 :::step{type=task task=first_agent title="Your turn: the classifier agent" file="27-agents/src/main/java/com/setu/Agents.java" line="12-16"}
-Finish `Agents.classifier(model)`, the same way as `writer` above:
+`Agents.classifier(model)` returns `null`. Make it return an agent built from the `TopicClassifier` interface:
 
-1. `AgenticServices.agentBuilder(TopicClassifier.class)`;
-2. `.chatModel(model)`;
-3. `.outputKey("topic")`, then `.build()`.
+- it uses the model it is given;
+- it works alone: for "The train was late again!" it returns `Topic.COMPLAINT`;
+- in a workflow, the next agent finds its answer. The table above says under which name `ReplyWriter` looks for it.
 
-The usual slip: leaving out `.outputKey("topic")`. The agent still works alone (we tried it on 26 November: "classifier
-alone: REFUND"), but in the workflow the writer finds no `topic` and the run stops with `Missing argument: topic`.
+`writer(model)`, below it in the file, is an agent of the same kind.
+
+The usual slip: leaving out the output key. The agent still works alone, but in the workflow the writer finds no topic, and
+the run stops with `Missing argument: topic`.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="A sequence: one agent after another" file="27-agents/src/main/java/com/setu/Agents.java" line="25-30"}
-The simplest workflow runs agents in order:
+The simplest workflow runs agents in order. The lost-property office has one with three agents (only to read; it is not in
+your project):
 
 ```java
-AgenticServices.sequenceBuilder(DeskWorkflow.class)
-        .subAgents(classifier(model), writer(model))
-        .outputKey("reply")    // the workflow's answer: "reply" from the scope at the end
+LostItemWorkflow office = AgenticServices.sequenceBuilder(LostItemWorkflow.class)
+        .subAgents(describer, finder, letterWriter)      // they run in this order
+        .outputKey("letter")                             // what the workflow gives back
         .build();
+String letter = office.handle("I left a black umbrella on the Monsoon Mail");
 ```
 
-`DeskWorkflow` is a typed interface with one method, `handle(@V("message") String message)`. Calling it puts
-`message` in a new scope, runs the classifier (which adds `topic`), runs the writer (which reads `message` and
-`topic` and adds `reply`), and returns `reply`.
+`LostItemWorkflow` is an interface with one method, `handle(@V("message") String message)`. A call puts `message` into a new
+scope. Then the agents run one after another, and each finds what the ones before it wrote:
+
+| Agent | Reads | Writes |
+|---|---|---|
+| `describer` | `message` | `item`: what was lost |
+| `finder` | `item` | `match`: the closest thing on the shelf |
+| `letterWriter` | `message`, `match` | `letter` |
+
+At the end the workflow takes `letter` out of the scope and returns it. Setu's desk works the same way, with two agents:
 
 :::diagram{name="l4j-sequence"}
-The refund message on 26 November: what the scope holds after each step, and what each step cost.
+The refund message: what the scope holds after each step, and what each step cost.
 :::
 
-The order is **code**, not a model's decision: the classifier always runs first. That is what makes this a workflow.
+The order is **code**, not a model's decision: the describer always runs first. That is what makes this a workflow.
 :::
 
 :::step{type=task task=sequence_workflow title="Your turn: the help desk workflow" file="27-agents/src/main/java/com/setu/Agents.java" line="25-30"}
-Finish `Agents.desk(model)`:
+`Agents.desk(model)` returns `null`. Make one `DeskWorkflow` out of your two agents: a passenger's message goes in, and the
+writer's reply comes out.
 
-1. `AgenticServices.sequenceBuilder(DeskWorkflow.class)`;
-2. `.subAgents(classifier(model), writer(model))`, in that order;
-3. `.outputKey("reply")`, then `.build()`.
+- The classifier runs first, then the writer, both with the model that `desk` was given.
+- One call of `handle(...)` makes exactly two calls to the model.
+- `handle(...)` returns the text that the writer wrote.
 
-The usual slip: the sub-agents in the wrong order, writer first. We tried it on 26 November: the writer runs before
-anyone has written `topic`, and the run stops with the same `Missing argument: topic`.
+Two usual slips:
+
+- **The writer first.** It runs before anyone has written a topic, and the run stops with the same `Missing argument:
+  topic`.
+- **No output key on the workflow.** Both agents run, and both calls are paid for, but `handle(...)` returns `null`: nobody
+  said which value of the scope is the answer.
+
+Now run it:
 
 ```bash run
 cd /workspace/27-agents && mvn -q compile exec:java
@@ -134,43 +153,53 @@ cd /workspace/27-agents && mvn -q compile exec:java
 Press **Check**.
 :::
 
-:::step{type=try title="Two agents at the help desk"}
+:::step{type=try title="Two agents at the help desk" file="27-agents/src/main/java/com/setu/ReplyWriter.java" line="11-15"}
+One real run. Your words will differ:
+
 ```text
-$ mvn -q compile exec:java
 classifier alone: REFUND
 
 > I cancelled yesterday, where is my money?
-Your cancellation request has been forwarded to the REFUND team. They will process your refund as soon as possible.
+I’m sorry for the worry. The REFUND team will handle your cancellation refund.
 
 > The 7:15 was 40 minutes late again and nobody announced anything!
-Thank you for your feedback regarding the delay of the 7:15 train. Our Complaint team will handle your concern and get back to you shortly.
+I’m sorry the 7:15 was delayed and you weren’t kept informed. Our Complaints team will look into this and follow up with you.
 ```
 
-We ran it again on 26 November. The classifier said `REFUND` again; the replies were worded a little differently
-("Your refund request has been sent to the REFUND team. They will process it and you should receive your money
-soon."), and the capitals leaked again. The gateway's log shows the cost of splitting: the classifier calls were
-56 and 63 tokens in with 2 and 3 tokens out (one word), the writer calls 270 and 278 in (they carry Setu's system
-message).
-
 The classifier alone answered `REFUND`, already a Java enum (chapter 15's structured output). In the workflow, each
-message took two model calls: the writer received the topic from the scope and named the right team.
+message took two model calls: the writer received the topic from the scope and named the right team. The gateway's log shows
+what the split costs:
 
-Read the replies like a passenger, though. "The REFUND team", in capitals, is the enum's name leaking into the
-text, because the prompt passes `{{topic}}` as it is. That is the kind of detail splitting makes easy to fix: change
-one line of the writer's prompt (for example "say the team's name in lower case"), and run the writer alone to test
-it, without touching the classifier.
+| Message | Classifier | Writer |
+|---|---|---|
+| refund | 55 tokens in, 5 out | 269 in, 20 out |
+| late train | 62 in, 6 out | 277 in, 34 out |
+
+The classifier's calls are small: a short prompt and one word. The writer's are larger, because they carry Setu's system
+message with all its facts.
+
+Now read the replies like a passenger. "The REFUND team", in capitals, is the enum's name leaking into the text, because the
+prompt passes `{{topic}}` as it is. In the lab it happened in every refund reply. Splitting makes such a detail easy to fix,
+because you know which agent wrote it. In `ReplyWriter.java`, add one sentence to the end of the prompt:
+
+```text
+Write the name of the team in small letters.
+```
+
+Run it again. In three runs of the lab all six replies then said "the refund team" or "our complaint team". The classifier
+did not change, so nothing about it had to be tested again.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-You remove `.outputKey("topic")` from the classifier. What happens when the workflow runs?
+You remove the output key from the classifier. What happens when the workflow runs?
 :::
-- [ ] The writer guesses the topic
-- [x] The writer cannot find `topic` in the scope, and the workflow fails
-- [ ] Nothing changes
+- [ ] The writer reads the message itself and guesses the topic
+- [x] The writer finds no `topic` in the scope, and the run stops
+- [ ] Nothing changes: the writer runs after the classifier anyway
 :::explain
-Agents only meet through the scope. A value nobody writes is a value nobody can read. We tried it: `Missing argument:
-topic`.
+Agents only meet through the scope. A value that nobody writes is a value that nobody can read. The error says so: `Missing
+argument: topic`.
 :::
 :::
 
@@ -178,9 +207,9 @@ topic`.
 :::question
 In this chapter's workflow, who decides that the classifier runs before the writer?
 :::
+- [ ] The model, which reads both descriptions
+- [ ] The classifier, which calls the writer when it is done
 - [x] Your code: the order of `subAgents(...)`
-- [ ] The model
-- [ ] The classifier
 :::explain
 In a workflow the steps are fixed by code. Chapter 29 shows the other kind, where a model decides.
 :::
@@ -188,13 +217,14 @@ In a workflow the steps are fixed by code. Chapter 29 shows the other kind, wher
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-What does the `@Agent` description do?
+What is the description in `@Agent("...")` for?
 :::
-- [ ] It is sent as the system message
-- [x] It tells other parts of the system, and planning models, what the agent does
-- [ ] Nothing at run time
+- [x] It tells other parts of the system what this agent does
+- [ ] It is sent to the agent's own model as a system message
+- [ ] It is a comment for programmers and has no use at run time
 :::explain
-In a workflow it documents the agent; in chapter 29 a supervisor model reads it to choose which agent to call.
+In a workflow it documents the agent. In chapter 29 a supervisor model reads it to choose which agent to call. The agent's own
+instructions are in `@SystemMessage` and `@UserMessage`.
 :::
 :::
 
@@ -226,6 +256,6 @@ Next, chapter 28: more workflows. Loops that improve an answer, conditions that 
 in parallel.
 
 :::photo{src="/lesson-images/langchain4j/l4j-27-notes.webp" alt="Handwritten notes titled Agents, small AI Services joined by a shared scope: an agent is an AI Service with a description and an output key, and agents pass work through the scope, a map of named values for one run; message, classifier writes topic, writer reads message and topic, writer writes reply, workflow returns reply; classifier 56 tokens in and 2 out; writer 270 in and 24 out; no output key or writer first gives Missing argument topic; in a sequence, code decides the order" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (Its token counts are from an older model and differ a little from today's.)
 :::
 :::

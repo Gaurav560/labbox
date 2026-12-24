@@ -15,36 +15,41 @@ annotation.
 :::
 
 :::step{type=concept title="An interface, and a proxy that implements it"}
-Here is all of Setu, as an AI Service:
+An AI Service starts with an interface. This one writes the announcements for the platforms (only to read; it is not in your
+project):
 
 ```java
-public interface Assistant {
-    @SystemMessage(fromResource = "setu-system.txt")
-    String chat(String question);
+public interface Announcer {
+    @SystemMessage("You write platform announcements for a railway: one sentence, polite and clear.")
+    String announce(String news);
 }
 
-Assistant setu = AiServices.create(Assistant.class, model);
-String answer = setu.chat("Hello!");
+Announcer announcer = AiServices.create(Announcer.class, model);
+String text = announcer.announce("Platform 2 is closed for repairs until Friday.");
 ```
 
-There is no class that implements `Assistant` in your project. At run time, `AiServices.create` builds a **proxy**: an
+`text` is then, for example, "Please note that Platform 2 is closed for repairs until Friday; please use the other platforms."
+
+There is no class that implements `Announcer` in any file. At run time, `AiServices.create` builds a **proxy**: an
 object Java generates on the fly, which implements the interface by sending every method call to a handler. For
-`chat("Hello!")`, LangChain4j's handler:
+`announce("Platform 2 is closed ...")`, LangChain4j's handler:
 
 1. reads the annotations on the method (`@SystemMessage`, and later `@UserMessage`);
-2. builds the messages: the system message from `setu-system.txt`, the argument as the user message;
+2. builds the messages: the annotation's text as the system message, the argument as the user message;
 3. calls the `ChatModel`;
 4. converts the answer to the method's return type (a `String` here; a record or an enum in chapter 15).
 
+Setu becomes such a service too: an interface `Assistant` with one method, `chat`.
+
 :::diagram{name="l4j-ai-service"}
-This chapter's real call (26 November), from the program and the gateway's log.
+This chapter's real call, from the program and the gateway's log.
 :::
 
 The documentation compares it to **Spring Data JPA** and **Retrofit**: declare an interface, let the library implement
 it. If you have written a Spring Data repository (`interface ProductRepository extends JpaRepository<...>`), this is
 the same idea for language models.
 
-**Check yourself:** where is the code that sends Setu's system message? (In LangChain4j's proxy: your code only
+**Check yourself:** where is the code that sends the announcer's system message? (In LangChain4j's proxy: your code only
 declares it with an annotation.)
 :::
 
@@ -62,44 +67,55 @@ ComplaintWriter writer = AiServices.create(ComplaintWriter.class, model);
 String text = writer.reply("The 7:15 was late again!");
 ```
 
-`AiServices.create(theInterface, model)` is the short form. When you need more (a memory in chapter 17, tools in
-chapter 19, retrieval in chapter 23) you use the builder: `AiServices.builder(ComplaintWriter.class).chatModel(model)
-...build()`.
+What it really wrote:
+
+```text
+I’m sorry the 7:15 was late again. I understand how frustrating it is when delays keep happening.
+```
+
+`AiServices.create` takes the interface and the model, and it is the short form. When you need more (a memory in chapter 17,
+tools in chapter 19, retrieval in chapter 23) you use the builder, which takes one setting after the other:
+`AiServices.builder(ComplaintWriter.class).chatModel(model).build()`.
 :::
 
 :::step{type=task task=ai_service title="Your turn: let LangChain4j implement Setu" file="13-ai-services/src/main/java/com/setu/Desk.java" line="12-16"}
-Finish `Desk.assistant(model)`: return `AiServices.create(Assistant.class, model)`.
+`Assistant` is only an interface: nobody has written its `chat` method. Finish `Desk.assistant(model)`: return an object that
+implements `Assistant` and sends each question to `model`. LangChain4j makes this object, as it did for the announcer and
+the complaint writer.
 
-The usual slip: `new Assistant()`. An interface cannot be created with `new`; the whole point is that LangChain4j
-creates the object for you.
+The usual slip: `new Assistant()`. Java cannot create an object from an interface: "com.setu.Assistant is abstract; cannot be
+instantiated". And do not write the class yourself: only LangChain4j's object reads the annotation that you add in the next task.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Instructions as annotations" file="13-ai-services/src/main/java/com/setu/Assistant.java" line="4-9"}
 Open `Assistant.java`. The method has no instructions yet, so Setu would answer as a generic assistant. LangChain4j
-reads two annotations from AI Service methods:
+reads two annotations from AI Service methods. The first one has two forms:
 
 | Annotation | What it becomes | Example |
 |---|---|---|
 | `@SystemMessage("...")` | The system message | `@SystemMessage("You are Setu...")` |
-| `@SystemMessage(fromResource = "file.txt")` | The system message, read from a file on the classpath | `@SystemMessage(fromResource = "setu-system.txt")` |
+| `@SystemMessage(fromResource = "...")` | The system message, read from a file on the classpath | `@SystemMessage(fromResource = "announcer.txt")` |
 | `@UserMessage("... {{it}}")` | The user message, as a template (chapter 14) | `@UserMessage("Translate to Marathi: {{it}}")` |
 
 Keeping instructions in a resource file has real advantages: the prompt is a text file anyone can review in a pull
 request, it can be long without cluttering Java, and you can change wording without touching code. Setu's
-instructions are in `src/main/resources/setu-system.txt`, the same text as Part 2.
+instructions are in `src/main/resources/setu-system.txt`, the same text as Part 2. "On the classpath" means that Maven puts
+everything from `src/main/resources` beside your compiled classes, so the program finds the file by its name alone.
 
 Careful with the import: `dev.langchain4j.service.SystemMessage` is the **annotation**;
 `dev.langchain4j.data.message.SystemMessage` is the message class from chapter 9. Same name, different packages.
 :::
 
 :::step{type=task task=system_annotation title="Your turn: give the interface its instructions" file="13-ai-services/src/main/java/com/setu/Assistant.java" line="6-8"}
-Annotate `chat` in `Assistant.java` with `@SystemMessage(fromResource = "setu-system.txt")`, importing
-`dev.langchain4j.service.SystemMessage`.
+Give `chat` in `Assistant.java` its instructions: with every question, the text of `setu-system.txt` must travel as the system
+message. You need one annotation on the method and its import; the method itself stays as it is.
 
-The usual slip: importing `dev.langchain4j.data.message.SystemMessage`, the message class. It is not an annotation,
-so `@SystemMessage(...)` does not compile, with an error that names the wrong type.
+The usual slip: importing the message class, `dev.langchain4j.data.message.SystemMessage`. It is not an annotation, and
+the compiler says so: "dev.langchain4j.data.message.SystemMessage cannot be converted to java.lang.annotation.Annotation".
+
+Now run it:
 
 ```bash run
 cd /workspace/13-ai-services && mvn -q compile exec:java
@@ -109,27 +125,35 @@ Press **Check**.
 :::
 
 :::step{type=try title="A class nobody wrote"}
+One real run. The number behind `$Proxy` can be another one for you:
+
 ```text
 $ mvn -q compile exec:java
-jdk.proxy3.$Proxy28
-Hello! I'm Setu, the help desk assistant for Sahyadri Rail. I can assist you with information about train schedules, ticket bookings, and general inquiries related to our services. How can I help you today?
+jdk.proxy3.$Proxy29
+Hello! I’m Setu, Sahyadri Rail’s help desk assistant. I can help with questions about our railway and your journey between Pune, Lonavala, Karjat, and Ratnagiri.
 ```
 
-(We ran it again on 26 November: the same two lines, the proxy's name included. The gateway's log shows the system
-message exactly as `setu-system.txt` holds it, with the file's final line break.)
-
-The first line is the class of `setu`: `jdk.proxy3.$Proxy28`, generated by the JDK at run time. Nobody wrote it, and
+The first line is the class of `setu`: `jdk.proxy3.$Proxy29`, generated by the JDK at run time. Nobody wrote it, and
 yet it answers as Setu, in the voice of `setu-system.txt`. Everything you did by hand in chapters 7 to 9 (messages,
 the call, reading the answer) now happens inside that proxy.
+
+Did the file really travel? Look at the gateway's log:
+
+```bash run
+lab requests --last
+```
+
+The first message of the request has the role `system`, and its content is your file, up to the line break at its end
+(`\n`).
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 You add a second method to `Assistant`: `String translate(String text);`, with no annotations. What does calling it do?
 :::
-- [ ] It fails to compile: AI Services allow one method
-- [x] It works: the text goes to the model as the user message, with no system message
-- [ ] It translates automatically because of its name
+- [x] The model gets the text, without any instructions
+- [ ] The program does not compile: one method is the limit
+- [ ] The model translates, because the method is called that
 :::explain
 An AI Service can have many methods; each is its own prompt. The method name means nothing to the model: without a
 `@SystemMessage` or a `@UserMessage` template saying what to do, the model just sees the text.
@@ -140,12 +164,12 @@ An AI Service can have many methods; each is its own prompt. The method name mea
 :::question
 What does `AiServices.create(Assistant.class, model)` return?
 :::
-- [x] A proxy object that implements Assistant by calling the model
-- [ ] A new Java source file
-- [ ] The ChatModel itself
+- [ ] A new Java source file with the class `Assistant`
+- [ ] The `ChatModel` itself, under another name
+- [x] An object that calls the model for you
 :::explain
-A dynamic proxy, created at run time. It is a normal object: you can pass it around, inject it, or replace it with a
-fake in tests (chapter 26).
+A proxy: an object made at run time that implements your interface. It is a normal object: you can pass it around, inject it,
+or replace it with a fake in tests (chapter 26).
 :::
 :::
 
@@ -153,9 +177,9 @@ fake in tests (chapter 26).
 :::question
 Why keep the system prompt in a resource file?
 :::
-- [ ] The model reads files faster
-- [x] Long prompts stay readable and reviewable, and wording changes do not touch Java code
-- [ ] Annotations cannot hold text
+- [ ] The model reads a file faster than a Java string
+- [x] It can be read and changed without touching Java code
+- [ ] An annotation cannot hold a text of more than one line
 :::explain
 Prompts are part of your application's behaviour. Treat them like code: versioned, reviewed, tested.
 :::
@@ -186,6 +210,6 @@ You can now:
 Next, chapter 14: prompt templates. The same instructions, with blanks filled in for each passenger and station.
 
 :::photo{src="/lesson-images/langchain4j/l4j-13-notes.webp" alt="Sketchnote, AI Services (an interface LangChain4j implements): Declare what you want as a Java interface. AiServices.create makes an object that builds the messages and calls the model for you. The flow: interface Assistant, AiServices.create, Proxy, Answer as a String. What we found: the class was jdk.proxy3.$Proxy28: nobody wrote it; @SystemMessage loads setu-system.txt; two classes named SystemMessage: import the annotation; prompts live in files, reviewed like code." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (The proxy's number is 29 in our newest run.)
 :::
 :::

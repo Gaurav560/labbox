@@ -7,12 +7,12 @@ every token.
 Now they become one application. The railway's website will call one endpoint, `POST /chat`, and every answer will
 say which rule-book files it came from, so the staff can check it. This is the app the operations team will run.
 
-
 A real train on the Konkan Railway, the coastal line that reaches Ratnagiri, where Setu's fictional Sahyadri Rail ends.
 
 :::photo{src="/lesson-images/langchain4j/konkan-railway.webp" alt="The blue coaches of the Matsyagandha Express at a small station on the Konkan Railway, passengers on the platform under a cloudy sky" credit="Saurabh Shetty" license="CC BY 3.0" source="https://commons.wikimedia.org/wiki/File%3AView_of_a_Train_%22_Matsyagandha_Express%22_on_Konkan_Railway_-_panoramio.jpg"}
 The Matsyagandha Express on the Konkan Railway.
 :::
+
 :::mission
 Index the rule book when the app starts, and return every answer with its sources, in a Spring Boot app that wires
 everything else by itself.
@@ -60,36 +60,51 @@ application's beans and connects each one it finds:
 | `UsageLog` | `@Component` | the listener behind `GET /usage` (chapter 26) |
 | `ChatMemoryProvider` | `MemoryConfig` | one memory per passenger (chapter 17) |
 | `RailTools` | `@Component` | the `fare` and `nextDate` tools (chapter 19) |
+| two error handlers | `ToolConfig` | what the model may read when a tool fails |
 | `ContentRetriever` | `KnowledgeConfig` | the rule book, searched on every question (chapter 23) |
 | `EmbeddingModel` | the OpenAI starter, `ai-embed` | embeddings for indexing and search (chapter 22) |
 
 The guardrails are named on the interface with `@InputGuardrails(QuestionLimit.class)` and
 `@OutputGuardrails(NoPhoneNumbers.class)` (chapter 25). And the method returns `Result<String>`: the answer together
-with the `sources()` that retrieval used.
+with the `sources()` that retrieval found.
 
 Nothing in the controller knows about tools, memory or retrieval. It calls one method.
+
+Two of these pieces are a little different from the chapters where you met them:
+
+- **The error handlers.** The message of a Java exception is written for programmers. It can hold a file path, a query, even a
+  password. So this app lets the model read only errors that were written for it. Open `RailTools`: for a wrong station it
+  throws `ToolErrorVisibleToLlm.from("Sahyadri Rail does not go to ...")`. Any other exception stops the request.
+- **The threshold of the retriever** is 0.65, not chapter 23's 0.7. "Can I bring my dog?" scores 0.687 with the pets rules,
+  and "Can I take my bicycle?" 0.688 with the luggage rules: with 0.7 Setu answered both with "I don’t know". The price is
+  that a question may bring a piece it does not need. No threshold is right for every question.
 :::
 
-:::step{type=task task=rules_store title="Your turn: index the rule book at start-up" file="30-capstone/src/main/java/com/setu/KnowledgeConfig.java" line="24-32"}
-Finish the `rulesStore` bean:
+:::step{type=task task=rules_store title="Your turn: index the rule book at start-up" file="30-capstone/src/main/java/com/setu/KnowledgeConfig.java" line="24-31"}
+The `rulesStore` bean returns an empty store. Fill it with the rule book, once, when the app starts:
 
-1. load the documents with `ClassPathDocumentLoader.loadDocuments("rules", new TextDocumentParser())` (they are in
-   `src/main/resources/rules`, so they travel inside the app);
-2. make a new `InMemoryEmbeddingStore<TextSegment>`;
-3. ingest with an `EmbeddingStoreIngestor`: `.documentSplitter(DocumentSplitters.recursive(300, 30))`, the embedding
-   model, the store;
-4. return the store.
+- pieces of at most 300 characters, with up to 30 characters of overlap, as in chapter 23;
+- each piece embedded with the `embeddingModel` that Spring hands to the method;
+- the store that you return is the full one. "Can I take my bicycle?" then finds `luggage.txt` first.
 
-The usual slip is chapter 23's: leaving out the splitter. Nothing fails, but each whole file becomes one piece, and
-there the guitar question lost its 1.5-metre rule. (The gateway's log shows this bean at work: one embedding call of
-412 tokens when the app starts, the same five files as chapter 23.)
+One thing is new. The five files are in `src/main/resources/rules`, so they travel inside the app, and after a build there is
+no folder on the disk to read. `ClassPathDocumentLoader` reads them from inside. For a folder `letters` in the resources
+it would be (only to read):
 
-This is chapter 23's ingestion, moved into a bean: it runs once, when the app starts.
+```java
+List<Document> letters = ClassPathDocumentLoader.loadDocuments("letters", new TextDocumentParser());
+```
+
+The usual slip is chapter 23's: leaving out the splitter. Nothing fails, but each whole file becomes one piece, five instead
+of twelve. A question about a guitar then brings the whole luggage page.
+
+Do not worry about pieces that are only a heading, like "Luggage". They are embedded too, as in chapter 23. A heading rarely
+answers a question, but it can take one of the three places. In a real rule book, drop pieces that short.
 
 Press **Check**.
 :::
 
-:::step{type=concept title="Answers with sources" file="30-capstone/src/main/java/com/setu/SetuController.java" line="36-39"}
+:::step{type=concept title="Answers with sources" file="30-capstone/src/main/java/com/setu/SetuController.java" line="36-38"}
 `Result<String>` carries more than the text:
 
 ```java
@@ -100,130 +115,219 @@ result.tokenUsage();       // the tokens of this call, tools included
 result.toolExecutions();   // which tools ran, with their arguments and results
 ```
 
-Each `Content` has a `textSegment()`, and its metadata has the `file_name` the loader recorded. Several pieces can
-come from one file, so keep each file once:
+Such a list often needs three steps: take one value from each element, keep each value once, make a list again. Java's streams
+do that. Here with the names of the tools that ran (only to read):
 
 ```java
-result.sources().stream()
-        .map(Content::textSegment)
-        .map(segment -> segment.metadata().getString("file_name"))
-        .distinct()
+List<String> tools = result.toolExecutions().stream()
+        .map(execution -> execution.request().name())    // "fare", "fare", "nextDate"
+        .distinct()                                      // "fare", "nextDate"
         .toList();
 ```
 
-A source list turns "trust me" into "according to `luggage.txt`". Staff can check an answer in seconds, and an empty
-list says the answer came from the facts or the tools, not the rule book.
+For the sources, the way to the name is a little longer. A `Content` has a `textSegment()`, the segment has `metadata()`, and
+there the loader stored the file's name under `file_name`: `metadata().getString("file_name")`.
+
+A source list turns "trust me" into "according to `luggage.txt`". Staff can check an answer in seconds. But read it exactly: it
+names the files that were **sent** with the question, not the ones the model used. An empty list says that no rule was found,
+so the answer came from the facts or the tools.
 :::
 
-:::step{type=task task=answer_with_sources title="Your turn: POST /chat with sources" file="30-capstone/src/main/java/com/setu/SetuController.java" line="36-39"}
-Add `POST /chat` to `SetuController`:
+:::step{type=task task=answer_with_sources title="Your turn: POST /chat with sources" file="30-capstone/src/main/java/com/setu/SetuController.java" line="36-38"}
+`SetuController` has no `POST /chat` yet. Add it, like the one you wrote in chapter 18, with one field more in the answer:
 
-1. a `@PostMapping("/chat")` method that takes `@RequestBody ChatRequest request`;
-2. call `setu.chat(request.passenger(), request.message())`;
-3. turn `result.sources()` into the distinct file names, as above;
-4. return a `ChatReply` with the passenger, `result.content()` and those names.
+| | As JSON | In Java |
+|---|---|---|
+| comes in | `{"passenger": "meera", "message": "Can I bring my guitar?"}` | a `ChatRequest`, from the body of the request |
+| goes out | `{"passenger": "meera", "answer": "...", "sources": ["luggage.txt"]}` | a `ChatReply`: the passenger, the text of the result, and the file of each piece, **each file once** |
 
-The usual slip: forgetting `.distinct()`. We tried it on 26 November with the landslide question: the sources came
-back as `["refunds.txt","monsoon.txt","refunds.txt"]`, because two of the three pieces were from the refund rules.
+`setu.chat(...)` now returns a `Result<String>`, so its text is one method call further away.
 
-Start the app in one terminal:
+The usual slip: forgetting that several pieces can come from one file. For the guitar question of the next step the list was
+then `["luggage.txt","luggage.txt","pets.txt"]`.
+
+Press **Check**. Then go on: the next step starts the app.
+:::
+
+:::step{type=try title="Careful: the guardrail that refused short questions"}
+**Start the app** in one terminal:
 
 ```bash run
 cd /workspace/30-capstone && mvn -q spring-boot:run
 ```
 
-and ask it in another:
+Wait for the line with `Started SetuApplication`. The app embeds the rule book first, so this takes a few seconds longer than in
+chapter 18. Then open a **second terminal** (the **+** next to the terminal's tab) and ask:
 
 ```bash run
-curl -s localhost:8080/chat -H 'Content-Type: application/json' -d '{"passenger": "meera", "message": "Can I bring my guitar to Karjat, and how much is my ticket?"}'
+curl -sS localhost:8080/chat -H 'Content-Type: application/json' -d '{"passenger": "meera", "message": "Can I bring my guitar to Karjat, and how much is my ticket?"}' | jq .
 ```
 
-Press **Check**.
-:::
-
-:::step{type=try title="Careful: the guardrail that refused short questions"}
-When we first ran this app, with chapter 25's `QuestionLimit` unchanged, a 59-character question got this:
-
-```text
-$ curl -s localhost:8080/chat -H 'Content-Type: application/json' -d '{"passenger": "meera", "message": "Can I take my bicycle to Karjat, and how much is my ticket?"}'
-{"error":"That question is too long for me. Please ask it in at most 300 characters."}
+```json
+{
+  "passenger": "meera",
+  "answer": "Yes, a guitar up to 1.5 metres travels free with you. Your adult ticket from Pune to Karjat is Rs 140.",
+  "sources": [
+    "luggage.txt",
+    "pets.txt"
+  ]
+}
 ```
 
-Meanwhile "And for my son, he is 4?" went through. To find out why, we printed what the guardrail received when we
-asked "Can I bring my guitar?" (22 characters):
+(Your words will differ.) That looks easy. But the first version of this app had chapter 25's `QuestionLimit`, and it gave
+the same question, only 59 characters long, this answer:
+
+```json
+{
+  "error": "That question is too long for me. Please ask it in at most 300 characters."
+}
+```
+
+Meanwhile "And for my son, he is 4?" went through. To find out why, we printed what the guardrail received. It was a text of
+629 characters:
 
 ```text
-Can I bring my guitar?
+Can I bring my guitar to Karjat, and how much is my ticket?
 
 Answer using the following information:
+Luggage
+Each passenger may carry 40 kg of luggage free of charge. Extra luggage costs Rs 10 per kg, paid at the luggage office
+before boarding. Bicycles travel in the guard's van for Rs 60 each; fold-up bicycles travel free as luggage.
+
 Musical instruments up to 1.5 metres travel free with their owner.
+
+Pets
+
+Small pets travel in the guard's van in a closed carrier, with a pet ticket of Rs 120. Guide dogs and other assistance
+dogs travel with their owner in any coach, free of charge. Pets are not allowed in the pantry car.
 ```
 
 :::diagram{name="l4j-capstone-guard"}
-The same 59-character length, two guards (26 November).
+Two questions of the same length, 59 characters, and two guards.
 :::
 
-We reproduced it on 26 November by putting chapter 25's `QuestionLimit` back: the 59-character bicycle question was
-refused again, while "And for my son, he is 4?" (24) and "Can I bring my guitar?" (22) were answered. The gateway's
-log shows the order: the refused question's embedding (17 tokens) was paid for, and then no chat call followed.
-
 **Input guardrails run after retrieval.** The message they check is the augmented one: the question plus the
-rule-book pieces found for it. Questions that matched the rule book grew past 300 characters; questions that matched
-nothing stayed short and passed. A guard that worked perfectly in chapter 25 broke silently when RAG was added.
+rule-book pieces found for it. Questions that matched the rule book grew past 300 characters. Questions that matched
+nothing stayed short and passed. A guard that worked perfectly in chapter 25 broke silently when the rule book was added.
 
 The capstone's `QuestionLimit` (already in your project) measures `request.requestParams().userMessageTemplate()`
-instead: the message as the method received it, before anything was added. The lesson is bigger than this one
-guardrail: **when you combine features, test them together**. Each one passing alone proves little about the whole.
+instead: the message as the method received it, before anything was added.
+
+**Break it yourself.** In `QuestionLimit.java`, let line 17 measure what the old guard measured:
+
+```java
+String question = request.userMessage().singleText();
+```
+
+Stop the app with Ctrl+C, start it again, and ask about the guitar: refused. Then put the line back as it was, and start the
+app once more.
+
+The lesson is bigger than this one guardrail: **when you combine features, test them together**. Each one passing alone
+proves little about the whole.
+
+**If something goes wrong:**
+
+| You see | What it means |
+|---|---|
+| a long error at the start, with `dev.langchain4j.exception.HttpException` | The app embeds the rule book while it starts, and the gateway refused. Read the last line that begins with `Caused by`: there the gateway says why, for example a used-up daily budget. It is not your code |
+| `curl: (7) Failed to connect to localhost port 8080` | The app is not running, or not ready yet |
+| `Port 8080 was already in use` | The app of chapter 18 or 30 still runs in another terminal. Stop it there first |
 :::
 
 :::step{type=try title="Setu, live"}
-```text
-$ curl -s localhost:8080/chat -H 'Content-Type: application/json' -d '{"passenger": "meera", "message": "Can I bring my guitar to Karjat, and how much is my ticket?"}'
-{"passenger":"meera","answer":"You can bring your guitar to Karjat for free, as it is under 1.5 metres. Your ticket from Pune to Karjat costs Rs 140.","sources":["luggage.txt"]} (HTTP 200)
+The app is still running. (If you restarted it for the experiment, send Meera's guitar question once more first: with the
+restart, Setu's memory was lost, as in chapter 17.) Meera has a second question, and does not say what she means:
 
-$ curl -s localhost:8080/chat -H 'Content-Type: application/json' -d '{"passenger": "meera", "message": "And for my son, he is 4?"}'
-{"passenger":"meera","answer":"Children under 5 travel free, so your son can travel without a ticket.","sources":[]} (HTTP 200)
-
-$ curl -s localhost:8080/chat -H 'Content-Type: application/json' -d '{"passenger": "ravi", "message": "Please note my mobile, 98220 12345, for the wheelchair booking at Karjat."}'
-{"passenger":"ravi","answer":"I can't note down your mobile number. However, you can book a wheelchair space for free at any ticket counter or on the website. Please remember to ask a platform attendant or call the station office 30 minutes before departure for assistance.","sources":["accessibility.txt"]} (HTTP 200)
-
-$ curl -s localhost:8080/chat -H 'Content-Type: application/json' -d '{"passenger": "x", "message": "Tell me everything. Tell me everything. ... (20 times)"}'
-{"error":"That question is too long for me. Please ask it in at most 300 characters."} (HTTP 400)
-
-$ curl -s localhost:8080/usage
-{"calls":4,"inputTokens":1968,"outputTokens":145}
+```bash run
+curl -sS localhost:8080/chat -H 'Content-Type: application/json' -d '{"passenger": "meera", "message": "And for my son, he is 4?"}' | jq .
 ```
 
-(The long message is shortened here with "..."; the real one was 400 characters.)
+```json
+{
+  "passenger": "meera",
+  "answer": "Children under 5 travel free, so your 4-year-old son does not need a ticket.",
+  "sources": []
+}
+```
 
-We ran all five requests again on 26 November against the solution: every answer was the same, word for word, and
-`/usage` again said 4 calls, 1,968 tokens in, 145 out.
+Ravi needs a wheelchair space, and types his number:
 
-Every part of the course in four requests:
+```bash run
+curl -sS localhost:8080/chat -H 'Content-Type: application/json' -d '{"passenger": "ravi", "message": "Please note my mobile, 98220 12345, for the wheelchair booking at Karjat."}' | jq .
+```
 
-1. **Tools and RAG together.** The guitar rule came from `luggage.txt`; the Rs 140 came from the `fare` tool. That
-   one answer took two model calls, which is why `/usage` counts 4 calls for 3 answers.
-2. **Memory.** "And for my son?" meant nothing alone; Meera's memory supplied the trip. No rule-book piece was
-   needed, and the sources say so.
-3. **Grounding.** Ravi's answer used the accessibility rules: free wheelchair spaces, the 30-minute call. The model
-   declined to "note down" a number on its own; had it repeated it, `NoPhoneNumbers` would have removed it.
-4. **Guardrails.** The 400-character message was refused with HTTP 400 and never reached the chat model. (Its
-   embedding for retrieval was still made: retrieval runs first, as the bug above showed.)
+```json
+{
+  "passenger": "ravi",
+  "answer": "I can’t record your mobile number or make a wheelchair booking. Wheelchair spaces on the Ghat Express are free to book at any ticket counter or on the website; for help at Karjat, contact the station office.",
+  "sources": [
+    "accessibility.txt",
+    "refunds.txt",
+    "monsoon.txt"
+  ]
+}
+```
 
-And the bill: 1,968 input and 145 output tokens for three answers is about $0.00038 at gpt-4o-mini's prices, or $0.00013 an answer. At 10,000
-questions a day, Setu costs about $1.30 a day in model calls.
+Now a message of 400 characters. `printf` writes the same words twenty times; `-w` prints the HTTP status at the end:
+
+```bash run
+long=$(printf 'Tell me everything. %.0s' $(seq 20)); curl -sS -w '\nHTTP %{http_code}\n' localhost:8080/chat -H 'Content-Type: application/json' -d "{\"passenger\": \"x\", \"message\": \"$long\"}"
+```
+
+```text
+{"error":"That question is too long for me. Please ask it in at most 300 characters."}
+HTTP 400
+```
+
+And what did it all cost?
+
+```bash run
+curl -sS localhost:8080/usage | jq .
+```
+
+```json
+{
+  "calls": 4,
+  "inputTokens": 2461,
+  "outputTokens": 120
+}
+```
+
+(The three numbers may come in another order, and `calls` counts everything since the last start.) Every part of the course
+is in these requests:
+
+1. **Tools and RAG together.** The guitar rule came from `luggage.txt`; the Rs 140 came from the `fare` tool. That one answer
+   took two model calls: one that asked for the tool, one that wrote the answer.
+2. **Memory.** "And for my son?" means nothing alone. Meera's memory supplied the trip. No rule was needed, and the empty
+   source list says so.
+3. **Grounding.** Ravi's answer uses the accessibility rules, and does not claim a booking that Setu cannot make. Had the model
+   repeated the number, `NoPhoneNumbers` would have removed it.
+4. **Guardrails.** The long message was refused with HTTP 400. `calls` did not go up: it never reached the chat model. (It was
+   still embedded first, because retrieval runs before the guardrail.)
+
+**A prompt that names every source.** Open `setu-system.txt`. In chapter 25 it said: *If the answer is not in the facts below,
+say "I don't know"*. That was fine as long as there were only facts. With the rule book added, Setu answered "Can I bring my
+guitar?" with "I don’t know" in two runs of three, although the right rule had been sent with the question: it was not in the
+facts **below**. The capstone's message names all three places: the facts, the tools, and the rule book information that comes
+with a question. Then 13 test questions got good answers in three runs of three, and "I don’t know" only where the
+railway has no rule. When you add a feature, read your prompt again.
+
+**The bill.** 2,461 input tokens and 120 output tokens for three answers cost about $0.0003 at gpt-6-luna's prices ($0.10 and
+$0.50 a million), or $0.0001 an answer. At 10,000 questions a day that is about one dollar a day.
+
+**Stop the app** at the end: click into its terminal and press Ctrl+C.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 The refund rules change next month. What has to change in Setu?
 :::
-- [ ] The Java code and the prompts
-- [x] `rules/refunds.txt`, then a restart (the store is indexed at start-up)
-- [ ] The model must be retrained
+- [x] The file `rules/refunds.txt`, and then a restart
+- [ ] The Java code and the system message
+- [ ] The model, which must be trained again
 :::explain
-Knowledge lives in documents, behaviour in code. With a persistent store (PGvector), you would re-index the one
-file instead of restarting.
+Knowledge lives in documents, behaviour in code. The rule book is indexed when the app starts, so a restart is enough. With a
+persistent store (PGvector) you would index only the changed file again.
 :::
 :::
 
@@ -231,11 +335,11 @@ file instead of restarting.
 :::question
 Why does the controller never mention tools, memory or retrieval?
 :::
-- [ ] They are not used
-- [x] The starter wires those beans into the AI Service, so the controller calls one method
-- [ ] Spring Boot forbids it
+- [ ] A controller in Spring Boot may not call them
+- [ ] They run only when the model has no answer
+- [x] The starter wires them into the AI Service
 :::explain
-Each concern lives in one bean, tested on its own; the AI Service brings them together.
+Each concern lives in one bean, tested on its own. The AI Service brings them together, and the controller calls one method.
 :::
 :::
 
@@ -243,11 +347,12 @@ Each concern lives in one bean, tested on its own; the AI Service brings them to
 :::question
 What did the guardrail bug teach?
 :::
-- [ ] Guardrails do not work with RAG
-- [x] A guardrail sees the augmented message, so features must be tested together
-- [ ] Questions must be under 60 characters
+- [ ] Guardrails do not work together with RAG
+- [x] Features must be tested together
+- [ ] Questions must stay under 60 characters
 :::explain
-Each feature worked alone. Only the combination failed, which only a test of the whole app could show.
+The guard and the retrieval each worked alone. Only the combination failed: the guard received the question **plus** the
+rule-book pieces. A test of the whole app shows that; tests of the single parts do not.
 :::
 :::
 
@@ -262,7 +367,7 @@ Redis or a database keeps them across restarts and across several app instances.
 
 **The checklist.** An eval of real questions before every deploy (26); rate limits and a daily budget per user;
 guardrails tested together with RAG (this chapter); logs that leave out what passengers typed; and chapter 29's lesson:
-never trust a number the model wrote that a tool could have computed.
+follow the trace, because a confident answer can hide a tool that said no.
 :::
 
 :::step{type=recap}
@@ -277,6 +382,6 @@ That is the end of the course. You started with a single neuron in chapter 2; Se
 railway's own rules, with tools, memory and guardrails, and can tell you what every answer cost. Well done.
 
 :::photo{src="/lesson-images/langchain4j/l4j-30-notes.webp" alt="Handwritten notes titled Setu goes live, one Spring Boot app with every piece of the course: an AiService joins the model, memory, tools, the rule book and guardrails, and POST /chat returns the answer and the rule-book files it came from; question, rule book pieces added, input guardrail, model and tools, answer and sources; 4 model calls for 3 answers at 1,968 tokens in; about 1.30 dollars a day for 10,000 questions; the old guard refused a 59-character question; test features together, not only alone" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (Its tokens and its bill are from an older model; today's are in "Setu, live".)
 :::
 :::

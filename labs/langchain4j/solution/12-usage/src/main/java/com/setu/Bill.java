@@ -6,9 +6,9 @@ import dev.langchain4j.model.output.TokenUsage;
 /** Every answer comes with a receipt: how many tokens went in and came out. */
 public final class Bill {
 
-    /** gpt-4o-mini's price, in US dollars per million tokens. */
-    static final double INPUT_PER_MILLION = 0.15;
-    static final double OUTPUT_PER_MILLION = 0.60;
+    /** gpt-6-luna's price, in US dollars per million tokens (OpenAI's price list, December 2026). */
+    static final double INPUT_PER_MILLION = 0.10;
+    static final double OUTPUT_PER_MILLION = 0.50;
 
     /** What one answer used. */
     public record Usage(int inputTokens, int outputTokens) {

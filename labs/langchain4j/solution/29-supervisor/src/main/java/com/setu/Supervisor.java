@@ -10,7 +10,7 @@ public final class Supervisor {
 
     /** House rules for the planner: what it cannot know from the agents' descriptions alone. */
     static final String CONTEXT = "The fare agent returns the fare for ONE adult. When several adults travel, multiply"
-            + " that fare by the number of adults, and show the sum in the answer.";
+            + " that fare by the number of adults, and show the sum in the answer. Answer in English.";
 
     private Supervisor() {
     }

@@ -23,16 +23,16 @@ public final class Rag {
     private Rag() {
     }
 
-    // TODO (task ingest_rules): load every document in the folder and put it in a new InMemoryEmbeddingStore:
-    //   List<Document> docs = FileSystemDocumentLoader.loadDocuments(folder, new TextDocumentParser());
-    //   then EmbeddingStoreIngestor.builder() with documentSplitter(DocumentSplitters.recursive(300, 30)),
-    //   embeddingModel(model) and embeddingStore(store); build(), and ingest(docs). Return the store.
+    // TODO (task ingest_rules): return a store that holds every document of the folder, in pieces.
+    //   Load the documents (they are plain text), and let an EmbeddingStoreIngestor split, embed and store them.
+    //   A piece has at most 300 characters, and neighbours overlap by up to 30. The classes you need are
+    //   imported above.
     public static EmbeddingStore<TextSegment> ingest(EmbeddingModel model, Path folder) {
         return new InMemoryEmbeddingStore<>();
     }
 
-    // TODO (task rag_answer): build the Assistant with AiServices.builder(Assistant.class), the chat model, and
-    //   .contentRetriever(retriever(store, embeddingModel)), so every question brings the closest pieces with it.
+    // TODO (task rag_answer): this Assistant answers without the rules. Give it a content retriever, so that every question
+    //   brings the closest pieces with it. The method retriever below already makes one.
     public static Assistant assistant(ChatModel chatModel, EmbeddingStore<TextSegment> store, EmbeddingModel embeddingModel) {
         return AiServices.create(Assistant.class, chatModel);
     }

@@ -13,8 +13,8 @@ public final class Desk {
     private Desk() {
     }
 
-    // TODO (task system_message): send two messages with model.chat(...): a SystemMessage with SYSTEM, then a
-    //   UserMessage with the question. Return the text of the answer's AiMessage.
+    // TODO (task system_message): the model gets the question, but not Setu's instructions (SYSTEM). Send both, each as its
+    //   own kind of message, the instructions first. Return the answer's text.
     public static String ask(ChatModel model, String question) {
         return model.chat(question);
     }

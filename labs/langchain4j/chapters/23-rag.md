@@ -24,18 +24,19 @@ RAG has two halves, run at different times:
 | **Retrieval** | On every question | Embed the question, find the closest pieces, add them to the prompt | `EmbeddingStoreContentRetriever`, `.contentRetriever(...)` on an AI Service |
 
 :::diagram{name="l4j-rag"}
-This chapter's real run (26 November): the numbers come from the gateway's log and the store.
+This chapter's real run: the numbers come from the store and from the gateway's log.
 :::
 
 **Why split?** A whole document is one vector that blurs all its topics together, and sending a whole document
-wastes tokens. Small pieces (here at most 300 characters, overlapping by 30 so no sentence is cut without context)
-each mean one thing, so the right one can be found and sent alone. `DocumentSplitters.recursive(300, 30)` splits by
-paragraphs first, then lines, then sentences, then words, only as far as needed (we checked the chain in the 1.24
-jar).
+wastes tokens. A small piece means one thing, so the right one can be found and sent alone.
+
+`DocumentSplitters.recursive(300, 30)` makes pieces of at most 300 characters. It cuts between paragraphs first. Where a
+paragraph is too long, it cuts between lines, then between sentences, then between words, only as far as needed. Neighbouring
+pieces may share up to 30 characters, so that a cut does not lose the connection.
 
 Here the five rule files (1,772 characters) became **12 pieces**. Some are only a heading, such as "Luggage" or
-"Monsoon travel", and one starts mid-sentence ("Delays are / announced on platforms..."), because the splitter cuts at
-300 characters. That is normal, and it matters later in this chapter.
+"Monsoon travel", and one starts with the end of a line and goes on in the next ("Delays are / announced on platforms..."),
+because the piece before it was full. That is normal, and it matters later in this chapter.
 
 **Check yourself:** which half runs when a passenger asks a question? (Retrieval. Indexing already happened when Setu
 started.)
@@ -50,7 +51,7 @@ again, which was slow and expensive, and it still hallucinated when unsure (chap
 In **2020** Patrick Lewis and colleagues at Facebook AI Research published **"Retrieval-Augmented Generation for
 Knowledge-Intensive NLP Tasks"**. Their model looked up passages from Wikipedia with a retriever, then generated the
 answer from them, and beat larger models that had to remember everything. The paper gave the pattern its name. After
-ChatGPT arrived (November 2022), RAG with an embedding store became the standard way to make them answer from a
+ChatGPT arrived (November 2022), RAG with an embedding store became the standard way to make a chat model answer from a
 company's own documents.
 
 :::solved
@@ -92,18 +93,20 @@ parsers read PDF, Word and more (Apache Tika handles dozens of formats).
 :::
 
 :::step{type=task task=ingest_rules title="Your turn: index the rules" file="23-rag/src/main/java/com/setu/Rag.java" line="26-32"}
-Finish `Rag.ingest(model, folder)`:
+`Rag.ingest(model, folder)` returns an empty store. Fill it with the documents of the folder, in pieces:
 
-1. load the documents with `FileSystemDocumentLoader.loadDocuments(folder, new TextDocumentParser())`;
-2. make an `InMemoryEmbeddingStore<TextSegment>`;
-3. build an `EmbeddingStoreIngestor` with `.documentSplitter(DocumentSplitters.recursive(300, 30))`, the model and the
-   store, and call `.ingest(docs)`;
-4. return the store.
+- the folder holds plain text files (`docs/` has five of them);
+- a piece has **at most 300 characters**, and neighbours may share up to 30;
+- every piece is embedded with `model` and stored with its text and its `file_name`;
+- the store is an `InMemoryEmbeddingStore`, and the method returns it.
 
-The usual slip: leaving out `.documentSplitter(...)`. Nothing fails: each whole file becomes one piece. We tried it on
-26 November. The whole `luggage.txt` scored under 0.7 for "Can I bring my guitar?", so nothing was retrieved and
-Setu answered "please ensure it fits within the luggage guidelines", without the 1.5-metre rule. One vector for a
-whole file blurred the one sentence that mattered.
+With the five rule files the store then holds 12 pieces. The worked example shows the ingestor for another folder; the classes
+you need are already imported.
+
+The usual slip: leaving out the document splitter. Nothing fails, but each whole file becomes one piece. In the lab, the whole
+`luggage.txt` then scored only 0.682 for "Can I bring my guitar?", under the threshold of 0.7, so nothing was retrieved. Setu
+answered: "I don’t know Sahyadri Rail’s rules for bringing guitars. Please check with the station office." The rule is in the
+file. One vector for the whole file blurred the one sentence that mattered.
 
 Press **Check**.
 :::
@@ -120,10 +123,9 @@ EmbeddingStoreContentRetriever.builder()
         .build();
 ```
 
-Give it to an AI Service with `.contentRetriever(...)`, and every call does chapter 22's search with the question and
-adds what it finds to the user message. (Retrieval has a cost of its own: the question is embedded first, 6 tokens
-here.) Here is the real request Setu sent for "Can I bring my guitar?", from the
-gateway's log:
+The builder of an AI Service has a method `.contentRetriever(...)`. With a retriever, every call first does chapter 22's
+search with the question, and adds what it finds to the user message. (That has a small cost of its own: the question is
+embedded first, 6 tokens here.) This is the real request Setu sent for "Can I bring my guitar?", from the gateway's log:
 
 ```text
 --- system
@@ -137,18 +139,24 @@ Musical instruments up to 1.5 metres travel free with their owner.
 ```
 
 Of five documents, one sentence travelled with the question: the piece of `luggage.txt` that matters, found by
-meaning (the question says "guitar", the rule says "musical instruments"). The whole request was **107 tokens** (107 again when we ran it on 26 November).
+meaning (the question says "guitar", the rule says "musical instruments"). The whole request was **106 tokens**.
 Notice the system message too: it tells Setu to answer **only** from that information. Retrieval brings the facts;
 the instruction stops the model filling gaps with guesses.
 :::
 
 :::step{type=task task=rag_answer title="Your turn: answer from the rules" file="23-rag/src/main/java/com/setu/Rag.java" line="34-38"}
-Finish `Rag.assistant(chatModel, store, embeddingModel)`: build the `Assistant` with `AiServices.builder(Assistant.class)`,
-`.chatModel(chatModel)` and `.contentRetriever(retriever(store, embeddingModel))`, then `.build()`.
+`Rag.assistant(chatModel, store, embeddingModel)` builds a Setu that knows nothing about the rules. Change it, so that every
+question goes to the model together with the pieces that are closest to it. `Rag.retriever(...)`, the method below it, already
+makes the content retriever.
 
-The usual slip: forgetting `.contentRetriever(...)`. It compiles and runs, but Setu has no rules to read. We tried it
-on 26 November: the landslide question got "I don't have information on refund policies", and the guitar question
-the same vague answer as with no splitter.
+`AiServices.create(...)`, which stands there now, takes only a model. For anything more you need the builder, as in chapters 17
+and 19.
+
+The usual slip: building the assistant without the retriever. It compiles and runs, but Setu has no rules to read, and says
+so: "I don’t know Sahyadri Rail’s refund policy for cancellations caused by landslides. Please check with the station
+office." If all three answers say "I don’t know", the retriever is missing.
+
+Now run it:
 
 ```bash run
 cd /workspace/23-rag && mvn -q compile exec:java
@@ -158,44 +166,51 @@ Press **Check**.
 :::
 
 :::step{type=try title="Answers from the rule book"}
+One real run. Your words will differ, but not the facts:
+
 ```text
-$ mvn -q compile exec:java
 > My train was cancelled because of a landslide. Do I get my money back?
-Yes, you will receive a full refund since your train was cancelled due to a landslide. Alternatively, you may travel on the next train with a free seat using the same ticket. For further assistance, please visit the station office.
+Yes. If Sahyadri Rail cancelled your train because of the landslide, you’re entitled to a full refund, or you can travel on the next train with a free seat using the same ticket.
 
 > Can I bring my guitar?
-Yes, you can bring your guitar if it is up to 1.5 metres in length, as it will travel free with you.
+Yes. Guitars up to 1.5 metres travel free with their owner.
 
 > Is there wifi on the Monsoon Mail?
-I don't know if there is wifi on the Monsoon Mail. Please check with the station office for more information.
+I don’t know whether the Monsoon Mail has Wi‑Fi. Please check with the station office.
 ```
 
-(The same three answers, word for word, on 26 November.)
+Three questions, three behaviours you want:
 
-Three questions, three behaviours you want. The landslide question got the rule from `refunds.txt` (full refund when
-the railway cancels, or the next train on the same ticket). Four pieces scored over 0.7 for it, the best 0.818, but
-`maxResults(3)` sent only three: 253 tokens in. The guitar question got the 1.5-metre rule, from a
-sentence that never mentions guitars. And wifi is in no document. The gateway's log shows what was retrieved for it:
-one piece, the bare heading "Monsoon travel", which scored **0.702**, just over 0.7, only because the question says
-"Monsoon Mail".
-It says nothing about wifi, so Setu followed its instruction and said it does not know, instead of inventing "free
-wifi on board". Compare that with chapter 18's "comfortable seating": same model, now grounded.
+| Question | Best piece found | What the model read |
+|---|---|---|
+| landslide | 0.818, from `refunds.txt` | three pieces, 252 tokens in |
+| guitar | 0.711, from `luggage.txt` | one sentence, 106 tokens in |
+| wifi | 0.702, the bare heading "Monsoon travel" | that heading, 96 tokens in |
 
-Two lessons hide in that wifi request. Retrieval finds what is **similar**, not what is **relevant**: a word in common
-can be enough. And the instruction "answer only from the information you are given" is what kept a weak match from
-becoming a wrong answer. Both layers matter.
+For the landslide question four pieces scored over 0.7, and `maxResults(3)` sent the best three. The guitar question got its
+rule from a sentence that never mentions guitars. And wifi is in no document: the heading came along only because the
+question says "Monsoon Mail". It says nothing about wifi, and Setu admits that it does not know.
+
+Two lessons hide here. The first: retrieval finds what is **similar**, not what is **relevant**. A word in common can be
+enough.
+
+The second: the sentence "Answer only from the information you are given" matters. Take a question that no rule answers, "Is
+there a discount for students?", and leave that sentence out of the system message. In the lab, Setu then said four times out
+of four: "Sahyadri Rail doesn’t currently offer a student discount." Nobody had told it so. With the sentence it said: "I
+don’t know whether Sahyadri Rail offers student discounts. Please check with the station office." Try it: add the question to
+the list in `Setu.java`, and take the sentence out of `src/main/resources/setu-system.txt`. Put it back afterwards.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 The refund rule changes from 24 to 48 hours. What must happen before Setu gives the new answer?
 :::
-- [ ] Nothing: the model will notice
-- [x] Update refunds.txt and index it again (remove the old pieces, ingest the new file)
-- [ ] Retrain the model
+- [ ] The chat model must be trained again with the new rule
+- [ ] Nothing: the retriever reads the files again for every question
+- [x] The file must change, and its pieces in the store too
 :::explain
-Setu's knowledge is the store. Change the document, re-index it, and the very next answer uses the new rule. This is
-why RAG beats retraining for facts that change.
+Setu's knowledge is the store. Change `refunds.txt`, remove its old pieces and ingest the new file, and the very next answer
+uses the new rule. This is why RAG beats training for facts that change.
 :::
 :::
 
@@ -203,24 +218,25 @@ why RAG beats retraining for facts that change.
 :::question
 Why split documents into small pieces?
 :::
-- [ ] Embedding models cannot read long texts
-- [x] Each small piece means one thing, so the right one can be found and sent alone, saving tokens
-- [ ] To hide the documents from the model
+- [x] A small piece has one topic, so it can be found and sent alone
+- [ ] An embedding model can read only 300 characters at a time
+- [ ] The model must never see a whole document of the railway
 :::explain
-A vector for a whole document blurs its topics, and sending whole documents costs tokens on every question.
+A vector for a whole document blurs its topics, and sending whole documents costs tokens on every question. (This embedding
+model reads up to 8,192 tokens at once.)
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-For the wifi question, the retriever sent the heading "Monsoon travel". Why did Setu still say it does not know?
+For the wifi question, the retriever sent the heading "Monsoon travel". Why?
 :::
-- [x] The heading says nothing about wifi, and the system message says to answer only from the information given
-- [ ] The retriever found nothing
-- [ ] The model searched the internet and found nothing
+- [ ] The heading is about the trains that have wifi
+- [x] Its words are similar enough to score 0.702
+- [ ] A retriever always sends at least one piece
 :::explain
-Retrieval brought a weak, similar-sounding piece; the instruction stopped the model from filling the gap. Neither
-layer is enough alone.
+The threshold was 0.7, and the words "Monsoon Mail" pulled the heading just over it. Similar is not the same as relevant. When
+no piece reaches the threshold, the retriever sends nothing.
 :::
 :::
 
@@ -251,6 +267,6 @@ You can now:
 Next, chapter 24: models on your own machine with Ollama, and routing each question to the right model.
 
 :::photo{src="/lesson-images/langchain4j/l4j-23-notes.webp" alt="Handwritten notes titled RAG, retrieve the right pieces, then generate: split documents into small pieces and store their vectors once, then send only the closest pieces with each question; 5 files, 12 pieces, the question, best piece 0.711, 107 tokens in; one sentence was enough for the guitar question; with no splitter the 1.5 metre rule was lost; for wifi only a heading matched and Setu said it does not know; change a file, index it again" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (Its 107 tokens were counted with an older model. Today it is 106.)
 :::
 :::

@@ -15,10 +15,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** A fake OpenAI-compatible server for checks: records every request (and its key), answers from a script. No network, no model. */
 public final class FakeOpenAi {
-    /** What the fake model says: plain text, or a request to call one tool with JSON arguments. */
-    public record Reply(String text, String toolName, String toolArgs) {
-        public static Reply text(String text) { return new Reply(text, null, null); }
-        public static Reply tool(String name, String args) { return new Reply(null, name, args); }
+    /** What the fake model says: plain text, a request to call one tool with JSON arguments, or an HTTP error. */
+    public record Reply(String text, String toolName, String toolArgs, int status) {
+        public static Reply text(String text) { return new Reply(text, null, null, 200); }
+        public static Reply tool(String name, String args) { return new Reply(null, name, args, 200); }
+        public static Reply error(int status, String message) { return new Reply(message, null, null, status); }
     }
 
     public final List<String> chatRequests = new CopyOnWriteArrayList<>();
@@ -26,6 +27,8 @@ public final class FakeOpenAi {
     /** The Authorization and Content-Type headers of every request, in order. */
     public final List<String> authorizations = new CopyOnWriteArrayList<>();
     public final List<String> contentTypes = new CopyOnWriteArrayList<>();
+    /** Requests to a path that this server does not have, for example /v1/chat/completions/chat/completions. */
+    public final List<String> wrongPaths = new CopyOnWriteArrayList<>();
     public volatile Function<String, Reply> script = body -> Reply.text("Hello from the fake model.");
     private final HttpServer server;
 
@@ -49,13 +52,14 @@ public final class FakeOpenAi {
         embeddingRequests.clear();
         authorizations.clear();
         contentTypes.clear();
+        wrongPaths.clear();
         script = body -> Reply.text("Hello from the fake model.");
     }
 
     /** The i-th chat request as JSON (negative counts from the end: -1 is the last). */
     public JsonNode chat(int i) {
         int n = chatRequests.size();
-        if (n == 0) throw new IllegalStateException("the app never called the model");
+        if (n == 0) throw new IllegalStateException("your code never called the model: no request arrived.");
         return JSON.readTree(chatRequests.get(i < 0 ? n + i : i));
     }
 
@@ -68,6 +72,11 @@ public final class FakeOpenAi {
         return out;
     }
 
+    /** True when a request begins with its system message. */
+    public static boolean systemFirst(JsonNode request) {
+        return "system".equals(request.path("messages").path(0).path("role").asString());
+    }
+
     /** The names of the tools a request offered the model. */
     public static List<String> tools(JsonNode request) {
         List<String> out = new java.util.ArrayList<>();
@@ -76,6 +85,10 @@ public final class FakeOpenAi {
     }
 
     public String baseUrl() { return "http://127.0.0.1:" + server.getAddress().getPort() + "/v1"; }
+    /** The address of the last request that went to a wrong path, or null. */
+    public String wrongAddress() {
+        return wrongPaths.isEmpty() ? null : "http://127.0.0.1:" + server.getAddress().getPort() + wrongPaths.get(wrongPaths.size() - 1);
+    }
     public void stop() { server.stop(0); }
     public String lastChat() { return chatRequests.isEmpty() ? "" : chatRequests.get(chatRequests.size() - 1); }
 
@@ -84,17 +97,22 @@ public final class FakeOpenAi {
         String path = ex.getRequestURI().getPath();
         authorizations.add(String.valueOf(ex.getRequestHeaders().getFirst("Authorization")));
         contentTypes.add(String.valueOf(ex.getRequestHeaders().getFirst("Content-Type")));
-        if (path.endsWith("/embeddings")) {
+        if (path.equals("/v1/embeddings")) {
             embeddingRequests.add(body);
             send(ex, 200, "application/json", embeddings(body));
             return;
         }
-        if (!path.endsWith("/chat/completions")) {
+        if (!path.equals("/v1/chat/completions")) {
+            wrongPaths.add(path);
             send(ex, 404, "application/json", "{\"error\":{\"message\":\"no such path " + esc(path) + "\"}}");
             return;
         }
         chatRequests.add(body);
         Reply r = script.apply(body);
+        if (r.status() != 200) {
+            send(ex, r.status(), "application/json", "{\"error\":{\"message\":\"" + esc(r.text()) + "\"}}");
+            return;
+        }
         boolean stream = body.replace(" ", "").contains("\"stream\":true");
         if (stream) {
             ex.getResponseHeaders().add("Content-Type", "text/event-stream");

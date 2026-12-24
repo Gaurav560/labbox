@@ -40,6 +40,11 @@ class Ch10Check {
         });
     }
 
+    /** The limit in a request: older models call it max_tokens, newer ones max_completion_tokens. */
+    static JsonNode limit(JsonNode request) {
+        return request.has("max_completion_tokens") ? request.path("max_completion_tokens") : request.path("max_tokens");
+    }
+
     @Test
     void shortAnswer() {
         R.task("short_answer", () -> {
@@ -47,13 +52,13 @@ class Ch10Check {
             ChatModel model = OpenAiChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("ai-chat").build();
             ChatResponse r = Tuned.ask(model, "Describe the journey to Ratnagiri.", 20);
             JsonNode req = FAKE.chat(-1);
-            JsonNode max = req.has("max_completion_tokens") ? req.path("max_completion_tokens") : req.path("max_tokens");
+            JsonNode max = limit(req);
             if (max.isMissingNode() || max.isNull()) {
-                R.fail("short_answer", "The request has no limit on the answer's length. Build a ChatRequest with .messages(...) and .maxOutputTokens(maxTokens), then model.chat(request).", "20", "no limit");
+                R.fail("short_answer", "The request has no limit on the answer's length. Put the two messages and the limit into a ChatRequest, and send that request.", "20", "no limit");
                 return;
             }
             if (max.asInt() != 20) {
-                R.fail("short_answer", "Use the maxTokens parameter, not a fixed number.", "20", max.asString());
+                R.fail("short_answer", "ask was called with maxTokens = 20, but the request carries another limit. Use the maxTokens parameter, not a fixed number.", "20", max.asString());
                 return;
             }
             if (FakeOpenAi.texts(req, "system").isEmpty() || !FakeOpenAi.texts(req, "user").contains("Describe the journey to Ratnagiri.")) {
@@ -61,7 +66,14 @@ class Ch10Check {
                 return;
             }
             if (r == null) {
-                R.fail("short_answer", "Return the ChatResponse from model.chat(request).");
+                R.fail("short_answer", "ask returned null. Return the ChatResponse that model.chat(...) gives you.");
+                return;
+            }
+            // A second call with another limit: a fixed 20 in the code is right only once.
+            Tuned.ask(model, "Describe the journey to Karjat.", 75);
+            max = limit(FAKE.chat(-1));
+            if (max.asInt() != 75) {
+                R.fail("short_answer", "The limit is right for 20 tokens, but a second call with maxTokens = 75 sent another number. Use the maxTokens parameter, not a fixed number.", "75", max.asString("no limit"));
                 return;
             }
             R.pass("short_answer", "A limit for one request, without changing the model: ChatRequest overrides the model's defaults.");

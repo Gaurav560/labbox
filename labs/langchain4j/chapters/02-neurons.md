@@ -80,7 +80,8 @@ is not written by anyone; it is in its weights, found by training. GPT-3 (2020) 
 
 :::funfact
 In 1958 *The New York Times* reported that the Navy expected the perceptron to "be able to walk, talk, see, write,
-reproduce itself and be conscious of its existence". It could tell a square from a circle.
+reproduce itself and be conscious of its existence". What the reporters had been shown was a computer that learned, in 50
+tries, to tell cards marked on the left from cards marked on the right.
 :::
 :::
 
@@ -99,20 +100,39 @@ static boolean openSecondWindow(double queue, double minutes) {
 With 30 people in the queue (3.0) and 10 minutes to the train (1.0): 2.4 - 0.3 - 1.0 = 1.1, above zero, so open the
 window. Notice the negative weight: the more time before the train, the less urgent. Weights can push either way.
 
-Your `fire` does the same for **any number of inputs**: loop over them, add `inputs[i] * weights[i]` to a running total
-that starts at the bias, then compare with zero.
+That method knows it has two inputs. Yours will not: a neuron can have two inputs or two thousand, so they come in an
+array. This is how Java adds up products from two arrays of the same length, here the price of a snack order:
+
+```java
+static double orderTotal(int[] pieces, double[] prices, double packingFee) {
+    double sum = packingFee;                    // the fee counts once, whatever is in the order
+    for (int i = 0; i < pieces.length; i++) {
+        sum += pieces[i] * prices[i];           // piece count i belongs to price i
+    }
+    return sum;
+}
+```
 :::
 
 :::step{type=task task=neuron_fire title="Your turn: make the neuron fire" file="02-neurons/src/main/java/com/setu/Neuron.java" line="13-17"}
-Finish `Neuron.fire(inputs, weights, bias)`: multiply each input by its weight, add them all and the bias, and return
-`1` if the total is **greater than** zero, otherwise `0` (exactly zero does not fire).
+Finish `Neuron.fire(inputs, weights, bias)`. `inputs` can have any length, and `weights` has one weight for each input.
 
-1. `double total = bias;`
-2. For every `i`: `total += inputs[i] * weights[i];`
-3. `return total > 0 ? 1 : 0;`
+- Weigh and add: every input counts as much as its own weight says, and the bias counts once.
+- Return `1` when the total is **greater than** zero, otherwise `0`. A total of exactly zero does not fire.
 
-The usual slip: `total >= 0`. Then a neuron with all weights at 0 fires for everything, and training starts from the
-wrong guess (see the trace below: the first guess must be 0).
+Try these by hand before you write code. Check uses cases like them:
+
+| inputs | weights | bias | total | `fire` returns |
+|---|---|---|---|---|
+| [1, 0] | [0.5, 0.5] | -0.4 | 0.1 | 1 |
+| [1, 1] | [0.5, -0.5] | 0 | 0 | 0 |
+| [0, 0] | [0.9, 0.9] | -0.1 | -0.1 | 0 |
+
+The usual slips:
+
+- `total >= 0`. Then a neuron with all weights at 0 fires for everything, and training starts from the wrong guess (see
+  the trace in the next step: the first guess must be 0).
+- Adding the bias inside the loop. Then it counts once for every input.
 
 Press **Check**.
 :::
@@ -146,16 +166,19 @@ error, nudge every weight a little in the direction that would have been less wr
 :::
 
 :::step{type=task task=train_neuron title="Your turn: train the neuron" file="02-neurons/src/main/java/com/setu/Neuron.java" line="19-24"}
-Finish `Neuron.train(xs, ys, epochs, rate)` with the perceptron rule: start at zero; for each epoch, for each example,
-compute the error and nudge every weight and the bias. Return `new Weights(w, bias)`.
+Finish `Neuron.train(xs, ys, epochs, rate)`: turn the five steps above into code.
 
-1. `double[] w = new double[xs[0].length]; double bias = 0;`
-2. Two loops: epochs outside, examples inside.
-3. `int error = ys[k] - fire(xs[k], w, bias);`
-4. For every `i`: `w[i] += rate * error * xs[k][i];` then `bias += rate * error;`
+- `xs[k]` holds the inputs of example `k`, and `ys[k]` its right answer (0 or 1). All examples have the same number of
+  inputs.
+- Start with every weight and the bias at zero, and let `fire` make each guess.
+- After **every** example, nudge every weight and the bias. Do not wait for the end of the epoch.
+- Go through all the examples `epochs` times, then return `new Weights(...)` with what you learned.
 
-The usual slip: forgetting the bias update. The weights alone cannot say "on time unless the inputs add up to
-enough", and some mornings stay wrong however many epochs you run.
+Work through the trace above with your own code in mind: after its one example, your weights must be [0.1, 0, 0.1] and
+your bias 0.1. When you run the program, it prints the weights it found from eight mornings and its prediction for each.
+
+The usual slip: forgetting the bias. The weights alone cannot say "on time unless the inputs add up to enough", and some
+mornings stay wrong however many epochs you run.
 
 ```bash run
 cd /workspace/02-neurons && mvn -q compile exec:java
@@ -165,8 +188,6 @@ Press **Check**.
 :::
 
 :::step{type=try title="The neuron learned the station master's rule"}
-(We ran the solution again on 26 November: exactly this output.)
-
 ```text
 $ mvn -q compile exec:java
 weights [0.1, 0.2, 0.30000000000000004], bias -0.2
@@ -200,10 +221,10 @@ or there is track work, but not both" (XOR), trained for 1000 epochs:
 [1.0, 1.0] -> predicted 0, actual 0
 ```
 
-After a thousand epochs it still gets two of the four cases wrong, and training longer never fixes it. (We ran it on
-26 November with this chapter's real `train`: the same four lines. The weights after 10 epochs were exactly the
-weights after 1,000, [0.0, -0.1] with a bias of 0.1: each pass ends where it began, so more passes cannot help.) It can only draw a single straight line
-between "late" and "on time", and no straight line separates these four points. Two layers of neurons can, which is
+After a thousand epochs it still gets two of the four cases wrong, and training longer never fixes it. The weights after
+10 epochs were exactly the weights after 1,000: [0.0, -0.1] with a bias of 0.1. Each pass ends where it began, so more
+passes cannot help. One neuron can only draw a single straight line between "late" and "on time", and no straight line
+separates these four points. Two layers of neurons can, which is
 exactly why networks are built in layers, and why the deep in deep learning means "many layers".
 :::
 
@@ -213,8 +234,8 @@ A trained neuron has weights rain 0.1, holiday 0.2, track work 0.3 and bias -0.2
 track work, but no rain. What does it predict?
 :::
 - [x] Late: 0.2 + 0.3 - 0.2 = 0.3, above zero
-- [ ] On time: rain is 0
-- [ ] It cannot say without retraining
+- [ ] On time: 0.1 - 0.2 = -0.1, below zero
+- [ ] Nothing yet: it must be trained on this day first
 :::explain
 Once trained, a neuron just computes: weigh, add, compare. Training is slow; using the trained weights (called
 **inference**) is fast. The same is true of a language model answering your question.
@@ -225,9 +246,9 @@ Once trained, a neuron just computes: weigh, add, compare. Training is slow; usi
 :::question
 What does a model "learn" during training?
 :::
-- [ ] New lines of Java code
-- [x] The values of its parameters: weights and biases
-- [ ] A list of every example, to look up later
+- [ ] New lines of code for its `fire` method
+- [ ] A list of all examples, to look them up later
+- [x] Numbers: its weights and its biases
 :::explain
 The code (`fire`) never changes; training only changes the numbers it uses. A language model's knowledge, all of it,
 is stored in its parameters.
@@ -238,12 +259,12 @@ is stored in its parameters.
 :::question
 Why are neural networks built from many layers?
 :::
-- [ ] To make them slower and more accurate
-- [x] A single neuron can only separate cases with a straight line; layers can learn far more complex rules
-- [ ] Each layer stores a different language
+- [ ] Each layer can then learn a different language
+- [x] Together they learn rules that one neuron cannot
+- [ ] Each layer checks the answer of the one before it
 :::explain
-Layers combine simple decisions into complex ones. A language model has dozens of layers, each turning the text into
-a richer representation for the next.
+A single neuron can only separate cases with a straight line. Layers combine such simple decisions into complex ones. A
+language model has dozens of layers, each turning the text into a richer representation for the next.
 :::
 :::
 

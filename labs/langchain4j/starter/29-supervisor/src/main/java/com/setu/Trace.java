@@ -1,18 +1,30 @@
 package com.setu;
 
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.listener.ChatModelListener;
-import dev.langchain4j.model.chat.listener.ChatModelRequestContext;
+import dev.langchain4j.model.chat.listener.ChatModelResponseContext;
 
-/** Prints the first words of each prompt, so you can see which agent is working. */
+/** Prints every model call: its tokens, what the model read last, and what it answered. */
 public class Trace implements ChatModelListener {
 
     @Override
-    public void onRequest(ChatModelRequestContext context) {
-        var messages = context.chatRequest().messages();
-        if (messages.get(messages.size() - 1) instanceof UserMessage u) {
-            String text = u.singleText().replace("\n", " ");
-            System.out.println("  [model call] " + (text.length() > 60 ? text.substring(0, 60) + "..." : text));
+    public void onResponse(ChatModelResponseContext context) {
+        var last = context.chatRequest().messages().getLast();
+        String read = "";
+        if (last instanceof UserMessage u) {
+            read = u.singleText().replaceAll("\\s+", " ");
+        } else if (last instanceof ToolExecutionResultMessage r) {
+            read = "The tool " + r.toolName() + " answered " + r.text();
         }
+        var answer = context.chatResponse().aiMessage();
+        String wrote = answer.hasToolExecutionRequests()
+                ? "please call the tool " + answer.toolExecutionRequests().getFirst().name() + " "
+                        + answer.toolExecutionRequests().getFirst().arguments()
+                : answer.text().replaceAll("\\s+", " ");
+        var tokens = context.chatResponse().tokenUsage();
+        System.out.println("  [" + tokens.inputTokenCount() + " in, " + tokens.outputTokenCount() + " out] "
+                + (read.length() > 60 ? read.substring(0, 60) + "..." : read));
+        System.out.println("    -> " + wrote);
     }
 }

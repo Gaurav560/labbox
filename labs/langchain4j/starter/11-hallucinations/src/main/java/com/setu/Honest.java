@@ -16,9 +16,9 @@ public final class Honest {
     private Honest() {
     }
 
-    // TODO (task honest_prompt): return SYSTEM plus one more instruction: if you do not know the answer from what you
-    //   were given, say "I don't know" and suggest the station office; never invent times, fares or rules.
-    //   Your text must contain the words "I don't know".
+    // TODO (task honest_prompt): SYSTEM never tells the model what to do when it does not know. Add that to it:
+    //   what to say (with the words "I don't know"), where the passenger can ask instead (the station office),
+    //   and what the model must never invent.
     public static String honestSystem() {
         return SYSTEM;
     }
@@ -28,8 +28,8 @@ public final class Honest {
         return Files.readString(Path.of("timetable.txt"));
     }
 
-    // TODO (task grounded_answer): ask with two messages: a SystemMessage with honestSystem() followed by a blank line,
-    //   "Facts:" and facts(); then the UserMessage with the question. Return the answer's text.
+    // TODO (task grounded_answer): the model gets the old instructions and has never seen the timetable. Give it your
+    //   honest instructions and, below them under the heading "Facts:", everything facts() returns.
     public static String ask(ChatModel model, String question) throws IOException {
         return model.chat(SystemMessage.from(SYSTEM), UserMessage.from(question)).aiMessage().text();
     }

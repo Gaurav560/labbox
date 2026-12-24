@@ -32,13 +32,13 @@ public final class Http {
         return body.toString();
     }
 
-    // TODO (task send_request): POST body(question) to baseUrl + "/chat/completions" with two headers,
-    //   Content-Type: application/json and Authorization: Bearer <apiKey>, and return the response body as a String.
+    // TODO (task send_request): send body(question) as a POST to the address baseUrl + "/chat/completions", with the two
+    //   headers the server asks for (the lesson lists them), and return the text of the response.
     public static String send(String baseUrl, String apiKey, String question) throws IOException, InterruptedException {
         return "";
     }
 
-    // TODO (task read_answer): the answer's text is at choices[0].message.content in the response JSON.
+    // TODO (task read_answer): return only the answer's text. In the JSON it is at choices[0].message.content.
     public static String answer(String responseJson) {
         return "";
     }

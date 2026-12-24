@@ -35,14 +35,17 @@ public class KnowledgeConfig {
         return store;
     }
 
-    /** The only ContentRetriever bean, so every @AiService uses it. */
+    /**
+     * The only ContentRetriever bean, so every @AiService uses it. Its threshold is lower than chapter 23's 0.7: for "Can I
+     * bring my dog?" the pets rules score only 0.687.
+     */
     @Bean
     ContentRetriever rulesRetriever(EmbeddingStore<TextSegment> rulesStore, EmbeddingModel embeddingModel) {
         return EmbeddingStoreContentRetriever.builder()
                 .embeddingStore(rulesStore)
                 .embeddingModel(embeddingModel)
                 .maxResults(3)
-                .minScore(0.7)
+                .minScore(0.65)
                 .build();
     }
 }

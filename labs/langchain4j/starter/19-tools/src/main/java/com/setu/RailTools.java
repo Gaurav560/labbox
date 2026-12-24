@@ -34,11 +34,11 @@ public class RailTools {
         return fare;
     }
 
-    // TODO (task date_tool): make this a tool the model can call, and make it work.
-    //   Annotate it with @Tool("The date (YYYY-MM-DD) of the next given day of the week, after today") and the
-    //   parameter with @P("day of the week in English, for example SATURDAY").
-    //   Then: DayOfWeek.valueOf(the day, trimmed and upper-cased), and return
-    //   LocalDate.now(clock).with(TemporalAdjusters.next(day)).toString().
+    // TODO (task date_tool): "saturday" in, the date of the next Saturday after today out, as YYYY-MM-DD.
+    //   1. Make the method work. Today comes from the clock above. Spaces and small letters must not matter.
+    //   2. Make it a tool, the way fare is one: tell the model what the method gives back (the date of the next
+    //      given day of the week, as YYYY-MM-DD, after today) and what to put in the parameter (a day of the week
+    //      in English, for example SATURDAY).
     public String nextDate(String dayOfWeek) {
         return "";
     }

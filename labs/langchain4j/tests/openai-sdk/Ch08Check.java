@@ -25,10 +25,20 @@ class Ch08Check {
             FAKE.reset();
             OpenAIClient client = Sdk.client(FAKE.baseUrl(), "lab-key-8");
             if (client == null) {
-                R.fail("sdk_client", "Sdk.client returned null. Build one with OpenAIOkHttpClient.builder(), then .baseUrl(baseUrl), .apiKey(apiKey) and .build().");
+                R.fail("sdk_client", "Sdk.client returned null. Build a client with OpenAIOkHttpClient.builder(), give the builder the address and the key, and return it.");
                 return;
             }
-            client.chat().completions().create(ChatCompletionCreateParams.builder().model("ai-chat").addUserMessage("ping").build());
+            try {
+                client.chat().completions().create(ChatCompletionCreateParams.builder().model("ai-chat").addUserMessage("ping").build());
+            } catch (RuntimeException e) {
+                R.fail("sdk_client", "A request through your client did not reach the server at baseUrl. Give baseUrl to the builder as it is: the SDK adds /chat/completions by itself.",
+                        "a call to " + FAKE.baseUrl() + "/chat/completions", FAKE.wrongAddress() == null ? R.shortError(e) : "a call to " + FAKE.wrongAddress());
+                return;
+            }
+            if (FAKE.chatRequests.isEmpty()) {
+                R.fail("sdk_client", "A request through your client went to another server. Give the builder the address in baseUrl.");
+                return;
+            }
             String auth = FAKE.authorizations.isEmpty() ? null : FAKE.authorizations.get(FAKE.authorizations.size() - 1);
             if (!"Bearer lab-key-8".equals(auth)) {
                 R.fail("sdk_client", "The client reached the server without the right key: pass apiKey to the builder.", "Bearer lab-key-8", String.valueOf(auth));
@@ -64,9 +74,28 @@ class Ch08Check {
                 R.fail("sdk_ask", "Send the question as the user message, with .addUserMessage(question).", "[Which trains do you run?]", user.toString());
                 return;
             }
+            if (!FakeOpenAi.systemFirst(req)) {
+                R.fail("sdk_ask", "Both messages arrived, but in the wrong order. Setu's instructions come first, then the question.", "system, user", "user, system");
+                return;
+            }
             if (!"We run the Ghat Express, the Konkan Breeze and the Monsoon Mail.".equals(got)) {
-                R.fail("sdk_ask", "Return the answer's text: completion.choices().get(0).message().content(), which is an Optional, so .orElse(\"\").",
+                R.fail("sdk_ask", "Return the text of the first choice's message. The text is an Optional<String>: .orElse(\"\") gives the text itself.",
                         "We run the Ghat Express, the Konkan Breeze and the Monsoon Mail.", String.valueOf(got));
+                return;
+            }
+            // A message without text (the model asks for a tool): the program must not crash.
+            FAKE.reset();
+            FAKE.script = body -> FakeOpenAi.Reply.tool("find_trains", "{}");
+            String none;
+            try {
+                none = Sdk.ask(client, "Which trains do you run?");
+            } catch (RuntimeException e) {
+                R.fail("sdk_ask", "The answer is right when the model sends text. When a message has no text, ask must return an empty text, not fail: content() is an Optional, so use .orElse(\"\").",
+                        "an empty text", R.shortError(e));
+                return;
+            }
+            if (!"".equals(none)) {
+                R.fail("sdk_ask", "When a message has no text, ask must return an empty text: .orElse(\"\").", "an empty text", String.valueOf(none));
                 return;
             }
             R.pass("sdk_ask", "The same call as chapter 7, with typed builders and no JSON by hand.");

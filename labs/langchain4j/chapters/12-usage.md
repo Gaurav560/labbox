@@ -18,16 +18,23 @@ A `ChatResponse` has two parts: the `aiMessage()` (the answer) and the `metadata
 |---|---|
 | `tokenUsage()` | A `TokenUsage`: `inputTokenCount()`, `outputTokenCount()`, `totalTokenCount()` |
 | `finishReason()` | Why the model stopped: `STOP` (it finished), `LENGTH` (it hit the limit), `TOOL_EXECUTION` (it wants a tool, chapter 19), `CONTENT_FILTER` |
-| `modelName()` | The model the server says answered (OpenAI reports the exact version, such as `gpt-4o-mini-2024-07-18`; the LabBox gateway reports the alias) |
+| `modelName()` | The model the server says answered (OpenAI gives the model's own name, `gpt-6-luna`; the LabBox gateway gives the alias, `ai-chat`) |
 | `id()` | The provider's id for this call, useful when you report a problem |
+
+You ask for them step by step, from the outside in. Two lines from a program that has just received the answer to "Hi!":
+
+```java
+System.out.println(response.metadata().finishReason());   // STOP
+System.out.println(response.metadata().modelName());      // ai-chat
+```
 
 These numbers come from the model's server, so they are what you are billed for. Input tokens are everything you sent:
 the system message, any facts, the history and the question. Output tokens are the answer.
 
-gpt-4o-mini costs **$0.15 per million input tokens** and **$0.60 per million output tokens**: output is four times
-dearer, because every output token needs its own pass through the model (chapter 6).
+gpt-6-luna costs **$0.10 per million input tokens** and **$0.50 per million output tokens** (OpenAI's price list, December
+2026): output is five times dearer, because every output token needs its own pass through the model (chapter 6).
 
-**Check yourself:** this chapter's system message is 24 tokens (we counted it with gpt-4o-mini's tokenizer). Over 400
+**Check yourself:** this chapter's system message is 24 tokens (counted with the model's tokenizer, chapter 4). Over 400
 questions, how many tokens is that? (9,600 input tokens a day, just for the instructions: small, but it is why long
 system prompts and long fact lists matter.)
 :::
@@ -36,28 +43,29 @@ system prompts and long fact lists matter.)
 The prices sit at the top of `Bill.java`:
 
 ```java
-static final double INPUT_PER_MILLION = 0.15;
-static final double OUTPUT_PER_MILLION = 0.60;
+static final double INPUT_PER_MILLION = 0.10;
+static final double OUTPUT_PER_MILLION = 0.50;
 ```
 
 One answer with 180 input tokens and 60 output tokens costs:
 
 | Part | Tokens | Price per million | Cost |
 |---|---|---|---|
-| Input | 180 | $0.15 | $0.000027 |
-| Output | 60 | $0.60 | $0.000036 |
-| **Total** | | | **$0.000063** |
+| Input | 180 | $0.10 | $0.000018 |
+| Output | 60 | $0.50 | $0.000030 |
+| **Total** | | | **$0.000048** |
 
-In Java, watch the arithmetic: `180 * 0.15 / 1_000_000` works because `0.15` makes it a `double` calculation. Writing
-`180 / 1_000_000 * 0.15` gives 0, because `180 / 1_000_000` is integer division first.
+In Java, watch the arithmetic: `180 * 0.10 / 1_000_000` works because `0.10` makes it a `double` calculation. Writing
+`180 / 1_000_000 * 0.10` gives 0, because `180 / 1_000_000` comes first, and with two whole numbers Java throws the
+fraction away.
 :::
 
 :::step{type=task task=token_usage title="Your turn: read the receipt" file="12-usage/src/main/java/com/setu/Bill.java" line="20-24"}
-Finish `Bill.usage(response)`: get the `TokenUsage` from `response.metadata().tokenUsage()` and return
-`new Usage(inputTokenCount, outputTokenCount)`:
+Finish `Bill.usage(response)`: return the two counts of this answer as a `Usage`, first the input tokens, then the output tokens.
+(`Usage` is the small record at the top of the class.) The table above says where the counts are: in the response's metadata
+there is a `TokenUsage`, with one method for each count.
 
-1. `TokenUsage t = response.metadata().tokenUsage();`
-2. `return new Usage(t.inputTokenCount(), t.outputTokenCount());`
+For an answer that read 36 tokens and wrote 17, the result is `Usage[inputTokens=36, outputTokens=17]`.
 
 The usual slip: `totalTokenCount()` for one of the two. The bill then prices the whole call at one rate.
 
@@ -65,12 +73,13 @@ Press **Check**.
 :::
 
 :::step{type=task task=answer_cost title="Your turn: tokens to dollars" file="12-usage/src/main/java/com/setu/Bill.java" line="26-30"}
-Finish `Bill.dollars(usage)`: input tokens at `INPUT_PER_MILLION` per million, plus output tokens at
-`OUTPUT_PER_MILLION` per million:
-`return usage.inputTokens() * INPUT_PER_MILLION / 1_000_000 + usage.outputTokens() * OUTPUT_PER_MILLION / 1_000_000;`
+Finish `Bill.dollars(usage)`: what did this usage cost, in US dollars? Every input token costs the price in
+`INPUT_PER_MILLION`, every output token the price in `OUTPUT_PER_MILLION`, and both prices are for a **million** tokens. Return the sum
+of the two parts. For 180 tokens in and 60 out it must be 0.000048, as in the table above.
 
-The usual slip is the one in the worked example: dividing the token count by `1_000_000` first, which is integer
-division and gives 0.
+The usual slip is the one from the worked example: dividing the token count by `1_000_000` first, which gives 0.
+
+Now run it. The program asks two questions and prints the receipt of each, then the bill of a season:
 
 ```bash run
 cd /workspace/12-usage && mvn -q compile exec:java
@@ -80,26 +89,24 @@ Press **Check**.
 :::
 
 :::step{type=try title="A season of Setu"}
+One real run. The counts of the answers will differ a little for you:
+
 ```text
 $ mvn -q compile exec:java
 Q: Hi!
-  model ai-chat, finish STOP, 37 in, 9 out, $0.000011
+  model ai-chat, finish STOP, 36 in, 17 out, $0.000012
 Q: Explain in detail how a train climbs a steep ghat section.
-  model ai-chat, finish STOP, 48 in, 66 out, $0.000047
+  model ai-chat, finish STOP, 47 in, 81 out, $0.000045
 
-400 questions a day, about 180 tokens in and 60 out each: $0.0252 a day, $9.20 a year
+400 questions a day, about 180 tokens in and 60 out each: $0.0192 a day, $7.01 a year
 ```
 
-(We ran it again on 26 November: 37 in and 9 out for the greeting again; 48 in and 81 out for the long question,
-$0.000056.)
-
-A greeting cost 37 tokens in and 9 out: most of the 37 are Setu's instructions (24 tokens), which travel with every
+A greeting cost 36 tokens in and 17 out: most of the 36 are Setu's instructions (24 tokens), which travel with every
 question; "Hi!" is 2, and the rest is the format that marks where each message starts and ends. The
-detailed question cost four times as much, almost all of it in output tokens. `modelName()` says `ai-chat` because
-the gateway answers with the alias; called directly, OpenAI reports the exact version, such as
-`gpt-4o-mini-2024-07-18`.
+detailed question cost almost four times as much, and nearly all of the difference is output tokens. `modelName()` says
+`ai-chat` because the gateway answers with the alias.
 
-For 400 questions a day the model costs a few cents a day and a few dollars a year: far less than the electricity of
+For 400 questions a day the model costs about two cents a day and seven dollars a year: far less than the electricity of
 the station's lights. That is the honest headline for most help desk assistants. What makes AI bills big is not the
 price per token, it is **volume and length**: long documents pasted into every prompt, long conversations sent back in
 full each time (chapter 17), and long answers. Those are the things to measure, and now Setu can.
@@ -110,25 +117,26 @@ full each time (chapter 17), and long answers. Those are the things to measure, 
 Setu starts sending the whole 20-page rules book with every question (about 10,000 tokens). What happens to the cost per
 question?
 :::
-- [ ] Nothing: the answer is the same length
-- [x] It rises about twenty-five-fold, because the rules book is input tokens on every call
-- [ ] It falls, because the answers get shorter
+- [ ] Nothing changes: the answer is as long as before
+- [ ] It falls, because the answers become shorter
+- [x] It rises to about 22 times the old cost
 :::explain
 Everything sent is billed, every time. With the chapter's typical question (180 in, 60 out), the cost goes from
-$0.000063 to $0.001563: the input part alone grows 56 times, the whole question about 25 times. Chapter 23 sends only the few paragraphs that matter, which is why retrieval is
+$0.000048 to $0.001048: the input part alone grows 56 times, the whole question about 22 times. (A discount for text that
+repeats exists; see "Go deeper".) Chapter 23 sends only the few paragraphs that matter, which is why retrieval is
 as much about cost as about quality.
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Which is cheaper with gpt-4o-mini: 1,000 input tokens or 1,000 output tokens?
+Which is cheaper with gpt-6-luna: 1,000 input tokens or 1,000 output tokens?
 :::
-- [x] Input tokens: output tokens cost four times as much
-- [ ] Output tokens
-- [ ] They cost the same
+- [x] The input tokens
+- [ ] The output tokens
+- [ ] Both cost the same
 :::explain
-$0.15 against $0.60 per million. Short answers save more than short questions.
+$0.10 against $0.50 per million: an output token costs five times as much. Short answers save more than short questions.
 :::
 :::
 
@@ -136,11 +144,12 @@ $0.15 against $0.60 per million. Short answers save more than short questions.
 :::question
 `finishReason()` is `LENGTH`. What happened?
 :::
-- [ ] The answer was complete
-- [x] The answer hit the maxOutputTokens limit and was cut off
-- [ ] The question was too long
+- [ ] The answer is complete, and longer than usual
+- [x] The answer was cut off at the token limit
+- [ ] The question was too long for the model
 :::explain
-LENGTH means cut off. Log it: frequent LENGTH answers mean a limit that is too low or answers that are too long.
+LENGTH means cut off: the answer reached `maxOutputTokens`. Log it: frequent LENGTH answers mean a limit that is too low or
+answers that are too long.
 :::
 :::
 
@@ -151,8 +160,10 @@ become a database query instead of a surprise. Chapter 26 sends the same numbers
 **Budgets.** The LabBox gateway enforces a daily token budget per learner: the same idea protects a company from a
 runaway loop or an attack. Set one in your own gateway or provider dashboard.
 
-**Prompt caching.** Providers discount input tokens that repeat at the start of a prompt (a long system message sent
-with every call). OpenAI does it automatically for long prompts; LangChain4j exposes cache options for it.
+**Prompt caching.** When many calls begin with the same long text (a long system message, a rules book), OpenAI can keep
+its work on that text for a while. With gpt-6-luna this happens by itself for beginnings of 1,024 tokens or more: the first call
+pays a little extra for that text (1.25 times the input price), and calls that follow soon after pay a tenth. LangChain4j has
+cache options for it.
 
 **Choose the model per job.** A small model for routing and classifying, a stronger one only where needed (chapter 24,
 model routing).
@@ -170,6 +181,8 @@ That is the end of Part 2. Next, chapter 13: AI Services, LangChain4j's high-lev
 Java interface and LangChain4j writes the implementation.
 
 :::photo{src="/lesson-images/langchain4j/l4j-12-notes.webp" alt="Sketchnote, What Setu costs (every answer comes with a receipt): Every ChatResponse carries its token usage and finish reason. Input and output tokens have different prices. The flow: ChatResponse, tokenUsage(), Tokens x price, Dollars. What we measured: Hi! cost 37 tokens in, 24 of them the instructions; output costs 4 times as much as input; 400 questions a day: about 9 dollars a year; a 10,000-token rule book: 25 times dearer." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (Its numbers are those of the course's older model, gpt-4o-mini. For gpt-6-luna the
+greeting is 36 tokens in, output costs 5 times as much as input, the year is about 7 dollars, and the rule book makes a
+question 22 times dearer.)
 :::
 :::

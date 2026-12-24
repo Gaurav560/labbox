@@ -11,7 +11,7 @@ public class Setu {
                 .apiKey(System.getenv("OPENAI_API_KEY")).modelName("ai-chat").temperature(0.0)
                 .logRequests(false).build();
         Assistant setu = Desk.assistant(model, new RailTools());
-        String q = "Today is Monday. I want 3 tickets from Pune to Karjat this coming Saturday. "
+        String q = "I want 3 tickets from Pune to Karjat this coming Saturday. "
                 + "What is the date, and how much will it cost?";
         System.out.println("> " + q);
         System.out.println(setu.chat(q));

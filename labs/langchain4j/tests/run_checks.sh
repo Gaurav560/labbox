@@ -67,8 +67,14 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   for t in $tasks; do printf '%s' "$results" | grep -q "\"task\": \"$t\"" || missing="$missing $t"; done
   if [ -n "$missing" ]; then
     if grep -q "COMPILATION ERROR" "$log"; then
-      why=$(grep -m1 -E "\[ERROR\] .*\.java:\[[0-9]+" "$log" | sed -E 's/.*\/src\/(main|test)\/java\///; s/^\[ERROR\] //')
-      fail_all "$missing" "the project does not compile: ${why:-see Output}."
+      # javac's first error; for an unknown name it also says which name (symbol) and where (location).
+      first=$(grep -m1 -n -E "\[ERROR\] .*\.java:\[[0-9]+" "$log")
+      why=$(printf '%s' "${first#*:}" | sed -E 's/.*\/src\/(main|test)\/java\///; s/^\[ERROR\] //')
+      more=$(tail -n +"$(( ${first%%:*} + 1 ))" "$log" | head -3 | grep -E "^ +(symbol|location|required|found|reason): " | sed -E 's/^ +//; s/ +/ /g' | paste -sd, | sed 's/,/, /g')
+      case $why in
+        com/setu/check/*) fail_all "$missing" "the check cannot call your code: ${why#*\] }${more:+ ($more)}. Keep the class and method names, the parameters and the return types that the starter file has." ;;
+        *) fail_all "$missing" "the project does not compile: ${why:-see Output}${more:+ ($more)}." ;;
+      esac
     elif grep -q "No qualifying bean of type 'com.setu.SetuAssistant'" "$log"; then
       fail_all "$missing" "the app did not start: Spring found no SetuAssistant bean to give SetuController. Annotate the SetuAssistant interface with @AiService."
     else

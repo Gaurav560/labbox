@@ -13,14 +13,14 @@ public final class Sdk {
     private Sdk() {
     }
 
-    // TODO (task sdk_client): build an OpenAIClient with OpenAIOkHttpClient.builder(), giving it baseUrl and apiKey.
+    // TODO (task sdk_client): a client that talks to the server at baseUrl, with the key apiKey.
     public static OpenAIClient client(String baseUrl, String apiKey) {
         return null;
     }
 
-    // TODO (task sdk_ask): build ChatCompletionCreateParams with model "ai-chat", the SYSTEM message and the question
-    //   as the user message; send it with client.chat().completions().create(...);
-    //   return the first choice's message content (it is an Optional: use orElse("")).
+    // TODO (task sdk_ask): ask the model "ai-chat": Setu's instructions (SYSTEM) as the system message, then the question
+    //   as the user message. Return the text of the first choice, and an empty text ("") when the model
+    //   sent no text.
     public static String ask(OpenAIClient client, String question) {
         return "";
     }

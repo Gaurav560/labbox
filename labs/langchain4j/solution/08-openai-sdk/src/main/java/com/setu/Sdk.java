@@ -29,6 +29,6 @@ public final class Sdk {
                 .addUserMessage(question)
                 .build();
         ChatCompletion completion = client.chat().completions().create(params);
-        return completion.choices().get(0).message().content().orElse("");
+        return completion.choicesOrThrow().get(0).messageOrThrow().content().orElse("");
     }
 }

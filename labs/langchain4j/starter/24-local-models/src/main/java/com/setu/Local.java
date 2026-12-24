@@ -11,17 +11,17 @@ public final class Local {
     private Local() {
     }
 
-    // TODO (task ollama_model): build an OllamaChatModel with OllamaChatModel.builder(): baseUrl(baseUrl),
-    //   modelName(modelName) and temperature(0.0).
+    // TODO (task ollama_model): a chat model served by Ollama at baseUrl, with the given model name, and as steady as
+    //   possible (temperature zero).
     public static ChatModel ollama(String baseUrl, String modelName) {
         return null;
     }
 
-    // TODO (task routing_model): build a RoutingChatModel with two routes and a rule:
-    //   .route("simple", "greetings and short questions", small)
-    //   .route("complex", "long questions and complaints", large)
-    //   .router(request -> ChatModelRoutingResult.route(lastLength(request.chatRequest()) > 120 ? "complex" : "simple"))
-    //   .defaultRoute("complex"), then build().
+    // TODO (task routing_model): every message goes to the large model. Return a RoutingChatModel that chooses:
+    //   route "simple" (greetings and short questions) is the small model, for messages of up to 120 characters;
+    //   route "complex" (long questions and complaints) is the large model, for anything longer.
+    //   When a router cannot decide, the complex route answers. lastLength below counts the characters of
+    //   the passenger's message.
     public static ChatModel routing(ChatModel small, ChatModel large) {
         return large;
     }

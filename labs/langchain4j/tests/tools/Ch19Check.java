@@ -28,26 +28,44 @@ class Ch19Check {
     void dateTool() {
         R.task("date_tool", () -> {
             RailTools tools = new RailTools(Clock.fixed(Instant.parse("2026-11-23T08:00:00Z"), ZoneOffset.UTC));
-            String got = tools.nextDate("saturday");
+            String got;
+            try {
+                got = tools.nextDate("saturday");
+            } catch (IllegalArgumentException e) {
+                R.fail("date_tool", "nextDate(\"saturday\") failed: the names of a DayOfWeek are in capital letters, and a model may write the day in any way. Upper-case the text (and trim it) first.",
+                        "2026-11-28", R.shortError(e));
+                return;
+            }
             if (!"2026-11-28".equals(got)) {
-                R.fail("date_tool", "On Monday 2026-11-23, nextDate(\"saturday\") should be the coming Saturday. Turn the text into a DayOfWeek (trim, upper-case), then LocalDate.now(clock).with(TemporalAdjusters.next(day)).toString().",
+                R.fail("date_tool", "On Monday 2026-11-23, nextDate(\"saturday\") should be the coming Saturday. Turn the text into a DayOfWeek, then move from today's date (take it from the clock field) to the next such day.",
                         "2026-11-28", String.valueOf(got));
                 return;
             }
-            if (!"2026-11-30".equals(tools.nextDate(" Monday "))) {
-                R.fail("date_tool", "On a Monday, nextDate(\"Monday\") is the Monday after, a week later: TemporalAdjusters.next, not nextOrSame.", "2026-11-30", tools.nextDate(" Monday "));
+            String monday;
+            try {
+                monday = tools.nextDate(" Monday ");
+            } catch (IllegalArgumentException e) {
+                R.fail("date_tool", "nextDate(\" Monday \") failed because of the spaces around the day: trim the text first.", "2026-11-30", R.shortError(e));
+                return;
+            }
+            if (!"2026-11-30".equals(monday)) {
+                R.fail("date_tool", "On a Monday, nextDate(\"Monday\") is the Monday after, a week later: TemporalAdjusters.next, not nextOrSame.", "2026-11-30", String.valueOf(monday));
                 return;
             }
             Method m = RailTools.class.getMethod("nextDate", String.class);
             if (m.getAnnotation(Tool.class) == null) {
-                R.fail("date_tool", "The method works, but the model cannot see it: annotate nextDate with @Tool(\"The date (YYYY-MM-DD) of the next given day of the week, after today\").");
+                R.fail("date_tool", "The method works, but the model cannot see it: annotate nextDate with @Tool and a description, the way fare is annotated.");
+                return;
+            }
+            if (String.join(" ", m.getAnnotation(Tool.class).value()).isBlank() && m.getAnnotation(Tool.class).description().isBlank()) {
+                R.fail("date_tool", "nextDate is a tool now, but it has no description, so the model does not know when to use it. Say in @Tool(\"...\") what the method gives back.");
                 return;
             }
             if (m.getParameters()[0].getAnnotation(dev.langchain4j.agent.tool.P.class) == null) {
-                R.fail("date_tool", "Describe the parameter for the model: @P(\"day of the week in English, for example SATURDAY\").");
+                R.fail("date_tool", "The model does not know what to put in the parameter. Describe it with @P: a day of the week in English, for example SATURDAY.");
                 return;
             }
-            R.pass("date_tool", "Java does the calendar arithmetic; the model only has to ask. No more Thursdays for Saturday.");
+            R.pass("date_tool", "Java does the calendar arithmetic; the model only has to ask.");
         });
     }
 
@@ -55,27 +73,42 @@ class Ch19Check {
     void toolsInService() {
         R.task("tools_in_service", () -> {
             FAKE.reset();
-            // First request: the model asks for the tool. Second request (with the tool's result): it answers.
-            FAKE.script = body -> FAKE.chatRequests.size() == 1
-                    ? FakeOpenAi.Reply.tool("fare", "{\"destination\": \"Karjat\"}")
-                    : FakeOpenAi.Reply.text("Three tickets to Karjat cost Rs 420.");
-            Assistant setu = Desk.assistant(OpenAiChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("ai-chat").build(), new RailTools());
+            // The model asks for the fare, then for the date, and answers when it has both results.
+            FAKE.script = body -> switch (FAKE.chatRequests.size()) {
+                case 1 -> FakeOpenAi.Reply.tool("fare", "{\"destination\": \"Karjat\"}");
+                case 2 -> FakeOpenAi.Reply.tool("nextDate", "{\"dayOfWeek\": \"SATURDAY\"}");
+                default -> FakeOpenAi.Reply.text("Three tickets to Karjat cost Rs 420.");
+            };
+            // These tools live on Monday 23 November 2026: a new RailTools() made in Desk would answer with the real date.
+            RailTools given = new RailTools(Clock.fixed(Instant.parse("2026-11-23T08:00:00Z"), ZoneOffset.UTC));
+            Assistant setu = Desk.assistant(OpenAiChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("ai-chat").build(), given);
             String got;
             try {
                 got = setu.chat("How much are 3 tickets to Karjat?");
             } catch (RuntimeException e) {
-                R.fail("tools_in_service", "The model asked for the fare tool, but Setu has no tools, so LangChain4j stopped (\"no such tool exists\"). Build the Assistant with AiServices.builder(Assistant.class), .chatModel(model) and .tools(tools).");
+                R.fail("tools_in_service", FAKE.chatRequests.size() > 1
+                        ? "Setu has the fare tool, but not nextDate, so LangChain4j stopped when the model asked for a date. The model sees only methods with @Tool: finish the date_tool task first."
+                        : "The model asked for the fare tool, but Setu has no tools, so LangChain4j stopped. AiServices.create makes a service without tools: use the builder, and give it the model and the tools.");
                 return;
             }
             JsonNode first = FAKE.chat(0);
             List<String> tools = FakeOpenAi.tools(first);
             if (!tools.contains("fare") || !tools.contains("nextDate")) {
-                R.fail("tools_in_service", "The model was not offered RailTools' methods. Build the Assistant with AiServices.builder(Assistant.class), .chatModel(model) and .tools(tools).",
+                R.fail("tools_in_service", tools.contains("fare")
+                        ? "Setu has the fare tool, but not nextDate: the model sees only methods with @Tool. Finish the date_tool task first."
+                        : "The model was not offered RailTools' methods. Give the builder the model and the tools.",
                         "[fare, nextDate]", tools.toString());
                 return;
             }
             if (FAKE.chatRequests.size() < 2 || !FAKE.chatRequests.get(1).contains("140")) {
-                R.fail("tools_in_service", "The model asked for fare(Karjat), but the result never came back to it. Let AiServices run the tools: pass them with .tools(tools).");
+                R.fail("tools_in_service", "The model asked for fare(Karjat), but the result never came back to it. Let the AI Service run the tools: give them to its builder.");
+                return;
+            }
+            if (FAKE.chatRequests.size() < 3 || !FAKE.chatRequests.get(2).contains("2026-11-28")) {
+                R.fail("tools_in_service", given.nextDate("SATURDAY").isEmpty()
+                        ? "Setu has its tools, but nextDate returns an empty text. Finish the date_tool task first."
+                        : "Setu used other tools than the ones it was given: the check's RailTools lives on 23 November 2026, and the date came from another clock. Use the parameter tools, not a new RailTools().",
+                        "2026-11-28 in the answer to nextDate(SATURDAY)", FAKE.chatRequests.size() < 3 ? "no third request" : "another date");
                 return;
             }
             if (!"Three tickets to Karjat cost Rs 420.".equals(got)) {
