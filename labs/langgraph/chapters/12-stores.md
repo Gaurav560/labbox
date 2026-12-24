@@ -45,78 +45,142 @@ A Rolodex card file from the 1970s.
 :::
 :::
 
-:::step{type=concept title="A store, a namespace, a key" file="12-stores/chat.py" line="32-36"}
-A store holds JSON values under a **namespace** (a tuple, like a folder path) and a **key**:
+:::step{type=concept title="A store, a namespace, a key" file="12-stores/chat.py" line="33-37"}
+A store keeps dictionaries. Each one lies under a **namespace** and a **key**. A namespace is a tuple of texts and works
+like the path of a folder. The key is the name of the file in it.
+
+Here is a graph for the crews' day. When a crew starts a job, the node writes down which street it is in, so that every
+other run can look it up:
 
 ```python
-store.put(("citizens", "98220"), "profile", {"language": "Marathi"})
-store.get(("citizens", "98220"), "profile").value      # {'language': 'Marathi'}
+@dataclass
+class Crew:
+    number: str
+
+def start_work(state: Job, runtime: Runtime[Crew]) -> dict:
+    runtime.store.put(("crews", runtime.context.number), "today", {"street": state["street"]})
+    return {}
+
+graph = StateGraph(Job, context_schema=Crew)
+...
+store = InMemoryStore()
+app = graph.compile(store=store)
+app.invoke({"street": "Canal Road"}, context=Crew("2"))
+app.invoke({"street": "Station Road"}, context=Crew("5"))
+
+for item in store.search(("crews",)):
+    print(item.namespace, item.key, item.value)
 ```
 
-Compile the graph with it (`compile(checkpointer=..., store=store)`), and every node can reach it through the
-**runtime**. The graph also gets a **context schema**: per-run data that is not part of the state, here the citizen's
-phone number, passed as `invoke(..., context=Citizen("98220"))`:
-
-```python
-def note_preferences(state: MessagesState, runtime: Runtime[Citizen]) -> dict:
-    ...runtime.store...  runtime.context.phone ...
+```text
+('crews', '2') today {'street': 'Canal Road'}
+('crews', '5') today {'street': 'Station Road'}
 ```
+
+Three things are new:
+
+- **`compile(store=...)`** gives the graph a store. A graph can have a checkpointer and a store at the same time.
+- **`runtime`** is a second argument that LangGraph passes to a node when the node asks for it. `runtime.store` is the
+  store.
+- **`context`** is information about this run that does not belong into the state: here, which crew is calling. Its form is
+  declared with `context_schema`, it is passed to `invoke`, and the node reads it as `runtime.context`.
+
+`put` on the same namespace and key replaces the old value, so each crew has one street for today.
 
 | | Checkpointer (thread) | Store |
 |---|---|---|
 | Holds | one conversation's state, every step | facts you choose to keep |
 | Shared by | one thread | every thread |
-| Ends | when you stop using the thread | when you delete it |
+| Ends | when you delete the thread | when you delete the fact |
 | Example | "no water since Monday" | "reply in Marathi" |
 :::
 
-:::step{type=task task=save_preference title="Your turn: remember the language" file="12-stores/chat.py" line="32-36"}
-In `note_preferences`, when `prefs.language` is set, save it:
-`runtime.store.put(("citizens", runtime.context.phone), "profile", {"language": prefs.language})`.
+:::step{type=task task=save_preference title="Your turn: remember the language" file="12-stores/chat.py" line="33-37"}
+**The goal:** when a citizen asks for a language, the store remembers it under their phone number.
 
-The usual slip: saving a bare string, `put(..., "profile", prefs.language)`. A store value must be a dictionary. We
-tried it: `ValueError: dictionary update sequence element #0 has length 1; 2 is required`, an unclear message for a
-simple cause.
+Finish `note_preferences`. The model has already read the message: `prefs.language` is the name of a language, or `None`
+when the citizen did not ask for one. The phone number is in the context, as `phone`.
 
-Press **Check**.
-:::
+Save the fact exactly here, because the next task and `main.py` look for it in this place:
 
-:::step{type=concept title="Reading it in every thread" file="12-stores/chat.py" line="39-43"}
-`respond` looks the citizen up before writing:
+| Part | Value |
+|---|---|
+| namespace | `citizens`, then the phone number |
+| key | `profile` |
+| value | a dictionary with one key, `language` |
 
-```python
-item = runtime.store.get(("citizens", runtime.context.phone), "profile")
-language = item.value["language"] if item else "English"
-```
+**It works when** "Reply in Marathi please" from 98220 saves `{'language': 'Marathi'}`, and a message that asks for no
+language saves nothing.
 
-`get` returns an `Item` (with `.value`, `.key`, `.namespace` and timestamps) or `None`. The language then goes into the
-system message. The thread id does not matter here: a brand-new thread from the same phone finds the same profile.
-
-:::diagram{name="lg-store"}
-The three real complaints of this chapter (26 November) and the one fact the store kept.
-:::
-:::
-
-:::step{type=task task=use_preference title="Your turn: use it in every thread" file="12-stores/chat.py" line="39-43"}
-In `respond`:
-
-1. `item = runtime.store.get(("citizens", runtime.context.phone), "profile")`;
-2. `language = item.value["language"] if item else "English"`.
-
-The usual slips, both tried: `item["language"]` (`TypeError: 'Item' object is not subscriptable`: the dictionary is
-`item.value`), and forgetting the `if item` check, which fails for every phone with no profile yet:
-`AttributeError: 'NoneType' object has no attribute 'value'`.
+The usual slip: saving the bare text instead of a dictionary. We tried it: `ValueError: dictionary update sequence element
+#0 has length 1; 2 is required`, an unclear message for a simple cause.
 
 ```bash run
 cd /workspace/12-stores && python main.py
 ```
 
+Look for the line that starts with `stored:`. It should show the citizen 98220 and Marathi. The second reply is still in
+English: nobody reads the fact yet.
+
+Press **Check**.
+:::
+
+:::step{type=concept title="Reading it in every thread" file="12-stores/chat.py" line="40-44"}
+`get` finds one fact again. These lines ran right after the example of the crews:
+
+```python
+found = store.get(("crews", "2"), "today")
+print(found)
+print(found.value)
+print(store.get(("crews", "9"), "today"))
+```
+
+```text
+Item(namespace=['crews', '2'], key='today', value={'street': 'Canal Road'}, created_at='2026-12-23T21:22:17.750278+00:00', updated_at='2026-12-23T21:22:17.750279+00:00')
+{'street': 'Canal Road'}
+None
+```
+
+`get` does not return your dictionary. It returns an `Item`: an envelope with the place, the times, and your dictionary in
+`.value`. When there is nothing at that place, it returns `None`, without an error. So look before you open the envelope.
+
+No thread id is needed to read a fact. That is the point of a store: a brand-new thread finds what an old one saved.
+
+:::diagram{name="lg-store"}
+The three real complaints of this chapter, and the one fact that the store kept.
+:::
+:::
+
+:::step{type=task task=use_preference title="Your turn: use it in every thread" file="12-stores/chat.py" line="40-44"}
+**The goal:** every new complaint from a phone is answered in the language that the citizen once asked for.
+
+In `respond`, the variable `language` is always `"English"`. Give it the right value: read the profile of the phone that is
+calling, from the place where the last task saved it.
+
+| The citizen | `language` |
+|---|---|
+| has a profile | the language in it |
+| has none | `"English"` |
+
+The usual slips, both tried:
+
+- square brackets on the envelope: `TypeError: 'Item' object is not subscriptable`;
+- no look before opening it, which fails for every new phone: `AttributeError: 'NoneType' object has no attribute 'value'`.
+
+```bash run
+cd /workspace/12-stores && python main.py
+```
+
+Now the second complaint should be answered in Marathi too, although it says nothing about a language. The third comes from
+another phone and gets English.
+
 Press **Check**.
 :::
 
 :::step{type=concept title="Searching by meaning" file="12-stores/main.py" line="18-25"}
-A store can also **index** what you put in it with an embedding model (the LangChain course, chapter 3), and then
-`search` by meaning:
+A store can also find things by meaning. It turns every text you put in it into a list of numbers with an **embedding
+model** (the LangChain course, chapter 3), and `search` compares those numbers. Texts with a similar meaning have similar
+numbers:
 
 ```python
 notes = InMemoryStore(index={"embed": init_embeddings("openai:ai-embed"), "dims": 1536})
@@ -124,58 +188,71 @@ notes.put(("crew_notes",), "n1", {"text": "Gandhi Chowk tank: the inlet valve st
 notes.search(("crew_notes",), query="the tank valve jams in the monsoon", limit=2)
 ```
 
-Each result has a `score` (similarity, higher is closer). By default the store embeds the **whole value as JSON**,
-braces and key included. We checked: the cosine of the question with the JSON text `{"text": "Gandhi Chowk tank..."}` is
-0.59, the score you will see; with the note's text alone it is 0.63. Add `"fields": ["text"]` to the index to embed
-only the text: the scores then became 0.63 and 0.30. This is how an agent finds "what do we know about this?" in a
-store full of notes, without exact words.
+`dims` is how many numbers this embedding model makes for one text. Each result has a `score`: how similar it is to the
+question. Higher is closer.
+
+By default the store embeds the **whole dictionary as JSON**, with braces and key names. Add `"fields": ["text"]` to the
+index to embed only the note itself. We measured both with the question above:
+
+| What is embedded | Tank note | Station Road note |
+|---|---|---|
+| the whole dictionary | 0.59 | 0.27 |
+| only the field `text` | 0.63 | 0.30 |
+
+The order is the same, and the right note is a little closer without the braces. This is how an agent finds "what do we
+know about this?" in a store full of notes, without exact words.
 :::
 
 :::step{type=try title="Two threads, one memory, and a note found by meaning"}
+Run the program again and read all of its output. It sends three complaints and then searches the crews' notes:
+
+```bash run
+cd /workspace/12-stores && python main.py
+```
+
 ```text
-$ python main.py
 98220 / complaint-1
 > Please reply in Marathi from now on. No water in Shivaji Nagar since morning.
-  शिवाजी नगरमध्ये पाण्याचा अभाव आहे, याबद्दल खेद आहे. एक क्रू तिथे पाठवला जाईल.
+  शिवाजी नगरमध्ये सकाळपासून पाणी नसल्याची तक्रार नोंदवली आहे. तपासणीसाठी पथक नेमले जाईल.
 
 98220 / complaint-2
 > The pipe near my gate is leaking.
-  आपल्या गेटजवळील पाईप लीक होत असल्याबद्दल खेद आहे. एक क्रू तिथे पाठवला जाईल.
+  तुमच्या गेटजवळील पाईप गळतीची तक्रार नोंदवली आहे. दुरुस्तीसाठी पथक नेमले जाईल.
 
 70300 / complaint-3
 > The pipe near my gate is leaking.
-  Thank you for reporting the leak. A crew will be assigned to address the issue.
+  Sorry about the leak near your gate. A crew will be assigned to inspect it.
 
 stored: [(('citizens', '98220'), {'language': 'Marathi'})]
 0.59  Gandhi Chowk tank: the inlet valve sticks after heavy rain, open it by hand.
 0.27  Station Road: the main is 40 years old, cast iron, expect bursts in summer.
 ```
 
-(We ran it again on 26 November: the same behaviour and the same two scores; the Marathi replies were worded a little
-differently.)
+(The wording of the replies can differ a little from run to run.)
 
-Complaint 1 asked for Marathi: `note_preferences` saved it, and the reply came in Marathi ("we regret the lack of water
-in Shivaji Nagar; a crew will be sent there"). Complaint 2 is a **new thread**, with nothing about language in it, and
-still came in Marathi: the profile was in the store. Complaint 3, the same words from another phone, got English. The
-store holds exactly one fact.
+Complaint 1 asked for Marathi. `note_preferences` saved it, and the reply came in Marathi: "The complaint about no water in
+Shivaji Nagar since the morning has been registered. A team will be assigned to check." Complaint 2 is a **new thread** with
+nothing about a language in it, and it was still answered in Marathi: the profile was in the store. Complaint 3 has the same
+words but comes from another phone, so it got English. The store holds exactly one fact.
 
-The search found the right note with none of its words: "jams" for "sticks", "monsoon" for "heavy rain". The scores are
-cosine similarities (of the JSON text, as above); 0.59 against 0.27 is a clear winner.
+The search found the right note. It shares the words "tank" and "valve" with the question, but the note says "sticks" for
+"jams", and "heavy rain" for "monsoon". A score of 0.59 against 0.27 is a clear winner.
 
-One thing to check before shipping: nobody confirmed that 98220 really wants Marathi **forever**. A fact saved from one
-message is a guess about the person. Real systems show what they remember ("I'll reply in Marathi from now on, write
-ENGLISH to change it") and let people correct it.
+One thing is missing before citizens can use this. A model decided what to save, from a single message, and the citizen
+never saw it. Real systems show what they remember ("From now on I reply in Marathi. Write ENGLISH to change it.") and let
+people correct it.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 The server restarts. A new complaint arrives from 98220. With `InMemoryStore`, in which language is the reply?
 :::
-- [ ] Marathi
-- [x] English: an in-memory store is gone with the process
-- [ ] It fails
+- [x] In English, because the store was in the memory of the old process
+- [ ] In Marathi, because the preference was saved in the store before the restart
+- [ ] In no language, because the run stops when the store has no profile
 :::explain
-Like `InMemorySaver`, `InMemoryStore` is for tests. Production uses `PostgresStore` (or another persistent store).
+Like `InMemorySaver`, `InMemoryStore` is for tests: it is gone when the process ends. Production uses a store that writes to
+a database, such as `PostgresStore`.
 :::
 :::
 
@@ -183,11 +260,12 @@ Like `InMemorySaver`, `InMemoryStore` is for tests. Production uses `PostgresSto
 :::question
 Where does a fact belong that every future conversation with a citizen should know?
 :::
-- [ ] In the thread's state
+- [ ] In the state of the thread, because the checkpointer saves it after every step
 - [x] In the store, under a namespace for that citizen
-- [ ] In the system prompt of the code
+- [ ] In the system prompt, because every call to the model reads it
 :::explain
-State belongs to one thread; the store is shared by all threads.
+The state belongs to one thread, and the next complaint is a new thread. The system prompt is the same for all citizens.
+The store is shared by all threads, and its namespaces keep the citizens apart.
 :::
 :::
 
@@ -195,11 +273,12 @@ State belongs to one thread; the store is shared by all threads.
 :::question
 How do the nodes know whose phone number the run is for?
 :::
-- [x] From the runtime context, passed as `invoke(..., context=Citizen(phone))`
-- [ ] From the thread id
-- [ ] From the last message
+- [ ] From the thread id, which is the citizen's phone number in this chapter
+- [ ] From the last message, in which the citizen writes the number
+- [x] From the context that is passed to `invoke`
 :::explain
-Context is per-run data that is not part of the state: user ids, phone numbers, settings.
+Context holds information about one run that is not part of the state: a phone number, a user's id, a setting. In this
+chapter the thread ids are `complaint-1` to `complaint-3`, one for each complaint.
 :::
 :::
 

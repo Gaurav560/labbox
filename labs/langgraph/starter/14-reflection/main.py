@@ -1,4 +1,4 @@
-"""Chapter 14: one question per run (a run can make up to 12 model calls); every check is printed.
+"""Chapter 14: one question per run (4 to 8 model calls); every draft and every check is printed.
 
     python main.py "<question>"
 """
@@ -16,5 +16,5 @@ for update in app.stream({"messages": [("user", text)]}, config, stream_mode="up
             if node == "agent" and not m.tool_calls:
                 print(f"  draft: {m.content}")
             elif node == "check_answer":
-                print(f"  checker: {m.content}")
+                print("  checker: " + m.content.split(" Rewrite the answer:")[0])
 print(f"  SENT: {app.get_state(config).values['messages'][-1].content}")

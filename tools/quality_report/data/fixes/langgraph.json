@@ -1,0 +1,516 @@
+{
+ "lab": "langgraph",
+ "image": "labbox/langgraph:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "langgraph",
+   "from": "1.2.24",
+   "to": "1.3.6"
+  },
+  {
+   "what": "langchain",
+   "from": "1.5.2",
+   "to": "1.7.1"
+  },
+  {
+   "what": "langchain-openai",
+   "from": "1.8.5",
+   "to": "1.8.11"
+  },
+  {
+   "what": "deepagents",
+   "from": "0.7.41",
+   "to": "0.7.56"
+  },
+  {
+   "what": "langgraph-checkpoint-sqlite",
+   "from": "3.1.3",
+   "to": "3.2.0"
+  },
+  {
+   "what": "langgraph-cli",
+   "from": "0.4.43",
+   "to": "0.5.2"
+  },
+  {
+   "what": "langgraph-api (langgraph dev)",
+   "from": "0.18.4",
+   "to": "0.20.7"
+  },
+  {
+   "what": "langgraph-sdk",
+   "from": "0.4.14",
+   "to": "0.4.17"
+  },
+  {
+   "what": "openai",
+   "from": "3.57.0",
+   "to": "3.76.1"
+  },
+  {
+   "what": "the model behind ai-chat",
+   "from": "gpt-4o-mini",
+   "to": "gpt-6-luna"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "starter/24-capstone/client.py:9; solution/24-capstone/client.py:9; chapters/24-capstone.md:290",
+   "was": "A repair waited for the engineer, the citizen wrote \"Any news?\" on the same thread, and the waiting question was gone. Her later yes gave no error and an old answer, and no crew was booked. The lesson did not say a word about it.",
+   "now": "say() looks at the thread's next before it starts a run and answers \"Your report is with the engineer\" while something waits; the main program asks the engineer only if something waits. Chapter 24 has a guess-first question and a step of its own that sends the same message past the guard, with the captured output (next goes from ['repair'] to []), and shows update_state as the way to keep the citizen's words without a run.",
+   "kind": "other"
+  },
+  {
+   "where": "starter/14-reflection/reflection.py:60; chapters/14-reflection.md:139",
+   "was": "rounds was never set back, so it counted for the whole conversation. From the third question of a thread on, the first doubtful sentence went straight to a person.",
+   "now": "Both ways out (the answer is sent, the hand-over) set rounds to 0. The table, the trace, the task text and Check say so, and Check asks two questions on one thread.",
+   "kind": "other"
+  },
+  {
+   "where": "tests/reflection/test_ch14.py; chapters/14-reflection.md:129",
+   "was": "Check for revise_or_finish passed rounds >= MAX_ROUNDS, rounds > 1, the limit tested before \"no problems\" (a right third draft went to a person), no reset, and feedback with only the first sentence.",
+   "now": "Each of these is refused with its own message: a clean draft with 2 rounds behind it must be sent, 1 round and a problem must go back to the writer, 2 rounds and a problem must go to a person.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/reflection/test_ch14.py; tests/common/r.py:63",
+   "was": "The same check crashed on (\"user\", feedback), on a {\"role\": \"user\"} dictionary and on a single message without a list, although LangGraph accepts all of them; check_claims refused every heading but its own two.",
+   "now": "The update goes through LangGraph's own add_messages before it is read, in every chapter that returns messages. check_claims looks for the tool results and the answer themselves.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/common/r.py:19; tests/common/r.py:33",
+   "was": "A failure pointed at LangGraph's own files (\"main.py, line 1110\", \"runs.py, line 878\") or gave only a bare error.",
+   "now": "Check names the deepest line that is in the learner's own folder, shows its text and the error's own words. A line left at the bottom of a file that stops it is named as such: \"line N of graph.py stops the whole file, so the check cannot start: ... Fix this line, or remove it if you only tried something there.\" Tried in all 24 chapters.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/21-server.md:74; chapters/24-capstone.md:186",
+   "was": "The server chapter and the capstone talked to port 2024 without saying in which terminal the server runs, how to see that it is ready, or how to start it again. Chapter 24 hid the server's log in a file, waited sleep 10 and told learners to run pkill -f \"langgraph dev\".",
+   "now": "A second terminal, one plain start command, what the log says when it is ready, curl with retries from the first terminal, Ctrl+C to stop, the same command to start again, and a warning (with the exact log line) about an old server that still holds port 2024.",
+   "kind": "stuck"
+  },
+  {
+   "where": "starter/24-capstone/harsh/llm.py:5; starter/22-deep-agents/planner.py:23; starter/23-research-team/team.py:48; chapters/14-reflection.md; chapters/22-deep-agents.md",
+   "was": "Texts and a shared rate limiter for \"20 calls a minute\"; the planner of chapter 22 waited for minutes because of it.",
+   "now": "The limit is 60 now. The limiter and its imports are gone from chapters 22 to 24, the texts say nothing about waiting, and chapter 23 shows the real 429 text and max_concurrency (measured).",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/02-state.md:40",
+   "was": "\"LangChain's add_messages\".",
+   "now": "LangGraph brings add_messages (langgraph.graph.message).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-deep-agents.md:233",
+   "was": "\"Every number the planner worked out itself is wrong\": the lesson's own list called two of them right.",
+   "now": "The text about the old plan is gone. Today's plan is shown complete, and what is right and wrong in it was counted by hand in twelve plans.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-deep-agents.md:29",
+   "was": "The history of Deep Agents named other models and a wrong list of parts.",
+   "now": "Checked against LangChain's own post of 30 July 2025: Deep Research, Manus and Claude Code as the models, and the four parts (planning tool, sub agents, file system, detailed prompt).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-graphs.md:47",
+   "was": "Euler drew each piece of land as a dot and each bridge as a line in 1736.",
+   "now": "His paper looks only at which pieces of land each bridge joins; people drew it as dots and lines later.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-state.md:85",
+   "was": "\"Lisp and APL had it in the 1960s\".",
+   "now": "APL's +/ in the 1960s; Lisp and others have it too; the MapReduce paper names Lisp as its inspiration.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/07-threads.md:226",
+   "was": "The lesson quoted a sentence (\"still working on it\") that the new model does not say.",
+   "now": "The real fault of today's model, counted: 10 of 10 times it promises a crew to a phone number that never reported anything. Chapter 13 starts from this fault.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/08-long-chats.md:60; chapters/08-long-chats.md:252",
+   "was": "\"Pass the chat model itself as the counter to count real tokens\", in two places. In this lab that stops with NotImplementedError: LangChain does not know a model named ai-chat.",
+   "now": "token_counter=\"approximate\" (tried here), and a note on when the model itself can count, with the real error text and both counts for one chat (63 and 71 tokens).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/09-durable.md:203",
+   "was": "\"Each step is written down before the next one starts\" is not what the default durability does.",
+   "now": "The default is async: the next step may start while the last one is being written. The lesson says when that matters and names the other two settings; the text about \"exit\" is corrected too.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-interrupts.md:239",
+   "was": "The story of the invented reason in the engineer's brief no longer happens as told.",
+   "now": "Measured again: 1 of 10 briefs for the pipe and 10 of 10 for the tank invent a reason; with one more sentence in the prompt 20 of 20 are honest. The learner adds the sentence and sees it.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/11-time-travel.md:26",
+   "was": "David Warren \"built a prototype in 1958\".",
+   "now": "\"A first working prototype was finished in 1958\": the museum that keeps it (collections.museumsvictoria.com.au/articles/3720) says that he had an instrument maker build it, finished early in 1958. Its text came from the search result; the site itself refuses automated reading.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/12-stores.md:199",
+   "was": "\"Found the note with none of its words\": the question and the note share words.",
+   "now": "Corrected, with the real scores 0.59 and 0.27 (and 0.63 and 0.30).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-agent-graph.md:27",
+   "was": "create_react_agent was shown as the thing to use.",
+   "now": "Deprecated since LangGraph 1.0; create_agent from LangChain takes its place.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-reflection.md:63",
+   "was": "The history step and the reason for the labels were not backed by a measurement.",
+   "now": "The claim about self-correction is corrected, and the lesson counts one question for all sentences against one label for each: 25 of 30 against 30 of 30.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/15-agentic-rag.md:101",
+   "was": "\"27 calls\" left out the calls of the grader.",
+   "now": "Counted with a stand-in: 40 calls when nothing stops the loop, 6 with the solution.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-multi-agent.md:195",
+   "was": "A claim about fifteen tools for one agent that nobody had measured, and an invented helpline number in an old answer.",
+   "now": "Removed. Instead ten runs of the real team, counted: 8 clean, one in which billing was sent twice, one in which a second visit was booked for the same meter. With one more sentence for the supervisor 14 of 14 runs were clean. The lesson says that only code (the tool looks into its own list) makes a second visit impossible.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-testing.md:5",
+   "was": "The story let brown water wait for 72 hours; the board's rule since chapter 1 is 4 hours. The slip that the task named did not happen.",
+   "now": "4 hours, and a slip that was tried.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/24-capstone.md:101",
+   "was": "\"A retry policy on intake makes such failures recover\": tried, it does not. LangGraph does not repeat a ValueError, and Pydantic's ValidationError is one.",
+   "now": "The lesson shows both runs: with max_attempts=3 it ends after one call, with retry_on=ValidationError it asks again.",
+   "kind": "untrue"
+  },
+  {
+   "where": "starter/24-capstone/harsh/graph.py:43; solution/24-capstone/harsh/graph.py:41",
+   "was": "For a broken manhole lid the finished desk wrote \"A crew is booked for the none at Nehru Colony: Thursday, 9:00 to 12:00.\" (real run).",
+   "now": "A problem that is not in the table of costs goes to a person. The lesson says so.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/09-durable.md:55",
+   "was": "The learner could not see the double order before repairing it, and a second try reused the files of the first.",
+   "now": "The double order is shown first, with the starter code; every try starts with rm -f; what a third run with the same number does is said.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/07-threads.md:194",
+   "was": "The try step used the harsh.db of the task before, so its first lines could not come out as shown.",
+   "now": "It starts with rm -f harsh.db.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/20-testing.md:100",
+   "was": "Nothing showed the learner whether the own test would notice a bug, except Check. pytest was never explained.",
+   "now": "Two lines plant the bug of the story in a copy, /tmp/broken, and run the learner's tests there. pytest, test_ names, passed and failed are explained.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/03-branches.md; chapters/05-patterns.md; chapters/07-threads.md; chapters/08-long-chats.md; chapters/11-time-travel.md; chapters/13-agent-graph.md; chapters/14-reflection.md; chapters/15-agentic-rag.md; chapters/17-multi-agent.md; chapters/18-streaming.md; chapters/22-deep-agents.md; chapters/23-research-team.md; chapters/24-capstone.md",
+   "was": "In many tasks the learner's code ran for the first time inside Check, or only after the second task was done.",
+   "now": "Every one of the 48 tasks has a command that calls exactly this function (most of them without a model), and says what the learner will see.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/*.md",
+   "was": "Commands stood in the middle of outputs, behind a $, or only in the text; some worked only if an earlier chapter had left something running.",
+   "now": "Every command is in a run block of its own, the first one of each chapter with cd /workspace/<folder>, and the output is in a block of its own.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/18-streaming.md:212",
+   "was": "The lesson explained the older chunk form without a word about version=\"v2\", and its times were from the old model.",
+   "now": "Times of today's model (0.00, 0.50, 2.35, 2.71 s; 57 chunks, 4 of them empty), and a note on version=\"v2\".",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/branches/test_ch03.py",
+   "was": "route_by_kind refused a right answer until the second task was done.",
+   "now": "The two tasks are independent. The same in chapters 7, 10, 12, 19, 22 and 24, which now bring a finished part of their own.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/model-nodes/test_ch04.py",
+   "was": "triage_node knew one way to ask for the form.",
+   "now": "A returned Pydantic object, method=\"function_calling\", and messages written as tuples or dictionaries are accepted.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/threads/test_ch07.py",
+   "was": "sqlite_saver could not pass while thread_memory was open.",
+   "now": "Own graph in the check.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/long-chats/test_ch08.py",
+   "was": "summarise_old refused REMOVE_ALL_MESSAGES followed by the last two messages.",
+   "now": "Accepted: the check applies the update with add_messages and looks at what is left.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/durable/test_ch09.py",
+   "was": "A first run that was resumed wrongly ended in a confusing EmptyInputError.",
+   "now": "The message says that the job starts over instead of going on, and what tells the two cases apart.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/streaming/test_ch18.py",
+   "was": "Only one spelling of the stream call passed.",
+   "now": "version=\"v2\", several modes in one call and generators are accepted.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/why-graphs/test_ch01.py",
+   "was": "return [\"classify\", \"write_reply\"] passed for trace_steps.",
+   "now": "steps() also runs on a graph whose nodes have other names. A missing middle edge gets its own message.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/branches/test_ch03.py",
+   "was": "retry_loop passed code that looks at tries before zone, so a street found on the last try went to a person.",
+   "now": "Refused, with that case; an endless loop is stopped and explained.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/patterns/test_ch05.py",
+   "was": "A chain of two lookups passed as parallel, and >= 2 passed instead of MAX_DRAFTS.",
+   "now": "The two lookups must run in the same step; MAX_DRAFTS is changed by the check.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/send-command/test_ch06.py",
+   "was": "The name of the node in a Send and the border case of exactly Rs 50,000 were not looked at.",
+   "now": "Both are.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/threads/test_ch07.py",
+   "was": "A thread id other than the phone number passed, and a saver that ignored its path.",
+   "now": "Two phones, two threads, and two files are tried.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/long-chats/test_ch08.py",
+   "was": "A plain slice of the last messages passed, and trim_messages without start_on.",
+   "now": "Refused: what is kept must begin with a citizen's message and hold KEEP messages at most. Chats of 10, 7 and 2 messages are tried.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/durable/test_ch09.py",
+   "was": "A policy without retry_on passed, and one with 4 attempts or 5 seconds; the return value was never looked at.",
+   "now": "All of these are refused with their reason.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/interrupts/test_ch10.py",
+   "was": "job and question could be missing, and a decision without a note crashed the learner's graph after Check had passed.",
+   "now": "All four keys are looked at, and one decision comes without a note.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/time-travel/test_ch11.py",
+   "was": "The oldest of two matching checkpoints passed, so did fields written by hand and a correction at the end of the run.",
+   "now": "Two matching checkpoints, other values, and the correction must make the later nodes run again.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/stores/test_ch12.py",
+   "was": "A namespace or key other than the lesson's got the same vague message as a missing call.",
+   "now": "Namespace, key and language each have their own message; a second citizen must not get the first one's language.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/subgraphs/test_ch16.py",
+   "was": "A function around the billing graph passed for add_subgraph, and a log written by hand for map_state.",
+   "now": "Both are refused, with the reason.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/functional-api/test_ch19.py",
+   "was": "Nothing tried a yes, a missing note, exactly Rs 50,000, the keys of the question, or that nothing is booked after a no.",
+   "now": "All of them are tried.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/testing/test_ch20.py",
+   "was": "One planted bug for each task.",
+   "now": "Two for the first and four for the second; the message names the bug that the test did not notice. A test that uses the real model is refused with a sentence that says how to use the fake one.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/deep-agents/test_ch22.py",
+   "was": "The folder, the permission and the system prompt could be missing.",
+   "now": "A path outside the folder, files kept only in the state, and each missing argument are refused with their own message.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/research-team/test_ch23.py",
+   "was": "One question and one paragraph were tried.",
+   "now": "Several questions, a wrong key, a wrong node, the whole state; two unknown names, a long paragraph, titles.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/capstone/test_ch24.py",
+   "was": "decide() without the engineer's note passed; a forgotten return gave \"'NoneType' object has no attribute 'get'\".",
+   "now": "One yes and one no with the note \"no budget\", which must reach the citizen; the forgotten return, input instead of command, wrong keys and an always-yes have their own message. The second task no longer needs the first (new file tests/capstone/desk.py).",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/agent-graph/test_ch13.py; tests/agentic-rag/test_ch15.py; tests/multi-agent/test_ch17.py; tests/server/test_ch21.py; tests/state/test_ch02.py",
+   "was": "Few cases, and messages that did not say what to change.",
+   "now": "More cases, and every wrong answer that the lesson names gets a message of its own.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/*.md; lab.yaml; starter",
+   "was": "The task text and the TODO of most tasks printed nearly every line to type, so all of them could be copied.",
+   "now": "All 48 tasks state the goal, the names, a table of cases, what works afterwards and the usual slip (each slip was tried, the error text is real). The technique is shown before on another small desk of the water board (meters, letters, valves, night watch, lab, spare parts), with captured output. TODOs state only the goal and carry their task id. Hints climb and never hold the line.",
+   "kind": "task"
+  },
+  {
+   "where": "starter/13-agent-graph/agent.py:22; chapters/13-agent-graph.md",
+   "was": "The agent graph was already wired in the starter, with the edge back.",
+   "now": "The learner wires the loop.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/24-capstone.md:363",
+   "was": "\"Build the emergency branch next\", and nothing more.",
+   "now": "A last step without Check: a small test file is given (1 failed, 1 passed), the two places are named, and 2 passed says that it is done. Tried: three lines, and the model set urgent right in 15 of 15 tries. The history step is now about calls that cannot wait (999, 911, 112) and leads to it.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/14-reflection.md:251",
+   "was": "The sentence that repaired the writer was only reported.",
+   "now": "The learner adds it with one command and runs both questions again. The same way in chapters 10, 17, 22 and 23.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/23-research-team.md:273",
+   "was": "The way back from the review to the writer never ran with today's model.",
+   "now": "A second try takes the rule about sources out of the prompt for one run: both drafts are refused in 4 of 4 runs. The writer now gets its last draft together with the problems; before, it was told to repair a draft that it could not see.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/04-model-nodes.md; chapters/05-patterns.md; chapters/07-threads.md; chapters/08-long-chats.md; chapters/10-interrupts.md; chapters/12-stores.md; chapters/13-agent-graph.md; chapters/14-reflection.md; chapters/15-agentic-rag.md; chapters/17-multi-agent.md; chapters/18-streaming.md; chapters/21-server.md; chapters/22-deep-agents.md; chapters/23-research-team.md; chapters/24-capstone.md",
+   "was": "Answers, token counts, times and rates of gpt-4o-mini, and dates such as \"26 November\".",
+   "now": "All captured again with gpt-6-luna in the lab's machine, rates with the same number of runs or more (chapter 14 with 30). Where the old mistake no longer happens, the lesson shows a real one of today's model (chapters 7, 10, 17, 22, 23) or says that the first draft was right.",
+   "kind": "model"
+  },
+  {
+   "where": "starter/08-long-chats/chat.py; starter/21-server/harsh/prompts.py; starter/24-capstone/harsh/prompts.py",
+   "was": "The new model writes long dashes, which this course never shows.",
+   "now": "The prompts whose answers are quoted end with \"in plain text, with commas instead of long dashes\" (starter and solution).",
+   "kind": "model"
+  },
+  {
+   "where": "starter/15-agentic-rag/rag.py",
+   "was": "After a rewritten question the new model often answered without searching again.",
+   "now": "The search after a rewrite is forced with tool_choice, and the lesson says why.",
+   "kind": "model"
+  },
+  {
+   "where": "starter/22-deep-agents/main.py",
+   "was": "With today's model a run could end without data/plan.md, and main.py then printed the plan of the run before.",
+   "now": "The old plan is deleted first, and a missing one gets a sentence that says why.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/22-deep-agents.md:199",
+   "was": "The lesson ended with a plan that looked right.",
+   "now": "Twelve plans checked by hand: the numbers are right in 12, Tilak Nagar is missing in 5, and in 2 twenty days are fitted into eighteen. One more sentence brings the missing street back in 8 of 8, and only 3 of 8 say clearly that the days do not fit.",
+   "kind": "model"
+  },
+  {
+   "where": "lab.yaml:5; warm/requirements.in; Dockerfile",
+   "was": "\"LangGraph 1.2\", LangChain 1.5.2, deepagents 0.7.41 in the description and in the list of wanted packages.",
+   "now": "1.3, 1.7.1, 0.7.56, the same as the pins and the built image. langgraph-cli is in the list now, too.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/03-branches.md:229; chapters/02-state.md:224; chapters/01-why-graphs.md:119; chapters/09-durable.md:127; chapters/21-server.md:86",
+   "was": "Error texts, defaults and times of LangGraph 1.2.24.",
+   "now": "Run again on 1.3.6 and quoted as they are printed now.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/*.md",
+   "was": "In 70 of 72 questions the right option was the longest, and it stood at the third place once (26, 45, 1). Several wrong options were not serious.",
+   "now": "24, 24, 24; the right one is the longest in 1. Wrong options are mistakes that a learner could make, and no explanation refers to a place.",
+   "kind": "quiz"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "chapters/24-capstone.md:363",
+   "what": "The emergency branch is not a task with a Check, as the learner report asks.",
+   "why": "The brief allows no new tasks and no change of what a task checks. It is a step with a test of its own instead."
+  },
+  {
+   "where": "the course",
+   "what": "The topics that syllabus/langgraph.json lists as missing.",
+   "why": "They need new chapters. The brief forbids them, and the owner decides about them (COURSE_GAPS.md)."
+  },
+  {
+   "where": "the pictures lg-*-notes.webp",
+   "what": "Some handwritten notes pages show numbers of the earlier model.",
+   "why": "No new images are allowed. The caption of each such page says that it was made with an earlier model."
+  }
+ ],
+ "report_was_wrong": [],
+ "decisions": [
+  "A waiting repair is protected by a look at the thread's next in say(), and the citizen gets a fixed sentence. The other way that the learner report names, a thread of its own for each repair, was not taken: chapters 7 and 21 teach one thread for one citizen, and the answer must reach the citizen in the same chat.",
+  "The emergency branch of the capstone is a last step without Check, with a test file that is given, because no new tasks are allowed.",
+  "rounds goes back to 0 at both ways out, not only when the answer is sent.",
+  "A problem that is not in the table of costs goes to a person. Before, the desk booked a crew for \"the none\".",
+  "Prompts whose answers are quoted ask for commas instead of long dashes, because the new model writes many and this course shows none.",
+  "Where the old model's mistake no longer happens, the lesson shows another real one of today's model, counted (chapters 7, 10, 17, 22, 23), or says that the answer was right.",
+  "The course keeps the default form of the results (\"__interrupt__\", tuples), which is still the default in LangGraph 1.3.6, and has a short note on version=\"v2\" in chapters 10 and 18.",
+  "The rate limiter in the code is gone: 60 calls a minute are enough for every command of the course."
+ ],
+ "outside": [
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx",
+   "change": "The pictures below were drawn from runs of the earlier model. The captions in the lessons say so, so nothing is wrong today. Numbers of today's runs, if they are redrawn. LgModelNode: triage 176 tokens in, 25 out; reply 87 in, 43 out. LgSummary: trimmed 90, 147, 127, 135, 143, 130; summarised 90, 147, 201, 262, 218, 275. LgAgentLoop: all five runs took the way of the boxes (note \"1 run of 3\" is old). LgReflection: another question and other drafts. LgSupervisor: 8 of 10 runs clean, no helpline number. LgStream: 0.00, 0.50, 2.35, 2.71 s, 57 chunks. LgMutation: three tests take 0.52 s. LgServer: threads shown by their last 8 characters. LgDeepAgent: one call of count_complaints instead of eight. LgResearch: 4 questions, 4 researchers, 14 calls, 11 seconds, a clean review in 7 of 7 runs. LgCapstone: a fourth message, \"Any news?\", is answered by the guard."
+  },
+  {
+   "file": "git",
+   "change": "New file to add with the commit: labs/langgraph/tests/capstone/desk.py."
+  }
+ ],
+ "tests": {
+  "validate": "✓ langgraph / 1 of 1 labs valid (24 December, after the last edit). No em dash in the lab.",
+  "test_lab": "✓ langgraph: starter fails every task, solution passes every task (all 24 chapters in one run on the final code: every starter 0/2, every solution 2/2; real 7m38s). After this run began, only sentences in the lessons of chapters 3, 5, 8, 11, 20 and 23 were changed; validate ran again after that.",
+  "cmds": "All 24 chapters on a real lab machine with gpt-6-luna, 139 commands in five groups. Chapters 1 to 6: 24 commands, to look at 0, shown output lines matched 74/77 = 96%. 7 to 12: 36, to look at 0, 95/109 = 87%. 13 to 18: 32, to look at 0, 66/88 = 75%. 19 to 21: 27, to look at 4, 40/53 = 75%. 22 to 24: 20, to look at 1, 37/47 = 79%. Lost folder: 0. The 5 to look at fail on purpose: pytest on the planted bugs of chapter 20 (4), and the emergency test that the learner makes pass (chapter 24). The server of chapter 21 refuses the graph on purpose. The other differences are the model's wording, ids, times and the width of the terminal. Check at the end of a chapter: 24 of 24 pass.",
+  "answers_tried_by_hand": "538 answers in all 24 chapters: right ones in other spellings, wrong ones that a beginner could write, forgotten returns, lines left at the bottom of a file. 0 surprises at the end (chapters 1 to 13 ran again on the final shared files). For chapters 1 to 14 also 84 runs with a line at the bottom that works, that fails, exit() and a syntax error: 2 looked like surprises, because the line I had taken for a failing one (recent(None)) works."
+ },
+ "quiz": {
+  "questions": 72,
+  "longest_right_before": 70,
+  "longest_right_after": 1,
+  "places_after": [
+   24,
+   24,
+   24
+  ]
+ },
+ "model_spend_note": "0.33 dollars of the 0.40, as the gateway counted it: 3,754 calls and 2.51 million tokens stand on my test account (0.3445 dollars, 0.0167 of them from before I began). That is more tokens than the 1.5 million of the brief, and less money. It went into the captures of all chapters with a model, the counted rates (chapters 5, 7, 10, 14, 17, 22 and 23: 7 to 30 runs each) and two rounds of the lesson commands. Checks never call a real model."
+}

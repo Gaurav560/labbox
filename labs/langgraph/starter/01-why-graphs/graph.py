@@ -23,13 +23,13 @@ def write_reply(state: Ticket) -> dict:
 
 def build_graph():
     graph = StateGraph(Ticket)
-    # TODO (task first_graph): add the two nodes ("classify" and "write_reply", each with its function), then the
-    #   edges START -> classify -> write_reply -> END, and return graph.compile().
+    # TODO (task first_graph): a complaint should pass through classify, then write_reply, and stop. Give the graph
+    #   these two nodes and the path through them, and return a graph that can run.
     return graph
 
 
 def steps(text: str) -> list[str]:
     """The names of the nodes that ran, in order, read from the graph's stream of updates."""
-    # TODO (task trace_steps): loop over build_graph().stream({"text": text}, stream_mode="updates"). Each update is
-    #   a dict {node name: what it returned}. Return the node names in the order they ran.
+    # TODO (task trace_steps): watch build_graph() work on this text, and return the names of its nodes in the order
+    #   they ran. Read the names from the run, do not write them here.
     return []

@@ -10,7 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from tickets import TICKETS
 
 REPLY = ("You are Harsh, the complaint desk of the Ujjwal Nagar Water Board. Write the citizen a short update from the "
-         "ticket facts below, one sentence per ticket. Use only these facts.")
+         "ticket facts below, one sentence per ticket. Use only these facts, in plain text, with commas instead of dashes.")
 
 
 class Ask(TypedDict, total=False):
@@ -30,7 +30,7 @@ def lookup(state: Ask) -> dict:
     found = [(tid, t) for tid, t in TICKETS.items() if t["phone"] == state["phone"]]
     time.sleep(0.5)  # the real ticket system is slow
     write({"progress": f"found {len(found)}, checking the crew schedule"})
-    time.sleep(0.5)
+    time.sleep(0.5)  # and so is the crew schedule
     facts = "\n".join(f"{tid}: {t['kind']}, {t['status']}, {t['crew']}, {t['visit']}" for tid, t in found)
     return {"facts": facts}
 

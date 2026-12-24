@@ -6,8 +6,8 @@ from langgraph_sdk import get_sync_client
 
 def ask(client, thread_id: str, text: str) -> str:
     """Send one message on a thread, wait for the run to finish, and return Harsh's answer."""
-    # TODO (task sdk_client): call client.runs.wait(thread_id, "harsh", input={"messages": [{"role": "user",
-    #   "content": text}]}). It returns the thread's final state as a dict: return the last message's "content".
+    # TODO (task sdk_client): start a run of the graph "harsh" on this thread, with text as the user's message, and wait for
+    #   its end. Then return the text of the last message.
     return ""
 
 
@@ -18,4 +18,4 @@ if __name__ == "__main__":
         print(f"> {text}")
         print(f"  {ask(client, thread['thread_id'], text)}")
     saved = client.threads.get_state(thread["thread_id"])["values"]["messages"]
-    print(f"(thread {thread['thread_id'][:8]}: {len(saved)} messages saved by the server)")
+    print(f"(thread ...{thread['thread_id'][-8:]}: {len(saved)} messages saved by the server)")

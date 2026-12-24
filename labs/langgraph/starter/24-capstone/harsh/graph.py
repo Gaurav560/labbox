@@ -33,13 +33,15 @@ def intake(state: Desk) -> dict:
 
 
 def route_intent(state: Desk) -> str:
-    # TODO (task route_intent): return the node for state["intent"]["kind"]: "status", "rules" and "repair" go to the
-    #   node of the same name; anything else goes to "other".
+    # TODO (task route_intent): every message ends at "other" now. Send each kind that intake has found to its own
+    #   part of the desk, and everything else to "other".
     return "other"
 
 
 def repair(state: Desk) -> dict:
-    cost = REPAIR_COST.get(state["intent"]["problem"], 0)
+    cost = REPAIR_COST.get(state["intent"]["problem"])
+    if cost is None:  # not in the table: nobody knows the price, so a person has to look at it
+        return other(state)
     if cost > APPROVAL_OVER:
         decision = interrupt({"problem": state["intent"]["problem"], "street": state["intent"]["street"], "estimate": cost,
                               "question": "Approve this repair?"})

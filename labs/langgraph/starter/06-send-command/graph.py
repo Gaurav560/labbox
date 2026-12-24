@@ -23,7 +23,7 @@ class OneComplaint(TypedDict):
 
 def fan_out(state: Night) -> list[Send]:
     """One triage_one run per complaint, each with its own small state."""
-    # TODO (task fan_out): return one Send("triage_one", {"text": text}) for every text in state["complaints"].
+    # TODO (task fan_out): start triage_one once for every complaint of the night, each time with only that complaint.
     return []
 
 
@@ -55,8 +55,8 @@ class Repair(TypedDict, total=False):
 
 def plan(state: Repair) -> Command[Literal["engineer_approval", "schedule"]]:
     """Decides the next step and updates the state in one return value."""
-    # TODO (task command_goto): if state["estimate"] is over APPROVAL_OVER, return Command(goto="engineer_approval",
-    #   update={"status": "waiting for the engineer"}); otherwise Command(goto="schedule", update={"status": "scheduled"}).
+    # TODO (task command_goto): every repair goes to the schedule, whatever it costs. A repair that costs more than
+    #   APPROVAL_OVER belongs with the engineer first, and its status should say that it is waiting for the engineer.
     return Command(goto="schedule", update={"status": "scheduled"})
 
 

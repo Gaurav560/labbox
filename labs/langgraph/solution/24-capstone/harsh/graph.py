@@ -37,7 +37,9 @@ def route_intent(state: Desk) -> str:
 
 
 def repair(state: Desk) -> dict:
-    cost = REPAIR_COST.get(state["intent"]["problem"], 0)
+    cost = REPAIR_COST.get(state["intent"]["problem"])
+    if cost is None:  # not in the table: nobody knows the price, so a person has to look at it
+        return other(state)
     if cost > APPROVAL_OVER:
         decision = interrupt({"problem": state["intent"]["problem"], "street": state["intent"]["street"], "estimate": cost,
                               "question": "Approve this repair?"})

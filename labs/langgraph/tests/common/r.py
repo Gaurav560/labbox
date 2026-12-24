@@ -1,5 +1,6 @@
 """Prints one @@RESULT line per task. Checks never fail the run: every task always gets a result."""
 import json
+import os
 import traceback
 
 
@@ -15,11 +16,69 @@ def failed(task: str, message: str, expected=None, actual=None) -> None:
     print("@@RESULT " + json.dumps(result), flush=True)
 
 
+def _own_frames(error: BaseException | None) -> list[tuple[str, int, str, str]]:
+    """The learner's own lines that were running when the error came, the outermost first: (file, line number, the
+    line, the function's name). Never a library's: a file name alone is not enough, LangGraph has a main.py too."""
+    here = os.path.realpath(os.getcwd()) + os.sep
+    while error is not None:
+        own = [(path[len(here):], frame.lineno, (frame.line or "")[:120], frame.name)
+               for frame in traceback.extract_tb(error.__traceback__) if not frame.filename.startswith("<")
+               for path in [os.path.realpath(frame.filename)] if path.startswith(here) and not path.startswith(here + "_checks")]
+        if own:
+            return own
+        error = error.__cause__ or error.__context__
+    return []
+
+
+def _explain(error: BaseException) -> str:
+    """What went wrong, in one or two sentences, with the learner's own line and the error's own text."""
+    first = str(error).strip().splitlines()[:1]
+    what = f"{type(error).__name__}: {first[0]}" if first else type(error).__name__
+    if isinstance(error, SyntaxError):  # its own text names the file and the line
+        line = (error.text or "").strip()
+        return f"Python cannot read your code. {what}" + (f". The line: `{line[:120]}`" if line else "")
+    own = _own_frames(error)
+    top = [f for f in own if f[3] == "<module>"]
+    if top:  # not in a function: the line runs while the file is loaded, and nothing after it (or in the check) can run
+        file, number, line, _ = top[-1]
+        if isinstance(error, SystemExit):
+            what = "It ends the program"
+        inside = f" (the error came from line {own[-1][1]} of {own[-1][0]})" if own[-1][3] != "<module>" else ""
+        return (f"line {number} of {file} stops the whole file, so the check cannot start: `{line}`. {what}{inside}. "
+                "Fix this line, or remove it if you only tried something there.")
+    if own:
+        file, number, line, _ = own[-1]
+        return f"your code stopped in {file}, line {number}: `{line}`. {what}"
+    return f"the check could not use what your code returned. {what}"
+
+
 def task(name: str, check) -> None:
     """Runs one task's check; anything unexpected becomes a clear failure for that task only."""
     try:
         check()
-    except Exception as e:  # noqa: BLE001
-        last = traceback.extract_tb(e.__traceback__)[-1]
-        where = f" ({last.filename.rsplit('/', 1)[-1]}, line {last.lineno})" if "/_checks/" not in last.filename else ""
-        failed(name, f"the check stopped with {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}{where}")
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        failed(name, _explain(e))
+
+
+def messages(update) -> list:
+    """The messages in a node's update, read the way LangGraph's add_messages reads them: message objects, ("user", text)
+    pairs, {"role": ..., "content": ...} dicts, or a single one of these without a list."""
+    from langgraph.graph.message import add_messages
+    value = update.get("messages") if isinstance(update, dict) else None
+    return add_messages([], value) if value else []
+
+
+def text(message) -> str:
+    """A message's text, whether its content is a string or a list of parts."""
+    content = getattr(message, "content", message)
+    if isinstance(content, list):
+        content = " ".join(p if isinstance(p, str) else p.get("text", "") for p in content)
+    return str(content or "")
+
+
+def node(name) -> str:
+    """How to show the answer of a routing function: LangGraph's END is not the text "END"."""
+    from langgraph.graph import END
+    if name == "END":
+        return "the text 'END' (without quotes, END is the name imported from langgraph.graph)"
+    return "END" if name == END else repr(name)

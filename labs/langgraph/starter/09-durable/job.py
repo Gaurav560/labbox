@@ -32,8 +32,8 @@ def build_graph(checkpointer):
     graph = StateGraph(Job)
     graph.add_node("book_crew", book_crew)
     graph.add_node("order_parts", order_parts)
-    # TODO (task retry_sms): give this node retry_policy=RetryPolicy(max_attempts=3, initial_interval=0.5,
-    #   retry_on=SmsTimeout), so a timeout is tried again (3 attempts in all) before the run fails.
+    # TODO (task retry_sms): a short failure of the SMS gateway must not stop the job. Try this node up to 3 times
+    #   in all, half a second before the first retry, and only after an SmsTimeout.
     graph.add_node("notify_citizen", notify_citizen)
     graph.add_edge(START, "book_crew")
     graph.add_edge("book_crew", "order_parts")
@@ -45,8 +45,8 @@ def build_graph(checkpointer):
 def run_job(app, job: str) -> dict:
     """Start the job, or, if it stopped part-way, continue it from its last checkpoint."""
     config = {"configurable": {"thread_id": job}}
-    # TODO (task resume_job): if app.get_state(config).next is not empty, the job stopped part-way: continue it with
-    #   app.invoke(None, config) (no new input). Only a new job starts from the beginning.
+    # TODO (task resume_job): a job that stopped part-way must carry on where it stopped. Only a new job starts
+    #   from the beginning.
     return app.invoke({"job": job}, config)
 
 

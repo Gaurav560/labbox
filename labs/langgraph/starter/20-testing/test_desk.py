@@ -19,14 +19,14 @@ def test_small_repair_is_scheduled():  # a worked example
 
 
 def test_dirty_water_goes_to_health():
-    # TODO (task test_routes): run build_graph(fake_llm()) on a dirty-water complaint ("Brown water from the tap",
-    #   estimate 0), then assert that kind is "dirty_water" and team is "health team".
+    # TODO (task test_routes): run the whole desk on a complaint about dirty water, with the fake model. Then assert what
+    #   must be true at the end, so that this test fails when any other team gets the complaint.
     pass
 
 
 def test_big_repair_waits_for_engineer():
-    # TODO (task test_interrupts): build the graph with checkpointer=InMemorySaver(), invoke a Rs 65,000 repair with
-    #   a thread id, assert it paused (state["__interrupt__"], and app.get_state(config).next == ("approval",)),
-    #   resume with Command(resume={"approve": False, "note": "no budget"}), and assert the status is
-    #   "refused: no budget" and no reply was written.
+    # TODO (task test_interrupts): hand in a repair of Rs 65,000 and refuse it with the note "no budget". Assert that the
+    #   run stopped with a question that shows the estimate, that the status then holds her reason, and that the
+    #   citizen got no reply. A run that pauses needs two things more than the test above: the example in the lesson
+    #   has them.
     pass

@@ -14,12 +14,14 @@ from pydantic import BaseModel
 from rulebook import RULES
 
 SYSTEM = ("You are Harsh, the complaint desk of the Ujjwal Nagar Water Board. For any question about the board's rules, "
-          "charges or responsibilities, search the rulebook first. Reply in at most three short sentences.")
+          "charges or responsibilities, search the rulebook first. Reply in at most three short sentences, in plain "
+          "text, with commas instead of long dashes.")
 GRADE = ("Does the text below contain what is needed to answer the citizen's question? Answer relevant=true or false.")
 REWRITE = ("Rewrite the citizen's question as a short search for the water board's rulebook, in the plain words a "
            "rulebook would use (for example 'roof tank' instead of 'the thing on my roof'). Return only the search.")
 ANSWER = ("Answer the citizen's question using only the rulebook text below. If it does not say, say you will ask a "
-          "person at the desk. At most three short sentences.\n\nRulebook:\n{context}")
+          "person at the desk. At most three short sentences, in plain text, with commas instead of long dashes."
+          "\n\nRulebook:\n{context}")
 
 
 class Grade(BaseModel):
@@ -52,7 +54,9 @@ def question(state: Chat) -> str:
 
 
 def search_or_answer(state: Chat) -> dict:
-    return {"messages": [model().bind_tools([search_rules]).invoke([SystemMessage(SYSTEM)] + state["messages"])]}
+    """The model decides whether to search. After a rewrite it has to: the text it has was just refused."""
+    llm = model().bind_tools([search_rules], tool_choice="search_rules" if state.get("rewrites") else None)
+    return {"messages": [llm.invoke([SystemMessage(SYSTEM)] + state["messages"])]}
 
 
 def after_model(state: Chat) -> str:

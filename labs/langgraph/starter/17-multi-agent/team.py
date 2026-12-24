@@ -37,8 +37,8 @@ def model():
 def supervisor(state: Case) -> Command[Literal["billing", "repairs", "__end__"]]:
     route = model().with_structured_output(Route).invoke([SystemMessage(SUPERVISOR)] + state["messages"])
     print(f"  supervisor -> {route.next}: {route.reason}", flush=True)
-    # TODO (task supervisor_route): return Command(goto=END) when route.next is "FINISH" or MAX_TURNS turns were used;
-    #   otherwise Command(goto=route.next, update={"turns": state.get("turns", 0) + 1}).
+    # TODO (task supervisor_route): send the run to the specialist that the model chose, and count the turn. End the run when
+    #   the model says FINISH, or when MAX_TURNS turns are used.
     return Command(goto=END)
 
 
@@ -48,8 +48,8 @@ def specialist(name: str, system: str, tools: list):
     def node(state: Case) -> Command[Literal["supervisor"]]:
         result = agent.invoke({"messages": state["messages"]})
         report = AIMessage(result["messages"][-1].content, name=name)
-        # TODO (task specialist_report): hand back to the supervisor with the report:
-        #   Command(goto="supervisor", update={"messages": [report]}).
+        # TODO (task specialist_report): the run goes back to the supervisor, but the report is lost here. Hand it over in
+        #   the shared messages.
         return Command(goto="supervisor")
     return node
 

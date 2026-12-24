@@ -6,7 +6,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 
 SYSTEM = ("You are Harsh, the complaint desk of the Ujjwal Nagar Water Board, answering on WhatsApp. Reply in at most "
-          "two short sentences. Use what the citizen told you earlier. If you do not know something, ask for it.")
+          "two short sentences. Use what the citizen told you earlier. If you do not know something, ask for it. "
+          "Write plain text without dashes.")
 SUMMARY = ("Summarise this WhatsApp complaint for the next person at the desk, in at most three sentences. Keep every "
            "fact: the citizen's name, full address, the problem, dates, and anything they asked for. "
            "The summary so far: {summary}")

@@ -9,7 +9,6 @@ from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
 from langchain.messages import HumanMessage, SystemMessage
 from langchain.tools import tool
-from langchain_core.rate_limiters import InMemoryRateLimiter
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, Send
 from pydantic import BaseModel
@@ -19,11 +18,12 @@ PLAN = ("You plan research for the Ujjwal Nagar Water Board. Split the topic int
         "board's own records could answer. The records are: {sources}. Make sure every record that could explain the "
         "topic is covered by a question.")
 RESEARCH = ("You research one question using the board's sources. List the sources, read every one that could be "
-            "relevant, and answer in two or three sentences with exact facts. Name every source you used.")
+            "relevant, and answer in two or three sentences with exact facts, with commas instead of long dashes. Name "
+            "every source you used.")
 CITE = re.compile(r"\[([a-z0-9-]+(?:\s*,\s*[a-z0-9-]+)*)\]")   # [pressure-log] or [pressure-log, field-notes]
 WRITE = ("Write a short report for the executive engineer from these findings: four paragraphs at most, then a "
          "recommendation. End every paragraph with its sources in square brackets, like [pressure-log]. Use only the "
-         "findings.")
+         "findings, with commas instead of long dashes.")
 
 
 class Plan(BaseModel):
@@ -45,12 +45,8 @@ class Study(TypedDict, total=False):
     drafts: int
 
 
-LIMITER = InMemoryRateLimiter(requests_per_second=0.3, check_every_n_seconds=0.1, max_bucket_size=4)
-
-
 def model():
-    """The chat model, shared limiter included: at most about 18 calls a minute (the gateway allows 20)."""
-    return init_chat_model("openai:ai-chat", temperature=0, rate_limiter=LIMITER)
+    return init_chat_model("openai:ai-chat", temperature=0)
 
 
 @tool
@@ -84,7 +80,7 @@ def research(task: dict) -> dict:
 def write(state: Study) -> dict:
     notes = "\n\n".join(f"Q: {f['question']}\nA: {f['answer']}\nSources: {', '.join(f['sources'])}" for f in state["findings"])
     if state.get("problems"):
-        notes += "\n\nFix these problems in your last draft: " + "; ".join(state["problems"])
+        notes += f"\n\nYour last draft:\n{state['report']}\n\nRepair these problems in it: " + "; ".join(state["problems"])
     report = model().invoke([SystemMessage(WRITE), HumanMessage(notes)]).content
     return {"report": report, "drafts": state.get("drafts", 0) + 1}
 

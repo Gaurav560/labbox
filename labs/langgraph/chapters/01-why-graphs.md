@@ -11,7 +11,6 @@ steps call a model; many are plain Python. **LangGraph** is the library for exac
 
 You already know agents from the LangChain course; here you build what is underneath them.
 
-
 Most towns in India keep their water in tanks like this one, raised on columns so the water reaches every tap by gravity. Every leak, dry tap and brown glass of water in such a town ends up as a complaint at a desk like Harsh.
 
 :::photo{src="/lesson-images/langgraph/watertank.webp" alt="A round concrete water tank on tall columns, with a spiral staircase winding up one side, against a cloudy sky" credit="Vraj Acharya, WELL Labs" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Overhead_water_tank_rural_Raichur_Karnataka_India_water_tower.jpg"}
@@ -36,13 +35,16 @@ def classify(state: Ticket) -> dict:
     return {"kind": kind_of(state["text"])}     # an update: LangGraph merges it into the state
 ```
 
+`kind_of` lives in `rules.py`, next to this file. It looks for words such as `brown` or `burst` in the complaint and
+returns the kind, for example `dirty_water` or `leak`. It is plain Python. In chapter 4 a model takes over that job.
+
 `Ticket` is a `TypedDict`: an ordinary Python dictionary whose keys and value types are written down, so editors and
 LangGraph know its shape. `total=False` means a key may be missing at first (`kind` and `reply` arrive later).
 
 A node never changes the state directly; it returns what should change. That one rule is what lets LangGraph save the
 state after every step, show you each step, pause, and resume: the rest of this course depends on it.
 
-Nodes and edges are older than computers. In 1736 Leonhard Euler solved a puzzle about a city's bridges by drawing each piece of land as a dot and each bridge as a line, and graph theory began.
+Nodes and edges are older than computers. In a paper dated 1736, Leonhard Euler solved a puzzle about a city's bridges by looking only at which pieces of land each bridge joins. Drawn as dots and lines, as people did later, that is a graph. Graph theory counts his paper as its beginning.
 
 :::photo{src="/lesson-images/langgraph/euler.webp" alt="A painted portrait of Leonhard Euler in a dark coat and a cloth cap, looking slightly to one side" credit="Jakob Emanuel Handmann" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Leonhard_Euler_-_Jakob_Emanuel_Handmann_(Kunstmuseum_Basel).jpg"}
 Leonhard Euler, painted by Jakob Emanuel Handmann in 1753.
@@ -80,33 +82,71 @@ Konigsberg and the river Pregel, engraved by the Merian heirs, 1652.
 :::
 :::
 
-:::step{type=example title="Worked example: a one-node graph" file="01-why-graphs/graph.py" line="24-28"}
-The smallest useful graph (only to read):
+:::step{type=example title="Worked example: a one-node graph"}
+The smallest useful graph. It belongs to another desk of the board, the one that reads water meters: it divides the
+litres of one day by the number of people in the house. Only read it:
 
 ```python
-graph = StateGraph(Ticket)             # the state's shape
-graph.add_node("classify", classify)   # a name, and the function that runs
-graph.add_edge(START, "classify")      # where it begins
-graph.add_edge("classify", END)        # where it ends
-app = graph.compile()                  # checks the graph and makes it runnable
-app.invoke({"text": "No water since morning"})   # {'text': ..., 'kind': 'no_water'}
+class Reading(TypedDict, total=False):
+    litres: int
+    people: int
+    per_person: int
+
+def divide(state: Reading) -> dict:
+    return {"per_person": state["litres"] // state["people"]}
+
+graph = StateGraph(Reading)         # a builder, made with the state's shape
+graph.add_node("divide", divide)    # a name, and the function that runs
+graph.add_edge(START, "divide")     # where a run begins
+graph.add_edge("divide", END)       # where it ends
+app = graph.compile()               # checks the graph and returns one that can run
+
+app.invoke({"litres": 900, "people": 2})
 ```
 
-`compile()` checks the graph and returns something you can `invoke` and `stream`, like a LangChain model or agent.
-We tried an edge to a misspelled node, `add_edge(START, "clasify")`: `compile()` stopped with `ValueError: Found edge
-ending at unknown node 'clasify'`.
+`invoke` runs the graph once and returns the final state. We ran it, and got:
+
+```text
+{'litres': 900, 'people': 2, 'per_person': 450}
+```
+
+`START` and `END` are two names that LangGraph gives you: the place where a run begins and the place where it stops. An
+edge can also join two nodes. If this graph had a second node called `compare`, the edge from `divide` to it would be
+`graph.add_edge("divide", "compare")`.
+
+`StateGraph(...)` is only the builder. It cannot run: `graph.invoke(...)` stops with `AttributeError: 'StateGraph' object
+has no attribute 'invoke'`. `compile()` checks the graph and returns something you can `invoke` and `stream`, like a
+LangChain model or agent. It finds some mistakes for you. We tried an edge to a misspelled node, `add_edge(START, "clasify")`,
+and `compile()` stopped with this error:
+
+```text
+ValueError: Found edge ending at unknown node `clasify`
+```
 :::
 
 :::step{type=task task=first_graph title="Your turn: Harsh's first graph" file="01-why-graphs/graph.py" line="24-28"}
-Finish `build_graph()`:
+**The goal:** a complaint goes into the graph, and comes out with a kind and a first reply.
 
-1. `graph.add_node("classify", classify)` and `graph.add_node("write_reply", write_reply)`;
-2. `graph.add_edge(START, "classify")`, `graph.add_edge("classify", "write_reply")` and
-   `graph.add_edge("write_reply", END)`;
-3. `return graph.compile()`.
+Finish `build_graph()`. The graph needs:
 
-The usual slip: forgetting the middle edge, `classify -> write_reply`. There is no error. We tried it on 26 November:
-the graph compiled, ran, and stopped after `classify`, so the final state had a `kind` but no `reply`.
+- two nodes named `classify` and `write_reply`. Each runs the function of the same name, higher up in this file;
+- one path through them: the run begins at `classify`, goes on to `write_reply`, and ends there;
+- and the function must return a graph that can run, not the builder.
+
+**It works when** `build_graph().invoke({"text": "Brown water from the tap"})` returns a state with the kind
+`dirty_water` and a reply that promises 4 hours.
+
+The usual slip: forgetting the edge in the middle, from `classify` to `write_reply`. There is no error. We tried it: the
+graph compiled, ran, and stopped after `classify`, so the final state had a `kind` but no `reply`.
+
+`main.py` sends three complaints through your graph. Run it:
+
+```bash run
+cd /workspace/01-why-graphs && python main.py
+```
+
+You should see three complaints, each with its kind and its reply. The line `steps: []` further down is still empty:
+that is the next task.
 
 Press **Check**.
 :::
@@ -117,36 +157,51 @@ a dictionary from the node that just ran to the update it returned:
 
 ```python
 for update in app.stream({"text": "Pipe burst near the school"}, stream_mode="updates"):
-    print(update)          # {'classify': {'kind': 'leak'}}, then {'write_reply': {'reply': '...'}}
+    print(update)
+```
+
+This printed one line for each node, as soon as that node had finished:
+
+```text
+{'classify': {'kind': 'leak'}}
+{'write_reply': {'reply': 'Complaint received (leak). We will respond within 24 hours.'}}
 ```
 
 You will use streams to show progress, to debug a graph, and (later) to see exactly where a run paused.
 :::diagram{name="lg-run"}
-The real run on "Pipe burst near the school" (26 November): each update, and the state after it.
+The real run on "Pipe burst near the school": each update, and the state after it.
 :::
 :::
 
 :::step{type=task task=trace_steps title="Your turn: the steps of a run" file="01-why-graphs/graph.py" line="31-35"}
-Finish `steps(text)`:
+**The goal:** `steps(text)` returns the names of the nodes that ran for this complaint, in the order they ran.
 
-1. loop over `build_graph().stream({"text": text}, stream_mode="updates")`;
-2. each item is a dictionary with one key, the node's name: collect those names in order;
-3. return the list.
+Read the names from the run itself: stream the graph that `build_graph()` returns, and keep the key of every update. Do
+not write the two names into the function. Check also runs `steps` on a graph whose nodes have other names.
+
+**It works when** `steps("Pipe burst near the school")` returns `['classify', 'write_reply']`.
 
 The usual slip: `stream_mode="values"`. Then each item is the whole state, not an update, and its keys are the
-state's keys. We tried it: `[['text'], ['text', 'kind'], ['text', 'kind', 'reply']]` instead of
-`['classify', 'write_reply']`.
+state's keys. We tried it. The keys of the three items were `['text']`, `['text', 'kind']` and `['text', 'kind', 'reply']`:
+no node names at all.
+
+Run `main.py` again. The line `steps:` now shows your list:
 
 ```bash run
-cd /workspace/01-why-graphs && python main.py
+python main.py
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="Three complaints, and the graph's own picture"}
+Read what your program prints from top to bottom:
+
+```bash run
+python main.py
+```
+
 ```text
-$ python main.py
 > The water from our tap is brown and smells bad.
   {'text': 'The water from our tap is brown and smells bad.', 'kind': 'dirty_water', 'reply': 'Complaint received (dirty water). We will respond within 4 hours.'}
 > There is no water in Gandhi Chowk since morning.
@@ -172,8 +227,7 @@ graph TD;
 ...
 ```
 
-(The diagram text is shortened with "...". We ran it again on 26 November with LangGraph 1.2.24: the same output,
-word for word.) Each final state holds everything the run learned: the text it started
+(The last lines, left out here, only set the colours of the picture.) Each final state holds everything the run learned: the text it started
 with, the kind `classify` added, the reply `write_reply` added. The promised hours come from the board's rules in
 `rules.py`: 4 for dirty water, which can make people ill; 72 for a bill.
 
@@ -186,9 +240,9 @@ graph you built is the graph you meant.
 :::question
 `classify` returns `{"kind": "leak"}`. What happens to `text`, which it did not return?
 :::
-- [ ] It is deleted
-- [x] It stays: an update only changes the keys it contains
-- [ ] It becomes None
+- [ ] It is deleted, because the update replaces the whole state
+- [x] It stays: an update changes only the keys it contains
+- [ ] It becomes None until a later node sets it again
 :::explain
 Nodes return updates, and LangGraph merges them into the state. Chapter 2 shows how to control that merge.
 :::
@@ -198,12 +252,12 @@ Nodes return updates, and LangGraph merges them into the state. Chapter 2 shows 
 :::question
 What does `compile()` do?
 :::
-- [x] Checks the graph and returns a runnable object with invoke and stream
-- [ ] Turns Python into machine code
-- [ ] Calls the model
+- [ ] Turns the Python functions into faster machine code
+- [ ] Runs the graph once with an empty state, as a test
+- [x] Checks the graph and returns one that can run
 :::explain
-A graph is a description until it is compiled; compiling also catches mistakes such as an edge to a node that does
-not exist.
+A graph is only a description until it is compiled. The compiled graph has `invoke` and `stream`. Compiling also catches
+some mistakes, such as an edge to a node that does not exist.
 :::
 :::
 
@@ -211,17 +265,18 @@ not exist.
 :::question
 Why do nodes return updates instead of changing the state themselves?
 :::
-- [ ] It is faster
-- [x] So LangGraph can merge, save and show every step, which makes pausing and replaying possible
-- [ ] Python dictionaries cannot be changed
+- [x] So LangGraph can merge, save and show every step
+- [ ] Because returning a small dictionary is faster than changing one
+- [ ] Because a Python function cannot change a dictionary it was given
 :::explain
-Every later feature (checkpoints, time travel, human approval) rests on steps being clean updates.
+Python would let a function change the dictionary. The rule is LangGraph's: with one clean update for each step, it always
+knows which step changed what. Pausing, replaying, time travel and human approval all rest on that.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: graphs and agents"}
 **create_agent is a graph.** LangChain's `create_agent` builds a LangGraph graph with two nodes, `model` and `tools`, and a
-loop between them. (We listed the nodes of one: `['__start__', 'model', 'tools', '__end__']`.) In Part 3 you build that graph yourself.
+loop between them. (We listed the nodes of one that has a tool: `['__start__', 'model', 'tools', '__end__']`.) In Part 3 you build that graph yourself.
 
 **Workflows and agents.** In a **workflow** the graph's edges decide what happens next; in an **agent** a model
 decides. LangGraph does both, and most real systems mix them: fixed steps where the rules are known, a model where they

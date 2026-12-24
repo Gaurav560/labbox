@@ -33,8 +33,8 @@ def find_zone(state: Ticket) -> dict:
 
 
 def after_find_zone(state: Ticket) -> str:
-    # TODO (task retry_loop): if a zone was found, go on to "route". If not, and fewer than MAX_TRIES attempts were
-    #   made, go back to "find_zone" (a loop: the next attempt tries the corrected spelling). Otherwise "ask_citizen".
+    # TODO (task retry_loop): decide where a run goes after an attempt. A street that was found goes on, a street that was
+    #   not found gets another attempt while MAX_TRIES allows it, and after that a person has to ask the citizen.
     return "ask_citizen"
 
 
@@ -48,8 +48,8 @@ def route(state: Ticket) -> dict:
 
 def choose_team(state: Ticket) -> str:
     """Which node handles this kind of complaint."""
-    # TODO (task route_by_kind): return "health_team" for dirty_water, "billing_office" for billing, and
-    #   "repair_crew" for everything else.
+    # TODO (task route_by_kind): return the name of the team's node: one for dirty water, one for bills, and the
+    #   repair crew for everything else.
     return "repair_crew"
 
 

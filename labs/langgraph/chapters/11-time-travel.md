@@ -24,10 +24,11 @@ did in the last minutes was lost.
 :::
 
 After the de Havilland Comet crashes of **1953 and 1954**, the Australian scientist **David Warren** proposed a device that
-records the cockpit and the instruments, and built a prototype in **1958**: the **flight recorder**, now required in
-every airliner. Software took the same path: **Git** (**2005**) keeps every version of every file, and **event
-sourcing** stores every change to an application's data, so its state at any past moment can be rebuilt. A LangGraph
-thread's checkpoints are a flight recorder for one run: every step, in order, with the full state at that moment.
+records the voices in the cockpit and the instruments. A first working prototype was finished in **1958**: the **flight
+recorder**, now required in every airliner. Software took the same path: **Git** (**2005**) keeps every version of every
+file, and **event sourcing** stores every change to an application's data, so its state at any past moment can be rebuilt.
+A LangGraph thread's checkpoints are a flight recorder for one run: every step, in order, with the full state at that
+moment.
 
 :::solved
 **Answers instead of guesses.** What did triage decide, and when? Read the checkpoint. Was it wrong? Change it there and
@@ -49,71 +50,149 @@ A flight data recorder, photographed by the US National Transportation Safety Bo
 :::
 
 :::step{type=concept title="A thread's history" file="11-time-travel/ticket.py" line="44-48"}
-`app.get_state_history(config)` yields the thread's checkpoints, **newest first**. Each one is a `StateSnapshot`:
+`app.get_state_history(config)` gives you every checkpoint of a thread, the **newest first**. Here is a small graph of the
+meter desk: `read_photo` reads the number in a photo of the meter, and `make_bill` turns litres into rupees. The photo of
+house 12 shows 9100, but `read_photo` read 91000:
 
-| Field | Here | Meaning |
+```python
+config = {"configurable": {"thread_id": "house-12"}}
+app.invoke({"house": 12}, config)
+for snapshot in app.get_state_history(config):
+    print(snapshot.metadata["step"], snapshot.next, snapshot.values)
+```
+
+```text
+2 () {'house': 12, 'litres': 91000, 'rupees': 910}
+1 ('make_bill',) {'house': 12, 'litres': 91000}
+0 ('read_photo',) {'house': 12}
+-1 ('__start__',) {}
+```
+
+Read it from the bottom up: the input arrives, `read_photo` is about to run, `make_bill` is about to run, the end. Each
+checkpoint is a `StateSnapshot`. These are the fields you need:
+
+| Field | In the second line | Meaning |
 |---|---|---|
-| `values` | `{"text": ..., "kind": "other", ...}` | the state at that moment |
-| `next` | `("route",)` | the nodes about to run (empty at the end) |
-| `config` | `{"configurable": {"thread_id": ..., "checkpoint_id": ...}}` | the address of this exact checkpoint |
-| `metadata` | `{"step": 1, "source": "loop"}` | the step number, and what made it: `input`, `loop` (a node ran) or `update` |
+| `values` | `{'house': 12, 'litres': 91000}` | the state at that moment |
+| `next` | `('make_bill',)` | the nodes that were about to run, as a tuple: `()` at the end |
+| `config` | a dictionary with the thread id and a `checkpoint_id` | the address of exactly this checkpoint |
+| `metadata` | `{'step': 1, 'source': 'loop'}` and more | the number of the step, and what made the checkpoint: `input`, `loop` (a node ran) or `update` |
 
-The checkpoint "just before route" is the one whose `next` is `("route",)`. Its `values` show what triage decided.
+So the wrong number was already there before `make_bill` ran. The bill was calculated correctly from a wrong reading.
 :::
 
 :::step{type=task task=find_checkpoint title="Your turn: find the moment" file="11-time-travel/ticket.py" line="44-48"}
-Finish `snapshot_before(app, thread, node)`:
+**The goal:** find the moment just before a given node ran, in the history of one thread.
 
-1. loop over `app.get_state_history({"configurable": {"thread_id": thread}})` (newest first);
-2. return the first snapshot whose `.next == (node,)`, a **tuple** with one name;
-3. after the loop, return `None`.
+Finish `snapshot_before(app, thread, node)`. `thread` is the id of the thread, `node` is a name such as `"route"`.
 
-The usual slip: `snapshot.next == node`, comparing the tuple `('route',)` with the string `"route"`. They are never
-equal. We tried it: no snapshot was found, and the function returned `None`.
+| The history | What it returns |
+|---|---|
+| has checkpoints at which `node` was about to run | the newest of them, as a snapshot |
+| has none | `None` |
+
+A thread can hold more than one run, for example two complaints from the same phone. That is why "the newest" matters.
+
+The usual slip: comparing the tuple `('route',)` with the text `"route"`. They are never equal. We tried it: no
+checkpoint was found, and the function returned `None`.
+
+See what your function finds in the thread of the rust complaint:
+
+```bash run
+cd /workspace/11-time-travel && python - <<'EOF'
+from ticket import build_graph, snapshot_before
+
+app = build_graph()
+app.invoke({"text": "The tap water tastes of rust since the storm."}, {"configurable": {"thread_id": "C-311"}})
+found = snapshot_before(app, "C-311", "route")
+print(found.next, found.values)
+EOF
+```
+
+```text
+('route',) {'text': 'The tap water tastes of rust since the storm.', 'kind': 'other', 'severity': 'normal'}
+```
+
+This is the auditor's first answer. Triage had already decided `other` and `normal` when `route` started.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Change the past, run on" file="11-time-travel/ticket.py" line="51-56"}
-Two calls fix the complaint:
+Back to house 12 and its bill of 910 rupees. `before_bill` is the checkpoint from the second line of its history. Two calls
+repair the bill:
 
 ```python
-config = app.update_state(snapshot.config, {"kind": "dirty_water", "severity": "urgent"}, as_node="triage")
-app.invoke(None, config)
+fixed = app.update_state(before_bill.config, {"litres": 9100}, as_node="read_photo")
+print(app.invoke(None, fixed))
 ```
 
-`update_state` writes the values into the state **at that checkpoint**, through the reducers, as if the node named by
-`as_node` had returned them, and saves the result as a **new** checkpoint. Because it acts as `triage`, the graph's edges
-say what comes next: `route`. (Here `as_node` could even be left out: we tried, and LangGraph took the update as
-triage's, the last node that wrote at that checkpoint. Writing it says what you mean.) It returns the new checkpoint's config, and `invoke(None, config)` runs on from it.
+```text
+{'house': 12, 'litres': 9100, 'rupees': 91}
+```
 
-Nothing is overwritten. The old run stays in the history, and the corrected run becomes a new branch from the same point,
-like a branch in Git. The thread's current state is the newest checkpoint: the corrected one.
+1. **`update_state`** writes values into the state **at that checkpoint**, as if a node had returned them. `as_node` names
+   the node it pretends to be. The result is saved as a **new** checkpoint, and `update_state` returns the config of that new
+   checkpoint: `fixed`.
+2. **`invoke(None, fixed)`** carries on from there, as in chapter 9. The update counts as the answer of `read_photo`, so
+   the edges of the graph say what comes next: `make_bill`.
+
+Nothing is overwritten. This is the history now:
+
+```text
+3 loop () {'house': 12, 'litres': 9100, 'rupees': 91}
+2 update ('make_bill',) {'house': 12, 'litres': 9100}
+2 loop () {'house': 12, 'litres': 91000, 'rupees': 910}
+1 loop ('make_bill',) {'house': 12, 'litres': 91000}
+0 loop ('read_photo',) {'house': 12}
+-1 input ('__start__',) {}
+```
+
+The old run is still there. The corrected run is a second **branch** that starts from step 1, like a branch in Git. The
+thread's current state is the newest checkpoint, the corrected one.
+
+(You can leave `as_node` out here. LangGraph then takes the node that wrote last before that checkpoint, which is also
+`read_photo`. Writing it down says what you mean.)
 
 :::diagram{name="lg-fork"}
-The real history of thread C-311 (26 November): the first run, and the branch the correction made.
+The real history of thread C-311: the first run, and the branch that the correction made.
 :::
 :::
 
 :::step{type=task task=correct_and_rerun title="Your turn: correct a step and run on" file="11-time-travel/ticket.py" line="51-56"}
-Finish `correct(app, thread, fields)`:
+**The goal:** put the right answer in the place of triage's answer, and let the rest of the graph run again from that
+moment.
 
-1. `config = app.update_state(snapshot.config, fields, as_node="triage")`;
-2. `return app.invoke(None, config)`.
+Finish `correct(app, thread, fields)`. Its first line already finds the checkpoint just before `route`. `fields` holds what
+triage should have said, for example `{"kind": "dirty_water", "severity": "urgent"}`.
 
-The usual slip: skipping `update_state` and calling `app.invoke(fields, snapshot.config)`. That is a new input, so the
-run starts from START, triage runs again, and puts "other" back. We tried it: "repair crew ... 72 hours" again.
+- Write the fields into that checkpoint, as if they came from the node `triage`.
+- Run the graph on from the corrected checkpoint, and return the state.
+
+**It works when** the complaint about rust goes to the health team with 4 hours, and the history shows the correction as a
+new branch from the checkpoint before `route`.
+
+The usual slip: running on from the old checkpoint instead of the corrected one. We tried it: "repair crew ... 72 hours"
+again. The same happens when you give the fields to `invoke`: that is a new input, so triage runs again and puts "other"
+back.
 
 ```bash run
 cd /workspace/11-time-travel && python main.py
 ```
 
+Look for the line `corrected: dirty_water, urgent`. It should name the health team and 4 hours.
+
 Press **Check**.
 :::
 
 :::step{type=try title="A wrong answer, its history, and a branch"}
+Run the program again and read its output slowly. It is the auditor's report:
+
+```bash run
+python main.py
+```
+
 ```text
-$ python main.py
 first run: other, normal -> Your complaint is with the repair crew. We will respond within 72 hours.
 
 history (newest first):
@@ -136,31 +215,30 @@ history after the correction (newest first):
   step -1  input  next=('__start__',) kind=-
 ```
 
-(We ran it again on 26 November: the same output, line for line.)
-
 Read the first history from the bottom up: the input arrived (step -1), triage was about to run (0), triage had
-decided "other" and route was next (1), then reply (2), then the end (3). The auditor's first question is answered by
-the step 1 line: the mistake was triage's, not route's.
+decided "other" and route was next (1), then reply (2), then the end (3). The line of step 1 answers the auditor's first
+question: the mistake was triage's, not route's.
 
 After the correction there are eight checkpoints. The `update` at step 2 is your correction, made from the step 1
-checkpoint; route and reply then ran again on it (steps 3 and 4). The old steps 2 and 3, with "other", are still there:
-nothing was deleted, and the audit trail shows both what happened and how it was fixed. The citizen gets the health team
-and 4 hours.
+checkpoint. Route and reply then ran again on it (steps 3 and 4). The old steps 2 and 3, with "other", are still there.
+Nothing was deleted, so the auditor can see what happened and how it was put right. The citizen gets the health team and 4
+hours.
 
-The real fix is upstream: add "rust" (and "taste") to the dirty-water words, or use the model triage of chapter 4. Time
-travel repairs one thread; only a change to the graph repairs the next thousand.
+This repairs one complaint. The next person who writes "rust" is still sent to the wrong team, until someone adds "rust"
+and "taste" to the dirty-water words in `rules.py`, or uses the model of chapter 4 for triage. Time travel repairs one
+thread. Only a change to the program repairs all the threads after it.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 You call `update_state(snapshot.config, {...}, as_node="route")` instead of `as_node="triage"`. What runs next?
 :::
-- [ ] route
-- [x] reply: the update counts as route's output, so the graph continues after route
-- [ ] Nothing
+- [ ] `route`, because that checkpoint was saved just before `route`
+- [ ] Nothing, because an update alone never makes a node run again
+- [x] `reply`, because the update counts as the answer of `route`
 :::explain
-`as_node` says which node the update pretends to come from; the edges from that node decide what runs next. Tried
-for real, reply runs and stops with `KeyError: 'team'`: route never ran on this branch, so no team was ever set.
+`as_node` says which node the update pretends to come from, and the edges after that node decide what runs next. We tried
+it: `reply` ran and stopped with `KeyError: 'team'`. On this branch `route` never ran, so nobody had set a team.
 :::
 :::
 
@@ -168,11 +246,12 @@ for real, reply runs and stops with `KeyError: 'team'`: route never ran on this 
 :::question
 What happens to the old checkpoints when you correct a step?
 :::
-- [ ] They are replaced
-- [x] They stay; the correction starts a new branch from that point
-- [ ] They are deleted after the rerun
+- [x] They stay, and the correction starts a new branch
+- [ ] They are replaced by the corrected ones from that point on
+- [ ] They stay until the corrected run has finished, then they are removed
 :::explain
-Checkpoints are append-only, which is what makes them an audit trail.
+A new checkpoint is always added, and none is changed. That is why the history can serve as an audit: it shows the
+mistake and the correction.
 :::
 :::
 
@@ -180,11 +259,12 @@ Checkpoints are append-only, which is what makes them an audit trail.
 :::question
 What does `invoke(None, config)` do with a config that names a past checkpoint?
 :::
-- [x] Runs the graph on from that checkpoint
-- [ ] Runs from START
-- [ ] Shows the checkpoint
+- [ ] It runs the whole graph again from START, with the state of that moment
+- [x] It runs the graph on from that checkpoint
+- [ ] It returns the state of that checkpoint and runs nothing
 :::explain
-Input `None` means "continue"; the config says from where. Called on an untouched past checkpoint, it replays from there.
+The input `None` means "carry on", and the config says from where. On a past checkpoint that nobody corrected, the same
+steps simply run once more.
 :::
 :::
 
@@ -195,8 +275,8 @@ messages (or the prompt in the state), and run on from there, instead of reprodu
 **Replays cost money.** Running on from a checkpoint calls the later model nodes again; their answers may differ from
 the first time.
 
-**Cleaning up.** History grows with every step of every thread. Production checkpointers are cleaned by age; keep what
-your audits need (`saver.delete_thread(thread_id)` removes one thread).
+**Cleaning up.** History grows with every step of every thread. Decide how long you must keep it for your audits, and
+remove older threads: `saver.delete_thread(thread_id)` deletes one thread with all its checkpoints.
 :::
 
 :::step{type=recap}

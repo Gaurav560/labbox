@@ -21,8 +21,8 @@ def build_graph():
     graph.add_edge(START, "agent")
     graph.add_conditional_edges("agent", tools_condition, ["tools", END])
     graph.add_edge("tools", "agent")
-    # TODO (task server_graph): the server saves every thread itself, and refuses a graph with its own
-    #   checkpointer. Compile without one: graph.compile() (and remove the InMemorySaver import).
+    # TODO (task server_graph): the server saves every thread itself, and refuses a graph that brings its own
+    #   checkpointer. Hand it one without.
     return graph.compile(checkpointer=InMemorySaver())
 
 

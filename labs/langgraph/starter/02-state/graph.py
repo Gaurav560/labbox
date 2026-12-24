@@ -11,8 +11,8 @@ ORDER = ["normal", "high", "urgent"]
 
 def higher(current: str, new: str) -> str:
     """A reducer: of the severity already in the state and the new one, keep the more serious."""
-    # TODO (task severity_reducer): if current is empty, return new. Otherwise return whichever of the two comes later
-    #   in ORDER (normal < high < urgent): max(current, new, key=ORDER.index).
+    # TODO (task severity_reducer): return the more serious of the two, by its place in ORDER. When there is no current
+    #   value yet (an empty string), return the new one.
     return new
 
 
@@ -20,8 +20,8 @@ class Ticket(TypedDict, total=False):
     text: str
     kind: str
     severity: Annotated[str, higher]
-    # TODO (task log_reducer): make log a list that grows: Annotated[list[str], operator.add]. As a plain list[str],
-    #   each node's {"log": [...]} replaces the whole list.
+    # TODO (task log_reducer): give log a reducer that joins lists, so that it keeps a line from every node. As a plain
+    #   list, each node's {"log": [...]} replaces the whole list.
     log: list[str]
 
 

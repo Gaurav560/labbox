@@ -40,75 +40,119 @@ LangGraph's `Command` carries "go here" and "change this" together.
 :::
 
 :::step{type=concept title="Send: one task per item" file="06-send-command/graph.py" line="14-37"}
-```python
-def fan_out(state: Night) -> list[Send]:
-    return [Send("triage_one", {"text": text}) for text in state["complaints"]]
+A function used as a conditional edge may return `Send` objects instead of node names. Each `Send(node, input)` starts
+that node once, with **its own input**. Here is a desk that looks at the water meter of every house in a street. Nobody
+knows in advance how many houses there are:
 
-graph.add_conditional_edges(START, fan_out, ["triage_one"])
+```python
+def one_each(state: Street) -> list[Send]:
+    work = []
+    for house, litres in state["readings"].items():
+        work.append(Send("look_at_house", {"house": house, "litres": litres}))
+    return work
+
+graph.add_conditional_edges(START, one_each, ["look_at_house"])
 ```
 
-A function used as a conditional edge may return `Send` objects instead of node names. Each `Send(node, input)` starts
-that node with **its own input**, here a small `OneComplaint` state with just the text, not the whole night. All the
-`triage_one` runs happen in the same step.
+With the readings `{"12": 380, "14": 910, "16": 420}` this made three `Send`s. The node `look_at_house` ran three times in
+the same step, each time with one house and its litres, not with the whole street. Every run returned a list with one
+note, and the reducer of `notes` joined the lists:
 
-Each run returns `{"tickets": [ticket]}`, and `tickets` has the `operator.add` reducer, so the results are collected into
-one list, whatever the order they finish in. Then `summarise` runs once, with all of them.
+```text
+['house 12: normal', 'house 14: very high', 'house 16: normal']
+```
+
+Harsh's storm night has the same shape. The node is `triage_one`, and its own small state is `OneComplaint`: one complaint,
+under the key `text`. Each run returns `{"tickets": [ticket]}`, and `tickets` has the `operator.add` reducer, so the
+results are collected into one list, whatever the order they finish in. Then `summarise` runs once, with all of them.
 
 :::diagram{name="lg-send"}
-The real storm night (26 November): five Sends in one step, then a Command per repair.
+The real storm night: five Sends in one step, then a Command per repair.
 :::
 :::
 
 :::step{type=task task=fan_out title="Your turn: one triage per complaint" file="06-send-command/graph.py" line="24-27"}
-Finish `fan_out(state)`:
+**The goal:** every complaint of the night gets its own triage, all at the same time.
 
-1. loop over `state["complaints"]`;
-2. for each text, make `Send("triage_one", {"text": text})`;
-3. return the list (a list comprehension does it in one line).
+Finish `fan_out(state)`. It returns a list with one `Send` for each complaint in `state["complaints"]`. Each one starts
+`triage_one`, and gives it the complaint in the shape that `OneComplaint` describes.
 
-The usual slip: returning node names, `["triage_one"]`, as in chapter 3. Then `triage_one` runs once with the whole
+**It works when** two complaints give two `Send`s, and a night with four complaints ends with four tickets and the
+summary `4 complaints, 1 urgent`.
+
+The usual slip: returning node names, `["triage_one"]`, as in chapter 3. Then `triage_one` runs once, with the whole
 night's state, which has no `text`. We tried it: `KeyError: 'text'`. Each run needs its own small input, and only
 `Send` carries one.
+
+Run the storm night:
+
+```bash run
+cd /workspace/06-send-command && python main.py
+```
+
+The first lines show the five tickets, each with its severity, its kind and an estimate.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Command: go there, and write this" file="06-send-command/graph.py" line="56-60"}
-So far nodes returned updates, and edges decided where to go. A node can do both by returning a `Command`:
+So far nodes returned updates, and edges decided where to go. A node can do both by returning a `Command`. This one belongs
+to the night watch at the pumps, and reads the pressure in the pipes:
 
 ```python
-def plan(state: Repair) -> Command[Literal["engineer_approval", "schedule"]]:
-    if state["estimate"] > APPROVAL_OVER:
-        return Command(goto="engineer_approval", update={"status": "waiting for the engineer"})
-    ...
+def read_pressure(state: Watch) -> Command[Literal["open_valve", "write_log"]]:
+    if state["bar"] < 1.0:
+        return Command(goto="open_valve", update={"note": "pressure too low"})
+    return Command(goto="write_log", update={"note": "pressure normal"})
 ```
 
-The return type lists where it may go, so the graph's diagram and `compile()` know the possible paths, and the graph
-needs no edge out of `plan`. We tried `plan` without the `Command[Literal[...]]` annotation: it still ran correctly,
-but the diagram drew `plan --> __end__` instead of the two dotted arrows to `engineer_approval` and `schedule`. Use `Command` when the decision and the update come from the same work (here, reading the
-estimate); use a conditional edge when the decision is a separate question.
+`goto` is the name of the next node, `update` is the change to the state. The next node already sees the update. We ran it
+with 0.6 and with 2.1 bar, and each of the two next nodes added its own words to the note:
+
+```text
+{'bar': 0.6, 'note': 'pressure too low, valve opened'}
+{'bar': 2.1, 'note': 'pressure normal, logged'}
+```
+
+The return type lists where the node may go, so the graph's diagram and `compile()` know the possible paths, and the graph
+needs no edge out of this node. We tried `plan`, the node in your file, without the `Command[Literal[...]]` annotation: it
+still ran correctly, but the diagram drew `plan --> __end__` instead of the two dotted arrows to `engineer_approval` and
+`schedule`.
+
+Use `Command` when the decision and the update come from the same work (here, reading the pressure); use a conditional edge
+when the decision is a separate question.
 :::
 
 :::step{type=task task=command_goto title="Your turn: route the repair" file="06-send-command/graph.py" line="56-60"}
-Finish `plan(state)`:
+**The goal:** an expensive repair goes to the executive engineer, a cheaper one straight to tomorrow's schedule, and the
+status says which.
 
-1. if `state["estimate"] > APPROVAL_OVER`, return `Command(goto="engineer_approval", update={"status": "waiting for
-   the engineer"})`;
-2. otherwise return `Command(goto="schedule", update={"status": "scheduled"})`.
+Finish `plan(state)`. The code there now sends every repair to `schedule`, whatever it costs. It should decide by
+`state["estimate"]`:
 
-The usual slip: `Command(goto="schedule")` without the `update`. The run reaches `schedule`, which adds " for
-tomorrow" to a status nobody wrote. We tried it: `KeyError: 'status'`.
+| estimate | next node | `status` to write |
+|---|---|---|
+| more than `APPROVAL_OVER` | `engineer_approval` | `waiting for the engineer` |
+| `APPROVAL_OVER` or less | `schedule` | `scheduled` |
+
+The usual slip: a `Command` with `goto` but without `update`. The run reaches `schedule`, which adds " for tomorrow" to a
+status nobody wrote. We tried it: `KeyError: 'status'`.
+
+Run it again. The repair for Rs 65,000 should now wait for the engineer:
 
 ```bash run
-cd /workspace/06-send-command && python main.py
+python main.py
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="Five complaints at once, and a rule that forgot something"}
+```bash run
+python main.py
+```
+
 ```text
-$ python main.py
   high    leak         Rs 18,000  Pipe burst outside the bakery on Station Road
   high    no_water     Rs 65,000  No water in Tilak Nagar since the storm
   urgent  dirty_water  Rs 40,000  Brown water in Old Market
@@ -125,9 +169,8 @@ dirty_water, Rs 40,000: scheduled for tomorrow
 leak, Rs 18,000: scheduled for tomorrow
 ```
 
-(We ran it again on 26 November: the same output.) Five `Send`s, five triages in one step, one list of tickets, one
-summary. The `Command` sent the Rs 65,000 repair to the
-engineer and scheduled the others.
+Five `Send`s, five triages in one step, one list of tickets, one summary. The `Command` sent the Rs 65,000 repair to the
+engineer and scheduled the others. (The meter complaint has an estimate of Rs 0, so `main.py` plans no repair for it.)
 
 Now read the third repair. The brown water in Old Market is **urgent**: chapter 1 promised a response within four
 hours, because people may drink it. `plan` scheduled it "for tomorrow", because `plan` only looks at the cost. Every line
@@ -140,9 +183,9 @@ in one small function, but only if someone reads the results.
 :::question
 `tickets` loses its `operator.add` reducer. What happens when five `triage_one` runs return in the same step?
 :::
-- [ ] Only the last ticket is kept
-- [x] LangGraph refuses: five updates to one key in one step need a reducer
-- [ ] They are joined anyway
+- [x] The run stops: one key cannot take five updates in a step
+- [ ] Only the ticket that finished last is kept in the state
+- [ ] LangGraph sees five lists and joins them into one by itself
 :::explain
 We tried it: `InvalidUpdateError: At key 'tickets': Can receive only one value per step`. Parallel updates to the
 same key always need a reducer (chapter 5).
@@ -153,9 +196,9 @@ same key always need a reducer (chapter 5).
 :::question
 What does each `Send` carry?
 :::
-- [x] The node to run and that run's own input
-- [ ] The whole state
-- [ ] A message to the user
+- [ ] The whole state, so that the node can read everything
+- [x] The name of a node, and that run's own input
+- [ ] A text message that the node prints while it runs
 :::explain
 That is what makes it map-reduce: small inputs out, results reduced back in.
 :::
@@ -165,9 +208,9 @@ That is what makes it map-reduce: small inputs out, results reduced back in.
 :::question
 When is `Command` a better choice than a conditional edge?
 :::
-- [ ] Always
-- [x] When the same work produces both the decision and the update
-- [ ] When there are more than two paths
+- [ ] Whenever a node can lead to more than two different nodes
+- [ ] Whenever the next node has to run in the same step
+- [x] When one piece of work gives the decision and the update
 :::explain
 If deciding is a separate question, keep it a routing function; if it falls out of the node's work, a Command is simpler.
 :::

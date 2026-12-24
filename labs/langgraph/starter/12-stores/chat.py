@@ -11,7 +11,8 @@ from langgraph.store.memory import InMemoryStore
 from pydantic import BaseModel, Field
 
 SYSTEM = ("You are Harsh, the complaint desk of the Ujjwal Nagar Water Board, answering on WhatsApp. Reply in "
-          "{language}, in at most two short sentences. Never promise a time: say a crew will be assigned.")
+          "{language}, in at most two short sentences. Write plain text without dashes. Never promise a time: say a crew "
+          "will be assigned.")
 NOTE = "Read the citizen's message. If they ask Harsh to reply in a particular language, name it; otherwise null."
 
 
@@ -31,14 +32,14 @@ def model():
 
 def note_preferences(state: MessagesState, runtime: Runtime[Citizen]) -> dict:
     prefs = model().with_structured_output(Prefs).invoke([SystemMessage(NOTE), state["messages"][-1]])
-    # TODO (task save_preference): if prefs.language is set, save it for this citizen:
-    #   runtime.store.put(("citizens", runtime.context.phone), "profile", {"language": prefs.language}).
+    # TODO (task save_preference): when the citizen asked for a language, save it in the store: namespace
+    #   "citizens" and the phone number, key "profile", a dictionary with the key language.
     return {}
 
 
 def respond(state: MessagesState, runtime: Runtime[Citizen]) -> dict:
-    # TODO (task use_preference): read runtime.store.get(("citizens", runtime.context.phone), "profile"); if it
-    #   exists, use item.value["language"] instead of English.
+    # TODO (task use_preference): look up this citizen's profile in the store and use its language. A citizen
+    #   without a profile gets English.
     language = "English"
     return {"messages": [model().invoke([SystemMessage(SYSTEM.format(language=language))] + state["messages"])]}
 

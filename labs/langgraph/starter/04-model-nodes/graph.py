@@ -33,16 +33,16 @@ def model():
 
 
 def triage(state: Ticket) -> dict:
-    # TODO (task triage_node): call model().with_structured_output(Triage).invoke([SystemMessage(TRIAGE),
-    #   HumanMessage(state["text"])]) and return the Triage as a dict (result.model_dump()): kind, severity, street.
+    # TODO (task triage_node): let the model read the complaint, with TRIAGE as its instruction and Triage as the shape
+    #   of its answer. Return the kind, the severity and the street it found.
     return {"kind": "other", "severity": "normal", "street": ""}
 
 
 def draft_reply(state: Ticket) -> dict:
     facts = (f"Complaint: {state['text']}\nKind: {state['kind']}\nStreet: {state['street'] or 'not given'}\n"
              f"Response time: within {HOURS[state['severity']]} hours")
-    # TODO (task reply_node): ask model().invoke([SystemMessage(REPLY), HumanMessage(facts)]) and return
-    #   {"reply": <the answer's content>}.
+    # TODO (task reply_node): let the model write the reply from these facts, with REPLY as its instruction, and return
+    #   its text as "reply".
     return {"reply": ""}
 
 

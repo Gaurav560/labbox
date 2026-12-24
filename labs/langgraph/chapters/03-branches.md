@@ -48,18 +48,35 @@ Lillian Moller Gilbreth, 1921.
 :::
 
 :::step{type=concept title="Conditional edges" file="03-branches/graph.py" line="49-53"}
-```python
-def choose_team(state: Ticket) -> str:
-    ...                                         # returns "health_team", "billing_office" or "repair_crew"
+A normal edge always leads to the same node. A **conditional edge** asks a function first. That function is called a
+**routing function**: it reads the state and returns the name of the next node. Here is one from another desk, where a
+clerk opens the day's letters:
 
-graph.add_conditional_edges("route", choose_team, ["health_team", "billing_office", "repair_crew"])
+```python
+def where_to(state: Letter) -> str:
+    if state["stamp"] == "urgent":
+        return "duty_officer"
+    return "letter_tray"
+
+graph.add_conditional_edges("open_letter", where_to, ["duty_officer", "letter_tray"])
 ```
 
-After `route` runs, LangGraph calls `choose_team(state)` and goes to the node it names. The list of possible targets is
-optional but worth giving: it puts every branch in the graph's diagram, and `compile()` checks that each target exists.
-We tried both on 26 November. A misspelled target stopped the build: `ValueError: At 'route' node, 'choose_team'
-branch found unknown target 'health_teem'`. And with no list at all, the diagram could not know the branches and
-drew a wrong picture: `route --> __end__`, as if `route` were the last step.
+After `open_letter` runs, LangGraph calls `where_to(state)` and goes to the node it names. We ran it on two letters. Each
+took its own branch, and the node at the end of that branch wrote the `where`:
+
+```text
+{'stamp': 'urgent', 'where': 'read by the duty officer now'}
+{'stamp': 'ordinary', 'where': 'waits in the tray until Monday'}
+```
+
+In your file the line with `add_conditional_edges` is already written, at the end of `build_graph()`. It leads from the
+node `route` to one of the three teams, and asks `choose_team`. The node `route` itself changes nothing: it is only the
+place where the paths split.
+
+The list of possible targets is optional but worth giving: it puts every branch in the graph's diagram, and `compile()`
+checks that each target exists. We tried both. A misspelled target stopped the build: `ValueError: At 'route' node,
+'choose_team' branch found unknown target 'health_teem'`. And with no list at all, the diagram could not know the
+branches and drew a wrong picture: `route --> __end__`, as if `route` were the last step.
 
 A routing function only **decides**: it returns a name and changes nothing. Updates belong in nodes.
 
@@ -71,21 +88,55 @@ Edsger W. Dijkstra in 2002.
 :::
 
 :::step{type=task task=route_by_kind title="Your turn: route by kind" file="03-branches/graph.py" line="49-53"}
-Finish `choose_team(state)`:
+**The goal:** each complaint goes to the team that can solve it.
 
-1. read `state["kind"]`;
-2. return `"health_team"` for `dirty_water` and `"billing_office"` for `billing`;
-3. return `"repair_crew"` for everything else (a dictionary with `.get(kind, "repair_crew")` does all three).
+Finish `choose_team(state)`. It reads the complaint's `kind` from the state and returns the name of a node:
+
+| kind | the node that handles it |
+|---|---|
+| `dirty_water` | `health_team` |
+| `billing` | `billing_office` |
+| anything else: `leak`, `no_water`, `other` | `repair_crew` |
+
+You can write it with `if`, or with a small dictionary and its `.get(key, default)`, which returns the default when the
+key is not in the dictionary.
 
 The usual slip: a name that is almost right, such as `"health team"` with a space. We tried it: the run stopped with
 `KeyError: 'health team'`. The router must return a node's name exactly.
 
+The whole program shows the teams only after the next task. Until then, call your function on its own:
+
+```bash run
+cd /workspace/03-branches && python - <<'EOF'
+from graph import choose_team
+
+for kind in ["dirty_water", "billing", "leak"]:
+    print(kind, "->", choose_team({"kind": kind}))
+EOF
+```
+
+You should see three lines, each with the node from the table.
+
 Press **Check**.
 :::
 
-:::step{type=concept title="A loop is an edge back, with a limit" file="03-branches/graph.py" line="27-39"}
-`find_zone` makes one attempt and counts it in `tries`: the first try uses the street as written, later tries use the
-corrected spelling from `SPELLINGS`. After it, a routing function decides:
+:::step{type=concept title="A loop is an edge back, with a limit" file="03-branches/graph.py" line="27-38"}
+An edge may lead back to a node that has already run, even to the node it starts from. That is all a loop is. A clerk who
+rings a caretaker, three times at most, looks like this:
+
+```python
+def after_ring(state: Call) -> str:
+    if not state["answered"] and state["rings"] < 3:
+        return "ring"          # back to the same node: this is the loop
+    return "write_note"
+```
+
+The node `ring` counts each attempt in `rings`. When the caretaker answered the second call, the run made 2 rings. When
+nobody answered at all, it made 3 and went on to the note.
+
+Harsh needs the same for a street name. The node `find_zone` makes one attempt and counts it in `tries`: the first try uses
+the street as written, later tries use the corrected spelling from `SPELLINGS`. After each attempt, the routing function
+`after_find_zone` decides:
 
 :::trace{title="The street 'Gandi Chowk'"}
 | Step | tries | zone | after_find_zone says |
@@ -98,30 +149,44 @@ The limit, `MAX_TRIES`, is what makes this a loop and not a trap. A street that 
 Path") stops after two tries and goes to `ask_citizen`, where a person takes over.
 
 :::diagram{name="lg-route"}
-The four complaints of this chapter's run (26 November): how many tries each took, and where each ended.
+The four complaints of this chapter's run: how many tries each took, and where each ended.
 :::
 :::
 
-:::step{type=task task=retry_loop title="Your turn: try again, then ask" file="03-branches/graph.py" line="35-39"}
-Finish `after_find_zone(state)`:
+:::step{type=task task=retry_loop title="Your turn: try again, then ask" file="03-branches/graph.py" line="35-38"}
+**The goal:** a street that is found goes on, a misspelt street gets a second try, and a street nobody can find goes to a
+person.
 
-1. if `state["zone"]` is not empty, return `"route"`;
-2. else, if `state["tries"] < MAX_TRIES`, return `"find_zone"` (try again);
-3. otherwise return `"ask_citizen"`.
+Finish `after_find_zone(state)`. It runs after every attempt, and returns one of three names:
+
+| after this attempt | go to |
+|---|---|
+| `zone` has a value: the street was found, on whichever try | `route` |
+| `zone` is empty, and fewer than `MAX_TRIES` attempts were made | `find_zone` |
+| `zone` is empty, and all attempts are used up | `ask_citizen` |
+
+`state["tries"]` already counts the attempt that has just ended.
 
 The usual slip: `<=` instead of `<`. We tried it: "Shivaji Path" took 3 tries instead of 2. With a model call inside
 the loop, that is one paid call more than you planned, on every lost street.
+
+Run four complaints through the graph:
 
 ```bash run
 cd /workspace/03-branches && python main.py
 ```
 
+"Gandi Chowk" should reach the health team after 2 tries. "Shivaji Path" should end at the front desk, also after 2.
+
 Press **Check**.
 :::
 
 :::step{type=try title="Four complaints, four paths"}
+```bash run
+python main.py
+```
+
 ```text
-$ python main.py
 > Brown water from the tap (Gandi Chowk): dirty_water, tries 2 -> health team, North zone: water sample within 4 hours
 > No water since morning (Station Road): no_water, tries 1 -> repair crew, South zone
 > Bill is double this month (tilaknagar): billing, tries 2 -> billing office
@@ -140,8 +205,7 @@ $ python main.py
 ...
 ```
 
-(The diagram is shortened at both ends with "...". We ran it again on 26 November: the same four lines.) Every path
-ran once:
+(The diagram is shortened at both ends with "...".) Every path ran once:
 
 - "Gandi Chowk" was not found as written, the loop tried "gandhi chowk", and the dirty water went to the health team in
   the North zone.
@@ -158,15 +222,15 @@ In the diagram, dotted arrows (`-.->`) are conditional edges and solid ones (`--
 You forget the `tries < MAX_TRIES` test and always return "find_zone" when no zone is found. What happens with
 "Shivaji Path"?
 :::
-- [ ] It goes to ask_citizen
-- [x] The loop never ends until LangGraph's recursion limit stops it with an error
-- [ ] It picks the nearest street
+- [x] It loops until LangGraph's recursion limit stops the run
+- [ ] After a few rounds it goes on to ask_citizen by itself
+- [ ] LangGraph notices the repeated state and ends the run quietly
 :::explain
-We tried it on 26 November. LangGraph 1.2.24 stopped the run with `GraphRecursionError: Recursion limit of 10007
-reached`, after 1.5 seconds of plain Python. (The default is 10,007 steps in this version; you can set your own per
-run with `invoke(..., {"recursion_limit": 25})`, which stopped the same loop in 0.01 seconds.) With a model call in
-the loop, 10,007 steps would be 10,007 paid calls. A loop needs a way out. The recursion limit is a last-resort safety
-net; your condition is the real one.
+We tried it. LangGraph 1.3.6 stopped the run with `GraphRecursionError: Recursion limit of 10007 reached without hitting
+a stop condition`, after about 1.8 seconds of plain Python. (The default is 10,007 steps in this version. You can set your
+own for a run with `invoke(..., {"recursion_limit": 25})`, which stopped the same loop in 0.01 seconds.) With a model
+call in the loop, 10,007 steps would be 10,007 paid calls. A loop needs a way out. The recursion limit is a last-resort
+safety net; your condition is the real one.
 :::
 :::
 
@@ -174,9 +238,9 @@ net; your condition is the real one.
 :::question
 What should a routing function do?
 :::
-- [x] Read the state and return the name of the next node
-- [ ] Update the state
-- [ ] Call the next node itself
+- [ ] Write the name of the next node into the state
+- [x] Read the state and return the next node's name
+- [ ] Call the function of the next node and return its update
 :::explain
 Deciding and changing are kept apart: routers decide, nodes change the state.
 :::
@@ -186,11 +250,12 @@ Deciding and changing are kept apart: routers decide, nodes change the state.
 :::question
 Why list the possible targets in `add_conditional_edges`?
 :::
-- [ ] It is required
-- [x] So the diagram shows every branch and compile() can check that each target exists
-- [ ] It makes routing faster
+- [ ] Because without the list the graph does not compile at all
+- [ ] Because the router may then return any name, even a wrong one
+- [x] So the diagram is right and compile() can check the targets
 :::explain
-Without the list, LangGraph cannot know where the function might send a run until it runs.
+Without the list, LangGraph cannot know where the function might send a run until it runs. The graph still compiles, but
+its picture is wrong, and a misspelled name is found only when a complaint takes that branch.
 :::
 :::
 

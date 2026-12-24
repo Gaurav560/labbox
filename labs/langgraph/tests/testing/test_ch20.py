@@ -1,5 +1,6 @@
-"""Your tests are run twice: on the correct desk (they must pass) and with a bug planted (they must fail)."""
+"""The learner's tests are run on the correct desk (they must pass) and on desks with one bug planted (they must fail)."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -9,41 +10,64 @@ import r
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REFERENCE = open(os.path.join(HERE, "desk_reference.py")).read()
-BUGS = {
-    "test_routes": ("test_dirty_water_goes_to_health", "dirty water is routed to the repair crew",
-                    ('TEAMS = {"dirty_water": "health team", "billing": "billing office"}', 'TEAMS = {"billing": "billing office"}')),
-    "test_interrupts": ("test_big_repair_waits_for_engineer", "repairs up to Rs 5 lakh skip the engineer",
-                        ("APPROVAL_OVER = 50_000", "APPROVAL_OVER = 500_000")),
+TEAMS = '"dirty_water": "health team"'
+# task: (the test function, [(what is wrong with the desk, the right code, the broken code, what the test should look at)])
+TASKS = {
+    "test_routes": ("test_dirty_water_goes_to_health", [
+        ("dirty water goes to the repair crew", TEAMS + ", ", "", "Assert which team gets the complaint."),
+        ("dirty water goes to the billing office", TEAMS, '"dirty_water": "billing office"', "Assert that the team is the health team, not only that it is another one."),
+    ]),
+    "test_interrupts": ("test_big_repair_waits_for_engineer", [
+        ("a repair of Rs 65,000 goes ahead without the engineer", "APPROVAL_OVER = 50_000", "APPROVAL_OVER = 500_000", "Assert that the run stopped with a question."),
+        ("the question does not show the estimate", '{"estimate": state["estimate"], "question"', '{"question"', "Assert the estimate inside the question."),
+        ("her reason is lost, and the status is only 'refused: '", "refused: {decision.get('note', '')}", "refused: ", "Assert the whole status, with the note."),
+        ("the citizen gets a reply although the engineer said no", 'return "reply" if state["status"] == "approved" else END', 'return "reply"', "Assert that the state has no reply after her no."),
+    ]),
 }
 
 
-def run_test(desk_source: str, name: str) -> tuple[bool, str]:
+def _start(source: str, name: str) -> subprocess.Popen:
     work = tempfile.mkdtemp()
-    shutil.copy("rules.py", work)
-    shutil.copy("test_desk.py", work)
+    for file in ("rules.py", "test_desk.py"):
+        shutil.copy(file, work)
     with open(os.path.join(work, "desk.py"), "w") as f:
-        f.write(desk_source)
-    out = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"test_desk.py::{name}"],
-                         cwd=work, capture_output=True, text=True, timeout=120)
-    return out.returncode == 0, (out.stdout + out.stderr)[-600:]
+        f.write(source)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("OPENAI_")}  # a test must not need the real model
+    return subprocess.Popen([sys.executable, "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider", f"test_desk.py::{name}"],
+                            cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+
+def _why(log: str) -> str:
+    """The learner's line where the test stopped, and the error's own text."""
+    lines = log.splitlines()
+    here = [i for i, line in enumerate(lines) if re.match(r"test_desk\.py:\d+: in ", line)]
+    error = next((line[1:].strip() for line in lines if re.match(r"E   \S", line)), "")
+    if not here:
+        return error or (lines[-1] if lines else "no output")
+    number = lines[here[-1]].split(":")[1]
+    code = lines[here[-1] + 1].strip() if here[-1] + 1 < len(lines) else ""
+    return f"line {number}: `{code}`. {error}"
 
 
 def check_task(task: str):
-    name, bug, (good, bad) = BUGS[task]
+    name, bugs = TASKS[task]
 
     def check():
-        if f"def {name}(" not in open("test_desk.py").read():
-            return r.failed(task, f"Keep the test function {name} in test_desk.py.")
-        ok, log = run_test(REFERENCE, name)
-        if not ok:
-            return r.failed(task, f"{name} fails on the correct desk. Read its error in the Output, and check what you assert.",
-                            "passes on the correct desk", log.strip().splitlines()[-1] if log.strip() else "failed")
-        assert good in REFERENCE
-        caught, _ = run_test(REFERENCE.replace(good, bad), name)
-        if caught:
-            return r.failed(task, f"{name} still passes when {bug}. It needs asserts that this bug would break "
-                            "(an empty test always passes).", "fails with the bug", "passed")
-        r.passed(task, f"Your test passes on the correct desk and catches the bug where {bug}.")
+        import test_desk  # a line at the bottom of the file that fails is reported here, with its own text
+        if not callable(getattr(test_desk, name, None)):
+            return r.failed(task, f"The function {name} is missing in test_desk.py. Keep its name: pytest and this check look for it.")
+        assert all(REFERENCE.count(good) == 1 for _, good, _, _ in bugs)
+        runs = [_start(REFERENCE, name)] + [_start(REFERENCE.replace(good, bad), name) for _, good, bad, _ in bugs]
+        logs = [p.communicate(timeout=150)[0] for p in runs]
+        if runs[0].returncode:
+            why = _why(logs[0])
+            if "credentials" in why or "api_key" in why:
+                return r.failed(task, "Your test builds the desk with the real model. That is slow and costs money, and the answer changes. Hand fake_llm() to build_graph.", "a test without a real model", why)
+            return r.failed(task, f"{name} fails on the correct desk, in {why}." + (" Look at what this line expects." if "AssertionError" in why else ""), "passes on the correct desk", "failed")
+        for (bug, _, _, hint), p in zip(bugs, runs[1:]):
+            if p.returncode == 0:
+                return r.failed(task, f"On the correct desk your test passes, which is right. But it also passes on a desk where {bug}. {hint}", "the test fails on the broken desk", "it passed")
+        r.passed(task, f"Your test passes on the correct desk, and it noticed {'both' if len(bugs) == 2 else f'all {len(bugs)}'} planted bugs.")
     r.task(task, check)
 
 

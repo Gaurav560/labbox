@@ -1,48 +1,70 @@
 import os
+import sqlite3
 import tempfile
 
 import r
 from fake_openai import Reply
 
 
-def _counting(fake):
-    fake.script = lambda b: Reply(f"seen {len(fake.texts(b, 'user'))}")
+def _said(fake, n=-1):
+    """The citizen's messages that reached the model in one request."""
+    return fake.texts(fake.chat_requests[n], "user")
 
 
 def test_thread_memory(fake):
     def check():
         from langgraph.checkpoint.memory import InMemorySaver
         from chat import ask, build_graph
-        _counting(fake)
+        fake.reset()  # forget what a line at the bottom of the file asked while it was loaded
+        fake.script = lambda b: Reply("noted")
         app = build_graph(InMemorySaver())
         ask(app, "98220", "No water in Tilak Nagar")
-        second = ask(app, "98220", "Any update?")
-        if second != "seen 2":
-            return r.failed("thread_memory", "The second message from the same phone should reach the model with the first: "
-                            "compile(checkpointer=checkpointer), and invoke with {\"configurable\": {\"thread_id\": phone}}.",
-                            "2 citizen messages sent to the model", second.replace("seen ", "") + " citizen message(s)")
-        other = ask(app, "70300", "Any update?")
-        if other != "seen 1":
-            return r.failed("thread_memory", "Another phone number must start its own thread: use the phone as the thread_id.",
-                            "1 citizen message", other.replace("seen ", "") + " citizen message(s)")
+        ask(app, "98220", "Any update?")
+        want = ["No water in Tilak Nagar", "Any update?"]
+        if _said(fake) != want:
+            why = "Is the graph compiled with the checkpointer it was given?" if not app.checkpointer else "Does ask name the same thread for the same phone?"
+            return r.failed("thread_memory", f"The second message from phone 98220 reached the model without the first one. {why}", want, _said(fake))
+        ask(app, "70300", "Any update?")
+        if _said(fake) != ["Any update?"]:
+            return r.failed("thread_memory", "Phone 70300 got the messages of phone 98220. Each phone number needs a thread of its own.", ["Any update?"], _said(fake))
+        saved = app.get_state({"configurable": {"thread_id": "98220"}}).values.get("messages", [])
+        if len(saved) != 4:
+            return r.failed("thread_memory", "The chats are separate, but no thread is called 98220. Use the phone number itself as the id: main.py looks the chat up under it.",
+                            "4 messages in thread 98220", f"{len(saved)} messages")
         r.passed("thread_memory", "One thread per phone: the checkpointer saved each conversation, and only its own.")
     r.task("thread_memory", check)
 
 
-def test_sqlite_saver(fake):
+def _visits(saver):
+    """A small graph of our own on the learner's saver, so this task does not depend on the other one."""
+    from langgraph.graph import END, START, MessagesState, StateGraph
+    g = StateGraph(MessagesState)
+    g.add_node("note", lambda state: {})
+    g.add_edge(START, "note")
+    g.add_edge("note", END)
+    return lambda text: len(g.compile(checkpointer=saver).invoke({"messages": [("user", text)]}, {"configurable": {"thread_id": "98220"}})["messages"])
+
+
+def test_sqlite_saver():
     def check():
         from langgraph.checkpoint.sqlite import SqliteSaver
-        from chat import ask, build_graph, open_saver
-        _counting(fake)
+        from chat import open_saver
         path = os.path.join(tempfile.mkdtemp(), "harsh.db")
         saver = open_saver(path)
+        if saver is None:
+            return r.failed("sqlite_saver", "open_saver returned nothing, so the graph would have no memory. Return a SqliteSaver.", "a SqliteSaver", "None")
         if not isinstance(saver, SqliteSaver):
-            return r.failed("sqlite_saver", "open_saver should return SqliteSaver(sqlite3.connect(path, check_same_thread=False)).",
-                            "a SqliteSaver", type(saver).__name__)
-        ask(build_graph(saver), "98220", "No water in Tilak Nagar")
-        again = ask(build_graph(open_saver(path)), "98220", "Any update?")
-        if again != "seen 2":
-            return r.failed("sqlite_saver", "A new saver on the same file should find the earlier message (finish task "
-                            "thread_memory first if it is not done).", "2 citizen messages", again.replace("seen ", ""))
-        r.passed("sqlite_saver", "The chat survived a restart: a new app on the same file found the thread.")
+            why = ("from_conn_string gives an object for a with block, not a saver. Build the saver from an open connection instead."
+                   if hasattr(saver, "__enter__") and not isinstance(saver, sqlite3.Connection) else "Wrap the open connection in a SqliteSaver.")
+            return r.failed("sqlite_saver", f"open_saver should return a SqliteSaver. {why}", "a SqliteSaver", type(saver).__name__)
+        try:
+            _visits(saver)("No water in Tilak Nagar")
+        except sqlite3.ProgrammingError as e:
+            return r.failed("sqlite_saver", f"LangGraph uses the connection from a worker thread, and sqlite3 refused: ProgrammingError: {str(e).split('.')[0]}. One setting of sqlite3.connect allows it.")
+        if not os.path.exists(path):
+            return r.failed("sqlite_saver", "The saver works, but not on the file it was asked for. Open the path that open_saver is given.", path, "no such file")
+        found = _visits(open_saver(path))("Any update?")
+        if found != 2:
+            return r.failed("sqlite_saver", "A new saver on the same file should find the message that was saved before.", "2 messages", f"{found} message(s)")
+        r.passed("sqlite_saver", "The chat survives a restart: a new saver on the same file finds the thread.")
     r.task("sqlite_saver", check)

@@ -44,57 +44,64 @@ The mail sorting room of the General Post Office in Wellington, around 1900.
 :::
 
 :::step{type=concept title="A model call inside a node" file="04-model-nodes/graph.py" line="16-38"}
-The triage node is three lines of LangChain you already know, inside a LangGraph node:
+A node may call a model. It stays a plain function: it reads the state and returns an update. Here is one from another
+desk, which reads the messages citizens leave and notes who wrote and when to call back:
 
 ```python
-def triage(state: Ticket) -> dict:
-    result = model().with_structured_output(Triage).invoke([SystemMessage(TRIAGE), HumanMessage(state["text"])])
-    return result.model_dump()        # {"kind": ..., "severity": ..., "street": ...}
+class Caller(BaseModel):
+    """Who wrote, and when to call back."""
+    name: str
+    call_after: str = Field(description="the time to call back, or an empty string")
+
+def read_caller(state: Message) -> dict:
+    reader = model().with_structured_output(Caller)      # a model that answers with a Caller object
+    caller = reader.invoke([SystemMessage(READ), HumanMessage(state["text"])])
+    return caller.model_dump()                           # the object as a plain dict: the update
 ```
 
-`Triage` is a Pydantic model (a class whose fields are checked when an object is made). It limits `kind` and
-`severity` to the board's values with `Literal` (from `typing`: "only these exact values"), so the router of chapter 3 always gets a name
-it knows. The rules for severity ("dirty water is always urgent") are written in the `TRIAGE` system message, where the
-model reads them.
+We ran it on "Meena Joshi here, please ring me after six in the evening." and "This is Ramesh from lane 4, the tap is dry
+again.":
+
+```text
+{'name': 'Meena Joshi', 'call_after': 'after 6 PM'}
+{'name': 'Ramesh', 'call_after': ''}
+```
+
+You know these calls from the LangChain course. The two messages have different jobs: the `SystemMessage` holds the
+instruction, the `HumanMessage` holds the text to read. `with_structured_output` makes sure that the answer has the
+fields of the class.
+
+In this file the class is `Triage`. It is a Pydantic model: a class whose fields are checked when an object is made. It
+limits `kind` and `severity` to the board's values with `Literal` (from `typing`: "only these exact values"), so the
+router of chapter 3 always gets a name it knows. The rules for severity ("dirty water is always urgent") are written in
+the `TRIAGE` system message, where the model reads them.
 
 `model()` builds the chat model when the node runs, not when the file is imported, so the checks can point it at their
 fake server, and a long-running graph always uses the current settings.
 
 :::diagram{name="lg-model-node"}
-One real run (26 November): two model calls, and the promise between them made by Python.
+One earlier recorded run: two model calls, and the promise between them made by Python. Your token counts will differ a little.
 :::
 :::
 
 :::step{type=task task=triage_node title="Your turn: the triage node" file="04-model-nodes/graph.py" line="35-38"}
+**The goal:** a complaint in any words becomes a kind, a severity and a street that the graph can work with.
+
 Finish `triage(state)`:
 
-1. `result = model().with_structured_output(Triage).invoke([SystemMessage(TRIAGE), HumanMessage(state["text"])])`;
-2. `return result.model_dump()`.
+- ask the model with the instruction in `TRIAGE`, and with the complaint, `state["text"]`, as the human message;
+- let it answer in the shape of the class `Triage`;
+- return the three fields `kind`, `severity` and `street` as the update.
 
-The usual slip: forgetting `.with_structured_output(Triage)`. The model then returns an ordinary message, whose
-fields (`content` and so on) are not keys of the state. We tried it on 26 November: LangGraph quietly ignored them,
-and the next node stopped with `KeyError: 'kind'`. (Leaving out `.model_dump()` is fine in LangGraph 1.2.24, we
-found: a node may return a Pydantic object as its update. The dict keeps the update easy to read.)
+**It works when** "Water smells in Tilak Nagar" gives something like
+`{'kind': 'dirty_water', 'severity': 'urgent', 'street': 'Tilak Nagar'}`.
 
-Press **Check**.
-:::
+The usual slip: forgetting `.with_structured_output(Triage)`. The model then returns an ordinary message, whose fields
+(`content` and so on) are not keys of the state. We tried it: LangGraph quietly ignored them, and the next node stopped
+with `KeyError: 'kind'`. (Returning the `Triage` object itself, without `.model_dump()`, also works in LangGraph 1.3.6.
+A dict keeps the update easy to read.)
 
-:::step{type=concept title="What the model may promise" file="04-model-nodes/graph.py" line="41-46"}
-The reply node gives the model **facts** (the complaint, its kind, the street, and the response time Python looked up
-from the severity) and the `REPLY` instruction: "Promise only the response time you are given, nothing else."
-
-The model writes the sentence; Python decides the promise. A model asked to "reply to this complaint" with no facts
-would happily promise "a crew within the hour", and the board would have to keep it.
-:::
-
-:::step{type=task task=reply_node title="Your turn: the reply node" file="04-model-nodes/graph.py" line="41-46"}
-Finish `draft_reply(state)`:
-
-1. `answer = model().invoke([SystemMessage(REPLY), HumanMessage(facts)])` (`facts` is already built above);
-2. `return {"reply": answer.content}`.
-
-The usual slip: `{"reply": answer}` without `.content`. Nothing fails, but the state then holds a whole `AIMessage`,
-and we saw it print as `content='Dear Citizen, thank you...'` instead of the text.
+Run it. The first line under each complaint is your triage. The reply is still missing, that is the next task:
 
 ```bash run
 cd /workspace/04-model-nodes && python main.py
@@ -103,52 +110,106 @@ cd /workspace/04-model-nodes && python main.py
 Press **Check**.
 :::
 
-:::step{type=try title="Four messy complaints"}
+:::step{type=concept title="What the model may promise" file="04-model-nodes/graph.py" line="41-46"}
+The reply node gives the model **facts** (the complaint, its kind, the street, and the response time Python looked up
+from the severity) and the `REPLY` instruction: "Promise only the response time you are given, nothing else."
+
+The model writes the sentence; Python decides the promise. Is that limit really needed? We asked the same model for "a
+short, kind first reply", without facts and without the limit. To the parent in Tilak Nagar it wrote: "We’ll treat this
+as urgent and arrange an inspection in Tilak Nagar." Nobody had ordered an inspection. The citizen would wait for it, and
+the board would have to keep a promise that a model made up.
+
+For a reply you need text, not an object, so this node calls `model().invoke([...])` without structured output. The
+result is an `AIMessage`. Its text is in `.content`; the rest of the object holds details such as token counts. We asked
+for six words at most about "Meena Joshi here, the tap in my kitchen drips all night, please send someone.", and
+`answer.content` was:
+
 ```text
-$ python main.py
+Request for kitchen tap repair.
+```
+:::
+
+:::step{type=task task=reply_node title="Your turn: the reply node" file="04-model-nodes/graph.py" line="41-46"}
+**The goal:** a kind first reply that promises only what Python computed.
+
+Finish `draft_reply(state)`. The text `facts` is already built for you: the complaint, its kind, the street, and the
+response time.
+
+- Ask the model with the instruction in `REPLY`, and with `facts` as the human message;
+- return the text of its answer under the key `reply`.
+
+The usual slip: putting the whole answer into the state, without `.content`. Nothing fails, but the state then holds an
+`AIMessage` object, and it prints as `content='Dear Citizen, thank you.' additional_kwargs=...` instead of the text.
+
+Run it again. Every complaint now has a reply:
+
+```bash run
+python main.py
+```
+
+Press **Check**.
+:::
+
+:::step{type=try title="Four messy complaints"}
+```bash run
+python main.py
+```
+
+One of our runs. The model's words differ a little from run to run, so yours will not be exactly these:
+
+```text
 > Tap water in Tilak Nagar smells like sewage, my children drank it.
   dirty_water, urgent, street 'Tilak Nagar'
-  Thank you for bringing this to our attention. We will investigate the issue and respond within 4 hours.
+  I’m sorry the water in Tilak Nagar smells like sewage, especially since your children drank it. I’m Harsh from the Ujjwal Nagar Water Board complaint desk, and we’ll respond within 4 hours.
 
 > Since 3 days no water in the upper floors of Station Road society.
-  no_water, high, street 'Station Road'
-  Dear Citizen, thank you for bringing this to our attention. We will address your complaint regarding the water issue on Station Road within the next 24 hours.
+  no_water, high, street 'Station Road society'
+  I’m sorry the upper floors of Station Road society have been without water for three days. We’ll respond to your complaint within 24 hours.
 
 > Why is my bill Rs 2,400 this month? Usually it is Rs 600.
   billing, normal, street ''
-  Thank you for reaching out regarding your bill. We will investigate your concern and get back to you within 72 hours.
+  I’m sorry your bill has increased so much, and I understand why you’re concerned. We’ll review your billing complaint and respond within 72 hours.
 
 > pani nahi aaya aaj gandhi chowk mein
   no_water, high, street 'Gandhi Chowk'
-  Dear Citizen, thank you for bringing this to our attention. We will address the water issue at Gandhi Chowk within the next 24 hours.
+  Namaste, Gandhi Chowk mein aaj paani nahi aane ki aapki shikayat mil gayi hai. Hum aapko 24 ghante ke andar jawab denge.
 ```
 
-(We ran it again on 26 November: the same four triages, and the same replies except the first, which now also
-named Tilak Nagar: "We will investigate the issue in Tilak Nagar and respond within the next 4 hours." Each triage call
-was about 180 tokens in, each reply about 90.)
+(Each triage call was about 180 tokens in and 23 out, each reply about 90 in and 40 out.)
 
-All four triaged correctly, including "pani nahi aaya aaj gandhi chowk mein" (Hindi in English letters: "the water did
-not come today in Gandhi Chowk"), with the street written the way the map spells it. The billing complaint has no
-street, and the model returned an empty string instead of inventing one. Each reply promised exactly the hours Python
-gave it.
+All four were triaged correctly, including "pani nahi aaya aaj gandhi chowk mein", which is Hindi in English letters:
+"the water did not come today in Gandhi Chowk". Look at its reply: the model answered in the citizen's own language,
+although nobody had asked it to. The billing complaint has no street, and the model returned an empty string instead of
+inventing one. Each reply promised exactly the hours Python gave it.
 
-Now read the first reply as the parent who wrote it: "my children drank it", and the answer is only "we will
-investigate within 4 hours". It says nothing about not drinking the water or seeing a doctor. The model followed its
-instructions perfectly; the instructions were incomplete. For urgent health complaints the board needs fixed advice in
-the reply, written by people and added by Python, not left to the model. That is a graph change (a separate node for
-health replies), and exactly the kind of decision this course keeps in code.
+Two things here are not good enough yet.
+
+**The street.** The model wrote `Station Road society`, as the citizen did. The board's map in chapter 3 knows only
+`station road`, so a lookup would fail. The schema checks the shape of an answer, not whether the map knows the street.
+After a model has read the complaint you still need the loop of chapter 3, or a question to the citizen.
+
+**The first reply.** Read it as the parent who wrote the complaint: "my children drank it", and the answer is that the
+board will respond within 4 hours. It says nothing about not drinking the water, or about seeing a doctor. The model
+followed its instruction perfectly. The instruction was incomplete: "promise only the response time you are given, nothing
+else". In our test without that limit the same model did write "Please stop using the tap water for drinking or cooking",
+in the same reply that announced an inspection nobody had ordered.
+
+For urgent health complaints the board needs fixed advice in the reply, written by people and added by Python, not left
+to the model. That is a graph change (a separate node for health replies), and exactly the kind of decision this course
+keeps in code.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 The model returns `severity: "critical"`, a word not in the `Literal`. What happens?
 :::
-- [ ] The router sends it to repair_crew
-- [x] Validation fails before the update reaches the state, so the graph never routes on a value it does not know
-- [ ] It is stored as it is
+- [ ] It is stored, and the router sends the ticket to repair_crew
+- [x] Validation fails, so the word never reaches the state
+- [ ] Pydantic changes it to the nearest allowed word, urgent
 :::explain
 We tried it: `Triage(kind="leak", severity="critical", street="")` raises `ValidationError: 1 validation error for
-Triage, severity`. The schema is a gate between the model and the graph. Chapter 9 adds retries for such failures.
+Triage, severity`. The schema is a gate between the model and the graph: the graph never routes on a value it does not know. Chapter 9 shows
+how a node can be tried again after a failure.
 :::
 :::
 
@@ -156,11 +217,12 @@ Triage, severity`. The schema is a gate between the model and the graph. Chapter
 :::question
 Why does Python compute the response time instead of the model?
 :::
-- [x] It is a promise the board must keep; it comes from the rules, not from likely-sounding text
-- [ ] Models cannot count hours
-- [ ] It is faster
+- [ ] Because a model is not able to compare two numbers of hours
+- [ ] Because asking the model for it would cost a second paid call
+- [x] Because it is a promise, and promises come from the rules
 :::explain
-Facts and promises in code, wording in the model.
+Facts and promises in code, wording in the model. A model writes text that sounds likely; the board has to keep what the
+text promises.
 :::
 :::
 
@@ -168,20 +230,20 @@ Facts and promises in code, wording in the model.
 :::question
 What makes a model node different from a Python node, for the graph?
 :::
-- [ ] It must be async
 - [x] Nothing: it is a function from state to update
-- [ ] It needs its own edge type
+- [ ] It has to be an async function, because a model is slow
+- [ ] It needs its own kind of edge, which waits for the model
 :::explain
 That is why you can swap a rule for a model (or back) without touching the rest of the graph.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: models in graphs"}
-**Cost per node.** Every model node is a paid call on every run. Rules for the easy cases and a model for the rest (a
-conditional edge) cuts the bill.
+**Cost per node.** Every model node is a paid call on every run. Using rules for the easy cases and a model only for the
+rest (with a conditional edge) cuts the bill.
 
 **Retries.** Nodes can be given a retry policy (`graph.add_node(..., retry_policy=RetryPolicy(max_attempts=3))`) for
-rate limits and timeouts. (In 1.2.24 `add_node` also takes `timeout`, `cache_policy` and `error_handler`.)
+rate limits and timeouts. (In LangGraph 1.3.6 `add_node` also takes `timeout`, `cache_policy` and `error_handler`.)
 
 **Fixed wording for safety.** Advice that must be exact (health warnings, legal text) belongs in templates filled by
 Python, as the try step showed.

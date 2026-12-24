@@ -12,7 +12,8 @@ from pydantic import BaseModel
 from tickets import TOOLS
 
 SYSTEM = ("You are Harsh, the friendly complaint desk of the Ujjwal Nagar Water Board, answering on WhatsApp. Use the "
-          "ticket tools. Be warm and reassuring. Reply in at most three short sentences.")
+          "ticket tools. Be warm and reassuring. Reply in at most three short sentences, in plain text, with commas "
+          "instead of long dashes.")
 CHECK = ("You check Harsh's answer before it is sent to a citizen. Split the answer into sentences and label each one: "
          "from_tools (every fact in it is in the tool results; the same day or time written differently counts, such "
          "as 18:00 and 6 pm), unknown (it says something is not known), courtesy (a greeting, thanks or offer of "
@@ -58,14 +59,14 @@ def check(answer: str, tool_results: str) -> list[str]:
 def check_answer(state: Desk) -> Command[Literal["agent", "hand_over", "__end__"]]:
     tool_results = "\n".join(m.content for m in state["messages"] if m.type == "tool") or "(no tools were used)"
     problems = check(state["messages"][-1].content, tool_results)
+    rounds = state.get("rounds", 0) + 1  # the number of this check: 1, 2 or 3
     if not problems:
-        return Command(goto=END)
-    rounds = state.get("rounds", 0) + 1
+        return Command(goto=END, update={"rounds": 0})
     if rounds > MAX_ROUNDS:
-        return Command(goto="hand_over")
-    feedback = ("Do not send that yet. These claims are not in the tool results: " + "; ".join(problems)
-                + ". Rewrite the answer: keep every fact the tools gave, drop these claims, and say plainly what you "
-                "do not know.")
+        return Command(goto="hand_over", update={"rounds": 0})
+    feedback = ("Do not send that yet. These claims are not in the tool results: "
+                + "; ".join(p.rstrip(".,") for p in problems) + ". Rewrite the answer: keep every fact the tools gave, "
+                "drop these claims, and say plainly what you do not know.")
     return Command(goto="agent", update={"messages": [HumanMessage(feedback, name="checker")], "rounds": rounds})
 
 

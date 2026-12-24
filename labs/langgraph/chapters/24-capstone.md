@@ -1,46 +1,54 @@
 :::step{type=story title="Harsh, complete"}
-Harsh started in chapter 1 as two nodes and a keyword list. Now it can be the board's real desk. One server answers
-every citizen. A message is read once by an **intake** model, then handled by the right part of the desk:
+Harsh started in chapter 1 as two nodes and a list of words. Since then he has learned to remember, to use tools, to look
+things up, to wait for a person, and to run as a server. But each of these skills lives in a folder of its own. In this last
+chapter they come together in one desk.
 
-- questions about complaints go to the **status agent**, which looks up tickets with tools (chapter 13);
-- questions about charges and rules go to the **rules agent**, which searches the rulebook (chapter 15);
-- reports of broken things go to **repairs**, where anything over Rs 50,000 waits for the executive engineer
-  (chapter 10), whose answer arrives over HTTP;
-- anything else gets a polite hand-over to a person.
+A message is read once, by a node named **intake**. Then the right part of the desk takes over:
 
-Each agent is a `create_agent` graph used as a node (chapter 16), the server keeps every thread (chapter 21), and a
-shared rate limiter keeps the whole desk under the gateway's limit.
+- a question about a complaint goes to the **status agent**, which looks up tickets with its tools (chapter 13);
+- a question about charges or rules goes to the **rules agent**, which searches the rulebook (chapter 15);
+- a report of something broken goes to **repair**. Anything over Rs 50,000 waits there for the executive engineer
+  (chapter 10), and now her answer arrives over HTTP;
+- everything else gets a polite answer, and a person reads the message.
+
+Both agents are finished graphs, used as nodes (chapter 16). The server keeps every thread (chapter 21).
 
 :::mission
-Route each intent to its part of the desk, then let the engineer approve a paused repair through the server, and read
-the whole conversation as the board would.
+Send each message to its part of the desk, and let the engineer approve a waiting repair through the server. Then read the
+whole conversation as the people on Station Road would.
 :::
 :::
 
-:::step{type=history title="From a keyword list to a desk"}
-:::before{title="Chapter 1"}
-Two nodes, a keyword list, and a promise of hours: everything Harsh knew fitted on one screen.
+:::step{type=history title="The call that had to wait in line"}
+:::before{title="First come, first served"}
+Before 1937, a Londoner who called the fire brigade by telephone rang the operator first, and waited until somebody answered.
+The call stood in the same line as every other call.
 :::
 
-Each part of this course added one idea that production systems need: state and reducers, branches and loops (Part 1);
-memory, durability, people in the loop and history (Part 2); agents, checks, retrieval, teams and streaming (Part 3);
-tests, a server and longer tasks (Part 4). None of them is specific to water boards. A bank's dispute desk, a
-hospital's appointment line or a railway's help desk is built from the same parts, in a different order.
+In **November 1935** a doctor's house in London was on fire. A neighbour rang the operator, and was kept waiting in the queue.
+The fire engines were at the house before anybody had answered the call. Five women died in that fire.
+
+On **30 June 1937** London got a number that the telephone exchange could tell from all others: **999**. It made red lights
+flash and hooters sound. If no operator was free, one of them broke off an ordinary call to take the urgent one. In **1968**
+the first **911** call of the United States was made in Haleyville, a small town in Alabama. And in **1991** the countries of
+the European Community agreed on one number for all of them, **112**.
 
 :::solved
-**A desk that is explainable at every step**: the graph says where each message can go, the checkpoints say where it
-went, and every decision with money or safety in it is in code or with a person.
+**Urgent calls go first, and a rule sees to it.** Nobody has to think about it in the middle of the night. It is built into the
+exchange.
 :::
 
 :::timeline
-- **Part 1** Thinking in graphs.
-- **Part 2** Persistence and people.
-- **Part 3** Agents in graphs.
-- **Part 4** Production.
-:::
+- **1935** A call about a fire waits for the operator.
+- **1937** 999 in London: urgent calls go first.
+- **1968** The first 911 call, in Haleyville, Alabama.
+- **1991** 112 for the whole European Community.
 :::
 
-:::step{type=concept title="The desk graph" file="24-capstone/harsh/graph.py" line="22-72"}
+Your desk has a line too. Keep this story in mind: at the end of the chapter you will see who waits in it.
+:::
+
+:::step{type=concept title="The desk graph" file="24-capstone/harsh/graph.py" line="60-71"}
 ```python
 graph.add_edge(START, "intake")
 graph.add_conditional_edges("intake", route_intent, ["status", "rules", "repair", "other"])
@@ -48,154 +56,416 @@ graph.add_conditional_edges("intake", route_intent, ["status", "rules", "repair"
 
 | Node | What it is | From chapter |
 |---|---|---|
-| `intake` | one model call with structured output: `Intent(kind, problem, street)` | 4 |
-| `status` | `create_agent` with the ticket tools, added as a node | 13, 16 |
-| `rules` | `create_agent` with the rulebook search tool | 15, 16 |
-| `repair` | Python: the cost table, `interrupt` over Rs 50,000, then a booking | 6, 10 |
-| `other` | a fixed message: a person will read it | 14 |
+| `intake` | one model call that fills in a form: `Intent(kind, problem, street)` | 4 |
+| `status` | an agent with the ticket tools | 13, 16 |
+| `rules` | an agent with the search in the rulebook | 15, 16 |
+| `repair` | plain Python: a table of costs, `interrupt` over Rs 50,000, then a booking | 6, 10 |
+| `other` | a fixed answer: a person will read the message | 14 |
 
-`Desk` extends `MessagesState` with `intent` and `approved`. The two agents share `messages` with the desk, so they see
-the conversation and add their answer to it. The cost of a repair comes from a table in Python, never from the model.
+The state, `Desk`, is `MessagesState` with two more keys, `intent` and `approved`. The two agents share `messages` with the
+desk. So they see the whole conversation, and their answers become part of it.
+
+`intake` stores the form as a dictionary under `intent`. What happens next is decided in Python, by a small router. Here is one
+of the same kind, from the desk that sorts the board's letters:
+
+```python
+def next_desk(state):
+    topic = state["letter"]["topic"]
+    if topic in ("bill", "connection"):
+        return topic
+    return "person"
+
+for topic in ["bill", "connection", "wedding"]:
+    print(topic, "->", next_desk({"letter": {"topic": topic}}))
+```
+
+```text
+bill -> bill
+connection -> connection
+wedding -> person
+```
+
+A topic with a desk of the same name goes there. Everything else goes to a person.
+
+The last line of the function looks like a detail, and it is the safety net. Can a word that the router does not know come out
+of `intake` at all? Not today. `kind` is a `Literal` with four words. We let a stand-in for the model answer with a fifth one,
+`complaint`, and the run ended inside `intake`, before the router was asked:
+
+```text
+ValidationError: 1 validation error for Intent
+kind
+  Input should be 'status', 'rules', 'repair' or 'other' [type=literal_error, input_value='complaint', input_type=str]
+```
+
+But one day somebody adds a fifth kind to `Intent` and forgets the router. With the last line, such a message reaches a person.
+Without it, the run ends with `KeyError: None`.
+
+One thing is missing in the form on purpose: the cost. It comes from the table `REPAIR_COST`. For a problem that is not in the
+table, `repair` books nothing and passes the message on to a person.
 :::
 
 :::step{type=task task=route_intent title="Your turn: every message to its place" file="24-capstone/harsh/graph.py" line="35-38"}
-Finish `route_intent(state)`:
+**The goal:** each kind of message reaches its own part of the desk, and what the desk does not know reaches a person.
 
-1. read `state["intent"]["kind"]`;
-2. return `"status"`, `"rules"` or `"repair"` when it is that word, and `"other"` for anything else.
+Finish `route_intent(state)`. The form that `intake` has filled in is the dictionary `state["intent"]`:
 
-The usual slip: `state["intent"].kind`. The intent is stored as a dictionary (`intake` saves `intent.model_dump()`),
-so it needs `["kind"]`; we tried the attribute: `AttributeError: 'dict' object has no attribute 'kind'`.
+| `kind` in the form | Next node |
+|---|---|
+| `status` | `status` |
+| `rules` | `rules` |
+| `repair` | `repair` |
+| any other word | `other` |
+
+The usual slip is `state["intent"].kind`. The form was stored with `model_dump()`, so it is a dictionary now. We tried it:
+`AttributeError: 'dict' object has no attribute 'kind'`.
+
+Try your router on five messages. `intake` reads each one with the model, and your function decides. These are five short calls,
+about 1,000 tokens in all:
+
+```bash run
+cd /workspace/24-capstone && python - <<'PY'
+from harsh.graph import intake, route_intent
+
+for text in ["Any update on T-4471?", "Who repairs the tank on our roof?",
+             "The meter in front of my house is cracked and leaks.",
+             "The main on Station Road has burst, water is flooding the road!", "Thank you, you were very kind!"]:
+    state = intake({"messages": [("user", text)]})
+    print(route_intent(state), "<-", state["intent"], "|", text)
+PY
+```
+
+You should see:
+
+```text
+status <- {'kind': 'status', 'problem': 'none', 'street': ''} | Any update on T-4471?
+rules <- {'kind': 'rules', 'problem': 'none', 'street': ''} | Who repairs the tank on our roof?
+repair <- {'kind': 'repair', 'problem': 'meter', 'street': ''} | The meter in front of my house is cracked and leaks.
+repair <- {'kind': 'repair', 'problem': 'main_burst', 'street': 'Station Road'} | The main on Station Road has burst, water is flooding the road!
+other <- {'kind': 'other', 'problem': 'none', 'street': ''} | Thank you, you were very kind!
+```
+
+If every line begins with `other`, your function still gives the same answer to all of them.
 
 Press **Check**.
 :::
 
-:::step{type=concept title="The engineer's answer, over HTTP" file="24-capstone/client.py" line="10-14"}
-A paused run on the server is resumed the way chapter 10 resumed one in Python, with the command sent as JSON:
+:::step{type=concept title="The engineer's answer, over HTTP" file="24-capstone/client.py" line="7-18"}
+In chapter 10 you answered a waiting run with `Command(resume=...)`. There the graph and the answer lived in the same program. Now
+the graph runs inside the server, and the engineer's app is another program on another computer. All it has is the address of the
+server and the id of the thread.
+
+Here is the same situation in the board's store for spare parts. Its graph, named `parts`, has one node, `order`, which stops to
+ask whether it may order:
 
 ```python
-client.runs.wait(thread_id, "harsh", command={"resume": {"approve": True, "note": "before the evening rush"}})
+state = client.runs.wait(thread, "parts", input={"count": 3})
+print(state["__interrupt__"][0]["value"], client.threads.get_state(thread)["next"])
+
+state = client.runs.wait(thread, "parts", command={"resume": "yes"})
+print(state["result"], client.threads.get_state(thread)["next"])
 ```
 
-The engineer's app needs only the thread id and her answer. The server finds the run waiting at `repair`, runs that node
-again from its first line, and this time `interrupt` returns her decision.
+```text
+Order 3 valves? ['order']
+ordered []
+```
 
-:::diagram{name="lg-capstone"}
-The real conversation of 26 November, message by message, on one server thread.
+Three things to see here:
+
+- **A run that waits comes back too.** `runs.wait` returns, and the state has the key `__interrupt__` with the question.
+- **`next` tells whether something waits.** It lists the nodes that come next on this thread. A waiting run has its node there. An
+  empty list means that nothing is waiting.
+- **The answer is not an input.** It travels as `command`, a dictionary with the key `resume`. Its value is what `interrupt` gives
+  back inside the node. Here it is one word, `yes`. It can be a dictionary as well.
+
+The server finds the waiting run by its thread. It runs the node again from its first line, this time with the answer, and gives you
+the state at the end.
 :::
-:::
 
-:::step{type=task task=approve_over_api title="Your turn: the engineer's answer over HTTP" file="24-capstone/client.py" line="10-14"}
-Finish `decide(client, thread_id, approve, note)`: return `client.runs.wait(thread_id, "harsh", command={"resume":
-{"approve": approve, "note": note}})`.
-
-The usual slip: `input={"resume": ...}` instead of `command=`. We tried it on the server: no error, and the thread was
-still waiting at `repair` afterwards. An answer to an interrupt must travel as a command.
+:::step{type=try title="Start the desk"}
+The client needs a running server. Open a **second terminal** with the **+** next to the Terminal tab, and start the desk there:
 
 ```bash run
-cd /workspace/24-capstone && (langgraph dev --no-browser --port 2024 > server.log 2>&1 &) && sleep 10 && python client.py
+cd /workspace/24-capstone && langgraph dev --no-browser --port 2024
 ```
 
-Press **Check**. (If a server from chapter 21 is still running on port 2024, stop it first: `pkill -f "langgraph dev"`.)
+Is the server of chapter 21 still running in another terminal? Then stop it first, with **Ctrl+C** in that terminal. Otherwise the new
+one writes `Port 2024 is already in use, using port ... instead.` into its log, and your client talks to the old one.
+
+It is ready when the log says `Application started up in ...`. Ask it from your first terminal:
+
+```bash run
+curl -sS --retry 15 --retry-connrefused --retry-delay 1 localhost:2024/ok
+```
+
+```text
+{"ok":true,"services":{"database":"skipped","core_api":"healthy"}}
+```
+
+Leave it running until the end of the chapter. Whenever you save a Python file, it starts again by itself with your new code. The next
+call then takes a few seconds longer. If it has stopped, start it again with the same command. It still knows its threads, because they
+are kept in the folder `.langgraph_api`.
 :::
 
-:::step{type=try title="One conversation, the whole desk, and the lesson of chapter 6 again"}
-```text
-$ (langgraph dev --no-browser --port 2024 > server.log 2>&1 &); for i in $(seq 1 80); do curl -s localhost:2024/ok > /dev/null && break; sleep 0.5; done; curl -s localhost:2024/ok; echo
-{"ok":true,"services":{}}
-$ timeout 300 python client.py
-> Any update on my complaints? My number is 98220.
-  Harsh: You have two open complaints: 
+:::step{type=task task=approve_over_api title="Your turn: the engineer's answer over HTTP" file="24-capstone/client.py" line="14-18"}
+**The goal:** the engineer's decision reaches the repair that waits for it, her yes as well as her no.
 
-1. **Ticket T-4471**: Crew assigned from East zone crew 2, scheduled to visit on Wednesday between 8:00 to 11:00.
-2. **Ticket T-4475**: Water sample taken by the health team, with lab results expected by Wednesday at 18:00.
+Finish `decide(client, thread_id, approve, note)`:
+
+- it answers the question that waits on this thread. The graph is `harsh`;
+- the answer has two parts, `approve` and `note`. Under these names `repair` looks for them, right after `interrupt` in
+  `harsh/graph.py`;
+- it returns the state that comes back.
+
+| The engineer says | The citizen reads |
+|---|---|
+| yes | `A crew is booked for the main burst at Station Road: Thursday, 9:00 to 12:00.` |
+| no, with the note `no budget` | `The engineer could not approve this repair yet (no budget). A person will call you.` |
+
+The usual slip is `input=` instead of `command=`. We tried it on the server. There was no error, and the repair still waited: `next` was
+still `['repair']`.
+
+With the server running, play the whole conversation. It takes about 3,000 tokens:
+
+```bash run
+cd /workspace/24-capstone && python client.py
+```
+
+At the end you should see `[engineer] approve, note: before the evening rush`, and then a crew that is booked. The line
+`(nothing came back)` means that `decide` is not finished yet. `'NoneType' object has no attribute 'get'` means that it returns nothing.
+
+Press **Check**. It starts a server of its own on your folder, and lets the engineer say yes once and no once.
+:::
+
+:::step{type=try title="One conversation, the whole desk"}
+Compare your run with one of ours:
+
+```text
+> Any update on my complaints? My number is 98220.
+  Harsh: Your no-water complaint, T-4471, has East zone crew 2 assigned, with a visit scheduled Wednesday 8:00 to 11:00. Your dirty-water complaint, T-4475, has had a water sample taken, the lab result is expected by Wednesday 18:00.
 > Do we have to pay for the tanker? Water has been off since Monday because of the burst.
-  Harsh: If the piped water has been off for more than 24 hours due to a board fault, the tanker service is provided free of charge. You can request a tanker before 2 PM for same-day delivery. Private tankers hired by citizens are not reimbursed by the board.
+  Harsh: If the burst is a board fault and water has been off for more than 24 hours, the Board sends a tanker free of charge. Ask the desk before 2 pm for a tanker the same evening.
 > The main on Station Road has burst, water is flooding the road!
   (waiting for the engineer: main_burst at Station Road, Rs 65,000)
+> Any news?
+  Harsh: Your report is with the engineer. We write to you as soon as she has decided.
 [engineer] approve, note: before the evening rush
   Harsh: A crew is booked for the main burst at Station Road: Thursday, 9:00 to 12:00.
 ```
 
-(We ran it again on 26 November, on a fresh server: the same three paths and the same Thursday booking; the answers
-were worded a little differently, for example "the board will send a tanker free of charge". The whole conversation
-used 10,469 tokens.)
+One thread, and four messages that took four different ways:
 
-One thread, three kinds of message, three parts of the desk. The status answer came from the tickets, the tanker answer
-from the rulebook (with its conditions, "if ... due to a board fault", not a guess), and the burst main paused for the
-engineer, whose approval came in through the server.
+1. The first answer comes from the tickets: both complaints, with the right crew and the right times.
+2. The second one comes from the rulebook, with its conditions. Harsh does not promise a free tanker. He says when it is free.
+3. The third message stopped the run, and the question went to the engineer.
+4. The fourth got its answer without any model. We come back to that in a moment.
 
-Now read the last two lines as the people on Station Road would. Water is flooding the road, and the desk first
-**waited for an approval** and then booked a crew for **Thursday**. The engineer even wrote "before the evening rush";
-the booking ignored her note. This is chapter 6's lesson, returning at the end: the graph checks the **cost** and not
-the **urgency**. A burst main is an emergency; the right graph sends an emergency crew at once, whatever it costs, and
-asks the engineer to approve the bill afterwards. The fix is one more branch in `repair` and one more test in
-chapter 20's style. Every graph in this course worked as written; the important questions were always about what it was
-written to do.
+Now read the end once more, as the people on Station Road would. Water is flooding their road. The desk waits for a signature. Then it
+books a crew, for **Thursday**. The engineer had even written "before the evening rush". Nobody read it: `repair` shows her note only
+when she says no.
+
+Every line of code did what it was told. But the graph asks what a repair **costs**, and never how **urgent** it is. You have met this gap
+before: in chapter 6 the brown water was scheduled "for tomorrow", for the same reason. The graphs of this course did what was written
+in them. The important question was always what we had written.
+
+:::diagram{name="lg-capstone"}
+An earlier run, recorded with another model: the same ways through the desk, and the same Thursday.
+:::
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-The intake model returns `kind: "complaint"`, a word that is not in the `Literal`. What happens?
+A repair waits for the engineer. The citizen's next message starts a new run on the same thread. What happens to the question that was
+waiting?
 :::
-- [ ] It goes to other
-- [x] The structured output fails validation before `route_intent` runs, and the run reports the error
-- [ ] It goes to status
+- [x] It is gone, and her answer finds nothing to continue
+- [ ] It stays, because the server keeps the two runs of a thread apart
+- [ ] It stays, and the new message has to wait until she has decided
 :::explain
-We tried it: `Intent(kind="complaint")` raises `ValidationError: 1 validation error for Intent, kind`. The schema
-guards the router, as in chapter 4. A retry policy on intake (chapter 9) makes such failures recover.
+We tried it, and in the next step you can see it yourself. An input means a new run from the beginning, and it takes the place of the one
+that was waiting.
 :::
+:::
+
+:::step{type=try title="A pause is not a lock" file="24-capstone/client.py" line="7-11"}
+"Any news?" got a fixed answer, and no part of the desk was asked. That is the work of the `if` in `say`. Before it sends a message, it
+looks at `next`. If something waits there, it starts no run.
+
+What would happen without it? The program below sends the same question straight to the server, past `say`. Then it lets the engineer
+say yes:
+
+```bash run
+cd /workspace/24-capstone && python - <<'PY'
+from client import decide, get_sync_client, say, show
+
+client = get_sync_client(url="http://127.0.0.1:2024")
+thread = client.threads.create()["thread_id"]
+show(say(client, thread, "The main on Station Road has burst, water is flooding the road!"))
+print("waiting at:", client.threads.get_state(thread)["next"])
+
+news = {"messages": [{"role": "user", "content": "Any news?"}]}
+show(client.runs.wait(thread, "harsh", input=news))  # past the if in say
+print("waiting at:", client.threads.get_state(thread)["next"])
+
+print("[engineer] approve")
+show(decide(client, thread, True))
+PY
+```
+
+```text
+  (waiting for the engineer: main_burst at Station Road, Rs 65,000)
+waiting at: ['repair']
+  Harsh: I can’t find an open ticket without your phone number. Please share the phone number used to report the burst main, and I’ll check for updates.
+waiting at: []
+[engineer] approve
+  Harsh: I can’t find an open ticket without your phone number. Please share the phone number used to report the burst main, and I’ll check for updates.
+```
+
+Read it slowly. Before the question the thread waited at `repair`. After it, `next` is empty: the new run took the place of the old one,
+and the repair is forgotten. The engineer says yes, and there is **no error**. She gets the last state of the thread, and believes that a
+crew is on its way. No crew was booked.
+
+A pause is not a lock. Any new input takes its place. So look at `next` twice:
+
+- before you send a citizen's message, as `say` does;
+- before you send the decision, as the last lines of `client.py` do. If nothing waits any more, tell the engineer.
+
+The words of the citizen need not be lost, either. `client.threads.update_state(thread, news)` writes a message into the thread without
+starting a run. We tried it on a waiting thread: `next` was still `['repair']`, and the later yes booked the crew.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Where does the Rs 65,000 come from?
 :::
-- [x] `REPAIR_COST`, a table in Python, chosen by the problem the intake found
-- [ ] The model's estimate
-- [ ] The engineer
+- [ ] The model estimated it from the words of the citizen's message
+- [x] From `REPAIR_COST`, a table in Python
+- [ ] The engineer typed it into her app before she said yes
 :::explain
-Money and promises stay in code; the model only says which problem it is.
+Money and promises stay in code. The model only says which problem it is, `main_burst`, and Python looks up the price. If a price is wrong,
+one line in the table corrects it for everybody.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-What should change so a flooding main gets a crew today?
+What has to change, so that a flooded road gets a crew today?
 :::
-- [ ] A bigger model
-- [x] A branch for emergencies before the approval, and a test that proves it
-- [ ] A longer prompt for intake
+- [ ] A larger model in `intake`, which understands how bad a burst main is
+- [ ] A sentence about emergencies in the instructions of the rules agent
+- [x] A rule in the graph that asks for the urgency before the cost
 :::explain
-Urgency is a rule of the board. Rules belong in the graph, and in its tests.
+The model may read the message and say whether water is flooding something. What the board does then is a rule of the board. It belongs in
+the graph, and in a test.
 :::
+:::
+
+:::step{type=try title="The last piece is yours: urgent calls go first" file="24-capstone/harsh/graph.py" line="41-53"}
+There is no Check for this one, and no ready answer. There is a test, as in chapter 20, and it tells you when you are done. It runs the node
+`repair` in a small graph of its own, so it needs neither the server nor the model. Save it, and run it:
+
+```bash run
+cd /workspace/24-capstone && cat > test_emergency.py <<'PY'
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import START, StateGraph
+
+from harsh.graph import Desk, repair
+
+
+def report(urgent: bool) -> dict:
+    """What the node repair does with a burst main."""
+    graph = StateGraph(Desk)
+    graph.add_node("repair", repair)
+    graph.add_edge(START, "repair")
+    app = graph.compile(checkpointer=InMemorySaver())
+    intent = {"kind": "repair", "problem": "main_burst", "street": "Station Road", "urgent": urgent}
+    return app.invoke({"messages": [], "intent": intent}, {"configurable": {"thread_id": "1"}})
+
+
+def test_flooding_gets_a_crew_at_once():
+    state = report(urgent=True)
+    assert "__interrupt__" not in state, "the crew waits for an approval while the road is flooded"
+    assert "on its way" in state["messages"][-1].content
+
+
+def test_without_a_flood_the_engineer_decides():
+    state = report(urgent=False)
+    assert state["__interrupt__"][0].value["estimate"] == 65_000
+PY
+python -m pytest -q test_emergency.py
+```
+
+The end of its report:
+
+```text
+...
+FAILED test_emergency.py::test_flooding_gets_a_crew_at_once - AssertionError: the crew waits for an approval while the road is flooded
+1 failed, 1 passed in 1.64s
+```
+
+Two places in `harsh/graph.py` have to change:
+
+1. **`Intent` needs one more field**, `urgent`, which is true or false. The model fills it in, so tell it in the `description` what counts as
+   urgent: water is flooding a road or a house right now. The field `street` shows how a description is written.
+2. **`repair` needs one more question**, before it asks for the price. If the report is urgent, it answers that an emergency crew is on its
+   way to the street, and asks nobody. The test looks for the words `on its way`.
+
+Then run `python -m pytest -q test_emergency.py` again. You are done when it says `2 passed`. Our own version needed three new lines, and
+the model filled in `urgent` correctly in 15 of 15 tries with five different messages.
+
+Now play the whole conversation again, with `python client.py`. The burst gets its answer at once, and the engineer is not asked:
+
+```text
+> The main on Station Road has burst, water is flooding the road!
+  Harsh: An emergency crew is on its way to Station Road.
+```
+
+The bill still needs her signature, of course, but afterwards. That would be a node of its own behind `repair`. Do not ask her in the same
+node: when she answers, a node runs again from its first line, and a second crew would drive to Station Road (chapter 10).
+
+When you have finished, stop the server with **Ctrl+C** in its terminal.
 :::
 
 :::step{type=deep-dive title="Go deeper: from here to production"}
-**Deploy.** The same `langgraph.json` builds a container (`langgraph build`) for a server with Postgres and Redis.
+**Deploy.** `langgraph build` makes a container out of the same `langgraph.json`. It runs with Postgres and Redis behind it. Your client
+only gets a new address.
 
-**Observe.** Tracing every run (LangSmith, or OpenTelemetry) shows each node's inputs, outputs, tokens and time; the
-first thing to look at when a citizen complains about an answer.
+**When a model call fails.** A retry policy (chapter 9) helps `intake` when the network has a bad moment. But LangGraph does not repeat
+every error by itself. We tried it with the invented word `complaint`. With `RetryPolicy(max_attempts=3)` the run still ended after one
+call: Pydantic's `ValidationError` is a kind of `ValueError`, and LangGraph does not repeat those. With `retry_on=ValidationError` it asked
+a second time, got a good answer, and went on.
 
-**Evaluate.** Collect real messages, label where each should go, and measure the intake's routing every time a prompt
-changes (the LangChain course, chapter 26).
+**Watch.** Record every run: the input and the output of each node, its tokens and its time. LangSmith does that, and so do tools that speak
+OpenTelemetry. When a citizen complains about an answer, look there first.
 
-**Guard.** Personal data in messages (chapter 24 of the LangChain course), rate limits per citizen, and a person on call
-for everything the desk hands over.
+**Measure.** Collect real messages, and write down for each one where it should go. Then count how often `intake` agrees, every time you
+change a prompt or a model.
+
+**Protect.** Messages hold names, phone numbers and addresses. Decide what may go to a model and what may stay in a log, limit how much one
+citizen can send in an hour, and have a person on duty for everything that the desk hands over.
 :::
 
 :::step{type=recap}
 You can now:
 
-- compose a production graph from agents, Python nodes and an approval step;
-- route by a model's structured intent, with every route's target in code;
-- resume a paused run over HTTP from another app;
-- read a working system for what it was not written to do.
+- build one desk out of agents, plain Python and a step for a person;
+- route a message by what a model has understood, with a safety net for words that nobody expected;
+- answer a waiting run over HTTP, and look at `next`, so that no new message pushes it aside;
+- read a working system for what nobody had written into it.
 
-That is the end of the course. Harsh began as two nodes; it is now a desk that remembers, pauses for people, looks
-things up, checks itself, and runs as a server. Build the emergency branch next.
+That is the end of the course. Harsh began as two nodes and a list of words. Now he remembers, asks, waits, checks himself, looks things up,
+works in a team, and answers over HTTP. Four things will stay true, whatever you build next and whichever model you use:
+
+1. **The model reads and writes. Code decides** what costs money, what is promised, and what is forbidden.
+2. **State that is saved at every step** is what makes the rest possible: a crash, a pause of two days, a look into the past.
+3. **Every loop that a model controls needs an end that Python controls.**
+4. **A clean run is not yet a good result.** Read what comes out, as the person who receives it.
+
+For your own first graph, take a piece of work that you know well. Draw it on paper: a box for each step, an arrow for each decision. Mark the
+boxes that need a model. There will be fewer than you think. Mark the ones where a person must decide. Then open a new file, and begin with
+`StateGraph`.
 
 :::photo{src="/lesson-images/langgraph/lg-24-notes.webp" alt="Handwritten notes titled Harsh, complete, one server, the whole desk: an intake model reads each message once and names its kind, code routes it to the status agent, the rules agent, repairs or a person, and big repairs wait for the engineer whose answer comes over HTTP; message, intake kind, route_intent, status, rules or repair, reply; status came from the tickets and the tanker answer from the rulebook; Rs 65,000 waited for the engineer; approved, then booked for Thursday; check urgency before cost" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter, made with an earlier model.
 :::
 :::

@@ -1,50 +1,106 @@
 import r
 from fake_openai import Reply
 
+BRIEF = "Replace 40 m of main on Station Road."
 BIG = {"job": "J-9", "work": "Replace the main", "street": "Station Road", "estimate": 65000}
+
+
+def _config(job):
+    return {"configurable": {"thread_id": job}}
 
 
 def _app(fake):
     from langgraph.checkpoint.memory import InMemorySaver
     from repair import build_graph
-    fake.script = lambda b: Reply("Replace 40 m of main on Station Road.")
+    fake.script = lambda b: Reply(BRIEF)
     return build_graph(InMemorySaver())
+
+
+def _question(state):
+    asked = state.get("__interrupt__") if isinstance(state, dict) else None
+    return asked[0].value if asked else None
 
 
 def test_pause_for_engineer(fake):
     def check():
+        from langgraph.types import Command
         app = _app(fake)
-        config = {"configurable": {"thread_id": "J-9"}}
-        state = app.invoke(BIG, config)
-        asked = state.get("__interrupt__")
-        if not asked:
-            return r.failed("pause_for_engineer", "A Rs 65,000 repair went ahead without the engineer. In approval, call "
-                            "interrupt({...}) and use its answer.", "a pause", state.get("status"))
-        value = asked[0].value
-        if not isinstance(value, dict) or value.get("estimate") != 65000 or value.get("brief") != "Replace 40 m of main on Station Road.":
-            return r.failed("pause_for_engineer", "Send the engineer what she needs: the job, the estimate and the brief.",
-                            {"job": "J-9", "estimate": 65000, "brief": "..."}, value)
-        if app.get_state(config).next != ("approval",):
-            return r.failed("pause_for_engineer", "The run should be paused at approval.", ("approval",), app.get_state(config).next)
-        small = app.invoke({**BIG, "job": "J-10", "estimate": 1200}, {"configurable": {"thread_id": "J-10"}})
+        value = _question(app.invoke(BIG, _config("J-9")))
+        if value is None:
+            return r.failed("pause_for_engineer", "A repair of Rs 65,000 went ahead without the engineer. The node approval has to stop the run and hand her a question.",
+                            "the run stops at approval", app.get_state(_config("J-9")).values.get("status"))
+        want = {"job": "J-9", "estimate": 65000, "brief": BRIEF, "question": "Approve this repair?"}
+        if not isinstance(value, dict):
+            return r.failed("pause_for_engineer", "The run stops, but the engineer gets no dictionary. Hand her one with the keys job, estimate, brief and question.", want, repr(value))
+        missing = [k for k in want if k not in value]
+        if missing:
+            return r.failed("pause_for_engineer", f"The run stops, but the engineer does not see everything. Missing: {', '.join(missing)}.", want, value)
+        wrong = [k for k in want if value[k] != want[k]]
+        if wrong:
+            return r.failed("pause_for_engineer", f"The run stops, but these keys do not hold what they should: {', '.join(wrong)}.",
+                            {k: want[k] for k in wrong}, {k: value[k] for k in wrong})
+
+        after = {}
+        for job, answer in [("J-9", {"approve": True, "note": "before the festival"}), ("J-12", {"approve": False, "note": "no budget"}), ("J-13", {"approve": True})]:
+            if job != "J-9":
+                app.invoke({**BIG, "job": job}, _config(job))
+            try:
+                after[job] = app.invoke(Command(resume=answer), _config(job))
+            except KeyError as e:
+                if e.args[0] == "note":
+                    return r.failed("pause_for_engineer", "The engineer approved without a note, and the node stopped with KeyError: 'note'. She may leave the note out: then it is an empty text.",
+                                    "approved, with an empty note", "KeyError: 'note'")
+                raise
+        wanted = {"J-9": (True, "before the festival"), "J-12": (False, "no budget"), "J-13": (True, "")}
+        for job, (approved, note) in wanted.items():
+            got = (after[job].get("approved"), after[job].get("note"))
+            if job == "J-13" and got == (True, None):
+                return r.failed("pause_for_engineer", "The engineer approved and left the note out. Then note should be an empty text in the state.", {"approved": True, "note": ""}, {"approved": True, "note": None})
+            if got != (approved, note):
+                return r.failed("pause_for_engineer", "The engineer answered, but the state does not hold her answer. Return approved and note from the answer that comes back.",
+                                {"approved": approved, "note": note}, {"approved": got[0], "note": got[1]})
+        small = app.invoke({**BIG, "job": "J-10", "estimate": 1200}, _config("J-10"))
         if small.get("status") != "scheduled":
-            return r.failed("pause_for_engineer", "Small repairs should still be scheduled without a pause.", "scheduled", small.get("status"))
-        r.passed("pause_for_engineer", "The run stopped at approval and saved itself, with the question for the engineer.")
+            return r.failed("pause_for_engineer", "A repair of Rs 1,200 should still be scheduled without a pause.", "scheduled", small.get("status"))
+        r.passed("pause_for_engineer", "The run stopped at approval with everything the engineer needs, and her answer is in the state.")
     r.task("pause_for_engineer", check)
 
 
-def test_resume_with_decision(fake):
+def test_resume_with_decision(fake, monkeypatch):
     def check():
-        from repair import decide
+        import repair
+        from langgraph.types import interrupt
+        answers = []
+
+        def approval(state):  # a finished approval node of our own, so this task does not depend on the other one
+            answers.append(interrupt({"job": state["job"], "question": "Approve this repair?"}))
+            return {"approved": bool(answers[-1].get("approve")), "note": answers[-1].get("note", "")}
+        monkeypatch.setattr(repair, "approval", approval)
         app = _app(fake)
-        app.invoke(BIG, {"configurable": {"thread_id": "J-9"}})
-        app.invoke({**BIG, "job": "J-11"}, {"configurable": {"thread_id": "J-11"}})
-        yes = decide(app, "J-9", True, "before the festival")
-        no = decide(app, "J-11", False, "no budget")
-        if (yes or {}).get("status") != "scheduled (before the festival)" or (no or {}).get("status") != "refused: no budget":
-            return r.failed("resume_with_decision", "Resume with app.invoke(Command(resume={\"approve\": approve, \"note\": note}), "
-                            "{\"configurable\": {\"thread_id\": job}}) (finish pause_for_engineer first).",
-                            "scheduled (before the festival) / refused: no budget",
-                            f"{(yes or {}).get('status')} / {(no or {}).get('status')}")
-        r.passed("resume_with_decision", "Her answer reached the paused node, and each job went its own way.")
+        for job in ("J-9", "J-11"):
+            app.invoke({**BIG, "job": job}, _config(job))
+        for job, approve, note, status in [("J-11", False, "no budget", "refused: no budget"), ("J-9", True, "before the festival", "scheduled (before the festival)")]:
+            answers.clear()
+            try:
+                state = repair.decide(app, job, approve, note)
+            except (KeyError, AttributeError, TypeError) as e:
+                if answers:
+                    return r.failed("resume_with_decision", "The answer arrived, but not in the form that approval waits for: a dictionary with the keys approve and note.",
+                                    {"approve": approve, "note": note}, repr(answers[-1]))
+                if isinstance(e, KeyError) and e.args[0] in BIG:
+                    return r.failed("resume_with_decision", f"The answer went to a thread that is not waiting, so a new, empty run started ({type(e).__name__}: {e}). The job's number is the id of its thread.",
+                                    f"thread {job}", "another thread")
+                raise
+            waiting = _question(app.get_state(_config(job)).values) or app.get_state(_config(job)).next
+            if not answers:
+                again = isinstance(state, dict) and "__interrupt__" in state
+                why = ("It ran again from the beginning and stopped at the same place: LangGraph took the answer for a new input." if again
+                       else "The answer did not reach it.")
+                return r.failed("resume_with_decision", f"decide was called for job {job}, and the job is still waiting. {why}", status, "still waiting" if waiting else state)
+            if answers[-1] != {"approve": approve, "note": note}:
+                return r.failed("resume_with_decision", "The answer arrived, but not in the form that approval waits for: a dictionary with the keys approve and note.",
+                                {"approve": approve, "note": note}, answers[-1])
+            if not isinstance(state, dict) or state.get("status") != status:
+                return r.failed("resume_with_decision", "The job went on, but decide did not return its state: main.py prints the status from it.", status, state)
+        r.passed("resume_with_decision", "Each answer reached the job that was waiting for it, and each job went its own way.")
     r.task("resume_with_decision", check)

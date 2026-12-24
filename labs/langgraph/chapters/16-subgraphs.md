@@ -1,8 +1,8 @@
 :::step{type=story title="Every office has its own way"}
-The water board is not one desk. The **billing office** checks meter readings: a bill more than three times the
-average is held until an inspector looks at the meter. The **repair office** books crews and orders parts, and has its
-own words: it speaks of **jobs**, not tickets. Each office maintains its own process, and changes it without asking
-the front desk.
+The water board is not one desk. The **billing office** checks meter readings: a bill that is more than three times the
+average is held until an inspector has looked at the meter. The **repair office** books crews and orders parts, and it has
+words of its own: it speaks of **jobs**, not tickets. Each office has built a graph for its own process, and changes it
+without asking the front desk.
 
 Harsh's desk graph should **use** those processes, not copy them. LangGraph lets a compiled graph be used inside
 another graph, as a node: a **subgraph**. There are two ways to connect one, depending on whether the two graphs speak
@@ -45,70 +45,130 @@ EDSAC, Cambridge, around 1949.
 :::
 
 :::step{type=concept title="Shared keys: the graph is the node" file="16-subgraphs/desk.py" line="36-47"}
-The billing graph's state is `Bill` (`phone`, `readings`, `verdict`); the desk's `Ticket` also has `phone` and
-`verdict`. When the keys are shared, the compiled graph itself is the node:
+A compiled graph can be a node of another graph. The outer graph is called the **parent**, the inner one the **subgraph**.
+Here the board's laboratory has a finished graph with two steps, and the night desk uses it:
 
 ```python
-graph.add_node("billing", build_billing())
+class Test(TypedDict, total=False):      # the laboratory's state
+    street: str
+    chlorine: float
+    result: str
+
+class Night(TypedDict, total=False):     # the night desk's state
+    street: str
+    result: str
+    note: str
+
+graph = StateGraph(Night)
+graph.add_node("test_water", laboratory)     # laboratory is a compiled graph: it is the node
+graph.add_node("write_note", write_note)
 ```
 
-LangGraph passes the parent's state in (the subgraph reads `phone`), runs the subgraph, and merges the keys they share
-back (`verdict`). `readings` stays inside the billing graph: the desk never sees it, and does not need to.
+```python
+for update in app.stream({"street": "Canal Road"}, stream_mode="updates"):
+    print(update)
+```
+
+```text
+{'test_water': {'street': 'Canal Road', 'result': 'chlorine too low'}}
+{'write_note': {'note': 'Canal Road: chlorine too low'}}
+```
+
+LangGraph compares the **names of the keys**. `street` is in both states, so the laboratory gets it. `result` is in both, so
+it comes back. `chlorine` is only in the laboratory's state. It stays there, and the desk never sees it.
+
+In your file, the billing office's graph has the state `Bill` with `phone`, `readings` and `verdict`. The desk's `Ticket` also
+has `phone` and `verdict`.
 :::
 
 :::step{type=task task=add_subgraph title="Your turn: a graph as a node" file="16-subgraphs/desk.py" line="39-41"}
-In `build_graph`, replace the empty function with the billing office's graph: `graph.add_node("billing",
-build_billing())`.
+**The goal:** a ticket about a bill is checked by the billing office's own graph.
 
-The usual slip: `build_billing` without the brackets. LangGraph then treats the **builder function** as the node and
-calls it with the state. We tried it: `TypeError: build_billing() takes 0 positional arguments but 1 was given`. The
-node must be the compiled graph that `build_billing()` returns.
+In `build_graph`, the node `billing` is still an empty function, which returns nothing. Put the billing office's graph in its
+place. `build_billing`, imported at the top of the file, builds that graph and returns it, compiled.
 
-Press **Check**.
-:::
+**It works when** the ticket about the bill of Rs 2,400 comes back with a `verdict` that begins with `held:`.
 
-:::step{type=concept title="Different languages: translate in and out" file="16-subgraphs/desk.py" line="30-33"}
-The repair graph's state is `Job` (`job`, `log`); the desk has `ticket` and `repair_log`. No keys are shared, so a node
-function translates:
-
-```python
-def repairs(state: Ticket) -> dict:
-    result = REPAIRS.invoke({"job": state["ticket"]})     # ticket -> job
-    return {"repair_log": result["log"]}                  # log -> repair_log
-```
-
-The repair office can rename anything inside its graph; only this function needs to know both languages.
-
-| | Shared keys | Different schemas |
-|---|---|---|
-| Add as | `add_node("billing", subgraph)` | a function that calls `subgraph.invoke(...)` |
-| State in | the parent's keys, as they are | whatever the function passes |
-| State out | the shared keys are merged back | whatever the function returns |
-
-:::diagram{name="lg-subgraph"}
-Two real tickets (26 November): billing shares keys, repairs is translated both ways.
-:::
-:::
-
-:::step{type=task task=map_state title="Your turn: translate in and out" file="16-subgraphs/desk.py" line="30-33"}
-Finish `repairs(state)`:
-
-1. `result = REPAIRS.invoke({"job": state["ticket"]})` (ticket in, as a job);
-2. `return {"repair_log": result["log"]}` (the job's log out, as the ticket's repair log).
-
-The usual slip: skipping the function and adding the repair graph directly, `add_node("repairs", build_repairs())`,
-as with billing. The repair graph then receives the desk's keys, which have no `job`. We tried it: `KeyError: 'job'`.
+The usual slip: `build_billing` without the brackets. LangGraph then takes the **builder function** for the node, and calls
+it with the state. We tried it: `TypeError: build_billing() takes 0 positional arguments but 1 was given`.
 
 ```bash run
 cd /workspace/16-subgraphs && python main.py
 ```
 
+The first two tickets should now have lines that begin with `billing /`, and a verdict. The third one is for the repair office.
+Its node still does nothing: that is the next task.
+
+Press **Check**.
+:::
+
+:::step{type=concept title="Different words: translate in and out" file="16-subgraphs/desk.py" line="30-33"}
+Two graphs do not always share their keys. The weather office answers for a `place`, in `mm` of rain. The night desk says
+`street` and `rain`. Then the node is an ordinary function that calls the other graph and translates both ways:
+
+```python
+def ask_weather(state: Night) -> dict:
+    answer = WEATHER.invoke({"place": state["street"]})    # street goes in as place
+    return {"rain": answer["mm"]}                          # mm comes back as rain
+```
+
+For Canal Road, `WEATHER.invoke` returned `{'place': 'Canal Road', 'mm': 38}`, the whole state of the weather graph. The
+function took one value out of it, so the state of the desk was:
+
+```text
+{'street': 'Canal Road', 'rain': 38}
+```
+
+The other office can rename anything inside its graph. Only this function has to know both languages.
+
+| | Shared keys | Different keys |
+|---|---|---|
+| Add as | the compiled graph itself | a function that calls `invoke` on it |
+| What goes in | the keys with the same names | what the function passes |
+| What comes back | the keys with the same names | what the function returns |
+
+The repair office's graph has the state `Job`, with the keys `job` and `log`. The desk has `ticket` and `repair_log`.
+
+:::diagram{name="lg-subgraph"}
+Two tickets of this chapter: billing shares its keys, repairs is translated both ways.
+:::
+:::
+
+:::step{type=task task=map_state title="Your turn: translate in and out" file="16-subgraphs/desk.py" line="30-33"}
+**The goal:** a ticket about a leak or about missing water starts the repair office's job, and the job's log lands in the
+ticket.
+
+Finish `repairs(state)`. `REPAIRS`, at the top of the file, is the repair office's compiled graph.
+
+| The desk says | The repair office says |
+|---|---|
+| `ticket`, for example `"T-4492"` | `job`: this goes in |
+| `repair_log` | `log`, a list of lines: this comes back |
+
+**It works when** the burst pipe, T-4492, ends with two lines in its `repair_log`: the crew and the parts.
+
+The usual slips, both tried:
+
+- returning what `REPAIRS.invoke` gives you, as it is. Its keys are `job` and `log`. The desk knows neither, so LangGraph
+  leaves them out without an error, and the ticket has no `repair_log`;
+- adding the graph directly, as with billing: `add_node("repairs", build_repairs())`. The repair graph then looks for its own
+  key: `KeyError: 'job'`.
+
+```bash run
+cd /workspace/16-subgraphs && python main.py
+```
+
+The third ticket should now have lines that begin with `repairs /`, and a `repair_log`.
+
 Press **Check**.
 :::
 
 :::step{type=try title="Three tickets, two offices, every inner step"}
+```bash run
+cd /workspace/16-subgraphs && python main.py
+```
+
 ```text
-$ python main.py
 > T-4490: My bill is Rs 2,400, usually Rs 600.
   {'triage': {'kind': 'billing'}}
   billing / {'load_readings': {'readings': [610, 590, 640, 600, 620, 605, 2410]}}
@@ -128,26 +188,28 @@ $ python main.py
   {'repairs': {'repair_log': ['T-4492: crew booked', 'T-4492: parts ordered']}}
 ```
 
-`stream(..., subgraphs=True)` shows every step at every level: lines starting `billing /` come from inside the billing
-graph, and the line after them is the subgraph's result as the desk sees it. Its update is `phone` and `verdict`, the
-shared keys; `readings` stayed inside.
+`main.py` streams with one more argument, `subgraphs=True`. It shows every step at every level. The lines with `billing /`
+come from inside the billing graph. The line after them is the result, as the desk sees it: `phone` and `verdict`, the shared
+keys. `readings` stayed inside.
 
-(We ran it again on 26 November: the same output, line for line.) The first bill was held: 2,410 litres a day against
-an average of 611 is 3.9 times normal, over the rule's limit of three times. The second was fine. The
-third ticket went to repairs, and even though `repairs` is a plain function that calls `REPAIRS.invoke`, its inner steps
-still appear under `repairs /`: LangGraph links a subgraph called inside a node to its parent run.
+The first bill was held. 2,410 litres a day is 3.9 times the average of 611, and the rule's limit is three times. The second
+bill was fine.
+
+The third ticket went to repairs. `repairs` is a plain function that calls `REPAIRS.invoke`, and still its inner steps appear
+under `repairs /`. LangGraph notices when a graph is called inside a node, and links it to the run.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 The billing office renames `verdict` to `decision` in its own graph. What happens to the desk?
 :::
-- [ ] Nothing
-- [x] The desk's `verdict` stays empty: shared keys are matched by name
-- [ ] LangGraph renames it automatically
+- [ ] LangGraph sees the new name and copies the value into the desk's `verdict`
+- [x] The desk gets no `verdict`, and no error tells it so
+- [ ] The desk graph stops with an error, because its key `verdict` was never written
 :::explain
-We tried it with a billing graph that writes `decision`: the desk's `verdict` came back `None`, with no error. Sharing
-keys couples the graphs by their names. If an office's names may change, call it through a translating function.
+We tried it with a billing graph that writes `decision`. The desk's final state had no `verdict`, and there was no error.
+Shared keys are matched by name, and nothing else. If an office may change its names, call its graph from a function that
+translates.
 :::
 :::
 
@@ -155,11 +217,11 @@ keys couples the graphs by their names. If an office's names may change, call it
 :::question
 When can a compiled graph be added directly with `add_node`?
 :::
-- [x] When it shares state keys with the parent graph
-- [ ] Always
-- [ ] Only without a checkpointer
+- [ ] Always, because LangGraph translates the names of the keys by itself
+- [ ] Only when neither of the two graphs was compiled with a checkpointer
+- [x] When it reads and writes keys that the parent has too
 :::explain
-Otherwise, call it from a function that maps the parent's state to its input and its output back.
+Otherwise, call it from a function that turns the parent's state into its input, and its output into an update for the parent.
 :::
 :::
 
@@ -167,17 +229,18 @@ Otherwise, call it from a function that maps the parent's state to its input and
 :::question
 Why did `readings` not appear in the desk's state?
 :::
-- [ ] It was deleted
-- [x] It is not one of the desk's keys, so it stays inside the billing graph
-- [ ] Subgraphs cannot return lists
+- [x] The desk's state has no key of that name
+- [ ] LangGraph deletes the lists of a subgraph when it ends
+- [ ] A subgraph can hand back texts and numbers, but no lists
 :::explain
-That is the module boundary of 1972: an office's details stay inside it.
+It stays inside the billing graph. That is the module of 1972: an office keeps its details to itself.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: subgraphs in practice"}
-**Persistence.** Compile only the parent with a checkpointer; subgraphs share it. An interrupt inside a subgraph pauses
-the whole run, and resuming continues inside the subgraph.
+**Persistence.** Compile only the parent with a checkpointer, its subgraphs then use the same one. An `interrupt` inside a
+subgraph pauses the whole run. We tried it with a subgraph of two steps that pauses in its second: after the answer, only the
+second step ran again, not the first.
 
 **Teams.** Different teams can own different subgraphs, test them on their own (chapter 20), and release them
 separately, as long as the shared keys or the translating function stay the same.
@@ -190,7 +253,7 @@ specialists.
 You can now:
 
 - use a compiled graph as a node when it shares keys with the parent;
-- call a graph with its own schema from a node that translates in and out;
+- call a graph with other keys from a node that translates in and out;
 - stream every inner step with `subgraphs=True`;
 - choose between the two by how closely the graphs should be tied.
 

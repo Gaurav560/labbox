@@ -48,17 +48,32 @@ An IBM System/360 Model 30 at the Computer History Museum.
 :::
 
 :::step{type=concept title="A checkpointer and a thread id" file="07-threads/chat.py" line="23-37"}
-Two changes turn a forgetful graph into one with memory:
+Two changes turn a forgetful graph into one with memory. Here they are in the graph of the meter desk. Its state has one
+key, `readings`, with a reducer that joins lists (chapter 2):
 
 ```python
 app = graph.compile(checkpointer=InMemorySaver())       # 1. save the state after every step
-config = {"configurable": {"thread_id": "98220"}}       # 2. say which thread this run belongs to
-app.invoke({"messages": [HumanMessage("Any update?")]}, config)
+house_12 = {"configurable": {"thread_id": "house-12"}}  # 2. say which thread a run belongs to
+house_14 = {"configurable": {"thread_id": "house-14"}}
+
+print(app.invoke({"readings": [410]}, house_12))        # the config is the second argument of invoke
+print(app.invoke({"readings": [455]}, house_12))
+print(app.invoke({"readings": [90]}, house_14))
 ```
 
-With a checkpointer, `invoke` first **loads** the thread's last saved state, applies your input to it (here the
-`add_messages` reducer of `MessagesState` appends the new message), runs the graph, and saves after every step. A new
-`thread_id` starts empty; the same one continues.
+Three runs, two threads. This was printed:
+
+```text
+{'readings': [410]}
+{'readings': [410, 455]}
+{'readings': [90]}
+```
+
+The second run found the first reading, because it named the same thread. House 14 started empty.
+
+With a checkpointer, `invoke` first **loads** the thread's last saved state, applies your input to it with the reducers,
+runs the graph, and saves after every step. Harsh's chat uses `MessagesState`, a ready-made state from LangGraph with one
+key, `messages`. Its reducer, `add_messages`, appends each new message.
 
 | Checkpointer | Where it saves | Use it for |
 |---|---|---|
@@ -68,86 +83,157 @@ With a checkpointer, `invoke` first **loads** the thread's last saved state, app
 
 `app.get_state(config)` shows a thread's saved state at any time, without running anything.
 
-(LangGraph 1.2.24 also accepts the short form `{"thread_id": "98220"}` without `configurable`: we tried it, and it
+(LangGraph 1.3.6 also accepts the short form `{"thread_id": "98220"}` without `configurable`: we tried it, and it
 saved to the same thread. This course writes the full form, which every version understands.)
 
 :::diagram{name="lg-threads"}
-The three real runs of this chapter (26 November): each process loads its thread from the file and saves it back.
+The three real runs of this chapter: each process loads its thread from the file and saves it back.
 :::
 :::
 
 :::step{type=task task=thread_memory title="Your turn: one thread per phone" file="07-threads/chat.py" line="23-37"}
-1. In `build_graph`, return `graph.compile(checkpointer=checkpointer)`.
-2. In `ask`, make `config = {"configurable": {"thread_id": phone}}`.
-3. Pass it to `invoke` as the second argument: `app.invoke({"messages": [HumanMessage(text)]}, config)`.
+**The goal:** two messages from the same phone belong together, and another phone has a chat of its own.
 
-The usual slip: forgetting step 3. We tried it: a graph with a checkpointer refuses to run without a thread,
-`ValueError: Checkpointer requires one or more of the following 'configurable' keys: thread_id, checkpoint_ns,
-checkpoint_id`.
+There are two places to work in, and each needs one change:
+
+- `build_graph(checkpointer)` gets a checkpointer, but the compiled graph does not use it yet;
+- `ask(app, phone, text)` runs the graph without saying whose message it is. Use the phone number itself as the id of
+  the thread.
+
+**It works when** the second message from phone 98220 reaches the model together with the first one, and a message from
+phone 70300 reaches it alone.
+
+The usual slip: a config that is built but never passed to `invoke`. We tried it: a graph with a checkpointer refuses to
+run without a thread, `ValueError: Checkpointer requires one or more of the following 'configurable' keys: thread_id,
+checkpoint_ns, checkpoint_id`.
+
+`main.py` also needs the next task. Until then, try your two changes with a checkpointer that keeps everything in memory:
+
+```bash run
+cd /workspace/07-threads && python - <<'EOF'
+from langgraph.checkpoint.memory import InMemorySaver
+
+from chat import ask, build_graph
+
+app = build_graph(InMemorySaver())
+print("98220:", ask(app, "98220", "My name is Meena Joshi. The tap in my kitchen is dry."))
+print("98220:", ask(app, "98220", "What is my name?"))
+print("70300:", ask(app, "70300", "What is my name?"))
+EOF
+```
+
+This is one of our runs. Harsh's words differ a little each time:
+
+```text
+98220: Hello Meena Joshi, I’m sorry your kitchen tap is dry. A crew will be assigned, and you’ll receive an SMS.
+98220: Your name is Meena Joshi.
+70300: You haven’t told me your name in this chat.
+```
+
+Phone 98220 is remembered, and phone 70300 learns nothing about it.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Memory on disk" file="07-threads/chat.py" line="40-43"}
 `InMemorySaver` forgets everything when the process ends, which is exactly what happens every time you run
-`python main.py`. A `SqliteSaver` keeps the checkpoints in a file:
+`python main.py`. A `SqliteSaver` keeps the checkpoints in a file. In a short script you can open it like this:
 
 ```python
-import sqlite3
-from langgraph.checkpoint.sqlite import SqliteSaver
-
-saver = SqliteSaver(sqlite3.connect("harsh.db", check_same_thread=False))
+with SqliteSaver.from_conn_string("meters.db") as saver:    # opens the file, and closes it after the block
+    app = graph.compile(checkpointer=saver)
+    print(app.invoke({"readings": [470]}, house_12))
 ```
 
-`check_same_thread=False` lets LangGraph use the connection from its worker threads. Without it, Python's `sqlite3`
-refuses: we tried it, and the first run stopped with `ProgrammingError: SQLite objects created in a thread can only be
-used in that same thread`. The file holds every checkpoint of
-every thread; the next process that opens it finds them all.
+We ran this script twice. Each run was a new process, and still the second one found the reading of the first:
+
+```text
+{'readings': [470]}
+{'readings': [470, 470]}
+```
+
+The file holds every checkpoint of every thread. The next process that opens it finds them all.
+
+`with` closes the file at the end of its block. A function that must hand back a saver which stays open cannot use that
+form. It builds the saver from its two parts instead: a connection, which Python's `sqlite3.connect(file)` opens, and
+`SqliteSaver(connection)` around it.
+
+The connection needs one setting. LangGraph uses it from its worker threads, and Python's `sqlite3` normally allows only
+the thread that opened it. The argument `check_same_thread=False` of `sqlite3.connect` switches that rule off. Without it, the
+first run stopped with `ProgrammingError: SQLite objects created in a thread can only be used in that same thread`. (These
+are the threads of a program, which run side by side. They have nothing to do with LangGraph's threads, which are
+conversations.)
 :::
 
 :::step{type=task task=sqlite_saver title="Your turn: a chat that survives a restart" file="07-threads/chat.py" line="40-43"}
-Finish `open_saver(path)`: return `SqliteSaver(sqlite3.connect(path, check_same_thread=False))`. (The usual slip is
-leaving out `check_same_thread=False`; the step above shows the error.)
+**The goal:** the conversations are kept in a file, so they are still there when the program starts again.
+
+Finish `open_saver(path)`. It returns a `SqliteSaver` that keeps its checkpoints in the file `path` and stays open.
+`sqlite3` and `SqliteSaver` are already imported.
+
+The usual slip: leaving out the setting for the worker threads. The step above shows the error.
+
+Send the first message:
 
 ```bash run
 cd /workspace/07-threads && python main.py 98220 "No water in Tilak Nagar, lane 3, since yesterday morning."
 ```
 
-```bash run
-cd /workspace/07-threads && python main.py 98220 "Any update? Also, the little water that came at night was brown."
-```
+The last line should be `(2 messages saved in thread 98220)`: yours and Harsh's answer. The folder also has a new file,
+`harsh.db`.
 
 Press **Check**.
 :::
 
-:::step{type=try title="Three processes, two threads, and an answer that made things up"}
-Each command is a separate process, like three WhatsApp messages arriving hours apart:
+:::step{type=try title="Three processes, two threads, and a promise to a stranger"}
+Each command is a separate process, like three WhatsApp messages arriving hours apart. The first command also deletes the
+file from before, so that every thread starts empty. (Harsh's words differ a little from run to run. The numbers of
+messages do not.)
+
+```bash run
+rm -f harsh.db
+python main.py 98220 "No water in Tilak Nagar, lane 3, since yesterday morning."
+```
 
 ```text
-$ python main.py 98220 "No water in Tilak Nagar, lane 3, since yesterday morning."
-Harsh: A crew will be assigned to address the water issue in Tilak Nagar, lane 3. You will receive an SMS with updates.
+Harsh: Sorry for the trouble. A crew will be assigned to check the supply in Tilak Nagar, lane 3, and you’ll receive an SMS.
 (2 messages saved in thread 98220)
-$ python main.py 98220 "Any update? Also, the little water that came at night was brown."
-Harsh: A crew is still working on the issue in Tilak Nagar, lane 3. You will receive an SMS with further updates soon.
+```
+
+```bash run
+python main.py 98220 "Any update? Also, the little water that came at night was brown."
+```
+
+```text
+Harsh: Sorry, the water was brown when it briefly returned in Tilak Nagar, lane 3. A crew will be assigned to check the supply and water quality, and you’ll receive an SMS.
 (4 messages saved in thread 98220)
-$ python main.py 70300 "Any update?"
-Harsh: A crew will be assigned to address your issue, and you will receive an SMS with further details. Thank you for your patience!
+```
+
+```bash run
+python main.py 70300 "Any update?"
+```
+
+```text
+Harsh: A crew will be assigned to your complaint, and you’ll receive an SMS update.
 (2 messages saved in thread 70300)
 ```
 
-(We ran the three commands again on 26 November, on a new `harsh.db`: the same answers, word for word, except that
-the first one ended "with updates shortly".)
+The memory works. The second message never said "Tilak Nagar, lane 3", yet the answer used it: the checkpointer loaded
+the thread from `harsh.db`, and the state grew from 2 to 4 messages. The other phone, 70300, got its own empty thread.
 
-The memory works. The second process had never seen "Tilak Nagar, lane 3", yet the answer used it: the checkpointer
-loaded the thread from `harsh.db`, and the state grew from 2 to 4 messages. The other phone, 70300, got its own empty
-thread.
+Now read the answers as the board would.
 
-Now read the answers as the board would. The second one says "a crew is **still working**": no crew was ever assigned;
-the model invented a status because the chat has no access to real tickets. It also ignored the most important words,
-"the little water that came was **brown**": dirty water is urgent (chapter 1), and it should have been escalated. The
-third answer pretends to know "your issue" in a thread where nothing was said. Memory gives the model the conversation;
-it does not give it the facts. Parts 3 and 4 connect Harsh to the real ticket system with tools, and route dirty water
-in code, as in Part 1.
+**The third one is a promise to a stranger.** Phone 70300 has reported nothing. There is no complaint, no street, no name.
+Harsh still says "A crew will be assigned to your complaint". We sent this message ten times, each time to an empty
+thread, and Harsh promised a crew ten times. In three of the ten it also asked for the complaint number. The reason is in
+`SYSTEM`: "say a crew will be assigned and an SMS will follow". That is an instruction for everybody, so the model says it
+to everybody.
+
+**The second one is polite and changes nothing.** Brown water is urgent (chapter 1): people may drink it. The model repeats
+the words "water quality", but no crew hears of it, and it does not tell the citizen to stop drinking the water.
+
+Memory gives the model the conversation. It does not give it the facts, and it does not start any work. Parts 3 and 4
+connect Harsh to the real ticket system with tools, and route dirty water in code, as in Part 1.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -155,9 +241,9 @@ in code, as in Part 1.
 You run `python main.py 98220 "..."` again, but `build_graph` now uses `InMemorySaver()` instead of the SQLite saver.
 How many messages are saved in thread 98220 afterwards?
 :::
-- [ ] 6
-- [x] 2: a new process starts with an empty memory, so the thread starts over
-- [ ] 0
+- [ ] 6, because the four from before are still in harsh.db
+- [x] 2, because the new process starts with an empty memory
+- [ ] 0, because an in-memory saver does not keep any messages
 :::explain
 We tried it: 2 messages. `InMemorySaver` lives as long as the process. Each `python main.py` is a new process.
 :::
@@ -167,9 +253,9 @@ We tried it: 2 messages. `InMemorySaver` lives as long as the process. Each `pyt
 :::question
 What does LangGraph do first when you invoke a graph that has a checkpointer, with a thread id it has seen before?
 :::
-- [x] Loads that thread's last saved state, and applies the new input to it
-- [ ] Starts from an empty state
-- [ ] Replays every earlier run
+- [ ] Starts from an empty state and adds the old messages at the end
+- [ ] Runs every earlier message of the thread again, one by one
+- [x] Loads the thread's last saved state, then applies the input
 :::explain
 The input is merged into the saved state by the reducers, here appended to the messages.
 :::
@@ -177,13 +263,14 @@ The input is merged into the saved state by the reducers, here appended to the m
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why did the second answer claim "a crew is still working"?
+Phone 70300 had reported nothing. Why did Harsh still promise it a crew?
 :::
-- [ ] The checkpointer saved a wrong status
-- [x] The model has only the chat, no real ticket data, and filled the gap with something likely
-- [ ] The thread id was wrong
+- [x] Its instruction says so, and nothing looks for a complaint
+- [ ] The checkpointer mixed up the threads of the two phones
+- [ ] The newest thread was loaded, and that was the one of 98220
 :::explain
-Memory stores what was said, not what is true. Facts come from tools and code.
+The model has the chat and its instruction, and nothing else. No code asks whether there is a complaint at all. Memory
+stores what was said, not what is true. Facts come from tools and code.
 :::
 :::
 
@@ -210,6 +297,6 @@ You can now:
 Next, chapter 8: long chats, trimmed and summarised.
 
 :::photo{src="/lesson-images/langgraph/lg-07-notes.webp" alt="Handwritten notes titled Checkpointers and threads, memory per conversation: a checkpointer saves the state after every step, and a thread_id says which conversation a run belongs to, the same id continues it and a new id starts empty; a message from 98220, load thread 98220, run the graph, save after every step, harsh.db keeps it; the second process saw 2 messages become 4; InMemorySaver in a new process went back to 2; without check_same_thread False, ProgrammingError; the model invented that a crew is still working" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. Its last line, about a crew that is still working, comes from a run with an earlier model.
 :::
 :::

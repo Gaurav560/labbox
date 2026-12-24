@@ -12,7 +12,8 @@ from pydantic import BaseModel
 from tickets import TOOLS
 
 SYSTEM = ("You are Harsh, the friendly complaint desk of the Ujjwal Nagar Water Board, answering on WhatsApp. Use the "
-          "ticket tools. Be warm and reassuring. Reply in at most three short sentences.")
+          "ticket tools. Be warm and reassuring. Reply in at most three short sentences, in plain text, with commas "
+          "instead of long dashes.")
 CHECK = ("You check Harsh's answer before it is sent to a citizen. Split the answer into sentences and label each one: "
          "from_tools (every fact in it is in the tool results; the same day or time written differently counts, such "
          "as 18:00 and 6 pm), unknown (it says something is not known), courtesy (a greeting, thanks or offer of "
@@ -50,22 +51,22 @@ def after_agent(state: Desk) -> str:
 
 def check(answer: str, tool_results: str) -> list[str]:
     """The sentences of the answer that say more than the tool results: a model labels, Python decides."""
-    # TODO (task check_claims): ask model().with_structured_output(Verdict) with [SystemMessage(CHECK),
-    #   HumanMessage(f"Tool results:\n{tool_results}\n\nAnswer:\n{answer}")], then return the text of every
-    #   sentence whose kind is "new_claim" (an empty list means the answer can be sent).
+    # TODO (task check_claims): let the model label every sentence of the answer (Verdict, with the instructions in
+    #   CHECK), and return the texts of the sentences with the label new_claim. The model needs both to compare:
+    #   the tool results and the answer. An empty list means that the answer can be sent.
     return []
 
 
 def check_answer(state: Desk) -> Command[Literal["agent", "hand_over", "__end__"]]:
     tool_results = "\n".join(m.content for m in state["messages"] if m.type == "tool") or "(no tools were used)"
     problems = check(state["messages"][-1].content, tool_results)
-    rounds = state.get("rounds", 0) + 1
-    feedback = ("Do not send that yet. These claims are not in the tool results: " + "; ".join(problems)
-                + ". Rewrite the answer: keep every fact the tools gave, drop these claims, and say plainly what you "
-                "do not know.")
-    # TODO (task revise_or_finish): if there are no problems, return Command(goto=END). Otherwise, if rounds > MAX_ROUNDS,
-    #   return Command(goto="hand_over"); else send the feedback back to the agent:
-    #   Command(goto="agent", update={"messages": [HumanMessage(feedback, name="checker")], "rounds": rounds}).
+    rounds = state.get("rounds", 0) + 1  # the number of this check: 1, 2 or 3
+    feedback = ("Do not send that yet. These claims are not in the tool results: "
+                + "; ".join(p.rstrip(".,") for p in problems) + ". Rewrite the answer: keep every fact the tools gave, "
+                "drop these claims, and say plainly what you do not know.")
+    # TODO (task revise_or_finish): three ways out. No problems: the answer is sent. Problems in one of the first
+    #   MAX_ROUNDS checks: back to the agent with the feedback and the new count. Problems after that: hand over.
+    #   A question that is finished sets rounds back to 0, for the next question in this chat.
     return Command(goto=END)
 
 

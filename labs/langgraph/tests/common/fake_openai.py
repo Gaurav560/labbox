@@ -26,7 +26,7 @@ class FakeOpenAI:
         self.chat_requests: list[dict] = []
         self.embedding_requests: list[dict] = []
         self.headers: list[dict] = []
-        self.script = lambda body: Reply("Hello from the fake model.")
+        self.script = _default
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -93,7 +93,7 @@ class FakeOpenAI:
         self.chat_requests.clear()
         self.embedding_requests.clear()
         self.headers.clear()
-        self.script = lambda body: Reply("Hello from the fake model.")
+        self.script = _default
 
     def stop(self):
         self.server.shutdown()
@@ -138,6 +138,37 @@ class FakeOpenAI:
     @staticmethod
     def tool_names(request: dict) -> list[str]:
         return [t["function"]["name"] for t in request.get("tools", [])]
+
+
+def _default(body: dict) -> Reply:
+    """The answer when no script is set, so for a line at the bottom of a learner's file that asks the model while the
+    file is loaded: a plain sentence, or the smallest answer that fits the form asked for (with_structured_output)."""
+    form = ((body.get("response_format") or {}).get("json_schema") or {}).get("schema")
+    if form:
+        return Reply(json.dumps(_smallest(form, form.get("$defs", {}))))
+    choice = body.get("tool_choice")
+    if isinstance(choice, dict):
+        for tool in body.get("tools", []):
+            if tool["function"]["name"] == choice.get("function", {}).get("name"):
+                form = tool["function"].get("parameters", {})
+                return Reply.tool(tool["function"]["name"], _smallest(form, form.get("$defs", {})))
+    return Reply("Hello from the fake model.")
+
+
+def _smallest(form: dict, defs: dict):
+    """The smallest value that fits a JSON schema."""
+    if "$ref" in form:
+        return _smallest(defs.get(form["$ref"].rsplit("/", 1)[-1], {}), defs)
+    if "enum" in form or "const" in form:
+        return form.get("const", (form.get("enum") or [None])[0])
+    for key in ("anyOf", "oneOf", "allOf"):
+        if form.get(key):
+            return _smallest(form[key][0], defs)
+    if form.get("type") == "object" or "properties" in form:
+        return {name: _smallest(part, defs) for name, part in form.get("properties", {}).items()}
+    if form.get("type") == "array":
+        return [_smallest(form.get("items", {}), defs)] * form.get("minItems", 0)
+    return {"integer": form.get("minimum", 1), "number": form.get("minimum", 1), "boolean": False}.get(form.get("type"), "a text")
 
 
 def _usage(reply: Reply) -> dict:

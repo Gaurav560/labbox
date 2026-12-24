@@ -3,36 +3,77 @@ import uuid
 
 import r
 
+STEPS = ["book_crew", "order_parts", "send_sms"]
+FUTURE = "A call is left without .result(): the list holds a future, and a checkpoint cannot save that."
 
-def _fresh(fails):
+
+def _lines(job):
+    return [f"{job}: crew booked (South zone, tomorrow 8:00)", f"{job}: parts ordered, Rs 18,000 (200 mm valve, 2 couplings)", f"{job}: SMS sent to the citizen"]
+
+
+def _fresh(fails=0):
+    """An empty record, an SMS gateway that fails `fails` times, and the number of a job that never ran."""
     import board
     os.environ["SMS_FAILS"] = str(fails)
     board.ATTEMPTS["sms"] = 0
-    if board.RECORD.exists():
-        board.RECORD.unlink()
-    return board
+    board.RECORD.unlink(missing_ok=True)
+    job = f"J-{uuid.uuid4().hex[:6]}"
+    return job, {"configurable": {"thread_id": job}}
+
+
+def _record():
+    import board
+    return board.RECORD.read_text().splitlines() if board.RECORD.exists() else []
+
+
+def _count(lines):
+    return ", ".join(f"{sum(what in line for line in lines)} {name}" for what, name in [("crew booked", "crew"), ("parts ordered", "parts order"), ("SMS sent", "SMS")])
 
 
 def test_task_steps():
     def check():
+        import board
         from flow import repair_job
-        board = _fresh(1)
-        job = f"J-{uuid.uuid4().hex[:6]}"
-        config = {"configurable": {"thread_id": job}}
+        name = "task_steps"
+        job, config = _fresh(fails=1)
+        steps = []
+
+        def run(value):
+            for update in repair_job.stream(value, config, stream_mode="updates"):
+                steps.extend(update)
+                if "repair_job" in update:
+                    return update["repair_job"]
+
         try:
-            repair_job.invoke({"job": job, "estimate": 18000}, config)
-        except Exception:  # noqa: BLE001
+            run({"job": job, "estimate": 18000})
+        except board.SmsTimeout:
             pass
-        result = repair_job.invoke(None, config)
-        lines = board.RECORD.read_text().splitlines()
-        if sum("parts ordered" in line for line in lines) != 1 or sum("crew booked" in line for line in lines) != 1:
-            return r.failed("task_steps", "After the SMS crash, resuming booked the crew or ordered the parts again. Put @task on "
-                            "book_crew, order_parts and send_sms, and call each with .result().",
-                            "1 crew, 1 parts order", f"{sum('crew booked' in l for l in lines)} crew, "
-                            f"{sum('parts ordered' in l for l in lines)} parts orders")
-        if not result or "SMS sent" not in result[-1]:
-            return r.failed("task_steps", "The resumed job should finish with the SMS.", "SMS sent", result)
-        r.passed("task_steps", "Finished tasks were read from the checkpoint; only the SMS ran again.")
+        except AttributeError as e:
+            if "result" not in str(e):
+                raise
+            return r.failed(name, "One of the three functions is not a task yet: its call gives a text, and a text has no .result().", "three tasks", str(e))
+        except TypeError as e:
+            if "Future" not in str(e):
+                raise
+            return r.failed(name, FUTURE, "three lines of text", str(e))
+        try:
+            result = run(None)
+        except TypeError as e:
+            if "Future" not in str(e):
+                raise
+            return r.failed(name, FUTURE, "three lines of text", str(e))
+        lines = _record()
+        if _count(lines) != "1 crew, 1 parts order, 1 SMS":
+            return r.failed(name, "A job crashed at the SMS and was resumed, and the record of the board shows work that was done twice or not at all. The result of a step is saved only when its function is a task.",
+                            "1 crew, 1 parts order, 1 SMS", _count(lines))
+        if isinstance(result, list) and any(hasattr(x, "result") for x in result):
+            return r.failed(name, FUTURE, "three lines of text", result)
+        if result != _lines(job):
+            return r.failed(name, "Nothing was done twice, but repair_job should return the three lines of text, in the order crew, parts, SMS.", _lines(job), result)
+        missing = [s for s in STEPS if s not in steps]
+        if missing:
+            return r.failed(name, f"The job works, but {' and '.join(missing)} did not run as a task, so its result is not saved as a step.", STEPS, [s for s in STEPS if s in steps])
+        r.passed(name, "The finished steps came from the checkpoint, and only the SMS ran again.")
     r.task("task_steps", check)
 
 
@@ -40,17 +81,48 @@ def test_approval_in_flow():
     def check():
         from langgraph.types import Command
         from flow import repair_job
-        _fresh(0)
-        job = f"J-{uuid.uuid4().hex[:6]}"
-        config = {"configurable": {"thread_id": job}}
-        repair_job.invoke({"job": job, "estimate": 65000}, config)
-        asked = repair_job.get_state(config).interrupts
-        if not asked or asked[0].value.get("estimate") != 65000:
-            return r.failed("approval_in_flow", "A Rs 65,000 job must stop for approval: interrupt({...}) when the estimate is over "
-                            "APPROVAL_OVER.", "a pause with the estimate", "no pause")
-        result = repair_job.invoke(Command(resume={"approve": False, "note": "no budget"}), config)
-        if result != [f"{job}: refused (no budget)"]:
-            return r.failed("approval_in_flow", "When the answer's approve is false, return [f\"{job}: refused ({note})\"].",
-                            [f"{job}: refused (no budget)"], result)
-        r.passed("approval_in_flow", "interrupt works inside plain Python too: the job paused, and the refusal ended it.")
+        name = "approval_in_flow"
+
+        def ask(estimate):
+            job, config = _fresh()
+            result = repair_job.invoke({"job": job, "estimate": estimate}, config)
+            asked = repair_job.get_state(config).interrupts
+            return job, config, result, asked[0].value if asked else None
+
+        try:
+            for estimate in (1200, 50_000):
+                job, _, result, question = ask(estimate)
+                if question is not None:
+                    return r.failed(name, f"A job of Rs {estimate:,} stopped for approval. Only a job over Rs 50,000 needs the engineer.", "no question", question)
+                if result != _lines(job):
+                    return r.failed(name, f"A job of Rs {estimate:,} should run its three steps, as before.", _lines(job), result)
+            for estimate, answer in [(65_000, {"approve": True, "note": "go ahead"}), (54_000, {"approve": False, "note": "no budget"}), (50_001, {"approve": False}), (90_000, {"approve": True})]:
+                job, config, result, question = ask(estimate)
+                if question is None:
+                    return r.failed(name, f"A job of Rs {estimate:,} ran without the engineer. It has to stop and hand her a question.", "a question", result)
+                want = {"job": job, "estimate": estimate, "question": "Approve this repair?"}
+                if not isinstance(question, dict) or any(question.get(k) != v for k, v in want.items()):
+                    return r.failed(name, "The job stops, but the question is not complete. The engineer needs the job, the estimate and the question.", want, question)
+                if _record():
+                    return r.failed(name, "The job stops for the engineer, but something was booked before she answered. Ask before the first step.", "nothing booked", _count(_record()))
+                try:
+                    result = repair_job.invoke(Command(resume=answer), config)
+                except KeyError as e:
+                    if e.args[0] != "note":
+                        raise
+                    return r.failed(name, "The engineer said no and left the note out, and the job stopped with KeyError: 'note'. Then the brackets stay empty.", f"{job}: refused ()", "KeyError: 'note'")
+                if answer["approve"]:
+                    if result != _lines(job):
+                        return r.failed(name, "The engineer said yes. The three steps should run, and repair_job should return their lines.", _lines(job), result)
+                    continue
+                if _record():
+                    return r.failed(name, "The engineer said no, and the job was carried out all the same. A no has to end the function.", "nothing booked", _count(_record()))
+                want = [f"{job}: refused ({answer.get('note', '')})"]
+                if result != want:
+                    return r.failed(name, "Nothing was booked after the no, which is right. But repair_job should return a list with one line about the refusal.", want, result)
+        except TypeError as e:
+            if "Future" not in str(e):
+                raise
+            return r.failed(name, FUTURE + " That belongs to the first task of this chapter: finish it first.", "three lines of text", str(e))
+        r.passed(name, "The job waited for the engineer. A yes carried it out, and a no ended it with nothing booked.")
     r.task("approval_in_flow", check)

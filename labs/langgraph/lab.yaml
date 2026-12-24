@@ -2,7 +2,7 @@ id: langgraph
 version: 2
 title: "LangGraph"
 subtitle: Build Harsh, the complaint-to-repair desk of a city water board, with LangGraph and Python, from your first graph to deep agents.
-description: "Learn to build reliable AI workflows and agents with LangGraph 1.2: state, nodes, edges and reducers,
+description: "Learn to build reliable AI workflows and agents with LangGraph 1.3: state, nodes, edges and reducers,
   branches and loops, model calls as nodes, the five workflow patterns, Send and Command, checkpointers and threads,
   trimming and summarising, durable execution, interrupts and human approval, time travel, long-term stores, agents
   built by hand, reflection, agentic RAG, subgraphs, multi-agent systems, streaming, the Functional API, testing,
@@ -28,7 +28,7 @@ before_you_start:
     why: Every node that thinks calls a LangChain chat model.
     lab: langchain
     where: chapters 6 to 13
-image: labbox/langgraph:v1
+image: labbox/langgraph:v2
 resources: m
 workspace:
   mount_path: /workspace
@@ -378,9 +378,9 @@ chapters:
     title: loop through the tools
     xp: 20
     hints:
-    - should_continue always ends the run, so a tool request is never carried out.
-    - An AIMessage that asks for tools has a non-empty tool_calls list.
-    - Return the tools node's name when the last message asks for tools, otherwise END.
+    - The run always ends after the first call to the model, so a tool request is never carried out.
+    - An AIMessage that asks for tools has a non-empty tool_calls list. In the graph, conditional edges let a function choose the way, and a plain edge leads back.
+    - should_continue looks at tool_calls of the last message. In build_graph, conditional edges take the place of the edge from agent to END, and one more edge goes from tools to agent.
     examples:
     - call: '"98220"'
       gives: find_tickets, then ticket_status, then an answer
@@ -395,8 +395,8 @@ chapters:
     xp: 20
     hints:
     - check never asks a model, so every draft goes out unchecked.
-    - with_structured_output(Verdict) returns a Verdict whose sentences each have a text and a kind.
-    - Ask with CHECK and the tool results plus the answer, then keep the texts of the new_claim sentences.
+    - with_structured_output(Verdict) gives you a model whose answer is a Verdict. Its sentences each have a text and a kind.
+    - Ask with CHECK as the system message and one human message that holds both texts. Then keep the text of every sentence whose kind is new_claim.
     examples:
     - call: a draft that says "tomorrow"
       gives: '["... tomorrow ..."]'
@@ -405,11 +405,13 @@ chapters:
     xp: 20
     hints:
     - check_answer sends every draft, even one with problems.
-    - Command can go to END, to agent with an update, or to hand_over.
-    - No problems ends the run; too many rounds hands over; otherwise go back to agent with the feedback and the new round count.
+    - A Command goes to END, to agent or to hand_over. rounds is the number of this check, so it is 3 when two rewrites are used up.
+    - No problems ends the run, more than MAX_ROUNDS hands over, and both set rounds back to 0. Everything else goes back to agent, with the feedback as a human message and with rounds.
     examples:
-    - call: a draft with "tomorrow", round 1
+    - call: a draft with "tomorrow", at the first or second check
       gives: back to the agent with the checker's feedback
+    - call: a draft with "tomorrow", at the third check
+      gives: hand_over
 - id: agentic-rag
   title: Agentic RAG
   file: chapters/15-agentic-rag.md
@@ -420,9 +422,9 @@ chapters:
     title: check what the search found
     xp: 20
     hints:
-    - grade_documents always says answer, even when the search found the wrong rules.
-    - A Grade has one field, relevant; the rewrites count says whether a rewrite was tried.
-    - Ask with GRADE, the question and the text found; answer when relevant or after one rewrite, otherwise rewrite.
+    - grade_documents always says answer, even when the search found the wrong rule.
+    - Ask the model with structured output, as in the example with the meter reading. The human message holds the question and the text that was found.
+    - Two things lead to answer. The grade is relevant, or one rewrite was already used (count a missing rewrites as 0). Everything else leads to rewrite_question.
     examples:
     - call: bottled water question, first search
       gives: rewrite_question
@@ -447,8 +449,8 @@ chapters:
     xp: 15
     hints:
     - The billing node is an empty function, so no bill is checked.
-    - A compiled graph can be added as a node directly when it shares state keys with the parent.
-    - Add build_billing() as the billing node.
+    - A compiled graph can be a node when it shares keys with the parent. In the example, laboratory was such a graph.
+    - The second argument of add_node is what runs. Give it the graph that build_billing returns when you call it.
     examples:
     - call: T-4490, a Rs 2,400 bill
       gives: 'held: 2410 litres a day ...'
@@ -457,8 +459,8 @@ chapters:
     xp: 20
     hints:
     - The repairs node returns nothing, so no crew is booked.
-    - The repair graph's state has job and log, not ticket and repair_log.
-    - Invoke REPAIRS with the ticket as its job, and return its log as repair_log.
+    - The repair graph's state has job and log, not ticket and repair_log. Look at how ask_weather translates in the example.
+    - Invoke REPAIRS with a dictionary that has the ticket's number under job. Return an update that has the list under log as repair_log.
     examples:
     - call: T-4492, a pipe burst
       gives: crew booked, parts ordered
@@ -473,8 +475,8 @@ chapters:
     xp: 20
     hints:
     - The supervisor always ends the run, so no specialist ever acts.
-    - Command goto names the next node; FINISH and the turn limit both end the run.
-    - End on FINISH or after MAX_TURNS, otherwise go to the chosen specialist and add one to turns.
+    - Two things end the run, the word FINISH and a full count of turns. Test for both before you send anybody.
+    - Everything else goes to the node that route.next names, with an update in which turns is one higher. A missing turns counts as 0.
     examples:
     - call: a bill problem
       gives: Command(goto="billing")
@@ -483,8 +485,8 @@ chapters:
     xp: 20
     hints:
     - The specialist goes back to the supervisor without its report.
-    - The update of a Command is applied to the state, like a node's return value.
-    - Return a Command to the supervisor whose update adds the report to messages.
+    - A Command can carry an update as well as a goto (chapter 6). The update is applied like a node's return value.
+    - Keep the goto, and give the Command an update that has the report in a list under messages.
     examples:
     - call: the billing specialist
       gives: a message named billing, back at the supervisor
@@ -499,8 +501,8 @@ chapters:
     xp: 15
     hints:
     - The lookup takes a second and says nothing while it works.
-    - get_stream_writer returns a function; whatever you pass it arrives in the custom stream.
-    - Write a progress dict before the lookup and another one after the tickets are found.
+    - get_stream_writer returns a function. Whatever you give it arrives in the custom stream at that moment.
+    - Get the writer in the first line of lookup. Give it one dictionary with the key progress before the first sleep, and another one between the two sleeps.
     examples:
     - call: stream_mode custom
       gives: two progress events
@@ -509,8 +511,8 @@ chapters:
     xp: 20
     hints:
     - events waits for the whole reply and yields it in one piece.
-    - With stream_mode set to custom and messages, each chunk comes with its mode; messages chunks are a message and its metadata.
-    - Yield custom chunks as progress, and message chunks from the reply node as tokens.
+    - Give stream_mode a list with custom and messages. Then a loop gets pairs of a mode and a chunk, as in the example with the pumps.
+    - A custom chunk is your dictionary, so yield the text under its key. A messages chunk is a pair of a piece and its information, so yield the content only when it is not empty and the node is reply.
     examples:
     - call: python main.py
       gives: progress lines, then the reply in small pieces
@@ -524,22 +526,24 @@ chapters:
     title: steps that are saved
     xp: 20
     hints:
-    - After a crash, resuming the job books the crew and orders the parts again.
-    - A @task call returns a future whose result is saved in the checkpoint; on resume, saved results are reused.
-    - Decorate the three steps with @task and take .result() of each call in repair_job.
+    - After a crash, resuming the job books the crew and orders the parts again. LangGraph does not know what a step is yet.
+    - One line above each of the three functions makes it a task. After that, a call gives a future and not the text.
+    - Mark all three functions with @task. In repair_job, take the result out of every call, also out of the SMS that is appended.
     examples:
-    - call: SMS_FAILS=1 start, then resume
+    - call: a job that crashes at the SMS, then a resume
       gives: one crew, one parts order, one SMS
   - id: approval_in_flow
     title: approval in plain Python
     xp: 20
     hints:
     - A Rs 65,000 job starts without anyone's approval.
-    - interrupt works inside an entrypoint the same way as inside a node.
-    - Over APPROVAL_OVER ask with interrupt, and return a refusal line when the answer does not approve.
+    - Work above the line that books the crew. An if compares the estimate with APPROVAL_OVER, and inside it interrupt hands over the question.
+    - What interrupt gives back is the engineer's answer. A second if, inside the first one, looks at approve and returns a list with the refusal line.
     examples:
-    - call: start J-302 65000
-      gives: __interrupt__ with the estimate
+    - call: a job of Rs 65,000
+      gives: it stops with a question that shows the estimate
+    - call: the answer no, with the note "no budget"
+      gives: "one line, J-302: refused (no budget)"
 - id: testing
   title: Testing graphs
   file: chapters/20-testing.md
@@ -552,21 +556,25 @@ chapters:
     xp: 20
     hints:
     - The test is empty, so it passes even when dirty water goes to the wrong team.
-    - build_graph takes a fake chat model, and invoke returns the final state.
-    - Invoke on a brown-water complaint and assert both the kind and the team.
+    - The worked example above it has the same shape. It needs another complaint, and it must say which team should get it.
+    - Keep what invoke gives back, and compare its team with the name that TEAMS in desk.py has for dirty_water.
     examples:
-    - call: python -m pytest -v
-      gives: test_dirty_water_goes_to_health PASSED
+    - call: your test on the correct desk
+      gives: PASSED
+    - call: your test on a desk that sends dirty water to the repair crew
+      gives: FAILED
   - id: test_interrupts
     title: a test for the pause
     xp: 25
     hints:
     - The test is empty, so a repair that skips the engineer would still pass.
-    - An interrupt needs a checkpointer and a thread id; get_state shows where the run is waiting.
-    - Assert the pause and the waiting node, resume with a refusal, and assert the status and that no reply exists.
+    - Two calls of invoke, both with the same config. The first one has the repair, the second one has her answer in a Command.
+    - After the first call, compare the estimate inside the first interrupt with 65000. After the second one, compare the status, and assert that the key reply is not in the state.
     examples:
-    - call: python -m pytest -v
-      gives: test_big_repair_waits_for_engineer PASSED
+    - call: your test on the correct desk
+      gives: PASSED
+    - call: your test on a desk that replies to the citizen although the engineer said no
+      gives: FAILED
 - id: server
   title: A local server
   file: chapters/21-server.md
@@ -577,22 +585,22 @@ chapters:
     title: a graph the server accepts
     xp: 15
     hints:
-    - langgraph dev refuses to load the graph, and its log says why.
-    - The server saves every thread itself; a graph must not bring its own checkpointer.
-    - Compile without a checkpointer, and remove the import you no longer need.
+    - The server refuses to load the graph, and the log in its terminal says why.
+    - The last line of build_graph gives the graph a checkpointer. The server saves every thread itself.
+    - Call compile with nothing between the brackets, and delete the line that imports InMemorySaver.
     examples:
-    - call: langgraph dev --no-browser --port 2024
-      gives: '{"ok":true}'
+    - call: curl localhost:2024/ok, while the server runs
+      gives: '{"ok":true, ...}'
   - id: sdk_client
     title: talk to the server
     xp: 20
     hints:
-    - ask returns an empty string, so nothing is sent.
-    - runs.wait runs the graph on a thread and returns its final state as a dict.
-    - Send the text as a user message with runs.wait and return the content of the last message.
+    - ask returns an empty text, and nothing is sent.
+    - One method of client.runs waits for the end of the run. It needs the thread, the name of the graph, and the input.
+    - The input is the same dictionary as in the example with "Good morning!", with your text as content. Keep the state that comes back, take the last of its messages, and return what is stored under content.
     examples:
-    - call: python client.py "Any update on my complaints?" "98220"
-      gives: two answers, 9 messages saved by the server
+    - call: '"Any update on my complaints?" and then "98220", on one thread'
+      gives: a question for the phone number, then the two complaints
 - id: deep-agents
   title: Deep Agents
   file: chapters/22-deep-agents.md
@@ -603,22 +611,22 @@ chapters:
     title: a planner with files and a helper
     xp: 20
     hints:
-    - The planner has no data-analyst, and its files live only in memory.
-    - create_deep_agent takes subagents, and a backend decides where its files are.
-    - Pass the analyst as a subagent and a FilesystemBackend rooted at the data folder in virtual mode.
+    - Your planner has nobody to give work to, and what it writes never reaches the folder data/.
+    - The place is the call at the end of build_agent. The letters desk in the step before hands over a list of helpers and a backend there.
+    - Keep the three arguments that are there and add two. subagents is a list that holds the analyst's dict. backend is a FilesystemBackend that starts in the folder root, in virtual mode.
     examples:
-    - call: python main.py
-      gives: data/plan.md written
+    - call: the planner writes /helpers.md
+      gives: data/helpers.md, on your disk
   - id: analyst_subagent
     title: the analyst's tool
     xp: 15
     hints:
-    - The analyst is asked for numbers but has no way to count.
-    - A subagent is a dict; its tools key lists what it may call.
-    - Give the analyst the count_complaints tool.
+    - The analyst is asked for numbers, but it has no tool that can count.
+    - A helper is a dict, and its own tools go under a key of their own, next to its name, description and instruction. Look at the text message writer once more.
+    - The key is called tools, and its value is a list, also when there is only one tool in it. The counting tool is already imported at the top of the file.
     examples:
-    - call: count Station Road leaks
-      gives: '41'
+    - call: How many leaks on Station Road?
+      gives: 'count_complaints answers 41'
 - id: research-team
   title: A research team
   file: chapters/23-research-team.md
@@ -629,9 +637,9 @@ chapters:
     title: one researcher per question
     xp: 15
     hints:
-    - fan_out sends no work, so nothing is researched.
-    - A Send names a node and that run's own input.
-    - Return a Send to research for each question, with the question in its input.
+    - fan_out returns an empty list. The plan has its questions, and nobody works on them.
+    - Look at one_per_tank in the step before. Your list is state["questions"], and your node is research.
+    - One Send for each question, all in one list. The second part of a Send is a small dict, and its key is the one that research reads in its second line.
     examples:
     - call: three questions
       gives: three Sends to research
@@ -639,11 +647,11 @@ chapters:
     title: check every paragraph
     xp: 25
     hints:
-    - check_citations finds no problems, even in a paragraph with no source.
-    - cited holds the source names found in the paragraph; known holds the real ones.
-    - Add a problem when cited is empty, and one for each cited name that is not known.
+    - The list of problems stays empty, whatever the report says.
+    - The place is the end of the loop, where cited is known. Ask two things about each paragraph. Is cited empty? And which of its names are not in known?
+    - First an if for the empty list, with append and the first 60 characters of the paragraph. Then one problem for each name that is not in known, like the crews of the job slips.
     examples:
-    - call: a paragraph citing [council-notes]
+    - call: The council said yes [council-notes].
       gives: unknown source [council-notes]
 - id: capstone
   title: Capstone
@@ -655,9 +663,9 @@ chapters:
     title: every message to its place
     xp: 20
     hints:
-    - Every message goes to other, so nothing is answered.
-    - The intake writes intent with a kind; three kinds have nodes of the same name.
-    - Return the node named after the kind for status, rules and repair, and other for anything else.
+    - Every message ends at other, whatever intake has found in it. So nobody gets a real answer.
+    - The kind is in the dictionary under intent. The parts of the desk have the same names as their kinds, like the desks for bills and connections in the step before.
+    - Take the kind out of the dictionary first. If it is one of the three words status, rules and repair, give that word back. In every other case give back other.
     examples:
     - call: '{"intent": {"kind": "rules"}}'
       gives: rules
@@ -665,9 +673,9 @@ chapters:
     title: the engineer's answer over HTTP
     xp: 25
     hints:
-    - decide returns an empty dict and the repair stays paused.
-    - runs.wait accepts a command instead of an input; a resume command answers a paused run.
-    - Call runs.wait on the thread with a resume command holding approve and note.
+    - decide gives back an empty dictionary and sends nothing to the server. So the repair waits on.
+    - The method is the one that say uses, runs.wait, with the same thread and the same graph. But an answer is not an input. Look at the second call for the valves in the step before.
+    - The command is a dictionary with one key, resume. Its value is what repair reads after interrupt, a dictionary with approve and note. Give back what runs.wait returns.
     examples:
     - call: decide(client, thread, True, "before the evening rush")
       gives: A crew is booked for the main burst at Station Road

@@ -40,9 +40,9 @@ def needs_approval(state: Repair) -> str:
 
 def approval(state: Repair) -> dict:
     print("  (the approval node starts)", flush=True)
-    # TODO (task pause_for_engineer): call interrupt({...}) with the job, the estimate, the brief and
-    #   "question": "Approve this repair?". It pauses the graph; when the engineer answers, interrupt returns her
-    #   answer, a dict like {"approve": True, "note": "..."}. Return {"approved": ..., "note": ...} from it.
+    # TODO (task pause_for_engineer): pause here with a question for the engineer, and give her what she needs to
+    #   decide: job, estimate, brief, and the question itself. Her answer is a dictionary with approve and, perhaps,
+    #   note. Return approved and note for the state.
     return {"approved": True, "note": ""}
 
 
@@ -72,8 +72,8 @@ def build_graph(checkpointer):
 
 def decide(app, job: str, approve: bool, note: str = "") -> dict:
     """The engineer's answer: resume the paused job with it."""
-    # TODO (task resume_with_decision): invoke the app with Command(resume={"approve": approve, "note": note}) and
-    #   the job's config {"configurable": {"thread_id": job}}, and return the result.
+    # TODO (task resume_with_decision): the job waits in its own thread. Continue it with her answer, a dictionary
+    #   with approve and note, and return the state.
     return {}
 
 

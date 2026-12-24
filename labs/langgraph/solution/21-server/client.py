@@ -17,4 +17,4 @@ if __name__ == "__main__":
         print(f"> {text}")
         print(f"  {ask(client, thread['thread_id'], text)}")
     saved = client.threads.get_state(thread["thread_id"])["values"]["messages"]
-    print(f"(thread {thread['thread_id'][:8]}: {len(saved)} messages saved by the server)")
+    print(f"(thread ...{thread['thread_id'][-8:]}: {len(saved)} messages saved by the server)")

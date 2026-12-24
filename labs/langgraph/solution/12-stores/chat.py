@@ -11,7 +11,8 @@ from langgraph.store.memory import InMemoryStore
 from pydantic import BaseModel, Field
 
 SYSTEM = ("You are Harsh, the complaint desk of the Ujjwal Nagar Water Board, answering on WhatsApp. Reply in "
-          "{language}, in at most two short sentences. Never promise a time: say a crew will be assigned.")
+          "{language}, in at most two short sentences. Write plain text without dashes. Never promise a time: say a crew "
+          "will be assigned.")
 NOTE = "Read the citizen's message. If they ask Harsh to reply in a particular language, name it; otherwise null."
 
 

@@ -10,7 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from tickets import TICKETS
 
 REPLY = ("You are Harsh, the complaint desk of the Ujjwal Nagar Water Board. Write the citizen a short update from the "
-         "ticket facts below, one sentence per ticket. Use only these facts.")
+         "ticket facts below, one sentence per ticket. Use only these facts, in plain text, with commas instead of dashes.")
 
 
 class Ask(TypedDict, total=False):
@@ -25,11 +25,11 @@ def model():
 
 
 def lookup(state: Ask) -> dict:
-    # TODO (task progress_events): write = get_stream_writer(), then write({"progress": "finding your tickets"}) here,
-    #   and write({"progress": f"found {len(found)}, checking the crew schedule"}) after the tickets are found.
+    # TODO (task progress_events): tell the stream what is happening before each of the two waits: first that you are
+    #   finding the tickets, then how many you found and that you are checking the crew schedule.
     found = [(tid, t) for tid, t in TICKETS.items() if t["phone"] == state["phone"]]
     time.sleep(0.5)  # the real ticket system is slow
-    time.sleep(0.5)
+    time.sleep(0.5)  # and so is the crew schedule
     facts = "\n".join(f"{tid}: {t['kind']}, {t['status']}, {t['crew']}, {t['visit']}" for tid, t in found)
     return {"facts": facts}
 
@@ -50,7 +50,7 @@ def build_graph():
 
 def events(app, phone: str):
     """Yield ("progress", text) and ("token", text) as the run goes, for a chat screen to show at once."""
-    # TODO (task stream_tokens): loop over app.stream({"phone": phone}, stream_mode=["custom", "messages"]), which
-    #   gives (mode, chunk) pairs. For "custom", yield ("progress", chunk["progress"]). For "messages", chunk is
-    #   (message, meta): yield ("token", message.content) when meta["langgraph_node"] == "reply" and there is content.
+    # TODO (task stream_tokens): stream the run with your own events and with the model's pieces, and yield each one as it
+    #   comes. Leave out empty pieces, and pieces from any other node than reply. The line below waits for the whole reply
+    #   and yields it in one piece.
     yield "token", app.invoke({"phone": phone})["reply"]

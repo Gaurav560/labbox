@@ -1,12 +1,11 @@
-:::step{type=story title="Four seconds of nothing"}
-A citizen asks Harsh for an update in the board's chat app. Harsh looks up the tickets (the ticket system is slow: about
-a second), then a model writes the reply (two or three seconds more). For almost four seconds the screen shows nothing.
-People tap again, close the app, or call the helpline, which is exactly what the chat was meant to prevent.
+:::step{type=story title="Three seconds of nothing"}
+A citizen asks Harsh for an update in the board's chat app. Harsh looks up the tickets, and the ticket system is slow: about
+a second. Then a model writes the reply, which takes another second or two. For almost three seconds the screen shows
+nothing. People tap again, close the app, or call the helpline, which is exactly what the chat was meant to prevent.
 
-Nothing about the work can be made much faster. What can change is what the citizen **sees** while it happens:
-"finding your tickets...", "checking the crew schedule...", and then the reply appearing word by word, starting long
-before it is finished. LangGraph streams all of that from a running graph: progress events written by your nodes, and
-the model's tokens as they arrive.
+Not much can be done about the work itself. What can change is what the citizen **sees** while it happens: "finding your
+tickets", "checking the crew schedule", and then the reply, appearing piece by piece long before it is finished. LangGraph
+streams all of that from a running graph: progress events written by your nodes, and the model's words as they arrive.
 
 :::mission
 Send progress events from the slow lookup node, then stream progress and the reply's tokens together, the way a chat
@@ -20,11 +19,12 @@ A program that works silently looks exactly like a program that has stopped. Peo
 assume the worst.
 :::
 
-In **1968** Robert B. Miller measured how people experience waiting at a computer, and Jakob Nielsen restated the limits in
-**1993**: about **0.1 seconds** feels instant, about **1 second** keeps the user's train of thought, and after about
-**10 seconds** attention is lost unless the system shows progress. Teleprinters had always shown text as it came, one
-character at a time. The web got a standard way to push events to a page with **Server-Sent Events** (**2006**), and in
-**November 2022** ChatGPT made the word-by-word answer the normal face of a language model.
+In **1968** Robert B. Miller described how people experience waiting at a computer, and Jakob Nielsen put the limits into
+three numbers in **1993**: about **0.1 seconds** feels instant, about **1 second** keeps the user's train of thought, and after
+about **10 seconds** attention is lost unless the system shows progress. Teleprinters had always shown text as it came, one
+character at a time. A first web browser received events pushed by a server in **2006**, with **Server-Sent Events**, which
+later became a web standard. And in **November 2022** ChatGPT made the word-by-word answer the normal face of a language
+model.
 
 :::solved
 **The first sign of life in well under a second**, and the answer readable while it is still being written.
@@ -45,95 +45,188 @@ A Teletype Model 33 ASR from 1968.
 :::
 
 :::step{type=concept title="Progress from inside a node" file="18-streaming/stream.py" line="27-34"}
-Any node can send its own events to the stream with a **stream writer**:
+A node can send events of its own while it is still running. It asks LangGraph for a **stream writer**, which is a function.
+Whatever the node gives to that function comes out of the stream at once. Here the night watch checks its pumps, half a
+second for each:
 
 ```python
 from langgraph.config import get_stream_writer
 
-def lookup(state):
-    write = get_stream_writer()
-    write({"progress": "finding your tickets"})
-    ...
+def check_pumps(state: Round) -> dict:
+    tell = get_stream_writer()
+    for number, pump in enumerate(state["pumps"], start=1):
+        tell({"progress": f"pump {number} of {len(state['pumps'])}: {pump}"})
+        time.sleep(0.5)     # measuring takes a while
+    return {}
+
+for chunk in app.stream({"pumps": ["Canal Road", "Dam Road", "Old Market"]}, stream_mode="custom"):
+    print(f"{time.perf_counter() - start:.1f} s", chunk)
 ```
 
-Whatever you pass to `write` comes out of `app.stream(..., stream_mode="custom")`, at the moment it is written, while the
-node is still running. It is ignored when nobody streams `custom` (a plain `invoke`), so the node works the same either
-way. One catch for tests: the writer needs a running graph. We called `lookup({"phone": "98220"})` directly, as a
-unit test might, and got `RuntimeError: Called get_config outside of a runnable context`. Test such a node through the
-graph (chapter 20).
+```text
+0.0 s {'progress': 'pump 1 of 3: Canal Road'}
+0.5 s {'progress': 'pump 2 of 3: Dam Road'}
+1.0 s {'progress': 'pump 3 of 3: Old Market'}
+```
+
+The three events arrived one by one, not together at the end of the node. `stream_mode="custom"` is the mode for your own
+events. If nobody asks for it, for example in a plain `invoke`, the events are dropped and the node works as before.
+
+One catch for tests: the writer needs a running graph. We called `lookup({"phone": "98220"})` directly, as a unit test might,
+and got `RuntimeError: Called get_config outside of a runnable context`. Test such a node through its graph (chapter 20).
 :::
 
 :::step{type=task task=progress_events title="Your turn: progress from a node" file="18-streaming/stream.py" line="27-34"}
-In `lookup`:
+**The goal:** the citizen sees what the slow lookup is doing.
 
-1. at the start, `write = get_stream_writer()` and `write({"progress": "finding your tickets"})`;
-2. after the tickets are found, `write({"progress": f"found {len(found)}, checking the crew schedule"})`.
+`lookup` waits twice: for the ticket system, and for the crew schedule. Send one event before each wait. Each event is a
+dictionary with the key `progress`:
 
-The usual slip: writing a plain string, `write("finding your tickets")`. The node still runs, but `events` reads
-`chunk["progress"]`, and a string has no such key. We tried it: `TypeError: string indices must be integers, not
-'str'`.
+| When | The text |
+|---|---|
+| before the first wait | `finding your tickets` |
+| before the second wait | `found 2, checking the crew schedule`, with the number of tickets in `found` |
+
+`get_stream_writer` is already imported.
+
+**It works when** the first event arrives at once and the second one half a second later.
+
+The usual slip: sending a bare text instead of a dictionary. The node still runs, but the next task reads the key
+`progress`, and a text has no keys. We tried it: `TypeError: string indices must be integers, not 'str'`.
+
+Watch only your own events:
+
+```bash run
+cd /workspace/18-streaming && python - <<'EOF'
+import time
+
+from stream import build_graph
+
+start = time.perf_counter()
+for chunk in build_graph().stream({"phone": "98220"}, stream_mode="custom"):
+    print(f"{time.perf_counter() - start:.1f} s", chunk)
+EOF
+```
+
+```text
+0.0 s {'progress': 'finding your tickets'}
+0.5 s {'progress': 'found 2, checking the crew schedule'}
+```
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Several stream modes at once" file="18-streaming/stream.py" line="51-56"}
-`stream_mode` can be a list; then each item is a `(mode, chunk)` pair:
+You have seen three stream modes. With the fourth, `"messages"`, the answer of a model arrives piece by piece:
 
 | Mode | Each chunk | Use it for |
 |---|---|---|
 | `"values"` | the whole state after each step | debugging, simple screens |
-| `"updates"` | `{node: its update}` after each step | following the steps (as in most chapters) |
-| `"custom"` | whatever a node passed to its stream writer | progress, partial results |
-| `"messages"` | `(message chunk, metadata)` for every token a model produces, in any node | showing the reply as it is written |
+| `"updates"` | `{node: its update}` after each step | following the steps, as in most chapters |
+| `"custom"` | whatever a node gave to its stream writer | progress, partial results |
+| `"messages"` | a pair: a piece of a message, and information about it | showing an answer while it is written |
 
-`"messages"` works even though the node calls `model().invoke(...)`: LangGraph asks the model to stream underneath. The
-metadata says which node the tokens came from (`meta["langgraph_node"]`), so the screen shows only the reply node's words,
-not those of a classifier or a checker running elsewhere in the graph.
+`stream_mode` can also be a list. Then every item is a pair of the mode and its chunk. The night watch's graph has a second
+node, `write_report`, in which a model writes a short report:
+
+```python
+for mode, chunk in app.stream({"pumps": ["Canal Road", "Dam Road"]}, stream_mode=["custom", "messages"]):
+    if mode == "custom":
+        print(mode, chunk)
+    else:
+        piece, meta = chunk
+        print(mode, meta["langgraph_node"], repr(piece.content))
+```
+
+```text
+custom {'progress': 'pump 1 of 2: Canal Road'}
+custom {'progress': 'pump 2 of 2: Dam Road'}
+messages write_report ''
+messages write_report 'Can'
+messages write_report 'al'
+messages write_report ' Road'
+messages write_report ' and'
+messages write_report ' Dam'
+messages write_report ' Road'
+messages write_report ' pumps'
+messages write_report ' run'
+messages write_report ' well'
+messages write_report '.'
+messages write_report ''
+messages write_report ''
+messages write_report ''
+```
+
+Three things to see here:
+
+- The pieces are **tokens**, the units in which a model writes. They are not always whole words.
+- Some pieces are empty. The model's first and last pieces carry other information, but no text.
+- `meta["langgraph_node"]` names the node in which the model is writing. In a graph with a classifier or a checker, those
+  models send their pieces too, and nobody wants to read them on a citizen's screen.
+
+The node itself did not change for this. It still calls `invoke`. LangGraph notices that somebody asked for `"messages"`, and
+lets the model stream.
 
 :::diagram{name="lg-stream"}
-One real run (26 November) on a time line: what the citizen would see, and when.
+An earlier run on a time line: what the citizen would see, and when.
 :::
 :::
 
-:::step{type=task task=stream_tokens title="Your turn: the reply token by token" file="18-streaming/stream.py" line="51-56"}
-Finish `events(app, phone)`:
+:::step{type=task task=stream_tokens title="Your turn: the reply piece by piece" file="18-streaming/stream.py" line="51-56"}
+**The goal:** one stream for the chat screen, with the progress first and then the reply while it is written.
 
-1. loop over `app.stream({"phone": phone}, stream_mode=["custom", "messages"])`, getting `mode, chunk`;
-2. for `"custom"`, `yield "progress", chunk["progress"]`;
-3. for `"messages"`, `message, meta = chunk`, and `yield "token", message.content` when `meta["langgraph_node"] ==
-   "reply"` and the content is not empty.
+Finish `events(app, phone)`. Now it waits for the whole reply and hands it over in one piece. It is a **generator**: a function
+with `yield`. Each `yield` hands one pair to the program that called it, and then the function goes on. Run the graph with the
+two modes `custom` and `messages`, and hand over these pairs as they come:
 
-The usual slip: leaving out the empty-content check. We counted: one run sent **4** empty chunks (the model's first
-and last pieces carry no text), which a screen would draw as nothing, or count as tokens.
+| What arrives | What to `yield` |
+|---|---|
+| a progress event | `"progress"` and its text |
+| a piece of text from the node `reply` | `"token"` and the piece |
+| an empty piece, or a piece from another node | nothing |
+
+**It works when** the two progress texts come first, then many small pieces, and the pieces together are the whole reply.
+
+The usual slip: leaving out the test for empty pieces. We counted 4 of them in one reply. A screen that counts pieces, or
+starts a new line for each, would show it.
 
 ```bash run
 cd /workspace/18-streaming && python main.py
 ```
 
+You should see two progress lines, and then the reply with a `|` after every piece.
+
 Press **Check**.
 :::
 
 :::step{type=try title="What the citizen's screen would show"}
-```text
-$ python main.py
-[0.00s] ... finding your tickets
-[0.50s] ... found 2, checking the crew schedule
-[2.22s] first token
-For| ticket| T|-|447|1|,| the| East| Zone| Crew| |2| has| been| assigned| to| address| the| no| water| issue| and| will| be| working| on| it| Wednesday| from| |8|:|00| to| |11|:|00|.| Regarding| ticket| T|-|447|5|,| a| water| sample| has| been| taken| by| the| health| team|,| and| the| lab| results| are| expected| by| Wednesday| at| |18|:|00|.|
-[3.73s] done, 72 chunks
+```bash run
+cd /workspace/18-streaming && python main.py
 ```
 
-Each `|` marks where one chunk ended. The tokens are the model's own pieces: "T", "-", "447", "1" for a ticket number,
-a space glued to the front of most words.
+One of our runs:
 
-We ran it twice more on 26 November: the progress events came at 0.00 s and 0.50 s again; the first token at 2.27 s and
-2.50 s; the end at 3.09 s and 3.39 s, after 73 and 72 chunks. Model times vary a little; the shape does not.
+```text
+[0.00s] ... finding your tickets
+[0.50s] ... found 2, checking the crew schedule
+[2.35s] first token
+T|-|447|1|:| An| East| zone| crew| |2| has| been| assigned|,| with| a| visit| scheduled| for| Wednesday| between| |8|:|00| and| |11|:|00|.
+|T|-|447|5|:| The| health| team| has| taken| a| water| sample|,| with| lab| results| expected| by| Wednesday| |18|:|00|.|
+[2.71s] done, 57 chunks
+```
 
-Read the times of the run above. The first sign of life came at **0.00 s**, and the second at 0.50 s. The model call started at about
-1.0 s; its first token arrived at **2.22 s**, and the last at **3.73 s**. Without streaming the citizen would see nothing
-for 3.73 seconds; with it, the longest silence is the 1.7 seconds between the second progress event and the first
-token (a third event, "writing your reply", would cut that too), and the reply can be read while it is written. The work
-took exactly as long as before.
+A `|` marks where a piece ended. The ticket number came in four pieces, `T`, `-`, `447` and `1`, and most words bring the
+space in front of them along.
+
+Now read the times. The first sign of life came at **0.00 s** and the second at 0.50 s. The lookup was finished at about 1 second,
+and the model began. Its first token arrived at **2.35 s**, the last at **2.71 s**. In two more runs the first token came at
+2.14 s and 2.52 s, and the end at 2.50 s and 3.03 s. The progress events never moved.
+
+Without streaming, the citizen would look at an empty screen for 2.71 seconds. With it, the longest silence is the time
+between the second event and the first token, almost two seconds. A third event, "writing your reply", would cut that in
+two.
+
+The work took exactly as long as before. Only the waiting feels different.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -141,36 +234,36 @@ took exactly as long as before.
 You call `app.invoke({"phone": "98220"})` on this graph, with the stream writer still in `lookup`. What happens to the
 progress events?
 :::
-- [ ] invoke fails
-- [x] Nothing: with no one streaming "custom", the writer's events are dropped, and the result is the same
-- [ ] They are added to the state
+- [x] Nobody receives them, and the result is the same
+- [ ] They are added to the state, under the key `progress`
+- [ ] `invoke` stops with an error, because nobody reads the stream
 :::explain
-We tried it: `invoke` returned the usual state (`phone`, `facts`, `reply`), with no sign of the events. Stream writers
-only matter to a caller that asks for the custom stream.
+We tried it: `invoke` returned the usual state, `phone`, `facts` and `reply`, with no sign of the events. A stream writer only
+matters to a caller that asks for the custom stream.
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why filter tokens by `meta["langgraph_node"] == "reply"`?
+Why does `events` look at `meta["langgraph_node"]`?
 :::
-- [x] Other nodes may call models too (a classifier, a checker), and their tokens are not for the citizen
-- [ ] The messages mode needs a filter
-- [ ] To make it faster
+- [ ] The mode `messages` gives nothing until the name of a node is asked for
+- [x] Other nodes may call a model too, and their words are not for the citizen
+- [ ] The reply arrives sooner when only the pieces of one single node have to be read
 :::explain
-In chapter 14's graph, a checker's labels would otherwise appear on the citizen's screen.
+In the graph of chapter 14, the labels of the checker would otherwise appear on the citizen's screen.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-What did streaming change about the run's total time?
+What did streaming change about the total time of the run?
 :::
-- [ ] It halved it
+- [ ] It halved it, because the reply is read and written at the same time
+- [ ] It made it longer, because every small piece has to be sent on its own
 - [x] Nothing: it changed what the citizen sees while waiting
-- [ ] It made it longer
 :::explain
-Streaming is about perceived waiting: the first visible sign of progress, and reading while the model writes.
+Streaming is about how the waiting feels: an early sign of progress, and a reply that can be read while it is written.
 :::
 :::
 
@@ -183,7 +276,11 @@ other requests.
 
 **Subgraphs.** Add `subgraphs=True` to see events from inside subgraphs too, each with its namespace (chapter 16).
 
-**Tokens are not words.** Never split or count on tokens in the screen code; show them as they come.
+**Tokens are not words.** Screen code should never expect whole words in a piece. Show the pieces as they come.
+
+**A newer form of the chunks.** With `version="v2"` in the call, every chunk is a dictionary with the same three keys,
+whatever modes you ask for: `type` (the mode, such as `"custom"`), `ns` (the namespace, empty for the outer graph) and `data`.
+Without it, the form depends on the modes, as in this chapter.
 :::
 
 :::step{type=recap}
@@ -191,12 +288,12 @@ You can now:
 
 - send progress events from inside a node with `get_stream_writer`;
 - stream several modes at once and tell them apart;
-- show a model's reply token by token, only from the node that talks to the citizen;
-- measure what streaming changes: time to the first sign of life, not total time.
+- show a model's reply piece by piece, only from the node that talks to the citizen;
+- measure what streaming changes: the time to the first sign of life, not the total time.
 
 Next, chapter 19: the Functional API, the same durable machinery in plain Python functions.
 
 :::photo{src="/lesson-images/langgraph/lg-18-notes.webp" alt="Handwritten notes titled Streaming, show progress while the work happens: a node sends progress with get_stream_writer, and stream_mode custom and messages together give progress and the reply tokens as they arrive; 0.00 seconds finding your tickets, 0.50 seconds found 2, the model starts, 2.27 seconds first token, 3.09 seconds done; the same total time with no long silent wait; filter tokens to the reply node; 4 empty chunks, so check the content; a node called outside a run raises RuntimeError" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. Its times come from an earlier run.
 :::
 :::

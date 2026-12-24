@@ -39,9 +39,9 @@ def build_parallel():
     graph.add_node("zone_lookup", zone_lookup)
     graph.add_node("history_lookup", history_lookup)
     graph.add_node("assign", assign)
-    # TODO (task parallel_branches): run both lookups at the same time, then assign once both are done: an edge from
-    #   START to "zone_lookup", one from START to "history_lookup", and graph.add_edge(["zone_lookup",
-    #   "history_lookup"], "assign") (a list: assign waits for every node in it).
+    # TODO (task parallel_branches): the three nodes are there, but no edge leads to them. Let the two lookups start the
+    #   run together, in the same step, and let assign run once, when both of them are done. (assign needs the zone and
+    #   the number of past complaints.)
     graph.add_edge("assign", END)
     return graph.compile()
 
@@ -85,8 +85,8 @@ def grade_notice(state: Notice) -> dict:
 
 def next_step(state: Notice) -> str:
     """Done when the notice is good, or after MAX_DRAFTS drafts; otherwise write again with the feedback."""
-    # TODO (task evaluator_loop): return END when state["good"] is true or state["drafts"] has reached MAX_DRAFTS;
-    #   otherwise return "write_notice", to draft again with the grader's feedback.
+    # TODO (task evaluator_loop): decide after each grade whether the loop is over. Look at the grade and at the number
+    #   of drafts; when the loop is not over, the notice goes back to its writer.
     return END
 
 

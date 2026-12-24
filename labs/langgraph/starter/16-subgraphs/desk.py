@@ -29,15 +29,15 @@ def to_office(state: Ticket) -> str:
 
 def repairs(state: Ticket) -> dict:
     """Translate a ticket into the repair office's language, run its graph, and translate the answer back."""
-    # TODO (task map_state): invoke REPAIRS with {"job": state["ticket"]}, and return {"repair_log": result["log"]}.
+    # TODO (task map_state): run the repair office's graph for this ticket, and return its log as the ticket's repair log.
     return {}
 
 
 def build_graph():
     graph = StateGraph(Ticket)
     graph.add_node("triage", triage)
-    # TODO (task add_subgraph): add the billing office's compiled graph itself as the node "billing":
-    #   graph.add_node("billing", build_billing()). It shares the keys phone and verdict with Ticket.
+    # TODO (task add_subgraph): the node billing should be the billing office's own graph, not this empty function. The two
+    #   graphs share the keys phone and verdict.
     graph.add_node("billing", lambda state: {})
     graph.add_node("repairs", repairs)
     graph.add_edge(START, "triage")
