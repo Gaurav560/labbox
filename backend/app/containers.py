@@ -15,6 +15,7 @@ import tarfile
 import tempfile
 import time
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -622,10 +623,34 @@ def chapter_services(session: Session, user: User, lab: LabConfig, chapter_id: s
             _setups_again(session, ws)
 
 
+# What Docker answers when a Sysbox machine takes longer to end than Docker waits: it goes on ending, and a few seconds later
+# all is well.
+STILL_ENDING = ("did not receive an exit event", "is already in progress")
+
+
+def _until_ended(name: str, action: Callable[[], None]) -> None:
+    """Stop or remove a machine. A busy computer needs more time than Docker allows a machine with a Docker of its own
+    (seen in 2 of 30 resets): ask again a little later, instead of showing the learner an error."""
+    for wait in (2, 4, 8, 0):
+        try:
+            return action()
+        except NotFound:
+            return
+        except APIError as e:
+            if not wait or not any(s in str(e) for s in STILL_ENDING):
+                raise
+            log.warning("%s is still ending: %s", name, e)
+            time.sleep(wait)
+
+
+def remove_machine(c: Container) -> None:
+    _until_ended(c.name, lambda: c.remove(force=True))
+
+
 def stop_workspace(name: str) -> None:
     c = _get(name)
     if c is not None and c.status == "running":
-        c.stop(timeout=5)
+        _until_ended(name, lambda: c.stop(timeout=5))
         log.info("Stopped container %s", name)
 
 
@@ -673,7 +698,7 @@ def _recreate(c: Container, lab: LabConfig, ws: Workspace, why: str, upto: int |
         home = _own_home(c)
     except (APIError, docker.errors.NotFound, tarfile.TarError):
         log.warning("Could not copy the home folder of %s; it starts fresh", ws.container_name)
-    c.remove(force=True)
+    remove_machine(c)
     log.info("Recreating %s %s", ws.container_name, why)
     if lab.uses_lab_network:
         services.ensure_services(lab, ws, upto)
@@ -731,7 +756,7 @@ def reset_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
     with shared.lock(ws.container_name):
         c = _get(ws.container_name)
         if c is not None:
-            c.remove(force=True)
+            remove_machine(c)
             log.info("Removed container %s for reset", ws.container_name)
         services.remove_services(lab, ws, wipe_data=True)
         workspace_files.clear_dir(Path(ws.volume_path))
@@ -770,6 +795,9 @@ def stop_idle(session: Session, older_than: datetime) -> list[str]:
                 stopped.append(ws.container_name)
             except NotFound:
                 pass
+            except APIError as e:  # one machine that does not end must not keep the others running; the next round tries again
+                log.warning("Could not stop the idle machine %s: %s", ws.container_name, e)
+                continue
             try:
                 services.stop_services(get_lab(ws.lab_id), ws)  # the group stops as one unit
             except HTTPException:

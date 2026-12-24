@@ -128,7 +128,7 @@ def _act(session: Session, admin: User, container: str, action: str) -> None:
         # next start builds a fresh machine from them).
         with shared.lock(ws.container_name, wait=60):
             try:
-                containers.client().containers.get(ws.container_name).remove(force=True)
+                containers.remove_machine(containers.client().containers.get(ws.container_name))
             except NotFound:
                 pass
             try:

@@ -29,6 +29,11 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - The terminal no longer traps a learner in `less`: `PAGER=cat` in every lab machine.
 - The AI model: gpt-6-luna for labs, tutor and design grading, gpt-6.1-terra for custom labs. The gateway translates what
   newer models refuse (`max_tokens`, `stop`, penalties, tools with reasoning). 60 calls a minute instead of 20.
+- **Many model calls at the same moment ended an AI lab's connection to the model for good** (the live version too). A lab
+  machine reaches the gateway through a small relay beside it, which makes one process per call and was allowed 64. The 64th
+  call at once ended the relay itself, and every later call failed until the learner opened the lab again. 300 calls fit now,
+  Docker starts a relay that ended again within two seconds, and a relay of an earlier release is replaced when its lab is
+  opened. `tests/test_llm_docker.py`.
 - The backend says at start-up when a setting names an OpenAI model with an end date (the caption model of Jarvis and the
   image model for covers have one in February 2027).
 - The tutor and the design grader answered well with the new model: three tutor questions (no solution given away, also
@@ -78,6 +83,9 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - Listing machines no longer fails when another learner's machine is removed at that moment.
 - A chapter whose setup takes minutes (Kubernetes) says so instead of "a few seconds".
 - Pages ask again when a read meets no network or a restarting server for a moment (never for a change).
+- "Reset lab" failed now and then in the Docker and Kubernetes labs on a very busy computer (2 of 30 times): a machine with a
+  Docker of its own may need longer to end than Docker waits for it. The site asks again now, for up to 14 seconds, and one
+  such machine no longer keeps other idle machines running. `tests/test_still_ending.py`.
 - A learner's break (the machine stops ten minutes after the page closes):
   - Docker and Kubernetes machines came back without Docker from the second break on, in the live version too: dockerd
     met its own old pid file. The machine removes it at every start and starts Docker again if it ever ends. Tested with
@@ -120,20 +128,23 @@ corrected; what a whole new chapter would need is in `COURSE_GAPS.md`)
   nearest places, JSON and search; its documentation page opens in the Preview.
 - **Express, a real API**: Node 26; a route that stayed open is closed; ownership, JWT, cookies with CSRF, uploads and the debugger.
 - **FastAPI**: 0.168; the last chapter let two people claim one item at the same moment: rebuilt.
-- **Spring Boot**: 4.2.1 on Java 25; three chapters refused what the lesson itself says; checks test what the task says.
-- **Postgres on call**: four tasks could not be done in the terminal at all; sizes and plans measured again; the last chapters fit the
-  learner's disk space.
-- **System design, a rate limiter**: Redis 8.12, k6 2.4; the start script said that a crashed app was running.
+- **Spring Boot**: 4.2.1 on Java 25; three chapters refused what the lesson itself says; checks test what the task says; nine more
+  steps, and the app packed into a Docker image.
+- **Postgres on call**: four tasks could not be done in the terminal at all, and one chapter did not open now and then; sizes and
+  plans measured again; the last chapters fit the learner's disk space.
+- **System design, a rate limiter**: Redis 8.12, k6 2.4; Check refused right answers now and then (it does not any more: every
+  right answer, pressed five times); the start script said that a crashed app was running.
 - **Linux on call**: a watchdog that also cures a frozen app; every command starts in its own folder.
 - **Docker from zero to ship** and **Kubernetes from zero**: Docker comes back after every break; every chapter works when it is
   opened first; k3s 1.37.
-- **Your own AI agent from scratch**: a grader that catches wrong answers, a trim that keeps the question, a dry run that saves nothing.
+- **Your own AI agent from scratch**: a grader that catches wrong answers, a trim that keeps the question, a dry run that saves nothing,
+  tools that read files and cannot leave their folder.
 - **RAG and vector databases**: a capstone that filters before it cuts; a collection that stays on disk, agentic RAG, better questions
   and checked answers.
 - **LangChain**, **LangGraph**, **LangChain4j**, **Spring AI**: today's releases, every answer, count and price captured again with
   gpt-6-luna; tasks that ask for a decision instead of a copy.
 - **Build MCP servers** and **MCP in production**: Spring AI 2.1.1 and Java 25; two lessons that taught unsafe code corrected; checks
-  that try the safety rules.
+  that try the safety rules; the MCP Inspector runs in the learner's own machine.
 - **Agent security**: every attack measured again on gpt-6-luna; finished code that was itself unsafe repaired.
 - **Evals and observability**: Phoenix, the screen with the traces, ended in every learner's machine right after its start: it runs
   again (23.2). The last chapter follows its own release rules now. The recorded week stays that of gpt-4o-mini, because the experts'
