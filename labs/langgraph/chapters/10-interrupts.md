@@ -357,8 +357,8 @@ lower the estimate, and the node writes it into the state.
 useful for debugging; for real approvals, `interrupt` inside the node is clearer.
 
 **A new version while jobs wait.** A paused job can wait for days. In the meantime somebody releases a new `repair.py`, and
-LangGraph always runs the newest code, for old jobs too. Most changes do no harm: a new key, another edge, a better prompt. One
-kind is dangerous: a node gets a new name, or goes away. Try it with a job that waits at `approval`:
+LangGraph always runs the newest code, for old jobs too. Most changes do no harm: a new key, another edge, a better prompt. A new
+name does harm. First the name of a node. Try it with a job that waits at `approval`:
 
 ```bash run
 cd /workspace/10-interrupts && python main.py start J-205 "Replace the main valve" "Dam Road" 72000
@@ -377,6 +377,12 @@ python main.py decide J-205 yes "Go ahead"
 
 Before you rename or remove a node, look for jobs that still wait there. Or keep the old node in the graph until the last of them
 is finished.
+
+The same is true for a key of the state, because LangGraph finds a saved value by the name of its key. We renamed `estimate` to
+`cost` in `repair.py` while J-205 waited, and then said yes. `state["cost"]` stopped the run with `KeyError: 'cost'`. The 72,000
+rupees were still saved, but under the old name. With `state.get("cost")` it is worse: no error at all, and a crew is booked for a
+repair whose cost nobody knows. So let the new version read both names until the last waiting job is finished:
+`state.get("cost", state.get("estimate"))`, with both keys in the state class.
 
 **A newer form of the result.** With `invoke(..., version="v2")` you get an object instead of a dictionary: the state is in
 `result.value` and the questions are in `result.interrupts`. In LangGraph 1.3.6 the form with `"__interrupt__"` is still the

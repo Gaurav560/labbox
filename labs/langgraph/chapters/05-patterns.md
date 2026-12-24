@@ -265,7 +265,8 @@ not the sum. (Measured with two nodes that each wait one second: the step took 1
 **Python checks first.** In an evaluator loop, put cheap exact checks (required words, length, dates) before the model
 grader; only text that passes them costs a grading call.
 
-**Patterns combine.** Harsh in Part 4 is a chain whose steps include a router, a parallel join and an approval loop.
+**Patterns combine.** The finished Harsh in Part 4 begins with a router. Two of its branches are agents, which go round in a loop
+of model and tools. A third one stops and waits until the engineer has answered.
 :::
 
 :::step{type=recap}

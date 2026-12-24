@@ -1,0 +1,250 @@
+{
+ "lab": "mcp-servers",
+ "topics": [
+  {
+   "topic": "What MCP is for: hosts, clients and servers",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-on-the-wire.md: Why a protocol for tools; Hosts, clients and servers",
+   "why": ""
+  },
+  {
+   "topic": "What travels on the wire: JSON-RPC messages, how a connection opens, status codes",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-on-the-wire.md: JSON-RPC: three kinds of message; The lifecycle and the headers; Watch the wire with wire.sh",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "A first server with a first tool",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-on-the-wire.md: Your turn: switch on the server; A tool is a method with a description; Your turn: the first tool",
+   "why": ""
+  },
+  {
+   "topic": "Names, titles and descriptions that help a model choose",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-structured-results.md: Since chapter 1: tools a model can choose; Your turn: the service_status tool",
+   "why": ""
+  },
+  {
+   "topic": "Tool inputs: types, closed lists, required or not, and checking them",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-structured-results.md: Closed lists, and Spring AI checks them for you; 03-tool-errors.md: Your turn: dates a model can correct",
+   "why": ""
+  },
+  {
+   "topic": "Structured results with an output schema",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-structured-results.md: Text for people, structure for programs; Your turn: the service_status tool; Your turn: a valid result for healthy services",
+   "why": ""
+  },
+  {
+   "topic": "Errors a model can act on, and errors of the protocol",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-tool-errors.md: Two kinds of failure; What a good error says; Your turn: dates a model can correct; Your turn: close matches for an unknown id",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Labels on tools: read-only, destructive, safe to repeat",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-honest-writes.md: Four hints about behaviour; Hints, not guarantees; Your turn: read-only labels, and a safe acknowledge; Your turn: rollback_deploy",
+   "why": ""
+  },
+  {
+   "topic": "Tools for whole jobs instead of one tool per API endpoint; keeping their number small",
+   "before": "partly",
+   "now": "partly",
+   "where": "10-client.md: Go deeper: clients in practice",
+   "why": "Two sentences say that many tools cost money and mistakes; tools for whole jobs instead of one per endpoint are not explained, and nothing is built."
+  },
+  {
+   "topic": "A server in front of an API or a database you already have",
+   "before": "partly",
+   "now": "partly",
+   "where": "01-on-the-wire.md: A tool is a method with a description; 09-stdio.md: Go deeper: stdio in practice",
+   "why": "The lowest kind of partly: only passing remarks (a real company would use a database; real servers usually call a shared API), as before the repair; nothing is put in front of an existing system."
+  },
+  {
+   "topic": "Resources, templates for many similar resources, and links to them from a tool's answer",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-prompts.md: Since chapter 4: documents to read; Your first resource; What is not there, and a link instead of a copy; 06-pagination.md: Since chapter 5: pictures in a JSON protocol",
+   "why": ""
+  },
+  {
+   "topic": "Prompts a person picks from a menu",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-prompts.md: Prompts are picked by people; Your turn: write_postmortem; The brief meets a model",
+   "why": ""
+  },
+  {
+   "topic": "Suggestions while an argument is being typed",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-prompts.md: Completions: suggestions while typing; Your turn: complete as they type",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Long lists in pages",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-pagination.md: Cursors, not page numbers; Worked example: an opaque cursor in Java; Your turn: pages of past incidents",
+   "why": ""
+  },
+  {
+   "topic": "Pictures and other binary results",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-pagination.md: Since chapter 5: pictures in a JSON protocol",
+   "why": ""
+  },
+  {
+   "topic": "Progress of slow work",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-elicitation.md: Since chapter 6: a tool that talks while it works; 12-stateless.md: What changes in the Java code; Your turn: switch to 2026-07-28",
+   "why": ""
+  },
+  {
+   "topic": "Stopping a request that is still running",
+   "before": "partly",
+   "now": "partly",
+   "where": "12-stateless.md: The client hangs up; 07-elicitation.md: Go deeper: elicitation in practice",
+   "why": "Doubtful, close to covered: the learner breaks off a running export and sees that the tool runs on to its end; that an asynchronous tool can stop is not said, and the job that really stops is built in \"MCP in production\", chapter 5, which the lesson names (the author says covered)."
+  },
+  {
+   "topic": "Log messages, and why the protocol's own logging is going away",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-elicitation.md: One log line, and no card numbers; 08-deprecated.md: Old and new, side by side",
+   "why": ""
+  },
+  {
+   "topic": "Asking the person in the middle of a call: a form, or a web page",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-elicitation.md: Elicitation: the server asks the person; Your turn: confirm before production; URL mode: approval somewhere else; Your turn: the change freeze",
+   "why": ""
+  },
+  {
+   "topic": "Borrowing the client's model (sampling), and what replaces it",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-deprecated.md: Sampling, and what replaces it; Your turn: Opsdesk's own model; What the model wrote",
+   "why": ""
+  },
+  {
+   "topic": "Folders offered by the client (roots), and what replaces them",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-deprecated.md: Roots, and what replaces them; Your turn: a setting, and a safe path",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Local servers over stdio",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-stdio.md: The stdio transport; Your turn: a clean stdout; Telling a host how to start Opsdesk; Your turn: mcp.json",
+   "why": ""
+  },
+  {
+   "topic": "Using your server in a real host: Claude Desktop, VS Code, Cursor, Claude Code",
+   "before": "partly",
+   "now": "partly",
+   "where": "09-stdio.md: At home: a real assistant uses Opsdesk; 13-lock-the-door.md: Go deeper: doors in practice",
+   "why": "Doubtful, close to covered: exact steps for Claude Desktop, Claude Code and VS Code and a recorded connection, but only for the learner's own computer; in the lab a script plays the host, and no assistant is shown calling a tool (the author says covered)."
+  },
+  {
+   "topic": "Trying a server by hand with the MCP Inspector",
+   "before": "partly",
+   "now": "covered",
+   "where": "09-stdio.md: Opsdesk in the MCP Inspector; At home: a real assistant uses Opsdesk",
+   "why": "The Inspector's command line now runs in the lab's machine: a tool call with its exit code, a server that does not start, and a prompt; its window is only for the learner's own computer."
+  },
+  {
+   "topic": "A client of your own, with a model that calls the server's tools",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-client.md: Spring AI as an MCP client; Your turn: read-only tools; A model that uses the tools; Your turn: answers from Opsdesk; 14-whole-team.md: Your turn: join the shared Opsdesk; Your turn: Sources, under every answer",
+   "why": ""
+  },
+  {
+   "topic": "A client that reads resources and uses prompts",
+   "before": "partly",
+   "now": "partly",
+   "where": "05-prompts.md: The brief meets a model",
+   "why": "A short script that the learner runs fetches the prompt with its runbook from Opsdesk and sends it to a model; the Java assistant of chapters 10 and 14 uses tools and nothing else."
+  },
+  {
+   "topic": "One client with several servers",
+   "before": "partly",
+   "now": "partly",
+   "where": "10-client.md: Go deeper: clients in practice; 14-whole-team.md: The key, and a filter for the new protocol; Worked example: a header for another server; Go deeper: the client side in production",
+   "why": "Name clashes, a filter and a header per server are explained with code to read; Opsdesk is still the only server that is ever connected."
+  },
+  {
+   "topic": "A client that answers the server's questions",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-client.md: Opsdesk asks, and your client answers",
+   "why": "The learner's own app shows Opsdesk's question, and a no and a yes go back to it; the class is ready made, there is no task."
+  },
+  {
+   "topic": "Automatic tests of a server",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-testing.md: Testing a server the way clients see it; Your turn: Opsdesk's contract in tests; A test is only as good as the bug it catches; Your turn: catch the one-line change",
+   "why": ""
+  },
+  {
+   "topic": "Revision 2026-07-28: no handshake, no sessions, discovery, routing headers",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-stateless.md: Three replicas and a lost session; What changes on the wire; Your turn: switch to 2026-07-28",
+   "why": ""
+  },
+  {
+   "topic": "Serving old and new clients, and moving a server to the new revision step by step",
+   "before": "partly",
+   "now": "partly",
+   "where": "12-stateless.md: What changes on the wire; What changes in the Java code; Your turn: switch to 2026-07-28",
+   "why": "The learner moves Opsdesk to the new revision and brings one tool over, but serving old clients beside it (a second Opsdesk) is one paragraph and never run."
+  },
+  {
+   "topic": "Caching hints: how long, and for whom",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-stateless.md: Caching hints: how long, and for whom; Your turn: the hints; 13-lock-the-door.md: An API key, done properly",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Protecting a server on HTTP: Origin and Host checks, an API key",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-lock-the-door.md: Origin and Host; Your turn: the right pages and names; An API key, done properly; Your turn: the key",
+   "why": ""
+  },
+  {
+   "topic": "Interactive screens inside the chat (MCP Apps)",
+   "before": "missing",
+   "now": "partly",
+   "where": "06-pagination.md: Since chapter 5: pictures in a JSON protocol",
+   "why": "One paragraph says what MCP Apps are, which hosts show them and where to read on; nothing is built or shown."
+  },
+  {
+   "topic": "Sign-in with OAuth, change notifications, long jobs, untrusted servers, publishing",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "12-stateless.md: The client hangs up; 14-whole-team.md: recap (Where next); mcp-production: 04-live-lists.md, 05-long-jobs.md, 06-oauth.md, 07-scopes-and-tenants.md, 11-ship-it.md",
+   "why": "The lessons name \"MCP in production\" for long jobs, OAuth and the registry, and it teaches them with tasks; change notifications are taught there too but not pointed to from here, and poisoned servers are in the course Agent security, which is not named (the author says partly)."
+  }
+ ]
+}

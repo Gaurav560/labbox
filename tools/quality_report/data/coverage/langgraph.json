@@ -1,0 +1,250 @@
+{
+ "lab": "langgraph",
+ "topics": [
+  {
+   "topic": "When a graph helps: workflows, agents or plain code",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-graphs.md: Go deeper: graphs and agents; 05-patterns.md: Five patterns, named in 2024",
+   "why": ""
+  },
+  {
+   "topic": "State, nodes and edges; compiling and running a graph",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-graphs.md: Three words: state, nodes, edges; Worked example: a one-node graph; Your turn: Harsh's first graph",
+   "why": ""
+  },
+  {
+   "topic": "Reducers and the message list",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-state.md: Reducers: how an update joins the state; A reducer of your own; 08-long-chats.md: Summarising: old messages become a paragraph",
+   "why": ""
+  },
+  {
+   "topic": "State schemas: checked types, separate input and output, private fields",
+   "before": "partly",
+   "now": "covered",
+   "where": "02-state.md: Go deeper: designing state",
+   "why": "One example that the learner runs has a checked Pydantic input that refuses \"65,000\", a separate output schema and a private key between two nodes; it stands in Go deeper and has no task."
+  },
+  {
+   "topic": "Branches and loops with a limit",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-branches.md: Conditional edges; A loop is an edge back, with a limit; Your turn: try again, then ask",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "A model call with checked output inside a node",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-model-nodes.md: A model call inside a node; Your turn: the triage node; Messages that do not fit the shape",
+   "why": ""
+  },
+  {
+   "topic": "The five workflow patterns: chain, route, parallel, orchestrator, evaluator",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-patterns.md: Five patterns, named in 2024; Write, grade, write again; 06-send-command.md: Send: one task per item",
+   "why": ""
+  },
+  {
+   "topic": "Parallel branches and joining them again",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-patterns.md: Fan out, then join; Your turn: two lookups at once",
+   "why": ""
+  },
+  {
+   "topic": "Async graphs: async nodes, ainvoke, astream",
+   "before": "partly",
+   "now": "covered",
+   "where": "09-durable.md: A gateway that never answers; Go deeper: durable jobs in production; 18-streaming.md: Go deeper: streaming to a real screen",
+   "why": "An async node with ainvoke (ten jobs in about one second) and astream (two screens at once) run now; there is no task, and the async model call and the async checkpointer are only named."
+  },
+  {
+   "topic": "One task per item with Send, and Command",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-send-command.md: Send: one task per item; Command: go there, and write this",
+   "why": ""
+  },
+  {
+   "topic": "Threads and checkpointers, in memory and in a file",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-threads.md: A checkpointer and a thread id; Memory on disk; Your turn: a chat that survives a restart",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Trimming and summarising a long chat",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-long-chats.md: Trimming: the model sees the end of the chat; Summarising: old messages become a paragraph; The same six messages, two memories",
+   "why": ""
+  },
+  {
+   "topic": "Retrying a failed step",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-durable.md: Retry policies: try a flaky step again; Your turn: try the SMS again",
+   "why": ""
+  },
+  {
+   "topic": "Time limits for a node, error handlers and a clean shutdown",
+   "before": "partly",
+   "now": "covered",
+   "where": "09-durable.md: A gateway that never answers; A restart in the middle of a step",
+   "why": "A time limit with a second attempt, an error handler and a clean stop with RunControl are explained and run in two programs; there is no task."
+  },
+  {
+   "topic": "Durable execution: resume after a crash without doing work twice",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-durable.md: Continue, do not start over; Your turn: continue, do not start over; Two timeouts, a crash, and no double order; 19-functional-api.md: @task and @entrypoint",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "A person approves: interrupt and resume",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-interrupts.md: interrupt: pause here, with a question; Command(resume=...): the answer comes back; 24-capstone.md: The engineer's answer, over HTTP",
+   "why": ""
+  },
+  {
+   "topic": "History, editing the state and time travel",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-time-travel.md: A thread's history; Change the past, run on",
+   "why": ""
+  },
+  {
+   "topic": "Long-term memory: the store, and search by meaning",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-stores.md: A store, a namespace, a key; Reading it in every thread; Searching by meaning",
+   "why": ""
+  },
+  {
+   "topic": "Memories the agent writes and updates itself (a profile, a growing collection)",
+   "before": "partly",
+   "now": "partly",
+   "where": "12-stores.md: Go deeper: memory that lasts; Your turn: remember the language",
+   "why": "Doubtful, close to covered: the profile half runs (the model writes, keeps and corrects a list of facts over three messages), but the growing collection is only described, and the crew notes are still put in by code (the author says covered)."
+  },
+  {
+   "topic": "The agent loop by hand with ToolNode",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-agent-graph.md: The model node; The loop: two nodes and one decision; Your turn: loop through the tools",
+   "why": ""
+  },
+  {
+   "topic": "Reflection and Reflexion: checking and improving an answer",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-reflection.md: A checker that asks narrow questions; Three ways out; Your turn: send, rewrite or hand over",
+   "why": "Nothing was lost; Reflexion itself still has one sentence, in the history."
+  },
+  {
+   "topic": "A tool that searches the web or calls a live service",
+   "before": "missing",
+   "now": "covered",
+   "where": "13-agent-graph.md: A tool that asks a live service",
+   "why": "A tool that calls a web service with a time limit, and gives the model a clear sentence when it hangs or is switched off, runs against a small server in the lab; a real web search is not run."
+  },
+  {
+   "topic": "Agentic RAG: grade what was found, search again",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-agentic-rag.md: Search as a tool, then a grade; Rewrite in the rulebook's words",
+   "why": ""
+  },
+  {
+   "topic": "Subgraphs",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-subgraphs.md: Shared keys: the graph is the node; Different words: translate in and out; One office changes a word",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Several agents: supervisor, hand-offs, helper agents as tools",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-multi-agent.md: The supervisor routes with Command; The same offices in two other shapes; 23-research-team.md: Plan, then one researcher per question",
+   "why": "Hand-offs and helper agents as tools run now too; before they were two lines without code."
+  },
+  {
+   "topic": "Streaming words, steps and custom events",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-streaming.md: Progress from inside a node; Several stream modes at once; Your turn: the reply piece by piece",
+   "why": ""
+  },
+  {
+   "topic": "The Functional API: entrypoint and task",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-functional-api.md: @task and @entrypoint; interrupt inside a function",
+   "why": ""
+  },
+  {
+   "topic": "Testing a graph",
+   "before": "covered",
+   "now": "covered",
+   "where": "20-testing.md: A fake model, and a worked example; Your turn: a test for routing; Testing a pause",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Seeing a run: tracing and LangSmith Studio",
+   "before": "partly",
+   "now": "partly",
+   "where": "13-agent-graph.md: Where did the five seconds go?; 21-server.md: Go deeper: serving graphs",
+   "why": "Doubtful, close to covered: a trace of one run with times, tokens and errors runs in the lab, but LangSmith is a recipe for the learner's own computer and Studio has one paragraph (the author says covered)."
+  },
+  {
+   "topic": "A local server and the client library",
+   "before": "covered",
+   "now": "covered",
+   "where": "21-server.md: An app the server can load; Threads and runs, from a client; Who may read which conversation?",
+   "why": ""
+  },
+  {
+   "topic": "Deploying: container or cloud, assistants, double texting",
+   "before": "partly",
+   "now": "partly",
+   "where": "21-server.md: A second message before the first is answered; From your computer to production; Go deeper: serving graphs",
+   "why": "Doubtful, close to covered: double texting (four ways) and assistants run in full, but the container is only a printed recipe and the cloud a table; nothing is built or deployed (the author says covered)."
+  },
+  {
+   "topic": "Changing a graph while old threads are still open",
+   "before": "missing",
+   "now": "covered",
+   "where": "10-interrupts.md: Go deeper: people in the loop",
+   "why": "The learner renames a node while a job waits there, sees the answer vanish without an error from LangGraph, and repairs it; renamed state keys, which lose their saved value, are not mentioned."
+  },
+  {
+   "topic": "A user interface: a chat screen, generated components",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "No chapter builds a chat screen or a web page; streaming ends in the terminal."
+  },
+  {
+   "topic": "Deep Agents: files, helper agents and permissions",
+   "before": "covered",
+   "now": "covered",
+   "where": "22-deep-agents.md: A deep agent, its files and its limits; A subagent is a dict; Your turn: the analyst's tool",
+   "why": ""
+  },
+  {
+   "topic": "Deep Agents: skills, sandboxes and long-term memory",
+   "before": "missing",
+   "now": "missing",
+   "where": "22-deep-agents.md: Go deeper: Deep Agents in practice",
+   "why": "Skills and sandboxes are in no chapter, and the two sentences on StoreBackend and CompositeBackend stood there before the repair too (the author says partly)."
+  }
+ ]
+}
