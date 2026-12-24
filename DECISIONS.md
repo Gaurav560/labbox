@@ -57,6 +57,8 @@ image does not have, and Postgres 19 refuses the files of Postgres 16. Now, the 
 
 - a starter file that is still exactly as some earlier release gave it becomes today's version; a file the learner
   changed in any way is never touched (`labs/.starter-history.json`, made by every release from the Git history);
+- the one exception is a build file (`pom.xml`) to which a task let the learner add a library: the release's own changes
+  are merged into it (`git merge-file`), the learner's lines stay, and a file changed in the same place is left alone;
 - the machine is rebuilt from the new image, with `/workspace` and the learner's own files in the home folder;
 - a database of an older Postgres is set aside for two weeks and starts anew, and the chapter setups fill it again.
 - Considered: `pg_upgrade` (both versions in one image, 1 GB more, for practice data that a setup makes in seconds);
