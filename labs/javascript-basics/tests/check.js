@@ -104,7 +104,7 @@ function anyTip(got, want) {
   if (got === undefined) return "undefined means that the function gave nothing back. Does every path end with a return?";
   if (got instanceof Promise) return "A promise is not the value itself: is there an async that should not be there?";
   if (typeof want === "number" && typeof got === "number" && Math.abs(got - want) < 0.01) return "The number is right, but it is not rounded yet.";
-  if (typeof want === "boolean" && typeof got !== "boolean") return "Give back true or false.";
+  if (typeof want === "boolean" && typeof got !== "boolean") return `Give back true or false${typeof got === "string" ? ", without quotes: in quotes it is only a text" : ""}.`;
   if (Array.isArray(want) && isObject(got) && !Array.isArray(got)) return `Give back an array, not ${a(kind(got) === "Object" ? "object" : kind(got))}.`;
   return "";
 }
@@ -169,12 +169,71 @@ function lineIn(file, text) {
   return at ? ` (line ${at[1]})` : "";
 }
 const NO_SUCH_NAME = "That name does not exist there. Is it spelled the same everywhere? A let or const made inside { } exists only inside them.";
-/** Help for an error that says little to a beginner, or "". */
-const errorTip = (e) => (e?.name === "ReferenceError" ? NO_SUCH_NAME
-  : /^Invalid array length/.test(e?.message) ? "The array grew far too long. Is there a loop that never ends?"
-  : /^Maximum call stack/.test(e?.message) ? "The function calls itself again and again, without an end." : "");
+/** What the usual SyntaxErrors mean. Every text was tried in Node 26; the ones of JSON.parse are longer and do not match. */
+const GRAMMAR = [
+  [/^Unexpected end of input$/, "Something is opened and never closed: a {, a ( or a backtick. Node notices it only at the end of the file, so look further up, first at the part that you changed last."],
+  [/^Unexpected token '\}'$/, "Either there is one } too many, or a ( above it is still open."],
+  [/^Unexpected token '\{'$/, "Look at what stands before this {. else if is two words, a question stands in round brackets, a plain else has no question, and a function starts with the word function."],
+  [/^Unexpected token 'else'$/, "An else stands directly after the } of its if, without a ; between them."],
+  [/^Unexpected token '='$/, "Is there a space in the middle of >=, <= or ===, or an = too many?"],
+  [/^Unexpected identifier/, "Something is missing just before that word: a round bracket, a comma, a quote, or && or || (JavaScript does not know the words and, or)."],
+  [/^missing \) after argument list$/, "A ( that was opened here or further up is not closed, or a comma or a quote is missing between two values."],
+  [/^Invalid left-hand side in assignment$/, "One = stores a value, and there is nothing here that could hold one. To compare, write ===."],
+  [/^Invalid shorthand property initializer$/, "In an object, a : stands between a name and its value, not a =."],
+  [/^Identifier '.*' has already been declared$/, "The name is made twice with let or const in the same place: leave out the second let or const. (And between the parts of a for stands a ;, not a comma.)"],
+  [/^Missing initializer in const declaration$/, "A const gets its value in the same line. If the value comes later, make the name with let."],
+  [/^Invalid or unexpected token$/, "Most often a quote is not closed in its line, or it is a curly quote copied from somewhere: JavaScript wants the straight ones."],
+  [/^Private field '#.*' must be declared/, "A private field is named at the top of its class, such as #balance = 0;, and spelled the same everywhere."],
+];
+const grammarTip = (text) => GRAMMAR.find(([says]) => says.test(text))?.[1] ?? "";
+
+/** Help for an error that says little to a beginner, or "". file: the learner's file, for help that depends on what is written there. */
+function errorTip(e, file) {
+  const says = String(e?.message), source = file ? fs.readFileSync(path.join(W, file), "utf8") : "";
+  if (e?.name === "SyntaxError") {
+    const line = source.split("\n")[Number(/\d+/.exec(lineIn(file, e.stack))?.[0]) - 1] ?? "";
+    return /^Unexpected identifier/.test(says) && /^\s+function \w+\(/.test(line) && /^class /m.test(source) ? "Inside a class, a method is written without the word function." : grammarTip(says);
+  }
+  if (e?.name === "ReferenceError") {
+    const lost = /^(\w+) is not defined$/.exec(says)?.[1];
+    if (!lost) return /^Cannot access/.test(says) ? "The name is used before the line that makes it with let or const has run." : "";
+    const own = new RegExp(`this\\.#?${lost}\\b`).exec(source)?.[0];
+    if (own) return `Inside a class, the data of an object needs this. in front of its name: ${own}.`;
+    if (new RegExp(`\\.(filter|map|find|some|every)\\(\\s*${lost}\\b(?!\\s*(=>|\\)|,))`).test(source)) return `The brackets need a function there. Give one item a name first, then write the arrow, then the question: (${lost}) => ...`;
+    return NO_SUCH_NAME;
+  }
+  const readOnly = /^Cannot set property (\w+) of .* which has only a getter$/.exec(says)?.[1];
+  if (readOnly) return `${readOnly} has only a getter, so it can be read and not changed.${source.includes(`#${readOnly}`) ? ` Change the private field behind it: this.#${readOnly}.` : ""}`;
+  return /^Assignment to constant variable/.test(says) ? "A const keeps its value. If the value has to change, make the name with let."
+    : /is not iterable/.test(says) ? "for...of and [...] walk through a text, an array, a Set or a Map, and this is none of them. A method such as toLowerCase has to be called, with ( ), before it gives you anything."
+    : /\.length is not a function/.test(says) ? "length is a property, not a method: write it without ( )."
+    : /^Class constructor \w+ cannot be invoked without 'new'/.test(says) ? "An object is made from a class with the word new in front."
+    : /^Invalid array length/.test(says) ? "The array grew far too long. Is there a loop that never ends?"
+    : /^Maximum call stack/.test(says) ? "The function calls itself again and again, without an end." : "";
+}
+
+/** Slips that JavaScript accepts without a word, and that are never what somebody meant. They are looked for in the text of the
+ * learner's own function, and only after it gave a wrong answer. */
+function silentSlip(fn) {
+  const code = String(fn).replace(/\/\/.*|\/\*[^]*?\*\//g, "");
+  const bare = code.replace(/`[^`]*`|"[^"\n]*"|'[^'\n]*'/g, "\"\""); // texts are emptied, so that nothing inside them is taken for code
+  const pushed = /(\b\w+) = \1\.push\(/.exec(bare)?.[1];
+  if (pushed) return `push adds to the array itself and gives back the new length, a number. Do not store that in ${pushed}, or the array is lost: write the push without ${pushed} = in front.`;
+  if (/\b(if|while) *\((?:[^()]*(?:\|\||&&))? *[\w.[\]]+ *=>/.test(bare)) return "The sign => does not compare: it makes a small function, and a function always counts as true. Greater than or equal is written >=.";
+  if (/[\w.\])] *[<>]=? *[\w.]+ *[<>]=? *[\w.(]/.test(bare.replaceAll("=>", ""))) return "JavaScript cannot compare three values in a row. It compares the first two, gets true or false, and compares that with the third. Ask two questions, with && or || between them.";
+  if (/[!=]==? *(\( *)?[\w".[\]]+ *(\|\||&&) *(""|\d+) *(\)|\|\||&&)/.test(bare)) return "|| and && join whole questions, not values: write the name and the === again on each side. A text or a number that stands there alone counts as true.";
+  if (/\b(if|while) *\( *!? *[\w.]+\.indexOf\([^()]*\) *\)/.test(bare)) return "indexOf answers with a position. 0, the first place, counts as false, and -1, not found, counts as true. For a yes or a no, ask includes.";
+  if (/\.(sort|toSorted)\( *\(\w+, *\w+\) *=> *[\w.]+ *[<>]=? *[\w.]+ *\)/.test(bare)) return "A compare function has to give back a number: below 0, 0 or above 0. < and > give only true or false.";
+  if (/\.(filter|map|flatMap|find|some|every|sort|toSorted|reduce)\(\s*(\([^()]*\)|\w+)\s*=>\s*\{(?![^{}]*\breturn\b)[^{}]*\}/.test(bare)) return "An arrow function with { } needs a return; without the { } it gives its answer back by itself.";
+  if (/\breturn [\w.[\]]+\.forEach\(/.test(bare)) return "forEach only visits the items: it gives nothing back.";
+  return "";
+}
+const forIn = (fn) => /\bfor *\( *(const|let|var) +\w+ +in\b/.test(String(fn));
 /** "TypeError: ... (line 12)" for something thrown, even when it is not an Error. */
 const thrown = (e, file) => (e instanceof Error ? `${e.name}: ${String(e.message).split("\n")[0].replace(/\.$/, "")}${lineIn(file, e.stack)}` : `the value ${show(e)}`);
+
+/** What was thrown, in words: "an Error", "the text \"RangeError\"", or the kind of error itself, without new. */
+const thrownKind = (e) => (e instanceof Error ? a(e.name) : typeof e === "function" ? `${e.name || "a function"} itself, which is no error yet. An error is made with new: throw new ${e.name || "RangeError"}("...")` : typeof e === "string" ? `the text ${show(e)}` : `the value ${show(e)}`);
 
 /** The lines of the learner's file that an error's stack names, the newest call first: [{ line, top }]. top: outside every function. */
 function linesIn(file, e) {
@@ -221,9 +280,9 @@ function ownFault(file, e, later = false) {
     return `${short} cannot be loaded, because an await stands outside an async function${n ? `. Look at line ${n}: ${source.split("\n")[n - 1].trim()}` : "."} Put it inside an async function, like main in forgot.js (an if block alone is not one), or remove the line.`;
   }
   const at = lineOutside(file, e, later);
-  if (!at && !later) return `${file} could not be loaded: ${thrown(e, file)}. Run it in the terminal to see more: node ${short}`;
+  if (!at && !later) return [`${file} could not be loaded: ${thrown(e, file)}.`, errorTip(e, file), `Run it in the terminal to see more: node ${short}`].filter(Boolean).join(" ");
   const parts = file.endsWith(".test.js") ? "tests" : "functions";
-  const says = [`${short} ${later ? "leaves an error that nobody catches" : "stops while it is loaded"}: ${thrown(e, at?.line === linesIn(file, e)[0]?.line ? undefined : file)}.`, errorTip(e)];
+  const says = [`${short} ${later ? "leaves an error that nobody catches" : "stops while it is loaded"}: ${thrown(e, at?.line === linesIn(file, e)[0]?.line ? undefined : file)}.`, errorTip(e, file)];
   if (at) says.push(`Look at line ${at.line}: ${at.code}`);
   if (!at) says.push(`It comes from a line of your own outside the ${parts}: fix or remove it.`, safe(file));
   else if (at.bottom) says.push("This line at the bottom of your file stops it; fix or remove it.", safe(file));
@@ -256,20 +315,24 @@ function ownNoise(file) {
  * not. A case is [arguments, right answer, tip, call, crash]:
  *   tip    help for a wrong answer in this case: a text, or a function that gets the wrong answer
  *   call   how the message names the call, when the arguments alone do not say enough (a file, for example)
- *   crash  help when the function throws here (without it, a tip that is a text is shown) */
+ *   crash  help when the function throws here (without it, a tip that is a text is shown)
+ * A silent slip in the function's own text comes before all of them: it is the cause. */
 function cases(task, mod, fn, list) {
   if (typeof mod[fn] !== "function") return notExported(task, fn);
+  const { file } = TASKS[task], slip = silentSlip(mod[fn]);
   for (const [args, want, tip = "", call = `${fn}(${args.map((x) => show(x)).join(", ")})`, crash = typeof tip === "string" ? tip : ""] of list) {
     let got;
     try {
       got = mod[fn](...structuredClone(args));
     } catch (e) {
-      return fail(task, `${call} stopped with ${thrown(e, TASKS[task].file)}. ${errorTip(e) || crash}`);
+      const lost = /^(\w+) is not defined$/.exec(e?.message)?.[1]; // price in place of line.price
+      const owned = lost && JSON.stringify(args).includes(`"${lost}":`) ? `${lost} is a property, not a variable of its own: write whose ${lost} you mean in front of it, with a dot.` : "";
+      return fail(task, `${call} stopped with ${thrown(e, file)}. ${slip || owned || errorTip(e, file) || crash}`);
     }
     if (same(got, want)) continue;
     const short = show(got, want).length <= 60 && show(want).length <= 60;
     const what = !short && isObject(got) && kind(got) === kind(want) ? `${call} is not right yet: ${difference(got, want)}.` : `${call} ${isBut(got, want, "gave")}.`;
-    return fail(task, `${what} ${(typeof tip === "function" ? tip(got) : tip) || anyTip(got, want)}`, box(want), box(got, want));
+    return fail(task, `${what} ${slip || (typeof tip === "function" ? tip(got) : tip) || anyTip(got, want)}`, box(want), box(got, want));
   }
   return true;
 }
@@ -370,13 +433,15 @@ const TASKS = {
 
   // Chapter 4
   grade: { chapter: "03-decisions", file: "04-decisions/decisions.js", run(task, m) {
-    const order = (got) => (got === "Invalid" ? "Only marks below 0 and above 100 are invalid." : got === "" || got === undefined ? "" : "Ask from the top down: 80 first, then 60, then 40. The first question that is true decides.");
+    const order = (got) => (got === "Invalid" ? "Only marks below 0 and above 100 are invalid." : /^[abcf]$/.test(got) ? "The grades are capital letters." : got === "" || got === undefined ? "" : "Ask from the top down: 80 first, then 60, then 40. The first question that is true decides.");
     const edge = (mark) => (got) => (got === "Invalid" ? `${mark} is a possible mark: only marks below 0 and above 100 are invalid.` : `Look at the boundary: ${mark} itself counts too, so ask with >=.`);
-    const invalid = "No exam gives a mark like that. Ask about impossible marks first, before the grades.";
+    const invalid = /0 *&& *\w+ *>|100 *&& *\w+ *</.test(String(m.grade)) ? "No mark is below 0 and above 100 at the same time, so && is never true here. One of the two is enough: join them with ||."
+      : "No exam gives a mark like that. Ask about impossible marks first, before the grades.";
     if (cases(task, m, "grade", [
       [[95], "A", order], [[80], "A", edge(80)], [[79], "B", order], [[60], "B", edge(60)], [[59], "C", order], [[40], "C", edge(40)], [[39], "F", order],
       [[0], "F", edge(0)], [[100], "A", edge(100)], [[101], "Invalid", invalid], [[-1], "Invalid", invalid],
       [[79.5], "B", "79.5 lies between 79 and 80. After the question for 80, asking for 60 and up is enough: it needs no upper end."],
+      [[100.5], "Invalid", "Marks can have decimals, and 100.5 is above 100 too."],
     ])) pass(task);
   } },
   leap_year: { chapter: "03-decisions", file: "04-decisions/decisions.js", run(task, m) {
@@ -388,7 +453,8 @@ const TASKS = {
 
   // Chapter 5
   sum_to: { chapter: "04-loops", file: "05-loops/loops.js", run(task, m) {
-    const tip = (got) => (got === 10 ? "The loop stops one lap too early: 5 itself has to be added too."
+    const tip = (got) => (Number.isNaN(got) ? "NaN comes from undefined + a number. Give the total its first value, 0, before the loop."
+      : got === 10 ? "The loop stops one lap too early: 5 itself has to be added too."
       : got === 5 ? "Only the last number is left. Is the total set back to 0 on every lap?"
       : got === 1 ? "Only the first number was added. Is the return inside the loop? It ends the function at once." : "");
     const none = "When n is 0 or less, there is nothing to add: give back 0.";
@@ -397,7 +463,10 @@ const TASKS = {
   count_vowels: { chapter: "04-loops", file: "05-loops/loops.js", run(task, m) {
     if (cases(task, m, "countVowels", [
       [["Hello World"], 3, (got) => (got === 2 ? "The two o's both count: go through the letters of the text, not through the five vowels."
-        : got === 1 ? "Is the return inside the loop? It ends the function at once." : "")],
+        : got === 1 ? "Is the return inside the loop? It ends the function at once."
+        : got === 11 ? "11 is the number of all characters: the question in your if is true for every one of them."
+        : got === 0 && forIn(m.countVowels) ? "for...in hands out positions: 0, 1, 2. To get the letters themselves, write of in place of in."
+        : got === 0 && /\.includes\(["'`]aeiou/i.test(String(m.countVowels)) ? "Turn the question round: is the letter in the text \"aeiou\"?" : "")],
       [["AEIOU"], 5, "Capital vowels count too: make the text lower case first."],
       [["rhythm"], 0, (got) => (got === 1 ? "y is not one of the five vowels here: a, e, i, o, u." : got === null ? "" : "There is no vowel in it: give back 0.")], [[""], 0]])) pass(task);
   } },
@@ -406,7 +475,8 @@ const TASKS = {
   fix_total_length: { chapter: "finding-bugs", file: "06-finding-bugs/playlist.js", run(task, m) {
     const tip = (got) => (Number.isNaN(got) ? "NaN means that undefined was added: the loop goes one position past the end. It must stop before seconds.length."
       : [420, 40, 0].includes(got) ? "The first song is missing from the total. Where does the loop start?" : "");
-    if (cases(task, m, "totalLength", [[[[200, 180, 240]], 620, tip], [[[30, 40]], 70, tip], [[[200]], 200, tip], [[[]], 0, tip]])) pass(task);
+    const none = (got) => (got === undefined || Number.isNaN(got) ? "An empty list has no first song: seconds[0] is undefined there. Start the total at 0, and let the loop add every song." : tip(got));
+    if (cases(task, m, "totalLength", [[[[200, 180, 240]], 620, tip], [[[30, 40]], 70, tip], [[[200]], 200, tip], [[[]], 0, none]])) pass(task);
   } },
   fix_can_add: { chapter: "finding-bugs", file: "06-finding-bugs/playlist.js", run(task, m) {
     const full = "At the limit there is no room left. Look at the last line of the function: is 0 enough room for another song?";
@@ -431,11 +501,14 @@ const TASKS = {
   // Chapter 8
   top_n: { chapter: "06-arrays", file: "08-arrays/arrays.js", run(task, m) {
     const nums = [72, 45, 90, 66];
-    const tip = (got) => (Array.isArray(got) && got.length > 2 ? "Give back only the first n of the sorted numbers."
+    const tip = (got) => (Array.isArray(got) && Array.isArray(got[0]) ? "That is your array inside another one. The three dots are missing: [...numbers] is a copy of its items."
+      : same(got, [72, 90]) || same(got, [10, 100]) ? "The right numbers, but the biggest comes first."
+      : Array.isArray(got) && got.length > 2 ? "Give back only the first n of the sorted numbers."
       : same(got, [45, 66]) ? "Those are the smallest. Biggest first: b - a in the compare function."
       : same(got, [9, 100]) || same(got, [9, 10]) ? "sort() on its own compares numbers as text, so 9 counts as bigger than 100. It needs a compare function: (a, b) => b - a." : "");
     if (!cases(task, m, "topN", [[[nums, 2], [90, 72], tip], [[[10, 9, 100], 2], [100, 10], tip],
-      [[[5, 1], 5], [5, 1], "When n is bigger than the array, give back all of it, biggest first."], [[[3, 1, 2], 0], [], "The 0 biggest numbers are none at all: []."]])) return;
+      [[[5, 1], 5], [5, 1], "When n is bigger than the array, give back all of it, biggest first."], [[[3, 1, 2], 0], [], "The 0 biggest numbers are none at all: []."],
+      [[[-5, -1, -3], 2], [-1, -3], "Numbers below 0 can be the biggest too: -1 is bigger than -3."]])) return;
     const mine = [...nums];
     m.topN(mine, 2);
     if (!same(mine, nums)) return fail(task, "the answer is right, but topN changed the array it was given. Sort a copy: [...numbers].", `after the call, still ${show(nums)}`, `after the call, ${show(mine)}`);
@@ -443,9 +516,11 @@ const TASKS = {
   } },
   unique: { chapter: "06-arrays", file: "08-arrays/arrays.js", run(task, m) {
     const tip = (got) => (got instanceof Set ? "A Set is not an array yet: [...] around it makes one."
+      : Array.isArray(got) && new Set(got).size !== got.length && /\.splice\(/.test(String(m.unique)) ? "When splice takes an item out, the next one moves into its place, and the loop steps over it. Building a new array is easier."
       : Array.isArray(got) && new Set(got).size !== got.length ? "Something is in there twice: add an item only when the new array does not have it yet."
       : Array.isArray(got) && got.length === 3 ? "Keep the order in which each item first appears." : "Every item must be there, once.");
-    if (cases(task, m, "unique", [[[["jelly", "cookie", "jelly", "mint"]], ["jelly", "cookie", "mint"], tip], [[[3, 1, 3, 2, 1]], [3, 1, 2], tip], [[[]], []]])) pass(task);
+    if (cases(task, m, "unique", [[[["jelly", "cookie", "jelly", "mint"]], ["jelly", "cookie", "mint"], tip], [[[3, 1, 3, 2, 1]], [3, 1, 2], tip],
+      [[["mint", "mint", "mint", "jelly"]], ["mint", "jelly"], tip], [[[]], []]])) pass(task);
   } },
 
   // Chapter 9
@@ -453,14 +528,17 @@ const TASKS = {
     const cart = [{ name: "jelly", price: 20, qty: 2 }, { name: "bun", price: 15, qty: 1 }];
     if (cases(task, m, "cartTotal", [[[cart], 55, (got) => (got === 35 ? "35 is the two prices alone. Two jellies cost 40: multiply each price by its qty before you add."
       : got === 40 ? "Only the first line of the cart was counted. Is the return inside the loop?"
-      : Number.isNaN(got) ? "NaN means that something was multiplied by undefined. The properties are called price and qty." : "")],
-    [[[{ name: "pen", price: 12.5, qty: 4 }]], 50], [[[]], 0, "An empty cart costs 0."]])) pass(task);
+      : got === 15 ? "15 is the last line alone: every lap wrote over the total. Add to the total that is there already."
+      : Number.isNaN(got) && forIn(m.cartTotal) ? "for...in hands out positions: 0, 1, 2. To get the lines of the cart themselves, write of in place of in."
+      : Number.isNaN(got) ? "NaN means that something was multiplied by undefined. The properties are called price and qty, and each line of the cart has its own: the cart itself has none." : "")],
+    [[[{ name: "pen", price: 12.5, qty: 3 }]], 37.5, (got) => (got === 38 || got === 37 ? "Give back the exact total, without rounding it." : "")], [[[]], 0, "An empty cart costs 0."]])) pass(task);
   } },
   with_discount: { chapter: "07-objects", file: "09-objects/cart.js", run(task, m) {
     const tip = (got) => (typeof got === "number" ? "Give back a whole item, not only the price: a new object with every field of the old one."
       : !isObject(got) ? "" : got.name === undefined ? "Keep every other field: start the new object with ...item."
       : typeof got.price === "string" ? "toFixed gives back text. Keep the price a number: Math.round, as in chapter 3."
       : [20, 999, 19.99].includes(got.price) ? "The price is still the old one. When you write ...item and a new price in one object, the last one wins: ...item goes first."
+      : got.price === 2 ? "2 is the discount itself. The new price is what remains of the 20."
       : got.price === 10 || got.price === 949 ? "Here the percent was taken away as if it were rupees. 10 percent off means: 90 of every 100 stay."
       : got.price > 17.99 && got.price < 18 ? "The price is right, but it is not rounded to two decimals yet." : "");
     const list = [[{ name: "jelly", price: 20 }, 10, { name: "jelly", price: 18 }], [{ name: "bag", price: 999, stock: 3 }, 50, { name: "bag", price: 499.5, stock: 3 }], [{ name: "pen", price: 19.99 }, 10, { name: "pen", price: 17.99 }]];
@@ -491,7 +569,7 @@ const TASKS = {
 
   // Chapter 11
   passing: { chapter: "09-array-methods", file: "11-array-methods/marks.js", run(task, m) {
-    const tip = (got) => (!Array.isArray(got) ? "" : same(got, [72, 90]) ? "40 itself passes too: 40 or more is >= 40."
+    const tip = (got) => (got === 72 ? "find stops at the first mark that fits. filter keeps every one." : !Array.isArray(got) ? "" : same(got, [72, 90]) ? "40 itself passes too: 40 or more is >= 40."
       : typeof got[0] === "boolean" ? "Those are the answers to your question, one for each mark. filter keeps the marks themselves."
       : same(got, [40, 72, 90]) || same(got, [90, 72, 40]) ? "Keep the marks in the order they came in, without sorting."
       : got.length === 0 ? "Nothing was kept. An arrow function with { } needs a return; without the { } it gives its answer back by itself." : "");
@@ -502,7 +580,8 @@ const TASKS = {
     const tip = (got) => (same(got, ["fig", "kiwi", "date", "apple", "banana"]) ? "kiwi and date are equally long, so the alphabet decides: when the lengths are equal, compare the words (localeCompare)."
       : same(got, [...words].sort()) ? "That is alphabetical order. The length comes first; the alphabet only decides between words of the same length."
       : Array.isArray(got) && got[0] === "banana" && got.length === 5 ? "Shortest first: the compare function gives a number below 0 when a is shorter than b." : "");
-    if (!cases(task, m, "sortByLength", [[[words], ["fig", "date", "kiwi", "apple", "banana"], tip]])) return;
+    if (!cases(task, m, "sortByLength", [[[words], ["fig", "date", "kiwi", "apple", "banana"], tip],
+      [[["plum", "fig", "pear"]], ["fig", "pear", "plum"], "plum and pear begin with the same letter: compare the whole words, not only their first letters."]])) return;
     const mine = [...words];
     m.sortByLength(mine);
     if (!same(mine, words)) return fail(task, "the answer is right, but sortByLength changed the array it was given. sort works on the array itself, so sort a copy: [...words].", `after the call, still ${show(words)}`, `after the call, ${show(mine)}`);
@@ -517,6 +596,7 @@ const TASKS = {
       [A, [...A], true, "They hold the same tracks in the same order. === on two arrays only asks whether they are one and the same array: compare them track by track."],
       [A, ["Slow Sunday", "Neon Lanes"], false, "The same tracks in another order are another playlist. Compare position by position, without sorting."],
       [A, ["Neon Lanes", "Paper Boats"], false, "The second track is different. Is there a return inside the loop that already answers after the first track?"],
+      [A, ["Paper Boats", "Slow Sunday"], false, "The first track is different. Does every lap write over the answer of the lap before it? Then only the last track counts."],
       [["Neon Lanes"], A, false, lengths], [A, ["Neon Lanes"], false, lengths],
       [["Rain,Rain"], ["Rain", "Rain"], false, "One track called \"Rain,Rain\" is not two tracks called \"Rain\": joined with commas they only look alike. Compare the tracks themselves, not text made from them."],
       [[], [], true, "Two empty playlists hold the same tracks: none."],
@@ -567,8 +647,12 @@ const TASKS = {
         return fail(task, `${call} gave ${got === "" ? "empty text" : show(got)}, and that is not JSON. Build an object first, then turn it into text with JSON.stringify.`);
       }
       const want = { name: title, count: songs.length, songs };
-      if (typeof parsed === "string") return fail(task, `${call} gave JSON text that holds another JSON text. JSON.stringify was used twice: once is enough.`);
-      if (!same(parsed, want)) return fail(task, `${call} gave JSON, but not the right object: ${difference(parsed, want)}.`, box(want), box(parsed, want));
+      if (typeof parsed === "string") {
+        return fail(task, /^[[{]/.test(parsed) ? `${call} gave JSON text that holds another JSON text. JSON.stringify was used twice: once is enough.`
+          : `${call} gave ${got}, the JSON text of one single text. JSON.stringify turns one value into text: put the name, the count and the songs into one object first.`);
+      }
+      const lost = parsed?.count === undefined && /\bcount\b/.test(String(m.savePlaylist)) ? " If count does stand in your object, its value was undefined, and JSON leaves such a property out. Ask the array for its length." : "";
+      if (!same(parsed, want)) return fail(task, `${call} gave JSON, but not the right object: ${difference(parsed, want)}.${lost}`, box(want), box(parsed, want));
     }
     pass(task);
   } },
@@ -578,7 +662,7 @@ const TASKS = {
       : isObject(got) && got.songs ? "That is the whole playlist. Give back only the titles of its songs."
       : same(got, []) ? "Turn the text into an object first, with JSON.parse. Then take the title of each song." : "");
     if (cases(task, m, "loadPlaylist", [[[text], ["Monsoon Drive", "Neon Lanes"], tip, "loadPlaylist, on the text of a playlist with two songs,"], [['{"name":"Quiet","songs":[]}'], []],
-      [['{"name":"Old"}'], [], "This JSON has no songs at all, so songs is undefined there. ?? [] puts an empty array in its place."]])) pass(task);
+      [['{"name":"Old"}'], [], "This JSON has no songs at all, so songs is undefined there. ?? [] puts an empty array in its place, before anything asks for the songs one by one."]])) pass(task);
   } },
 
   // Chapter 14
@@ -597,7 +681,7 @@ const TASKS = {
         const tip = bad.trim() === "" ? " Number() turns empty text into 0, so ask about empty text first." : got === 12 ? " parseInt stops reading at the first sign it cannot use. Number() looks at the whole text." : "";
         return fail(task, `parseAge(${show(bad)}) returned ${show(got)}; it should throw ${want}.${tip}`, `throws ${want}`, `gives back ${show(got)}`);
       }
-      const what = error instanceof Error ? a(error.name) : `the text ${show(error)}`;
+      const what = thrownKind(error);
       if (!kinds.some((k) => error instanceof k)) return fail(task, `parseAge(${show(bad)}) threw ${what}; it should be ${want}.`, `throws ${want}`, `throws ${what}`);
       if (!error.message.includes(bad.trim())) return fail(task, `parseAge(${show(bad)}) throws the right kind of error, but its message, ${show(error.message)}, does not name the value. Put the bad value into the message, so that people know which one was wrong.`);
     }
@@ -616,6 +700,8 @@ const TASKS = {
   // Chapter 15
   bank_account: { chapter: "11-classes", file: "14-classes/bank.js", run(task, m, file) {
     if (typeof m.BankAccount !== "function") return notExported(task, "BankAccount");
+    const text = String(m.BankAccount);
+    const slip = silentSlip(m.BankAccount) || (/RangeError/.test(text) && !/\bthrow\b/.test(text) ? "To return or print its name is not enough: the word throw sends an error off." : "");
     const account = new m.BankAccount("Riya");
     account.deposit(500);
     account.withdraw(200);
@@ -627,8 +713,8 @@ const TASKS = {
       } catch (e) {
         [error, threw] = [e, true];
       }
-      const what = !threw ? "nothing" : error instanceof Error ? a(error.name) : `the text ${show(error)}`;
-      if (!(error instanceof RangeError)) return fail(task, `${method}(${amount}) should throw a RangeError, ${threw ? `not ${what}` : "but it threw nothing"}.`, "throws a RangeError", `throws ${what}`);
+      const what = !threw ? "nothing" : thrownKind(error);
+      if (!(error instanceof RangeError)) return fail(task, `${method}(${amount}) should throw a RangeError, ${threw ? `not ${what}` : "but it threw nothing"}. ${slip}`, "throws a RangeError", `throws ${what}`);
       if (account.balance !== 300) return fail(task, `${method}(${amount}) throws the right error, but too late: the balance is already ${show(account.balance)}. A refused amount must leave it at 300, so check before you change anything.`, 300, show(account.balance));
     }
     try {
@@ -647,9 +733,14 @@ const TASKS = {
     const tip = (got) => (typeof got === "string" ? "toFixed gives back text. Math.round, times and divided by 100, keeps a number."
       : [18.28, 18.85].includes(got) ? "pi times the radius times 2 is the way around the circle. The area is pi times the radius squared."
       : got === 9.42 ? "pi times the radius is not the area yet: the radius is squared, which means times itself."
-      : got === 21.87 ? "Only the radius is squared, not pi." : got === 12 ? "Only the first shape was counted. Is the return inside the loop?" : "");
+      : got === 21.87 ? "Only the radius is squared, not pi." : got === 12 ? "Only the first shape was counted. Is the return inside the loop?"
+      : got === 12.56 ? "Each area was rounded on its own, and the small differences added up. Add first, and round the total once, at the end."
+      : !Number.isNaN(got) ? "" : new Circle(1).area() === undefined ? "Circle's area() gives nothing back: does it have a return?"
+      : /\.area\b(?! *\()/.test(String(m.totalArea)) ? "area without ( ) is the method itself, not its answer. Call it."
+      : "NaN means that something undefined was added. The shapes have no property with the area: each one works it out in its method area().");
     // Not through cases(): it copies the arguments, and a copied object loses its class and its methods.
-    for (const [shapes, want, call] of [[[new Rect(3, 4), new Circle(1)], 15.14, "new Rect(3, 4), new Circle(1)"], [[new Circle(3)], 28.27, "new Circle(3)"], [[], 0, ""]]) {
+    for (const [shapes, want, call] of [[[new Rect(3, 4), new Circle(1)], 15.14, "new Rect(3, 4), new Circle(1)"], [[new Circle(3)], 28.27, "new Circle(3)"],
+      [Array.from({ length: 4 }, () => new Circle(1)), 12.57, "new Circle(1), new Circle(1), new Circle(1), new Circle(1)"], [[], 0, ""]]) {
       const got = m.totalArea(shapes);
       if (!same(got, want)) return fail(task, `totalArea([${call}]) ${isBut(got, want, "gave")}. ${tip(got) || anyTip(got, want)}`, show(want), show(got));
     }
@@ -777,8 +868,8 @@ const TASKS = {
 
   // Chapter 18
   fix_skip: { chapter: "testing", file: "17-testing/skip.js", run(task, m) {
-    const wrap = "After the last song comes position 0 again.";
-    if (cases(task, m, "nextIndex", [[[0, 3], 1, "With 3 songs, Skip goes from position 0 to position 1."], [[1, 3], 2, "With 3 songs, position 2 is the last one: Skip still goes there."], [[2, 3], 0, wrap], [[4, 5], 0, wrap], [[2, 5], 3, "With 5 songs, position 2 is not the last one."], [[0, 1], 0, wrap]])) pass(task);
+    const wrap = (count) => () => `After the last song comes position 0 again. ${/\+ *1 *%/.test(String(m.nextIndex)) ? "% is worked out before +: put round brackets around the sum." : `Positions start at 0, so with ${many(count, "song")} the last one stands at ${count - 1}, one less than the count.`}`;
+    if (cases(task, m, "nextIndex", [[[0, 3], 1, "With 3 songs, Skip goes from position 0 to position 1."], [[1, 3], 2, "With 3 songs, position 2 is the last one: Skip still goes there."], [[2, 3], 0, wrap(3)], [[4, 5], 0, wrap(5)], [[2, 5], 3, "With 5 songs, position 2 is not the last one."], [[0, 1], 0, wrap(1)]])) pass(task);
   } },
   test_duration: { chapter: "testing", run(task) {
     const test = path.join(W, "17-testing", "duration.test.js");
@@ -796,7 +887,7 @@ const TASKS = {
       console.log(good.out);
       const find = (pattern) => pattern.exec(good.out)?.[1];
       const syntax = find(/^\s*(SyntaxError.*)$/m);
-      if (syntax) return fail(task, `duration.test.js cannot run yet: ${syntax}${lineIn("duration.test.js", good.out)}. Run node --test in the terminal to see it.`);
+      if (syntax) return fail(task, `duration.test.js cannot run yet: ${syntax}${lineIn("duration.test.js", good.out)}. ${`${grammarTip(syntax.replace("SyntaxError: ", ""))} `.trimStart()}Run node --test in the terminal to see it.`);
       // An error in a line outside every test: Node names that line, Object.<anonymous>, or says that the error came from something left running.
       const stopped = good.out.match(/^\w*Error\b.*\n(?: +at .*\n)+/gm)?.find((s) => /at Object\.<anonymous> \(.*\/duration\.test\.js:/.test(s));
       const [, errorName, message] = /^(\w+)(?: \[.*?\])?: (.*)/.exec(stopped ?? "") ?? [];
@@ -811,9 +902,12 @@ const TASKS = {
         : is && wanted ? `expects ${wanted}, but the correct code gives ${is}. Work that answer out from the rules again.` : "expects something else than the correct code does. Work it out from the rules again.";
       return fail(task, `your tests fail on the correct formatDuration: ${title ? `"${title}"` : "one of them"} ${why}`);
     }
-    if (runWith("nopad").code === 0) return fail(task, "your tests all pass even when formatDuration forgets the leading zero (245 seconds shown as 4:5). Test a song whose seconds are below ten.");
-    if (runWith("nohours").code === 0) return fail(task, "your tests all pass even when hours only start at two hours (3600 seconds shown as 0:00). Test exactly one hour.");
-    if (runWith("negative").code === 0) return fail(task, "your tests all pass even when formatDuration quietly gives 0:00 for -1 instead of refusing it. Test that a negative number throws, with assert.throws.");
+    // A test that only calls the function, or compares with === alone, can never fail. (A loop or a helper may hold the assert, so this is a question.)
+    const empty = fs.readFileSync(test, "utf8").replace(/\/\/.*/g, "").split(/^ *(?:test|it)\(/m).slice(1).some((t) => !/assert|throw|expect/.test(t));
+    const missed = (text) => fail(task, `your tests all pass even when ${text}${empty ? " (Does every test have an assert in it? A test without one can never fail.)" : ""}`);
+    if (runWith("nopad").code === 0) return missed("formatDuration forgets the leading zero (245 seconds shown as 4:5). Test a song whose seconds are below ten.");
+    if (runWith("nohours").code === 0) return missed("hours only start at two hours (3600 seconds shown as 0:00). Test exactly one hour.");
+    if (runWith("negative").code === 0) return missed("formatDuration quietly gives 0:00 for -1 instead of refusing it. Test that a negative number throws, with assert.throws.");
     pass(task);
   } },
 
@@ -869,7 +963,7 @@ async function checkOne(task) {
   const end = () => {
     const bug = file && loose.find(({ e, by }) => by === "check" && !byCheck(e));
     const left = file && loose.find(({ by }) => by === "file");
-    if (bug) fail(task, `${short} stopped with ${thrown(bug.e, file)}, and nothing caught that error. ${errorTip(bug.e)}`);
+    if (bug) fail(task, `${short} stopped with ${thrown(bug.e, file)}, and nothing caught that error. ${errorTip(bug.e, file)}`);
     else if (left && (!result || result.passed)) fail(task, ownFault(file, left.e, true));
     else if (!result) fail(task, `${short} never gives an answer: it waits for a promise that is never settled. Does every new Promise call its resolve or reject?`);
     print(result);
@@ -903,7 +997,7 @@ async function checkOne(task) {
   try {
     await startedBy.run("check", () => run(task, mod, file));
   } catch (e) {
-    fail(task, `${short} stopped with ${thrown(e, file)}.`);
+    fail(task, `${short} stopped with ${thrown(e, file)}. ${errorTip(e, file)}`);
   }
   await new Promise(setImmediate); // an error in something that was not awaited may come only now
   // A try at the bottom of the file may still be waiting for something: give it a second, so that both tasks say the same.

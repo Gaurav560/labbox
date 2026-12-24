@@ -77,8 +77,8 @@ JavaScript has two kinds of "equal":
 above). **Always use `===` and `!==`**: they compare without converting.
 
 A single `=` is not a comparison at all: it **stores** a value. `if (x = 5)` sets `x` to 5, and the `if` sees the 5,
-which counts as true, so it always runs. With `if (x = 0)` it is the other way round: the `if` never runs, and `x` has
-quietly become 0 (we tried it).
+which counts as true, so its block always runs. With `if (x = 0)` it is the other way round: the block never runs, and
+`x` has quietly become 0 (we tried it).
 
 :::picture{name="number-vs-text" concept="Always ===, never =="}
 The printed symbols match, but the coin holds a number and the tag holds text.
@@ -128,6 +128,19 @@ The usual slips, each one tried on a lab machine:
 - The ranges in the wrong order: asking `marks >= 40` first catches everything from 40 up, so `grade(80)` and
   `grade(95)` both give `"C"`. Ask from the top down.
 - No impossible-values test: `grade(101)` gives `"A"` and `grade(-5)` gives `"F"`. Put the test first.
+- `marks => 80` in place of `marks >= 80`. There is no error, and `grade(79)` gives `"A"`. The sign `=>` does not compare:
+  it makes a small function (chapter 11), and a function always counts as true.
+
+These are the first blocks inside a block that you write, and sooner or later a bracket is missing. Node then refuses
+the whole file with a **SyntaxError** (chapter 1), in words that are hard to read the first time. This is what they
+meant when we tried it in `decisions.js`:
+
+| Node says | What was wrong |
+|---|---|
+| `Unexpected end of input` | one `}` too few. Node notices it only at the end, so it names the **last** line of the file; the place is further up |
+| `Unexpected token '}'` | one `}` too many |
+| `Unexpected token '{'` | `elseif` in one word, or a plain `else` with a question behind it |
+| `Unexpected identifier 'marks'` | no round brackets around the question: `else if marks >= 60 {` |
 :::
 
 :::step{type=try title="Truthy and falsy" file="04-decisions/truthy.js" line="2-9"}
@@ -181,10 +194,24 @@ When both stand in one condition, `&&` goes first, as `*` goes before `+`: `true
 The remainder operator `%` tests "divisible by": `2024 % 4 === 0` is `true`, because 2024 divides by 4 with nothing
 left over.
 
+The answer to a question, `true` or `false`, is a value like any other. You can keep it under a name:
+
 ```js
 const weekend = day === "Sat" || day === "Sun";
 const canSing = age >= 18 && hasTicket;
 ```
+
+On a Sunday, `weekend` is `true`. A function can also give such an answer straight back, without any `if`:
+`return day === "Sat" || day === "Sun";`.
+
+Two lines look right, run without an error, and are wrong (we tried both):
+
+- `if (day === "Sat" || "Sun")` runs its block on a Monday too. JavaScript sees two questions here. Is `day` equal to
+  `"Sat"`? And is `"Sun"` true? A text that is not empty counts as true, so the second answer is always yes. Write the
+  whole question on both sides.
+- `60 <= marks < 80`, the way you write it in maths, is `true` for 95 too. JavaScript works out `60 <= marks` first, and
+  gets `true`. Then it compares that `true` with 80. There, `true` counts as 1, and 1 is less than 80. Ask two questions:
+  `marks >= 60 && marks < 80`.
 
 :::picture{name="two-switches" concept="Combining conditions: && and ||"}
 A circuit in series needs both switches closed. Parallel paths can light the bulb through either switch.
@@ -193,11 +220,11 @@ A circuit in series needs both switches closed. Parallel paths can light the bul
 
 :::step{type=concept title="A rule from 1582"}
 A year, from one spring to the next, lasts about 365.2422 days, not 365. The old Julian calendar, from Julius Caesar's
-time, added a leap day every 4 years, which makes 365.25: slightly too long. The extra 11 minutes a year added up, and
-by 1582 the spring equinox (the day of equal day and night) came about ten days earlier on the calendar than it had
-centuries before. Pope Gregory XIII fixed it with the rule we still use: skip the leap day in years divisible by 100,
-but keep it in years divisible by 400. That averages 365.2425 days a year, close enough to drift only about one day in
-3,000 years.
+time, added one extra day every 4 years, the **leap day**. (A year that has one is a **leap year**.) That makes 365.25
+days a year: slightly too long. The extra 11 minutes a year added up, and by 1582 the spring equinox (the day of equal
+day and night) came about ten days earlier on the calendar than it had centuries before. Pope Gregory XIII fixed it with
+the rule we still use: skip the leap day in years divisible by 100, but keep it in years divisible by 400. That averages
+365.2425 days a year, close enough to drift only about one day in 3,000 years.
 
 :::photo{src="/lesson-images/python/pope-gregory-xiii.webp" alt="A portrait of Pope Gregory XIII in red robes" credit="Unknown artist" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Pope_Gregory_XIII_portrait.jpg"}
 Pope Gregory XIII, whose calendar we still use.
@@ -222,6 +249,10 @@ Then press **Check**.
 The usual slip: writing only the first two rules, `year % 4 === 0 && year % 100 !== 0`. That gives `true false false`
 (we tried it): right for 2024 and 1900, wrong for 2000, because the 400 rule is missing. The year 2000 is exactly the
 case people forget.
+
+And if you write one `=` in place of three, `year % 4 = 0`, Node refuses the file with `SyntaxError: Invalid left-hand side
+in assignment`. "Assignment" is the word for storing a value. Node wants to store the 0, and what stands to the left of the
+`=` is a sum, not a name that could hold it.
 :::
 
 :::step{type=concept title="switch: one value, several fixed answers" file="04-decisions/switch.js" line="2-12"}

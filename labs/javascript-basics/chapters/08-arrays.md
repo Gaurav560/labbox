@@ -32,7 +32,11 @@ playlist.push("Slow Sunday");   // add to the end
 playlist.pop();                 // remove the last one, and give it back
 ```
 
-`push` and `pop` are methods (chapter 7): `push` adds to the end, `pop` removes the last item and gives it back.
+`push` and `pop` are methods (chapter 7): `push` adds to the end, `pop` removes the last item and gives it back. Text never
+changes, so you have to store what its methods give you. With `push` it is the other way round. It changes the array
+itself, and gives back only the **new length**: `console.log(playlist.push("Slow Sunday"))` prints `3`. So never write
+`playlist = playlist.push(...)`. With `let playlist` we tried it: `playlist` was the number `3`, and the songs were gone.
+
 Unlike arrays in some languages (Java's have a fixed size), a JavaScript array grows and shrinks whenever you like,
 and can hold any mix of values.
 
@@ -42,7 +46,14 @@ An array is a box of numbered slots, starting at 0.
 :::
 
 :::step{type=try title="A playlist that grows and shrinks" file="08-arrays/playlist.js" line="2-5"}
-Open `playlist.js` and run it:
+Open `playlist.js`. Its first lines:
+
+```js
+const playlist = ["Monsoon Drive", "Neon Lanes"];
+playlist.push("Slow Sunday");
+console.log(playlist, playlist.length);
+console.log(playlist[0], playlist.at(-1), playlist[9]);
+```
 
 ```bash run
 cd /workspace/08-arrays && node playlist.js
@@ -91,6 +102,12 @@ Two envelopes with the same address lead to the same house.
 :::step{type=try title="The sort mystery, solved" file="08-arrays/sorting.js" line="2-4"}
 Open `sorting.js`:
 
+```js
+console.log([10, 9, 1].sort());
+console.log([10, 9, 1].sort((a, b) => a - b));
+console.log(["Neon", "apple", "Zebra"].sort());
+```
+
 ```bash run
 cd /workspace/08-arrays && node sorting.js
 ```
@@ -108,7 +125,8 @@ Unicode number (chapter 7). As text, `"10"` comes before `"9"`, because its firs
 To sort numbers, give `sort` a **compare function**: `(a, b) => a - b`. That is a small function written with an
 arrow, `=>`, which takes two values and gives back `a - b` (chapter 11 explains arrows in full). `sort` calls it on
 pairs of items: a negative answer puts `a` first, a positive one puts `b` first. Line two is correct. (`b - a` sorts
-biggest first.)
+biggest first.) The answer has to be a **number**. `(a, b) => a > b` gives only `true` or `false`, and `[10, 9, 1]` stays as
+it was (we tried it).
 
 The last line is the same rule for text: capitals have smaller Unicode numbers than small letters (`Z` is 90, `a` is
 97), so `"Zebra"` comes before `"apple"`. A real dictionary would not do that. And watch out: `sort` **changes the
@@ -168,6 +186,10 @@ const playlist = ["Monsoon Drive", "Neon Lanes"];
 playlist.includes("Neon Lanes")    // true: is it in there?
 playlist.indexOf("Neon Lanes")     // 1: where is it? (-1 when missing)
 ```
+
+In an `if`, use `includes`. `if (playlist.indexOf("Neon Lanes"))` looks like the same question, and it is a trap:
+`indexOf` answers with a position. The first song has position 0, and 0 counts as **false**. A song that is not there gives
+-1, and -1 counts as **true** (chapter 4).
 
 To build a new array as you go, start empty and `push` what you want to keep.
 

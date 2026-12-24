@@ -641,6 +641,181 @@
    "now": "885 minutes (seven chapters got 5 or 10 more), and the description names them.",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, same_tracks",
+   "was": "A wrong answer passed: a flag that every lap writes over (same = a[i] === b[i]), so only the last track counted.",
+   "now": "A pair that differs only in the first track is tried too: \"The first track is different. Does every lap write over the answer of the lap before it? Then only the last track counts.\"",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, unique",
+   "was": "A wrong answer passed: two loops with splice leave one of three equal neighbours in.",
+   "now": "[\"mint\", \"mint\", \"mint\", \"jelly\"] is tried too, and the message says what splice does to the loop.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, total_area; chapters/14-classes.md task total_area; starter TODO",
+   "was": "\"add up every shape's area, rounded to 2 decimals\" could be read two ways, and rounding every single area passed.",
+   "now": "The text says: round the total, once, at the end. Four circles with radius 1 are tried (12.57, not 12.56), and the slip is named in the lesson.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, cart_total, sort_by_length, top_n, grade (found when I looked for the same kind of fault)",
+   "was": "Passed although wrong: a cart total rounded to whole rupees; ties decided by the first letter only; the biggest so far starting at 0 (wrong below 0); marks >= 101 as the test for impossible marks.",
+   "now": "One more case each: 12.5 times 3 (the lesson says so now), plum and pear, [-5, -1, -3], 100.5. Each with its own message.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, save_playlist",
+   "was": "JSON.stringify(name, songs) got \"JSON.stringify was used twice: once is enough\", which is not so.",
+   "now": "\"gave \\\"Rainy day\\\", the JSON text of one single text. JSON.stringify turns one value into text: put the name, the count and the songs into one object first.\" The slip is in the lesson too.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, fix_total_length",
+   "was": "For a total that starts as seconds[0]: \"undefined means that the function gave nothing back. Does every path end with a return?\" Every path did.",
+   "now": "\"An empty list has no first song: seconds[0] is undefined there. Start the total at 0, and let the loop add every song.\"",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, every message for a ReferenceError",
+   "was": "\"Cannot access 'total' before initialization\" got \"That name does not exist there.\"",
+   "now": "\"The name is used before the line that makes it with let or const has run.\"",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, cases(), for every task that uses it (new helper silentSlip)",
+   "was": "marks => 80, 60 <= marks < 80 and ch === \"a\" || \"e\" run without an error. Check only showed the wrong answer, or pointed at the order of the questions, which was right.",
+   "now": "When an answer is wrong, the learner's own function is searched for slips that JavaScript accepts silently: => for >=, three values compared in a row, a value alone beside ||, indexOf as a yes or no, x = x.push(...), a compare function that gives true or false, { } without return in map or filter, return list.forEach(...). The message then names the cause. Tried on 21 wrong and 34 right functions: every slip found, no false alarm.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-decisions.md, Combining conditions, and task grade",
+   "was": "Nothing about day === \"Sat\" || \"Sun\", 60 <= marks < 80, or => for >=.",
+   "now": "Both lines are explained with their real results, and => stands under the usual slips. New too: an answer true or false is a value that can be stored or returned.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-loops.md, task count_vowels",
+   "was": "Only one usual slip.",
+   "now": "if (ch === \"a\" || \"e\" ...) is named with its real output, 11 5 6.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, every file that cannot be loaded (new table GRAMMAR)",
+   "was": "\"SyntaxError: Unexpected end of input (line 38)\" and nothing more. No chapter explained such a message.",
+   "now": "13 usual grammar errors are explained in plain words (each text was produced in the lab's Node), such as a missing }, elseif, the words and / or, one = in a question, = in an object, commas in a for.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-decisions.md, tasks grade and leap_year",
+   "was": "The first task with blocks inside a block said nothing about the errors that a missing bracket gives.",
+   "now": "A small table: what Node says, what was wrong, all tried in decisions.js. \"Invalid left-hand side in assignment\" is explained in the leap year task.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/06-finding-bugs.md, The REPL",
+   "was": "A repaired canAdd still answers true in an open REPL, and the lesson did not warn.",
+   "now": "The step says that the REPL keeps the file as it was at require, with what we saw, and what to do. The quoted message has its real first word, Uncaught.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-arrays.md, Numbered slots; check of unique",
+   "was": "result = result.push(item) ended in \"result.includes is not a function\".",
+   "now": "The lesson says what push gives back (the new length, 3) and what happens when it is stored; the check names the slip.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-arrays.md, Searching an array",
+   "was": "if (list.indexOf(x)) looks right and is wrong at position 0 and for a missing item.",
+   "now": "The trap is explained with chapter 4's truthy and falsy values.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-arrays.md, The sort mystery",
+   "was": "Not said: a compare function has to give back a number.",
+   "now": "(a, b) => a > b leaves [10, 9, 1] as it was (tried).",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/14-classes.md, task bank_account; check of both tasks",
+   "was": "Without this. the check only repeated \"balance is not defined\"; writing to the getter gave Node's bare TypeError.",
+   "now": "Both slips stand in the lesson with their real messages, and the check says: inside a class, the data of an object needs this. in front of its name: this.#balance.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/14-classes.md, A podcast is a kind of track",
+   "was": "extends and super are new here, and the step showed only the output.",
+   "now": "Both classes are shown, and why super comes before the first this (tried).",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters 6, 8, 9, 11, 12, 13, 15: steps that showed only the output of a file",
+   "was": "In Read mode, and on a phone, there was nothing to compare the output with: playlist.js and sorting.js, song.js, puzzle.js, remember.js, var.js, app.js, json.js, prototype.js.",
+   "now": "The lines are in the step, copied from the starter file.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/17-testing.md, Inside a test",
+   "was": "Only assert.equal. A learner's own test of a function that gives back an array is red on correct code.",
+   "now": "assert.deepEqual, with the real message of assert.equal on two arrays.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-loops.md, for...of",
+   "was": "A const that changes in every lap was not explained; in for of was not mentioned.",
+   "now": "Every lap makes a new title; for...in hands out 0, 1, 2 (tried). The check of count_vowels and cart_total names it too.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/09-objects.md, Copy, then change",
+   "was": "The order of ...song and a new property was not explained.",
+   "now": "The last one wins, with the real result of { plays: 0, ...song }.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-array-methods.md, filter and map",
+   "was": "An arrow that gives back an object, and reduce without a start value, were missing.",
+   "now": "Both, with the real output and the real message.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "small things: chapters/04-decisions.md (leap day, the block never runs), 05-loops.md and its starter (\"in either case\"), 14-classes.md (strict mode is chapter 12), 17-testing.md (/** */ comments)",
+   "was": "unexplained or not exact",
+   "now": "explained or put right",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, single messages: grade, sum_to, count_vowels, top_n, cart_total, with_discount, passing, load_playlist, bank_account, total_area, fix_skip, test_duration",
+   "was": "A bare wrong number, or a message that did not see the cause: && for ||, NaN from a total without a value, the last line alone, the discount itself, a missing arrow in filter, area without ( ), \"not the text a function\", a test without assert, and others.",
+   "now": "One sentence with the cause for each.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -689,6 +864,11 @@
    "where": "chapters/18-capstone.md",
    "what": "The capstone is still two functions; classes, async code and tests are not part of its tasks.",
    "why": "No new tasks. Go deeper now has three jobs for practice: sort the report, a friendly message for a missing file, a test of the report."
+  },
+  {
+   "where": "chapters/04-decisions.md",
+   "what": "That && and || stop at the first answer that decides (short-circuit) is only shown for ||, not named.",
+   "why": "No task needs it, the chapter has 45 minutes, and chapter 12 uses it with an explanation (day === 0 || ...)."
   }
  ],
  "report_was_wrong": [
@@ -739,5 +919,13 @@
    23
   ]
  },
- "model_spend_note": "Not an AI lab: no model used."
+ "model_spend_note": "Not an AI lab: no model used.",
+ "tests_round_3": {
+  "javascript-basics": {
+   "validate": "✓ javascript-basics / 1 of 1 labs valid (strict)",
+   "test_lab": "my ten chapters after the last change: starter 0/2 and solution 2/2 in each; \"✓ javascript-basics: starter fails every task, solution passes every task\". The other nine chapters too, because the shared helpers of check.js changed: the same result.",
+   "cmds": "my ten chapters, 61 commands. 03-decisions to 07-objects: \"29 commands; to look at 0\". 09-array-methods to testing: \"32 commands; to look at 3; shown output lines matched 80/82\": the three are the errors that the lessons show on purpose (scope.js, the package before npm install, the red test); only times differ. The REPL and the debugger were typed into a real terminal by hand; the shuffle differs by chance.",
+   "answers_tried_by_hand": "For every one of the 20 tasks: my own answer, at least two clearly different right answers and at least four typical wrong ones, with the changed check.js in the lab's machine (48 right and 116 wrong versions of the task files, most of them with an answer to both tasks). Every right answer passes and every wrong one is refused with a message; one version that I had called wrong is right after all (tests with 3725 in place of 3600 catch all three planted bugs). My own answers and one wrong version for each chapter also went through the real Check (fix.sh learner check)."
+  }
+ }
 }

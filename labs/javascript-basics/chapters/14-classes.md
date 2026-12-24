@@ -30,7 +30,8 @@ const a = new Song("Neon Lanes", 198);
 - `constructor` runs once for each new object; `this` is the brand-new object being built.
 - `new Song(...)` makes an object from the blueprint. Its `title` and `seconds` are its own.
 - A function that belongs to a class, like `play()` below, is called a **method**, the same word as chapter 7's
-  string methods: a function that belongs to a value, called with a dot.
+  string methods: a function that belongs to a value, called with a dot. Inside a class it is written without the word
+  `function`.
 
 :::picture{name="blueprint-houses" concept="A class is a blueprint"}
 One blueprint, many houses, each with its own furniture.
@@ -159,6 +160,10 @@ The usual slips, each one tried on a lab machine:
   RangeError, not an Error`. The kind of error is part of the answer.
 - Changing the balance first and checking it after. The error is thrown, but too late: both amounts are refused, and
   still the fourth line says `balance now -700`. Check first, as the volume knob did.
+- Forgetting `this.`: with `balance = balance + amount;` the program stops with `ReferenceError: balance is not defined`.
+  A method cannot see the data of its object just by its name. It has to say whose data it means: `this.#balance`.
+- Writing to the getter: `this.balance = ...` stops with `TypeError: Cannot set property balance of #<BankAccount> which has
+  only a getter`. A getter only reads. The methods change `#balance` itself.
 :::
 
 :::step{type=try title="The method that forgot its object" file="14-classes/lostthis.js" line="13-22"}
@@ -186,7 +191,7 @@ Mixtape says hello
 `this` is decided by **how a function is called**, not where it was written: `p.hello()` has `p` before the dot, so
 `this` is `p`. `later()` has nothing before the dot, so `this` is `undefined`, and `undefined.name` crashes. (The file
 wraps that call in `try`/`catch`, chapter 14, so the crash is printed as one line and the program goes on.) Code
-inside a class always follows strict mode (chapter 9), which is why `this` is `undefined` here rather than something
+inside a class always follows strict mode (chapter 12), which is why `this` is `undefined` here rather than something
 stranger.
 
 This bites when you pass a method to something else, like a timer or a button. The fix on the last line,
@@ -230,7 +235,7 @@ Anything with the right plug fits the socket.
 
 :::step{type=task task=total_area title="Your turn: circles, and the total area"}
 In `bank.js`, give `Circle` an `area()` method (`Math.PI` times the radius squared), and make `totalArea(shapes)` add up
-every shape's area, rounded to 2 decimals.
+every shape's area and round the total to 2 decimals: once, at the end.
 
 `totalArea([new Rect(3, 4), new Circle(1)])` gives `15.14`, and `totalArea([])` gives `0`.
 
@@ -240,14 +245,43 @@ cd /workspace/14-classes && node bank.js
 
 The last line shows the first example: `0` before you start, `15.14` when it works. Then press **Check**.
 
-The usual slips, each one tried on a lab machine: rounding with `toFixed(2)`, which gives the text `"15.14"`, not the
-number (chapter 3's trap again, and `Math.round` is the way out); and `Math.PI * radius * 2`, which is the distance
-**around** the circle, not its area, and makes the total `18.28`. "Squared" means the radius times itself.
+The usual slips, each one tried on a lab machine:
+
+- Rounding with `toFixed(2)`. It gives the text `"15.14"`, not the number (chapter 3's trap again, and `Math.round` is the
+  way out).
+- `Math.PI` times the radius times 2. That is the distance **around** the circle, not its area, and makes the total
+  `18.28`. "Squared" means the radius times itself.
+- Rounding every single area before adding. Four circles with radius 1 then give `12.56`, and `12.57` is right.
 :::
 
 :::step{type=try title="A podcast is a kind of track" file="14-classes/podcast.js" line="2-30"}
-One more tool. Open `podcast.js`: a `Podcast` **extends** `Track`, so it gets everything a track has, and changes only
-what is different:
+One more tool. Open `podcast.js`. A `Track` has a title, a length in seconds and two methods. A `Podcast` **extends**
+`Track`: it gets everything a track has, adds a host, and writes only what is different:
+
+```js
+class Track {
+  // the constructor keeps title and seconds, like the one of Song
+
+  label() {
+    return `${this.title} ${this.length()}`;
+  }
+
+  length() {
+    return `${Math.floor(this.seconds / 60)} min`;
+  }
+}
+
+class Podcast extends Track {
+  constructor(title, seconds, host) {
+    super(title, seconds);
+    this.host = host;
+  }
+
+  length() {
+    return `${Math.round(this.seconds / 60)} min episode`;
+  }
+}
+```
 
 ```bash run
 cd /workspace/14-classes && node podcast.js
@@ -259,9 +293,12 @@ Night Shift 46 min episode
 true
 ```
 
-`super(title, seconds)` runs the parent's constructor. `label()` was written once, in `Track`, but for the podcast it
-called the **podcast's** `length()`: the object decides which version runs, polymorphism again. And a podcast is
-`instanceof Track`, because it is one.
+`super(title, seconds)` runs the constructor of the parent, `Track`. It has to come before the first `this`: the parent
+starts the new object, and the child adds to it. (Turn the two lines round, and Node stops with `ReferenceError: Must call
+super constructor in derived class before accessing 'this' or returning from derived constructor`; we tried it.)
+
+`label()` was written once, in `Track`, but for the podcast it called the **podcast's** `length()`: the object decides
+which version runs, polymorphism again. And a podcast is `instanceof Track`, because it is one.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -305,7 +342,20 @@ methods are not copied: JavaScript finds them through a link to the parent.
 
 :::step{type=deep-dive title="Go deeper: prototypes, static and arrow methods" file="14-classes/prototype.js" line="14-22"}
 **Prototypes: where the methods live.** An object made from a class holds only its own data. So where does it find its
-methods? Open `prototype.js`. A `Podcast` extends a `Track` again, and only `Track` has a `label()`:
+methods? Open `prototype.js`. A `Podcast` extends a `Track` again, and only `Track` has a `label()`. The program calls it,
+and then looks for the place where it was found:
+
+```js
+const episode = new Podcast("Night Shift");
+console.log(episode.label());
+console.log("in the object itself:", Object.keys(episode));
+
+let place = Object.getPrototypeOf(episode);
+while (place !== null) {
+  console.log(place.constructor.name, "has label:", Object.hasOwn(place, "label"));
+  place = Object.getPrototypeOf(place);
+}
+```
 
 ```bash run
 cd /workspace/14-classes && node prototype.js

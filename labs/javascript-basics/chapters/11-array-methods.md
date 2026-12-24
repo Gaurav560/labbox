@@ -81,7 +81,12 @@ Each method answers a different question:
 | `reduce` | how does this item change the running total? | one single value |
 
 `reduce((sum, n) => sum + n, 0)` is chapter 5's running total in one line: start at 0, and for each item, the new
-total is the old total plus the item.
+total is the old total plus the item. The 0 is also the answer for an empty array. Leave it out, and an empty playlist
+stops the program: `TypeError: Reduce of empty array with no initial value` (we tried it).
+
+`map` can also turn each item into a new **object**, for example one that keeps only the title. Then put round brackets
+around it: `songs.map((s) => ({ title: s.title }))`. Without them JavaScript takes the braces for the body of the function,
+there is no `return`, and you get `[ undefined, undefined, undefined ]` (we tried both).
 
 :::picture{name="conveyor-belt" concept="filter and map: a conveyor belt"}
 Items ride the belt: one station keeps or drops them, the next turns each into something new.
@@ -137,7 +142,13 @@ So `map(parseInt)` really calls:
 - `parseInt("10", 1)`: base 1 does not exist, so `NaN`.
 - `parseInt("10", 2)`: "10" in binary is **2**.
 
-Run the fix:
+Run the fix. `puzzle.js` tries the puzzle first, and then two ways out:
+
+```js
+console.log(["10", "10", "10"].map(parseInt));
+console.log(["10", "10", "10"].map((s) => parseInt(s)));
+console.log(["10", "10", "10"].map(Number));
+```
 
 ```bash run
 cd /workspace/11-array-methods && node puzzle.js

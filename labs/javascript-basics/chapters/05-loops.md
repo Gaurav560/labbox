@@ -79,9 +79,15 @@ for (const title of titles) {
 ```
 
 `for...of` hands you **each item in turn**: no counter, no `.length`. The last three lines of the output above come
-from this loop. Use it whenever you only need the items, because there is nothing to get wrong. With a counter there
-is: a loop with `i <= titles.length` goes one lap too far and prints `undefined`, and one that starts with `let i = 1`
+from this loop. Use it whenever you only need the items, because there is little to get wrong. With a counter there is
+more: a loop with `i <= titles.length` goes one lap too far and prints `undefined`, and one that starts with `let i = 1`
 leaves out the first title, which stands at position 0 (we tried both).
+
+Why is `title` a `const`, when it holds another song in every lap? Because every lap makes a new `title`. Nothing changes
+it during the lap.
+
+Only mind the little word: it is `of`, not `in`. `for (const title in titles)` is JavaScript too, but it hands you the
+positions. It prints `0`, `1` and `2`, and no error (we tried it).
 
 :::picture{name="postman" concept="for...of: each item, no counter"}
 The postman visits every house in the street, one after another.
@@ -225,7 +231,7 @@ Look at each letter through the same lens, so A and a count the same.
 :::
 
 :::step{type=task task=count_vowels title="Your turn: count the vowels"}
-In `loops.js`, make `countVowels(text)` count the vowels (a, e, i, o, u) in either case.
+In `loops.js`, make `countVowels(text)` count the vowels (a, e, i, o, u), small letters and capitals alike.
 
 `countVowels("Hello World")` gives `3`, `countVowels("AEIOU")` gives `5`, and `countVowels("rhythm")` gives `0`.
 
@@ -235,9 +241,12 @@ cd /workspace/05-loops && node loops.js
 
 Then press **Check**.
 
-The usual slip: forgetting `toLowerCase()`. `"Hello World"` still gives `3`, because its vowels are all small, so it
-looks finished; but `"AEIOU"` gives `0`, and the second line reads `3 0 0` instead of `3 5 0` (we tried it). That is why
-the check tries capitals too.
+The usual slips, each one tried on a lab machine:
+
+- Forgetting `toLowerCase()`. `"Hello World"` still gives `3`, because its vowels are all small, so it looks finished; but
+  `"AEIOU"` gives `0`, and the second line reads `3 0 0` instead of `3 5 0`. That is why the check tries capitals too.
+- `if (ch === "a" || "e" || "i" || "o" || "u")`. Now every character counts, and the line reads `11 5 6`. It is the trap of
+  chapter 4: each side of `||` needs a whole question of its own. `includes` asks about all five letters at once.
 :::
 
 :::step{type=concept title="continue and break: leave a lap, or leave the loop" file="05-loops/skip.js" line="6-17"}

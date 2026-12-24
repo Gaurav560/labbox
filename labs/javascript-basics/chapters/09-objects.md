@@ -44,7 +44,17 @@ An object is a filled-in form: every value sits next to its label.
 :::
 
 :::step{type=try title="One song, as an object" file="09-objects/song.js" line="2-8"}
-Open `song.js` and run it:
+Open `song.js`. It begins like this:
+
+```js
+const song = { title: "Monsoon Drive", seconds: 245, liked: false };
+console.log(song.title, song["seconds"]);
+
+song.liked = true;
+song.plays = 1;
+console.log(song);
+console.log(song.artist);
+```
 
 ```bash run
 cd /workspace/09-objects && node song.js
@@ -81,7 +91,8 @@ address: `song` will always point at this one object. But you can still move the
 
 And it explains `same`: `const same = song` copied the address, not the house, so `same.plays = 99` changed the one
 and only song (the same idea as arrays in chapter 8). To get a real copy, spread it: `{ ...song, plays: 0 }` builds
-a **new** object with every property of `song`, then sets `plays` to 0 on the new one only.
+a **new** object with every property of `song`, then sets `plays` to 0 on the new one only. The order counts, because
+the last one wins: `{ plays: 0, ...song }` writes the 0 first and then copies the old 99 over it (we tried it).
 
 :::picture{name="photocopy" concept="Copy, then change"}
 Change the photocopy, and the original page stays as it was.
@@ -142,7 +153,7 @@ Before you start, the first line is `0`; when your function works, it is `55`. T
 task. Then press **Check**.
 
 The usual slip: adding the prices and forgetting `qty`. That gives `35` for the cart above, and the check notices
-that exact number and tells you to multiply first. The check also tries a decimal price, 12.5 times 4.
+that exact number and tells you to multiply first. The check also tries a decimal price, 12.5 times 3.
 :::
 
 :::step{type=predict title="Guess first"}

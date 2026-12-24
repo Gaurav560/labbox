@@ -18,7 +18,15 @@ remember their own count.
 :::
 
 :::step{type=try title="Equal, or the same?" file="11b-closures/remember.js" line="2-6"}
-Open `remember.js` and run it:
+Open `remember.js`. It begins with two playlists that hold the same songs:
+
+```js
+const mine = ["Neon Lanes", "Slow Sunday"];
+const yours = ["Neon Lanes", "Slow Sunday"];
+const backup = mine;
+console.log(mine === yours, mine === backup);
+console.log(mine[0] === yours[0]);
+```
 
 ```bash run
 cd /workspace/11b-closures && node remember.js
@@ -197,9 +205,16 @@ with one and the same `i`:
 
 The inner loop ends when `i` is 4. Then the outer loop adds 1, asks `5 <= 2`, and stops after one album.
 
-**The second surprise: a `var` exists before its own line.** Before JavaScript runs a function or a file, it collects
-all the names that are made in it. This is called **hoisting**. A `var` is there from the start, with the value
-`undefined`. So line 13 can print `song` one line too early, and all you get is `undefined`.
+**The second surprise: a `var` exists before its own line.** These are lines 13 and 14:
+
+```js
+console.log("Now playing:", song);
+var song = "Neon Lanes";
+```
+
+Before JavaScript runs a function or a file, it collects all the names that are made in it. This is called **hoisting**.
+A `var` is there from the start, with the value `undefined`. So line 13 can print `song` one line too early, and all you
+get is `undefined`.
 
 Now change all three `var` in the file to `let`, and run it again:
 

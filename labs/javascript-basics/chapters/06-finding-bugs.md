@@ -92,7 +92,24 @@ Evening: NOTHING YET
 :::
 
 :::step{type=try title="Now the quiet kind" file="06-finding-bugs/playlist.js" line="3-18"}
-Open `playlist.js` and run it:
+Open `playlist.js`. Two short functions. Does anything look wrong to you?
+
+```js
+function totalLength(seconds) {
+  let total = 0;
+  for (let i = 1; i < seconds.length; i++) {
+    total = total + seconds[i];
+  }
+  return total;
+}
+
+function canAdd(count, limit) {
+  const room = limit - count;
+  return room >= 0;
+}
+```
+
+Now run it. The file asks for the total of three songs (200, 180 and 240 seconds), and then for `canAdd(10, 10)`:
 
 ```bash run
 cd /workspace/06-finding-bugs && node playlist.js
@@ -188,7 +205,12 @@ Small, sharp questions like these make a bug obvious, and each one takes two sec
 
 The `undefined` after the first line is just the REPL saying "that line gave back nothing". `require` loads a file, and
 chapter 13 explains it. To leave, press Ctrl + D or type `.exit`: the dot belongs to it (`exit` alone gives
-`ReferenceError: exit is not defined`).
+`Uncaught ReferenceError: exit is not defined`; "uncaught" only means that nothing dealt with the error).
+
+**The REPL does not see your next change.** It read `playlist.js` once, at the line with `require`, and keeps that version.
+We repaired `canAdd` in the editor while the REPL was open, asked `p.canAdd(10, 10)` again, and still got `true`. So after
+every change in the file: `.exit`, start `node` again, and `require` the file again. Otherwise you think that a good repair
+did not work.
 :::
 
 :::step{type=task task=fix_can_add title="Your turn: at the limit means no more"}

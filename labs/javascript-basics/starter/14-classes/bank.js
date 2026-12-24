@@ -41,7 +41,7 @@ class Circle {
 }
 
 function totalArea(shapes) {
-  // TODO (task total_area): add up every shape's area(), rounded to 2 decimals
+  // TODO (task total_area): add up every shape's area(), then round the total to 2 decimals
   return 0;
 }
 

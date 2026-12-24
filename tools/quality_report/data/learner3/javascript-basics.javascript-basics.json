@@ -1,0 +1,1032 @@
+{
+ "lab": "javascript-basics",
+ "job": "javascript-basics",
+ "chapters": [
+  {
+   "id": "03-decisions",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "javascript.info, first part: Conditional branching, Logical operators, Nullish coalescing, The switch statement",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-decisions.md:126-130 (task grade), and the check",
+     "quote": "The usual slips, each one tried on a lab machine",
+     "what_happens": "`marks => 80` instead of `marks >= 80` is legal JavaScript and always counts as true, so nothing complains. The lesson never warns, and Check answers: grade(79) gave \"A\", but it should be \"B\". Ask from the top down: 80 first, then 60, then 40. My order was right already, so the message sends me to the wrong place.",
+     "fix": "Name the slip in the lesson, and let the check say what `=>` is when it stands in the function."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-decisions.md:170-192 (Combining conditions)",
+     "quote": "`a && b` (\"and\") is true only when **both** are true.",
+     "what_happens": "`60 <= marks < 80`, as everybody writes it in maths, runs without an error and is always true. grade(59) gave \"B\". Neither the lesson nor the message of Check says that JavaScript cannot compare three values in a row.",
+     "fix": "One worked line in Combining conditions with the real result, and a message in the check."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-decisions.md:113-131 (task grade)",
+     "quote": "",
+     "what_happens": "This is the first task with blocks inside blocks, so it is the first chapter where the grammar goes wrong. I got: `SyntaxError: Unexpected end of input (line 38)` for one missing `}` (line 38 is an empty line at the end), `Unexpected token '{'` for `elseif` in one word, `Unexpected identifier 'marks'` for missing round brackets, and `Invalid left-hand side in assignment` for `year % 4 = 0`. No chapter so far says what any of these means.",
+     "fix": "A short table in the task step: the message, what was really wrong, all tried on a lab machine."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:80",
+     "quote": "With `if (x = 0)` it is the other way round: the `if` never runs",
+     "what_happens": "The `if` does run (it stores 0); its block never runs. I had to read it twice.",
+     "fix": "Say: its block never runs."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:196",
+     "quote": "added a leap day every 4 years",
+     "what_happens": "Leap day and leap year are never explained; a reader whose first language is not English may not know the words.",
+     "fix": "a leap day (29 February)"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:184-187",
+     "quote": "const weekend = day === \"Sat\" || day === \"Sun\";",
+     "what_happens": "First time that an answer to a question is stored in a name. Nothing says that a comparison has a value, true or false, that you can store or return. That is exactly what the second task can use.",
+     "fix": "One sentence, with the values."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task grade",
+     "quote": "No exam gives a mark like that. Ask about impossible marks first, before the grades.",
+     "what_happens": "With `marks < 0 && marks > 100` the question stands first already, but it can never be true. The message does not see that.",
+     "fix": "Add what to do when the question is there already: join the two with ||."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "grade",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "leap_year",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "grade",
+     "what": "early returns from the bottom up (below 40 first), then again as one line of ternaries, then switch (true)",
+     "accepted": true,
+     "message": "Impossible marks are refused, and every mark from 0 to 100 gets exactly one grade."
+    },
+    {
+     "task": "leap_year",
+     "what": "one returned expression with && and ||, then nested ifs with a let that flips",
+     "accepted": true,
+     "message": "All three rules together: 2024 is a leap year, 1900 is not, 2000 is."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "grade",
+     "what": "> instead of >=; ranges with holes (marks <= 79); smallest range first; no test for impossible marks; console.log instead of return: all refused with a message that names the cause. Not helpful: marks => 80, 60 <= marks < 80, and marks < 0 && marks > 100",
+     "refused": true,
+     "message": "Not yet: grade(80) gave \"B\", but it should be \"A\". Look at the boundary: 80 itself counts too, so ask with >=.",
+     "helps": true
+    },
+    {
+     "task": "leap_year",
+     "what": "only the first two rules; only % 4; no return for ordinary years; the text \"true\"",
+     "refused": true,
+     "message": "Not yet: isLeapYear(2000) gave false, but it should be true. 2000 is divisible by 400, so it is a leap year again: that is the third rule.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "04-loops",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "javascript.info, Loops: while and for; and the loops chapter of Eloquent JavaScript",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check of task count_vowels; chapters/04-decisions.md:173-187 and chapters/05-loops.md:238",
+     "quote": "`a || b` (\"or\") is true when **at least one** is true.",
+     "what_happens": "With what chapter 4 taught I wrote `if (ch === \"a\" || \"e\" || \"i\" || \"o\" || \"u\")`. It is the classic mistake: \"e\" alone counts as true, so every character is a vowel. Check only says: countVowels(\"Hello World\") gave 11, but it should be 3. No lesson so far warns that each side of || needs its own whole question.",
+     "fix": "Warn in chapter 4 (Combining conditions) with the real result, name the slip in this task, and let the check explain the 11."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-loops.md:72-84",
+     "quote": "for (const title of titles) {",
+     "what_happens": "One step earlier: \"a `const` could not be added to\", because i changes on every lap. Here title changes on every lap too, and it is a const. I stopped and doubted. The reason (every lap makes a new title) is missing.",
+     "fix": "One sentence."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-loops.md:81-84",
+     "quote": "Use it whenever you only need the items, because there is nothing to get wrong.",
+     "what_happens": "There is one thing: `in` instead of `of` (as other languages write it) runs without an error and hands out 0, 1, 2 (I tried it). countVowels then gives 0, and the check does not say why.",
+     "fix": "Name `in` with its real output; a message in the check."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task sum_to",
+     "quote": "sumTo(5) gave NaN, but it should be 15.",
+     "what_happens": "`let total;` without the 0 gives NaN. The message does not say where a NaN comes from.",
+     "fix": "Say that the total has no first value, or that a missing value went into the sum."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task count_vowels",
+     "quote": "stopped with TypeError: text.toLowerCase is not iterable (line 9)",
+     "what_happens": "The brackets after toLowerCase were forgotten. Iterable is a word that no chapter has explained yet.",
+     "fix": "Say in the message that for...of cannot walk through this value, and that a call needs ( )."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/05-loops.md:228",
+     "quote": "count the vowels (a, e, i, o, u) in either case",
+     "what_happens": "Case as a word for capital or small letters was never explained.",
+     "fix": "capital or small"
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "sum_to",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "count_vowels",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "sum_to",
+     "what": "Gauss's formula with a guard; a while that counts n down; a function that calls itself",
+     "accepted": true,
+     "message": "1 to n added up, and 0 for anything below 1."
+    },
+    {
+     "task": "count_vowels",
+     "what": "while over the positions with ten === joined by ||; switch over the vowels; a regular expression",
+     "accepted": true,
+     "message": "Every vowel counted, capitals too."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "sum_to",
+     "what": "i < n; total set back inside the loop; return inside the loop; let total inside the block; a loop that never ends; const total; a formula without the guard: all refused, and the message names the cause",
+     "refused": true,
+     "message": "Not yet: sumTo(5) gave 10, but it should be 15. The loop stops one lap too early: 5 itself has to be added too.",
+     "helps": true
+    },
+    {
+     "task": "count_vowels",
+     "what": "no toLowerCase, or its result thrown away; return inside the loop; only different vowels: helpful. ch === \"a\" || \"e\" || ... : refused, but without a reason",
+     "refused": true,
+     "message": "Not yet: countVowels(\"Hello World\") gave 11, but it should be 3.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "finding-bugs",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "javascript.info, Debugging in the browser, and the Node.js documentation of node inspect",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/06-finding-bugs.md:161-204 (the REPL, then task fix_can_add)",
+     "quote": "print `room` before the `return`, or try the values in the REPL",
+     "what_happens": "I left the REPL open, repaired canAdd in the editor, and asked p.canAdd(10, 10) again: still `true`. The REPL keeps the file as it was at the moment of require. Asking require again gives `Uncaught SyntaxError: Identifier 'p' has already been declared`. Nothing in the lesson warns, so a right repair looks wrong.",
+     "fix": "Say it in the REPL step: after a change in the file, leave with .exit and start again. Show both outputs."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task fix_total_length",
+     "quote": "totalLength([]) gave undefined, but it should be 0. undefined means that the function gave nothing back. Does every path end with a return?",
+     "what_happens": "With `let total = seconds[0];` (a likely repair: start with the forgotten song) every path does end with a return. The undefined is the first song of an empty list. The message sends me to the wrong place.",
+     "fix": "Say that an empty list has no first song, so seconds[0] is undefined there."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/06-finding-bugs.md:190",
+     "quote": "`exit` alone gives\n`ReferenceError: exit is not defined`",
+     "what_happens": "The REPL prints `Uncaught ReferenceError: exit is not defined`.",
+     "fix": "Quote it whole, and say what Uncaught means there."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-finding-bugs.md:94-109 (Now the quiet kind)",
+     "quote": "Open `playlist.js` and run it:",
+     "what_happens": "The step shows what the program prints, but not the two functions that the whole chapter is about. In Action mode the file is open beside the lesson; in Read mode (the first visit, and every phone) there is nothing to compare the output with.",
+     "fix": "Show the lines in the step, as the other steps do."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_total_length",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_can_add",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fix_total_length",
+     "what": "for...of instead of the counter; positions counted from 1 with seconds[i - 1]; a while from the last song back",
+     "accepted": true,
+     "message": "Found it: the loop started at position 1 and skipped the first song."
+    },
+    {
+     "task": "fix_can_add",
+     "what": "count < limit without room; room >= 1; an if with two returns",
+     "accepted": true,
+     "message": "Fixed: at the limit there is no room left."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fix_total_length",
+     "what": "<= as well (NaN); total starts as seconds[0] (undefined for an empty list); total starts as 200",
+     "refused": true,
+     "message": "Not yet: totalLength([200, 180, 240]) gave NaN, but it should be 620. NaN means that undefined was added: the loop goes one position past the end. It must stop before seconds.length.",
+     "helps": true
+    },
+    {
+     "task": "fix_can_add",
+     "what": "count <= limit; room !== 0; room < 0; count < 10",
+     "refused": true,
+     "message": "Not yet: canAdd(10, 10) gave true, but it should be false. At the limit there is no room left. Look at the last line of the function: is 0 enough room for another song?",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "06-arrays",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "javascript.info, Arrays and Array methods; the MDN guide Indexed collections",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of task unique",
+     "quote": "give back each item once",
+     "what_happens": "A likely answer with two loops and splice passed Check, but it is wrong: unique([\"a\", \"a\", \"a\", \"b\"]) gives [\"a\", \"a\", \"b\"], because after a splice the next item is skipped.",
+     "fix": "Let the check try three equal items in a row."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/08-arrays.md:163-193 (Searching an array, task unique)",
+     "quote": "playlist.indexOf(\"Neon Lanes\")     // 1: where is it? (-1 when missing)",
+     "what_happens": "I used indexOf as the question: `if (result.indexOf(item))`. The example of the task came out right, then Check: unique([3, 1, 3, 2, 1]) gave [3, 1, 2, 1] ... add an item only when the new array does not have it yet. That is what I thought I did. Position 0 is falsy and -1 is truthy (chapter 4), but nobody says it here.",
+     "fix": "Name the trap in the step and in the check's message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/08-arrays.md:24-37 (Numbered slots), check of task unique",
+     "quote": "`push` adds to the end",
+     "what_happens": "`result = result.push(item);` looks natural after chapter 7 (\"To keep a result, store it\"). It ends in: stopped with TypeError: result.includes is not a function (line 12). Nowhere does the lesson say that push gives back the new length.",
+     "fix": "Say what push gives back, with real output, and explain the error in the check."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task top_n",
+     "quote": "topN([72, 45, 90, 66], 2) gave [72, 45], but it should be [90, 72].",
+     "what_happens": "With `(a, b) => b > a` in sort the answer is wrong without a reason. Also without a reason: the right numbers in the wrong order ([72, 90]), and [numbers] without the three dots.",
+     "fix": "One sentence for each of the three."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/08-arrays.md:44-64 and 91-116 (playlist.js, sorting.js)",
+     "quote": "Open `playlist.js` and run it:",
+     "what_happens": "The step shows what the program prints, but not the lines that print the output. In Action mode the file is open beside the lesson; in Read mode (the first visit, and every phone) there is nothing to compare the output with.",
+     "fix": "Show the lines in the step, as the other steps do."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "top_n",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "unique",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "top_n",
+     "what": "no sort at all: take the biggest out of a copy, n times; toSorted; ascending, reverse, slice",
+     "accepted": true,
+     "message": "The biggest first, and the caller's array is untouched."
+    },
+    {
+     "task": "unique",
+     "what": "items.indexOf(items[i]) === i with a counter; [...new Set(items)]; filter",
+     "accepted": true,
+     "message": "Each item once, in the order it first appeared."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "top_n",
+     "what": "sorts the array it was given; const copy = numbers; plain sort() and reverse(); smallest first; no return; undefined for a big n",
+     "refused": true,
+     "message": "Not yet: the answer is right, but topN changed the array it was given. Sort a copy: [...numbers].",
+     "helps": true
+    },
+    {
+     "task": "unique",
+     "what": "asks items instead of the new array; only neighbours; sorts first: helpful. indexOf as a question, and result = result.push(item): refused, but the message does not name the cause. Two loops with splice: accepted although it is wrong",
+     "refused": false,
+     "message": "Not yet: unique([3, 1, 3, 2, 1]) gave [3, 1, 2, 1], but it should be [3, 1, 2]. Something is in there twice: add an item only when the new array does not have it yet.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "07-objects",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "javascript.info, Objects, and Object references and copying",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-objects.md:82-84",
+     "quote": "`{ ...song, plays: 0 }` builds a **new** object with every property of `song`, then sets `plays` to 0 on the new one only",
+     "what_happens": "The order decides: `{ price: 18, ...item }` keeps the old price (I tried it: `{ price: 20, name: 'jelly' }`). The lesson never says so; only the check does, after the mistake.",
+     "fix": "One sentence in the step, with the real output."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task cart_total",
+     "quote": "gave 15, but it should be 55.",
+     "what_happens": "`total = line.price * line.qty` without the plus keeps only the last line of the cart. The message gives no reason, although it does for the first line only.",
+     "fix": "Say that 15 is the last line alone."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task cart_total",
+     "quote": "NaN means that something was multiplied by undefined. The properties are called price and qty.",
+     "what_happens": "I had written cart.price * cart.qty, so the names were right; they stood on the wrong thing.",
+     "fix": "Add: they belong to one line of the cart, not to the cart itself."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task with_discount",
+     "quote": "gave { name: \"jelly\", price: 2 }, but it should be { name: \"jelly\", price: 18 }.",
+     "what_happens": "2 is the discount itself, a likely slip. The message gives no reason.",
+     "fix": "Say so."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-objects.md:46-64 (One song, as an object)",
+     "quote": "Open `song.js` and run it:",
+     "what_happens": "The step shows what the program prints, but not the seven lines that print the output. In Action mode the file is open beside the lesson; in Read mode (the first visit, and every phone) there is nothing to compare the output with.",
+     "fix": "Show the lines in the step, as the other steps do."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "cart_total",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "with_discount",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "cart_total",
+     "what": "a counter loop with destructuring; reduce; forEach with [\"price\"]",
+     "accepted": true,
+     "message": "Price times quantity for every line, all of it added up."
+    },
+    {
+     "task": "with_discount",
+     "what": "copy first, then change the copy, with price - price * percent / 100; Number(toFixed(2)); structuredClone",
+     "accepted": true,
+     "message": "A new object with the lower price, and the old one untouched."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "cart_total",
+     "what": "qty forgotten; return inside the loop; price without line.; line.quantity; a total that starts as text",
+     "refused": true,
+     "message": "Not yet: ... gave 35, but it should be 55. 35 is the two prices alone. Two jellies cost 40: multiply each price by its qty before you add.",
+     "helps": true
+    },
+    {
+     "task": "with_discount",
+     "what": "changes the item; const copy = item; toFixed (text); ...item after the price; not rounded; price - percent; the name is lost",
+     "refused": true,
+     "message": "Not yet: the answer is right, but withDiscount changed the item it was given. Build a new object that starts with ...item, and leave the old one alone.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "09-array-methods",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "javascript.info, Array methods and Arrow functions, the basics; Eloquent JavaScript, Higher-order functions",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-array-methods.md:37-39",
+     "quote": "The trap is the braces.",
+     "what_happens": "The other half of this trap is missing: an arrow that gives back an object. `songs.map((s) => { title: s.title })` gives [ undefined, undefined, undefined ] without an error (I tried it). It needs round brackets, `({ ... })`. No chapter of the course says so, and turning records into smaller records is what map is used for most.",
+     "fix": "One or two sentences with the real output."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-array-methods.md:83",
+     "quote": "start at 0, and for each item, the new total is the old total plus the item",
+     "what_happens": "Nothing says why the 0 has to be there. Without it an empty playlist stops the program: `TypeError: Reduce of empty array with no initial value` (I tried it).",
+     "fix": "One sentence."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task passing",
+     "quote": "stopped with ReferenceError: m is not defined (line 4). That name does not exist there. Is it spelled the same everywhere?",
+     "what_happens": "I wrote `marks.filter(m >= 40)`, a likely first try. The spelling is fine; the arrow is missing.",
+     "fix": "Let the check say that filter needs a function: name the mark first, then the arrow."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-array-methods.md:129-156 (The puzzle, solved)",
+     "quote": "Run the fix:",
+     "what_happens": "The step shows what the program prints, but not the three lines of puzzle.js. In Action mode the file is open beside the lesson; in Read mode (the first visit, and every phone) there is nothing to compare the output with.",
+     "fix": "Show the lines in the step, as the other steps do."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "passing",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sort_by_length",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "passing",
+     "what": "a loop with if and push; reduce; flatMap",
+     "accepted": true,
+     "message": "The marks of 40 or more, in their order, 40 itself included."
+    },
+    {
+     "task": "sort_by_length",
+     "what": "toSorted with if and < >; two sorts one after the other (alphabet first, then length), which works because sort is stable",
+     "accepted": true,
+     "message": "Shortest first, ties in alphabetical order, and the caller's array untouched."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "passing",
+     "what": "> 40; braces without return; map instead of filter; no return; sorted as well: helpful. The missing arrow: refused, message not about the cause",
+     "refused": true,
+     "message": "Not yet: passing([72, 30, 90, 40, 39]) gave [], but it should be [72, 90, 40]. Nothing was kept. An arrow function with { } needs a return; without the { } it gives its answer back by itself.",
+     "helps": true
+    },
+    {
+     "task": "sort_by_length",
+     "what": "no tie-break; sorts the array it was given; only alphabetical; longest first; a compare function that gives true or false",
+     "refused": true,
+     "message": "Not yet: ... gave [\"fig\", \"kiwi\", \"date\", \"apple\", \"banana\"], but it should be ... kiwi and date are equally long, so the alphabet decides: when the lengths are equal, compare the words (localeCompare).",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "closures",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "javascript.info, Variable scope, closure, and The old var",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of task same_tracks",
+     "quote": "`true` when the two playlists hold the same tracks in the same order, and `false` otherwise",
+     "what_happens": "Check accepts a wrong answer that beginners really write: `let same = true;` and in the loop `same = a[i] === b[i];`. Only the last track counts then: [\"Paper Boats\", \"Slow Sunday\"] and [\"Neon Lanes\", \"Slow Sunday\"] are \"the same\". Check says PASS.",
+     "fix": "Add a pair that differs in the first track only, with a message about a variable that is overwritten on every lap."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task same_tracks",
+     "quote": "=== on two arrays only asks whether they are one and the same array: compare them track by track.",
+     "what_happens": "I got this for `a.every((track, i) => { track === b[i] })`, where only the return is missing. I do compare track by track, so the message sends me the wrong way. The check of chapter 11 names this slip.",
+     "fix": "Name it here too."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11b-closures.md:20-39 (Equal, or the same?)",
+     "quote": "Open `remember.js` and run it:",
+     "what_happens": "The step shows what the program prints, but not the five lines that print true and false. In Action mode the file is open beside the lesson; in Read mode (the first visit, and every phone) there is nothing to compare the output with.",
+     "fix": "Show the lines in the step, as the other steps do."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "same_tracks",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "id_maker",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "same_tracks",
+     "what": "a counter loop with an early return false; JSON.stringify on both; some with !==; isDeepStrictEqual",
+     "accepted": true,
+     "message": "You compared what the two arrays hold."
+    },
+    {
+     "task": "id_maker",
+     "what": "an inner function with a name and ++n; an array that grows by one at each call; a number that starts at 1 with n++",
+     "accepted": true,
+     "message": "Each maker remembers its own count between calls, and no other code can touch it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "same_tracks",
+     "what": "no comparison of lengths; toString or join; sorted first; includes; return true in the first lap; a == b: all refused and helpful. A flag that every lap overwrites: ACCEPTED",
+     "refused": false,
+     "message": "You compared what the two arrays hold. === alone only asks \"is it the same array?\"",
+     "helps": false
+    },
+    {
+     "task": "id_maker",
+     "what": "n inside the arrow function; n at the top of the file; returns the id instead of a function; n++ gives track-0; braces without return; no dash",
+     "refused": true,
+     "message": "Not yet: three calls gave [\"track-1\", \"track-1\", \"track-1\"], but they should give [\"track-1\", \"track-2\", \"track-3\"]. The count starts again at every call: its variable is made inside the inner function. Make it in makeIdMaker, outside the inner function.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "modules-and-json",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "javascript.info, Modules and JSON methods; the npm documentation for beginners",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "check of task save_playlist",
+     "quote": "gave JSON text that holds another JSON text. JSON.stringify was used twice: once is enough.",
+     "what_happens": "I wrote `JSON.stringify(name, songs.length, songs)`, giving the three values one by one. JSON.stringify stands there once, and the message says twice. The real fault: it takes one value, so an object has to be built first.",
+     "fix": "Tell the two cases apart in the check."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task save_playlist",
+     "quote": "gave JSON, but not the right object: count is missing.",
+     "what_happens": "With `count: songs.count` the word count does stand in my code. The value is undefined, and JSON leaves it out (the lesson says so, one step earlier).",
+     "fix": "Say why it can be missing, and name .length."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task load_playlist",
+     "quote": "gave [undefined, undefined], but it should be [\"Monsoon Drive\", \"Neon Lanes\"].",
+     "what_happens": "`songs.map((song) => { song.title; })`: the braces without return again. No reason given, although chapter 11's check knows this slip.",
+     "fix": "Name it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task load_playlist",
+     "quote": "?? [] puts an empty array in its place.",
+     "what_happens": "I had `playlist.songs.map(...) ?? []`: the fallback is there, but behind the map, where it comes too late.",
+     "fix": "Add: put it before the map."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-modules-and-json.md:35-47 and 197-228 (app.js, json.js)",
+     "quote": "Open `json.js` and run it:",
+     "what_happens": "The step shows what the program prints, but not the code: `skip` and `play` in the explanation come out of nowhere. In Action mode the file is open beside the lesson; in Read mode (the first visit, and every phone) there is nothing to compare the output with.",
+     "fix": "Show the lines in the step, as the other steps do."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "save_playlist",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "load_playlist",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "save_playlist",
+     "what": "an empty object filled property by property in another order, printed with 2 spaces; count from a loop",
+     "accepted": true,
+     "message": "A playlist turned into JSON text: now it can go into a file, a database or across the internet."
+    },
+    {
+     "task": "load_playlist",
+     "what": "if (data.songs === undefined) and a loop with push; destructuring with a default; ?. and ||",
+     "accepted": true,
+     "message": "The text became an object again, and a file without songs gave an empty list instead of a crash."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "save_playlist",
+     "what": "the object without JSON.stringify; count fixed to 1; count left out; songs turned into text twice; JSON written by hand: helpful. Three values in one JSON.stringify: refused with an untrue reason",
+     "refused": true,
+     "message": "Not yet: savePlaylist(\"Rainy day\", a list of two songs) gave an object, but it should give back text. JSON.stringify turns an object into JSON text.",
+     "helps": true
+    },
+    {
+     "task": "load_playlist",
+     "what": "no fallback; the whole songs instead of titles; no JSON.parse; one text instead of an array; only the first title",
+     "refused": true,
+     "message": "Not yet: loadPlaylist('{\"name\":\"Old\"}') stopped with TypeError: Cannot read properties of undefined (reading 'map') (line 11). This JSON has no songs at all, so songs is undefined there. ?? [] puts an empty array in its place.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "11-classes",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "javascript.info, Class basic syntax, Class inheritance, Private and protected properties and methods",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/14-classes.md:156-162 (task bank_account), and both checks",
+     "quote": "bank.js stopped with ReferenceError: balance is not defined (line 18).",
+     "what_happens": "I forgot `this.`, the mistake everybody makes in a first class: `balance = balance + amount;` and `Math.PI * radius ** 2`. Chapter 12 taught me that code inside can look outwards, so I expect to see the class's own data. The message only repeats the error, and the lesson does not name the slip.",
+     "fix": "Name it in the lesson with the real message, and let the check say: inside a class, the object's own data needs this. in front."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/14-classes.md:248-265 (A podcast is a kind of track)",
+     "quote": "`super(title, seconds)` runs the parent's constructor. `label()` was written once, in `Track`, but for the podcast it called the **podcast's** `length()`",
+     "what_happens": "`extends` and `super` are new here, and the step shows no code at all, only the output. A reader in Read mode, or on a phone, cannot follow it. Every other step of the chapter shows its code.",
+     "fix": "Show the two classes (they are short)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task bank_account",
+     "quote": "deposit(0) should throw a RangeError, not the text a function.",
+     "what_happens": "`throw RangeError;` without new and brackets. The message is broken English and gives no reason.",
+     "fix": "Say that the class itself was thrown: make an error with new RangeError(...)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task bank_account",
+     "quote": "TypeError: Cannot set property balance of #<BankAccount> which has only a getter (line 18).",
+     "what_happens": "`this.balance = this.balance + amount;`: a likely try, because reading works. The message does not say where to write instead.",
+     "fix": "Add: the getter only reads, change this.#balance."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task total_area",
+     "quote": "gave NaN, but it should be 15.14.",
+     "what_happens": "Two likely slips end in this bare NaN: `shape.area` without the brackets, and an area() without return.",
+     "fix": "Say which of the two it is."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/14-classes.md:232-235, check of task total_area",
+     "quote": "make `totalArea(shapes)` add up every shape's area, rounded to 2 decimals",
+     "what_happens": "Rounding every single area and then adding passes too, but it is another number: four circles with radius 1 are 12.57, not 12.56. The sentence can be read both ways.",
+     "fix": "Say: round the total, once, at the end. And let the check try it."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "bank_account",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "total_area",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "bank_account",
+     "what": "a private method #check(amount, most) used by both; if (amount > 0) with the error in the else; methods that also return the balance",
+     "accepted": true,
+     "message": "The private #balance changes only through your two methods, and both refuse a bad amount before they touch it."
+    },
+    {
+     "task": "total_area",
+     "what": "reduce with Number(toFixed(2)); map and forEach; area as an arrow field with Math.pow",
+     "accepted": true,
+     "message": "Different classes, one method name: every shape answers area() in its own way."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "bank_account",
+     "what": "Error instead of RangeError; changes the balance before the check; returns or prints instead of throwing; withdraw without the test for 0: helpful. this. forgotten: refused, without an explanation",
+     "refused": true,
+     "message": "Not yet: deposit(-5) throws the right error, but too late: the balance is already 295. A refused amount must leave it at 300, so check before you change anything.",
+     "helps": true
+    },
+    {
+     "task": "total_area",
+     "what": "toFixed (text); the way around the circle; not rounded: helpful. shape.area without brackets, area without return: refused as NaN, without a reason",
+     "refused": true,
+     "message": "Not yet: totalArea([new Rect(3, 4), new Circle(1)]) gave 18.28, but it should be 15.14. pi times the radius times 2 is the way around the circle. The area is pi times the radius squared.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "testing",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the Node.js guide Using the test runner; javascript.info, Automated testing with Mocha",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/17-testing.md:92-114 (Inside a test)",
+     "quote": "`assert.equal(actual, expected)` compares, and fails the test if they differ.",
+     "what_happens": "Most functions I wrote in this course give back an array or an object. My first own test, `assert.equal([1, 2], [1, 2])`, is red: `Values have same structure but are not reference-equal`. That is chapter 12's address comparison, but this chapter never says that arrays and objects need assert.deepEqual.",
+     "fix": "One more point in the list, with the real message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task test_duration",
+     "quote": "your tests all pass even when hours only start at two hours (3600 seconds shown as 0:00). Test exactly one hour.",
+     "what_happens": "I did test 3600, but wrote `formatDuration(3600) === \"1:00:00\";` without assert. Such a test can never fail. The message sends me to a test that I have already.",
+     "fix": "Say that a test without assert never fails, when one of the tests has none."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task fix_skip",
+     "quote": "nextIndex(2, 3) gave 3, but it should be 0. After the last song comes position 0 again.",
+     "what_happens": "With `if (index === count)` (a likely first try) the message does not help: I do go back to 0 after the last song, only at the wrong number.",
+     "fix": "Say where the last song stands: position 2 of 3 songs, which is count - 1."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "starter/17-testing/duration.js:3 and skip.js:3",
+     "quote": "/** 245 seconds is \"4:05\"; ... */",
+     "what_happens": "The first comments of the course between /** and */. No chapter explains them (all others start with //).",
+     "fix": "One sentence in the lesson."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_skip",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "test_duration",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fix_skip",
+     "what": "an if for the last song; a ternary with index + 1 < count; a let that goes back to 0",
+     "accepted": true,
+     "message": "Red to green: the failing test told you exactly what was wrong."
+    },
+    {
+     "task": "test_duration",
+     "what": "a table of inputs and answers with a loop that makes one test for each row; describe and it with strictEqual and a try/catch for the error; also with the experiment h >= 0 forgotten in duration.js",
+     "accepted": true,
+     "message": "Your tests pass on the real formatDuration and caught all three planted bugs."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fix_skip",
+     "what": "% without brackets; index === count; the number 2 written in; % (count - 1); no return",
+     "refused": true,
+     "message": "Not yet: nextIndex(4, 5) gave 5, but it should be 0. After the last song comes position 0 again.",
+     "helps": true
+    },
+    {
+     "task": "test_duration",
+     "what": "assert.throws without the arrow; a wrong expectation (1:0:0); only easy inputs; no test for a negative number; a missing bracket: helpful. A comparison without assert: refused, message not about the cause",
+     "refused": true,
+     "message": "Not yet: your tests fail on the correct formatDuration: \"negative throws\" stops with RangeError: seconds cannot be negative: -1. That error is right, but nothing catches it: hand assert.throws an arrow function, so that it makes the call itself.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "The messages of Check. Most typical mistakes are named with their cause (\"40 itself passes too: 40 or more is >= 40\", \"the balance is already 295 ... check before you change anything\"), and every other right answer I could think of was accepted: 20 tasks, about 50 different right answers, none refused. Every command and every output of the ten chapters matched.",
+ "weakest_thing": "The places where JavaScript stays silent or speaks in riddles. The first task with nested blocks (chapter 4) says nothing about the error messages a missing brace or a single = gives; three classic silent mistakes (60 <= marks < 80, => for >=, ch === \"a\" || \"e\") are named neither in a lesson nor by Check; and two checks (same_tracks, unique) accept an answer that is wrong.",
+ "world_class": "almost",
+ "why": "The lessons are clear, honest and full of real output, and the running project holds them together. What separates them from the best is what happens when a beginner's code is wrong in a way the author did not think of: some of those cases end in a bare number, and two wrong answers pass. All of this can be repaired without new chapters."
+}

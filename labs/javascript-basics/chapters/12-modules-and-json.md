@@ -32,8 +32,16 @@ const secret = "only this file can see me";
 module.exports = { formatLength };
 ```
 
-`module.exports` lists what other files may use. Now open `app.js`, which starts with
-`const library = require("./library.js");`, and run it:
+`module.exports` lists what other files may use. Now open `app.js`, the file that uses it, and run it:
+
+```js
+const library = require("./library.js");
+
+console.log(library.formatLength(245));
+console.log(library.formatLength(62));
+console.log(library.secret);
+console.log(Object.keys(library));
+```
 
 ```bash run
 cd /workspace/12-modules-and-json && node app.js
@@ -197,6 +205,19 @@ its page on npmjs.com first. Is the name spelled exactly right? Do many people u
 :::step{type=try title="An object becomes text, and back" file="12-modules-and-json/json.js" line="2-11"}
 Open `json.js` and run it:
 
+```js
+const playlist = { name: "Rainy day", songs: [{ title: "Monsoon Drive", seconds: 245 }], shuffle: false };
+
+const text = JSON.stringify(playlist);
+console.log(text);
+console.log(typeof text, text.length);
+
+const back = JSON.parse(text);
+console.log(back.songs[0].title, back === playlist);
+console.log(JSON.stringify({ when: new Date(0), skip: undefined, play: () => 1 }));
+console.log(JSON.stringify(playlist, null, 2));
+```
+
 ```bash run
 cd /workspace/12-modules-and-json && node json.js
 ```
@@ -296,9 +317,14 @@ cd /workspace/12-modules-and-json && node playlist.js
 Before you start, the first line is empty: the placeholder gives back `""`. When your function works, the JSON text
 stands there. The second line, `[] []`, belongs to the next task. Then press **Check**.
 
-The usual slip: building the object and forgetting `JSON.stringify`. The function then gives back an object, not
-text (`typeof` says `"object"`), and the check says it should give back text. And `count` has to come from the songs you
-were given: the check tries a playlist of two songs and an empty one.
+The usual slips, each one tried on a lab machine:
+
+- Building the object and forgetting `JSON.stringify`. The function then gives back an object, not text (`typeof` says
+  `"object"`), and the check says it should give back text.
+- `JSON.stringify(name, songs)`. It turns only **one** value into text, the first one, so you get `"Rainy day"` and nothing
+  else. Put everything into one object first.
+
+And `count` has to come from the songs you were given: the check tries a playlist of two songs and an empty one.
 :::
 
 :::step{type=task task=load_playlist title="Your turn: load it back"}

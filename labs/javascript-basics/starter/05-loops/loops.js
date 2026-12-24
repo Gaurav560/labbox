@@ -6,7 +6,7 @@ function sumTo(n) {
 }
 
 function countVowels(text) {
-  // TODO (task count_vowels): how many of a, e, i, o, u, in either case
+  // TODO (task count_vowels): how many of a, e, i, o, u, small letters and capitals alike
   return 0;
 }
 

@@ -74,8 +74,9 @@ at line 10, failed; its message says why; it got `3` where it expected `0`.
 :::
 
 :::step{type=task task=fix_skip title="Your turn: make it green" file="17-testing/skip.js" line="3-7"}
-Open `skip.js`. After the last song, Skip should go back to the first one: with 3 songs, the positions are 0, 1, 2, and
-after 2 comes 0 again. Find the mistake the test points at, fix it, and run the tests again:
+Open `skip.js`. (What stands between `/**` and `*/` above the function is a comment too, often used to say what a function
+is for.) After the last song, Skip should go back to the first one: with 3 songs, the positions are 0, 1, 2, and after 2
+comes 0 again. Find the mistake the test points at, fix it, and run the tests again:
 
 ```bash run
 cd /workspace/17-testing && node --test
@@ -107,6 +108,9 @@ test("a whole minute", () => {
 - `test(name, fn)` registers a test. Its **name** says the rule it checks.
 - `assert.equal(actual, expected)` compares, and fails the test if they differ. In Node, **actual comes first**; the
   failure report then reads `actual !== expected`.
+- `assert.deepEqual(actual, expected)` is the one for **arrays and objects**. `equal` asks for the very same array, as `===`
+  does (chapter 12), so `assert.equal([1, 2], [1, 2])` fails with `Values have same structure but are not reference-equal`.
+  `assert.deepEqual([1, 2], [1, 2])` compares what is inside, and passes (we tried both).
 - `assert.throws(() => f(-1), RangeError)` checks that a call throws that kind of error. The arrow function (chapter
   11) lets the assertion make the call itself, and catch it.
 
