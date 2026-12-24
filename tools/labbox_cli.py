@@ -1040,10 +1040,11 @@ def cmd_db_copy(args: argparse.Namespace) -> int:
     return 0
 
 
-def starter_history(root: Path) -> dict[str, dict[str, list[str]]]:
+def starter_history(root: Path) -> dict[str, dict]:
     """Per lab and starter file: Git's id of every version an earlier commit had, without today's. Files with a single
-    version are left out. The app uses it to tell an untouched old file from one the learner changed."""
-    from app.containers import file_id
+    version are left out. The app uses it to tell an untouched old file from one the learner changed. Old build files
+    are there with their text as well: today's versions are merged into the learner's own."""
+    from app.containers import BUILD_FILES, HISTORY_TEXTS, file_id
 
     raw = subprocess.run(["git", "-C", str(root), "-c", "core.quotePath=false", "log", "--format=", "--raw", "--no-abbrev",
                           "--no-renames", "--", ":(glob)labs/*/starter/**"], capture_output=True, text=True, check=True).stdout
@@ -1055,7 +1056,8 @@ def starter_history(root: Path) -> dict[str, dict[str, list[str]]]:
         new = head.split()[3]
         if set(new) != {"0"}:  # zeros: the commit deleted the file
             seen.setdefault(path, set()).add(new)
-    out: dict[str, dict[str, list[str]]] = {}
+    out: dict[str, dict] = {}
+    texts: dict[str, str] = {}
     for path, ids in sorted(seen.items()):
         f = root / path
         if not f.is_file() or f.is_symlink():
@@ -1063,11 +1065,13 @@ def starter_history(root: Path) -> dict[str, dict[str, list[str]]]:
         if earlier := ids - {file_id(f.read_bytes())}:
             _, lab, _, rel = path.split("/", 3)
             out.setdefault(lab, {})[rel] = sorted(earlier)
-    return out
+            for i in sorted(earlier) if f.name in BUILD_FILES else ():
+                texts[i] = subprocess.run(["git", "-C", str(root), "cat-file", "blob", i], capture_output=True, check=True).stdout.decode("utf-8", "replace")
+    return out | ({HISTORY_TEXTS: texts} if texts else {})
 
 
 def cmd_starter_history(args: argparse.Namespace) -> int:
-    from app.containers import HISTORY_FILE
+    from app.containers import HISTORY_FILE, HISTORY_TEXTS
 
     try:
         found = starter_history(args.labs_dir.resolve().parent)
@@ -1075,8 +1079,8 @@ def cmd_starter_history(args: argparse.Namespace) -> int:
         print(f"Could not read the repository's history: {e}", file=sys.stderr)
         return 1
     (args.labs_dir / HISTORY_FILE).write_text(json.dumps(found, separators=(",", ":")), encoding="utf-8")
-    files = sum(len(v) for v in found.values())
-    print(f"{args.labs_dir / HISTORY_FILE}: {files} changed starter files in {len(found)} labs")
+    changed = [v for lab, v in found.items() if lab != HISTORY_TEXTS]
+    print(f"{args.labs_dir / HISTORY_FILE}: {sum(len(v) for v in changed)} changed starter files in {len(changed)} labs")
     return 0
 
 

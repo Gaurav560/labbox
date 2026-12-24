@@ -39,6 +39,10 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   become today's, the machine is rebuilt from the new image with their own files, a database of an older Postgres starts
   anew (the old files are kept for two weeks). What a learner changed is never replaced. A release fetches new database
   images before it goes live.
+- A learner's own `pom.xml` (three chapters have a task that adds a library to it) would not have been built in the new
+  image, which has no internet and no old versions. The release's changes are merged into it now, line by line, and the
+  learner's own lines stay; where both changed the same place, the file is left alone (`containers.with_todays_versions`).
+  Tried with the finished old files of Java, Spring Boot and MCP in production: all three build in the new images.
 - The Node base image could not start Node 26 (a library was missing); its build starts node once now, so such a fault
   stops the build.
 - Check results: the disabled "Ask the tutor" button is gone (the working tutor is in the task card).

@@ -27,7 +27,8 @@ def lab(tmp_path: Path) -> SimpleNamespace:
 
 
 def _history(lab: SimpleNamespace, earlier: dict[str, list[str]]) -> None:
-    data = {lab.id: {rel: [containers.file_id(text.encode()) for text in texts] for rel, texts in earlier.items()}}
+    data = {lab.id: {rel: [containers.file_id(text.encode()) for text in texts] for rel, texts in earlier.items()},
+            containers.HISTORY_TEXTS: {containers.file_id(t.encode()): t for rel, texts in earlier.items() if Path(rel).name in containers.BUILD_FILES for t in texts}}
     (lab.starter_dir.parent.parent / containers.HISTORY_FILE).write_text(json.dumps(data))
     containers._history_cached.cache_clear()
 
@@ -62,6 +63,27 @@ def test_untouched_files_become_todays_and_changed_ones_stay(tmp_path, lab):
     (folder / "01-first/pom.xml").write_text("<version>3.4.1</version>\n")
     assert containers.refresh_untouched(lab, ws) == []
     assert (folder / "01-first/pom.xml").read_text() == "<version>3.4.1</version>\n"
+
+
+POM = "<parent>\n  <version>{v}</version>\n</parent>\n<java.version>{j}</java.version>\n<dependencies>\n  <web/>\n{mine}</dependencies>\n"
+
+
+def test_a_build_file_with_the_learners_own_library_gets_todays_versions(tmp_path, lab):
+    """Spring Boot, chapter 2: the task adds a library to pom.xml. The old Spring Boot is not in the new image."""
+    (lab.starter_dir / "01-first/pom.xml").write_text(POM.format(v="4.2.1", j="25", mine=""))
+    _history(lab, {"01-first/pom.xml": [POM.format(v="3.4.1", j="21", mine=""), POM.format(v="4.2.0", j="21", mine="")]})
+    ws = _learner(tmp_path, {"01-first/pom.xml": POM.format(v="4.2.0", j="21", mine="  <actuator/>\n")})
+    assert containers.refresh_untouched(lab, ws) == ["01-first/pom.xml"]
+    assert (Path(ws.volume_path) / "01-first/pom.xml").read_text() == POM.format(v="4.2.1", j="25", mine="  <actuator/>\n")
+
+
+def test_a_build_file_changed_in_the_same_place_stays_the_learners(tmp_path, lab):
+    (lab.starter_dir / "01-first/pom.xml").write_text(POM.format(v="4.2.1", j="25", mine=""))
+    _history(lab, {"01-first/pom.xml": [POM.format(v="4.2.0", j="21", mine="")]})
+    own = POM.format(v="4.1.9", j="17", mine="  <actuator/>\n")
+    ws = _learner(tmp_path, {"01-first/pom.xml": own})
+    assert containers.refresh_untouched(lab, ws) == []
+    assert (Path(ws.volume_path) / "01-first/pom.xml").read_text() == own
 
 
 def test_a_deleted_or_linked_file_is_left_alone(tmp_path, lab):
@@ -105,6 +127,12 @@ def test_the_history_comes_from_every_earlier_commit(tmp_path):
     subprocess.run(["git", "init", "-q", str(repo)], env=env, check=True)
     one, two, _ = commit("one\n"), commit("two\n"), commit("three\n")
     assert cli.starter_history(repo) == {"demo": {"01-first/häuser.txt": sorted([one, two])}}
+
+    # Old build files come with their text, so that today's versions can be merged into a learner's own.
+    f = f.with_name("pom.xml")
+    old, _ = commit("<version>4.2.0</version>\n"), commit("<version>4.2.1</version>\n")
+    found = cli.starter_history(repo)
+    assert found["demo"]["01-first/pom.xml"] == [old] and found[containers.HISTORY_TEXTS] == {old: "<version>4.2.0</version>\n"}
 
 
 # ---------- database files of an older Postgres ----------

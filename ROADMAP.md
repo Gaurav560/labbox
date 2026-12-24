@@ -98,9 +98,9 @@ tasks a chapter. Photos count real photos only (not the notes pages).
 **Left in the content, by lab:**
 - The three short labs (Python collections, Java collections, JavaScript inside out) were folded into their
   from-zero courses on 3 December (owner: "fold all three then. full standard"): one new chapter each, the short labs
-  unlisted. Every lab is now at the full standard. The home page's three short-lab screenshots were dropped (23 left):
-  `frontend/tools/home-shots.mjs` still drives VS Code, which the language labs no longer have, so new screenshots of
-  the language courses need the tool to drive the Lite editor first.
+  unlisted. Every lab is now at the full standard.
+- The home page's pictures of the labs come from today's labs since 24 December (`frontend/e2e-labs/home-shots.spec.ts` takes them in a
+  real browser, `frontend/tools/home-shots.py` turns them into the page's files). Take them again when a course changes.
 - Drink examples: none left (owner, 23 November: rewritten in every lab, the app, drills, templates and specs).
   One internal task id stays, `q_paid_coffee` in sql-from-zero (learner progress is stored under it; it shows only
   in a code comment). Renaming it needs a data migration: ask first. The owner's own spec files were not touched.
@@ -191,8 +191,8 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
   used as a label (Microsoft trademark): the switch says "IDE | Lite".
 - **App colours:** GitHub greys everywhere, not the old blue `#7c9cff`.
 - **AI provider:** OpenAI for everything (23 November: "use open ai"; Ollama stopped to save memory): the tutor,
-  design grading, AI labs and Spring AI use gpt-4o-mini and text-embedding-3-small through the gateway, with the
-  daily budgets on. Editor ghost-text completion is off until you pick a fill-in-the-middle model.
+  design grading, AI labs and Spring AI use gpt-6-luna (since 24 December; before: gpt-4o-mini, which OpenAI switches off on
+  14 January 2027) and text-embedding-3-small through the gateway, with the daily budgets on. Editor ghost-text completion is off until you pick a fill-in-the-middle model.
 - **Capacity target:** at most about 100 learners at once. Plan about 1 GB of RAM per running machine
   with the IDE (about 1.5 GB for Java and Spring labs): one 128 GB server or two 64 GB servers.
 - **Phase F (Docker and Kubernetes in labs): Sysbox 0.7.2 works on kernel 7.0** (9 December, this laptop, after an
@@ -260,12 +260,9 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
       8 December (`specs/security-checklist.md`): 10 of 11 pass, with a Docker test that keeps them passing.
 - [ ] gVisor (`CONTAINER_RUNTIME=runsc`) on the server: the one checklist line not done. Plan first: install runsc,
       test-lab every lab under it, measure the speed cost.
-- [ ] rust-basics cannot be rebuilt (found 10 December by CI): it pins serde `=1.0.229`, which crates.io has since
-      yanked. The live image is fine (built before the yank); nothing rebuilds it unless the lab or images/rust change.
-      Fix with the owner's OK: move warm/, starter and solution to serde 1.0.230, and keep 1.0.229 in the image too (a
-      second warm workspace with a committed Cargo.lock that pins it; a locked yanked crate still downloads), so a
-      learner whose own Cargo.lock already pins 1.0.229 (chapters 23 and 28) still builds offline. Until then a CI run
-      over every lab fails on rust-basics alone.
+- [x] rust-basics can be built again (24 December): Rust 1.100.1 and serde 1.0.230 in the image, starter and solution. A learner who is in the
+      middle of the course needs nothing: their Cargo.toml files are renewed with the release, and cargo then moves the old Cargo.lock to
+      the versions of the new image without the internet (tried with a workspace made in the old image).
 - [x] Put a real proxy in front of IDE and Preview websockets instead of the Python backend carrying every
       keystroke. Owner, 10 December: Caddy (already the front server), not nginx; why in `DECISIONS.md`. Built 10
       December (`deploy/aws/machine_ws.caddy`, `/api/proxy/auth`); LIVE 10 December with the new Caddyfile on the server.

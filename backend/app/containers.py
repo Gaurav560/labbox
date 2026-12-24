@@ -1,14 +1,18 @@
 """ALL docker logic lives here. Every function is blocking: call it via asyncio.to_thread."""
 import copy
+import difflib
 import filecmp
 import hashlib
 import io
 import json
 import logging
+import os
 import shutil
 import shlex
 import socket
+import subprocess
 import tarfile
+import tempfile
 import time
 import uuid
 from datetime import datetime
@@ -340,8 +344,13 @@ def _mark_tidied(folder: Path) -> None:
 # as some earlier release gave it is replaced by today's; a file the learner changed in any way stays theirs.
 # What earlier releases gave is listed in labs/.starter-history.json (scripts/labbox starter-history, run by every
 # release from the repository's history).
+# Build files are the exception (a task lets the learner add a library to pom.xml): with the old versions in it such a
+# project cannot be built in the new image, which has no internet. The learner keeps every line of their own, and the
+# lines that the release changed are merged into it. Where both changed the same place, the file stays as it is.
 
 HISTORY_FILE = ".starter-history.json"
+HISTORY_TEXTS = "_texts"  # in that file: the old build files themselves, by their id
+BUILD_FILES = {"pom.xml", "package.json", "Cargo.toml", "go.mod", "requirements.txt"}
 
 
 def file_id(data: bytes) -> str:
@@ -363,8 +372,25 @@ def edition(lab: LabConfig) -> str:
     return _edition_cached(str(lab.starter_dir))
 
 
+def with_todays_versions(mine: bytes, earlier: list[str], new: bytes) -> bytes | None:
+    """The learner's own build file with the lines a release changed, or None when that is not possible."""
+    if not earlier or len(mine) > 200_000:
+        return None
+    lines = mine.decode("utf-8", "replace").splitlines()
+    base = max(earlier, key=lambda t: difflib.SequenceMatcher(None, t.splitlines(), lines, autojunk=False).ratio())
+    try:
+        with tempfile.TemporaryDirectory(prefix="labbox-merge-") as tmp:
+            for name, data in (("mine", mine), ("base", base.encode()), ("new", new)):
+                (Path(tmp) / name).write_bytes(data)
+            done = subprocess.run(["git", "merge-file", "-p", "-q", "mine", "base", "new"], cwd=tmp, capture_output=True, timeout=10,
+                                  env={"PATH": os.environ.get("PATH", ""), "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"})
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None  # else: how many places both have changed
+
+
 @lru_cache(maxsize=4)
-def _history_cached(path: str) -> dict[str, dict[str, list[str]]]:
+def _history_cached(path: str) -> dict[str, dict]:
     try:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -379,8 +405,8 @@ def _mark_edition(folder: Path, name: str) -> None:
 
 
 def refresh_untouched(lab: LabConfig, ws: Workspace) -> list[str]:
-    """Bring the starter files this learner never changed to today's version (once per release of the lab's files).
-    Returns the files replaced."""
+    """Bring the starter files this learner never changed to today's version, and the versions in their build files too
+    (once per release of the lab's files). Returns the files that changed."""
     folder, now = Path(ws.volume_path), edition(lab)
     mark = Path(f"{folder}.edition")
     try:
@@ -388,7 +414,8 @@ def refresh_untouched(lab: LabConfig, ws: Workspace) -> list[str]:
             return []  # the usual case: one small file read
     except OSError:
         pass
-    history = _history_cached(str(Path(lab.starter_dir).parent.parent / HISTORY_FILE)).get(lab.id, {})
+    every = _history_cached(str(Path(lab.starter_dir).parent.parent / HISTORY_FILE))
+    history, texts = every.get(lab.id, {}), every.get(HISTORY_TEXTS, {})
     fresh: list[str] = []
     with shared.lock(f"{ws.container_name}:seed"):
         root = folder.resolve()
@@ -398,15 +425,21 @@ def refresh_untouched(lab: LabConfig, ws: Workspace) -> list[str]:
                 continue
             if not dst.parent.resolve().is_relative_to(root):
                 continue  # never through a link the learner made out of their folder
-            mine = file_id(dst.read_bytes())
-            if mine not in history[rel] or mine == file_id(src.read_bytes()):
+            mine, new = dst.read_bytes(), src.read_bytes()
+            if mine == new:
                 continue
-            shutil.copy2(src, dst)
+            if file_id(mine) in history[rel]:
+                shutil.copy2(src, dst)
+            else:
+                merged = with_todays_versions(mine, [texts[i] for i in history[rel] if i in texts], new) if dst.name in BUILD_FILES else None
+                if merged is None or merged == mine:
+                    continue
+                dst.write_bytes(merged)
             workspace_files.chown(dst)
             fresh.append(rel)
         _mark_edition(folder, now)
     if fresh:
-        log.info("Brought %d untouched starter files of %s in %s to today's version: %s", len(fresh), lab.id, folder, ", ".join(fresh))
+        log.info("Brought %d starter files of %s in %s to today's version: %s", len(fresh), lab.id, folder, ", ".join(fresh))
     return fresh
 
 
