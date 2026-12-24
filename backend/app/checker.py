@@ -139,7 +139,7 @@ def _pool() -> ThreadPoolExecutor:
 async def in_line(work: Callable[..., T], *args: object) -> T:
     """Run a check in this worker's own few threads. When a whole class presses Check together, the later ones wait here
     for their turn: started all at once, they would share the processors until every one of them ran out of time, and the
-    learner would read "Timed out (infinite loop?)" about code that is right."""
+    learner would read "Timed out" about code that is right."""
     context = contextvars.copy_context()  # the log lines keep the request's id
     return await asyncio.get_running_loop().run_in_executor(_pool(), functools.partial(context.run, work, *args))
 
@@ -373,7 +373,9 @@ def _grade(lab: LabConfig, chapter_id: str, user_id: int, folder: Path | None = 
 
     results = parse_results(logs, lab, chapter_id)
     if timed_out:
-        late = f"Timed out after {lab.check.timeout_seconds} seconds" + ("" if live_ws or machine_ws else " (infinite loop?)")
+        late = f"Timed out after {lab.check.timeout_seconds} seconds, before this task was finished. " + (
+            "Press Check again. If it happens twice, see in the terminal whether your program still answers." if live_ws or machine_ws else
+            "The usual reason is a loop that never ends. If your code has none, press Check again: the server may be busy.")
         results = _out_of_time(results, late)
     return CheckResponse(
         passed_count=sum(r.passed for r in results),

@@ -19,6 +19,8 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - Checks wait in line (`CHECKS_AT_ONCE`, one per processor and worker): 30 learners pressing Check in the same moment all
   got their result, on a very busy computer, and other pages answered in half a second meanwhile. Short waiting work has 64
   threads per worker (`BLOCKING_THREADS`).
+- The short language labs gave a check 30 seconds in all, and on a busy computer right answers took up to 44. The limit is 60 now
+  (FastAPI 120), and a check that runs out of time says what to do: look for a loop that never ends, or press Check again.
 - A machine that starts, a chapter setup, a check and a tutor's answer hold no database connection while they wait
   (`db.give_back`). A worker has 30, and a page that opens a lab waits in three requests: a class with a slow lab could have
   stopped the whole site for half a minute. Three routes that copied starter files on the event loop do it in a thread now.

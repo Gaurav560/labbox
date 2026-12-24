@@ -25,7 +25,7 @@ preview:
   - { name: "Menu API", port: 8000, path: "/" }
 check:
   command: ["bash", "/check/tests/run_checks.sh"]
-  timeout_seconds: 30
+  timeout_seconds: 60
   network: none
 chapters:
   - id: 01-menu-api

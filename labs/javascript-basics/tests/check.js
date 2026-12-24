@@ -10,7 +10,7 @@ const { AsyncLocalStorage } = require("node:async_hooks");
 const { spawnSync } = require("node:child_process");
 
 const W = process.env.LABBOX_WORKSPACE || "/check/workspace";
-const SECONDS_PER_TASK = 12; // two tasks a chapter stay under the 30 seconds LabBox gives the whole check
+const SECONDS_PER_TASK = 12; // two tasks a chapter stay far below the 60 seconds LabBox gives the whole check, also on a busy server
 
 // ---------- comparing two values ----------
 

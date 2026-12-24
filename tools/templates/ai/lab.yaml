@@ -35,7 +35,7 @@ check:
   # Checks are deterministic: they hand the learner's code a fake client and inspect the request it
   # builds, instead of grading what a model happened to say.
   command: ["bash", "/check/tests/run_checks.sh"]
-  timeout_seconds: 30
+  timeout_seconds: 60
   network: none
 chapters:
   - id: 01-first-call

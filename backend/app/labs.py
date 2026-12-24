@@ -70,7 +70,7 @@ class WorkspaceConfig(_Strict):
 
 class CheckConfig(_Strict):
     command: list[str] = Field(min_length=1)
-    timeout_seconds: int = Field(default=30, gt=0, le=300)
+    timeout_seconds: int = Field(default=60, gt=0, le=300)
     network: Literal["none"] = "none"  # never the internet
     # fresh: tests run on a copy of the learner's files. live: a checker container inspects the
     # running system on the lab network, and never runs the learner's code.

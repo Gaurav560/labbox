@@ -30,7 +30,7 @@ workspace:
   packages: [pypi]
 check:
   command: ["bash", "/check/tests/run_checks.sh"]
-  timeout_seconds: 30
+  timeout_seconds: 60
   network: none
 chapters:
   - id: first-program

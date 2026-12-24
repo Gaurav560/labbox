@@ -433,7 +433,7 @@ def test_a_check_that_runs_out_of_time_says_which_task_was_fine():
     """Before 24 December every task of the chapter read "Timed out", also the one the learner had solved."""
     from app.checker import FINE_SO_FAR, NEVER_ENDED, NO_RESULT, TaskResult, _out_of_time
 
-    late = "Timed out after 30 seconds (infinite loop?)"
+    late = "Timed out after 60 seconds, before this task was finished."
     fine = TaskResult(task="a", title="A", passed=True, message="Good.")
     wrong = TaskResult(task="b", title="B", passed=False, message="The total is wrong.", expected="3", actual="4")
     never = TaskResult(task="c", title="C", passed=False, message=NO_RESULT)
