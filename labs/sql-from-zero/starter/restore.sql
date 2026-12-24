@@ -5,8 +5,8 @@
 --
 --   psql -f /workspace/restore.sql
 --
--- What you changed in those six tables is thrown away, and so are the small tables that you make in the course
--- (reviews, operators and the ones from the examples). Your own .sql files are not touched: run them again if you
+-- What you changed in those six tables is thrown away, and so are the small tables and the views that you make in the
+-- course (reviews, operators and the ones from the examples). Your own .sql files are not touched: run them again if you
 -- want to repeat a change. The big searches table of chapter 12 stays as it is.
 --
 -- If it stops with "lock timeout", another psql still has a transaction open. Type ROLLBACK; there, then try again.
@@ -15,7 +15,7 @@
 BEGIN;
 SET LOCAL client_min_messages TO warning;
 SET LOCAL lock_timeout = '5s';
-DROP TABLE IF EXISTS reviews, notes, bus_kinds, drivers CASCADE;
+DROP TABLE IF EXISTS reviews, notes, bus_kinds, drivers, enquiries, bus_features, features CASCADE;
 DROP TABLE IF EXISTS bookings, passengers, trips, buses, routes, cities CASCADE;
 DROP TABLE IF EXISTS operators CASCADE;
 

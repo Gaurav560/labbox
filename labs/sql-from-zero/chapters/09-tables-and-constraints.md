@@ -25,7 +25,7 @@ which decides what kind of value it can hold:
 | `integer` | whole numbers (up to 2,147,483,647, about 2 billion) | `14`, `33000` |
 | `bigint` | bigger whole numbers | ids of a huge table |
 | `text` | text of any length | `'Suresh Pawar'` |
-| `numeric(10, 2)` | exact decimals | `796.28` |
+| `numeric(10, 2)` | exact decimals: here at most 10 digits, 2 of them after the point | `796.28` |
 | `boolean` | true or false | `true` |
 | `date` | a day | `'2026-11-22'` |
 | `timestamp` | a day and a time | `'2026-11-22 21:30'` |
@@ -263,10 +263,12 @@ foreign key, with `not null` beside every column except `comment`.
 The usual slips, and what Check says:
 
 - **No `CHECK` on the stars:** `A review with 0 stars was accepted`.
-- **No default for the time:** `created_at should fill itself in`.
+- **`stars > 1 AND stars < 5`** leaves out 1 and 5 themselves: `A review with 1 star was refused`.
+- **No default for the time:** `created_at should fill itself in`. And `current_date`, the default of `joined_on`, is a day
+  without a time: every review would seem to be written at midnight.
 - **`syntax error at or near ")"`**: there is a comma after the last column.
 
-Press **Check**: it tries a good review and two bad ones, and takes them back at once, so your table stays empty.
+Press **Check**: it tries a few good reviews and two bad ones, and takes them all back at once, so your table stays empty.
 :::
 
 :::step{type=concept title="Rules for a table that already exists"}
@@ -301,9 +303,25 @@ ERROR:  check constraint "long_service" of relation "drivers" is violated by som
 The whole `ALTER TABLE` is refused, and nothing has changed. So before you add a rule, look for the rows that would break
 it.
 
-**A rule about two columns together.** Suppose every bus has one driver for the day and one for the night. A bus may
-stand in the table twice, and the word `day` many times. It is the **pair** of bus and shift that may appear only once.
-`UNIQUE` can take several columns, and then it looks at them together:
+**Taking a rule out again.** Rules can be wrong too. Some drivers want to give their number with the country code, `+91` in
+front, and `phone_digits` refuses that. A rule goes out by its name, and this is where a good name helps:
+
+```sql
+ALTER TABLE drivers DROP CONSTRAINT phone_digits;
+```
+
+```text
+ALTER TABLE
+```
+
+Only the rule is gone. Every row is still there. (`ALTER TABLE drivers DROP COLUMN phone;` would take out the column itself, with
+everything in it, so be slower with that one.) You cannot change a rule in place: you drop it, and add the right one.
+:::
+
+:::step{type=concept title="A rule about two columns together"}
+Suppose every bus has one driver for the day and one for the night. A bus may stand in the table twice, and the word `day` many
+times. It is the **pair** of bus and shift that may appear only once. `UNIQUE` can take several columns, and then it looks at
+them together:
 
 ```sql
 ALTER TABLE drivers ADD COLUMN shift text NOT NULL DEFAULT 'day';
@@ -327,6 +345,9 @@ INSERT INTO drivers (name, licence_no, bus_id, years, shift) VALUES ('Omkar Pati
 ERROR:  duplicate key value violates unique constraint "one_driver_per_shift"
 DETAIL:  Key (bus_id, shift)=(1, night) already exists.
 ```
+
+(And two night drivers who have no bus yet? Both are let in. Their `bus_id` is NULL, and NULL is not equal to NULL, chapter 4. So
+`UNIQUE` never finds two empty values to be the same.)
 
 That is the end of the example, so remove the table:
 
@@ -385,14 +406,84 @@ DETAIL:  Key (trip_id, seat_no)=(42, 1) already exists.
 (If it answers `INSERT 0 1` instead, the rule was not there yet, and the seat has been sold twice. Take that row out again
 with `DELETE FROM bookings WHERE id = 99999;`, then go back to your file.)
 
-The usual slip: **a rule about `seat_no` alone.** Every bus has a seat 1, so that seat number stands on hundreds of trips.
-Postgres checks the existing rows and refuses: `Key (seat_no)=(1) is duplicated`. It is the pair that must be unique.
+The usual slips:
 
-One catch, worth knowing: Safar keeps cancelled bookings with their seat numbers, so with this rule a cancelled
-seat can never be sold again. (We tried seat 7 of trip 42, which was cancelled, and the new booking was refused.) The
-deep dive shows the rule a real booking system would use instead.
+- **A rule about `seat_no` alone.** Every bus has a seat 1, so that seat number stands on hundreds of trips. Postgres checks the
+  existing rows and refuses: `Key (seat_no)=(1) is duplicated`. It is the pair that must be unique.
+- **One column too many.** With `UNIQUE (trip_id, seat_no, passenger_id)` only the **same** passenger is stopped from booking a
+  seat twice. Another one still gets in, as the `INSERT` above shows.
+- **`relation "one_booking_per_seat" already exists`**: your first try is still there, and its name is taken. Take it out with
+  `ALTER TABLE bookings DROP CONSTRAINT one_booking_per_seat;` in psql, then run the corrected file.
 
-Press **Check**.
+Press **Check**. Then read on: this rule has one fault, and the next step repairs it.
+:::
+
+:::step{type=concept title="A better rule: only confirmed bookings count"}
+Safar keeps cancelled bookings, with their seat numbers. Seat 7 of trip 42 was cancelled, so it is free, and passenger 5 would
+like to have it:
+
+```sql
+INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise)
+VALUES (99999, 42, 5, 7, 'confirmed', now(), 113600);
+```
+
+```text
+ERROR:  duplicate key value violates unique constraint "one_booking_per_seat"
+DETAIL:  Key (trip_id, seat_no)=(42, 7) already exists.
+```
+
+Refused. With your rule, a seat that was cancelled once can never be sold again, and the bus leaves with an empty seat. What
+Safar really means is: at most one **confirmed** booking for each seat.
+
+A `UNIQUE` constraint cannot have a condition. But behind every such constraint stands a **unique index**, a sorted list that
+Postgres uses to find a duplicate quickly (chapter 12 is about indexes), and an index can have a `WHERE`. So take the old rule
+out, and make the better one as an index. Only the confirmed bookings go into its list:
+
+```sql
+ALTER TABLE bookings DROP CONSTRAINT one_booking_per_seat;
+CREATE UNIQUE INDEX one_confirmed_booking_per_seat ON bookings (trip_id, seat_no) WHERE status = 'confirmed';
+```
+
+```text
+ALTER TABLE
+CREATE INDEX
+```
+
+(Did you give your rule another name? `\d bookings` lists it.) Now the cancelled seat can be sold:
+
+```sql
+INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise)
+VALUES (99999, 42, 5, 7, 'confirmed', now(), 113600);
+```
+
+```text
+INSERT 0 1
+```
+
+And seat 1, which is taken, is as safe as before:
+
+```sql
+INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise)
+VALUES (99998, 42, 5, 1, 'confirmed', now(), 113600);
+```
+
+```text
+ERROR:  duplicate key value violates unique constraint "one_confirmed_booking_per_seat"
+DETAIL:  Key (trip_id, seat_no)=(42, 1) already exists.
+```
+
+That was only a trial, so take the new booking out again. (`DELETE` removes rows, and the next chapter is about it.)
+
+```sql
+DELETE FROM bookings WHERE id = 99999;
+```
+
+```text
+DELETE 1
+```
+
+The better rule may stay. Press **Check** in your last task once more if you like: it accepts both rules, because both stop a
+seat from being sold twice.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -430,12 +521,6 @@ database protects every path in.
 **Constraints are documentation.** `\d reviews` tells a new teammate what a review is allowed to be, precisely, and
 it can never go out of date.
 
-**Partial unique rules.** Sometimes a rule should apply only to some rows: "a seat may be taken by at most one
-**confirmed** booking" (cancelled ones do not count). Postgres does that with a unique index with a condition:
-`CREATE UNIQUE INDEX ON bookings (trip_id, seat_no) WHERE status = 'confirmed'`. We tried it: a new confirmed
-booking for trip 42's cancelled seat 7 was accepted, and one for its taken seat 1 was still refused. (Chapter 12 explains
-what an index is.)
-
 **Deleting with foreign keys.** If a booking has reviews, Postgres refuses to delete the booking (the reviews would
 point at nothing). `REFERENCES bookings(id) ON DELETE CASCADE` deletes the reviews with it; `ON DELETE SET NULL`
 empties the column. The default, refusing, is the safest.
@@ -446,8 +531,9 @@ You can now:
 
 - create a table with fitting types, and let the database fill in ids and defaults;
 - protect data with `NOT NULL`, `UNIQUE`, `PRIMARY KEY`, `REFERENCES` and `CHECK`, and read the errors they raise;
-- add columns and rules to an existing table with `ALTER TABLE`, after checking the data first;
-- make a pair of columns unique, so the database itself prevents double-selling a seat.
+- add columns and rules to an existing table with `ALTER TABLE`, after checking the data first, and drop a rule by its name;
+- make a pair of columns unique, so the database itself prevents double-selling a seat;
+- make such a rule for some of the rows only, with a unique index and a `WHERE`.
 
 Next, chapter 10: adding, changing and deleting rows, safely.
 

@@ -206,6 +206,8 @@ The usual slips:
 
 - **One big join, then `COUNT(*)` for the trips.** The `trips` column then counts bookings: 498 for route 16 instead of 30.
   Check says so.
+- **Adding up `fare_paise`.** It is close at hand, in `trips`. But it is the price of the trip, and the report asks for what
+  was paid (chapter 13). Today the two are equal for every booking, so Check lets one passenger pay more for a moment.
 - **Only one limit for the date, or a limit in only one of the steps.** To find out, Check puts a trip on 31 October and one
   on 5 December on sale for a moment, runs your query, and takes them back.
 - **An inner join to the sales.** Every route sold seats this November, so you cannot see this mistake yet. Check adds a
@@ -313,15 +315,33 @@ You can now read, change, protect, design and speed up a real relational databas
 **Postgres features worth knowing.** JSON columns (`jsonb`) for flexible data with indexes; full-text search; arrays;
 `generate_series` for calendars (Safar's own data was made with it); extensions such as PostGIS for maps.
 
-**Running a database.** Backups and point-in-time recovery, replication to a standby, connection pooling (PgBouncer),
-`VACUUM` and why Postgres needs it, finding slow queries with `pg_stat_statements`. The course "Postgres on call" here is
-about exactly these, one incident after the other.
+**Running a database.** Accounts for people and programs, and what each of them may read and change (`GRANT`); backups and
+point-in-time recovery; replication to a standby; connection pooling (PgBouncer); `VACUUM`, and why Postgres needs it;
+finding slow queries with `pg_stat_statements`. The course "Postgres on call" is about exactly these, one incident after the
+other.
 
-**SQL from code.** Every language talks to databases through a driver (psycopg in Python, JDBC in Java, pg in Node).
-Always pass values as **parameters**, never by gluing text into the query. Otherwise somebody can type SQL into a form of
-your app, and your database runs it. That attack is called SQL injection.
-Frameworks such as Spring Data or Django build queries for you, but the SQL they run is exactly what you now
-understand, and when they are slow, `EXPLAIN` still tells you why.
+**SQL from code.** Every language talks to databases through a driver (psycopg in Python, JDBC in Java, pg in Node). Suppose
+a program glues what a visitor types into its query: `SELECT COUNT(*) FROM passengers WHERE name = '`, then the name, then
+`'`. Now a visitor types `x' OR 'a' = 'a`. This is what the database gets:
+
+```sql
+SELECT COUNT(*) FROM passengers WHERE name = 'x' OR 'a' = 'a';
+```
+
+```text
+ count
+-------
+  2000
+(1 row)
+```
+
+Nobody is called x, and still all 2,000 passengers are in the answer, because `'a' = 'a'` is true for every row. The visitor
+has written a piece of your query. This attack is called **SQL injection**. The cure is to pass values as **parameters**: the
+program sends `WHERE name = $1`, and the name beside it. Then the name is only a value, whatever stands in it. You build
+exactly this, in a real program, in the course "Express, a real API".
+
+Frameworks such as Spring Data or Django build queries for you, but the SQL they run is exactly what you now understand, and
+when they are slow, `EXPLAIN` still tells you why.
 
 **Analytics.** The same SQL powers data warehouses (BigQuery, Snowflake, Redshift, DuckDB), where window functions
 and CTEs are everyday tools. The running total of chapter 8 is the rising line in many a dashboard.

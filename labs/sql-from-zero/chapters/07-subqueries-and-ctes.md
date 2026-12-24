@@ -128,6 +128,10 @@ WHERE NOT EXISTS (SELECT 1 FROM bookings b WHERE b.passenger_id = p.id);
 These are the same three passengers that chapter 5 found with a `LEFT JOIN`. `p.id` inside the brackets is the passenger
 of the outer query, so the question is asked again for each of them. `EXISTS` is true when the subquery returns at least
 one row. `SELECT 1` is a convention: only "is there a row?" matters, not what is in it.
+
+You may also meet `WHERE id NOT IN (SELECT passenger_id FROM bookings)`. Here it gives the same three, because `passenger_id`
+is never empty. But if a single NULL gets into such a list, the answer is suddenly nobody at all (chapter 4). `NOT EXISTS`
+does not have this trap, so make it your habit.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -294,6 +298,103 @@ empty bus is never 90% full. For the question "which trips have no confirmed boo
 Press **Check**.
 :::
 
+:::step{type=concept title="UNION, INTERSECT and EXCEPT: two results in one"}
+A join puts two tables **side by side**: the rows get more columns. Sometimes you want two results **one below the other**
+instead. A report about the buses, with a line for the whole fleet at the end, is made of two queries: one total per kind, and
+one total of everything. `UNION ALL` between them puts the rows of the second under the rows of the first:
+
+```sql
+SELECT kind, COUNT(*) AS buses, SUM(seats) AS seats FROM buses GROUP BY kind
+UNION ALL
+SELECT 'all buses', COUNT(*), SUM(seats) FROM buses
+ORDER BY buses;
+```
+
+```text
+     kind      | buses | seats
+---------------+-------+-------
+ non-AC seater |     4 |   180
+ AC seater     |     5 |   200
+ AC sleeper    |     7 |   210
+ all buses     |    16 |   590
+(4 rows)
+```
+
+Three rules make the two fit together:
+
+1. Both queries return the **same number of columns**, with the same kind of value in each place: text under text, numbers under
+   numbers.
+2. The **names** of the columns come from the first query.
+3. There is **one `ORDER BY`**, at the very end, and it sorts the whole result.
+
+`UNION` without `ALL` does one thing more: it throws repeated rows away. Which cities have a very long route, over 700 km, at
+either end? A route has its cities in two columns, so ask twice and put the answers together:
+
+```sql
+SELECT from_city_id AS city_id FROM routes WHERE distance_km > 700
+UNION
+SELECT to_city_id FROM routes WHERE distance_km > 700
+ORDER BY city_id;
+```
+
+```text
+ city_id
+---------
+       1
+       3
+       6
+(3 rows)
+```
+
+Pune, Nagpur and Bengaluru, each of them once. Write `UNION ALL` there and run it again: 8 rows, because Pune is an end of all
+four long routes. Throwing repeats away is extra work for the database, so use `UNION ALL` when you know that there are none, or
+when you want to see them.
+
+Two more words **compare** the rows of two queries. `INTERSECT` keeps what is in **both**. Trip 42 goes from Nagpur to Pune.
+Which of its passengers also have a seat the other way, on route 9 from Pune to Nagpur?
+
+```sql
+SELECT passenger_id FROM bookings WHERE trip_id = 42 AND status = 'confirmed'
+INTERSECT
+SELECT b.passenger_id FROM bookings b JOIN trips t ON t.id = b.trip_id
+WHERE t.route_id = 9 AND b.status = 'confirmed'
+ORDER BY passenger_id;
+```
+
+```text
+ passenger_id
+--------------
+          346
+          415
+          494
+          564
+         1804
+         1863
+(6 rows)
+```
+
+And `EXCEPT` keeps what the first query has and the second has **not**. All passengers, except those with a booking:
+
+```sql
+SELECT id FROM passengers
+EXCEPT
+SELECT passenger_id FROM bookings
+ORDER BY id;
+```
+
+```text
+  id
+------
+  304
+ 1075
+ 1123
+(3 rows)
+```
+
+The three from chapter 5 again. You now know three ways to them: `LEFT JOIN` with `IS NULL`, `NOT EXISTS`, and `EXCEPT`. The
+last one is the shortest, but it can only show the columns that both queries have, so it gives ids and no names.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why can't you write `WHERE fare_paise > AVG(fare_paise)`?
@@ -321,19 +422,78 @@ into an inner join. In the `ON`, it only limits which bookings match, and every 
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: CTEs in Postgres, and recursive queries"}
+:::step{type=deep-dive title="Go deeper: CTEs in Postgres, recursive queries, and the median"}
 **CTEs are not slower any more.** Older Postgres versions always ran a CTE completely before the main query, which could
 be slow. Since Postgres 12, a simple CTE used once is folded into the main query and optimised together with it.
 `WITH x AS MATERIALIZED (...)` forces the old behaviour when you want it.
 
-**Recursive CTEs.** `WITH RECURSIVE` lets a step refer to itself, to walk trees and graphs: an employee's whole
-management chain, a category and all its subcategories, or every city reachable from Pune by changing buses.
+**Recursive CTEs.** `WITH RECURSIVE` lets a step refer to itself. That is how SQL walks along a chain of unknown length: an
+employee, her manager, the manager's manager, and so on. Or this: which cities can you reach from Pune, when you may change
+buses, and with how many rides?
+
+```sql
+WITH RECURSIVE reach AS (
+  SELECT 1 AS city_id, 0 AS rides
+  UNION
+  SELECT r.to_city_id, reach.rides + 1
+  FROM reach JOIN routes r ON r.from_city_id = reach.city_id
+  WHERE reach.rides < 3
+)
+SELECT c.name, MIN(reach.rides) AS rides
+FROM reach JOIN cities c ON c.id = reach.city_id
+GROUP BY c.name
+ORDER BY rides, c.name;
+```
+
+```text
+   name    | rides
+-----------+-------
+ Pune      |     0
+ Bengaluru |     1
+ Hyderabad |     1
+ Kolhapur  |     1
+ Mumbai    |     1
+ Nagpur    |     1
+ Panaji    |     1
+ Chennai   |     2
+(8 rows)
+```
+
+The first `SELECT` is the start: Pune, city 1, with 0 rides. The second one reads from `reach` itself. It takes the cities of
+the last round and adds those that are one ride further, and Postgres repeats that until a round brings nothing new. Here
+`rides < 3` ends it, or it would go from Pune to Mumbai and back for ever. The answer shows that Chennai has no direct bus
+from Pune: it takes two rides.
 
 **Look closely at Safar's data.** The average of 32 bookings was only over trips that have confirmed bookings. Count the
 trips that have **no** bookings at all, with the `LEFT JOIN` of chapter 5, and you find 156 of the 480. Now compare the
 bookings of the other 324 with the seats of their bus: every one of them sold every seat. (Some of those seats were
 cancelled later.) No real bus company looks like that. Safar's data was made by a script, and the script fills a bus
 completely or not at all. When you meet such a pattern in real data, ask where the data comes from before you trust it.
+
+An average hides such a thing. So put the **median** beside it: sort all the values, and take the one in the middle. In
+Postgres that is `percentile_cont(0.5)`, and what to sort by stands behind `WITHIN GROUP`:
+
+```sql
+WITH per_trip AS (
+  SELECT t.id, COUNT(b.id) AS sold
+  FROM trips t
+  LEFT JOIN bookings b ON b.trip_id = t.id AND b.status = 'confirmed'
+  GROUP BY t.id
+)
+SELECT round(AVG(sold), 1) AS average,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY sold) AS median
+FROM per_trip;
+```
+
+```text
+ average | median
+---------+--------
+    21.8 |     27
+(1 row)
+```
+
+The empty trips pull the average down to 21.8 seats, while the trip in the middle sold 27. When the two numbers are far
+apart, look at the rows behind them before you report either.
 :::
 
 :::step{type=recap}
@@ -342,7 +502,8 @@ You can now:
 - use a subquery as one value (in brackets), as a list (with `IN`), or as a table (in `FROM`, with a name);
 - test whether related rows exist with `EXISTS` and `NOT EXISTS`;
 - build an answer in named steps with `WITH`, and join a CTE like any table;
-- keep a LEFT JOIN a left join, by putting conditions on the right table in its `ON`.
+- keep a LEFT JOIN a left join, by putting conditions on the right table in its `ON`;
+- put the rows of two queries together with `UNION ALL` and `UNION`, and compare them with `INTERSECT` and `EXCEPT`.
 
 Next, chapter 8: window functions, for ranks and running totals.
 

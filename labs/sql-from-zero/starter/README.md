@@ -8,6 +8,8 @@ the `$` prompt:
 
     cd /workspace/02-asking-for-rows && psql -f q1.sql
 
+(`10-changing-data/agent_list.csv` is not an answer file. Chapter 10 loads it into the database.)
+
 Chapters 9 to 13 change the database. If you want the original data back, run this. It throws away what you changed in the
 tables, and leaves your files as they are:
 

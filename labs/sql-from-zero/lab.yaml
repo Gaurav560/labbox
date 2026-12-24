@@ -4,13 +4,13 @@ title: SQL from zero
 subtitle: Ask a real Postgres anything, change it safely, design it well and make it fast, in 14 chapters.
 description: "Learn SQL from the beginning on a real PostgreSQL database: why databases exist, SELECT and WHERE,
   sorting, text, dates and NULL, joins, totals, subqueries and CTEs, window functions, tables and constraints,
-  changing data safely, transactions, indexes measured with EXPLAIN ANALYZE, and good table design, by looking after
-  the data of Safar, a bus ticket booking app."
+  changing data safely, loading and cleaning a CSV file, transactions, indexes measured with EXPLAIN ANALYZE, and good
+  table design with views, by looking after the data of Safar, a bus ticket booking app."
 language: sql
 track: databases
 tags: [sql, postgres]
 level: beginner
-estimated_minutes: 625
+estimated_minutes: 735
 cover_scene: "A bus booking app's data room: rows of seats on a bus seat map turning into rows of a table, a route map of Indian cities, a glowing database cylinder."
 cover: cover.svg
 cover_credit: { by: "Logos: sql", source: "LabBox" }
@@ -86,7 +86,7 @@ chapters:
 - id: 01-select-and-where
   title: Asking for rows
   file: chapters/02-asking-for-rows.md
-  minutes: 40
+  minutes: 45
   folder: 02-asking-for-rows
   setup: [bash, /lab/setup/data.sh]
   tasks:
@@ -141,7 +141,7 @@ chapters:
 - id: types-and-null
   title: Text, dates and NULL
   file: chapters/04-text-dates-null.md
-  minutes: 45
+  minutes: 60
   folder: 04-text-dates-null
   setup: [bash, /lab/setup/data.sh]
   tasks:
@@ -169,7 +169,7 @@ chapters:
 - id: joins
   title: Joins
   file: chapters/05-joins.md
-  minutes: 45
+  minutes: 55
   folder: 05-joins
   part: Many tables
   setup: [bash, /lab/setup/data.sh]
@@ -200,7 +200,7 @@ chapters:
 - id: 02-group-by
   title: Totals
   file: chapters/06-totals.md
-  minutes: 45
+  minutes: 55
   folder: 06-totals
   setup: [bash, /lab/setup/data.sh]
   tasks:
@@ -229,7 +229,7 @@ chapters:
 - id: subqueries-and-ctes
   title: Subqueries and CTEs
   file: chapters/07-subqueries-and-ctes.md
-  minutes: 45
+  minutes: 55
   folder: 07-subqueries-and-ctes
   setup: [bash, /lab/setup/data.sh]
   tasks:
@@ -257,7 +257,7 @@ chapters:
 - id: window-functions
   title: Window functions
   file: chapters/08-window-functions.md
-  minutes: 45
+  minutes: 55
   folder: 08-window-functions
   setup: [bash, /lab/setup/data.sh]
   tasks:
@@ -286,7 +286,7 @@ chapters:
 - id: tables-and-constraints
   title: Tables and constraints
   file: chapters/09-tables-and-constraints.md
-  minutes: 45
+  minutes: 55
   folder: 09-tables-and-constraints
   part: Changing data
   setup: [bash, /lab/setup/data.sh]
@@ -316,7 +316,7 @@ chapters:
 - id: changing-data
   title: Changing data safely
   file: chapters/10-changing-data.md
-  minutes: 45
+  minutes: 60
   folder: 10-changing-data
   setup: [bash, /lab/setup/data.sh]
   tasks:
@@ -375,7 +375,7 @@ chapters:
 - id: indexes
   title: Indexes and EXPLAIN
   file: chapters/12-indexes.md
-  minutes: 50
+  minutes: 60
   folder: 12-indexes
   part: Fast and safe
   setup: [bash, /lab/setup/12.sh]
@@ -403,7 +403,7 @@ chapters:
 - id: designing-tables
   title: Designing tables
   file: chapters/13-designing-tables.md
-  minutes: 45
+  minutes: 60
   folder: 13-designing-tables
   setup: [bash, /lab/setup/data.sh]
   tasks:

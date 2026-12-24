@@ -107,10 +107,10 @@ Line by line:
 Without the transaction, booking 940 would have stayed cancelled, with no new booking: the passenger's seat lost
 between two statements.
 
-**An `INSERT` that looks something up.** Instead of `VALUES`, an `INSERT` can take its row from a `SELECT`. Whatever the
-`SELECT` returns is stored. Suppose Safar wants a trip on 2 December that is like trip 5: the same route, bus and fare. You
-could look the fare up and type it again, and one day you would type it wrong. Let the database copy it. (This trip is only
-an example, so the transaction ends with `ROLLBACK`.)
+**An `INSERT` that looks something up.** Instead of `VALUES`, an `INSERT` can take its rows from a `SELECT`, as you saw with the
+agent's list in chapter 10. Whatever the `SELECT` returns is stored. Suppose Safar wants a trip on 2 December that is like
+trip 5: the same route, bus and fare. You could look the fare up and type it again, and one day you would type it wrong. Let
+the database copy it. (This trip is only an example, so the transaction ends with `ROLLBACK`.)
 
 ```sql
 BEGIN;
@@ -349,6 +349,9 @@ subtler anomalies, at the cost of more retries.
 **Deadlocks.** If A waits for B's row while B waits for A's, neither can ever go on. Postgres notices after about a second,
 stops one of them with the error `deadlock detected`, and the app tries again. Touching rows in the same order everywhere
 prevents most deadlocks.
+
+The course "Postgres on call" goes on from here: a credit that gets lost because two programs change the same row, a lock
+that freezes a whole table, and a deadlock at the end of the month. There you find each cause yourself, and repair it.
 :::
 
 :::step{type=recap}

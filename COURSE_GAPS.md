@@ -218,11 +218,11 @@ In total: 68 steps in existing chapters, 88 chapters, and 6 subjects that need s
 
 ### SQL from zero (`sql-from-zero`): 76% of the core topics
 
-- [ ] **Combining results: UNION, UNION ALL, INTERSECT and EXCEPT** (a step). Four of the five courses teach it (so do SQLBolt and Dataquest), it is a standard interview question, and the lab never mentions it.
-- [ ] **Loading a CSV file into a table and exporting a result, with \copy and COPY** (a step). It is the first thing a learner needs to use SQL on their own data. Three of the five teach it; here all data is already in place.
-- [ ] **Many-to-many relationships with a link table, and an ER diagram of the tables** (a step). Three of the five teach it. Chapter 13 teaches one-to-many design only, so a learner cannot yet model students and courses, or orders and products.
-- [ ] **Views as a real step with a task, and a word on materialised views** (a step). Four of the five give views a section or a chapter, and the official Postgres tutorial does too. Here it is one paragraph in Go deeper.
-- [ ] **Cleaning messy text and dates: trim, replace, substring, split_part, date_trunc, to_char** (a chapter). Real data is dirty. Three of the five practise these functions; Safar's data is clean, so the learner never repairs a value or groups by month.
+- [x] **Combining results: UNION, UNION ALL, INTERSECT and EXCEPT** (a step). Four of the five courses teach it (so do SQLBolt and Dataquest), it is a standard interview question, and the lab never mentions it. **Added 24 December**: as a step in chapter 7.
+- [x] **Loading a CSV file into a table and exporting a result, with \copy and COPY** (a step). It is the first thing a learner needs to use SQL on their own data. Three of the five teach it; here all data is already in place. **Added 24 December**: as two steps in chapter 10 (loading a list from a spreadsheet; cleaning it and writing one out).
+- [x] **Many-to-many relationships with a link table, and an ER diagram of the tables** (a step). Three of the five teach it. Chapter 13 teaches one-to-many design only, so a learner cannot yet model students and courses, or orders and products. **Added 24 December**: as a step in chapter 13, with a drawing of the tables.
+- [x] **Views as a real step with a task, and a word on materialised views** (a step). Four of the five give views a section or a chapter, and the official Postgres tutorial does too. Here it is one paragraph in Go deeper. **Added 24 December**: as a step in chapter 13.
+- [x] **Cleaning messy text and dates: trim, replace, substring, split_part, date_trunc, to_char** (a chapter). Real data is dirty. Three of the five practise these functions; Safar's data is clean, so the learner never repairs a value or groups by month. **Added 24 December**: as two steps in chapter 4 (text; dates) and one in chapter 10, without a task of its own.
 - [ ] **Functions, procedures and triggers** (a chapter). Three of the five have a chapter on them, and no lab of the platform teaches triggers.
 
 ### Redis in practice (`redis-in-practice`): 79% of the core topics

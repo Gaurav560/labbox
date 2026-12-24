@@ -39,6 +39,10 @@ SELECT id, route_id, bus_id, departs_at FROM trips WHERE id = 42;
 (1 row)
 ```
 
+(Route 10 and bus 10: that is no accident. Safar gives every route a bus of its own, and so far bus 1 runs route 1, bus 2
+runs route 2, and so on. The two columns still mean different things. A query that mixes them up looks right today, and goes
+wrong on the first day another bus helps out.)
+
 To see the bus, put both tables in `FROM` with `JOIN`, and say **how rows match** with `ON`:
 
 ```sql
@@ -113,8 +117,27 @@ LIMIT 4;
    table.
 3. `ORDER BY` and `LIMIT` work exactly as before.
 
-**More than two tables.** A query can join as many tables as it needs, one `JOIN ... ON ...` after another. Trip 42 again,
-now with its bus **and** its route:
+**More than two tables.** A query can join as many tables as it needs, one `JOIN ... ON ...` after another. This map shows
+the ways between Safar's six tables. Each arrow is a foreign key, with its column beside it, and it points at the `id` of
+the other table:
+
+```text
++----------+   trip_id    +-------+   bus_id    +-------+
+| bookings |------------->| trips |------------>| buses |
++----------+              +-------+             +-------+
+     |                        |
+     | passenger_id           | route_id
+     v                        v
++------------+            +--------+  from_city_id  +--------+
+| passengers |            | routes |--------------->| cities |
++------------+            +--------+   to_city_id   +--------+
+     |                                                   ^
+     |  city_id                                          |
+     +---------------------------------------------------+
+```
+
+So every `ON` compares the column on an arrow with the `id` that the arrow points at. Here is trip 42 again, now with its
+bus **and** its route. From `trips`, that is two arrows, so it takes two joins:
 
 ```sql
 SELECT t.id, b.operator, r.distance_km
@@ -324,6 +347,120 @@ The usual slips:
 Press **Check**.
 :::
 
+:::step{type=concept title="The other joins: a table with itself, RIGHT, FULL and CROSS"}
+Four more joins, each for one kind of question. You will write them less often, and you should know them when you meet them.
+
+**A table joined with itself.** Kolhapur (city 4) has only one route, to Pune. Where can you get from Kolhapur if you change
+the bus once? You need two rows of the **same** table side by side: the route that leaves Kolhapur, and a second one that
+starts where the first one ends. So `routes` stands in the query twice, with two aliases, and the `ON` connects the two rides:
+
+```sql
+SELECT c.name AS to_city, leg1.distance_km + leg2.distance_km AS km
+FROM routes leg1
+JOIN routes leg2 ON leg2.from_city_id = leg1.to_city_id
+JOIN cities c ON c.id = leg2.to_city_id
+WHERE leg1.from_city_id = 4 AND leg2.to_city_id <> 4
+ORDER BY km;
+```
+
+```text
+  to_city  |  km
+-----------+------
+ Mumbai    |  380
+ Panaji    |  680
+ Hyderabad |  790
+ Nagpur    |  940
+ Bengaluru | 1070
+(5 rows)
+```
+
+Five cities with one change. This is called a **self-join**, and you need one whenever a row belongs to another row of its own
+table: an employee and the manager, a comment and the reply to it.
+
+**RIGHT JOIN** is `LEFT JOIN` seen from the other side: it keeps every row of the table **after** `JOIN`. The passengers from
+the last example come second here, and Ravi is still in the list:
+
+```sql
+SELECT p.name, b.seat FROM (VALUES (1, 12), (1, 13), (3, 7)) AS b(passenger_id, seat)
+RIGHT JOIN (VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Meera')) AS p(id, name) ON b.passenger_id = p.id
+ORDER BY p.id, b.seat;
+```
+
+```text
+ name  | seat
+-------+------
+ Asha  |   12
+ Asha  |   13
+ Ravi  |
+ Meera |    7
+(4 rows)
+```
+
+Most people swap the two tables and write `LEFT JOIN`, because it reads more easily.
+
+**FULL JOIN** keeps the rows without a match on **both** sides. That is the way to compare two lists that should agree. Here are
+three bookings, and three payments from the bank:
+
+```sql
+SELECT b.id AS booking, b.fare, p.booking_id AS paid_for, p.amount
+FROM (VALUES (1, 330), (2, 240), (3, 506)) AS b(id, fare)
+FULL JOIN (VALUES (1, 330), (3, 506), (8, 720)) AS p(booking_id, amount) ON p.booking_id = b.id
+ORDER BY COALESCE(b.id, p.booking_id);
+```
+
+```text
+ booking | fare | paid_for | amount
+---------+------+----------+--------
+       1 |  330 |        1 |    330
+       2 |  240 |          |
+       3 |  506 |        3 |    506
+         |      |        8 |    720
+(4 rows)
+```
+
+Two rows need a phone call: booking 2 was never paid, and somebody paid for a booking 8 that Safar does not know. An inner
+join would have hidden both.
+
+**CROSS JOIN** pairs **every** row with **every** row, so it has no `ON`. It is right when you want all combinations, such as an
+empty timetable to fill in:
+
+```sql
+SELECT k.kind, d.day
+FROM (VALUES ('AC sleeper'), ('AC seater'), ('non-AC seater')) AS k(kind)
+CROSS JOIN (VALUES ('Saturday'), ('Sunday')) AS d(day)
+ORDER BY k.kind, d.day;
+```
+
+```text
+     kind      |   day
+---------------+----------
+ AC seater     | Saturday
+ AC seater     | Sunday
+ AC sleeper    | Saturday
+ AC sleeper    | Sunday
+ non-AC seater | Saturday
+ non-AC seater | Sunday
+(6 rows)
+```
+
+Three kinds times two days are six rows. With real tables the number grows fast, and that is a mistake everybody makes once.
+Older queries write their tables with a comma between them, and the condition in `WHERE`. If the condition is forgotten, the
+result is a cross join:
+
+```sql
+SELECT COUNT(*) FROM trips, buses;
+```
+
+```text
+ count
+-------
+  7680
+(1 row)
+```
+
+480 trips times 16 buses. With `JOIN` this cannot happen to you: a `JOIN` without its `ON` is a syntax error.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 `SELECT ... FROM cities c LEFT JOIN routes r ON r.from_city_id = c.id`. A new city with no routes yet is in
@@ -354,14 +491,7 @@ one in eight, so they cannot explain so much.) Whenever you add up a value from 
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: other joins, and how Postgres runs them"}
-**RIGHT and FULL joins.** `RIGHT JOIN` keeps every row of the right table instead; it is a left join written the
-other way round, and most people just swap the tables. `FULL JOIN` keeps unmatched rows from both sides.
-
-**The forgotten ON.** `SELECT COUNT(*) FROM trips, buses` (two tables with a comma and no condition) is a **cross
-join**: every trip paired with every bus, 480 x 16 = 7,680 rows. Occasionally useful (Safar's data script uses one
-to make a trip for every day and every route), usually a bug.
-
+:::step{type=deep-dive title="Go deeper: how Postgres runs a join"}
 **How Postgres joins.** For each join, the planner picks a method: a **nested loop** (for each row on one side, look
 up its partners, great with an index), a **hash join** (build a hash table of one side in memory, then stream the
 other side through it), or a **merge join** (sort both sides by the key and walk them together). `EXPLAIN` shows
@@ -376,7 +506,8 @@ You can now:
 - join tables along their keys with `JOIN ... ON ...`, using aliases and naming columns that exist in both;
 - join one table twice under two aliases, as for a route's two cities;
 - explain why a join multiplies rows, one per matching pair;
-- keep unmatched rows with `LEFT JOIN`, and find "what has no match" with `IS NULL` on the right side.
+- keep unmatched rows with `LEFT JOIN`, and find "what has no match" with `IS NULL` on the right side;
+- join a table with itself, compare two lists with `FULL JOIN`, and recognise a cross join, wanted or by accident.
 
 Next, chapter 6: totals per group, with GROUP BY.
 

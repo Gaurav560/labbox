@@ -67,9 +67,15 @@ SELECT COUNT(*) FROM passengers WHERE name ILIKE '%patil';
 
 133 passengers: that is the answer for the support team, and too many to find Mr Patil without his first name.
 
-Postgres has many functions for text too. A **function** takes the value between its brackets and gives a new one back.
-`upper` turns a text into capitals (and `lower` into small letters), `length` counts its characters, and `||` joins
-texts together:
+`LIKE` is for text only. Numbers have `<` and `>`, and dates have better tools of their own, two steps from here.
+
+**Check yourself:** which names does `LIKE '_avi%'` match? (Names whose second, third and fourth letters are
+"avi", like Ravi Khan: one character, then "avi", then anything.)
+:::
+
+:::step{type=concept title="Text: take it apart, clean it, join it"}
+A **function** takes the values between its brackets and gives a new one back. The table itself does not change: only what you
+see does. `upper` turns a text into capitals, `length` counts its characters, and `||` joins texts together:
 
 ```sql
 SELECT upper(name) AS upper, length(name) AS length, name || ', ' || state AS label FROM cities WHERE id = 1;
@@ -82,8 +88,51 @@ SELECT upper(name) AS upper, length(name) AS length, name || ', ' || state AS la
 (1 row)
 ```
 
-**Check yourself:** which names does `LIKE '_avi%'` match? (Names whose second, third and fourth letters are
-"avi", like Ravi Khan: one character, then "avi", then anything.)
+These are the ones you will need most:
+
+| Function | What it gives back | Example | Result |
+|---|---|---|---|
+| `upper`, `lower` | all capitals, all small letters | `lower('PUNE')` | `pune` |
+| `initcap` | every word with a capital first letter | `initcap('ravi KHAN')` | `Ravi Khan` |
+| `trim` | the text without spaces at its two ends | `trim('  Pune ')` | `Pune` |
+| `replace` | every first text changed into the second | `replace('98000-23757', '-', '')` | `9800023757` |
+| `split_part` | one piece, after cutting at a separator | `split_part('Ravi Khan', ' ', 2)` | `Khan` |
+| `left`, `right` | so many characters from the start, the end | `right('9800023757', 3)` | `757` |
+| `substring` | characters from the middle | `substring('9800023757' FROM 5 FOR 3)` | `023` |
+
+Two of them at work. The help desk's screen may show a passenger's first name, and only the end of the phone number:
+
+```sql
+SELECT id, split_part(name, ' ', 1) AS first_name, '*******' || right(phone, 3) AS phone
+FROM passengers WHERE id BETWEEN 1 AND 3 ORDER BY id;
+```
+
+```text
+ id | first_name |   phone
+----+------------+------------
+  1 | Arjun      | *******919
+  2 | Anjali     | *******838
+  3 | Ravi       | *******757
+(3 rows)
+```
+
+And a function can stand inside another one. The inner one works first, and hands its result to the outer one. Here is a name
+that somebody typed in a hurry, before and after:
+
+```sql
+SELECT '  ravi KHAN ' AS typed, initcap(trim('  ravi KHAN ')) AS cleaned,
+       length('  ravi KHAN ') AS before, length(trim('  ravi KHAN ')) AS after;
+```
+
+```text
+    typed     |  cleaned  | before | after
+--------------+-----------+--------+-------
+   ravi KHAN  | Ravi Khan |     12 |     9
+(1 row)
+```
+
+The spaces are what makes such data dangerous: you do not see them, and `=` does. In chapter 10 you load a list that people
+typed by hand, and clean it with exactly these functions.
 :::
 
 :::step{type=example title="Worked example: dates and times"}
@@ -105,7 +154,7 @@ FROM trips ORDER BY id LIMIT 3;
 ```
 
 1. `departs_at::date` **casts** (converts) the timestamp to just its date. `::` is Postgres's way of saying
-   "turn this into that type".
+   "turn this into that type". Other databases want the longer form, `CAST(departs_at AS date)`. Postgres knows both.
 2. `extract(hour FROM departs_at)` takes out one part: the hour. `day`, `month`, `dow` (day of the week) and
    others work the same way.
 
@@ -162,6 +211,60 @@ ORDER BY departs_at, id;
  157 | 2026-11-10 09:00:00
 (5 rows)
 ```
+:::
+
+:::step{type=concept title="Dates: cut, write out, subtract"}
+Three more tools turn a timestamp into what a report or a ticket needs. Trip 42, seen three ways:
+
+```sql
+SELECT departs_at, date_trunc('week', departs_at)::date AS week_from, date_trunc('month', departs_at)::date AS month_from,
+       to_char(departs_at, 'Dy DD Mon, HH24:MI') AS on_the_ticket
+FROM trips WHERE id = 42;
+```
+
+```text
+     departs_at      | week_from  | month_from |   on_the_ticket
+---------------------+------------+------------+-------------------
+ 2026-11-03 22:45:00 | 2026-11-02 | 2026-11-01 | Tue 03 Nov, 22:45
+(1 row)
+```
+
+- **`date_trunc` cuts a timestamp down** to the start of its week, month, day or hour. Every trip of November gets the same
+  `month_from`, 1 November, and every trip of one week the same Monday. That is how "per week" and "per month" are done:
+  chapter 6 counts rows that share such a value.
+- **`to_char` writes a timestamp out** as text, in the form you describe: `Dy` is the short name of the day, `DD` the day,
+  `Mon` the month, `HH24:MI` the time. Use it at the very end, for people. A text like `Tue 03 Nov` no longer sorts or
+  compares as a date.
+
+And two timestamps can be **subtracted**. The result is an interval, a length of time. Booking 936 is a seat on trip 42. How
+long before the departure was it made?
+
+```sql
+SELECT id, booked_at, timestamp '2026-11-03 22:45' - booked_at AS before_departure FROM bookings WHERE id = 936;
+```
+
+```text
+ id  |      booked_at      | before_departure
+-----+---------------------+------------------
+ 936 | 2026-10-21 10:06:00 | 13 days 12:39:00
+(1 row)
+```
+
+With two dates instead of two timestamps, the result is simply a number of days:
+
+```sql
+SELECT date '2026-12-25' - date '2026-11-15' AS days;
+```
+
+```text
+ days
+------
+   40
+(1 row)
+```
+
+(The word `timestamp` or `date` in front of a text says what it is. In a comparison with a column you may leave it out, because
+Postgres sees the column's type.)
 :::
 
 :::step{type=predict title="Guess first"}
@@ -264,6 +367,10 @@ The usual slips:
 
 - **Only the first limit.** Then every later day comes too, and Check says that the 15th needs an end.
 - **`departs_at = '2026-11-15'`** means exactly midnight, and gives 0 rows.
+- **A date without quotes.** `departs_at >= 2026-11-15` fails with
+  `operator does not exist: timestamp without time zone >= integer`: Postgres worked out 2026 minus 11 minus 15 and got a number.
+- **The day first.** `'15-11-2026'` fails with `date/time field value out of range`. The year comes first: `'2026-11-15'`.
+- **`departs_at LIKE '2026-11-15%'`** fails too. `LIKE` is for text, and a timestamp is not a text.
 - **No tie-breaker.** When we sorted by the time alone, the three 21:30 trips came back as 233, 227, 239, and Check said
   `the right rows, in the wrong order`. Equal times need the `id` to decide.
 - **`<= '2026-11-16'`** gives the same eight trips today, because no bus leaves at exactly midnight. Check adds such a bus
@@ -307,6 +414,40 @@ SELECT id, name, COALESCE(email, '(no email)') AS email FROM passengers WHERE id
 (3 rows)
 ```
 
+Unknown spreads, and that sets two traps. The first: **a text joined with a NULL is NULL**, the whole of it. Ishaan's line is
+empty, though his name is known:
+
+```sql
+SELECT id, name || ', ' || email AS label, name || ', ' || COALESCE(email, 'no email') AS better
+FROM passengers WHERE id BETWEEN 6 AND 8 ORDER BY id;
+```
+
+```text
+ id |            label             |            better
+----+------------------------------+------------------------------
+  6 | Meera Nair, p6@example.com   | Meera Nair, p6@example.com
+  7 |                              | Ishaan Iyer, no email
+  8 | Kavya Pillai, p8@example.com | Kavya Pillai, p8@example.com
+(3 rows)
+```
+
+The second trap is `NOT IN`. Seven of the eight cities are not in Goa. Now put a NULL into the list:
+
+```sql
+SELECT COUNT(*) FROM cities WHERE state NOT IN ('Goa', NULL);
+```
+
+```text
+ count
+-------
+     0
+(1 row)
+```
+
+Zero. The condition asks "is this state different from Goa, **and** different from something unknown?". Nobody can say yes to
+the second half, so no row passes. You would never type a NULL into a list, but a list can also come from another table
+(chapter 7), and then one missing value in there is enough.
+
 The rule to remember: **NULL means unknown, so test it with `IS NULL`, count around it with `COUNT(column)`, and
 fill it in with `COALESCE`.** Where NULL is not allowed at all, the table says so: `NOT NULL` in `\d passengers` is
 on every column except `email`. Chapter 9 shows how to set that rule yourself.
@@ -327,6 +468,8 @@ The usual slips:
 
 - **`email = NULL`** gives 0 with no error, and Check says that it compares with NULL using `=`.
 - **`COUNT(email)`** counts the emails that **are** there: 1,715.
+- **`COUNT(email)` with `WHERE email IS NULL`** gives 0. The `WHERE` is right and keeps the passengers without an email. Then
+  `COUNT(email)` looks for emails among them, and there are none. Count the rows, with `COUNT(*)`.
 - **`email = ''`** looks for an empty text. That is a real value, not NULL, and nobody has it: 0.
 
 Press **Check**.
@@ -359,10 +502,22 @@ A table has 100 rows; 30 of them have NULL in `phone`. What do `COUNT(*)` and `C
 :::
 
 :::step{type=deep-dive title="Go deeper: time zones, and NULL's three-valued logic"}
-**Time zones.** Safar's `departs_at` is a `timestamp` without a time zone: a wall-clock time in India. Apps that
-serve several countries use `timestamptz` (timestamp with time zone): Postgres stores the moment in UTC and shows
-it in each session's zone (`SET timezone = 'Asia/Kolkata'`). A rule many teams follow: store moments as
-`timestamptz`, and convert to local time only when showing them.
+**Time zones.** Safar's `departs_at` is a `timestamp` without a time zone: what a clock on the wall in India shows. Apps that
+serve several countries use `timestamptz` (timestamp with time zone). It stores the moment itself, and `AT TIME ZONE` shows
+it on the clocks of any place. A bus leaves Pune at 21:00. What does a clock in Dubai say at that moment?
+
+```sql
+SELECT timestamptz '2026-11-15 21:00 Asia/Kolkata' AT TIME ZONE 'Asia/Dubai' AS in_dubai;
+```
+
+```text
+      in_dubai
+---------------------
+ 2026-11-15 19:30:00
+(1 row)
+```
+
+A rule many teams follow: store moments as `timestamptz`, and convert them to local time only when showing them.
 
 **Three-valued logic.** With NULL, conditions have three possible results: true, false and unknown. `NOT unknown`
 is still unknown, which is why `WHERE NOT (email = 'x')` also skips the NULL emails. `true OR unknown` is true
@@ -378,10 +533,12 @@ every row. For searching inside text quickly, it has full-text search and trigra
 :::step{type=recap}
 You can now:
 
-- match part of a text with `LIKE` and `ILIKE`, and use `upper`, `lower`, `length` and `||`;
+- match part of a text with `LIKE` and `ILIKE`;
+- clean a text, take it apart and join it with `trim`, `initcap`, `replace`, `split_part`, `right` and `||`;
 - take dates and times apart with `::date` and `extract`, add an `interval`, and ask for one day with a half-open range;
+- cut a timestamp to its week or month with `date_trunc`, write it out with `to_char`, and subtract two of them;
 - explain NULL as "unknown", and test it with `IS NULL`, never `= NULL`;
-- count around NULLs with `COUNT(column)`, and fill them in with `COALESCE`.
+- count around NULLs with `COUNT(column)`, fill them in with `COALESCE`, and watch out for them in `||` and `NOT IN`.
 
 That completes Part 1. Next, Part 2 starts with chapter 5: joining tables together.
 

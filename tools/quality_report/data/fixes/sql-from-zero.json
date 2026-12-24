@@ -50,13 +50,13 @@
    "kind": "stuck"
   },
   {
-   "where": "starter/restore.sql:1, chapters/10-changing-data.md:317, chapters/11-transactions.md:298, starter/README.md, tests/check.py (RESTORE)",
+   "where": "starter/restore.sql:1, chapters/10-changing-data.md:319, chapters/11-transactions.md:298, starter/README.md, tests/check.py (RESTORE)",
    "was": "The way back after a wrong UPDATE or DELETE was Reset lab. It deleted every query file of all chapters, and left an empty database.",
    "now": "New file restore.sql in /workspace: 'psql -f /workspace/restore.sql' puts the six tables back as on the first day and keeps the learner's files. The setup uses the same file, so there is one source. Lessons, README and Check's messages offer it first, and Reset lab only where it is really needed (the searches table of chapter 12).",
    "kind": "stuck"
   },
   {
-   "where": "chapters/09-tables-and-constraints.md:218, chapters/09-tables-and-constraints.md:331",
+   "where": "chapters/09-tables-and-constraints.md:218, chapters/09-tables-and-constraints.md:352",
    "was": "The lesson had the learner drop the example table drivers, and changed that table again one step later.",
    "now": "The table stays until the end of its last example. INSERT is explained before it is used.",
    "kind": "stuck"
@@ -68,7 +68,7 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/07-subqueries-and-ctes.md:200; chapters/08-window-functions.md:224",
+   "where": "chapters/07-subqueries-and-ctes.md:204; chapters/08-window-functions.md:224",
    "was": "'WITH loyal AS (...)' could not be run. Chapter 8 and a hint said OVER (ORDER BY day) for a name given with AS: Postgres answers 'column \"day\" does not exist'.",
    "now": "The whole query is shown. Chapter 8 says why the expression is written out again inside OVER, and the hint says the same.",
    "kind": "stuck"
@@ -80,61 +80,61 @@
    "kind": "stuck"
   },
   {
-   "where": "tests/check.py:709, tests/check.py:741",
+   "where": "tests/check.py:840, tests/check.py:872",
    "was": "A move in two separate statements, without BEGIN and COMMIT, passed and was praised with 'in one step: never two seats, never none'.",
    "now": "Check compares the hidden column xmin of the two rows. Two different transactions fail, with the reason and the way back. A file with a SAVEPOINT is believed.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:493",
+   "where": "tests/check.py:586",
    "was": "A typed answer passed: SELECT 8, SELECT 1541 AS cancelled, a typed 485 for the average, a typed 131.",
    "now": "A right answer is tried a second time with an extra row in the tables, inside a transaction that is always taken back. The message says what was added and what the query answered.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:118, tests/check.py:99, tests/check.py:154, tests/check.py:252",
+   "where": "tests/check.py:148, tests/check.py:129, tests/check.py:188, tests/check.py:303",
    "was": "Queries that are right only for today's rows passed: '> 21:00', '<= 2026-11-16', a missing tie-breaker that came out right by luck.",
    "now": "A trip at exactly 21:00 and one at midnight, a changed order of equal rows and a new passenger are tried for a moment; each has its own message.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:230, tests/check.py:45",
+   "where": "tests/check.py:278, tests/check.py:46",
    "was": "The capstone's report needed only an upper limit for November, in the reference query too, and an inner join to the sales passed although the task asks for 0 where nothing was sold.",
    "now": "Trips on 31 October and 5 December and a route without any sale are added for a moment. All three mistakes are told exactly.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:323",
+   "where": "tests/check.py:381",
    "was": "An ORDER BY inside OVER (...) counted as the order of the result.",
    "now": "Only an ORDER BY of the result itself counts.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:439",
+   "where": "tests/check.py:514",
    "was": "The tasks ask for column names (from_city, revenue_paise, running_total ...), and only one of them was checked.",
    "now": "The names are compared where the task asks for them, and the message says that every value is right and only the names are not.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:579, tests/check.py:839, tests/check.py:706",
+   "where": "tests/check.py:685, tests/check.py:984, tests/check.py:837",
    "was": "reviews passed without NOT NULL on created_at, and a comment that must be given got a message about something else; operators passed without a primary key and without NOT NULL; the status 'canceled' passed, although every later query looks for 'cancelled'.",
    "now": "Each of these rules is checked, with the missing rule and the way to make the table again in the message.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:305, tests/check.py:340, tests/check.py:614",
+   "where": "tests/check.py:363, tests/check.py:398, tests/check.py:720",
    "was": "A right query was refused when a comment stood behind its semicolon or held one ('remove the extra statements'), and when it gave the day as a timestamp (date_trunc). The trial review always used booking 1, and used up ids of the learner's table.",
    "now": "Statements are split properly (comments and quotes are understood), a day and its midnight are the same value, and the trial rows use a free booking and an id of their own.",
    "kind": "check too strict"
   },
   {
-   "where": "tests/check.py:748",
+   "where": "tests/check.py:879",
    "was": "To see whether other trips were cancelled too, Check looked at trip 101 alone: the same mistake on all the others passed, and an experiment on trip 101 was refused.",
    "now": "It counts the confirmed bookings of all other trips.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:67, tests/check.py:268, tests/check.py:453",
+   "where": "tests/check.py:97, tests/check.py:320, tests/check.py:539",
    "was": "Check's messages did not help or were not true: '(check the filter and the columns)' when only the order was wrong; 'the passenger now holds two seats' for a booking that was moved; nothing about a forgotten COMMIT.",
    "now": "The usual wrong answers are recognised by their result and named in one or two sentences. An error of Postgres comes with one sentence of advice. A forgotten COMMIT, a file that was written but not run, and another psql with an open transaction are told apart. Check no longer hangs on a lock: after four seconds it says that another psql has a transaction open.",
    "kind": "other"
@@ -158,7 +158,7 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/14-capstone.md:148, chapters/14-capstone.md:207, chapters/14-capstone.md:317",
+   "where": "chapters/14-capstone.md:148, chapters/14-capstone.md:207, chapters/14-capstone.md:320",
    "was": "'COUNT(DISTINCT t.id) would also work' (it gives 26 for route 8 instead of 30, because the inner join drops empty trips). '509 for route 16'. The learner was sent to two labs that are not in the list.",
    "now": "The guess question now asks exactly this, with the measured numbers. 498. The course 'Postgres on call'.",
    "kind": "untrue"
@@ -170,13 +170,13 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/04-text-dates-null.md:372, chapters/04-text-dates-null.md:113",
+   "where": "chapters/04-text-dates-null.md:527, chapters/04-text-dates-null.md:162",
    "was": "LIKE 'Asha%' can use an index (a plain index is not used in this database). The bus from Pune to Bengaluru, 840 km, takes about nine hours.",
    "now": "The index has to be made for patterns (text_pattern_ops), because the database sorts text by a language's rules. About 14 hours.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/12-indexes.md:398, chapters/12-indexes.md:122, chapters/12-indexes.md:113, chapters/12-indexes.md:3, chapters/12-indexes.md:252, chapters/12-indexes.md:524",
+   "where": "chapters/12-indexes.md:436, chapters/12-indexes.md:150, chapters/12-indexes.md:119, chapters/12-indexes.md:3, chapters/12-indexes.md:279, chapters/12-indexes.md:678",
    "was": "A search by the date alone goes 'back to a full scan' (not since Postgres 18). 'Three or four page reads, whether the table has a thousand rows or a billion'. An index of 'a world atlas'. Two million searches 'after a few months'. The way on led to an unlisted lab.",
    "now": "Skip scan is explained with measured numbers (1, 1 and 10 index searches). Three pages here, one more for a table a hundred times bigger. The atlas of China of 1655. Three weeks, which is what the data shows. The cost of indexes for writes is measured (200,000 rows: 0.4 to 0.8 s, with three more indexes 1.6 to 2.4 s). A warning that EXPLAIN ANALYZE really runs an UPDATE.",
    "kind": "untrue"
@@ -188,13 +188,13 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/11-transactions.md:35; chapters/07-subqueries-and-ctes.md:163; chapters/06-totals.md:237",
+   "where": "chapters/11-transactions.md:35; chapters/07-subqueries-and-ctes.md:167; chapters/06-totals.md:345",
    "was": "'The database rolls back by itself' and, sixty lines later, 'the only way forward is ROLLBACK'. 'Check cannot see it' (a move without a transaction), 'Check cannot tell' (a typed 485). 'More than 23 times'.",
    "now": "A crash and an error are told apart. Check sees both now, and the lesson says so. 23.75 is 'almost 24 times'.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/03-sorting-and-shaping.md:349; chapters/09-tables-and-constraints.md:389; chapters/07-subqueries-and-ctes.md:332; starter/restore.sql:113",
+   "where": "chapters/03-sorting-and-shaping.md:349; chapters/09-tables-and-constraints.md:412; chapters/07-subqueries-and-ctes.md:467; starter/restore.sql:113",
    "was": "The NULLS LAST example named the order Postgres uses anyway. The error of a rule on seat_no alone named seat 13 (it is 1). The data script said that every trip sells a share of its seats.",
    "now": "An example in which the words change something. The error text as it comes now. Chapter 7 says openly that the script fills a bus completely or not at all, and asks the learner to notice such patterns.",
    "kind": "untrue"
@@ -240,6 +240,181 @@
    "was": "The right option stood in second place in 37 of 42, and was the longest in 33.",
    "now": "14, 14 and 14, longest in 13. Silly options are replaced by mistakes people make. No explanation names an option by its place. One question of chapter 9 is new, because the old one gave away the rule for the stars.",
    "kind": "quiz"
+  },
+  {
+   "where": "tests/check.py:170, chapters/04-text-dates-null.md:470",
+   "was": "SELECT COUNT(email) FROM passengers WHERE email IS NULL gives 0, and Check told the learner to use IS NULL, which was there already.",
+   "now": "Check says that the WHERE is right, that COUNT(email) counts only the emails that are there, and to write COUNT(*). The slip is in the lesson too.",
+   "kind": "check",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py:62, tests/check.py:68, chapters/05-joins.md:42, chapters/06-totals.md:394",
+   "was": "bus_id equals route_id in all 480 trips, so a join of buses on route_id, or GROUP BY bus_id for the busiest route, passed.",
+   "now": "Check puts half of the trips on another bus for a moment and runs the query again (six tasks: revenue per operator, busiest route, almost full trips, the league table, the route report, and the 10% rise, which now asks for the word route). The message says that it was right only by luck, and which column to use. The seed data stays as it is, so every number in the lessons stays true. Chapter 5 says openly that the two numbers agree by accident.",
+   "kind": "check",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py:73, tests/check.py:77, tests/check.py:79",
+   "was": "SUM(t.fare_paise) passed for money that was paid, and so did typed answers in chapter 6 (8, 910; five totals as VALUES).",
+   "now": "Check lets one passenger pay 50 rupees more for a moment, and cancels route 8's bookings for a moment. A sum of fares and a typed answer no longer pass, and each has its own message. The same in chapters 8 and 14.",
+   "kind": "check",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py:763, chapters/09-tables-and-constraints.md:413",
+   "was": "UNIQUE (trip_id, seat_no, passenger_id) passed: two passengers could still get the same seat.",
+   "now": "Check tries the second booking with another passenger. Any rule on exactly trip and seat passes, in any order, also the partial index. The message names the DROP command for the rule that does not fit.",
+   "kind": "check",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py:728, tests/check.py:155, chapters/09-tables-and-constraints.md:266",
+   "was": "CHECK (stars > 1 AND stars < 5) passed, and so did DEFAULT current_date for the time.",
+   "now": "Reviews with 1 and with 5 stars must be accepted, 0 and 6 refused, and a default that is always midnight is refused with the reason.",
+   "kind": "check",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py:528, tests/check.py:458, tests/check.py:937, tests/check.py:560",
+   "was": "Messages that led the wrong way: a tie-breaker where there is no tie, 'compare with the expected row', only Postgres's words for AS 'name', for a date without quotes, for LIKE on a date and for a forgotten ON, and 'run the file' for an index that exists but does not fit.",
+   "now": "Each has its own sentence now. A wrong order is told apart (no ORDER BY, a tie, another column). The first different column is named with both values. An index that does not fit is named, with the DROP INDEX for it.",
+   "kind": "check",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-indexes.md:624, chapters/12-indexes.md:431",
+   "was": "The quiz asked which question an index 'serves best' and marked one that gains almost nothing in time; the table beside it counted index searches as if they were speed.",
+   "now": "The quiz asks for the question with one search. Table, text and explanation now show the rows and the pages too, and say when one search does not help (measured with and without the index in turns).",
+   "kind": "quiz",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-indexes.md:576",
+   "was": "'Everything that leaves from Pune' was given as a good reason for the order of the columns; that question reads the whole table anyway.",
+   "now": "The reason is the same question for a whole week: the date is a range, so it goes last (one search instead of seven, counted).",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-tables-and-constraints.md:421, chapters/09-tables-and-constraints.md:310",
+   "was": "The better rule of 'Go deeper' was shown with a result that a learner could not get, because the rule of the task was still there. DROP CONSTRAINT was taught nowhere.",
+   "now": "DROP CONSTRAINT and DROP COLUMN are taught in the step on ALTER TABLE. The partial unique index is a step of its own after the task: take the first rule out, make the better one, sell the cancelled seat again, all run.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-asking-for-rows.md:10",
+   "was": "The reservation chart of a train was told in the present tense; paper charts are being replaced, and the time was out of date.",
+   "now": "Told as the past.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-indexes.md:101, chapters/12-indexes.md:338, chapters/12-indexes.md:134",
+   "was": "cost, width, loops and Recheck Cond stood in the plans without a word. The tree of an index was described, not drawn.",
+   "now": "One sentence for each (cost is a made-up unit, not a time). A drawing of the way down the tree to 18:00 on 20 October, with the values read from the pages of the real index; it also explains the 5 pages of the plan.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/06-totals.md:317",
+   "was": "The most expensive mistake with totals stood in two sentences at the end of the HAVING step, without the queries.",
+   "now": "A step of its own: both queries, both results, and how to total before joining.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-asking-for-rows.md:73, chapters/09-tables-and-constraints.md:28, chapters/09-tables-and-constraints.md:349, chapters/06-totals.md:301",
+   "was": "A question that did not fit its answer, numeric(10, 2) without its two numbers, UNIQUE and NULL, and NULL as a group of its own.",
+   "now": "Corrected, or said in one sentence with an example.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-asking-for-rows.md:242, chapters/04-text-dates-null.md:434",
+   "was": "NOT, NOT IN, NOT BETWEEN and NOT LIKE were taught nowhere; IN and BETWEEN had no complete query.",
+   "now": "A step in chapter 2, every query with its result. Chapter 4 shows what one NULL in the list does to NOT IN, chapter 7 compares NOT IN with NOT EXISTS.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-text-dates-null.md:76, chapters/04-text-dates-null.md:216, chapters/04-text-dates-null.md:510",
+   "was": "trim, replace, split_part, substring, date_trunc, to_char and the difference of two times were missing.",
+   "now": "Two steps in chapter 4, and AT TIME ZONE as a small example in 'Go deeper'.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-joins.md:350, chapters/05-joins.md:120",
+   "was": "RIGHT, FULL and CROSS joins and a self-join stood in 'Go deeper', without output.",
+   "now": "A step in chapter 5: each one run on a question of Safar's. The chapter also has a map of the six tables: an arrow for every foreign key, with its column.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/06-totals.md:208",
+   "was": "Totals per week or month were not taught.",
+   "now": "A step in chapter 6 with date_trunc in GROUP BY.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-subqueries-and-ctes.md:301, chapters/07-subqueries-and-ctes.md:435, chapters/07-subqueries-and-ctes.md:474",
+   "was": "UNION, UNION ALL, INTERSECT and EXCEPT were missing. Recursive queries were one sentence. The median was missing.",
+   "now": "A step in chapter 7 for the four. 'Go deeper' has a complete recursive query (which cities can be reached from Pune, with how many rides) and the median beside the average.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-window-functions.md:264",
+   "was": "LAG, LEAD, FIRST_VALUE and frames were named in 'Go deeper', without output.",
+   "now": "A step in chapter 8: the change from week to week, and a seven-day average, both run.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-changing-data.md:329, chapters/10-changing-data.md:418, starter/10-changing-data/agent_list.csv",
+   "was": "Nothing about CSV files, COPY, \\copy, temporary tables, or repairing dirty data.",
+   "now": "Two steps in chapter 10 with a new small file, agent_list.csv (nine lines, made-up people and numbers): load it into a temporary table, look, clean it with the functions of chapter 4, remove the repeats, store it with rules, join it with the passengers, and write a clean CSV file.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-indexes.md:457",
+   "was": "The rule for the order of the columns had no reason and no example; an index for ORDER BY with LIMIT was only named.",
+   "now": "A step in chapter 12: the newest 20 searches with a Sort (1,004 pages) and without it (23 pages), the same order for a range (270 pages against 2,313), and the rule.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-designing-tables.md:311",
+   "was": "Many-to-many tables and ER diagrams were missing; the course never said that bookings is such a table.",
+   "now": "A step in chapter 13: the ER diagram of Safar's tables with crow's feet (drawn as text), how to read it and how to draw one with \\d, bookings as the table in the middle, and a second one built, asked and removed.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-designing-tables.md:452",
+   "was": "Views were one paragraph in 'Go deeper', without output.",
+   "now": "A step in chapter 13: a view that follows a rename, a materialized view that stays old until REFRESH, and a table that compares both with a temporary table.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-capstone.md:323, chapters/14-capstone.md:318, chapters/11-transactions.md:353",
+   "was": "SQL injection was named, and the lessons did not say which course goes on with programs, locks and running a database.",
+   "now": "An injected query is run and explained, with parameters as the cure. The three places name the courses: Express, a real API, and Postgres on call.",
+   "kind": "gap",
+   "round": 2
+  },
+  {
+   "where": "starter/restore.sql:18, lab.yaml:13",
+   "was": "The new steps make example tables and views, and the chapters are longer.",
+   "now": "restore.sql removes those tables and views too (tried with all of them left behind). The minutes of ten chapters are new: 735 for the course instead of 625.",
+   "kind": "stuck",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -249,9 +424,27 @@
    "why": "Changing the data changes nearly every number in 14 chapters and the reference answers. The data stays exactly as it was; chapter 7 now says it openly and makes a lesson of it."
   },
   {
-   "where": "chapters/12-indexes.md:538",
-   "what": "The page of handwritten notes shows times of an earlier run (84 ms).",
+   "where": "chapters/12-indexes.md:692",
+   "what": "The page of handwritten notes shows times of an earlier run (84 ms). The other pages do not show what round 2 has added.",
    "why": "No new pictures may be made. The caption says so."
+  },
+  {
+   "where": "chapters/06-totals.md:238",
+   "what": "Neither task of chapter 6 needs HAVING.",
+   "why": "No new tasks may be made. The step has two worked queries now (one with WHERE and HAVING together), chapter 13 uses it again, and a quick check asks about it.",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-tables-and-constraints.md:382",
+   "what": "The task still builds the simple rule, with which a cancelled seat can never be sold again.",
+   "why": "The task keeps its text for learners who have done it. The step right after it takes the rule out and builds the better one, and Check accepts both.",
+   "round": 2
+  },
+  {
+   "where": "the whole course",
+   "what": "Stored procedures, functions and triggers.",
+   "why": "They need a new chapter with tasks; the owner decides.",
+   "round": 2
   }
  ],
  "report_was_wrong": [
@@ -262,12 +455,94 @@
   {
    "what": "'I saw 160, not 165' (10-changing-data:211)",
    "evidence": "Both are right: 165 without the worked example on route 13, about 160 with it. The number is no longer printed."
+  },
+  {
+   "what": "Second report, 02-asking-for-rows:191: Check 'names an expected row that is not shown'",
+   "evidence": "The test tool prints only the message. In the app, Check shows the expected and the actual row below it. The sentence is better all the same: it names the first column that differs, with both values.",
+   "round": 2
   }
  ],
  "outside": [
   {
    "file": "quality/lesson_cmds.py (the test tool, not the product)",
    "change": "It cannot see SQL that a lesson has the learner type at psql's prompt. For this lab work_sqlzero/sqlrun.py does that (every SQL block in one psql session, compared with the lesson). Nothing else is needed: the platform's release change (e1179282) already rebuilds old machines and sets a Postgres 16 folder aside."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx",
+   "change": "A lesson can only name the drawings that are built in (this course uses left-join). The map of the tables (chapter 5), the ER diagram (chapter 13) and the tree of an index (chapter 12) are drawn as text. They read well, but a drawn one for each, like left-join, would be nicer.",
+   "round": 2
+  }
+ ],
+ "steps_added": [
+  {
+   "chapter": "02-asking-for-rows.md",
+   "title": "IN, BETWEEN and NOT: shorter ways to say it",
+   "from": "learner's report"
+  },
+  {
+   "chapter": "04-text-dates-null.md",
+   "title": "Text: take it apart, clean it, join it",
+   "from": "learner's report and gap"
+  },
+  {
+   "chapter": "04-text-dates-null.md",
+   "title": "Dates: cut, write out, subtract",
+   "from": "learner's report and gap"
+  },
+  {
+   "chapter": "05-joins.md",
+   "title": "The other joins: a table with itself, RIGHT, FULL and CROSS",
+   "from": "gap (was in Go deeper)"
+  },
+  {
+   "chapter": "06-totals.md",
+   "title": "Groups you compute: bookings per week",
+   "from": "learner's report (totals per month)"
+  },
+  {
+   "chapter": "06-totals.md",
+   "title": "A total that is far too big",
+   "from": "learner's report"
+  },
+  {
+   "chapter": "07-subqueries-and-ctes.md",
+   "title": "UNION, INTERSECT and EXCEPT: two results in one",
+   "from": "gap"
+  },
+  {
+   "chapter": "08-window-functions.md",
+   "title": "The row before, and the average of the last seven days",
+   "from": "gap (was in Go deeper)"
+  },
+  {
+   "chapter": "09-tables-and-constraints.md",
+   "title": "A better rule: only confirmed bookings count",
+   "from": "learner's report (was in Go deeper)"
+  },
+  {
+   "chapter": "10-changing-data.md",
+   "title": "Loading a file: a list from a spreadsheet",
+   "from": "gap"
+  },
+  {
+   "chapter": "10-changing-data.md",
+   "title": "Cleaning the list, and writing one out",
+   "from": "gap"
+  },
+  {
+   "chapter": "12-indexes.md",
+   "title": "Worked example: an index that also sorts",
+   "from": "learner's report"
+  },
+  {
+   "chapter": "13-designing-tables.md",
+   "title": "Many to many: a table in the middle",
+   "from": "gap"
+  },
+  {
+   "chapter": "13-designing-tables.md",
+   "title": "Views: a query with a name",
+   "from": "gap (was in Go deeper)"
   }
  ],
  "tests": {
@@ -277,7 +552,17 @@
   "answers_tried_by_hand": "276 right and wrong answers through the real Check: 133 queries, 87 for chapters 9 to 11, 24 for chapter 12, 32 for chapter 13. Not as wanted: 0.",
   "lesson_sql": "All 171 blocks of the 14 chapters, on one machine in the order of the course (one psql session for each chapter, two in chapter 11), compared with the lesson: one difference, and none after the tester was corrected: a time above one second also prints '(00:02.128)', and the lesson now says that the first run can take two seconds. The same with every chapter alone on a fresh machine: 0 to look at. The same again pasted into psql in a real terminal of 13 rows, as the browser does it: 0 to look at. (The paste run found a trap that my own first version had put into chapter 12: '\\timing on' and a query in one block. psql then takes the query for arguments of \\timing and runs nothing. They are separate blocks now.)",
   "reset_lab": "Reset lab done as the app does it in each of the 14 chapters, then the setup: starter 0 of 2, finished files 2 of 2 everywhere.",
-  "numbers_in_the_text": "Every number about Safar's data that stands in the prose and not in an output block was asked again on a fresh machine (work_sqlzero/prose_numbers.py): all are right."
+  "numbers_in_the_text": "Every number about Safar's data that stands in the prose and not in an output block was asked again on a fresh machine (work_sqlzero/prose_numbers.py): all are right.",
+  "round_2": {
+   "validate": "✓ sql-from-zero / 1 of 1 labs valid",
+   "test_lab": "✓ sql-from-zero: starter fails every task, solution passes every task (all 14 chapters, 28 tasks)",
+   "cmds": "sql-from-zero: 42 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 20/20 = 100% (route 4 shows 585 instead of 623 again, for the reason given above)",
+   "answers_tried_by_hand": "392 right and wrong answers through the real Check: 193 queries, 113 for chapters 9 to 11, 54 for chapter 12, 32 for chapter 13; for many of them the words of the message were compared too. Not as wanted: 0. (Docker could not start one check container while the computer was overloaded; that list was run again from the start.)",
+   "lesson_sql": "All 238 blocks of the 14 chapters on one machine in the order of the course, and again with every chapter alone on a fresh machine: 0 to look at each time. Pasted into psql in a real terminal of 13 rows: one difference, a line longer than the terminal that my tester read back wrongly; the line is shorter now, and that chapter gives 0.",
+   "restore": "restore.sql was run with every example table and view of the new steps left behind: only Safar's six tables (and the searches table) remain.",
+   "after_the_last_edit": "The last edit of a lesson broke one long line of chapter 13 in two. After it: validate again (1 of 1 labs valid), the test of chapter 13 again (starter 0/2, solution 2/2) and its 26 SQL blocks on a fresh machine (0 to look at).",
+   "the_25_problems": "Each of the 25 problems of the second report (6 medium, 19 low) was looked up once more in the final files: 23 are repaired completely. Two are repaired in part, because the rest needs another task: no task needs HAVING, and the better rule of chapter 9 is a step after the task, not the task."
+  }
  },
  "quiz": {
   "questions": 42,

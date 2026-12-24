@@ -311,6 +311,8 @@ The usual slips:
 - **No condition on the route:** `UPDATE 176` or more, and Check says how many trips on other routes went up by 10% too.
 - **No date:** every trip of route 7 goes up, and Check says `Fares before 20 November changed too`.
 - **Two runs:** the fares are 78,529 paise, 10% up twice.
+- **`bus_id = 7` instead of `route_id = 7`:** it finds the same trips today, because bus 7 runs only this route. The
+  announcement is about the route, and Check asks for that word in your file.
 - **`BEGIN` in the file, but no `COMMIT`:** psql says `UPDATE 11`, and the fares are still the old ones. The change was
   thrown away when psql closed.
 
@@ -322,6 +324,237 @@ psql -f /workspace/restore.sql
 ```
 
 Press **Check**: it looks at every trip's fare, on every route.
+:::
+
+:::step{type=concept title="Loading a file: a list from a spreadsheet"}
+So far you typed every row yourself. At work, rows usually arrive in a **file**: a partner sends a spreadsheet, or another
+program writes out its data. The form that every program understands is **CSV**, "comma-separated values": plain text, one line
+for each row, and commas between the columns.
+
+A travel agent in Kolhapur has sent Safar such a file: people who asked for seats in December. Stay in psql. `\!` lets it run one
+command of the shell for you, so you can look at the file first:
+
+```sql
+\! cat /workspace/10-changing-data/agent_list.csv
+```
+
+```text
+name,phone,city,asked_on,seats
+"Khan, Ravi",98000 23757,kolhapur,03/11/2026,2
+"Menon, Arjun",98000-07919, Pune,05/11/2026,1
+"Kale, Sunita",+91 98000 41873,PUNE,05/11/2026,4
+"KHAN, RAVI",9800023757,Kolhapur ,03/11/2026,2
+"Iyer, Ishaan",98000 55433,pune,12/11/2026,1
+"Bhosale, Kiran",-,Kolhapur,12/11/2026,3
+"Deshmukh, Anita",98000-58140,nagpur,17/11/2026,2
+"kale, sunita",98000 41873,Pune,05/11/2026,4
+"Naik, Rohit",98000 77315, Panaji,25/11/2026,1
+```
+
+The first line has the names of the columns. `"Khan, Ravi"` stands in double quotes, because this value has a comma inside.
+And you can see that people typed this list: spaces in odd places, capitals here and there, a phone number in four different
+forms.
+
+Never load such a file straight into a table that matters. First make a **waiting room**: a table where every column is `text`,
+without any rule, so that nothing is refused. The word `TEMPORARY` makes it private: only your psql sees it, and it disappears
+when you leave psql. (So stay in this psql until the end of the next step.)
+
+```sql
+CREATE TEMPORARY TABLE agent_raw (name text, phone text, city text, asked_on text, seats text);
+```
+
+```text
+CREATE TABLE
+```
+
+`\copy` loads the file. Like `\d`, it is an order to psql itself, so it stands on one line and needs no `;`. `HEADER` says that
+the first line holds names, and no data:
+
+```sql
+\copy agent_raw FROM '/workspace/10-changing-data/agent_list.csv' WITH (FORMAT csv, HEADER)
+```
+
+```text
+COPY 9
+```
+
+Nine rows, as they are in the file:
+
+```sql
+SELECT * FROM agent_raw;
+```
+
+```text
+      name       |      phone      |   city    |  asked_on  | seats
+-----------------+-----------------+-----------+------------+-------
+ Khan, Ravi      | 98000 23757     | kolhapur  | 03/11/2026 | 2
+ Menon, Arjun    | 98000-07919     |  Pune     | 05/11/2026 | 1
+ Kale, Sunita    | +91 98000 41873 | PUNE      | 05/11/2026 | 4
+ KHAN, RAVI      | 9800023757      | Kolhapur  | 03/11/2026 | 2
+ Iyer, Ishaan    | 98000 55433     | pune      | 12/11/2026 | 1
+ Bhosale, Kiran  | -               | Kolhapur  | 12/11/2026 | 3
+ Deshmukh, Anita | 98000-58140     | nagpur    | 17/11/2026 | 2
+ kale, sunita    | 98000 41873     | Pune      | 05/11/2026 | 4
+ Naik, Rohit     | 98000 77315     |  Panaji   | 25/11/2026 | 1
+(9 rows)
+```
+
+**With or without the backslash?** The SQL command behind it is `COPY`, and it does the same work, but Postgres then looks for
+the file on **its own** computer, the database server. Your file is not there:
+
+```sql
+COPY agent_raw FROM '/workspace/10-changing-data/agent_list.csv' WITH (FORMAT csv, HEADER);
+```
+
+```text
+ERROR:  could not open file "/workspace/10-changing-data/agent_list.csv" for reading: No such file or directory
+HINT:  COPY FROM instructs the PostgreSQL server process to read a file. You may want a client-side facility such as psql's \copy.
+```
+
+The `HINT` says what to do: `\copy` reads the file on your side and sends it over. For a big file this is also by far the
+fastest way in: one command, instead of thousands of `INSERT`s.
+:::
+
+:::step{type=concept title="Cleaning the list, and writing one out"}
+The list waits in `agent_raw`. (Did you leave psql since the last step? Then the table is gone: make it again, and load the file
+once more.) Before you change anything, find out what is wrong. The dates are the most dangerous part. The agent writes the day
+first, and Postgres reads such a date the American way, with the month first:
+
+```sql
+SELECT '03/11/2026'::date AS what_postgres_reads;
+```
+
+```text
+ what_postgres_reads
+---------------------
+ 2026-03-11
+(1 row)
+```
+
+The 11th of March, and no error. (For `'25/11/2026'` there would be one, because no year has 25 months.) `to_date` takes a
+second value that says how to read the text, and then nobody has to guess.
+
+So look first, with a `SELECT` that shows what each column would become. The functions are those of chapter 4:
+
+```sql
+SELECT initcap(split_part(name, ', ', 2) || ' ' || split_part(name, ', ', 1)) AS name,
+       NULLIF(right(replace(replace(phone, ' ', ''), '-', ''), 10), '') AS phone,
+       initcap(trim(city)) AS city,
+       to_date(asked_on, 'DD/MM/YYYY') AS asked_on,
+       seats::integer AS seats
+FROM agent_raw;
+```
+
+```text
+      name      |   phone    |   city   |  asked_on  | seats
+----------------+------------+----------+------------+-------
+ Ravi Khan      | 9800023757 | Kolhapur | 2026-11-03 |     2
+ Arjun Menon    | 9800007919 | Pune     | 2026-11-05 |     1
+ Sunita Kale    | 9800041873 | Pune     | 2026-11-05 |     4
+ Ravi Khan      | 9800023757 | Kolhapur | 2026-11-03 |     2
+ Ishaan Iyer    | 9800055433 | Pune     | 2026-11-12 |     1
+ Kiran Bhosale  |            | Kolhapur | 2026-11-12 |     3
+ Anita Deshmukh | 9800058140 | Nagpur   | 2026-11-17 |     2
+ Sunita Kale    | 9800041873 | Pune     | 2026-11-05 |     4
+ Rohit Naik     | 9800077315 | Panaji   | 2026-11-25 |     1
+(9 rows)
+```
+
+1. **name**: cut at the comma, put the two pieces the other way round, and give every word a capital letter.
+2. **phone**: the inner `replace` takes out the spaces, the outer one the dashes, and `right(..., 10)` keeps the last ten
+   characters, so a `+91` in front falls away. Kiran's `-` has become an empty text. `NULLIF(x, '')` turns an empty text into
+   NULL, the honest value for "we do not know it". (It is the opposite of `COALESCE`.)
+3. **city**: `trim` first, then `initcap`.
+4. **asked_on** and **seats** get their real types.
+
+Now you can see what the raw list was hiding: Ravi Khan and Sunita Kale are in it **twice**. In the file their lines looked
+different, so `DISTINCT` would have found nothing. Clean first, and remove the repeats afterwards.
+
+The result goes into a real table, with real rules. An `INSERT` can take its rows from a `SELECT` instead of `VALUES`:
+
+```sql
+CREATE TABLE enquiries (
+  name     text NOT NULL,
+  phone    text CHECK (phone ~ '^[0-9]{10}$'),
+  city     text NOT NULL,
+  asked_on date NOT NULL,
+  seats    integer NOT NULL CHECK (seats > 0)
+);
+INSERT INTO enquiries (name, phone, city, asked_on, seats)
+SELECT DISTINCT initcap(split_part(name, ', ', 2) || ' ' || split_part(name, ', ', 1)),
+       NULLIF(right(replace(replace(phone, ' ', ''), '-', ''), 10), ''),
+       initcap(trim(city)), to_date(asked_on, 'DD/MM/YYYY'), seats::integer
+FROM agent_raw;
+```
+
+```text
+CREATE TABLE
+INSERT 0 7
+```
+
+Nine lines became seven rows. And because the phone numbers now look like Safar's own, the two can be joined. Who on the
+agent's list is a passenger already? `CREATE TABLE ... AS` keeps the answer of a query as a table, here a temporary one:
+
+```sql
+CREATE TEMPORARY TABLE answer AS
+SELECT e.name, e.city, e.seats, p.id AS passenger_id
+FROM enquiries e LEFT JOIN passengers p ON p.phone = e.phone;
+SELECT * FROM answer ORDER BY name;
+```
+
+```text
+SELECT 7
+      name      |   city   | seats | passenger_id
+----------------+----------+-------+--------------
+ Anita Deshmukh | Nagpur   |     2 |
+ Arjun Menon    | Pune     |     1 |            1
+ Ishaan Iyer    | Pune     |     1 |            7
+ Kiran Bhosale  | Kolhapur |     3 |
+ Ravi Khan      | Kolhapur |     2 |            3
+ Rohit Naik     | Panaji   |     1 |
+ Sunita Kale    | Pune     |     4 |
+(7 rows)
+```
+
+Three of the seven. The sales team would like this list as a file, for their spreadsheet. `\copy` works in the other direction
+too, with `TO`, and it takes a query in brackets:
+
+```sql
+\copy (SELECT * FROM answer ORDER BY name) TO '/workspace/10-changing-data/enquiries_clean.csv' WITH (FORMAT csv, HEADER)
+```
+
+```text
+COPY 7
+```
+
+```sql
+\! cat /workspace/10-changing-data/enquiries_clean.csv
+```
+
+```text
+name,city,seats,passenger_id
+Anita Deshmukh,Nagpur,2,
+Arjun Menon,Pune,1,1
+Ishaan Iyer,Pune,1,7
+Kiran Bhosale,Kolhapur,3,
+Ravi Khan,Kolhapur,2,3
+Rohit Naik,Panaji,1,
+Sunita Kale,Pune,4,
+```
+
+Every spreadsheet program opens this file. An empty place after the last comma is a NULL. The list was only an example, so
+remove the table (the two temporary ones go by themselves when you leave psql):
+
+```sql
+DROP TABLE enquiries;
+```
+
+```text
+DROP TABLE
+```
+
+**Check yourself:** why was the raw table made of `text` columns, and not of a `date` and an `integer`? (Because one line that
+does not fit stops the whole load, and nothing is stored. With `text`, everything comes in, and you repair it with SQL.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -372,6 +605,7 @@ You can now:
 - add rows with `INSERT INTO ... (columns) VALUES ...`, and see them with `RETURNING`;
 - change rows with `UPDATE ... SET ... WHERE`, including values computed from the old ones;
 - follow the habit: look with a `SELECT`, change with the same `WHERE`, compare the counts, look again;
+- load a CSV file with `\copy`, clean its text, dates and repeats with a `SELECT`, and write a result out to a file;
 - try a risky change inside `BEGIN` and undo it with `ROLLBACK`, and prefer a soft delete to `DELETE`.
 
 Next, chapter 11: transactions, all or nothing.

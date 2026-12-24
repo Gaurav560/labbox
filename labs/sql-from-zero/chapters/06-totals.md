@@ -196,8 +196,43 @@ The usual slips:
   235,628,000. Check says that the money of cancelled bookings is in your totals.
 - **No `GROUP BY`.** Postgres refuses: `column "bu.operator" must appear in the GROUP BY clause`, the same error as above.
 - **Grouped by the bus.** That gives 16 rows, one for each bus. Finance wants one row for each operator.
+- **An `ON` is missing.** With two `JOIN`s and one `ON`, Postgres says `syntax error at or near "WHERE"`. Every `JOIN` needs
+  its own.
+- **The wrong key.** `bu.id = t.route_id` gives the same five totals today, because bus 1 runs route 1, bus 2 route 2, and so
+  on. Check puts half of the trips on another bus for a moment, and then the money goes to the wrong operators. The bus of a
+  trip is `t.bus_id`.
 
 Press **Check**.
+:::
+
+:::step{type=concept title="Groups you compute: bookings per week"}
+You can group by anything you can compute, not only by a column that is there. Reports often want a number per week or per
+month, and `date_trunc` (chapter 4) gives every moment of a week the same value, its Monday. So all bookings of one week land
+in one pile:
+
+```sql
+SELECT date_trunc('week', booked_at)::date AS week_from, COUNT(*) AS bookings
+FROM bookings
+GROUP BY week_from
+ORDER BY week_from;
+```
+
+```text
+ week_from  | bookings
+------------+----------
+ 2026-10-12 |       43
+ 2026-10-19 |     1069
+ 2026-10-26 |     2343
+ 2026-11-02 |     2736
+ 2026-11-09 |     2871
+ 2026-11-16 |     2224
+ 2026-11-23 |      719
+(7 rows)
+```
+
+Most seats were booked in the two weeks from 2 November on. The first line is so small for a simple reason: the first booking
+was made on a Saturday, so that week has only two days. And in the last week, few trips of November were left to book. Always
+look at the edges of such a report before you speak of a rise or a fall.
 :::
 
 :::step{type=concept title="HAVING: filtering the groups"}
@@ -222,6 +257,51 @@ GROUP BY from_city_id HAVING COUNT(*) > 1 ORDER BY from_city_id;
 Pune (city 1) is Safar's hub, with six routes leaving it. `WHERE COUNT(*) > 1` would be an error (`aggregate functions
 are not allowed in WHERE`): when `WHERE` runs, there are no groups and no counts yet.
 
+`WHERE` and `HAVING` often work together, each on its own side of the grouping. Who are Safar's most loyal passengers? Only
+confirmed bookings count (a condition on **rows**), and we want those with 13 or more of them (a condition on **groups**):
+
+```sql
+SELECT passenger_id, COUNT(*) AS trips FROM bookings
+WHERE status = 'confirmed'
+GROUP BY passenger_id
+HAVING COUNT(*) >= 13
+ORDER BY trips DESC, passenger_id;
+```
+
+```text
+ passenger_id | trips
+--------------+-------
+          224 |    15
+           47 |    13
+          192 |    13
+          667 |    13
+         1113 |    13
+         1219 |    13
+(6 rows)
+```
+
+`WHERE` threw the cancelled bookings away, `GROUP BY` made one pile for each passenger, and `HAVING` kept the six highest
+piles.
+
+The same clause finds values that are there more than once. Which email address do two passengers share?
+
+```sql
+SELECT email, COUNT(*) AS passengers FROM passengers
+GROUP BY email
+HAVING COUNT(*) > 1;
+```
+
+```text
+ email | passengers
+-------+------------
+       |        285
+(1 row)
+```
+
+No address is there twice. The only line has an empty email: those are the 285 passengers without one. Two NULLs are not equal
+when you compare them with `=`, but `GROUP BY` puts **all NULLs into one pile**. In a report, give that line a name with
+`COALESCE(email, '(no email)')`.
+
 The full running order of a query, now complete:
 
 | Step | Clause | What it does |
@@ -232,10 +312,61 @@ The full running order of a query, now complete:
 | 4 | `HAVING` | keep some piles |
 | 5 | `SELECT` | compute the columns |
 | 6 | `ORDER BY`, `LIMIT` | sort and cut |
+:::
 
-And chapter 5's warning, measured. The sum of all trip fares is 40,155,000 paise. Join trips to their bookings
-first, and the "same" sum comes out as 953,617,000, almost 24 times bigger: each trip's fare was added once for
-every booking. **Total the "many" side (bookings), or total before you join.**
+:::step{type=example title="A total that is far too big"}
+This mistake costs real money, because the number looks fine and nothing warns you. Chapter 5 said that a join multiplies
+rows. Now watch what that does to a sum. What do the fares of all 480 trips add up to?
+
+```sql
+SELECT SUM(fare_paise) FROM trips;
+```
+
+```text
+   sum
+----------
+ 40155000
+(1 row)
+```
+
+Now the same sum, with the bookings joined in:
+
+```sql
+SELECT SUM(t.fare_paise) FROM trips t JOIN bookings b ON b.trip_id = t.id;
+```
+
+```text
+    sum
+-----------
+ 953617000
+(1 row)
+```
+
+Almost 24 times as much. Look at the rows that were added up, for one trip:
+
+```sql
+SELECT t.id AS trip, t.fare_paise, b.id AS booking
+FROM trips t JOIN bookings b ON b.trip_id = t.id
+WHERE t.id = 42 ORDER BY b.id LIMIT 3;
+```
+
+```text
+ trip | fare_paise | booking
+------+------------+---------
+   42 |     113600 |     936
+   42 |     113600 |     937
+   42 |     113600 |     938
+(3 rows)
+```
+
+Trip 42 has 40 bookings. So after the join its one fare stands on 40 rows, and `SUM` adds it 40 times. The trip is the "one"
+side of this join, and the bookings are the "many" side. Three habits keep your totals right:
+
+- **Add up the "many" side.** `SUM(b.amount_paise)` is safe here, because every booking stands on one row only.
+- **Add up the "one" side without the join**, as in the first query. When a report needs both numbers, work out each total in
+  a step of its own, and join the finished totals. Chapter 7 shows how to name such steps, and the report in chapter 14 is
+  built that way.
+- **Count the rows** when a total surprises you: put `COUNT(*)` beside the `SUM`. 12,005 rows for 480 trips give it away.
 :::
 
 :::step{type=task task=q_top_item title="Your turn: the busiest route"}
@@ -260,6 +391,8 @@ The usual slips:
 - **Counting every booking.** With the cancelled ones, route 8 shows 1,040. It is still the top route, so only the number
   tells you that something is wrong.
 - **Forgetting `DESC`** gives the quietest route instead: route 9, with 393.
+- **`bus_id` instead of `route_id`** shows 8 and 910 too, but it names the busiest **bus**. The two agree only as long as every
+  bus stays on its own route, and Check tries what happens when it does not.
 
 Press **Check**.
 :::
@@ -298,18 +431,17 @@ bookings. On big tables it is expensive, because it has to remember every value 
 per operator, and a grand total, with NULL marking the "all" columns. `GROUPING SETS` and `CUBE` give other
 combinations. Reports that once took three queries take one.
 
-**Grouping by expressions.** You can group by anything you can compute: `GROUP BY departs_at::date` for daily
-totals, `GROUP BY extract(dow FROM departs_at)` for "which weekday is busiest". Chapter 8 builds a daily total
-with a running sum on top.
+**More groups you can compute.** `GROUP BY departs_at::date` gives daily totals, and `GROUP BY extract(dow FROM departs_at)`
+answers "which weekday is busiest" (0 is Sunday). Chapter 8 builds a daily total with a running sum on top.
 :::
 
 :::step{type=recap}
 You can now:
 
 - summarise rows with `COUNT`, `SUM`, `AVG`, `MIN` and `MAX`, and count some rows only with `FILTER`;
-- make one total per group with `GROUP BY`, and keep every selected column grouped or aggregated;
+- make one total per group with `GROUP BY`, per week too, and keep every selected column grouped or aggregated;
 - filter groups by their totals with `HAVING`, and rows before grouping with `WHERE`;
-- avoid inflated totals by summing the "many" side, or totalling before you join.
+- notice a total that a join has multiplied, and avoid it: add up the "many" side, or add up before you join.
 
 Next, chapter 7: queries inside queries, and naming steps with WITH.
 

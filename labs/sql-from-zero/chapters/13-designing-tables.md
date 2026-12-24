@@ -75,7 +75,7 @@ CREATE TABLE
 ```
 
 **2. Fill it** with the values that exist today, each once. `INSERT ... SELECT` stores the rows that a query returns, as
-in chapter 11, and `DISTINCT` leaves out the repeats, as in chapter 3:
+in chapters 10 and 11, and `DISTINCT` leaves out the repeats, as in chapter 3:
 
 ```sql
 INSERT INTO bus_kinds (name) SELECT DISTINCT kind FROM buses ORDER BY kind RETURNING *;
@@ -308,6 +308,274 @@ The usual slips:
 Press **Check**.
 :::
 
+:::step{type=example title="Many to many: a table in the middle"}
+One operator has many buses, and each bus belongs to one operator. That is called **one to many**, and you have just built
+it: the foreign key stands on the side of the many.
+
+Teams draw their tables as a map, called an **ER diagram** (E for entity, the thing in a table, and R for relationship).
+Here is Safar's, with your new table. Each line is a foreign key. The spread toes at one end of it, `<` or `>`, are called
+a **crow's foot**, and they stand on the side where there can be many rows:
+
+```text
++-----------+      +-------+      +-------+      +--------+      +--------+
+| operators |-----<| buses |-----<| trips |>-----| routes |>-----| cities |
++-----------+      +-------+      +-------+      +--------+      +--------+
+                                      |                               |
+                                      ^                               |
+                                 +----------+      +------------+     |
+                                 | bookings |>-----| passengers |>----+
+                                 +----------+      +------------+
+```
+
+Read the line between `trips` and `bookings` aloud: one trip has many bookings, and each booking belongs to one trip. (Between
+`routes` and `cities` there are really two foreign keys, one for the start and one for the end.) You can draw such a map of
+any database: `\d` with a table's name shows the lines that leave it (`Foreign-key constraints`), and the lines that arrive
+(`Referenced by`).
+
+Now look for the line between `passengers` and `trips`. There is none, although one passenger takes many trips, and one trip
+carries many passengers. That is **many to many**, and no foreign key alone can say it. It needs a **table in the middle**,
+with a foreign key to both sides. Each of its rows ties one from the left to one from the right. `bookings` is that table:
+every row ties one passenger to one trip. It even has room for the facts about this tie, which are the seat, the price and
+the status. (Other names for such a table are link table and junction table.)
+
+Build one yourself. Safar wants to show what a bus has on board: blankets, charging points, a toilet. One bus has several of
+these, and each of them is in many buses. Why not simply a text column with `'blanket, toilet'`? Because then several facts
+hide in one cell, and nothing stops `'blankets'` in the next one. And three columns, `feature_1` to `feature_3`, are one too
+few for the first bus that has four. So:
+
+```sql
+CREATE TABLE features (
+  id   integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL UNIQUE
+);
+CREATE TABLE bus_features (
+  bus_id     integer REFERENCES buses(id),
+  feature_id integer REFERENCES features(id),
+  PRIMARY KEY (bus_id, feature_id)
+);
+```
+
+```text
+CREATE TABLE
+CREATE TABLE
+```
+
+`bus_features` is the table in the middle. Its primary key consists of **both** columns. So the same pair can be there only
+once, and neither half of it may be empty. Now fill the two tables:
+
+```sql
+INSERT INTO features (name) VALUES ('blanket'), ('charging point'), ('toilet') RETURNING *;
+INSERT INTO bus_features (bus_id, feature_id)
+VALUES (1, 1), (1, 2), (1, 3), (2, 2), (3, 1), (3, 2);
+```
+
+```text
+ id |      name
+----+----------------
+  1 | blanket
+  2 | charging point
+  3 | toilet
+(3 rows)
+
+INSERT 0 3
+INSERT 0 6
+```
+
+Bus 1 has all three, bus 2 only charging points, and bus 3 has blankets and charging points. To read that with names, go
+through the table in the middle, with two joins. `string_agg` is an aggregate for texts: it writes all the texts of a group
+into one, with a separator between them:
+
+```sql
+SELECT b.id, b.kind, string_agg(f.name, ', ' ORDER BY f.name) AS on_board
+FROM buses b
+JOIN bus_features bf ON bf.bus_id = b.id
+JOIN features f ON f.id = bf.feature_id
+GROUP BY b.id, b.kind
+ORDER BY b.id;
+```
+
+```text
+ id |    kind    |            on_board
+----+------------+---------------------------------
+  1 | AC sleeper | blanket, charging point, toilet
+  2 | AC seater  | charging point
+  3 | AC sleeper | blanket, charging point
+(3 rows)
+```
+
+And which buses have blankets **and** charging points? `WHERE f.name = 'blanket' AND f.name = 'charging point'` finds
+nothing, because every row holds only one name. Let `WHERE` keep the rows of both, and let `HAVING` keep the buses that have
+two such rows:
+
+```sql
+SELECT bf.bus_id
+FROM bus_features bf JOIN features f ON f.id = bf.feature_id
+WHERE f.name IN ('blanket', 'charging point')
+GROUP BY bf.bus_id
+HAVING COUNT(*) = 2
+ORDER BY bf.bus_id;
+```
+
+```text
+ bus_id
+--------
+      1
+      3
+(2 rows)
+```
+
+Can that count go wrong, when somebody enters the charging points of bus 2 twice? Then bus 2 would have two rows as well,
+without a single blanket. But the primary key is watching:
+
+```sql
+INSERT INTO bus_features (bus_id, feature_id) VALUES (2, 2);
+```
+
+```text
+ERROR:  duplicate key value violates unique constraint "bus_features_pkey"
+DETAIL:  Key (bus_id, feature_id)=(2, 2) already exists.
+```
+
+Take the example out again. The table in the middle goes first, because it points at the other one:
+
+```sql
+DROP TABLE bus_features;
+DROP TABLE features;
+```
+
+```text
+DROP TABLE
+DROP TABLE
+```
+:::
+
+:::step{type=example title="Views: a query with a name"}
+Safar's accountants have a report of their own. It reads the text column `operator` in `buses`, and one day that column will
+be gone. Do they have to learn your new tables now? No. Give them a **view**: a query with a name, which you can read like a
+table.
+
+```sql
+CREATE VIEW bus_list AS
+SELECT b.id, o.name AS operator, b.kind, b.seats
+FROM buses b JOIN operators o ON o.id = b.operator_id;
+```
+
+```text
+CREATE VIEW
+```
+
+```sql
+SELECT * FROM bus_list WHERE operator = 'Konkan Lines' ORDER BY id;
+```
+
+```text
+ id |   operator   |     kind      | seats
+----+--------------+---------------+-------
+  5 | Konkan Lines | AC seater     |    40
+  6 | Konkan Lines | AC sleeper    |    30
+ 13 | Konkan Lines | non-AC seater |    45
+(3 rows)
+```
+
+It looks like a table, but it stores **no rows**. Postgres keeps only the query, and runs it each time when somebody reads
+the view. So a view is never out of date. Rename the operator, and read the view again:
+
+```sql
+BEGIN;
+UPDATE operators SET name = 'Konkan Coastal Lines' WHERE name = 'Konkan Lines';
+SELECT * FROM bus_list WHERE operator LIKE 'Konkan%' ORDER BY id;
+ROLLBACK;
+```
+
+```text
+BEGIN
+UPDATE 1
+ id |       operator       |     kind      | seats
+----+----------------------+---------------+-------
+  5 | Konkan Coastal Lines | AC seater     |    40
+  6 | Konkan Coastal Lines | AC sleeper    |    30
+ 13 | Konkan Coastal Lines | non-AC seater |    45
+(3 rows)
+
+ROLLBACK
+```
+
+What is a view good for?
+
+- A long join is written once, and everybody uses it by its name.
+- A word like "income" means the same in every report, because it is worked out in one place.
+- An old program still finds the shape it knows, while you improve the tables below.
+- People can read a view of `passengers` that leaves out the phone numbers, instead of the table itself.
+
+**When the query is slow.** A view is as slow as its query, because that runs every time. Sometimes the answer takes long,
+and may be a little old. Then let Postgres **store** the rows of the answer. That is a **materialized view**:
+
+```sql
+CREATE MATERIALIZED VIEW route_income AS
+SELECT t.route_id, COUNT(*) AS bookings, SUM(b.amount_paise) / 100 AS rupees
+FROM bookings b JOIN trips t ON t.id = b.trip_id
+WHERE b.status = 'confirmed'
+GROUP BY t.route_id;
+```
+
+```text
+SELECT 16
+```
+
+Sixteen rows are stored, one for each route. A question to `route_income` adds nothing up any more. It reads these rows. The
+price for that: they stay as they are, whatever happens to the bookings, until you say `REFRESH`. Cancel one booking of
+route 8, and look at the stored row before and after it:
+
+```sql
+BEGIN;
+UPDATE bookings SET status = 'cancelled' WHERE id = 201;
+SELECT * FROM route_income WHERE route_id = 8;
+REFRESH MATERIALIZED VIEW route_income;
+SELECT * FROM route_income WHERE route_id = 8;
+ROLLBACK;
+```
+
+```text
+BEGIN
+UPDATE 1
+ route_id | bookings | rupees
+----------+----------+--------
+        8 |      910 | 859040
+(1 row)
+
+REFRESH MATERIALIZED VIEW
+ route_id | bookings | rupees
+----------+----------+--------
+        8 |      909 | 858096
+(1 row)
+
+ROLLBACK
+```
+
+The first answer still counts 910 bookings, although one was cancelled a moment ago. After the refresh, it is 909. Many teams
+refresh such a view every night, for a report that a hundred people open in the morning.
+
+Now you know three things that can be read like a table:
+
+| | Stores rows | What it shows | Gone when |
+|---|---|---|---|
+| view | no | the data of this moment | you drop it |
+| materialized view | yes | the data of the last `REFRESH` | you drop it |
+| temporary table (chapter 10) | yes | what you have put into it | you leave psql |
+
+Take both examples away again:
+
+```sql
+DROP VIEW bus_list;
+DROP MATERIALIZED VIEW route_income;
+```
+
+```text
+DROP VIEW
+DROP MATERIALIZED VIEW
+```
+:::
+
 :::step{type=concept title="Do not split too far"}
 Normalisation is a tool, not a religion. Two honest warnings.
 
@@ -362,10 +630,6 @@ designs stop at the third.
 deploy runs once, recorded in a table so it never runs twice (tools such as Flyway, Liquibase and Alembic do this;
 the Spring Boot course here uses Flyway). Big tables are migrated in small, safe steps: add the column, fill it
 in batches, switch the code, add `NOT NULL`, and only later drop the old column.
-
-**Views.** If old reports still expect `buses.operator` as text, a **view** can keep that shape while the data is
-normalised underneath: `CREATE VIEW bus_list AS SELECT b.id, o.name AS operator, b.kind, b.seats FROM buses b JOIN
-operators o ON o.id = b.operator_id;`. A view is a saved query that you can select from like a table.
 :::
 
 :::step{type=recap}
@@ -374,6 +638,8 @@ You can now:
 - spot repeated facts, and name the update, insert and delete anomalies they cause;
 - move a repeated value into its own table: create, fill with `INSERT ... SELECT`, point with a foreign key, fill with
   `UPDATE ... FROM`, and lock in with `NOT NULL`;
+- read an ER diagram, and connect many to many with a table in the middle;
+- give a query a name with `CREATE VIEW`, and store its answer in a materialized view;
 - tell a harmful repeat from a harmless one (a fixed set of values) and from a deliberate snapshot (what was paid);
 - explain why booking apps keep normalised tables.
 

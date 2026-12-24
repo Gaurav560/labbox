@@ -7,7 +7,9 @@ That is the `WHERE` clause, and it is the part of SQL you will write more than a
 chapter you can pick any rows you like out of a table, and you will know the three small traps that catch nearly
 everyone in their first week.
 
-Indian Railways has answered this question on paper for decades. A few hours before a train leaves, a reservation chart lists every booked berth, coach by coach, and passengers crowd around boards like this one to find their names. A WHERE clause prints exactly the part of the chart you need.
+For decades, Indian Railways answered this question on paper. A few hours before a train left, a reservation chart was
+printed with every booked berth, coach by coach. It was pinned to a board on the platform, and passengers crowded around
+boards like this one to find their names. A `WHERE` clause gives you exactly the lines of the chart that you need.
 
 :::photo{src="/lesson-images/sql/reservation-chart.webp" alt="Passengers reading long printed reservation charts pinned to a board at a New Delhi railway station" credit="Bahnfrend" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File:Reservation_chart_board,_New_Delhi,_2008.JPG"}
 A reservation chart board at a New Delhi station.
@@ -68,8 +70,8 @@ SELECT id, operator, kind FROM buses WHERE kind = 'AC sleeper';
 
 Numbers need no quotes: `WHERE distance_km > 500`.
 
-**Check yourself:** which rows does `WHERE seats >= 40` keep from a bus with 40 seats? (It keeps it: 40 is
-greater than **or equal** to 40.)
+**Check yourself:** does `WHERE seats >= 40` keep a bus with exactly 40 seats? (Yes: 40 is greater than **or equal** to
+40.)
 :::
 
 :::step{type=example title="Worked example: two conditions at once"}
@@ -107,13 +109,6 @@ WHERE trip_id = 7 AND status = 'cancelled';
 
 Notice the order the database "thinks" in: first **FROM** (which table), then **WHERE** (which rows), and only then
 **SELECT** (which columns). You write `SELECT` first, but it happens last.
-
-Two shortcuts for common shapes:
-
-- `state IN ('Goa', 'Karnataka', 'Telangana')` means "equal to any of these", instead of three `OR`s. In Safar it
-  gives Panaji, Bengaluru and Hyderabad.
-- `distance_km BETWEEN 300 AND 500` means `distance_km >= 300 AND distance_km <= 500`, both ends included. It gives
-  routes 5, 6, 13 and 14 (450 km and 350 km).
 :::
 
 :::step{type=predict title="Guess first"}
@@ -244,12 +239,87 @@ The rule worth keeping: **whenever a condition mixes AND and OR, add brackets**,
 need them. The next person to read it will thank you.
 :::
 
+:::step{type=concept title="IN, BETWEEN and NOT: shorter ways to say it"}
+Three `OR`s in a row on the same column are tiring to write and easy to get wrong. `IN` takes a list, and keeps a row whose
+value is **any of these**. The cities in three states:
+
+```sql
+SELECT name, state FROM cities
+WHERE state IN ('Goa', 'Karnataka', 'Telangana') ORDER BY name;
+```
+
+```text
+   name    |   state
+-----------+-----------
+ Bengaluru | Karnataka
+ Hyderabad | Telangana
+ Panaji    | Goa
+(3 rows)
+```
+
+`BETWEEN` takes two ends, and keeps everything from the first to the second, **both ends included**:
+
+```sql
+SELECT id, distance_km FROM routes
+WHERE distance_km BETWEEN 300 AND 500 ORDER BY id;
+```
+
+```text
+ id | distance_km
+----+-------------
+  5 |         450
+  6 |         450
+ 13 |         350
+ 14 |         350
+(4 rows)
+```
+
+It is exactly `distance_km >= 300 AND distance_km <= 500`, only shorter. The smaller end comes first: `BETWEEN 500 AND 300`
+finds nothing, and Postgres does not warn you.
+
+And `NOT` turns a condition round: it keeps the rows that the condition would leave out. It stands in front of `IN` or
+`BETWEEN`. The cities outside Maharashtra and Goa:
+
+```sql
+SELECT name, state FROM cities
+WHERE state NOT IN ('Maharashtra', 'Goa') ORDER BY name;
+```
+
+```text
+   name    |   state
+-----------+------------
+ Bengaluru | Karnataka
+ Chennai   | Tamil Nadu
+ Hyderabad | Telangana
+(3 rows)
+```
+
+`NOT` can also stand in front of a whole condition in brackets. The step before found the 4 short routes that touch Pune.
+How many of the 16 routes are **not** like that?
+
+```sql
+SELECT COUNT(*) FROM routes
+WHERE NOT ((from_city_id = 1 OR to_city_id = 1) AND distance_km < 300);
+```
+
+```text
+ count
+-------
+    12
+(1 row)
+```
+
+Twelve and four make sixteen: a condition and its `NOT` share the rows between them. (There is one exception, a value that
+is missing. Chapter 4 shows it, and the trap that `NOT IN` sets there.)
+:::
+
 :::step{type=task task=q_count_refunds title="Your turn: how many cancellations?"}
 The operations team wants one number for their weekly report. In `02-asking-for-rows/q2.sql`, return **how many
 bookings were cancelled**, in one column with the name `cancelled`.
 
-The column of a `COUNT(*)` is called `count` until you give it a better name. Write `AS` and the name after it. Here is
-a different question answered that way: how many routes are longer than 500 km?
+The column of a `COUNT(*)` is called `count` until you give it a better name. Write `AS` and the name after it, **without
+quotes**: single quotes are for texts in the data, and this is a name. Here is a different question answered that way: how
+many routes are longer than 500 km?
 
 ```sql
 SELECT COUNT(*) AS long_routes FROM routes WHERE distance_km > 500;
@@ -272,7 +342,9 @@ cd /workspace/02-asking-for-rows && psql -f q2.sql
 The usual slips:
 
 - **No name.** The number is right but the column is called `count`, and Check asks for the name.
+- **The name in quotes**: `AS 'cancelled'` gives `syntax error at or near "'cancelled'"`. A name stands without quotes.
 - **The status without quotes**: `column "cancelled" does not exist`, and Check reminds you about the quotes.
+- **`'Cancelled'` or `'canceled'`** counts 0. A text must match letter for letter: small letters, two l's.
 
 Press **Check**.
 :::
@@ -328,9 +400,9 @@ EXPLAIN SELECT * FROM bookings WHERE trip_id = 42;
 (2 rows)
 ```
 
-`Seq Scan` is the sequential scan, and `Filter` is your condition. (At this point of the course `bookings` has no index
-on `trip_id`, so reading everything is Postgres's only choice. A rule that you add in chapter 9 changes that.) The
-numbers in brackets are the planner's own guesses about the work; chapter 12 reads them with you.
+`Seq Scan` is the sequential scan, and `Filter` is your condition. At this point of the course `bookings` has no index
+on `trip_id`, so reading everything is Postgres's only choice. The numbers in brackets are the planner's own guesses about the
+work. Chapter 12 reads them with you, and shows what an index changes.
 :::
 
 :::step{type=recap}
@@ -338,7 +410,8 @@ You can now:
 
 - keep only the rows you need with `WHERE`, using `=`, `<>`, `<`, `>`, `<=` and `>=`;
 - quote text with single quotes, and remember that text comparison is exact;
-- combine conditions with `AND`, `OR`, `IN` and `BETWEEN`, with brackets whenever AND and OR meet;
+- combine conditions with `AND` and `OR`, with brackets whenever the two meet;
+- say it shorter with `IN` and `BETWEEN`, and turn a condition round with `NOT`;
 - name a result column with `AS`.
 
 Next, chapter 3: putting results in order, keeping the top few, and shaping what comes back.

@@ -224,9 +224,6 @@ LIMIT 5;
 Notice that `booked_at::date` is written out again inside the `OVER`. `GROUP BY` and the last `ORDER BY` know the name
 `day` that you gave it. Inside `OVER` the name does not exist yet, and Postgres would answer `column "day" does not
 exist`.
-
-The same trick gives a running average, or an average over the last seven days
-(`AVG(...) OVER (ORDER BY ... ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)`).
 :::
 
 :::step{type=task task=running_total title="Your turn: November, day by day"}
@@ -236,7 +233,7 @@ trip **leaves**, ordered by day. Three columns:
 | Column | What it holds |
 |---|---|
 | `day` | the date of departure, without the time |
-| `revenue_paise` | the confirmed revenue of that day's trips |
+| `revenue_paise` | the confirmed revenue (`amount_paise`) of that day's trips |
 | `running_total` | the confirmed revenue from 1 November up to and including that day |
 
 The bookings per day are your model, with three differences to think about:
@@ -262,6 +259,87 @@ The usual slips:
 - **`booked_at` instead of `departs_at`**: 44 rows, because people booked from the middle of October on.
 
 Press **Check**.
+:::
+
+:::step{type=concept title="The row before, and the average of the last seven days"}
+A report always brings the next question: is that more or less than **last week**? The number you need stands one row higher up,
+and `LAG` fetches it from there. `LEAD` does the same in the other direction, and fetches it from the row below. Start from the
+bookings per week (chapter 6), as a step with a name, and look up and down:
+
+```sql
+WITH per_week AS (
+  SELECT date_trunc('week', booked_at)::date AS week_from, COUNT(*) AS bookings
+  FROM bookings
+  GROUP BY week_from
+)
+SELECT week_from, bookings,
+       LAG(bookings)  OVER (ORDER BY week_from) AS week_before,
+       LEAD(bookings) OVER (ORDER BY week_from) AS week_after,
+       bookings - LAG(bookings) OVER (ORDER BY week_from) AS change
+FROM per_week
+ORDER BY week_from;
+```
+
+```text
+ week_from  | bookings | week_before | week_after | change
+------------+----------+-------------+------------+--------
+ 2026-10-12 |       43 |             |       1069 |
+ 2026-10-19 |     1069 |          43 |       2343 |   1026
+ 2026-10-26 |     2343 |        1069 |       2736 |   1274
+ 2026-11-02 |     2736 |        2343 |       2871 |    393
+ 2026-11-09 |     2871 |        2736 |       2224 |    135
+ 2026-11-16 |     2224 |        2871 |        719 |   -647
+ 2026-11-23 |      719 |        2224 |            |  -1505
+(7 rows)
+```
+
+1. `ORDER BY week_from` inside the `OVER` says what "before" means. Without an order there is no row before.
+2. The first week has no row above it, so `LAG` gives NULL there, and the change is unknown too. `LEAD` has the same gap in the
+   last week.
+3. `change` is an ordinary subtraction: this row's number minus the one that `LAG` brought. From the middle of November on it
+   is negative.
+
+`LAG(bookings, 2)` looks two rows up. And `FIRST_VALUE(bookings) OVER (ORDER BY week_from)` puts the number of the first week
+beside every week, for a report like "compared with the start".
+
+**A calmer line.** Numbers per day jump up and down, and a chart of them is hard to read. So reports show an average over the
+last seven days, which moves along with the line. For that, tell the window exactly which rows to look at:
+
+```sql
+WITH per_day AS (
+  SELECT booked_at::date AS day, COUNT(*) AS bookings
+  FROM bookings
+  GROUP BY day
+)
+SELECT day, bookings,
+       round(AVG(bookings) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 1) AS last_7_days
+FROM per_day
+ORDER BY day
+LIMIT 10;
+```
+
+```text
+    day     | bookings | last_7_days
+------------+----------+-------------
+ 2026-10-17 |        4 |         4.0
+ 2026-10-18 |       39 |        21.5
+ 2026-10-19 |       55 |        32.7
+ 2026-10-20 |      106 |        51.0
+ 2026-10-21 |      133 |        67.4
+ 2026-10-22 |      146 |        80.5
+ 2026-10-23 |      182 |        95.0
+ 2026-10-24 |      217 |       125.4
+ 2026-10-25 |      230 |       152.7
+ 2026-10-26 |      254 |       181.1
+(10 rows)
+```
+
+`ROWS BETWEEN 6 PRECEDING AND CURRENT ROW` is the **frame**: the six rows before this one, and the row itself. On 23 October it
+covers seven days for the first time, the 17th to the 23rd. On 24 October it lets go of the 17th and takes in the 24th. The
+first six lines are averages of fewer days, because there is nothing before them.
+
+One thing to watch: the frame counts **rows**, not days. If a day had no booking at all, it would have no row here, and "the last
+seven rows" would reach further back than a week.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -292,15 +370,28 @@ stand in `WHERE`.)
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: LAG, LEAD and frames"}
-**Looking at neighbours.** `LAG(value) OVER (ORDER BY ...)` gives the value from the previous row, and
-`LEAD(value)` from the next. "How much did revenue change from yesterday?" is
-`revenue - LAG(revenue) OVER (ORDER BY day)`, asked of a CTE that holds each day's revenue. The first row has no previous
-row, so `LAG` gives NULL there.
+:::step{type=deep-dive title="Go deeper: the frame you did not ask for, and where windows run"}
+**The frame you did not ask for.** A running total has a frame too. With only an `ORDER BY` in the `OVER`, Postgres takes all rows
+from the start up to this one, **and every row with the same value as this one**. With one row per day you never notice. With two
+rows for the same day you do:
 
-**Frames.** Inside `OVER`, `ROWS BETWEEN ... AND ...` says exactly which rows the window covers: `UNBOUNDED
-PRECEDING` (from the start), `6 PRECEDING` (the six rows before), `CURRENT ROW`, `1 FOLLOWING`. That is how moving
-averages are built.
+```sql
+SELECT day, n, SUM(n) OVER (ORDER BY day) AS ties_together,
+       SUM(n) OVER (ORDER BY day ROWS UNBOUNDED PRECEDING) AS row_by_row
+FROM (VALUES (1, 10), (1, 5), (2, 20)) AS t(day, n);
+```
+
+```text
+ day | n  | ties_together | row_by_row
+-----+----+---------------+------------
+   1 | 10 |            15 |         10
+   1 |  5 |            15 |         15
+   2 | 20 |            35 |         35
+(3 rows)
+```
+
+Both rows of day 1 show 15 in the third column: they count as equal, so they come in together. `ROWS UNBOUNDED PRECEDING` ("from
+the first row on") goes strictly row by row. For a bank statement that is what you want, with a tie-breaker in the `ORDER BY`.
 
 **Where windows run.** Window functions run after `WHERE`, `GROUP BY` and `HAVING`, just before `ORDER BY`. So you
 cannot filter on a window's result in the same query. (`WHERE RANK() OVER (...) <= 3` answers
@@ -314,6 +405,7 @@ You can now:
 - add a total beside every row with `OVER ()`, and per group with `PARTITION BY`;
 - rank rows with `RANK`, `DENSE_RANK` and `ROW_NUMBER`, and choose the right one for ties;
 - build running totals with `SUM(...) OVER (ORDER BY ...)`, including over `GROUP BY` totals;
+- compare a row with the one before it with `LAG`, and smooth a line with an average over the last seven rows;
 - filter on a window's result by wrapping the query in a CTE.
 
 That completes Part 2. Next, Part 3 starts with chapter 9: creating your own tables, with rules the database

@@ -98,9 +98,15 @@ now:
 4. **Execution Time**: how long it took. It moves from run to run as well. So compare times in rough sizes, never to the
    last digit.
 
-(Two more words you will meet: `cost` and the first `rows` are what Postgres expected before it started, and `actual` is
-what really happened. The lines under `Planning` say what it had to look up to make the plan. When you ask the same thing
-again, they are often missing.)
+The numbers in brackets come in two sets:
+
+- After `cost` stands what Postgres **expected** before it started. The cost itself is a made-up unit of work, not a time.
+  `rows` is the number of rows it expected, and `width` the size of one row, in bytes.
+- After `actual` stands what **really happened**. The two times are milliseconds: until the first row was ready, and until
+  the last one was. Then come the rows, and `loops`, how often this step ran.
+
+(The lines under `Planning` say what Postgres had to look up to make the plan. When you ask the same thing again, they are
+often missing.)
 
 To find 1,000 rows, Postgres looked at 2,000,000. That is the whole problem.
 :::
@@ -119,11 +125,32 @@ The index of the Novus Atlas Sinensis, 1655.
 
 Postgres's standard index is a **B-tree**. At the bottom it keeps every value of the column in sorted order, each with the
 place of its row in the table. Above that stands a small tree of signposts: the top page says which page to read next for
-which values, and that page says the same for the level below it. For our two million rows, the tree is three pages high,
-so any value is found after reading three pages. A table a hundred times bigger needs only one page more.
+which values, and that page says the same for the level below it.
 
-Try it with a question about time: what did people search for in the one minute after 18:00 on 20 October? First without
-an index:
+In a moment you build such an index on `searched_at`, the time of each search. This is the way down its tree to 18:00 on 20
+October. The values are the real ones:
+
+```text
+the top page: 20 signposts
+... | from 18 Oct 14:37:13 | from 19 Oct 19:29:37 | from 21 Oct 00:22:01 | ...
+                                      |
+                                      v
+one of the 20 pages below it: 284 signposts (these three are all on 20 October)
+... |    from 17:51:37     |    from 17:57:43     |    from 18:03:49     | ...
+                                      |
+                                      v
+one of the 5,465 pages at the bottom: 366 times in order, each with the place of its row
+... | 17:59:58 | 17:59:59  |       18:00:00       | 18:00:01  | 18:00:02 | ...
+                                      |
+                                      v
+                       page 3652 of the table, row 128
+```
+
+18:00 on 20 October lies between 19 October, 19:29:37, and 21 October, 00:22:01. So Postgres takes the signpost in the
+middle, and on the next page it does the same again. After **three pages** it stands at the right place, in a table of two
+million rows. A table a hundred times bigger needs only one page more.
+
+Now try it. What did people search for in the one minute after 18:00 on 20 October? First without an index:
 
 ```sql
 EXPLAIN ANALYZE SELECT * FROM searches
@@ -182,7 +209,7 @@ and fetched only the rows it met there.
 
 - `Index Cond` is the condition that it looked up in the index. `Index Searches: 1` says that it went down the tree once.
 - `Rows Removed by Filter` is gone: no row was read for nothing.
-- `Buffers` says 5 pages, instead of 14,706.
+- `Buffers` says 5 pages, instead of 14,706: three of the tree, and the two pages of the table where the 60 rows lie.
 - `Execution Time` is less than a tenth of a millisecond, instead of 63 ms. That is more than a thousand times faster.
 
 Nothing in the query changed, and it does not mention the index. The **planner**, the part of Postgres that decides how
@@ -308,6 +335,8 @@ Less than a millisecond, instead of 36. This plan has two steps, and you read it
    of the 1,000 rows.
 2. **Bitmap Heap Scan on searches**: then it fetched the rows from the table, which Postgres calls the heap. They lie in
    1,000 different pages (`Heap Blocks: exact=1000`). So it sorted the places first, to read the pages in order.
+   (`Recheck Cond` repeats the condition. For a very long list, Postgres notes down only the pages, to save memory, and
+   then it must test the rows on them again. Here it did not have to.)
 
 For a few rows that lie close together, like the 60 of one minute, Postgres takes the simpler `Index Scan`. For hundreds
 of rows all over the table, it likes this way better. Both use the index.
@@ -386,26 +415,142 @@ WHERE to_city_id = 2 AND travel_date = '2026-11-20';
 One search in the index, and it knew all 5,556 places.
 
 **The order of the columns matters.** A phone book helps you when you know the surname. When you know only the first name,
-Asha, it is not much use, because the Ashas are spread over the whole book. We asked our new index three questions and
-looked at the line `Index Searches`, which says how often Postgres went down the tree:
+Asha, it is not much use, because the Ashas are spread over the whole book. We asked our new index three questions. The
+line `Index Searches` says how often Postgres went down the tree:
 
-| The question | Index Searches | Why |
-|---|---|---|
-| `to_city_id = 2` | 1 | all the searches for Mumbai stand together |
-| `to_city_id = 2 AND travel_date = '2026-11-20'` | 1 | and within them, each date stands together |
-| `travel_date = '2026-11-20'` | 10 | the date appears once in every city's part, so Postgres jumps from city to city |
+| The question | Index Searches | Rows | Pages read |
+|---|---|---|---|
+| `to_city_id = 2 AND travel_date = '2026-11-20'` | 1 | 5,556 | 5,564 |
+| `to_city_id = 2` | 1 | 250,003 | 14,923 |
+| `travel_date = '2026-11-20'` | 10 | 44,444 | 14,784 |
 
-This jumping is called a **skip scan**. It is new in Postgres 18, and it only pays when the first column has few different
-values, like our eight cities. We also tried an index on `(searched_at, passenger_id)`. There, every row has its own time,
-and for passenger 42 Postgres went back to the sequential scan of the whole table.
+For the first two questions, one search was enough: all the searches for Mumbai stand together, and within them, each date
+stands together. The third question does not name the city. The date appears once in every city's part of the index, so
+Postgres had to jump from city to city.
 
-So put the columns first that your question compares with `=`, and among those, the one that most of your other questions
-use too.
+Now look at the pages. **One search is not yet fast.** One in eight of all searches goes to Mumbai, and these 250,003 rows
+lie on every page of the table. So for the second question Postgres read the whole table, 14,706 pages, and a part of the
+index as well. We ran it with and without the index in turns, and it took about the same time. An index pays off when it
+leaves **few rows** to fetch.
 
-You do not need this index any more. `DROP INDEX` takes an index away, and the rows of the table stay as they are:
+The jumping from city to city is called a **skip scan**. It is new in Postgres 18, and it only pays when the first column
+has few different values, like our eight cities. We also tried an index on `(searched_at, passenger_id)`. There, every row
+has its own time, and for passenger 42 Postgres went back to the sequential scan of the whole table.
+
+So the first column decides most. Put a column first that your question compares with `=`, and if there are several, the
+one that most of your other questions use too.
+
+You do not need this index any more, and you do not need the one on `searched_at` either. Both were only examples.
+`DROP INDEX` takes an index away, and the rows of the table stay as they are:
 
 ```sql
 DROP INDEX searches_arrival_idx;
+DROP INDEX searches_time_idx;
+```
+
+```text
+DROP INDEX
+DROP INDEX
+```
+:::
+
+:::step{type=example title="Worked example: an index that also sorts"}
+The screen "my recent searches" does not need all 1,000 searches of passenger 42. It shows the **newest 20**. In SQL, that
+is an `ORDER BY` with a `LIMIT` (chapter 3). Ask for the plan twice, as before, and look at the second one:
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM searches
+WHERE passenger_id = 42
+ORDER BY searched_at DESC
+LIMIT 20;
+```
+
+```text
+                                                                     QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=3166.66..3166.71 rows=20 width=32) (actual time=0.957..0.959 rows=20.00 loops=1)
+   Buffers: shared hit=1004
+   ->  Sort  (cost=3166.66..3169.15 rows=996 width=32) (actual time=0.956..0.957 rows=20.00 loops=1)
+         Sort Key: searched_at DESC
+         Sort Method: top-N heapsort  Memory: 27kB
+         Buffers: shared hit=1004
+         ->  Bitmap Heap Scan on searches  (cost=12.15..3140.16 rows=996 width=32) (actual time=0.178..0.843 rows=1000.00 loops=1)
+               Recheck Cond: (passenger_id = 42)
+               Heap Blocks: exact=1000
+               Buffers: shared hit=1004
+               ->  Bitmap Index Scan on searches_passenger_idx  (cost=0.00..11.90 rows=996 width=0) (actual time=0.085..0.086 rows=1000.00 loops=1)
+                     Index Cond: (passenger_id = 42)
+                     Index Searches: 1
+                     Buffers: shared hit=4
+ Planning Time: 0.081 ms
+ Execution Time: 0.976 ms
+(16 rows)
+```
+
+Read it from the inside out. Your index found the 1,000 places, and Postgres fetched all 1,000 rows. Then `Sort` put them
+in order by time, and `Limit` kept 20. So 980 rows were fetched for nothing, and Postgres read 1,004 pages. (`top-N
+heapsort` is a way to sort that keeps only the best 20 rows in memory. If your plan shows `searches_time_idx`, that index
+is still there: drop it, as in the last step, and ask again.)
+
+How could Postgres know the newest 20 before it fetches anything? In the index, the searches of each passenger would have
+to stand in the order of their time. You know how to say that: the passenger first, the time second.
+
+```sql
+CREATE INDEX searches_recent_idx ON searches (passenger_id, searched_at);
+```
+
+```text
+CREATE INDEX
+```
+
+Now the same question again, twice:
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM searches
+WHERE passenger_id = 42
+ORDER BY searched_at DESC
+LIMIT 20;
+```
+
+```text
+                                                                      QUERY PLAN
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.43..78.52 rows=20 width=32) (actual time=0.019..0.036 rows=20.00 loops=1)
+   Buffers: shared hit=23
+   ->  Index Scan Backward using searches_recent_idx on searches  (cost=0.43..3877.79 rows=993 width=32) (actual time=0.018..0.034 rows=20.00 loops=1)
+         Index Cond: (passenger_id = 42)
+         Index Searches: 1
+         Buffers: shared hit=23
+ Planning Time: 0.081 ms
+ Execution Time: 0.048 ms
+(8 rows)
+```
+
+The `Sort` is gone. Postgres went down the tree to the last search of passenger 42 and walked back from there, from the
+newest to the older ones (`Index Scan Backward`). After 20 rows it stopped. It read 23 pages instead of 1,004: three of the
+tree, and one page of the table for each row.
+
+The same order of the columns also helps with a **range**. Take all searches of passenger 42 since 1 November:
+`WHERE passenger_id = 42 AND searched_at >= '2026-11-01'`. That is 266 rows. We tried it with both orders:
+
+| The index | Pages read |
+|---|---|
+| `(passenger_id, searched_at)` | 270 |
+| `(searched_at, passenger_id)` | 2,313 |
+
+In the first index, the 266 entries stand side by side. In the second, they are spread over everything that **all**
+passengers searched for since 1 November, and Postgres has to read that whole part of the index.
+
+So this is the rule for the order of the columns:
+
+1. first the columns that the question compares with `=`;
+2. then the column with the range (`<`, `>`, `BETWEEN`), or the column in the `ORDER BY`.
+
+The new index can do everything that your index on `passenger_id` can. A real team would keep only the new one, because
+every index costs space and writing time. Here, take the example away again:
+
+```sql
+DROP INDEX searches_recent_idx;
 ```
 
 ```text
@@ -424,10 +569,12 @@ WHERE from_city_id = 1 AND to_city_id = 2 AND travel_date = '2026-11-20';
 
 You see a sequential scan once more: two million rows read, 793 kept.
 
-In `12-indexes/trip_search_index.sql`, create **one** index that makes this query fast. The index of the last step is your
-model: it had two columns, because the question had two conditions. What does this question need? (All three conditions use
-`=`, so for this query the order does not matter. Safar also asks "everything that leaves from Pune", which is a good
-reason to put one of the three first.) A good name is `searches_trip_idx`.
+In `12-indexes/trip_search_index.sql`, create **one** index that makes this query fast. Your model is the index
+`searches_arrival_idx`: it had two columns, because the question had two conditions. What does this question need?
+
+And in which order? All three conditions use `=`, so for this question every order is fine. But the managers ask it for a
+whole week as well, `travel_date BETWEEN '2026-11-20' AND '2026-11-26'`. Which column does the rule of the last step put at
+the end, then? A good name for the index is `searches_trip_idx`.
 
 ```bash run
 cd /workspace/12-indexes && psql -f trip_search_index.sql
@@ -456,13 +603,16 @@ WHERE from_city_id = 1 AND to_city_id = 2 AND travel_date = '2026-11-20';
 (10 rows)
 ```
 
+One search in the index, and 793 places. With the date at the end, the question for the whole week needs one search too.
+With the date first, we counted seven, one for each day.
+
 The usual slips:
 
 - **Three indexes, one for each column.** They help, but less. Postgres combined them for us (a `BitmapAnd` in the plan):
   about 250,000 places for each of the cities, 44,444 for the date, and then the 793 that are in all three lists. That took
   13 to 20 ms. Check says `One index per column is not the same: the search needs all three together, in one index`.
-- **Two of the three columns.** Then Postgres has to fetch rows and throw them away again. With the index of the last step,
-  it read 5,556 rows and threw away 4,763. Check says `No index starts with from_city_id, to_city_id and travel_date yet`.
+- **Two of the three columns.** Then Postgres has to fetch rows and throw them away again. With `searches_arrival_idx`, it
+  read 5,556 rows and threw away 4,763. Check says `No index starts with from_city_id, to_city_id and travel_date yet`.
 
 `DROP INDEX name;` removes an index that you do not want to keep.
 
@@ -471,15 +621,19 @@ Press **Check**.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-An index exists on `(from_city_id, to_city_id, travel_date)`. Which question does it serve best?
+An index exists on `(from_city_id, to_city_id, travel_date)`. For which question does Postgres go down its tree only once?
 :::
 - [x] `WHERE from_city_id = 1 AND to_city_id = 2`
 - [ ] `WHERE to_city_id = 2 AND travel_date = '2026-11-20'`
 - [ ] `WHERE travel_date = '2026-11-20'`
 :::explain
-The index is sorted by the city of departure first. A question that names it finds everything in one place, with one
-index search. The other two leave it out, so their rows are spread over the whole index. When we tried, Postgres 19 needed
-10 and 71 index searches for them. Versions before 18 cannot jump like that, and read far more.
+The index is sorted by the city of departure first. The first question names it, so its rows stand together in the index:
+one search. The other two leave it out, so their rows are spread over the whole index. When we tried, Postgres 19 needed 10
+and 71 index searches for them. Versions before 18 cannot jump like that, and read far more.
+
+But remember the pages: 35,714 rows fit the first question, and they lie on every page of the table. In our runs, it took as
+long as without the index. The second question keeps only 5,556 rows. In spite of its ten searches, it was about twenty times
+faster than without the index.
 :::
 :::
 
@@ -530,7 +684,7 @@ You can now:
 
 - measure a query with `\timing` and `EXPLAIN ANALYZE`, and read Seq Scan, Index Scan, Buffers and Rows Removed by Filter;
 - create an index with `CREATE INDEX`, and see the planner choose it by itself;
-- design an index with several columns for a query, and explain why their order matters;
+- design an index with several columns for a query: first the columns with `=`, then the range or the sort;
 - weigh an index's cost (slower writes, disk) against what it saves (processor time, servers, waiting customers).
 
 Next, chapter 13: designing tables so that every fact lives in one place.
