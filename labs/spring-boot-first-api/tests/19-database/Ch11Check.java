@@ -3,14 +3,14 @@ package com.shop.check;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -32,7 +32,7 @@ class Ch11Check {
     void productEntity() {
         R.task("product_entity", () -> {
             String body = mvc.perform(get("/products")).andReturn().getResponse().getContentAsString();
-            List<Map<String, Object>> list = new ObjectMapper().readValue(body, new TypeReference<>() {});
+            List<Map<String, Object>> list = new JsonMapper().readValue(body, new TypeReference<>() {});
             List<Object> names = list.stream().map(m -> m.get("name")).toList();
             if (!names.equals(List.of("Mango kulfi", "Fruit custard", "Samosa")) || list.get(0).get("id") == null) {
                 R.fail("product_entity", "GET /products should return the three products from data.sql, each with an id.", "[Mango kulfi, Fruit custard, Samosa]", names.toString());
@@ -42,23 +42,21 @@ class Ch11Check {
         });
     }
 
+    /** Tries to store the product; if the database takes it, takes it out again (the other task counts the products). */
+    private boolean refused(Product product) {
+        try {
+            repository.delete(repository.saveAndFlush(product));
+            return false;
+        } catch (DataIntegrityViolationException e) {
+            return true;
+        }
+    }
+
     @Test
     void uniqueSku() {
         R.task("unique_sku", () -> {
-            boolean duplicateRefused;
-            try {
-                repository.saveAndFlush(new Product("Copy of kulfi", 1000, "KUL-1"));
-                duplicateRefused = false;
-            } catch (DataIntegrityViolationException e) {
-                duplicateRefused = true;
-            }
-            boolean nullRefused;
-            try {
-                repository.saveAndFlush(new Product("No sku", 1000, null));
-                nullRefused = false;
-            } catch (DataIntegrityViolationException e) {
-                nullRefused = true;
-            }
+            boolean duplicateRefused = refused(new Product("Copy of kulfi", 1000, "KUL-1"));
+            boolean nullRefused = refused(new Product("No sku", 1000, null));
             if (!duplicateRefused) {
                 R.fail("unique_sku", "The database accepted a second product with sku KUL-1. Mark the sku column unique.");
             } else if (!nullRefused) {

@@ -29,7 +29,7 @@ public class ProductController {
 
     @PostMapping("/products")
     public ResponseEntity<Product> create(@Valid @RequestBody NewProduct body) {
-        Product p = repository.add(body.name(), body.pricePaise(), 0);
+        Product p = repository.add(body.name(), body.pricePaise());
         return ResponseEntity.created(URI.create("/products/" + p.id())).body(p);
     }
 

@@ -5,8 +5,8 @@ import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -28,13 +28,15 @@ class Ch03Check {
                 R.fail("price_service", "PriceCalculator is not a bean yet: Spring has not created one. Put @Service on the class.");
                 return;
             }
-            boolean injected = Arrays.stream(ctx.getBean("priceController").getClass().getConstructors())
+            boolean injected = Arrays.stream(ctx.getBean("priceController").getClass().getDeclaredConstructors())
                     .map(Constructor::getParameterTypes).anyMatch(ps -> Arrays.asList(ps).contains(calc));
             String got = mvc.perform(get("/kulfi/price")).andReturn().getResponse().getContentAsString();
             if (!injected) {
                 R.fail("price_service", "PriceController does not ask for a PriceCalculator in its constructor yet.", "2360", got);
             } else if (got.equals("2360")) {
                 R.pass("price_service", "Spring created one PriceCalculator and passed it to PriceController's constructor: dependency injection, with no new in sight.");
+            } else if (got.equals("0")) {
+                R.fail("price_service", "Spring passes a PriceCalculator to the constructor, but the field is still empty (null). Store the parameter in the field: this.calculator stands on the left of the equals sign.", "2360", got);
             } else {
                 R.fail("price_service", "GET /kulfi/price should be 2000 paise plus 18% GST.", "2360", got);
             }

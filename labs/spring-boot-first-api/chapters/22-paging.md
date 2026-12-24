@@ -32,7 +32,8 @@ The skip is the **offset**, the size is the **limit**. The important part: the d
 leave the database, however many products there are.
 
 There is one more thing a client usually wants: **how many pages are there in total?** (To show "page 2 of 47".)
-That needs a second, cheap query: `select count(...) from product`.
+That needs a second, cheap query: `select count(...) from product`. (When the last page is not full, Spring Data can work
+the total out by itself, and skips the count.)
 
 Pages are numbered **from 0** in Spring Data: `page=0` is the first page. Keep that in mind; it surprises
 everyone once.
@@ -63,58 +64,77 @@ GET /customers                                    defaults: page 0, size 20, uns
 
 `sort` takes a field name, and optionally `,asc` or `,desc`. You can even repeat it:
 `sort=city&sort=name` sorts by city, then by name within each city.
+
+Sort whenever you page. Without a sort, a database may give the rows in any order, and in another order for the next page.
+Then one customer could turn up on two pages, and another one on none.
 :::
 
 :::step{type=try title="Today: everything, every time" file="22-paging/src/main/java/com/shop/product/ProductController.java" line="18-23"}
-`ProductController.all()`, on the right, returns `findAll()`: every product. Run the app with SQL logging and
-ask for "page 1 of size 2":
+`ProductController.all()`, on the right, returns `findAll()`: every product. Build the app and start it in Terminal 1, with
+SQL logging:
 
 ```bash run
-cd 22-paging && mvn -q -o package -DskipTests && java -jar target/paging.jar --spring.jpa.show-sql=true
+cd /workspace/22-paging && mvn -q -o package -DskipTests && java -jar target/paging.jar --spring.jpa.show-sql=true
 ```
+
+In the second terminal, ask for page 1 with two products on each page, sorted by name:
 
 ```bash run
 curl "localhost:8080/products?page=1&size=2&sort=name"
 ```
 
-All six products come back, unsorted (on our lab machine, starting with the Mango kulfi). The parameters are
-ignored, because nothing in the method reads them.
+```text
+[{"name":"Mango kulfi","pricePaise":2000,"category":"sweets","sku":"KUL-1","id":1},{"name":"Fruit custard","pricePaise":3000,"category":"sweets","sku":"CUS-1","id":2},{"name":"Samosa","pricePaise":1800,"category":"snacks","sku":"SAM-1","id":3},{"name":"Kachori","pricePaise":2200,"category":"snacks","sku":"KAC-1","id":4},{"name":"Bhel puri","pricePaise":4000,"category":"snacks","sku":"BHE-1","id":5},{"name":"Vada pav","pricePaise":2500,"category":"snacks","sku":"VAD-1","id":6}]
+```
+
+All six products come back, and they are not sorted. The parameters are ignored, because nothing in the method reads them.
 :::
 
 :::step{type=task task=paged_products title="Your turn: products a page at a time"}
-Change `all()` so it takes a **`Pageable`** parameter and returns a **`Page<Product>`** from
-`repository.findAll(pageable)`. (Imports: `org.springframework.data.domain.Page` and `Pageable`.)
+Change `ProductController.all()` so that `GET /products` answers with **one page** of products. The client chooses the page,
+its size and the order with `page`, `size` and `sort`. The answer holds the products of that page **and** the totals.
 
-Rebuild, run, and ask for the second page of two, by name:
+Let Spring read the query string, and let the database do the paging. New imports for this task (Java has other classes
+called `Pageable`, so take exactly these):
+
+```java
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+```
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/22-paging && mvn -q -o package -DskipTests && java -jar target/paging.jar --spring.jpa.show-sql=true
+```
+
+And ask for the second page of two, by name, in the second terminal:
 
 ```bash run
 curl "localhost:8080/products?page=1&size=2&sort=name"
 ```
 
-On our lab machine (the product fields shortened to `...`):
-
 ```text
-{"content":[{"id":4,"name":"Kachori",...},{"id":1,"name":"Mango kulfi",...}],
- "page":{"size":2,"number":1,"totalElements":6,"totalPages":3}}
+{"content":[{"name":"Kachori","pricePaise":2200,"category":"snacks","sku":"KAC-1","id":4},{"name":"Mango kulfi","pricePaise":2000,"category":"sweets","sku":"KUL-1","id":1}],"page":{"size":2,"number":1,"totalElements":6,"totalPages":3}}
 ```
-
-(The shape `content` plus `page` comes from one line already in this project's main class:
-`@EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO)`. It tells Spring Data to write a page in this small,
-stable shape, instead of writing its internal page object as it is, whose shape can change between versions.)
 
 Read the answer: `content` is the page (Kachori and Mango kulfi: positions 3 and 4 by name, because page 0 held
 Bhel puri and Fruit custard), and `page` tells the client everything it needs for a pager: 6 products, 3 pages,
-this is number 1. And in the log, the two queries from the first step (ours, with the column list shortened):
+this is number 1. And Terminal 1 shows the two queries from the first step:
 
 ```text
-Hibernate: select ... from product p1_0 order by p1_0.name offset ? rows fetch first ? rows only
+Hibernate: select p1_0.id,p1_0.category,p1_0.name,p1_0.price_paise,p1_0.sku from product p1_0 order by p1_0.name offset ? rows fetch first ? rows only
 Hibernate: select count(p1_0.id) from product p1_0
 ```
 
+(The shape `content` plus `page` comes from one line that is already in this project's `application.properties`:
+`spring.data.web.pageable.serialization-mode=via-dto`. Without that line, Spring Data writes its own page object as it is. It
+has many more fields, and a warning in the log says that its shape can change between versions.)
+
 Press **Check**.
 
-Usual slips: returning `List<Product>` (then the totals are lost; the method must return `Page<Product>`), calling
-`findAll()` without passing the `pageable`, or asking for `page=2` and expecting the second page (pages start at 0).
+Usual slips: a method that says it returns `List<Product>` (it does not compile, because a `Page` is not a `List`), calling
+`findAll()` without passing the `Pageable` on, or asking for `page=2` and expecting the second page (pages start at 0).
 :::
 
 :::step{type=concept title="When a name is not enough: @Query and JPQL"}
@@ -131,7 +151,9 @@ List<Customer> joinedRecently(@Param("city") String city, @Param("since") LocalD
 
 - `from Customer c`: the **entity** `Customer` (not the table `customer`), with a short name `c`.
 - `c.city`, `c.joinedOn`: entity **fields**, in Java's camelCase (Hibernate maps `joinedOn` to `joined_on`).
-- `:city`, `:since`: **named parameters**. `@Param("city")` connects each method parameter to its name.
+- `:city`, `:since`: **named parameters**. `@Param("city")` connects each method parameter to its name. (Spring Boot
+  projects like ours compile with `-parameters`, so Spring can also read the names of the parameters themselves, and it
+  works without `@Param`. Many projects write it all the same.)
 - `select c`: return whole `Customer` entities.
 
 Why not plain SQL? JPQL keeps working if you rename a column (you only change the entity mapping), it is checked
@@ -143,40 +165,59 @@ injection** happens. Parameters (`:city`) are always passed safely, separately f
 :::
 
 :::step{type=task task=price_range title="Your turn: a price range in JPQL"}
-1. In `ProductRepository`, write a method **`inPriceRange(int min, int max)`** with a `@Query`: the products
-   whose price is **between** `min` and `max` (both included), **cheapest first**. Use named parameters and
-   `@Param`. (Imports: `org.springframework.data.jpa.repository.Query`, `org.springframework.data.repository.query.Param`,
-   `java.util.List`.)
+1. In `ProductRepository`, write a method **`inPriceRange(int min, int max)`** with a `@Query` in JPQL: the products
+   whose price is **between** `min` and `max` (both included), **cheapest first**. Use named parameters.
 2. In `ProductController.priceRange`, return its result.
+
+New imports for `ProductRepository.java` (the last one only if you write `@Param`):
+
+```java
+import java.util.List;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+```
 
 Hint for JPQL: `between ... and ...` includes both ends, and the entity's field is `pricePaise`.
 
-Rebuild, run, and try:
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/22-paging && mvn -q -o package -DskipTests && java -jar target/paging.jar --spring.jpa.show-sql=true
+```
+
+And try it in the second terminal:
 
 ```bash run
 curl "localhost:8080/products/price-range?min=2000&max=3000"
 ```
 
-You should get Mango kulfi (2000), Kachori (2200), Vada pav (2500) and Fruit custard (3000), in that order; that is
-what our lab machine answered. The log shows your JPQL, translated:
+```text
+[{"name":"Mango kulfi","pricePaise":2000,"category":"sweets","sku":"KUL-1","id":1},{"name":"Kachori","pricePaise":2200,"category":"snacks","sku":"KAC-1","id":4},{"name":"Vada pav","pricePaise":2500,"category":"snacks","sku":"VAD-1","id":6},{"name":"Fruit custard","pricePaise":3000,"category":"sweets","sku":"CUS-1","id":2}]
+```
+
+Terminal 1 shows your JPQL, translated to SQL:
 
 ```text
-Hibernate: select ... from product p1_0 where p1_0.price_paise between ? and ? order by p1_0.price_paise
+Hibernate: select p1_0.id,p1_0.category,p1_0.name,p1_0.price_paise,p1_0.sku from product p1_0 where p1_0.price_paise between ? and ? order by p1_0.price_paise
 ```
 
 Press **Check**.
 
-Usual slips: `price_paise` (the column) instead of `pricePaise` (the field) in JPQL, `:min` in the query without
-`@Param("min")` on the parameter, or `from product` (the table) instead of `from Product` (the entity).
+Usual slips:
+
+- `price_paise` (the column) instead of `pricePaise` (the field) in JPQL. The app stops with
+  `Could not resolve attribute 'price_paise' of 'com.shop.product.Product'`.
+- `from product` (the table) instead of `from Product` (the entity): `Could not resolve root entity 'product'`.
+- The name after the colon and the name in `@Param` are not the same. The app starts, but the request gets a 500.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 A client wants the first 10 products. Which request?
 :::
-- [x] /products?page=0&size=10
 - [ ] /products?page=1&size=10
-- [ ] /products?size=10&page=first
+- [ ] /products?page=10&size=1
+- [x] /products?page=0&size=10
 :::explain
 Spring Data numbers pages from 0. `page=1` would be products 11 to 20.
 :::
@@ -186,9 +227,9 @@ Spring Data numbers pages from 0. `page=1` would be products 11 to 20.
 :::question
 In `@Query("select p from Product p where p.pricePaise < :max")`, what is `p.pricePaise`?
 :::
-- [ ] A column of the product table
-- [x] A field of the Product entity (Hibernate maps it to the price_paise column)
-- [ ] A parameter
+- [x] A field of the entity `Product`
+- [ ] A column of the table `product`
+- [ ] A parameter of the repository method
 :::explain
 JPQL talks about entities and fields. Hibernate translates them to tables and columns.
 :::
@@ -198,9 +239,9 @@ JPQL talks about entities and fields. Hibernate translates them to tables and co
 :::question
 Why does a paged request run two queries?
 :::
-- [ ] One for each page
-- [x] One for the page's rows, one count for the total number of elements and pages
-- [ ] Spring Data always runs every query twice
+- [ ] One reads this page, the other reads the next one
+- [x] One reads the rows of the page, the other counts all rows for the totals
+- [ ] One reads the ids, the other reads the products
 :::explain
 The rows come with offset and limit; the totals need a `count`. If the client does not need totals (infinite
 scroll), a `Slice` instead of a `Page` skips the count.
@@ -208,8 +249,14 @@ scroll), a `Slice` instead of a `Page` skips the count.
 :::
 
 :::step{type=deep-dive title="Go deeper: page size limits, Slice, and keyset paging"}
-**Limit the size.** Without a limit, a client can ask for `size=1000000`. Spring Boot lets you cap it:
-`spring.data.web.pageable.max-page-size=100`. Set a default with `spring.data.web.pageable.default-page-size`.
+**Limit the size.** A client can ask for `size=1000000`. Spring Data gives at most 2000 rows on one page: we asked, and the
+answer said `"size":2000`. For most APIs that is still a lot. Set your own limit in `application.properties`:
+`spring.data.web.pageable.max-page-size=100`. The size when the client names none (20) is
+`spring.data.web.pageable.default-page-size`.
+
+**The client chooses the sort field.** `?sort=prize`, a field that does not exist, gave a 500 on our lab machine, with
+`No property 'prize' found for type 'Product'` in the log. It is the client's mistake, so a public API should answer 400: with
+an exception handler (chapter 17), or by allowing only a short list of sort fields.
 
 **Slice.** Return `Slice<T>` instead of `Page<T>` to skip the count query: you only learn whether there is a next
 page. Good for infinite scrolling.
@@ -225,11 +272,12 @@ adds the sorting, offset and limit to your JPQL.
 :::step{type=recap title="What you can do now"}
 Your API can now serve big catalogues:
 
-- **Paging** is done by the database: `order by`, **offset**, **limit**; plus a `count` for the totals.
+- **Paging** is done by the database: `order by`, **offset**, **limit**; plus a `count` for the totals. Always sort
+  when you page.
 - A **`Pageable`** controller parameter is built from `?page=` (from 0), `&size=` and `&sort=field,asc|desc`;
   `findAll(pageable)` returns a **`Page<T>`**: `content` plus size, number, totalElements, totalPages.
 - **`@Query`** with **JPQL** writes your own queries about entities and fields, with **named parameters**
-  (`:name` + `@Param`), checked at start-up, safe from SQL injection.
+  (`:name` + `@Param`), its entities and fields checked at start-up, safe from SQL injection.
 
 :::photo{src="/lesson-images/spring/spring-22-notes.webp" alt="Sketchnote: Paging and JPQL. Let the database return one page at a time. Flow: page, size and sort in the query string, a Pageable, order by with offset and limit, a Page with the totals. Remember: Spring Data pages start at 0; a Page costs a second count query; JPQL talks about entities and fields; named parameters keep queries safe." ai="true"}
 One page of notes for this chapter.

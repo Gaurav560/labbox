@@ -128,13 +128,22 @@ Three small changes, in three files:
 3. **`config/ShopInfoController.java`**: receive `ShopProperties` in a constructor, and answer
    `GET /shop/info` with its `name` and `freeDeliveryAbovePaise`.
 
-For step 2, look at the worked example's first line: the record needs the same annotation with `prefix = "shop"`.
+For step 2, look again at the line above the `DeliveryProperties` record. What would it be for this record? It needs an
+`import` line, below the `package` line:
 
-Build, run and try:
+```java
+import org.springframework.boot.context.properties.ConfigurationProperties;
+```
+
+For step 3, `DeliveryController` is the pattern. Everything it needs is imported already.
+
+Build and start the app in Terminal 1:
 
 ```bash run
-cd 07-configuration-and-profiles && mvn -q -o package -DskipTests && java -jar target/configuration.jar
+cd /workspace/07-configuration-and-profiles && mvn -q -o package -DskipTests && java -jar target/configuration.jar
 ```
+
+And ask in a second terminal:
 
 ```bash run
 curl localhost:8080/shop/info
@@ -143,9 +152,11 @@ curl localhost:8080/shop/info
 You should see `{"name":"Shop API","freeDeliveryAbovePaise":50000}` (the two keys may come in either order; ours
 came as `{"freeDeliveryAbovePaise":50000,"name":"Shop API"}`). Press **Check**.
 
-Usual slips: a tab instead of spaces in the YAML (the app stops at start-up with an error about the YAML),
-`name:Shop API` without the space after the colon, or a `prefix` that does not match the YAML (then the record's
-fields stay empty: `null` and `0`).
+Usual slips: a tab instead of spaces in the YAML (the app stops at start-up, and the error says `found character
+'\t(TAB)' that cannot start any token`), or `name:Shop API` without the space after the colon (it stops too, with
+`mapping values are not allowed here`). Or a `prefix` that does not match the YAML: then the app starts, but the record's
+fields stay empty, `null` and `0`. `Map.of` accepts no `null`, so `/shop/info` answers with a `500`, and the log shows a
+`NullPointerException`.
 :::
 
 :::step{type=concept title="Where else settings come from"}
@@ -165,15 +176,21 @@ This order is designed for how apps are run. The jar carries sensible defaults; 
 different through environment variables, which is how most hosting platforms (Docker, Kubernetes, cloud
 services) pass configuration to an app; and a quick experiment can override anything on the command line.
 
-Try the strongest one now (with your settings class working):
+Try the strongest one now (with your settings class working). Stop the app in Terminal 1, and start the same jar with
+one more setting:
 
 ```bash run
-java -jar target/configuration.jar --shop.name="Shop API (night test)"
+cd /workspace/07-configuration-and-profiles && java -jar target/configuration.jar --shop.name="Shop API (night test)"
 ```
 
-and in the second terminal, `curl localhost:8080/shop/info`. On our lab machine it answered
-`{"freeDeliveryAbovePaise":50000,"name":"Shop API (night test)"}`: the command line beat the file. (The quotes are
-for the terminal, so the spaces and brackets stay part of one value.) Stop the app.
+And ask again in the second terminal:
+
+```bash run
+curl localhost:8080/shop/info
+```
+
+On our lab machine it answered `{"name":"Shop API (night test)","freeDeliveryAbovePaise":50000}`: the command line beat
+the file. (The quotes are for the terminal, so the spaces and brackets stay part of one value.) Stop the app.
 :::
 
 :::step{type=concept title="Profiles: a set of settings for one environment"}
@@ -218,9 +235,9 @@ Always glance at that line when something behaves differently than you expect on
 :::question
 `application.yml` sets `shop.name: Shop API`. `application-prod.yml` sets `shop.name: Shop API (production)`. You start the app with no profile. What is shop.name?
 :::
-- [x] Shop API
 - [ ] Shop API (production)
-- [ ] Start-up fails: two values for one setting
+- [x] Shop API
+- [ ] None: the app stops, because there are two values
 :::explain
 `application-prod.yml` is only read when the `prod` profile is active. Without it, only `application.yml`
 counts.
@@ -235,17 +252,23 @@ Create a new file **`application-prod.yml`** in `src/main/resources/` (next to `
 - `shop.name`: `Shop API (production)`
 - `shop.free-delivery-above-paise`: `100000`
 
-(In the editor's file tree, right-click the `resources` folder and choose **New File**; or in the terminal,
-create it with any editor you like.) Write it as YAML, with `shop:` and the two settings indented under it.
+(To make a new file, choose the folder `resources` in the list of files, press the button for a new file, and type its
+name. Or make it in the terminal, with the small editor `nano`.) Write it as YAML, with `shop:` and the two settings indented
+under it.
 
-Then rebuild and run with the profile:
+Then stop the app, build it again and start it with the profile:
 
 ```bash run
-mvn -q -o package -DskipTests && java -jar target/configuration.jar --spring.profiles.active=prod
+cd /workspace/07-configuration-and-profiles && mvn -q -o package -DskipTests && java -jar target/configuration.jar --spring.profiles.active=prod
 ```
 
-Check the start-up log for `The following 1 profile is active: "prod"`, then `curl localhost:8080/shop/info`.
-You should see the production values (ours: `{"freeDeliveryAbovePaise":100000,"name":"Shop API (production)"}`).
+Look for `The following 1 profile is active: "prod"` in the start-up log. Then ask in the second terminal:
+
+```bash run
+curl localhost:8080/shop/info
+```
+
+You should see the production values (ours: `{"name":"Shop API (production)","freeDeliveryAbovePaise":100000}`).
 Press **Check**.
 
 Usual slips: the file named `application.prod.yml` or `application-production.yml` (it must be exactly
@@ -257,9 +280,9 @@ starting without `--spring.profiles.active=prod` (then the log still says "No ac
 :::question
 `ShopProperties` has the prefix `shop`. Which settings fill its component `freeDeliveryAbovePaise`?
 :::
-- [ ] Only shop.free-delivery-above-paise
-- [ ] Only shop.freeDeliveryAbovePaise
-- [x] Both, and also the environment variable SHOP_FREEDELIVERYABOVEPAISE
+- [ ] Only `shop.free-delivery-above-paise`, the form with dashes
+- [ ] Only `shop.freeDeliveryAbovePaise`, the component's own name
+- [x] Both forms, with dashes or like the component's name
 :::explain
 Relaxed binding accepts all those forms. The recommended style in files is kebab-case,
 `shop.free-delivery-above-paise`; environment variables use capitals, underscores for the dots, and no dashes.
@@ -270,9 +293,9 @@ Relaxed binding accepts all those forms. The recommended style in files is kebab
 :::question
 `application.yml` says port 8080, and the server starts with `--server.port=9090` on the command line. Which port?
 :::
-- [ ] 8080: the file is the source of truth
-- [x] 9090: command-line arguments beat the settings file
-- [ ] Start-up fails because of the conflict
+- [x] 9090, from the command line
+- [ ] 8080, from the settings file
+- [ ] None: the app stops, because the two conflict
 :::explain
 More specific sources win: command line over environment variables over profile files over
 `application.yml`. That is what lets one jar run anywhere.
@@ -283,9 +306,9 @@ More specific sources win: command line over environment variables over profile 
 :::question
 Where should the production database password go?
 :::
-- [ ] In application-prod.yml, committed with the code
-- [x] In an environment variable (or a secrets manager) on the production server
-- [ ] Hard-coded in a Java class
+- [ ] In `application-prod.yml`, together with the code
+- [ ] In a private constant of a Java class
+- [x] In an environment variable or a secrets store, on the server
 :::explain
 Anything committed with the code can be read by everyone who can read the code, forever (git keeps
 history). Secrets are passed to the running app from outside: environment variables, or a secrets store.
@@ -295,17 +318,18 @@ history). Secrets are passed to the running app from outside: environment variab
 :::step{type=deep-dive title="Go deeper: validating settings, and config files outside the jar"}
 **Validated settings.** With the validation starter in the pom (chapter 16 adds it), put `@Validated` on a
 settings record and constraints on its components (`@NotBlank String name`, `@Min(0) int
-freeDeliveryAbovePaise`). A missing or wrong setting then stops the
-app at start-up with a clear message, instead of failing at 2 a.m. on the first order. (Validation
-annotations come in chapter 16.)
+freeDeliveryAbovePaise`). A missing or wrong setting then stops the app at start-up with a clear message, instead of
+failing at 2 a.m. on the first order.
 
-**Files outside the jar.** Spring Boot also reads `application.yml` from a `config/` folder next to the jar,
-or from any path given with `--spring.config.location=...`. Operations teams use this to change settings
-without rebuilding.
+**Files outside the jar.** Spring Boot also reads an `application.yml` that lies in the folder where you start the app, or
+in a folder called `config/` inside it. Both win over the file in the jar. Any other place can be added with
+`--spring.config.additional-location=...`. Operations teams use this to change settings without rebuilding.
 
-**Seeing every setting.** With the Actuator (chapter 2) and its `env` and `configprops` endpoints exposed,
-you can see every setting and where its value came from. Very useful on a server; never expose them to the
-public internet, because they can show secrets.
+**Seeing every setting.** The Actuator (chapter 2) has two endpoints for this, `env` and `configprops`. They are closed
+until you open them. They list every setting by name and say where it came from, for example `class path resource
+[application.yml] from configuration.jar - 5:9`, which is line 5 of the file. The value itself is shown as `******`,
+because it could be a password. You can switch that off with a setting (`management.endpoint.env.show-values`). Even
+with the stars, keep these two endpoints away from the public internet: they tell a stranger a lot about your server.
 :::
 
 :::step{type=recap title="What you can do now"}

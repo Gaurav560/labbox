@@ -111,14 +111,21 @@ Then `.orElseThrow(...)` from the previous step finishes the job.
 At the first TODO, add **`GET /products/{id}`**: it returns the product with that id, and answers **404**
 (with a `ResponseStatusException`) when there is none.
 
-Imports you will need: `PathVariable` (in `org.springframework.web.bind.annotation`), `HttpStatus`
-(`org.springframework.http`) and `ResponseStatusException` (`org.springframework.web.server`).
+New imports for this task, at the top of the file:
 
-Build, run, and try a found product, a missing one, and nonsense:
+```java
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.server.ResponseStatusException;
+```
+
+In Terminal 1, build the project and start it:
 
 ```bash run
-cd 11-reading-the-request && mvn -q -o package -DskipTests && java -jar target/reading-the-request.jar
+cd /workspace/11-reading-the-request && mvn -q -o package -DskipTests && java -jar target/reading-the-request.jar
 ```
+
+In a second terminal, ask for a product that exists, one that does not, and nonsense:
 
 ```bash run
 curl -i localhost:8080/products/2; echo; curl -i localhost:8080/products/99; echo; curl -i localhost:8080/products/abc
@@ -193,10 +200,24 @@ Every combination now works: no parameters, one, or both.
 :::step{type=task task=search_products title="Your turn: GET /products/search"}
 At the second TODO, add **`GET /products/search`** with two optional query parameters:
 
-- `maxPrice` (paise): only products with a price **less than or equal** to it; no limit when it is missing;
+- `maxPrice` (paise): only products with a price **less than or equal** to it; no limit when it is missing
+  (missing is not the same as 0: `maxPrice=0` finds nothing);
 - `sort`: `name` (the default, A to Z) or `price` (lowest first).
 
-Rebuild, run, and try a few combinations:
+Both can come together: `?maxPrice=2500&sort=price`. New imports for this task:
+
+```java
+import java.util.Comparator;
+import org.springframework.web.bind.annotation.RequestParam;
+```
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/11-reading-the-request && mvn -q -o package -DskipTests && java -jar target/reading-the-request.jar
+```
+
+And try a few combinations in the second terminal:
 
 ```bash run
 curl "localhost:8080/products/search?maxPrice=2500"; echo; curl "localhost:8080/products/search?sort=price"; echo; curl -i "localhost:8080/products/search?maxPrice=cheap"
@@ -211,8 +232,8 @@ Fruit custard to Samosa (A to Z). Press **Check**.
 
 Usual slips: `int maxPrice` with `required = false` (an `int` cannot be null; we tried it on our lab machine, and
 a search without `maxPrice` answered `500`, with the log saying `Optional int parameter 'maxPrice' is present but
-cannot be translated into a null value`; use `Integer`), `<` instead of `<=` (a product priced exactly at the limit must be kept), or comparing the
-`sort` text with `==` instead of `.equals` (for text, `==` compares objects, not letters).
+cannot be translated into a null value`; use `Integer`), `<` instead of `<=` (a product priced exactly at the limit must
+be kept), or comparing the `sort` text with `==` instead of `.equals` (for text, `==` compares objects, not letters).
 :::
 
 :::step{type=concept title="Two routes that look alike"}
@@ -251,9 +272,9 @@ reads that one for you.
 :::question
 A method has `@RequestParam int page` (no options). What happens for `GET /orders` with no `?page=`?
 :::
-- [ ] page is 0
-- [ ] page is null
-- [x] 400 Bad Request: the parameter is required by default
+- [ ] The method runs, and `page` is 0
+- [x] The answer is 400: `page` is required
+- [ ] The method runs, and `page` is `null`
 :::explain
 `@RequestParam` is required unless you add `required = false` or a `defaultValue`. And an `int` could not
 hold null anyway; use `Integer` with `required = false`, or `defaultValue = "0"`.
@@ -264,9 +285,9 @@ hold null anyway; use `Integer` with `required = false`, or `defaultValue = "0"`
 :::question
 `GET /products/abc` reaches a method with `@PathVariable long id`. What happens?
 :::
-- [ ] The method runs with id = 0
-- [x] Spring answers 400 itself; the method never runs
-- [ ] 404 Not Found
+- [ ] The method runs, and `id` is 0
+- [ ] Spring answers 404, because there is no such product
+- [x] Spring answers 400 by itself, and your method never runs
 :::explain
 Spring converts the path text to the parameter type first. `abc` is not a `long`, so the request is
 rejected as bad input before your code is involved.
@@ -277,8 +298,8 @@ rejected as bad input before your code is involved.
 :::question
 Your method finds no product and returns `null`. What does the client receive?
 :::
+- [x] 200 with an empty body
 - [ ] 404 Not Found
-- [x] 200 with an empty body: Spring does not treat null as "not found"
 - [ ] 500 Internal Server Error
 :::explain
 Returning null means "here is the answer, and it is empty". We tried it on our lab machine: `200` with

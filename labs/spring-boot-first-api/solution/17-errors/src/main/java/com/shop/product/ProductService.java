@@ -22,6 +22,6 @@ public class ProductService {
     }
 
     public Product create(NewProduct p) {
-        return repository.add(p.name(), p.pricePaise(), 0);
+        return repository.add(p.name(), p.pricePaise());
     }
 }

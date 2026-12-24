@@ -15,8 +15,8 @@ public class ProductController {
         this.repository = repository;
     }
 
-    // TODO (task paged_products): take a Pageable parameter and return a Page<Product> from
-    // repository.findAll(pageable), so ?page=0&size=2&sort=name works.
+    // TODO (task paged_products): one page of products instead of all of them. The client chooses the page,
+    // its size and the order (?page=0&size=2&sort=name). The answer holds the page's products and the totals.
     @GetMapping("/products")
     public List<Product> all() {
         return repository.findAll();

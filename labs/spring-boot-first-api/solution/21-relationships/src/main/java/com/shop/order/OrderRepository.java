@@ -7,6 +7,6 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface OrderRepository extends JpaRepository<CustomerOrder, Long> {
 
-    @Query("select distinct o from CustomerOrder o join fetch o.items")
+    @Query("select distinct o from CustomerOrder o left join fetch o.items")
     List<CustomerOrder> findAllWithItems();
 }

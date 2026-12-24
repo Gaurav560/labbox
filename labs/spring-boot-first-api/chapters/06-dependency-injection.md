@@ -69,7 +69,7 @@ Our project is in the third case right now. You will see the real message in a m
 Build and run this chapter's project:
 
 ```bash run
-cd 06-dependency-injection && mvn -q -o package -DskipTests && java -jar target/dependency-injection.jar
+cd /workspace/06-dependency-injection && mvn -q -o package -DskipTests && java -jar target/dependency-injection.jar
 ```
 
 The app does not start. Scroll up a little in the output and find this block (it is the most readable part of
@@ -92,6 +92,10 @@ Action:
 
 Consider marking one of the beans as @Primary, updating the consumer to accept multiple beans, or using
 @Qualifier to identify the bean that should be consumed
+
+Ensure that your compiler is configured to use the '-parameters' flag.
+You may need to update both your build tool settings as well as your IDE.
+(See https://github.com/spring-projects/spring-framework/wiki/Spring-Framework-6.1-Release-Notes#parameter-name-retention)
 ```
 
 Read it slowly. It is a very good error message:
@@ -106,35 +110,49 @@ Read it slowly. It is a very good error message:
 And the line "This may be due to missing parameter name information"? Spring has one more way to choose: if the
 constructor parameter's *name* matches a bean's name, it uses that bean. Our parameter is called `gateway`, which
 matches neither, so this line is only a general hint (we tried renaming the parameter to `upiGateway` on our lab
-machine, and the app started with UPI). The deep dive at the end comes back to it.
+machine, and the app started with UPI). The last three lines belong to the same hint: Java keeps the names of parameters
+only when it compiles with `-parameters`. You have nothing to do there, because the Spring Boot parent in your `pom.xml`
+switches that on. The deep dive at the end comes back to it.
 
 Whenever a Spring app fails to start, look for this `APPLICATION FAILED TO START` block first.
 :::
 
 :::step{type=concept title="Option 1: a default with @Primary"}
 The first option is to say "when there is a choice, use **this** one". You put `@Primary` on the bean
-that should win:
+that should win. An example from the shop's deliveries: there are two couriers, by road and by air, and most parcels go
+by road:
 
 ```java
 @Component
 @Primary
-public class UpiGateway implements PaymentGateway { ... }
+public class RoadCourier implements Courier { ... }
+
+@Component
+public class AirCourier implements Courier { ... }
 ```
 
-Now, whenever someone asks for a single `PaymentGateway`, Spring picks `UpiGateway`. The other bean,
-`CardGateway`, still exists, and you can still get it when you ask for it specifically (as you will in
-a moment).
+Now, whenever someone asks for a single `Courier`, Spring picks `RoadCourier`. The other bean, `AirCourier`, still
+exists, and you can still get it when you ask for it specifically (the next option shows how).
 
 `@Primary` is the right tool when one bean is the **normal choice** and the others are special cases.
-That is our situation: UPI is the shop's main way to pay.
+That is our situation too: UPI is the shop's main way to pay.
 :::
 
 :::step{type=task task=primary_gateway title="Your turn: make UPI the main gateway"}
 `UpiGateway.java` has opened at its TODO. Mark this bean as the one Spring should use when there is a
-choice. You will also need the import for the annotation: `org.springframework.context.annotation.Primary`.
-(In VS Code, the light-bulb quick fix can add the import for you.)
+choice. New import for this task, at the top of the file:
 
-Rebuild and run. The app starts again. Then:
+```java
+import org.springframework.context.annotation.Primary;
+```
+
+Build it again and start it:
+
+```bash run
+cd /workspace/06-dependency-injection && mvn -q -o package -DskipTests && java -jar target/dependency-injection.jar
+```
+
+This time the app starts. In a second terminal, pay Rs 50:
 
 ```bash run
 curl localhost:8080/pay/5000
@@ -179,16 +197,8 @@ The third option from the error message was "updating the consumer to accept mul
 you do not want *one* gateway, you want *all* of them. For example, the checkout page needs to show every
 payment method the shop accepts.
 
-You can ask Spring for a **list**:
-
-```java
-public GatewayController(List<PaymentGateway> all) {
-    this.all = all;
-}
-```
-
-When a constructor asks for `List<PaymentGateway>`, Spring gathers **every bean of that type** into the
-list and passes it in. Two gateways today, so the list has two items. Add a `WalletGateway` class
+You can ask Spring for a **list**. When a constructor has a parameter of the type `List<PaymentGateway>`, Spring gathers
+**every bean of that type** into the list and passes it in. Two gateways today, so the list has two items. Add a `WalletGateway` class
 tomorrow (with `@Component` and `implements PaymentGateway`), and it appears in the list automatically.
 `GatewayController` never changes.
 
@@ -233,7 +243,13 @@ In `GatewayController.java`:
 1. Add a field for a `List<PaymentGateway>`, and a constructor that takes the list and stores it.
 2. Make `GET /gateways` return the **names** of all gateways, sorted A to Z.
 
-Rebuild, run, and try:
+Stop the app in Terminal 1 (Ctrl+C), build it again and start it:
+
+```bash run
+cd /workspace/06-dependency-injection && mvn -q -o package -DskipTests && java -jar target/dependency-injection.jar
+```
+
+And ask for the gateways in the second terminal:
 
 ```bash run
 curl localhost:8080/gateways
@@ -243,16 +259,17 @@ You should see `["card","upi"]`. Notice that `@Primary` did not change anything 
 get all of them. Press **Check**.
 
 Usual slips: returning `List.of()` still (the TODO's placeholder), returning the gateway objects instead of their
-names, or forgetting `.sorted()`.
+names, or forgetting `.sorted()`. And writing the two names into the code by hand: the answer looks right today, but
+the wallet gateway of next year would be missing. Check tries your controller with other gateways, too.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Three beans implement `Notifier`, and none is `@Primary`. A class asks for `List<Notifier>`. What happens?
 :::
-- [ ] Start-up fails: three beans fit
-- [x] It works: the list holds all three
+- [ ] Start-up fails, because three beans fit
 - [ ] The list holds only the first one found
+- [x] It works, and the list holds all three
 :::explain
 "Required a single bean" only applies when you ask for one. A `List` asks for all of them, so any number
 is fine, including zero (an empty list).
@@ -263,9 +280,9 @@ is fine, including zero (an empty list).
 :::question
 `UpiGateway` is `@Primary`. A class asks for `@Qualifier("cardGateway") PaymentGateway gateway`. Which bean does it get?
 :::
-- [ ] UpiGateway, because it is primary
-- [x] CardGateway, because the qualifier names it
-- [ ] Start-up fails: the two annotations conflict
+- [x] `CardGateway`: the qualifier names it
+- [ ] `UpiGateway`: it is the primary bean
+- [ ] None: the app stops, because the two conflict
 :::explain
 `@Primary` is only the default. A `@Qualifier` asks for a specific bean by name, and that always wins.
 :::
@@ -275,9 +292,9 @@ is fine, including zero (an empty list).
 :::question
 Why does `CheckoutService` ask for `PaymentGateway` (the interface) and not `UpiGateway` (the class)?
 :::
-- [ ] Spring cannot inject classes, only interfaces
-- [x] So it works with any gateway, and switching providers does not change it
-- [ ] It is faster at run time
+- [ ] Spring can only inject interfaces, never classes
+- [x] It works with any gateway, and a new provider does not change it
+- [ ] A call through an interface is faster at run time
 :::explain
 Spring can inject classes too. Depending on the interface keeps `CheckoutService` independent of any one
 provider: loose coupling. It also makes testing easy (chapter 25): a test can pass in a fake gateway.

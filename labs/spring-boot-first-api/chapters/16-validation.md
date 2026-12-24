@@ -17,22 +17,27 @@ Reject bad products and bad customers with a clear 400, using validation annotat
 `NewProduct` is on the right: a name and a price, no rules at all. Start the app and send it nonsense:
 
 ```bash run
-cd 16-validation && mvn -q -o package -DskipTests && java -jar target/validation.jar
+cd /workspace/16-validation && mvn -q -o package -DskipTests && java -jar target/validation.jar
 ```
+
+In a second terminal:
 
 ```bash run
 curl -i -X POST localhost:8080/products -H "Content-Type: application/json" -d '{"name": "", "pricePaise": -5}'
 ```
 
 ```text
-HTTP/1.1 201
+HTTP/1.1 201 
 Location: /products/4
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 21:00:03 GMT
 
-{"id":4,"name":"","pricePaise":-5,"costPaise":0}
+{"id":4,"name":"","pricePaise":-5}
 ```
 
-That is what our lab machine answered: `201 Created`. The shop now sells a nameless product for minus five paise. Every client of the API can do
-this. Let's close the door.
+That is what our lab machine answered: `201 Created`. The shop now sells a nameless product for minus five paise. Every
+client of the API can do this. Let's close the door.
 :::
 
 :::step{type=concept title="Rules as annotations: Bean Validation"}
@@ -65,13 +70,15 @@ address is. That is documentation and enforcement in one place.
 :::step{type=concept title="The annotations you will use most"}
 A reference you can come back to. All come from `jakarta.validation.constraints`:
 
-- **`@NotNull`**: must be present (not null). Empty text is allowed.
+- **`@NotNull`**: must be present (not null). Empty text is allowed. (On an `int` it does nothing: an `int` is never null,
+  and Jackson already refuses a body without it, chapter 12.)
 - **`@NotBlank`**: text must have at least one non-space character. The usual choice for names.
 - **`@NotEmpty`**: a text, list or map must not be null or empty. Good for "at least one item".
 - **`@Size(min = .., max = ..)`**: length of a text, or size of a list.
 - **`@Min(..)`, `@Max(..)`**: number range (inclusive).
 - **`@Positive`**, **`@PositiveOrZero`**: greater than 0, or 0 and up.
-- **`@Email`**: looks like an email address.
+- **`@Email`**: looks like an email address. (It checks only the form. On our lab machine even `asha@shop` passed; whether
+  someone reads mail there, only a mail can show.)
 - **`@Pattern(regexp = "...")`**: matches a regular expression.
 - **`@Past`**, **`@Future`**: a date before or after now.
 
@@ -104,17 +111,41 @@ and nothing is checked. If your rules "do not work", look for `@Valid` first.
 Two changes:
 
 1. In `NewProduct.java`: the `name` must not be blank and at most **40** characters; `pricePaise` must be
-   **positive**. (Imports from `jakarta.validation.constraints`.)
-2. In `ProductController.java`, switch validation on for the `create` method's body (import
-   `jakarta.validation.Valid`).
+   **positive**.
+2. In `ProductController.java`, switch validation on for the `create` method's body.
 
-Rebuild, run, and send the same nonsense again:
+Every annotation needs its `import` line, in the file where you use it. For `NewProduct.java`, below the `package` line:
+
+```java
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+```
+
+And for `ProductController.java`:
+
+```java
+import jakarta.validation.Valid;
+```
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/16-validation && mvn -q -o package -DskipTests && java -jar target/validation.jar
+```
+
+In the second terminal, send the same nonsense again, and then a good product:
 
 ```bash run
 curl -i -X POST localhost:8080/products -H "Content-Type: application/json" -d '{"name": "", "pricePaise": -5}'
 ```
 
-This time: `400 Bad Request`, and nothing is saved. A valid product still gets `201`. Press **Check**.
+```bash run
+curl -i -X POST localhost:8080/products -H "Content-Type: application/json" -d '{"name": "Vada pav", "pricePaise": 2500}'
+```
+
+This time the nonsense gets `400 Bad Request`, and nothing is saved. The good product still gets `201`, with the id 4: that
+number was never used up. Press **Check**.
 
 Usual slips: the rules written but `@Valid` forgotten (everything is still accepted), `@Positive` from the wrong
 package (it must be `jakarta.validation.constraints.Positive`), or `@Size(40)` instead of `@Size(max = 40)` (that
@@ -125,22 +156,25 @@ does not compile: `@Size` has no single value).
 Look at the 400 the client received:
 
 ```text
-HTTP/1.1 400
+HTTP/1.1 400 
 Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 21:32:43 GMT
+Connection: close
 
-{"timestamp":"2026-11-21T11:54:01.646+00:00","status":400,"error":"Bad Request","path":"/products"}
+{"timestamp":"2026-12-23T21:32:43.274Z","status":400,"error":"Bad Request","path":"/products"}
 ```
 
 It says *something* was wrong, but not what. Now look at the server's log in Terminal 1. Spring logged the full
 story; on our lab machine it was one very long line, shortened here:
 
 ```text
-Resolved [MethodArgumentNotValidException: Validation failed for argument [0] ... with 2 errors:
-  [Field error in object 'newProduct' on field 'name': rejected value []; ... default message [must not be blank]]
-  [Field error in object 'newProduct' on field 'pricePaise': rejected value [-5]; ... default message [must be greater than 0]]
+Resolved [org.springframework.web.bind.MethodArgumentNotValidException: Validation failed for argument [0] ... with 2 errors:
+ [Field error in object 'newProduct' on field 'pricePaise': rejected value [-5]; ... default message [must be greater than 0]]
+ [Field error in object 'newProduct' on field 'name': rejected value []; ... default message [must not be blank]] ]
 ```
 
-Everything is there: **which field**, **what value was sent**, and **a message** for each rule that failed.
+(Your two errors may stand in the other order.) Everything is there: **which field**, **what value was sent**, and **a message** for each rule that failed.
 `MethodArgumentNotValidException` is the exception Spring throws when `@Valid` fails, and it carries all of
 those errors.
 
@@ -154,11 +188,11 @@ The second task validates customers, and an Indian mobile number needs `@Pattern
 expression** (a "regex"): a small language for describing text. You only need a few pieces:
 
 - `[0-9]` matches **one digit** (any character from 0 to 9).
-- `{10}` after something means **exactly 10 times**.
-- So **`[0-9]{10}`** means "exactly ten digits, nothing else".
+- `{6}` after something means **exactly 6 times**.
+- So **`[0-9]{6}`** means "exactly six digits, nothing else". That is the form of an Indian PIN code.
 
-`@Pattern` checks the **whole** value against the expression, so `98765` (too short), `98765432101` (too
-long) and `98765-43210` (a dash) all fail, and `9876543210` passes.
+`@Pattern` checks the **whole** value against the expression, so `56001` (too short), `5600011` (too long) and `560 001`
+(a space) all fail, and `560001` passes.
 
 A few more you will meet: `[A-Z]` one capital letter, `[a-z]+` one or more small letters, `\\d` (written
 with two backslashes in Java) is another way to say a digit. Regexes can get complicated; keep yours short
@@ -166,10 +200,20 @@ and add a comment saying what it means.
 :::
 
 :::step{type=task task=validate_customer title="Your turn: validate new customers"}
-In `NewCustomer.java`: `name` must not be blank; `email` must not be blank and must be an email address;
-`phone` must be exactly 10 digits. Then switch validation on in `CustomerController`.
+In `NewCustomer.java`: `name` must not be blank; `email` is required and must be an email address; `phone` is required
+and must be exactly 10 digits. (Remember that most rules accept a missing value.) Then switch validation on in
+`CustomerController`.
 
-Rebuild, run, and try a bad phone, then a good customer:
+The imports work as in the first task: `Valid` for the controller, and for `NewCustomer.java` one line for each rule you
+use. `Email`, `Pattern` and `NotNull` are in the package of `NotBlank`, `jakarta.validation.constraints`.
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/16-validation && mvn -q -o package -DskipTests && java -jar target/validation.jar
+```
+
+And try a bad phone, then a good customer, in the second terminal:
 
 ```bash run
 curl -i -X POST localhost:8080/customers -H "Content-Type: application/json" -d '{"name": "Asha", "email": "asha@shop.in", "phone": "98765"}'
@@ -181,17 +225,17 @@ curl -i -X POST localhost:8080/customers -H "Content-Type: application/json" -d 
 
 `400`, then `201` (that is what our lab machine answered). Press **Check**.
 
-Usual slips: only `@Email` on the email (a missing email then passes; add `@NotBlank`), or `@Pattern(regexp =
-"[0-9]{10}")` on a number type (a pattern needs a `String`; keep `phone` as text).
+Usual slips: only `@Email` on the email, or only `@Pattern` on the phone (a missing value then passes; combine the rule
+with `@NotBlank` or `@NotNull`), or `@Pattern` on a number type (a pattern needs a `String`; keep `phone` as text).
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 `NewProduct` has `@NotBlank String name`, but the controller parameter is `@RequestBody NewProduct body` (no `@Valid`). A blank name arrives. What happens?
 :::
-- [ ] 400 Bad Request
-- [x] The product is saved with a blank name: nothing triggered the validation
-- [ ] 500 Internal Server Error
+- [ ] The client gets a 400 that names the field
+- [x] The product is saved with the blank name: nobody asked for a check
+- [ ] The client gets a 500, because the rule is broken
 :::explain
 The annotations describe rules; `@Valid` makes Spring check them. Without it, the body goes straight to
 your method.
@@ -202,9 +246,9 @@ your method.
 :::question
 `email` has only `@Email`. A request leaves out the email entirely. Is it valid?
 :::
-- [x] Yes: like most rules, @Email accepts null
-- [ ] No: @Email requires a value
-- [ ] It depends on the JSON library
+- [x] Yes: `@Email` accepts a missing value
+- [ ] No: `@Email` also means that it is required
+- [ ] No: Spring refuses every `null` in a body
 :::explain
 "If there is a value, it must look like an email." To require it, add `@NotBlank` (or `@NotNull`) as well.
 :::
@@ -212,13 +256,14 @@ your method.
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-Which value matches `@Pattern(regexp = "[0-9]{6}")`?
+The shop prints coupon codes. Which one matches `@Pattern(regexp = "[A-Z]{3}[0-9]{2}")`?
 :::
-- [ ] 56001
-- [x] 560001
-- [ ] 560 001
+- [ ] KUL5
+- [ ] kul50
+- [x] KUL50
 :::explain
-Exactly six digits, nothing else: five is too few, and a space is not a digit.
+Three capital letters, then exactly two digits, and nothing else. `KUL5` has one digit too few, and `kul50` has small
+letters.
 :::
 :::
 
@@ -230,8 +275,10 @@ That text is what the client will see in chapter 17.
 `@Valid` on the nested field too, or on the list's type: `List<@Valid OrderLine> lines`. Otherwise the inner
 objects are not checked. The capstone (chapter 30) uses exactly this.
 
-**Path and query parameters.** Put `@Validated` on the controller class, and then rules like
-`@RequestParam @Min(0) int maxPrice` work too.
+**Path and query parameters.** Rules work there too: with `@RequestParam @Min(0) int maxPrice`, the request
+`?maxPrice=-5` gets a 400. You need nothing else for it. In older code you will see `@Validated` on the controller class,
+which was needed before Spring 6.1. Leave it out: we tried it on our lab machine, and with `@Validated` the same request
+answered 500.
 
 **Your own rule.** For a rule no annotation covers ("delivery date must be on a working day"), you can write
 a custom constraint annotation with a small validator class. Simple checks that need the database (is this

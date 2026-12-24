@@ -13,6 +13,6 @@ public class WebConfig implements WebMvcConfigurer {
         this.handledBy = handledBy;
     }
 
-    // TODO (task handled_by_interceptor): register handledBy (override addInterceptors), for the API's paths
-    // only: /api/** (not /ping).
+    // TODO (task handled_by_interceptor): register handledBy for the API's paths only: everything below /api,
+    // at any depth (not /ping).
 }

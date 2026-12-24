@@ -1,6 +1,6 @@
 package com.shop.product;
 
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 
 // TODO (task controller_test): test ProductController without starting the whole app. Use MockMvc, and
 // replace ProductService with a mock (@MockitoBean). Write at least two tests:

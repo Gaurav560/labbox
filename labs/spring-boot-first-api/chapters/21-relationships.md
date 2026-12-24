@@ -88,13 +88,13 @@ Three details to read slowly:
 :::step{type=try title="The project, unmapped" file="21-relationships/src/main/java/com/shop/order/OrderItem.java" line="21-23"}
 This chapter's project has `CustomerOrder` (in a table called `orders`, because `order` is a reserved word in
 SQL) and `OrderItem`. Look at `OrderItem.java` on the right: the `order` field is a plain field, with no
-mapping. Run the app:
+mapping. Build the app and start it in Terminal 1:
 
 ```bash run
-cd 21-relationships && mvn -q -o package -DskipTests && java -jar target/relationships.jar
+cd /workspace/21-relationships && mvn -q -o package -DskipTests && java -jar target/relationships.jar
 ```
 
-It fails at start-up. Among the error lines, on our lab machine:
+It stops at start-up. As in chapter 19, look for the last line that begins with `Caused by:`
 
 ```text
 Caused by: org.hibernate.MappingException: Basic collection has element type 'com.shop.order.OrderItem' which is not a known basic type (attribute is not annotated '@ElementCollection', '@OneToMany', or '@ManyToMany')
@@ -115,7 +115,25 @@ column of `order_item`. Until you tell JPA "these are two sides of a relationshi
 2. In **`CustomerOrder.java`**, map the `items` list as the **one** side: mapped by the `order` field of
    `OrderItem`, with all operations cascading to the items.
 
-The annotations come from `jakarta.persistence`. Rebuild and run, then ask for Asha's order:
+New imports, first for `OrderItem.java`, then for `CustomerOrder.java`:
+
+```java
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+```
+
+```java
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.OneToMany;
+```
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/21-relationships && mvn -q -o package -DskipTests && java -jar target/relationships.jar
+```
+
+Then ask for Asha's order in the second terminal:
 
 ```bash run
 curl localhost:8080/orders/1
@@ -125,11 +143,16 @@ curl localhost:8080/orders/1
 {"id":1,"customer":"Asha","items":2,"totalPaise":9400}
 ```
 
-Two items: 2 x Rs 20 + 3 x Rs 18 = Rs 94 (9400 paise). That is the answer our lab machine gave. Press **Check**.
+Two items: 2 x Rs 20 + 3 x Rs 18 = Rs 94 (9400 paise). Press **Check**.
 
-Usual slips: `@JoinColumn` on `CustomerOrder.items` instead of on `OrderItem.order` (the column lives in
-`order_item`), `mappedBy = "orders"` or `"customerOrder"` (it must be the *field's* name in `OrderItem`: `order`),
-or annotations imported from a package other than `jakarta.persistence`.
+Usual slips:
+
+- `mappedBy` is missing. The app starts, but Asha's order says `"items":0`. Hibernate made an extra table for the list,
+  `orders_items`, and that table is empty.
+- `mappedBy = "orders"` or `"customerOrder"`. It must be the *field's* name in `OrderItem`: `order`. With another name the
+  app stops with `... is 'mappedBy' a property named 'orders' which does not exist in the target entity`.
+- `@JoinColumn` on `CustomerOrder.items` instead of on `OrderItem.order`. The column lives in `order_item`.
+- `cascade` is missing. Nothing looks wrong yet, but a new order would be saved without its items.
 :::
 
 :::step{type=concept title="Lazy loading: items arrive when you touch them"}
@@ -143,9 +166,23 @@ be wasted work.
 There is one condition: the lazy loading needs an open connection to the database (a **persistence context**,
 JPA's working session) at the moment you touch the list. That is why `OrderService`'s methods are marked
 `@Transactional(readOnly = true)`: the session stays open for the whole method, so the items can still be
-loaded inside it. Touch a lazy list after the session is closed, and you get the infamous
-`LazyInitializationException`. (Chapter 23 is all about `@Transactional`; for now, read it as "keep the database
-session open for this method".)
+loaded inside it. (Chapter 23 is all about `@Transactional`; for now, read it as "keep the database session open for this
+method".)
+
+Touch a lazy list after the session is closed, and you get the infamous `LazyInitializationException`. We removed the
+`@Transactional` line from `summary` to see it. `GET /orders/1` answered with a 500, and the log said:
+
+```text
+org.hibernate.LazyInitializationException: Cannot lazily initialize collection of role 'com.shop.order.CustomerOrder.items' with key '1' (no session)
+```
+
+**The warning from chapter 19.** Now you can read the warning about `spring.jpa.open-in-view` that stood in the log of the
+last two chapters. By default this setting is `true`: Spring opens a session when a web request arrives and keeps it open
+until the answer is written. Lazy lists then work everywhere, also after your `@Transactional` method has ended. That
+sounds friendly, but queries now run in places where nobody expects them, and each request can hold its database
+connection longer. So Spring Boot warns you. This project says `spring.jpa.open-in-view=false` in its
+`application.properties`: the session lives exactly as long as the `@Transactional` method, a mistake shows itself at once,
+and the warning is gone.
 :::
 
 :::step{type=example title="The N+1 problem, in the SQL log"}
@@ -155,17 +192,23 @@ Lazy loading has a trap. Look at `OrderService.summaries()`:
 return repository.findAll().stream().map(OrderService::toSummary).toList();
 ```
 
-and `toSummary` calls `o.getItems()` for each order. Run the app with SQL logging, and ask for all orders:
+and `toSummary` calls `o.getItems()` for each order. Stop the app in Terminal 1 with `Ctrl+C`, and start it with SQL logging:
 
 ```bash run
-java -jar target/relationships.jar --spring.jpa.show-sql=true
+cd /workspace/21-relationships && java -jar target/relationships.jar --spring.jpa.show-sql=true
 ```
+
+Ask for all orders in the second terminal:
 
 ```bash run
 curl localhost:8080/orders
 ```
 
-Count the queries in the log. On our lab machine (the item columns shortened to `...`):
+```text
+[{"id":1,"customer":"Asha","items":2,"totalPaise":9400},{"id":2,"customer":"Ravi","items":1,"totalPaise":3000},{"id":3,"customer":"Meera","items":2,"totalPaise":5600},{"id":4,"customer":"Kabir","items":1,"totalPaise":8800},{"id":5,"customer":"Zoya","items":1,"totalPaise":6000}]
+```
+
+Now count the queries in the log of Terminal 1 (we shortened the item columns to `...`):
 
 ```text
 Hibernate: select co1_0.id,co1_0.customer from orders co1_0
@@ -180,8 +223,9 @@ Hibernate: select ... from order_item i1_0 where i1_0.order_id=?
 six queries. That is **N+1**: N orders, plus 1.
 
 Six queries sounds harmless. But on a real server each one is a round trip to the database server over the network,
-which typically takes a millisecond or more. (Here, H2 runs inside the app, so a round trip is much cheaper.) With 500 orders on an admin page, it is 501 round trips, and the page takes seconds. The
-Java code looks the same either way, which is why this problem hides so well. The SQL log is how you see it.
+which typically takes a millisecond or more. (Here, H2 runs inside the app, so a round trip is much cheaper.) With 500
+orders on an admin page it is 501 round trips, one after the other, and the page becomes slow. The Java code looks the same
+either way, which is why this problem hides so well. The SQL log is how you see it.
 :::
 
 :::step{type=concept title="The fix: JOIN FETCH in one query"}
@@ -200,47 +244,67 @@ List<Post> findAllWithComments();
 - `join fetch p.comments`: "and fetch each post's `comments` in the same query".
 - `distinct`: in SQL, a join returns one row per comment, so a post with three comments comes back as three rows.
   Older Hibernate (version 5) then put that post three times in your list, and `distinct` removed the copies.
-  Hibernate 6, the version in this lab, removes them by itself: we tried the query without `distinct` on our lab
-  machine, and each order still came back once. You will see `distinct` in a great deal of existing code, and it
-  does no harm, so this chapter keeps it.
+  Since version 6, Hibernate removes them by itself. This lab has version 7.4: we tried the query without `distinct`, and
+  each order still came back once. You will see `distinct` in a great deal of existing code, and it does no harm, so this
+  chapter keeps it.
 
-Hibernate turns it into one SQL `select ... from post join comment on ...`, and every post comes back with its
-comments already loaded. No lazy loading, no extra queries.
-
-Here is what this does for our shop, measured on our lab machine once the task below was done:
+Hibernate turns it into one SQL `select ... from post join comment on ...`, and the posts come back with their
+comments already loaded. No lazy loading, no extra queries. Here is what `join fetch` does for our shop:
 
 :::diagram{name="n-plus-one"}
 GET /orders on our lab machine: six queries before the fix, one after, for the same five orders.
 :::
+
+**`left join fetch` keeps the lonely ones.** A join gives a row only where both sides have a partner. A post without any
+comment has no partner, so `join fetch` leaves it out, and no error tells you. Write **`left join fetch`** and it stays:
+"every post, and its comments if it has any". We tried both on our shop, with a sixth order, Farah's, that had no items yet.
+With `join fetch`, `GET /orders` listed five orders. Farah's was missing. With `left join fetch` it listed all six, hers as
+`{"id":6,"customer":"Farah","items":0,"totalPaise":0}`. When a query takes the place of `findAll()`, this is what you want.
 :::
 
 :::step{type=task task=fix_n_plus_one title="Your turn: one query for the order list"}
-1. In `OrderRepository`, add a method with a `@Query` that loads **every order with its items** using
-   `join fetch` (and `distinct`). (`Query` is `org.springframework.data.jpa.repository.Query`.)
+1. In `OrderRepository`, add a method with a `@Query` that loads **every order together with its items**, also an order that
+   has no items yet.
 2. In `OrderService.summaries()`, call it instead of `findAll()`.
 
-Rebuild, run with `--spring.jpa.show-sql=true`, and request `/orders` again. Now there is **one** query:
+New import for `OrderRepository.java`:
 
-```text
-Hibernate: select distinct co1_0.id,co1_0.customer,i1_0.order_id,i1_0.id,... from orders co1_0 join order_item i1_0 on co1_0.id=i1_0.order_id
+```java
+import org.springframework.data.jpa.repository.Query;
 ```
 
-That is the query our lab machine logged, in full: `select distinct co1_0.id,co1_0.customer,i1_0.order_id,i1_0.id,
-i1_0.price_paise,i1_0.product,i1_0.quantity from orders co1_0 join order_item i1_0 on co1_0.id=i1_0.order_id`. Same
-JSON answer, one round trip instead of six. The check counts the SQL statements. Press **Check**.
+Build and start again in Terminal 1, with the SQL log on:
 
-Usual slips: `join` without `fetch` (that joins in the query but still leaves the lists lazy, so the extra queries
-come back), or writing table names (`orders`, `order_item`) in JPQL instead of the entity and field names
-(`CustomerOrder`, `o.items`).
+```bash run
+cd /workspace/21-relationships && mvn -q -o package -DskipTests && java -jar target/relationships.jar --spring.jpa.show-sql=true
+```
+
+Ask for all orders in the second terminal:
+
+```bash run
+curl localhost:8080/orders
+```
+
+The JSON is the same as before. But now Terminal 1 shows **one** query:
+
+```text
+Hibernate: select distinct co1_0.id,co1_0.customer,i1_0.order_id,i1_0.id,i1_0.price_paise,i1_0.product,i1_0.quantity from orders co1_0 left join order_item i1_0 on co1_0.id=i1_0.order_id
+```
+
+One round trip instead of six. The check counts the SQL statements, and it adds an order without items. Press **Check**.
+
+Usual slips: `join` without `fetch` (we tried it: the query joins, but the lists stay lazy, and all the extra queries come
+back), or writing table names (`orders`, `order_item`) in JPQL instead of the entity and field names (`CustomerOrder`,
+`o.items`). With the table name the app stops with `Could not resolve root entity 'orders'`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 In a one-to-many between Order and OrderItem, which table has the foreign key column?
 :::
-- [ ] orders
-- [x] order_item
-- [ ] A third table
+- [ ] `orders`, because an order has the items
+- [x] `order_item`, the table of the items
+- [ ] A third table that links the two
 :::explain
 The link lives on the "many" side: each item row stores its order's id. That is why `@JoinColumn` goes on
 `OrderItem.order`, and `mappedBy` on `CustomerOrder.items`.
@@ -251,9 +315,9 @@ The link lives on the "many" side: each item row stores its order's id. That is 
 :::question
 A page lists 200 orders and shows each order's item count, using `findAll()` and lazy items. How many queries run?
 :::
-- [ ] 1
-- [ ] 2
-- [x] 201
+- [ ] 1, because `findAll()` loads everything at once
+- [ ] 2, one for the orders and one for all the items
+- [x] 201, one for the orders and one for each order
 :::explain
 One for the orders, then one per order when its items are touched: N+1. A `join fetch` query makes it one.
 :::
@@ -263,9 +327,9 @@ One for the orders, then one per order when its items are touched: N+1. A `join 
 :::question
 What does `mappedBy = "order"` on `CustomerOrder.items` say?
 :::
-- [ ] Create a column called order in the orders table
-- [x] This list is the same relationship as the order field in OrderItem, which owns the foreign key
-- [ ] Sort the items by order
+- [x] The field `order` of the item owns the link
+- [ ] The table `orders` gets a column called `order`
+- [ ] The items in the list are sorted by their order
 :::explain
 Without `mappedBy`, JPA would treat the list as a second, separate relationship (and create a join table for
 it). With it, both sides describe one link: the `order_id` column.
@@ -274,15 +338,17 @@ it). With it, both sides describe one link: the `order_id` column.
 
 :::step{type=deep-dive title="Go deeper: EAGER, entity graphs, and returning entities as JSON"}
 **Why not make it EAGER?** `@OneToMany(fetch = FetchType.EAGER)` loads items every time an order is loaded,
-everywhere, even where nobody needs them, and often still with extra queries. Keep relationships lazy, and fetch
-what each use case needs (`join fetch`, or `@EntityGraph(attributePaths = "items")` on a repository method).
+everywhere, even where nobody needs them. And it does not even cure N+1: we tried it, and `findAll()` still ran six queries.
+Keep relationships lazy, and fetch what each use case needs (`left join fetch`, or
+`@EntityGraph(attributePaths = "items")` on a repository method, which makes the same left join).
 
 **@ManyToOne is eager by default.** The other direction (an item loading its order) is eager unless you write
 `@ManyToOne(fetch = FetchType.LAZY)`, which is a good habit on large models.
 
-**Never return entities with relationships as JSON.** Jackson would follow `order.items`, then `item.order`,
-then `order.items`... forever (or until a stack overflow), and touch lazy lists outside the session. That is why
-this project returns an `OrderSummary` DTO (chapter 12): you decide exactly what is loaded and sent.
+**Never return entities with relationships as JSON.** Jackson follows `order.items`, then `item.order`, then `order.items`
+again, and so on. We tried it: Jackson gave up with `Document nesting depth (501) exceeds the maximum allowed (500...)`, and
+the client got a 500. And with `open-in-view=false` it does not even come that far, because the lazy list has no session any
+more. That is why this project returns an `OrderSummary` DTO (chapter 12): you decide exactly what is loaded and sent.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -292,9 +358,10 @@ You can now map and load related data, efficiently:
 - **`@ManyToOne` + `@JoinColumn(name = "...")`** on the owning (many) side; **`@OneToMany(mappedBy = "...")`** on
   the other; **`cascade = CascadeType.ALL`** to save and delete them together.
 - `@OneToMany` collections are **lazy** by default: loaded when first touched, inside an open session
-  (`@Transactional`).
+  (`@Transactional`). `spring.jpa.open-in-view=false` makes that session end with the method.
 - **N+1**: a list of N entities plus one query per entity for a lazy relationship. Spot it in the SQL log.
-- Fix it with **`@Query("select distinct o from Order o join fetch o.items")`** (JPQL talks about entities and fields).
+- Fix it with a `@Query` in **JPQL** (it talks about entities and fields) that has a **`join fetch`**, or a
+  **`left join fetch`** when parents without children must stay in the list.
 - Return **DTOs**, not entities with relationships.
 
 :::photo{src="/lesson-images/spring/spring-21-notes.webp" alt="Sketchnote: Relationships and N+1. A foreign key on the many side links rows; JPA maps it to Java references. Flow: @ManyToOne with @JoinColumn, @OneToMany with mappedBy, lazy list, join fetch. Remember: @OneToMany lists are lazy by default and load when touched; N+1 means one query per row; read the SQL log; join fetch loads them in one query." ai="true"}

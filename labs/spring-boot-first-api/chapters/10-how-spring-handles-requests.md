@@ -60,7 +60,7 @@ Spring can narrate every request in its log. Start this chapter's project with w
 way up (`TRACE` is the most detailed log level):
 
 ```bash run
-cd 10-how-spring-handles-requests && mvn -q -o package -DskipTests && java -jar target/requests.jar --logging.level.org.springframework.web=TRACE
+cd /workspace/10-how-spring-handles-requests && mvn -q -o package -DskipTests && java -jar target/requests.jar --logging.level.org.springframework.web=TRACE
 ```
 
 First look at the **start-up** part of the log. Among the lines, Spring lists every route it registered, per
@@ -70,7 +70,7 @@ controller. On our lab machine:
 c.s.c.CartController:
 	{POST [/cart/items/{item}]}: add(String)
 	{GET [/cart]}: cart()
-o.s.b.a.w.s.e.BasicErrorController:
+o.s.b.w.a.e.BasicErrorController:
 	{ [/error]}: error(HttpServletRequest)
 	{ [/error], produces [text/html]}: errorHtml(HttpServletRequest,HttpServletResponse)
 ...
@@ -79,7 +79,8 @@ o.s.b.a.w.s.e.BasicErrorController:
 
 That is the handler mapping table, being built: 4 routes. (`c.s.c.CartController` is
 `com.shop.cart.CartController`, shortened. `BasicErrorController` is Spring Boot's own controller that writes error
-answers: JSON for programs, and the HTML Whitelabel page for browsers, chapter 3. More on it in chapter 17.)
+answers: JSON for programs, and the HTML Whitelabel page for browsers, chapter 3. In chapter 17 you replace some of its
+answers with better ones.)
 
 Now send a request from a second terminal:
 
@@ -109,7 +110,7 @@ case they hold passwords.) Leave the app running for the next steps.
 :::
 
 :::step{type=concept title="404, 405, 406: three different no's"}
-The journey also explains three error codes precisely, because each one comes from a different step:
+The journey also explains three error codes precisely, because we now know at which step each one comes up:
 
 - **404 Not Found** (step 3): no route matches the **path** at all.
 - **405 Method Not Allowed** (step 3): the path exists, but not for that **method**. You saw this in
@@ -133,15 +134,15 @@ it *can* produce. This step, choosing the format from the
 `Accept` header, is called **content negotiation**. Browsers and curl send "anything is fine" by default,
 so you rarely see 406, but now you know exactly what it means when you do.
 
-Stop the app with Ctrl+C.
+Stop the app: click into Terminal 1 and press Ctrl+C.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 The app has only `@GetMapping("/cart")`. A client sends `DELETE /cart`. Which status comes back?
 :::
-- [ ] 404 Not Found
 - [x] 405 Method Not Allowed
+- [ ] 404 Not Found
 - [ ] 200 with an empty body
 :::explain
 The handler mapping knows the path `/cart`, but only for GET. A known path with an unknown method is
@@ -185,7 +186,19 @@ The class-level path is joined in front of every method's path. A method mapping
 Give `CartController` the prefix `/api/v1`, once, on the class, so its endpoints become
 `GET /api/v1/cart` and `POST /api/v1/cart/items/{item}`. Do not change the method mappings.
 
-The import is `org.springframework.web.bind.annotation.RequestMapping`. Rebuild and run, then:
+New import for this task, at the top of the file:
+
+```java
+import org.springframework.web.bind.annotation.RequestMapping;
+```
+
+Then build and start the app again in Terminal 1 (this time without the TRACE setting, so the log stays short):
+
+```bash run
+cd /workspace/10-how-spring-handles-requests && mvn -q -o package -DskipTests && java -jar target/requests.jar
+```
+
+And in the second terminal, use the new path once and the old path once:
 
 ```bash run
 curl -X POST localhost:8080/api/v1/cart/items/kulfi; echo; curl -i localhost:8080/cart
@@ -193,8 +206,9 @@ curl -X POST localhost:8080/api/v1/cart/items/kulfi; echo; curl -i localhost:808
 
 The first adds kulfi and shows `["kulfi"]`. The second, the old path, is now 404. Press **Check**.
 
-Usual slip: the prefix added to each method as well as to the class (then the path becomes
-`/api/v1/api/v1/cart`).
+Usual slips: the prefix added to each method as well as to the class (then the path becomes
+`/api/v1/api/v1/cart`), or the path written into `@RestController("/api/v1")` (that only gives the bean a name; no path
+changes).
 :::
 
 :::step{type=concept title="Same path, different methods" file="10-how-spring-handles-requests/src/main/java/com/shop/cart/CartController.java"}
@@ -202,27 +216,46 @@ The handler mapping matches on the **method and the path together**. That is wha
 path for different actions on the same thing:
 
 ```java
-@GetMapping("/cart")       // GET    /api/v1/cart  -> read the cart
-public List<String> cart() { ... }
+@GetMapping("/orders/{id}")       // GET    /api/v1/orders/7  -> read order 7
+public Order one(@PathVariable long id) { ... }
 
-@DeleteMapping("/cart")    // DELETE /api/v1/cart  -> empty the cart
-public List<String> empty() { ... }
+@DeleteMapping("/orders/{id}")    // DELETE /api/v1/orders/7  -> cancel order 7
+public void cancel(@PathVariable long id) { ... }
 ```
 
-Two Java methods, one path, no conflict: `GET /api/v1/cart` goes to `cart()` and `DELETE /api/v1/cart`
-goes to `empty()`. This is the REST style from chapter 1, in code: the path names the thing (the cart), the
+Two Java methods, one path, no conflict: `GET /api/v1/orders/7` goes to `one` and `DELETE /api/v1/orders/7`
+goes to `cancel`. This is the REST style from chapter 1, in code: the path names the thing (order 7), the
 HTTP method says what to do with it.
 
-What would be a conflict? Two methods with the same HTTP method **and** the same path. Spring refuses to
-start, with an "Ambiguous mapping" error naming both methods. That is good: it catches the mistake
-immediately.
+What would be a conflict? Two methods with the same HTTP method **and** the same path. We tried it on our lab machine,
+with two `GET /wishlist` methods in one controller. Spring refused to start, and named both of them:
+
+```text
+Ambiguous mapping. Cannot map 'wishController' method 
+com.shop.cart.WishController#v2()
+to {GET [/wishlist]}: There is already 'wishController' bean method
+com.shop.cart.WishController#v1() mapped.
+```
+
+That is good: it catches the mistake at start-up, before any customer meets it.
 :::
 
 :::step{type=task task=method_routing title="Your turn: DELETE empties the cart"}
 At the second TODO in `CartController`, add a method for **DELETE** on the cart's path (the same path as
-the GET above it). It clears the cart's items and returns the list (now empty).
+the GET above it). It clears the cart's items and returns the list (now empty). A `List` has a method that removes
+everything in it: `clear()`. New import:
 
-Rebuild, run, and try the whole conversation:
+```java
+import org.springframework.web.bind.annotation.DeleteMapping;
+```
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/10-how-spring-handles-requests && mvn -q -o package -DskipTests && java -jar target/requests.jar
+```
+
+And try the whole conversation in the second terminal:
 
 ```bash run
 curl -X POST localhost:8080/api/v1/cart/items/samosa; echo; curl -X DELETE localhost:8080/api/v1/cart; echo; curl localhost:8080/api/v1/cart
@@ -253,11 +286,12 @@ by the customer. Keep this in the back of your mind: **a controller field is sha
 :::question
 A class has `@RequestMapping("/api/v1/products")`, and a method has `@GetMapping("/{id}")`. Which request reaches the method?
 :::
-- [ ] GET /{id}
 - [ ] GET /products/7
 - [x] GET /api/v1/products/7
+- [ ] GET /api/v1/products?id=7
 :::explain
-The class path is joined in front of the method path: `/api/v1/products` + `/{id}`.
+The class path is joined in front of the method path: `/api/v1/products` + `/{id}`. The id is a part of the path here, not an
+option behind a `?`.
 :::
 :::
 
@@ -265,9 +299,9 @@ The class path is joined in front of the method path: `/api/v1/products` + `/{id
 :::question
 Which part of Spring decides which of your methods handles a request?
 :::
-- [ ] Tomcat
-- [x] The handler mapping, consulted by the DispatcherServlet
-- [ ] Jackson
+- [ ] Tomcat, the web server that receives the request
+- [ ] Jackson, the library that reads the request's body
+- [x] The handler mapping, with its table of paths
 :::explain
 Tomcat only delivers the request to the DispatcherServlet; the handler mapping looks up (method, path) in
 the table built at start-up. Jackson converts JSON.
@@ -278,9 +312,9 @@ the table built at start-up. Jackson converts JSON.
 :::question
 Your method ran, but the client gets 406. What is wrong?
 :::
-- [ ] The path is not mapped
-- [ ] The method threw an exception
-- [x] The client's Accept header asks for a format Spring cannot write
+- [x] The client accepts no format that Spring can write
+- [ ] No method of the app is mapped to this path
+- [ ] Your method ended with an exception that nobody caught
 :::explain
 406 comes from content negotiation, after your method has run: the client wants (say) XML, and only JSON
 can be produced.
@@ -298,6 +332,11 @@ numbers of slow connections, but harder to write and debug. Most Spring Boot ser
 one-thread-per-request model you learned here, and since Java 21, **virtual threads**
 (`spring.threads.virtual.enabled=true`) let MVC handle huge numbers of waiting requests too, with the same
 simple code.
+
+**Versions without a path.** Since Spring Boot 4, Spring can also pick the method by version, on one and the same path.
+You write `@GetMapping(path = "/cart", version = "2")`, and one setting says where the client puts the version, for
+example `spring.mvc.apiversion.use.header=X-API-Version`. A version in the path, as in this chapter, stays the most
+common way, because everyone can see it in the address.
 :::
 
 :::step{type=recap title="What you can do now"}

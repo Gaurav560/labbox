@@ -23,7 +23,7 @@ before_you_start:
     why: Every chapter writes Java classes; Spring adds annotations on top of ordinary Java.
     lab: java-basics
     where: chapters 1 to 12
-image: labbox/spring-boot-first-api:v1
+image: labbox/spring-boot-first-api:v2
 resources: m
 workspace:
   mount_path: /workspace
@@ -89,11 +89,11 @@ chapters:
         title: "Add the Actuator starter"
         hints:
           - "A new library means a new dependency block inside dependencies in pom.xml."
-          - "Copy the shape of the spring-boot-starter-web block: a groupId and an artifactId, and no version."
+          - "Copy the shape of the spring-boot-starter-webmvc block: a groupId and an artifactId, and no version."
           - "The groupId is org.springframework.boot and the artifactId is spring-boot-starter-actuator."
         examples:
           - call: "GET /actuator/health"
-            gives: "{\"status\":\"UP\"}"
+            gives: "{\"groups\":[\"liveness\",\"readiness\"],\"status\":\"UP\"}"
       - id: project_identity
         title: "Name the project shop-api"
         hints:
@@ -443,7 +443,7 @@ chapters:
         title: "validate NewCustomer"
         hints:
           - "Three components, three rules: name, email and phone."
-          - "Use @NotBlank on name, @NotBlank and @Email on email, and @Pattern on phone."
+          - "Use @NotBlank on name, @NotBlank and @Email on email, and @NotNull and @Pattern on phone."
           - "The phone pattern is the regular expression for exactly ten digits; then add @Valid in CustomerController."
         examples:
           - call: "POST /customers with \"phone\": \"98765\""
@@ -568,8 +568,8 @@ chapters:
         title: "one query for the order list"
         hints:
           - "findAll() loads the orders; each getItems() then runs one more query."
-          - "Add a repository method with @Query using JOIN FETCH, so items load with their orders."
-          - "The JPQL is select distinct o from CustomerOrder o join fetch o.items; call that method in summaries()."
+          - "Add a repository method with @Query using join fetch, so items load with their orders, and call it in summaries()."
+          - "A plain join fetch leaves out orders without items. In JPQL: select the o of CustomerOrder o, with a left join fetch of its items."
         examples:
           - call: "GET /orders"
             gives: "1 SQL query"
@@ -583,8 +583,8 @@ chapters:
         title: "products a page at a time"
         hints:
           - "Spring fills a Pageable parameter from ?page, ?size and ?sort by itself."
-          - "Add a Pageable parameter to the method and change its return type to Page<Product>."
-          - "JpaRepository already has findAll(Pageable): return its result."
+          - "The question is a Pageable parameter of the method; the answer is a Page<Product>, its return type."
+          - "JpaRepository already has a findAll that takes a Pageable and gives a Page: return its result."
         examples:
           - call: "GET /products?page=1&size=2&sort=name"
             gives: "content [Kachori, Mango kulfi], totalElements 6"
@@ -592,7 +592,7 @@ chapters:
         title: "a price range with @Query"
         hints:
           - "JPQL works on entity names and fields: Product and pricePaise."
-          - "Use between :min and :max and order by the price, with @Param on each parameter."
+          - "Use between :min and :max, and order by the price. The names after the colons are the names of the method's parameters."
           - "Declare inPriceRange(int min, int max) with that @Query, and return it from the controller."
         examples:
           - call: "GET /products/price-range?min=2000&max=3000"
@@ -616,7 +616,7 @@ chapters:
         hints:
           - "PaymentDeclinedException extends Exception: it is checked."
           - "Checked exceptions commit by default; the annotation can list exceptions that roll back."
-          - "Add rollbackFor = PaymentDeclinedException.class to the transactional annotation on placePaidOrder."
+          - "The annotation on placePaidOrder has a setting for this, rollbackFor. Give it the class of the exception."
         examples:
           - call: "placePaidOrder(custard x1, \"DECLINE-4242\")"
             gives: "custard stock unchanged"
@@ -658,8 +658,8 @@ chapters:
           - "In each test, first tell the mock what find(...) answers with when(...).thenReturn(...), then perform the request."
           - "For the missing product, the mock answers Optional.empty(), and the test expects status().isNotFound()."
         examples:
-          - call: "mvn -q -o test"
-            gives: "2 tests, 0 failures"
+          - call: "mvn -o test"
+            gives: "Tests run: 2, Failures: 0, Errors: 0, Skipped: 0"
       - id: catches_bug
         title: "your tests catch a broken controller"
         hints:
@@ -689,7 +689,7 @@ chapters:
         hints:
           - "The broken query finds the right products in the wrong order."
           - "contains(...) and hasSize(...) do not look at the order."
-          - "Save at least two snacks whose names sort differently, and assert the exact sorted list."
+          - "Save at least two snacks that are not in alphabetical order, and compare the whole list, in order."
         examples:
           - call: "your test, on the broken repository"
             gives: "1 failure"
@@ -707,7 +707,7 @@ chapters:
           - "Call its warn method with the text Out of stock: {} and the sku as the argument."
         examples:
           - call: "take(\"SAM-1\")"
-            gives: "WARN ... c.shop.stock.StockService : Out of stock: SAM-1"
+            gives: "WARN ... com.shop.stock.StockService : Out of stock: SAM-1"
       - id: health_info
         title: "expose health and info"
         hints:
@@ -716,7 +716,7 @@ chapters:
           - "Properties starting with info. appear in the info endpoint: set info.app.name."
         examples:
           - call: "GET /actuator/health"
-            gives: "{\"status\": \"UP\"}"
+            gives: "{\"groups\":[\"liveness\",\"readiness\"],\"status\":\"UP\"}"
           - call: "GET /actuator/info"
             gives: "{\"app\": {\"name\": \"Shop API\"}}"
   - id: 28-security
@@ -765,7 +765,7 @@ chapters:
       - id: handle_supplier_errors
         title: "not stocked, down, or too slow"
         hints:
-          - "A 404 from the supplier throws HttpClientErrorException; catch it in available() and check the status value."
+          - "A 404 from the supplier becomes an exception, HttpClientErrorException.NotFound, and nobody catches it yet. available() can."
           - "Build a SimpleClientHttpRequestFactory with a read timeout of one second and pass it to the builder's requestFactory(...)."
           - "In the controller, catch RestClientException and answer ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)."
         examples:
@@ -792,7 +792,7 @@ chapters:
         hints:
           - "ApiErrors needs two @ExceptionHandler methods, each returning a ProblemDetail."
           - "For OutOfStockException: status CONFLICT, the title, and setProperty(\"sku\", e.sku())."
-          - "For MethodArgumentNotValidException: collect the field errors into a map, as in chapter 9."
+          - "For MethodArgumentNotValidException: collect the field errors into a map, as in chapter 17."
         examples:
           - call: "POST /checkout with 5 x SAM-1 (1 left)"
             gives: "409 {\"title\": \"Out of stock\", \"sku\": \"SAM-1\"}"

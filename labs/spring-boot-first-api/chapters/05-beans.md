@@ -14,7 +14,7 @@ controllers each count visits on their own.
 :::
 :::
 
-:::step{type=concept title="First, the problem" file="05-beans/src/main/java/com/shop/pricing/PriceCalculator.java" line="4-9"}
+:::step{type=concept title="First, the problem" file="05-beans/src/main/java/com/shop/pricing/PriceCalculator.java" line="4-10"}
 Let's start with plain Java, no Spring.
 
 Your shop needs to show prices with GST added. (GST is India's Goods and Services Tax; in this course every price
@@ -102,43 +102,46 @@ the mark, scanning skips the class.)
 :::
 
 :::step{type=concept title="Asking for a bean: the constructor" file="05-beans/src/main/java/com/shop/pricing/PriceController.java" line="11-13"}
-Now the second half. `PriceController` needs a `PriceCalculator`. How does it ask the container for one?
+Now the second half. `PriceController`, open on the right, has a field for a `PriceCalculator`, but nothing ever puts
+one in. How does a class ask the container for a bean?
 
-It asks by **having a constructor parameter of that type**:
+It asks by **having a constructor parameter of that type**. Here is another controller that does it, one that needs the
+shop's delivery fees (only to read; it is not in your project):
 
 ```java
 @RestController
-public class PriceController {
+public class DeliveryController {
 
-    private final PriceCalculator calculator;
+    private final DeliveryFees fees;
 
-    public PriceController(PriceCalculator calculator) {
-        this.calculator = calculator;
+    public DeliveryController(DeliveryFees fees) {
+        this.fees = fees;
     }
 }
 ```
 
 Let's read it line by line.
 
-`private final PriceCalculator calculator;` is a field to keep the calculator in. There is no `new` on
-this line any more. `final` means it is set once and never replaced.
+`private final DeliveryFees fees;` is a field to keep the `DeliveryFees` object in. There is no `new` on
+this line. `final` means it is set once and never replaced.
 
-`public PriceController(PriceCalculator calculator)` is the constructor. Its parameter says: "to build
-me, you must give me a `PriceCalculator`."
+`public DeliveryController(DeliveryFees fees)` is the constructor. Its parameter says: "to build
+me, you must give me a `DeliveryFees`."
 
-`this.calculator = calculator;` stores what we were given in the field.
+`this.fees = fees;` stores what we were given in the field.
 :::
 
 :::step{type=concept title="What Spring does with that constructor"}
-Now, at start-up, the container wants to create `PriceController`. It looks at the constructor, sees it
-needs a `PriceCalculator`, finds the `PriceCalculator` bean it already made, and passes it in.
+Now, at start-up, the container wants to create `DeliveryController`. It looks at the constructor, sees it
+needs a `DeliveryFees`, finds the `DeliveryFees` bean it already made (or makes it now), and passes it in.
 
-This has a name too: **dependency injection**. The calculator is a *dependency* of the controller (the
+This has a name too: **dependency injection**. The fees object is a *dependency* of the controller (the
 controller depends on it), and the container *injects* it (passes it in). You do not need an annotation
 on the constructor; when a class has exactly one constructor, Spring uses it.
 
 :::diagram{name="di-container"}
-The container creates each bean once, then passes it to every constructor that asks for it.
+The beans of this chapter's finished project. The container creates each one once, then passes it to every constructor
+that asks for it.
 :::
 :::
 
@@ -155,11 +158,10 @@ System.out.println(context.getBeanDefinitionCount() + " beans");
 PriceCalculator calc = context.getBean(PriceCalculator.class);   // ask the container directly
 ```
 
-We tried it on our lab machine with the finished project: this chapter's small app had **158 beans**. Only six are
+We tried it on our lab machine with the finished project: this chapter's small app had **153 beans**. Only six are
 yours: the main class, `PriceController`, `PriceCalculator`, `HomeController`, `StatsController` and `VisitCounter`.
-The rest
-belong to Spring Boot: Tomcat's set-up, Jackson's `ObjectMapper` (the object that writes JSON), the part that routes
-requests, and many more, all created by auto-configuration.
+The rest belong to Spring Boot: Tomcat's set-up, Jackson's `JsonMapper` (the object that writes JSON), the part that
+routes requests, and many more, all created by auto-configuration.
 
 You will almost never call `getBean` yourself in real code (constructor injection, which you just learned, is the
 proper way to get a bean). But it helps to know that the context is a real object, sitting in memory, full
@@ -224,9 +226,9 @@ It never says how to make it.
 You write `PriceController` with the constructor that takes a `PriceCalculator`, but you forget to put
 `@Service` on `PriceCalculator`. You start the app. What happens?
 :::
-- [ ] Spring creates a `PriceCalculator` anyway, because the constructor needs one
-- [x] The app does not start: there is no `PriceCalculator` bean to pass in
-- [ ] The app starts, and `calculator` is `null`
+- [x] The app does not start: there is no such bean
+- [ ] The app starts, and `calculator` stays `null`
+- [ ] Spring makes one anyway: the constructor needs it
 :::explain
 The container only passes in beans, and without a mark `PriceCalculator` is not a bean. We tried it on our lab
 machine; Spring stopped at start-up with:
@@ -255,10 +257,10 @@ There is no `new`, and there is no constructor. So nobody ever puts a calculator
 Run the app as it is, and see:
 
 ```bash run
-cd 05-beans && mvn -q -o package -DskipTests && java -jar target/beans.jar
+cd /workspace/05-beans && mvn -q -o package -DskipTests && java -jar target/beans.jar
 ```
 
-In a second tab, ask for the price of a kulfi:
+In a second terminal, ask for the price of a kulfi:
 
 ```bash run
 curl -s localhost:8080/kulfi/price; echo
@@ -275,11 +277,31 @@ Two small changes, both in `05-beans/src/main/java/com/shop/pricing/`:
 2. In `PriceController.java`, add a constructor that takes a `PriceCalculator` and stores it in the
    field. Make the field `final` while you are there.
 
-Stop the app (Ctrl+C), build and run it again, and ask for the price. It should now answer `2360`: 2000 paise plus
-360 paise of GST (18% of 2000). If the app does not start, read the error's Description: it names the class Spring
-could not find.
+`DeliveryController` and `ShopStatusController` above have the same shape. Once the field is always filled, you may also
+take the `null` test out of `kulfiPrice()`.
 
-Usual slips: `@Service` without its import (`org.springframework.stereotype.Service`; the editor offers it), a
+`PriceCalculator.java` needs an `import` line for the annotation, below its `package` line:
+
+```java
+import org.springframework.stereotype.Service;
+```
+
+Stop the app in Terminal 1 (Ctrl+C), build it again and start it:
+
+```bash run
+cd /workspace/05-beans && mvn -q -o package -DskipTests && java -jar target/beans.jar
+```
+
+Then ask for the price in the second terminal:
+
+```bash run
+curl -s localhost:8080/kulfi/price; echo
+```
+
+It should now answer `2360`: 2000 paise plus 360 paise of GST (18% of 2000). If the app does not start, read the error's
+Description: it names the class Spring could not find. Press **Check**.
+
+Usual slips: `@Service` without its `import` line (the build stops with `cannot find symbol`), a
 constructor with a different name from the class (then it is a method, not a constructor), or assigning the
 parameter to itself (`calculator = calculator;` instead of `this.calculator = calculator;`, which leaves the field
 `null`).
@@ -346,7 +368,13 @@ private object the whole time. The fix is the same as before: ask for the bean i
 In `05-beans/src/main/java/com/shop/visits/HomeController.java`, stop creating a `VisitCounter` with `new`.
 Ask for it in the constructor instead, like `StatsController` does.
 
-Then build, run and try it: visit `/` twice, and `GET /stats` should go up by 2.
+Then stop the app, build it again and start it:
+
+```bash run
+cd /workspace/05-beans && mvn -q -o package -DskipTests && java -jar target/beans.jar
+```
+
+Now visit `/` twice, and `GET /stats` should go up by 2:
 
 ```bash run
 curl -s localhost:8080/ > /dev/null; curl -s localhost:8080/ > /dev/null; curl -s localhost:8080/stats; echo
@@ -363,8 +391,8 @@ places does not compile; remove the `new`.
 :::question
 Two controllers both ask for a `PriceCalculator` in their constructors. How many `PriceCalculator` objects exist?
 :::
-- [x] One, shared by both
 - [ ] Two, one for each controller
+- [x] One, shared by both
 - [ ] A new one for every request
 :::explain
 Right: the container makes one and passes the same object to both. That is why sharing a bean shares its data.
@@ -375,9 +403,9 @@ Right: the container makes one and passes the same object to both. That is why s
 :::question
 Why is asking for a dependency in the constructor better than creating it with `new`?
 :::
-- [ ] It runs faster
-- [x] The class gets the shared bean Spring made, and a test can pass in a fake instead
-- [ ] Java does not allow `new` inside a controller
+- [ ] An object made by Spring runs faster than a new one
+- [x] It gets the shared bean that Spring made, and a test can pass in a fake
+- [ ] Java does not allow `new` inside a controller class
 :::explain
 The class only says *what* it needs, not *how* to make it. In the app, Spring passes the real bean. In a
 test (chapter 25), you pass a fake. The class does not change at all.

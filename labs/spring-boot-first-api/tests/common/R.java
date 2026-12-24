@@ -38,8 +38,25 @@ public final class R {
         try {
             check.run();
         } catch (Throwable t) {
-            fail(task, "the check stopped with " + t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()).lines().findFirst().orElse(""));
+            fail(task, stopped(t));
         }
+    }
+
+    /** The first cause in its own words. When the learner's code threw it: also the file and the line. */
+    static String stopped(Throwable t) {
+        Throwable cause = t;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        String text = cause.getClass().getSimpleName() + ": " + String.valueOf(cause.getMessage()).lines().findFirst().orElse("");
+        String checks = R.class.getPackageName() + ".";                       // com.shop.check.
+        String own = checks.substring(0, checks.length() - "check.".length()); // com.shop.
+        for (StackTraceElement line : cause.getStackTrace()) {
+            if (line.getClassName().startsWith(own) && !line.getClassName().startsWith(checks) && line.getLineNumber() > 0) {
+                return "your code stopped with " + text + " (" + line.getFileName() + ", line " + line.getLineNumber() + ")";
+            }
+        }
+        return "the check stopped with " + text;
     }
 
     @FunctionalInterface

@@ -26,8 +26,10 @@ public record Product(long id, String name, int pricePaise, int costPaise) { }
 is **internal**. Now start the app and look at what `GET /products` sends to anyone who asks:
 
 ```bash run
-cd 12-request-bodies && mvn -q -o package -DskipTests && java -jar target/request-bodies.jar
+cd /workspace/12-request-bodies && mvn -q -o package -DskipTests && java -jar target/request-bodies.jar
 ```
+
+In a second terminal:
 
 ```bash run
 curl localhost:8080/products
@@ -68,10 +70,12 @@ the raw JSON text.
 
 Three details worth knowing:
 
-- **A missing field** gets the type's default: `null` for objects like `String`, `0` for `int`, `false` for
-  `boolean`. (On our lab machine, a product sent with only a name was stored with `"pricePaise":0`. Chapter 16 adds
-  validation to refuse bodies with missing or wrong values.)
-- **An extra field** the record does not have is **ignored** (Spring Boot sets Jackson up that way).
+- **A missing field** becomes `null`, if its type is an object, like `String`. An `int` or a `boolean` cannot hold
+  `null`, so there Jackson refuses the whole body, and the client gets **400**. (We tried both on our lab machine. A
+  product without a name was stored with `"name":null`. A product without a price got a 400, and the log said: Cannot
+  map `null` into type `int`. In projects on Spring Boot 3 or older, a missing `int` silently becomes `0`. Chapter 16
+  adds validation, which refuses every missing or wrong value with a clear message.)
+- **An extra field** the record does not have is **ignored**, without any error.
 - The client must say the body is JSON, with the header `Content-Type: application/json`.
 :::
 
@@ -95,7 +99,7 @@ POST /products   Content-Type: application/json   {"name": "Vada pav", pricePais
   `NewProduct`, so it refuses. The server log even says why: `Content-Type
   'application/x-www-form-urlencoded;charset=UTF-8' is not supported`.
 - **400** happens because the JSON is broken (a name without quotes, a missing `}`). Jackson cannot read it, and the
-  log says `JSON parse error: Unexpected character ('p' (code 112)): was expecting double-quote to start field
+  log says `JSON parse error: Unexpected character ('p' (code 112)): was expecting double-quote to start property
   name`. (112 is the computer's number for the letter `p`.)
 
 In both error cases, your method never runs. When a POST "does nothing", check these two things first:
@@ -110,7 +114,20 @@ At the first TODO in `ProductController`, add **`POST /products`**:
   by the back office, so new products start at 0);
 - it returns the stored `Product`.
 
-Rebuild, run, and add a product:
+New imports for this task, at the top of the file:
+
+```java
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+```
+
+Build and start again in Terminal 1 (Ctrl+C stops the old app first):
+
+```bash run
+cd /workspace/12-request-bodies && mvn -q -o package -DskipTests && java -jar target/request-bodies.jar
+```
+
+And add a product from the second terminal:
 
 ```bash run
 curl -X POST localhost:8080/products -H "Content-Type: application/json" -d '{"name": "Vada pav", "pricePaise": 2500}'
@@ -119,8 +136,8 @@ curl -X POST localhost:8080/products -H "Content-Type: application/json" -d '{"n
 You get it back with its new id, 4: `{"id":4,"name":"Vada pav","pricePaise":2500,"costPaise":0}`. Then `curl
 localhost:8080/products` shows four products. Press **Check**.
 
-Usual slips: a missing `@RequestBody` (then Spring does not read the body, and the fields arrive empty: `null` and
-`0`), `@GetMapping` instead of `@PostMapping`, or a different cost than `NEW_PRODUCT_COST_PAISE`.
+Usual slips: a missing `@RequestBody` (then Spring does not read the body at all, finds no price, and answers `400`),
+`@GetMapping` instead of `@PostMapping`, or a different cost than `NEW_PRODUCT_COST_PAISE`.
 :::
 
 :::step{type=concept title="Why one class is not enough: DTOs"}
@@ -186,7 +203,13 @@ paise as whole numbers, there are never rounding errors, which is exactly why sh
 The method at the second TODO already exists, but it returns the whole `Product`. Change it so it returns a
 **`ProductView`**: the same id, the same name, and the price formatted as `Rs 20.00`. Unknown id stays 404.
 
-Rebuild, run, and compare:
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/12-request-bodies && mvn -q -o package -DskipTests && java -jar target/request-bodies.jar
+```
+
+And look at the kulfi through its view, in the second terminal:
 
 ```bash run
 curl localhost:8080/products/1/view
@@ -206,11 +229,11 @@ decimal number, and `%d` then fails with an error).
 :::question
 A client POSTs `{"name": "Kulfi", "pricePaise": 2000, "discount": 50}`, and `NewProduct` has no `discount`. What happens?
 :::
-- [ ] 400 Bad Request: unknown field
-- [x] The product is created; discount is ignored
-- [ ] discount is stored anyway
+- [ ] The answer is 400, because the field is unknown
+- [x] The product is created, without the discount
+- [ ] The product is created, and the discount is stored too
 :::explain
-Spring Boot's Jackson ignores fields it has nowhere to put. That is part of why input DTOs protect you: a
+Jackson, as Spring Boot sets it up, ignores fields it has nowhere to put. That is part of why input DTOs protect you: a
 client cannot set fields the DTO does not have.
 :::
 :::
@@ -219,9 +242,9 @@ client cannot set fields the DTO does not have.
 :::question
 `curl -X POST localhost:8080/products -d '{"name": "Kulfi", "pricePaise": 2000}'` (no -H) answers 415. Why?
 :::
-- [ ] The JSON is invalid
-- [x] Without the Content-Type header, the body is labelled as a form, which Spring cannot turn into a NewProduct
-- [ ] POST is not allowed
+- [ ] The JSON has a mistake, so Spring cannot read it
+- [ ] This address does not accept the method POST
+- [x] Without the header, the body is not labelled as JSON
 :::explain
 415 Unsupported Media Type is about the label on the body, not the content. Add
 `-H "Content-Type: application/json"`.
@@ -232,9 +255,9 @@ client cannot set fields the DTO does not have.
 :::question
 Why does the shop return a `ProductView` instead of a `Product`?
 :::
-- [ ] Records cannot be converted to JSON twice
-- [x] So internal fields (the cost) are never sent, and the client gets exactly the agreed shape
-- [ ] It is faster
+- [x] The client gets the agreed fields, and no others
+- [ ] A record with fewer fields is turned into JSON faster
+- [ ] Jackson cannot turn the class `Product` into JSON
 :::explain
 Jackson writes every field of whatever you return. An output DTO decides deliberately what leaves the
 server. It also lets the internal model change without breaking clients.
@@ -247,10 +270,15 @@ the internal class to one API's needs, and it is easy to forget on the next secr
 the decision visible.
 
 **Different names in JSON.** `@JsonProperty("price_paise")` on a component renames it in JSON, when a client
-expects snake_case names.
+expects snake_case names. The annotation comes from `com.fasterxml.jackson.annotation`. Spring Boot 4 uses Jackson 3,
+whose own classes moved to `tools.jackson`; only the annotations kept their old package, so both names are right.
 
-**Dates and times.** Jackson writes `LocalDate` as `"2026-11-21"` and `Instant` as an ISO timestamp, thanks to
-the modules the web starter includes (you saw `jackson-datatype-jsr310` in chapter 2's dependency tree).
+**The order of the fields.** A record's fields are written in the order of its components. For an ordinary class with
+getters, Jackson 3 writes the fields that its constructor takes first, and then the others in alphabetical order. The
+order has no meaning in JSON; clients read fields by name.
+
+**Dates and times.** Jackson writes `LocalDate` as `"2026-11-21"` and `Instant` as an ISO timestamp, such as
+`"2026-11-21T10:15:30.123456Z"`. Jackson 3 can do this by itself; projects with Jackson 2 needed an extra module.
 
 **Mapping helpers.** Converting between models and DTOs by hand is clear and simple, as you did here. Big
 projects sometimes use a library like MapStruct to generate that code.
@@ -259,8 +287,8 @@ projects sometimes use a library like MapStruct to generate that code.
 :::step{type=recap title="What you can do now"}
 You can now accept data safely and control exactly what you send:
 
-- **`@RequestBody`** turns the JSON body into a Java object; fields match by name; missing fields get
-  defaults; unknown fields are ignored.
+- **`@RequestBody`** turns the JSON body into a Java object; fields match by name; a missing `String` is `null`, a
+  missing `int` is refused with 400; unknown fields are ignored.
 - The client must send `Content-Type: application/json`, or gets **415**; broken JSON gets **400**; in both
   cases your method never runs.
 - **DTOs**: an input DTO holds only what a client may set (no **mass assignment**); an output DTO holds only

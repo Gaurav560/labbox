@@ -18,8 +18,8 @@ Understand the pom.xml and the project folders, add the Actuator starter, and gi
 Imagine building a Java web app by hand. You would need to:
 
 1. Find and download Spring, Tomcat, Jackson and their own dependencies (Spring alone needs several other
-   libraries, and *those* need others). For our tiny app, that is **30 separate jar files** (we counted them in the
-   built app on our lab machine).
+   libraries, and *those* need others). For our tiny app, that is **33 separate jar files** (we counted them on our
+   lab machine).
 2. Make sure all their **versions fit together**. A Jackson version that is too new for your Spring
    version can fail in strange ways at run time.
 3. Compile your `.java` files with all those jars on the **classpath**: the list of folders and jar files where
@@ -49,10 +49,10 @@ three values, its **coordinates**:
 - `version`: which release. Ours is `1.0`.
 
 Together, `com.shop:demo:1.0` names this project uniquely. Every library you use is named the same way:
-Spring's web module, for example, is `org.springframework:spring-web:6.2.1`.
+Spring's web module, for example, is `org.springframework:spring-web:7.1.1`.
 
-Below them, `<properties>` holds settings for the build. `java.version` 21 means "compile this project
-for Java 21".
+Below them, `<properties>` holds settings for the build. `java.version` 25 means "compile this project
+for Java 25".
 :::
 
 :::step{type=concept title="The parent: versions chosen for you" file="02-maven-and-the-project/pom.xml" line="6-11"}
@@ -60,12 +60,12 @@ Now the `<parent>` block at the top. This is the most useful line in a Spring Bo
 easiest to overlook.
 
 A parent is another pom that this one **inherits from**. Ours inherits from
-`spring-boot-starter-parent`, version `3.4.1`. That parent contains a long, carefully tested list of
+`spring-boot-starter-parent`, version `4.2.1`. That parent contains a long, carefully tested list of
 **versions** for hundreds of libraries: which Tomcat, which Jackson, which database driver, which test
-library. They have all been tested together by the Spring team for Spring Boot 3.4.1.
+library. They have all been tested together by the Spring team for Spring Boot 4.2.1.
 
 That is why, further down, our dependencies have **no `<version>` line**. We do not have to choose; the
-parent already did. When you upgrade Spring Boot one day, you change this single `3.4.1`, and every
+parent already did. When you upgrade Spring Boot one day, you change this single `4.2.1`, and every
 library moves to versions that fit the new release. Without the parent, you would be choosing and
 checking dozens of versions by hand.
 :::
@@ -76,9 +76,13 @@ coordinates of one library (minus the version, thanks to the parent).
 
 There are two here, and both are **starters**:
 
-- `spring-boot-starter-web`: everything for a web API.
-- `spring-boot-starter-test`: everything for writing tests. Its `<scope>test</scope>` means "only while
+- `spring-boot-starter-webmvc`: everything for a web API. (MVC stands for Model, View, Controller, an old name for a
+  way to split a web app into parts. Spring's web module is called Spring Web MVC.)
+- `spring-boot-starter-webmvc-test`: everything for testing a web API. Its `<scope>test</scope>` means "only while
   compiling and running tests". It is left out of the final app.
+
+Nearly every starter has such a partner with `-test` at the end. In a Spring Boot 3 project the names are older:
+`spring-boot-starter-web`, and one `spring-boot-starter-test` for everything.
 
 A starter is a library that contains almost no code itself. It is a **bundle**: depending on it pulls in a
 whole set of other libraries. Those come in automatically, and so do *their* dependencies. These are
@@ -93,45 +97,56 @@ Maven can draw the full tree of dependencies. Run this in the terminal (it reads
 change anything):
 
 ```bash run
-cd 02-maven-and-the-project && mvn -o -q dependency:tree -Dscope=compile -DoutputFile=/dev/stdout
+cd /workspace/02-maven-and-the-project && mvn -o -q dependency:tree -Dscope=compile -DoutputFile=/dev/stdout
 ```
 
 The parts: `dependency:tree` asks Maven's dependency plugin to draw the tree; `-Dscope=compile` keeps only the
 libraries the app itself uses (it leaves out the test tools); `-DoutputFile=/dev/stdout` prints the tree in the
 terminal instead of into a file.
 
-Here is part of what it printed on our lab machine (the full tree is 31 lines; we left some out):
+Here is part of what it printed on our lab machine (the full tree is 35 lines; `...` stands for lines we left out):
 
 ```text
 com.shop:demo:jar:1.0
-+- org.springframework.boot:spring-boot-starter-web:jar:3.4.1:compile
-|  +- org.springframework.boot:spring-boot-starter:jar:3.4.1:compile
-|  |  +- org.springframework.boot:spring-boot:jar:3.4.1:compile
-|  |  +- org.springframework.boot:spring-boot-autoconfigure:jar:3.4.1:compile
-|  |  +- org.springframework.boot:spring-boot-starter-logging:jar:3.4.1:compile
-|  |  |  +- ch.qos.logback:logback-classic:jar:1.5.12:compile
-|  |  |  ...
-|  +- org.springframework.boot:spring-boot-starter-json:jar:3.4.1:compile
-|  |  +- com.fasterxml.jackson.core:jackson-databind:jar:2.18.2:compile
-|  |  ...
-|  +- org.springframework.boot:spring-boot-starter-tomcat:jar:3.4.1:compile
-|  |  +- org.apache.tomcat.embed:tomcat-embed-core:jar:10.1.34:compile
-|  |  ...
-|  +- org.springframework:spring-web:jar:6.2.1:compile
-|  |  ...
-|  \- org.springframework:spring-webmvc:jar:6.2.1:compile
-|     ...
+\- org.springframework.boot:spring-boot-starter-webmvc:jar:4.2.1:compile
+   +- org.springframework.boot:spring-boot-starter:jar:4.2.1:compile
+   |  +- org.springframework.boot:spring-boot-starter-logging:jar:4.2.1:compile
+   |  |  +- ch.qos.logback:logback-classic:jar:1.6.8:compile
+...
+   |  +- org.springframework.boot:spring-boot-autoconfigure:jar:4.2.1:compile
+...
+   +- org.springframework.boot:spring-boot-starter-jackson:jar:4.2.1:compile
+   |  \- org.springframework.boot:spring-boot-jackson:jar:4.2.1:compile
+   |     \- tools.jackson.core:jackson-databind:jar:3.1.9:compile
+...
+   +- org.springframework.boot:spring-boot-starter-tomcat:jar:4.2.1:compile
+   |  +- org.springframework.boot:spring-boot-starter-tomcat-runtime:jar:4.2.1:compile
+   |  |  +- org.apache.tomcat.embed:tomcat-embed-core:jar:11.0.30:compile
+...
+   |  \- org.springframework.boot:spring-boot-tomcat:jar:4.2.1:compile
+   +- org.springframework.boot:spring-boot-http-converter:jar:4.2.1:compile
+   |  +- org.springframework.boot:spring-boot:jar:4.2.1:compile
+   |  |  \- org.springframework:spring-context:jar:7.1.1:compile
+   |  \- org.springframework:spring-web:jar:7.1.1:compile
+...
+   \- org.springframework.boot:spring-boot-webmvc:jar:4.2.1:compile
+      +- org.springframework.boot:spring-boot-servlet:jar:4.2.1:compile
+      \- org.springframework:spring-webmvc:jar:7.1.1:compile
+...
 ```
 
 Each line is `group:artifact:jar:version:scope`. The `+-` and `\-` marks are branches: a line indented under
-another is a library that the one above needed.
+another is a library that the one above needed. A library that two others need is printed only once.
 
 Read it like a family tree. The web starter brought:
 - **spring-boot** and **spring-boot-autoconfigure**: Spring Boot itself.
 - **logback**: the library that writes the log lines you saw at start-up.
 - **jackson-databind**: the JSON library that turns Java objects into JSON and back.
 - **tomcat-embed-core**: the web server that runs inside your app.
+- **spring-context**: Spring's container, which creates your objects and connects them (chapter 5).
 - **spring-web** and **spring-webmvc**: Spring's web layer, which you will use from the next chapter.
+- **spring-boot-jackson**, **spring-boot-tomcat** and **spring-boot-webmvc**: one small Spring Boot module for each of
+  these libraries. It holds the code that sets the library up for you. Chapter 8 looks inside them.
 
 One entry in your pom; a whole web stack in your project. (The `-o` option means **offline**: your lab machine
 already has every library downloaded, so Maven does not need the internet. On your own computer, the first build
@@ -154,8 +169,10 @@ the world, because they all look the same:
 
 Two rules worth remembering:
 
-- **The folder must match the package.** A class in `package com.shop;` lives in
-  `src/main/java/com/shop/`. Java insists on this.
+- **The folder matches the package.** A class in `package com.shop;` lives in
+  `src/main/java/com/shop/`. Every Java project follows this rule, and editors and tools count on it. It is the
+  `package` line inside the file that decides, though: we put a class with `package com.shop.orders;` into the folder
+  `src/main/java/wrongplace/`, and Maven built it without a word. So nobody warns you, and later nobody finds the file.
 - **Never edit or commit `target/`.** It is output. Delete it any time; the next build recreates it.
   (`mvn clean` does exactly that.)
 
@@ -178,7 +195,7 @@ learning. And `-q` (quiet) hides Maven's own chatter, so you see only problems.
 
 The plugin in `<build>` matters here: **spring-boot-maven-plugin** makes the jar special. A normal jar
 contains only your classes. Spring Boot's plugin builds a **fat jar** (also called an "uber jar"): your
-classes *plus all 30 libraries inside it*. That is why `java -jar` on that one file is enough to run a
+classes *plus all the libraries inside it*. That is why `java -jar` on that one file is enough to run a
 complete web server, anywhere Java is installed. The `<finalName>` decides the jar's file name.
 :::
 
@@ -187,19 +204,37 @@ Let's prove the fat-jar claim. Build the project, then list what is inside the j
 file):
 
 ```bash run
-mvn -q -o package -DskipTests && ls -l target/*.jar && jar tf target/demo.jar | grep "BOOT-INF/lib/" | head -12
+cd /workspace/02-maven-and-the-project && mvn -q -o package -DskipTests && ls -l target/*.jar && jar tf target/demo.jar | grep "BOOT-INF/lib/" | head -12
 ```
 
-On our lab machine this printed a jar of 20,671,846 bytes (about 20 MB) called `demo.jar` (because the
-finalName says `demo`). Inside it, the `BOOT-INF/lib/` folder held 30 libraries, starting with
-`spring-boot-3.4.1.jar`, `spring-boot-autoconfigure-3.4.1.jar` and `logback-classic-1.5.12.jar`. Your own classes
-are in `BOOT-INF/classes/`. Everything the app needs, in one file.
+```text
+-rw-r--r-- 1 learner learner 20307472 Feb  1  1980 target/demo.jar
+BOOT-INF/lib/
+BOOT-INF/lib/commons-logging-1.4.0.jar
+BOOT-INF/lib/jackson-annotations-2.21.jar
+BOOT-INF/lib/jackson-core-3.1.9.jar
+BOOT-INF/lib/jackson-databind-3.1.9.jar
+BOOT-INF/lib/jakarta.annotation-api-3.0.0.jar
+BOOT-INF/lib/jspecify-1.0.1.jar
+BOOT-INF/lib/jul-to-slf4j-2.0.20.jar
+BOOT-INF/lib/log4j-api-2.26.1.jar
+BOOT-INF/lib/log4j-to-slf4j-2.26.1.jar
+BOOT-INF/lib/logback-classic-1.6.8.jar
+BOOT-INF/lib/logback-core-1.6.8.jar
+```
 
 The command in parts: `ls -l target/*.jar` lists the jar with its size in bytes; `jar tf` lists the files inside
-a jar; `grep "BOOT-INF/lib/"` keeps only the library lines; `head -12` shows the first twelve.
+a jar; `grep "BOOT-INF/lib/"` keeps only the library lines; `head -12` shows the first twelve lines.
+
+The jar is 20,307,472 bytes, about 20 MB, and it is called `demo.jar` because the finalName says `demo`. The folder
+`BOOT-INF/lib/` inside it holds 34 libraries: the 33 of the web starter and `spring-boot-jarmode-tools`, a small helper
+that the Spring Boot plugin adds. Your own classes are in `BOOT-INF/classes/`. Everything the app needs, in one file.
+
+Are you surprised by the date, 1 February 1980? It is not a mistake. Maven gives everything it packs this one fixed
+date, so that the same code always makes exactly the same file. This is called a *reproducible build*.
 
 :::diagram{name="fat-jar"}
-What our lab machine found inside demo.jar: your code, 30 libraries, Spring Boot's launcher, and the manifest.
+What our lab machine found inside demo.jar: your code, the libraries, Spring Boot's launcher (the code that starts your app from inside the jar), and the manifest.
 :::
 :::
 
@@ -223,18 +258,20 @@ a different starter, the validation one, would look like:
 No version, because the parent picks it. Save the pom, build again, and the new library (and everything it brings)
 is in your project. And here is the Spring Boot part: you do not write any code to use the Actuator. Its jar is
 on the classpath, so auto-configuration notices it at start-up and switches it on. (On our lab machine, adding it
-grew the jar from 30 libraries to 36, and from about 20 MB to about 23 MB.)
+grew the jar from 34 libraries to 42, and from about 20 MB to about 22 MB.)
 :::
 
 :::step{type=task task=add_actuator title="Your turn: add the Actuator starter"}
 In `02-maven-and-the-project/pom.xml`, at the TODO, add the dependency for the Actuator starter. Its
 artifactId is `spring-boot-starter-actuator`.
 
-Then try it: build and run, and in a second terminal ask for the health:
+Then try it. Build and run in **Terminal 1**:
 
 ```bash run
-mvn -q -o package -DskipTests && java -jar target/demo.jar
+cd /workspace/02-maven-and-the-project && mvn -q -o package -DskipTests && java -jar target/demo.jar
 ```
+
+And in a second terminal, ask for the health:
 
 ```bash run
 curl -i localhost:8080/actuator/health
@@ -245,12 +282,15 @@ On our lab machine the answer was:
 ```text
 HTTP/1.1 200
 Content-Type: application/vnd.spring-boot.actuator.v3+json
-...
-{"status":"UP"}
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 20:53:18 GMT
+
+{"groups":["liveness","readiness"],"status":"UP"}
 ```
 
-`200` and `{"status":"UP"}`: the app is healthy. The odd-looking Content-Type is still JSON; it is the Actuator's
-own name for its version 3 format. At start-up the log also said `Exposing 1 endpoint beneath base path
+`200` and `"status":"UP"`: the app is healthy. (`groups` names two smaller questions that tools can ask: is the app
+alive, and is it ready for requests? Chapter 27 uses them.) The odd-looking Content-Type is still JSON; it is the
+Actuator's own name for its version 3 format. At start-up the log also said `Exposing 1 endpoint beneath base path
 '/actuator'`: by default only the health endpoint is open over the web (chapter 27 opens more). You did not write
 a single line of Java for any of it.
 
@@ -269,7 +309,15 @@ The project is still called `demo`, so its jar is `demo.jar`. In the same `pom.x
   from `demo` to `shop-api`;
 - the `<finalName>` inside `<build>` from `demo` to `shop-api`.
 
-Build again: `target/shop-api.jar` appears. Press **Check**.
+Build again, and look at what is in `target/`:
+
+```bash run
+cd /workspace/02-maven-and-the-project && mvn -q -o clean package -DskipTests && ls target/*.jar
+```
+
+It should print one line, `target/shop-api.jar`. The new word here is `clean`: it deletes `target/` before the build.
+Without it, the old `demo.jar` would still lie there beside the new one, because Maven never removes old results by
+itself. Press **Check**.
 
 Usual slip: changing the `<artifactId>` inside `<parent>` (that one must stay `spring-boot-starter-parent`, or
 Maven cannot find the parent and the build fails).
@@ -279,11 +327,11 @@ Maven cannot find the parent and the build fails).
 :::question
 Why do the dependencies in our pom have no `<version>` line?
 :::
-- [ ] Maven always picks the newest version
-- [x] The spring-boot-starter-parent already defines tested versions for them
-- [ ] Versions are optional for all Maven dependencies
+- [x] The parent in our pom sets a tested version for each
+- [ ] Maven looks for the newest version in its repository
+- [ ] A version is optional for every dependency in any pom
 :::explain
-The parent carries a list of versions tested together for Spring Boot 3.4.1. Outside a parent like this,
+The parent carries a list of versions tested together for Spring Boot 4.2.1. Outside a parent like this,
 you would have to write the version yourself.
 :::
 :::
@@ -292,9 +340,9 @@ you would have to write the version yourself.
 :::question
 You run `mvn package` and one test fails. What happens?
 :::
-- [ ] The jar is built anyway, with a warning
-- [x] The build stops at the test phase; no new jar is made
-- [ ] Maven skips the failing test and carries on
+- [ ] The jar is built anyway, and Maven prints a warning
+- [x] The build stops at the test phase, and no new jar is made
+- [ ] Maven leaves out the failing test and carries on
 :::explain
 Phases run in order, and package comes after test. A failing test stops the build, which is exactly what
 you want: broken code never gets packaged. (`-DskipTests` skips running the tests altogether.)
@@ -303,13 +351,13 @@ you want: broken code never gets packaged. (`-DskipTests` skips running the test
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-A class starts with `package com.shop.orders;`. Where must its file be?
+A class starts with `package com.shop.orders;`. Where does its file belong?
 :::
+- [ ] src/main/java/com.shop.orders/
 - [ ] src/main/resources/com/shop/orders/
 - [x] src/main/java/com/shop/orders/
-- [ ] src/com.shop.orders/
 :::explain
-Java code goes under `src/main/java`, and the folders must match the package name, one folder per dot.
+Java code goes under `src/main/java`, in folders that follow the package name, one folder for each part of it.
 :::
 :::
 
@@ -320,15 +368,15 @@ that downloads the exact Maven version the project expects, so nobody needs Mave
 
 **start.spring.io.** In real life, you rarely write a pom from scratch. The **Spring Initializr** at
 start.spring.io lets you pick a build tool, a Java version and the starters you want, and downloads a
-ready project with the pom, the main class and the folders. Every project in this course looks just like
-what it generates.
+ready project with the pom, the main class and the folders. The projects in this course have the same shape and the
+same starters as what it generates. (On that page, the web starter is called *Spring Web*.)
 
 **Gradle** does the same job as Maven with a different file (`build.gradle`, written in Groovy or Kotlin
 instead of XML). The ideas are identical: coordinates, dependencies, a Spring Boot plugin that builds a
 fat jar. If you can read a pom, you can read a build.gradle in an afternoon.
 
 **Useful commands:** `mvn clean` deletes `target/`; `mvn test` runs only up to the tests;
-`mvn spring-boot:run` builds and runs the app in one go.
+`mvn spring-boot:run` compiles and starts the app in one go, without making a jar.
 :::
 
 :::step{type=recap title="What you can do now"}

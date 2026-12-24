@@ -63,7 +63,7 @@ empty inside the constructor; by the time `@PostConstruct` runs, everything has 
 Build and run, and ask for a price:
 
 ```bash run
-cd 09-bean-lifecycle && mvn -q -o package -DskipTests && java -jar target/bean-lifecycle.jar
+cd /workspace/09-bean-lifecycle && mvn -q -o package -DskipTests && java -jar target/bean-lifecycle.jar
 ```
 
 In a second terminal:
@@ -80,13 +80,26 @@ there is no `Loaded ... prices` line, because `load()` never ran. Stop the app w
 In `PriceCatalog.java`, mark `load()` so that Spring calls it once, right after creating the bean. The
 annotation is `@PostConstruct`, and its import is `jakarta.annotation.PostConstruct`.
 
-Rebuild and run. This time, the start-up log has a new line just before `Started`:
+Build it again and start it:
 
-```text
-INFO ... com.shop.prices.PriceCatalog : Loaded 3 prices
+```bash run
+cd /workspace/09-bean-lifecycle && mvn -q -o package -DskipTests && java -jar target/bean-lifecycle.jar
 ```
 
-Then `curl localhost:8080/prices/KUL-1` answers `2000`. Press **Check**.
+This time, the start-up log has a new line. It stands before `Tomcat started`, so the prices are ready before the first
+customer can ask (we cut the start of the line):
+
+```text
+com.shop.prices.PriceCatalog             : Loaded 3 prices
+```
+
+Then ask for a price in the second terminal:
+
+```bash run
+curl localhost:8080/prices/KUL-1; echo; curl localhost:8080/prices/count
+```
+
+It should answer `2000`, and the count is `3` now. Press **Check**.
 
 Usual slips: the import from a different package (it must be `jakarta.annotation.PostConstruct`; the old
 `javax.annotation` one is not on this project's classpath), or the annotation on the constructor instead of on
@@ -143,11 +156,13 @@ and a billing problem at once.
 :::
 
 :::step{type=try title="See the bug for yourself"}
-Run the app and play two customers:
+Start the app in Terminal 1, if it is not running:
 
 ```bash run
-mvn -q -o package -DskipTests && java -jar target/bean-lifecycle.jar
+cd /workspace/09-bean-lifecycle && mvn -q -o package -DskipTests && java -jar target/bean-lifecycle.jar
 ```
+
+And play two customers in the second terminal:
 
 ```bash run
 curl localhost:8080/receipt/kulfi; echo; curl localhost:8080/receipt/samosa; echo
@@ -161,8 +176,19 @@ receipt contains the first customer's kulfi. Stop the app.
 In `ReceiptPrinter.java`, change the bean's scope so Spring creates a **new** `ReceiptPrinter` every time
 one is asked for. The annotation is `@Scope("prototype")`, from `org.springframework.context.annotation.Scope`.
 
-Rebuild, run, and play the two customers again: the second receipt now holds only the samosa (`["1 x samosa"]`).
-Press **Check**.
+Build it again and start it:
+
+```bash run
+cd /workspace/09-bean-lifecycle && mvn -q -o package -DskipTests && java -jar target/bean-lifecycle.jar
+```
+
+Then play the two customers again in the second terminal:
+
+```bash run
+curl localhost:8080/receipt/kulfi; echo; curl localhost:8080/receipt/samosa; echo
+```
+
+The second receipt now holds only the samosa (`["1 x samosa"]`). Press **Check**.
 
 Usual slip: `@Scope("Prototype")` with a capital P. The app still starts, but we tried it on our lab machine: the
 first receipt request answered `500`, and the log said `No Scope registered for scope name 'Prototype'`. The scope
@@ -205,9 +231,9 @@ Run the app, then stop it with **Ctrl+C**, and read the last lines of the log. O
 the start of each line cut):
 
 ```text
-[ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown : Commencing graceful shutdown. Waiting for active requests to complete
-[tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown : Graceful shutdown complete
-[ionShutdownHook] com.shop.ShutdownNotice           : Shop API is shutting down: closing the till for today
+[ionShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+[tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+[ionShutdownHook] com.shop.ShutdownNotice                  : Shop API is shutting down: closing the till for today
 ```
 
 The names in square brackets are threads: `ionShutdownHook` is the end of `SpringApplicationShutdownHook`, the
@@ -225,9 +251,9 @@ a message, but in real apps this is where you flush data to disk or close connec
 :::question
 In what order does Spring prepare a singleton bean?
 :::
-- [ ] @PostConstruct, then the constructor
-- [x] The constructor (with its dependencies), then @PostConstruct
-- [ ] @PostConstruct runs before every request
+- [ ] `@PostConstruct` first, then the constructor
+- [ ] The constructor, then `@PostConstruct` before every request
+- [x] The constructor, then `@PostConstruct`, once
 :::explain
 The object must exist first: the constructor runs with the injected dependencies, then `@PostConstruct`
 runs once on the finished object. It never runs again for that bean.
@@ -238,9 +264,9 @@ runs once on the finished object. It never runs again for that bean.
 :::question
 A singleton `CartService` has a field `List<String> items` that each request adds to. What happens under load?
 :::
-- [ ] Each request gets its own list
-- [x] All requests share one list: customers see each other's items, and it can even break with many threads
-- [ ] Spring makes a copy of the field for each thread
+- [x] All customers share one list, and see each other's items
+- [ ] Every request gets an empty list of its own
+- [ ] Every thread works on its own copy of the list
 :::explain
 One object, shared by every request, at the same time. Per-request data belongs in local variables, in the
 request itself, or in a database; never in a singleton's fields.
@@ -251,9 +277,9 @@ request itself, or in a database; never in a singleton's fields.
 :::question
 `ReceiptPrinter` is a prototype, and a singleton controller takes it in its constructor. How many receipts are created while the app serves 100 customers?
 :::
-- [ ] 100
-- [x] 1, created when the controller was created
-- [ ] 0
+- [ ] 100, one for each customer
+- [ ] 0, until somebody calls `getObject()`
+- [x] 1, made together with the controller
 :::explain
 The constructor asks once, so Spring creates one prototype, once. To get a new one per customer, ask each
 time with `ObjectProvider.getObject()`, or simply create a plain object with `new` in the method.

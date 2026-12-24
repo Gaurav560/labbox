@@ -47,11 +47,12 @@ Flyway is strict about names, and for good reasons:
 
 - **The name** is `V<version>__<description>.sql`: a capital **V**, the version number, **two** underscores,
   then a description with underscores for spaces. `V2__add_category.sql` is version 2, "add category".
-  A single underscore, or a lower-case `v`, and Flyway ignores the file silently.
+  With a single underscore, or a lower-case `v`, Flyway does not run the file, and only a quiet line in the log says so.
 - **Never edit a migration that has run.** Flyway stores a **checksum** of each applied script (a number computed
   from the file's exact contents; change one character and the number changes). If you change
-  `V1__create_product.sql` after it ran, the next start-up **fails** with a checksum mismatch: the file no longer
-  describes what was actually done. To change something, you always add a **new** version.
+  `V1__create_product.sql` after it ran, the next start-up **fails** (we tried it on a database that is kept in a file:
+  `Migration checksum mismatch for migration version 1`): the file no longer describes what was actually done. To change
+  something, you always add a **new** version.
 - **Versions only go forward.** You fix a mistake in V2 with a V3, not by rewriting V2.
 
 These rules feel strict at first. They are what makes it safe to run the same scripts, months apart, on
@@ -70,9 +71,11 @@ spring.jpa.hibernate.ddl-auto=validate
 tables match the entities. If an entity has a field whose column is missing, the app refuses to start. That is a
 safety check: you find out on deploy, not when the first customer opens a product page.
 
-Adding Flyway to a Spring Boot project is one dependency, `org.flywaydb:flyway-core` (it is in this project's
-pom). Spring Boot sees it and runs the migrations from `db/migration` automatically at start-up, before
-Hibernate validates.
+Adding Flyway to a Spring Boot project is one dependency, **`spring-boot-starter-flyway`** (it is in this project's
+`pom.xml`). It brings Flyway itself, and Spring Boot then runs the migrations from `db/migration` automatically at start-up,
+before Hibernate validates. (Older projects name the library itself, `org.flywaydb:flyway-core`. Since Spring Boot 4 that
+alone is not enough: Flyway is there, but nobody starts it. PostgreSQL and most other databases also need a small module of
+Flyway's own, such as `flyway-database-postgresql`.)
 
 The project already has `V1__create_product.sql`, which creates the table and inserts three products (in real
 life, data like that often comes from the app, but a migration can insert rows too).
@@ -80,28 +83,30 @@ life, data like that often comes from the app, but a migration can insert rows t
 
 :::step{type=try title="The entity is ahead of the database" file="24-migrations/src/main/java/com/shop/product/Product.java" line="21"}
 The `Product` entity, on the right, has a new field: `category`. Version 12 of the app wants it. The database
-(made by V1) does not have that column. Start the app:
+(made by V1) does not have that column. Build the app and start it in Terminal 1:
 
 ```bash run
-cd 24-migrations && mvn -q -o package -DskipTests && java -jar target/migrations.jar
+cd /workspace/24-migrations && mvn -q -o package -DskipTests && java -jar target/migrations.jar
 ```
 
-It refuses to start. Look for the cause (from our lab machine):
+It refuses to start. The last line that begins with `Caused by:` says why:
 
 ```text
-Schema-validation: missing column [category] in table [product]
+Caused by: org.hibernate.tool.schema.spi.SchemaManagementException: Schema validation: missing column [category] in table [product]
 ```
 
-That is `validate` doing its job: the code and the database disagree, and it would be wrong to start. Look a
-little higher in the log too, at Flyway's own lines:
+That is `validate` doing its job: the code and the database disagree, and it would be wrong to start. Now go up to
+the beginning of the log, to Flyway's own lines. These three are among them (we left out the first half of each line, with the
+time and the name of the logger):
 
 ```text
 Successfully validated 1 migration (execution time 00:00.008s)
 Migrating schema "PUBLIC" to version "1 - create product"
-Successfully applied 1 migration to schema "PUBLIC", now at version v1 (execution time 00:00.014s)
+Successfully applied 1 migration to schema "PUBLIC", now at version v1 (execution time 00:00.004s)
 ```
 
-(`PUBLIC` is H2's default **schema**: a named group of tables inside one database.)
+(`PUBLIC` is H2's default **schema**: a named group of tables inside one database. There is also a warning that this H2 is
+newer than the version Flyway has been verified with. It works; you can ignore it here.)
 
 Flyway ran V1. Now you need a V2.
 :::
@@ -131,21 +136,44 @@ gift to whoever reads the history next year.
 Create **`src/main/resources/db/migration/V2__add_category.sql`** (next to V1) that adds to `product` a column
 **`category`**: `VARCHAR(40)`, **not null**, with the **default** `'other'`.
 
-Mind the name: capital `V`, `2`, **two underscores**. Then rebuild and run. Flyway's lines now say:
+(To make a new file, choose the folder `migration` in the list of files, press the button for a new file, and type its name.)
+Mind the name: capital `V`, `2`, **two underscores**.
+
+Build and start again in Terminal 1. The word `clean` is new: it empties the folder `target/` first, so that a file you
+renamed or deleted does not live on in there.
+
+```bash run
+cd /workspace/24-migrations && mvn -q -o clean package -DskipTests && java -jar target/migrations.jar
+```
+
+Flyway's lines now say:
 
 ```text
 Migrating schema "PUBLIC" to version "1 - create product"
 Migrating schema "PUBLIC" to version "2 - add category"
-Successfully applied 2 migrations to schema "PUBLIC", now at version v2
+Successfully applied 2 migrations to schema "PUBLIC", now at version v2 (execution time 00:00.018s)
 ```
 
 (Flyway runs V1 again because this lab's H2 database lives in memory and starts empty each time. On a real
-database it would run only V2.) And the app starts. `curl localhost:8080/products` shows every product with `"category":"other"`. Press **Check**.
+database it would run only V2.) And the app starts. Ask for the products in the second terminal:
 
-Usual slips: one underscore (`V2_add_category.sql`; see the second quick check below), or renaming a migration file
-and rebuilding with `mvn package` only. `package` does not delete old files from `target/`, so the old name is still
-there and Flyway sees both. We fell into exactly this on our lab machine; after renaming a migration, build with
-`mvn -q -o clean package -DskipTests` (`clean` empties `target/` first).
+```bash run
+curl localhost:8080/products
+```
+
+```text
+[{"name":"Mango kulfi","pricePaise":2000,"category":"other","sku":"KUL-1","id":1},{"name":"Fruit custard","pricePaise":3000,"category":"other","sku":"CUS-1","id":2},{"name":"Samosa","pricePaise":1800,"category":"other","sku":"SAM-1","id":3}]
+```
+
+Press **Check**.
+
+Usual slips:
+
+- One underscore, `V2_add_category.sql`. The app still says `missing column [category]`, because Flyway did not run the file.
+- `NOT NULL` without the default. The three products that are there already would have no category, so the database refuses:
+  `NULL not allowed for column "CATEGORY"`.
+- A renamed file, built without `clean`. The old name is still in `target/`, and Flyway stops with
+  `Found more than one migration with version 2`. We fell into exactly this ourselves.
 :::
 
 :::step{type=concept title="Data migrations"}
@@ -153,7 +181,7 @@ A migration does not have to change the structure. It can change **data** too. N
 the category `other`, someone has to sort them: the kulfis and custards are sweets, the samosa is a snack.
 
 That is also a migration, with the next version number, so it runs exactly once on every database, after the
-column exists:
+column exists. For the customers from the example it could look like this:
 
 ```sql
 -- V9__tier_for_big_spenders.sql
@@ -169,26 +197,36 @@ Create **`V3__set_categories.sql`**: the two sweets, **KUL-1** and **CUS-1**, ge
 and **SAM-1** gets **`snacks`**. (Use `UPDATE ... SET ... WHERE sku ...`; `WHERE sku IN ('A', 'B')` matches
 several values.)
 
-Rebuild and run: Flyway now migrates to version 3, and `curl localhost:8080/products` shows the right categories.
-On our lab machine:
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/24-migrations && mvn -q -o clean package -DskipTests && java -jar target/migrations.jar
+```
+
+Flyway now migrates to version 3. Look at the products in the second terminal:
+
+```bash run
+curl localhost:8080/products
+```
 
 ```text
-[{"id":1,"name":"Mango kulfi",...,"category":"sweets","sku":"KUL-1"},{"id":2,"name":"Fruit custard",...,"category":"sweets","sku":"CUS-1"},{"id":3,"name":"Samosa",...,"category":"snacks","sku":"SAM-1"}]
+[{"name":"Mango kulfi","pricePaise":2000,"category":"sweets","sku":"KUL-1","id":1},{"name":"Fruit custard","pricePaise":3000,"category":"sweets","sku":"CUS-1","id":2},{"name":"Samosa","pricePaise":1800,"category":"snacks","sku":"SAM-1","id":3}]
 ```
 
 Press **Check**.
 
-Usual slips: double quotes around the values (`"sweets"`; SQL text values use single quotes: `'sweets'`), or
-editing V2 to set the categories instead of adding V3.
+Usual slips: double quotes around the values (`"sweets"` means a *column* called sweets, so the app stops with
+`Column "sweets" not found`; SQL text values use single quotes: `'sweets'`), or editing V2 to set the categories instead of
+adding V3.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 You notice a typo in V2__add_category.sql, which has already run on production. What do you do?
 :::
-- [ ] Edit V2 and restart
-- [x] Leave V2 as it is, and add V4 that fixes it
-- [ ] Delete the flyway_schema_history table
+- [ ] Correct V2, and start the app again
+- [ ] Delete the table `flyway_schema_history`
+- [x] Leave V2, and correct it in a V4
 :::explain
 Editing an applied migration breaks its checksum, and the next start-up fails. History only moves forward: a
 new version fixes it, on every database.
@@ -199,14 +237,15 @@ new version fixes it, on every database.
 :::question
 A file is named `V4_add_index.sql` (one underscore). What happens?
 :::
-- [ ] Flyway runs it as version 4
-- [x] Flyway does not recognise it as a migration, and silently skips it
-- [ ] Start-up fails
+- [ ] Flyway runs it as version 4, like any other file
+- [x] Flyway does not run it, and only one line in the log says so
+- [ ] The app stops and shows the wrong name
 :::explain
-The separator is two underscores. With one, the name does not match Flyway's pattern, and the file is ignored
-without a word. We tried it on our lab machine with V2 named `V2_add_category.sql`: Flyway said "Successfully
-validated 2 migrations", ran V1, skipped V2, and then V3 failed, because the column V2 should have added was not
-there. One of the most common migration mistakes.
+The separator is two underscores. With one, the name does not match Flyway's pattern. We tried it with V2 named
+`V2_add_category.sql`. Flyway ran V1, skipped V2, and then V3 failed, because the column V2 should have added was not there.
+Between the other log lines stood: `1 SQL migrations were detected but not run because they did not follow the filename
+convention.` In your own projects, set `spring.flyway.validate-migration-naming=true`. Then the app stops at once and names
+the file.
 :::
 :::
 
@@ -214,9 +253,9 @@ there. One of the most common migration mistakes.
 :::question
 With `ddl-auto=validate`, an entity has a column the table lacks. What happens?
 :::
-- [ ] Hibernate adds the column
-- [x] The app refuses to start: schema validation fails
-- [ ] The field is always null
+- [x] The app refuses to start
+- [ ] Hibernate adds the missing column
+- [ ] The app starts, and the field is always `null`
 :::explain
 `validate` only checks. It never changes the schema; that is Flyway's job. A mismatch stops the start-up, so it is
 found on deploy, not by a customer.
@@ -244,8 +283,9 @@ You can now change a database that holds real data, safely:
 
 - A **migration tool** (Flyway) runs numbered SQL scripts from `db/migration` in version order, **once each**, and
   records them in `flyway_schema_history`. Every environment ends up identical.
-- Names: **`V<version>__<description>.sql`** (capital V, two underscores). Never edit an applied migration; fix
-  forward with a new version.
+- Names: **`V<version>__<description>.sql`** (capital V, two underscores). Another name is not run
+  (`spring.flyway.validate-migration-naming=true` turns that into an error). Never edit an applied migration; fix forward
+  with a new version.
 - **`ddl-auto=validate`**: Hibernate only checks that tables match entities; Flyway owns the schema.
 - New required columns need a **default** for existing rows; **data** changes are migrations too.
 

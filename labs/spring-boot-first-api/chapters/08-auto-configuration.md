@@ -66,11 +66,15 @@ public class GreetingAutoConfiguration {
 It is a configuration class with `@Bean` methods. The only new thing is `@AutoConfiguration` instead of
 `@Configuration`. That is all an auto-configuration is.
 
-**Every one of Spring Boot's own auto-configurations is written like this.** Somewhere inside the
-`spring-boot-autoconfigure` jar there is a `JacksonAutoConfiguration` class with a `@Bean` method that creates the
-JSON `ObjectMapper`, a `DispatcherServletAutoConfiguration` that creates the part that routes your requests, and
-many more: the 3.4.1 jar in this lab lists 153 auto-configuration classes (we counted the lines of its list, the
-file described in the next step). They are ordinary Java code. You could read them.
+**Every one of Spring Boot's own auto-configurations is written like this.** In chapter 2 you saw that Spring Boot has a
+small module for each library. The auto-configurations are in there. `spring-boot-jackson` holds the class
+`JacksonAutoConfiguration`, with a `@Bean` method that creates the `JsonMapper`, the object that writes JSON.
+`spring-boot-webmvc` holds `DispatcherServletAutoConfiguration`, which creates the part that routes your requests. In
+this chapter's finished jar we counted 30 auto-configuration classes from Spring Boot, in six modules. They are ordinary
+Java code. You could read them.
+
+(In Spring Boot 3 they all sat together in one large jar, `spring-boot-autoconfigure`, with more than 150 classes,
+whether you needed them or not. Since version 4 you only get the ones for the starters you chose.)
 
 Two questions remain: how does Spring find them, and how do they decide whether to apply? The next two
 steps answer both.
@@ -94,9 +98,10 @@ com.shopkit.greeting.GreetingAutoConfiguration
 ```
 
 At start-up, `@EnableAutoConfiguration` (one of the three annotations hidden in `@SpringBootApplication`)
-reads **this file from every jar on the classpath**. Spring Boot's own `spring-boot-autoconfigure` jar has
-the same file, with its long list. That is the whole discovery mechanism: libraries announce their
-auto-configurations in a file; Spring Boot reads all those files.
+reads **this file from every jar on the classpath**. Spring Boot's own modules have the same file. In
+`spring-boot-jackson` it has a single line, `org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration`; in
+`spring-boot-webmvc` it has six. That is the whole discovery mechanism: libraries announce their auto-configurations in
+a file; Spring Boot reads all those files.
 
 And there is one more important detail: auto-configurations are processed **after** your own
 configuration. Spring first registers everything from your code, *then* looks at the auto-configurations.
@@ -110,7 +115,7 @@ queue, a cache and a hundred things it never asked for. So every auto-configurat
 The most important ones:
 
 - **`@ConditionalOnClass(SomeClass.class)`**: only if that class is on the classpath. This is how *adding
-  a starter* switches a feature on. `JacksonAutoConfiguration` is conditional on Jackson's `ObjectMapper`
+  a starter* switches a feature on. `JacksonAutoConfiguration` is conditional on Jackson's `JsonMapper`
   class: no Jackson library, no JSON setup.
 - **`@ConditionalOnMissingBean`**: only if the app has **not** already defined a bean of this type. This
   is how *your* beans win over Spring Boot's defaults. The default **backs off** when you provide your own.
@@ -130,7 +135,7 @@ Right now ShopKit's `defaultGreeter` has **no condition**. And the app defines i
 and run:
 
 ```bash run
-cd 08-auto-configuration && mvn -q -o package -DskipTests && java -jar target/auto-configuration.jar
+cd /workspace/08-auto-configuration && mvn -q -o package -DskipTests && java -jar target/auto-configuration.jar
 ```
 
 The app fails to start, with an error you know from chapter 6. On our lab machine:
@@ -158,7 +163,13 @@ defined a `Greeter` bean of its own. You need one annotation on that method, and
 
 With no arguments, it uses the method's return type (`Greeter`), which is exactly what you want.
 
-Rebuild and run. The app starts. Then:
+Build it again and start it:
+
+```bash run
+cd /workspace/08-auto-configuration && mvn -q -o package -DskipTests && java -jar target/auto-configuration.jar
+```
+
+This time the app starts. In a second terminal:
 
 ```bash run
 curl localhost:8080/greeting
@@ -172,23 +183,25 @@ Usual slips: the annotation placed on the class or on `shopGreeter` in `ShopConf
 :::
 
 :::step{type=example title="Reading Spring Boot's own decisions"}
-Spring Boot can tell you every decision it made. Start the app with `--debug` at the end:
+Spring Boot can tell you every decision it made. Stop the app in Terminal 1, and start the same jar with `--debug` at the
+end:
 
 ```bash run
-java -jar target/auto-configuration.jar --debug
+cd /workspace/08-auto-configuration && java -jar target/auto-configuration.jar --debug
 ```
 
 A long **CONDITIONS EVALUATION REPORT** scrolls past, before `Started`. It has two big sections:
 **Positive matches** (applied) and **Negative matches** (not applied), each with the reason. Scroll up and find
-these entries. Here they are from the finished project on our lab machine, picked out of a report of about 1,000
+these entries. Here they are from the finished project on our lab machine, picked out of a report of about 360
 lines, with long lines wrapped:
 
 ```text
 Positive matches:
    DispatcherServletAutoConfiguration matched:
       - @ConditionalOnClass found required class 'org.springframework.web.servlet.DispatcherServlet' (OnClassCondition)
+      - found 'session' scope (OnWebApplicationCondition)
    JacksonAutoConfiguration matched:
-      - @ConditionalOnClass found required class 'com.fasterxml.jackson.databind.ObjectMapper' (OnClassCondition)
+      - @ConditionalOnClass found required class 'tools.jackson.databind.json.JsonMapper' (OnClassCondition)
 
 Negative matches:
    GreetingAutoConfiguration#defaultGreeter:
@@ -204,7 +217,7 @@ Read them like sentences:
 
 - "The web routing was set up, because the `DispatcherServlet` class is on the classpath": that is the
   web starter switching on the web layer.
-- "JSON was set up, because Jackson's `ObjectMapper` class is on the classpath."
+- "JSON was set up, because Jackson's `JsonMapper` class is on the classpath."
 - "ShopKit's default greeter was *not* created, because a `Greeter` bean named `shopGreeter` already
   exists": your fix, in Spring Boot's own words.
 
@@ -233,7 +246,9 @@ public NightDiscount nightDiscount() {
 
 The three parts together name the setting and the value: the **prefix** plus the **name** gives the
 property (`shop.night-discount.enabled`), and **havingValue** is the value it must have. If the property is
-missing, or has any other value, the bean is simply not created.
+missing, or has any other value, the bean is simply not created. (For a setting that is only `true` or `false`, Spring
+Boot also has a shorter annotation, `@ConditionalOnBooleanProperty`, with the same prefix and name. You saw the long form
+first because it works for every kind of value.)
 
 How does the rest of the app cope with a bean that may not exist? Look at `GreetingController`: it asks for
 an `ObjectProvider<FestivalBanner>` instead of a `FestivalBanner`. An **ObjectProvider** means "maybe a
@@ -252,7 +267,13 @@ Two changes:
    `org.springframework.boot.autoconfigure.condition.ConditionalOnProperty`.)
 2. In this project's `src/main/resources/application.properties`, switch the festival on for the shop.
 
-Rebuild, run, and try:
+Stop the app, build it again and start it:
+
+```bash run
+cd /workspace/08-auto-configuration && mvn -q -o package -DskipTests && java -jar target/auto-configuration.jar
+```
+
+And ask for the banner in the second terminal:
 
 ```bash run
 curl localhost:8080/banner
@@ -262,12 +283,18 @@ It shows the Diwali banner. Now stop the app and start it with the festival swit
 command line (remember chapter 7: the command line beats the file):
 
 ```bash run
-java -jar target/auto-configuration.jar --shop.festival.enabled=false
+cd /workspace/08-auto-configuration && java -jar target/auto-configuration.jar --shop.festival.enabled=false
 ```
 
-`curl localhost:8080/banner` now answers `No festival today`. One setting, and a bean exists or does not. (With the
+Ask again:
+
+```bash run
+curl localhost:8080/banner
+```
+
+Now it answers `No festival today`. One setting, and a bean exists or does not. (With the
 festival on, the debug report lists it under Positive matches: `GreetingAutoConfiguration#festivalBanner matched:
-@ConditionalOnProperty (shop.festival.enabled=true) matched`.) Press **Check**.
+@ConditionalOnProperty (shop.festival.enabled=true) matched`.) Stop the app and press **Check**.
 
 Usual slips: `havingValue = true` without quotes (it must be the text `"true"`; without quotes the code does not
 compile), or a different property name in the annotation and in `application.properties`.
@@ -277,8 +304,8 @@ compile), or a different property name in the annotation and in `application.pro
 :::question
 You add `spring-boot-starter-data-jpa` to the pom, and suddenly the app wants a database at start-up. Which kind of condition switched that on?
 :::
+- [x] @ConditionalOnClass
 - [ ] @ConditionalOnProperty
-- [x] @ConditionalOnClass: the JPA classes are now on the classpath
 - [ ] @ConditionalOnMissingBean
 :::explain
 Adding a starter puts new classes on the classpath, and auto-configurations conditional on those classes
@@ -288,14 +315,16 @@ apply. That is how "add a dependency, get a feature" works.
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-Spring Boot auto-configures an `ObjectMapper` (for JSON), and you define your own `@Bean ObjectMapper` in a `@Configuration` class. What happens?
+Spring Boot auto-configures a `JsonMapper` (for JSON), and you define your own `@Bean JsonMapper` in a `@Configuration` class. What happens?
 :::
-- [ ] Start-up fails: two ObjectMapper beans
-- [x] Yours is used: Spring Boot's default backs off
-- [ ] Spring Boot's is used: auto-configuration always wins
+- [ ] The app stops at start-up, because there are two beans
+- [x] Yours is used, and Spring Boot makes none of its own
+- [ ] Spring Boot's own bean is used, and yours is ignored
 :::explain
-Spring Boot's `ObjectMapper` bean is `@ConditionalOnMissingBean`. Your configuration is processed first, so
-by the time the condition is checked, your bean exists, and the default is never created.
+Spring Boot's `JsonMapper` bean is `@ConditionalOnMissingBean`. Your configuration is processed first, so
+by the time the condition is checked, your bean exists, and the default is never created. We tried it: the app then had
+one `JsonMapper` bean, ours. (Older articles do this with an `ObjectMapper` bean, Jackson's more general type. In Spring
+Boot 4 that no longer replaces the default, because the condition looks for a `JsonMapper`.)
 :::
 :::
 
@@ -303,9 +332,9 @@ by the time the condition is checked, your bean exists, and the default is never
 :::question
 How does Spring Boot find auto-configuration classes that are not under your main class's package?
 :::
-- [ ] Component scanning searches every package
-- [x] Each jar lists them in META-INF/spring/...AutoConfiguration.imports, and Spring Boot reads those files
-- [ ] They must be registered with @Import in your main class
+- [ ] Component scanning searches the packages of every jar
+- [x] Each jar lists its own classes in an `.imports` file
+- [ ] Your main class names each of them with `@Import`
 :::explain
 Component scanning only covers your own packages. Libraries announce their auto-configurations in that
 file, and `@EnableAutoConfiguration` reads it from every jar on the classpath.
@@ -334,8 +363,8 @@ Auto-configuration is no longer magic. You know:
 - **`@Bean`** methods in a **`@Configuration`** class create beans for objects you cannot (or do not want
   to) mark with `@Component`. The method name is the bean name.
 - An **auto-configuration** is a configuration class (`@AutoConfiguration`) with `@Bean` methods, listed in
-  `META-INF/spring/...AutoConfiguration.imports` in its jar. Spring Boot's own (153 of them in 3.4.1) work exactly
-  like that.
+  `META-INF/spring/...AutoConfiguration.imports` in its jar. Spring Boot's own (30 of them in this chapter's app) work
+  exactly like that.
 - Auto-configurations run **after** your configuration, and are guarded by **conditions**:
   `@ConditionalOnClass` (a library is present), `@ConditionalOnMissingBean` (you did not define your own:
   the default **backs off**), `@ConditionalOnProperty` (a setting switches it).

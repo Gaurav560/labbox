@@ -1,10 +1,10 @@
-:::step{type=story title="What happens in that one second"}
-Every time you have started the Shop API, about a second passed between `java -jar` and `Started
-ShopApiApplication` (1.23 seconds of Spring's own work for this chapter's project on our lab machine). In that second, Spring did a surprising amount of work: it found your
-controller (without you ever mentioning it anywhere), set up a web server, prepared JSON, and wired
-everything together.
+:::step{type=story title="What happens in those two seconds"}
+Every time you have started the Shop API, a second or two passed between `java -jar` and `Started
+ShopApiApplication` (for this chapter's project, 2.451 seconds of Spring's own work on our lab machine, which was busy
+at the time). In that short time, Spring did a surprising amount of work: it found your controller (without you ever
+mentioning it anywhere), set up a web server, prepared JSON, and wired everything together.
 
-Most beginners treat that second as a black box. That is why, when something goes wrong at start-up (and
+Most beginners treat those seconds as a black box. That is why, when something goes wrong at start-up (and
 it will), the error messages feel impossible. This chapter opens the box. We will follow the start-up step
 by step, read the real log line by line, and learn the two rules behind most "my controller is not
 found" and "my setting is not read" problems.
@@ -17,8 +17,7 @@ application.properties.
 
 :::step{type=concept title="It all starts in main" file="04-app-startup/src/main/java/com/shop/ShopApiApplication.java" line="10"}
 Every Java program begins at a `main` method, and the JVM (the Java Virtual Machine, the program that runs
-compiled Java) runs it. Ours has
-one line, highlighted on the right:
+compiled Java) runs it. Ours has one line, highlighted on the right:
 
 ```java
 SpringApplication.run(ShopApiApplication.class, args);
@@ -32,8 +31,12 @@ Two arguments go in:
 - `args`: whatever was typed after `java -jar app.jar` on the command line. Spring can read settings from
   there too (for example `--server.port=9090`).
 
-`run` does not return until the application shuts down. The program sits inside it, serving requests.
-So everything Spring does at start-up happens *inside this one call*. Let's look inside.
+Everything Spring does at start-up happens *inside this one call*. When start-up is done, `run` returns, and `main`
+is finished. Why does the program not end there? Because the web server has threads of its own (a thread is a line of
+work inside a program). One of them stays awake for as long as the server runs, and a Java program lives until its last
+such thread ends. So `main` is over after two seconds, and the server goes on serving requests.
+
+Let's look inside the call.
 :::
 
 :::step{type=concept title="What SpringApplication.run does" file="04-app-startup/src/main/java/com/shop/ShopApiApplication.java" line="10"}
@@ -52,34 +55,36 @@ That is why most configuration mistakes show up immediately, at start-up, and no
 
 :::step{type=example title="Reading the start-up log"}
 The log you see when the app starts tells this same story. Here is the real one from this chapter's project on
-our lab machine, with the date, time and process number cut from the front of each line, and two Tomcat lines left
-out:
+our lab machine. To make it fit, we cut the date, the time, the process number and some spaces from each line, and the
+end of the first line:
 
 ```text
- :: Spring Boot ::                (v3.4.1)
+ :: Spring Boot ::                (v4.2.1)
 
-INFO [shop-api] [main] com.shop.ShopApiApplication : Starting ShopApiApplication v1.0 using Java 21.0.13.1 with PID 1242
+INFO [shop-api] [main] com.shop.ShopApiApplication : Starting ShopApiApplication v1.0 using Java 25.0.5.1 with PID 1052
 INFO [shop-api] [main] com.shop.ShopApiApplication : No active profile set, falling back to 1 default profile: "default"
-INFO [shop-api] [main] o.s.b.w.embedded.tomcat.TomcatWebServer : Tomcat initialized with port 8080 (http)
+INFO [shop-api] [main] o.s.boot.tomcat.TomcatWebServer : Tomcat initialized with port 8080 (http)
 INFO [shop-api] [main] o.apache.catalina.core.StandardService : Starting service [Tomcat]
-INFO [shop-api] [main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 683 ms
-INFO [shop-api] [main] o.s.b.w.embedded.tomcat.TomcatWebServer : Tomcat started on port 8080 (http) with context path '/'
-INFO [shop-api] [main] com.shop.ShopApiApplication : Started ShopApiApplication in 1.23 seconds (process running for 1.506)
+INFO [shop-api] [main] o.apache.catalina.core.StandardEngine : Starting Servlet engine: [Apache Tomcat/11.0.30]
+INFO [shop-api] [main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 1058 ms
+INFO [shop-api] [main] o.s.boot.tomcat.TomcatWebServer : Tomcat started on port 8080 (http) with context path '/'
+INFO [shop-api] [main] com.shop.ShopApiApplication : Started ShopApiApplication in 2.451 seconds (process running for 3.132)
 ```
 
 Every line has the same parts: the **level** (`INFO`, meaning ordinary information; chapter 27 covers levels), the
 **app name** in brackets (the `spring.application.name` you set in chapter 0), the **thread** (`main`, the start-up
-thread), the **class** that wrote it (with the package shortened to initials, so `o.s.b.w` is
-`org.springframework.boot.web`), and the **message**. Now the messages, in order:
+thread), the **class** that wrote it (with the package shortened to initials where it is long, so `o.s.boot.tomcat` is
+`org.springframework.boot.tomcat`), and the **message**. Now the messages, in order:
 
 1. **Starting...**: which app, which Java version, the process id (PID).
 2. **No active profile set**: Spring uses the default settings. (Profiles let you have different settings
    for development and production; chapter 7.)
 3. **Tomcat initialized with port 8080**: auto-configuration saw the web starter and set up Tomcat.
-4. **initialization completed in 683 ms** (on our lab machine): the **application context** (Spring's
-   container, full of your objects) is ready. Your controllers were found and created in this phase.
-5. **Tomcat started on port 8080**: the server is listening.
-6. **Started ShopApiApplication**: done. Ready for requests.
+4. **Starting service** and **Starting Servlet engine**: two lines from Tomcat itself, with its version.
+5. **initialization completed in 1058 ms** (on our lab machine): Spring's container is set up. This container is called
+   the **application context** (chapter 5). Your classes have been found by now; their objects are created next.
+6. **Tomcat started on port 8080**: the server is listening.
+7. **Started ShopApiApplication**: done. Ready for requests.
 
 Then, when the *first* request arrives, three more lines appear, on a different thread called
 `nio-8080-exec-1` (one of Tomcat's request threads): `Initializing Spring DispatcherServlet 'dispatcherServlet'` and
@@ -94,7 +99,7 @@ Now look at the annotation on the class: `@SpringBootApplication`. It is a short
 annotations, and each one switches on one part of the start-up you just watched:
 
 - **`@Configuration`** (strictly, `@SpringBootConfiguration`, a special kind of `@Configuration`): this class may
-  define objects for Spring to manage (chapter 5 shows how).
+  define objects for Spring to manage (chapter 8 shows how).
 - **`@EnableAutoConfiguration`**: switch on Spring Boot's auto-configuration (step 3 of the animation: look at
   which libraries are on the classpath and set them up). Chapter 8 opens this box completely.
 - **`@ComponentScan`**: **scan for components** (step 2). Search this class's package, and every package
@@ -122,8 +127,8 @@ status.StatusController                NOT found  (status is not below com.shop)
 ```
 
 A **package** in Java is like a folder name for classes, written with dots. `com.shop.orders` is "inside"
-`com.shop` in the same way the folder `com/shop/orders` is inside `com/shop`. (In chapter 2 you saw that
-the folders under `src/main/java` must match the package names exactly.)
+`com.shop` in the same way the folder `com/shop/orders` is inside `com/shop`. (Chapter 2 said it: the folders under
+`src/main/java` follow the package names.)
 
 This is why every Spring Boot project puts its main class in the **top-level package**, and all other
 classes in packages below it. If you ever see a controller that "should work" but always returns 404, the
@@ -134,9 +139,9 @@ first thing to check is: is it below the main class's package?
 :::question
 The main class is `com.shop.ShopApiApplication`. A colleague adds `com.payments.PaymentController` with `@RestController` and `@GetMapping("/pay")`. What does GET /pay return?
 :::
-- [ ] 200, Spring finds every @RestController in the project
-- [x] 404: com.payments is not inside com.shop, so scanning never finds it
-- [ ] The app fails to start
+- [ ] The controller's answer: Spring finds every `@RestController`
+- [x] 404: `com.payments` is not inside `com.shop`, and scanning looks only there
+- [ ] Nothing: the app stops at start-up with an error
 :::explain
 Scanning only looks at `com.shop` and the packages below it. The class compiles and sits in the jar, but
 Spring never creates it, so no route for `/pay` exists. No error, just a quiet 404, which is exactly why
@@ -149,10 +154,10 @@ This chapter's project has a controller with exactly this problem. It has opened
 `StatusController`. Look at its first lines: `package status;`. And look at the file tree: it is in
 `src/main/java/status/`, not under `com/shop/`.
 
-Start the app and see the result:
+Start the app and see the result (stop the app of the last chapter first, if it still runs):
 
 ```bash run
-cd 04-app-startup && mvn -q -o package -DskipTests && java -jar target/app-startup.jar
+cd /workspace/04-app-startup && mvn -q -o package -DskipTests && java -jar target/app-startup.jar
 ```
 
 In a second terminal:
@@ -170,20 +175,36 @@ Move `StatusController` into a package **below `com.shop`**: make it `com.shop.s
 changes, and both are needed:
 
 1. **The file's location:** it must be in `src/main/java/com/shop/status/StatusController.java`. In the
-   editor, you can create the new file there and paste the code, then delete the old one. Or in the
-   terminal:
+   editor, you can create the new file there and paste the code, then delete the old one. Or in the terminal:
 
    ```bash run
-   mkdir -p src/main/java/com/shop/status && mv src/main/java/status/StatusController.java src/main/java/com/shop/status/
+   cd /workspace/04-app-startup && mkdir -p src/main/java/com/shop/status && mv -n src/main/java/status/StatusController.java src/main/java/com/shop/status/
    ```
 
-2. **The package line** at the top of the file: change `package status;` to match the new folder.
+   (`mkdir -p` makes the folder, `mv` moves the file into it, and `-n` means: never overwrite a file that is already
+   there.)
 
-Rebuild, run, and `curl localhost:8080/status` should answer `ok`. Press **Check**.
+2. **The package line** at the top of the file: it still says that the class belongs to the package `status`. Make it
+   name the new package.
 
-Usual slips: moving the file but leaving `package status;` (the build then fails with an error about the package
-not matching), or changing the package line but leaving the file where it was (the same build error). Run the
-`mkdir` command from inside `04-app-startup`, where the lesson's first command left you.
+Then build and start the app again in Terminal 1:
+
+```bash run
+cd /workspace/04-app-startup && mvn -q -o package -DskipTests && java -jar target/app-startup.jar
+```
+
+And ask again in the second terminal. This time the answer should be `ok`:
+
+```bash run
+curl localhost:8080/status
+```
+
+Press **Check**.
+
+Usual slips: moving the file but leaving the line `package status;`. The build does not complain, because Maven does not
+compare the folder with the package line. But the class is still in the package `status`, so you still get a 404. The
+other way round, with the right package line in the old folder, `/status` does answer. But the next person will look for
+the file in the wrong place, so Check asks you to move it.
 :::
 
 :::step{type=concept title="Settings, read into your code: @Value" file="04-app-startup/src/main/java/com/shop/GreetingController.java" line="10-12"}
@@ -221,10 +242,11 @@ private String supportEmail;
 ```
 
 If `shop.support-email` is not in the settings, **the application refuses to start**. The log stops before
-`Started`. We tried it on our lab machine by adding those two lines to `GreetingController`, and got (shortened):
+`Started`. We tried it on our lab machine by adding those two lines to `GreetingController`. The log ended with a long error; these
+two lines of it matter:
 
 ```text
-Error creating bean with name 'greetingController': Injection of autowired dependencies failed
+org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'greetingController': Injection of autowired dependencies failed
 Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'shop.support-email' in value "${shop.support-email}"
 ```
 
@@ -241,7 +263,14 @@ property name, instead of letting the app run with a broken value. So the choice
 In `04-app-startup/src/main/resources/application.properties`, add a property `shop.greeting` with the
 value `Welcome to the Shop API`.
 
-Write it as one line: the property name, `=`, the text (no quotes). Rebuild, run, and try:
+Write it as one line: the property name, `=`, the text (no quotes). Then stop the app, build it and start it again in
+Terminal 1:
+
+```bash run
+cd /workspace/04-app-startup && mvn -q -o package -DskipTests && java -jar target/app-startup.jar
+```
+
+And in the second terminal:
 
 ```bash run
 curl localhost:8080/greeting
@@ -258,8 +287,8 @@ asks for exactly `shop.greeting`), or not restarting the app (a running app keep
 :::question
 Which annotation, hidden inside @SpringBootApplication, makes Spring find your controllers?
 :::
-- [ ] @EnableAutoConfiguration
 - [x] @ComponentScan
+- [ ] @EnableAutoConfiguration
 - [ ] @Configuration
 :::explain
 `@ComponentScan` searches the main class's package and everything below it for annotated classes.
@@ -271,9 +300,9 @@ Auto-configuration sets up libraries (Tomcat, Jackson); it does not look for you
 :::question
 A field has `@Value("${shop.max-cart-items}")`, and the property is not set anywhere. What happens?
 :::
-- [ ] The field is null
-- [ ] The field is 0
-- [x] The app fails at start-up: Could not resolve placeholder 'shop.max-cart-items'
+- [ ] The app starts, and the field stays empty (`null`)
+- [ ] The app starts, and the field gets the default 0
+- [x] The app stops at start-up and names the property
 :::explain
 Without a default after a colon, the property is required. Spring stops at start-up and names the missing
 property. Add `:20` (or any default) to make it optional.
@@ -287,20 +316,20 @@ your own text in a `banner.txt` file in `src/main/resources`, or switch it off w
 
 **The conditions report.** Run the app with `--debug` at the end of the command
 (`java -jar target/app-startup.jar --debug`). Spring then prints a long **conditions evaluation report**:
-every auto-configuration it considered, and whether it was used and why. On our lab machine it began with
-"Positive matches", including:
+every auto-configuration it considered, and whether it was used and why. On our lab machine the log grew from 15 lines
+to 413. The report began with "Positive matches", including:
 
 ```text
    DispatcherServletAutoConfiguration matched:
       - @ConditionalOnClass found required class 'org.springframework.web.servlet.DispatcherServlet' (OnClassCondition)
 ```
 
-then a much longer list of "Negative matches" (set-ups it skipped, each with the reason). It looks overwhelming at
+then a list of "Negative matches" (set-ups it skipped, each with the reason). It looks overwhelming at
 first, but it is the best tool for answering "why did Spring set up X?" or "why not?". Chapter 8 uses it.
 :::
 
 :::step{type=recap title="What you can do now"}
-The start-up second is no longer a black box. You know:
+The start-up is no longer a black box. You know:
 
 - `SpringApplication.run` reads settings, scans for your classes, applies auto-configuration, creates and
   connects the objects, starts Tomcat, and logs `Started`. All once, at start-up.

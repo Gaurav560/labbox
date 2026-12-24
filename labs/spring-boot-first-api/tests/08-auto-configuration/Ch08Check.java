@@ -3,9 +3,10 @@ package com.shop.check;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.shopkit.greeting.FestivalBanner;
@@ -19,6 +20,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class Ch08Check {
     @Autowired
     MockMvc mvc;
+    @Autowired
+    ApplicationContext ctx;
 
     /** ShopKit's auto-configuration on its own, the way Spring Boot tests its own auto-configurations. */
     final ApplicationContextRunner shopkit = new ApplicationContextRunner()
@@ -29,9 +32,11 @@ class Ch08Check {
         R.task("backs_off", () -> {
             String body = mvc.perform(get("/greeting")).andReturn().getResponse().getContentAsString();
             String[] alone = new String[1];
-            shopkit.run(ctx -> alone[0] = ctx.getBeansOfType(Greeter.class).size() == 1 ? ctx.getBean(Greeter.class).greet() : "none");
+            shopkit.run(kit -> alone[0] = kit.getBeansOfType(Greeter.class).size() == 1 ? kit.getBean(Greeter.class).greet() : "none");
             if (!body.equals("Welcome to the Shop API")) {
                 R.fail("backs_off", "GET /greeting should use the shop's own Greeter.", "Welcome to the Shop API", body);
+            } else if (ctx.getBeansOfType(Greeter.class).size() > 1) {
+                R.fail("backs_off", "GET /greeting answers with the shop's own greeting, but ShopKit's default greeter was created as well. It should not exist at all when the shop has its own. Put the condition on the method defaultGreeter.", "1 Greeter bean", ctx.getBeansOfType(Greeter.class).size() + " Greeter beans");
             } else if (!"Hello from ShopKit".equals(alone[0])) {
                 R.fail("backs_off", "In an app with no Greeter of its own, ShopKit should still give its default one.", "Hello from ShopKit", alone[0]);
             } else {
@@ -45,9 +50,9 @@ class Ch08Check {
         R.task("on_property", () -> {
             boolean[] off = new boolean[1];
             boolean[] on = new boolean[1];
-            shopkit.withPropertyValues("shop.festival.enabled=false").run(ctx -> off[0] = ctx.getBeansOfType(FestivalBanner.class).isEmpty());
-            shopkit.run(ctx -> off[0] = off[0] && ctx.getBeansOfType(FestivalBanner.class).isEmpty());
-            shopkit.withPropertyValues("shop.festival.enabled=true").run(ctx -> on[0] = ctx.getBeansOfType(FestivalBanner.class).size() == 1);
+            shopkit.withPropertyValues("shop.festival.enabled=false").run(kit -> off[0] = kit.getBeansOfType(FestivalBanner.class).isEmpty());
+            shopkit.run(kit -> off[0] = off[0] && kit.getBeansOfType(FestivalBanner.class).isEmpty());
+            shopkit.withPropertyValues("shop.festival.enabled=true").run(kit -> on[0] = kit.getBeansOfType(FestivalBanner.class).size() == 1);
             String body = mvc.perform(get("/banner")).andReturn().getResponse().getContentAsString();
             if (!off[0]) {
                 R.fail("on_property", "The banner bean is created even when shop.festival.enabled is false or not set. Make it conditional on that property.");

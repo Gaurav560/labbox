@@ -30,11 +30,8 @@ public class SupplierClient {
         try {
             SupplierStock s = http.get().uri("/stock/{sku}", sku).retrieve().body(SupplierStock.class);
             return s == null ? 0 : s.available();
-        } catch (HttpClientErrorException e) {
-            if (e.getStatusCode().value() == 404) {
-                return 0;
-            }
-            throw e;
+        } catch (HttpClientErrorException.NotFound e) {
+            return 0;
         }
     }
 }

@@ -30,7 +30,7 @@ app's log is too.
 `System.out.println("out of stock " + sku)` writes one bare line. Compare it with a line from a **logger**:
 
 ```text
-2026-11-27T21:40:42.219Z  WARN 5356 --- [shop-api] [nio-8080-exec-1] com.shop.stock.StockService : Out of stock: SAM-1
+2026-12-23T22:51:06.272Z  WARN 19518 --- [shop-api] [nio-8080-exec-2] com.shop.stock.StockService              : Out of stock: SAM-1
 ```
 
 (That is the line this chapter's finished project wrote on our lab machine.) Every part of it is useful:
@@ -38,9 +38,9 @@ app's log is too.
 - **When**: an exact timestamp, so you can match it with the customer's "at 14:02". (The `Z` means the time is
   in UTC, the world's reference time zone.)
 - **How serious**: the **level**, `WARN`.
-- **Which app** (`[shop-api]`, your `spring.application.name` from chapter 0), and which process (`5356`, the
+- **Which app** (`[shop-api]`, your `spring.application.name` from chapter 0), and which process (`19518`, the
   process id the operating system gave the app).
-- **Which thread**: `nio-8080-exec-1`, a Tomcat request thread (chapter 10). All lines of one request share it.
+- **Which thread**: `nio-8080-exec-2`, a Tomcat request thread (chapter 10). All lines of one request share it.
 - **Which class** wrote it: `com.shop.stock.StockService`.
 - **The message**.
 
@@ -64,10 +64,17 @@ You set a **threshold** per package; only that level and the more serious ones a
 default is `INFO`. In `application.properties`:
 
 ```properties
-logging.level.com.shop=DEBUG                # everything from your code, DEBUG and up
-logging.level.org.hibernate.SQL=DEBUG       # Hibernate's SQL statements (like show-sql, but through the logger)
-logging.level.root=WARN                     # everything else: only WARN and ERROR
+# everything from your code, DEBUG and up
+logging.level.com.shop=DEBUG
+# Hibernate's SQL statements (like show-sql, but through the logger)
+logging.level.org.hibernate.SQL=DEBUG
+# everything else: only WARN and ERROR
+logging.level.root=WARN
 ```
+
+(In a `.properties` file, a comment needs a line of its own. Write it behind a value, as in
+`logging.level.com.shop=DEBUG   # my code`, and it becomes part of the value. The app then stops at start-up, because
+`DEBUG   # my code` is not a level.)
 
 Choosing the right level is a skill. A good rule: in production, **INFO** should tell the story of what happened,
 **WARN** should be rare enough that someone reads them, and **ERROR** should always mean someone must act.
@@ -75,6 +82,9 @@ Choosing the right level is a skill. A good rule: in production, **INFO** should
 
 :::step{type=example title="Worked example: logging from a class"}
 ```java
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Service
 public class PaymentService {
 
@@ -89,8 +99,8 @@ public class PaymentService {
 }
 ```
 
-- **`Logger`** and **`LoggerFactory`** come from **`org.slf4j`**. SLF4J is the logging *interface* every Java
-  library agrees on; **Logback** (from the starter, chapter 2) is the library that actually writes the lines.
+- **`Logger`** and **`LoggerFactory`** come from **`org.slf4j`**. SLF4J is the logging *interface* that most Java
+  libraries use; **Logback** (from the starter, chapter 2) is the library that actually writes the lines.
 - One logger per class, **`private static final`**, created with the class itself, so every line names its source.
 - **`{}` placeholders**: SLF4J fills them from the arguments, in order. And it only builds the text **if the line
   will actually be written**, so a `DEBUG` line costs almost nothing when DEBUG is off. Never write
@@ -101,45 +111,64 @@ public class PaymentService {
 
 :::step{type=try title="Find the println" file="27-logging-and-health/src/main/java/com/shop/stock/StockService.java" line="13-20"}
 `StockService.take`, on the right, prints with `System.out.println` when an item is out of stock. Start the app and
-trigger it (the samosa stock starts at 0):
+trigger it (the samosa stock starts at 0). In Terminal 1:
 
 ```bash run
-cd 27-logging-and-health && mvn -q -o package -DskipTests && java -jar target/logging-and-health.jar
+cd /workspace/27-logging-and-health && mvn -q -o package -DskipTests && java -jar target/logging-and-health.jar
 ```
+
+In a second terminal, take one samosa:
 
 ```bash run
-curl -X POST localhost:8080/stock/SAM-1/take
+curl -i -X POST localhost:8080/stock/SAM-1/take
 ```
 
-Look at Terminal 1. Between the neat log lines, there is a bare one:
+The answer is `409`, with the text `Out of stock: SAM-1`: that is what the customer sees. Now look at Terminal 1. Below
+the neat log lines, there is a bare one:
 
 ```text
 out of stock SAM-1
 ```
 
-(On our lab machine the `curl` answered `409`, and that bare line appeared in the log.) No time, no level, no
-class. On a server producing thousands of lines a minute, nobody would ever find it, and no
-alert could ever be set on it.
+No time, no level, no class. On a server producing thousands of lines a minute, nobody would ever find it, and no alert
+could ever be set on it.
 :::
 
-:::step{type=task task=log_warning title="Your turn: a proper WARN line"}
-In `StockService`:
+:::step{type=task task=log_warning title="Your turn: a proper WARN line" file="27-logging-and-health/src/main/java/com/shop/stock/StockService.java" line="13-20"}
+In `StockService`, turn the printed line into a log line:
 
-1. Add a logger for the class: `private static final Logger log = LoggerFactory.getLogger(StockService.class);`
-   (imports `org.slf4j.Logger` and `org.slf4j.LoggerFactory`).
-2. Replace the `println` with a **WARN** line, `Out of stock: <sku>`, using a `{}` placeholder for the sku.
+1. Give the class a **logger** of its own, the way `PaymentService` has one in the example.
+2. Replace the `println` with one **WARN** line. Its text is `Out of stock: ` and then the sku, for example
+   `Out of stock: SAM-1`, and the sku gets into the text through a `{}` placeholder.
 
-Rebuild, run, take a samosa again, and look at the log:
+Stop the app with Ctrl+C. Build and start again in Terminal 1:
 
-```text
-WARN 5356 --- [shop-api] [nio-8080-exec-1] com.shop.stock.StockService : Out of stock: SAM-1
+```bash run
+cd /workspace/27-logging-and-health && mvn -q -o package -DskipTests && java -jar target/logging-and-health.jar
 ```
 
-(Your process number and thread number will differ.) Press **Check**.
+In the second terminal, take a samosa again, and then a mango kulfi, of which there are ten:
 
-Usual slips: `Logger` imported from `java.util.logging` or `org.apache.logging.log4j` instead of `org.slf4j`,
-`log.info` instead of `log.warn`, or `"Out of stock: " + sku` instead of the `{}` placeholder (it works, but builds
-the text even when the line is not written).
+```bash run
+curl -X POST localhost:8080/stock/SAM-1/take; echo; curl -X POST localhost:8080/stock/KUL-1/take
+```
+
+The log in Terminal 1 must show one new line for the samosa, and none for the kulfi. On our lab machine:
+
+```text
+2026-12-23T22:51:06.272Z  WARN 19518 --- [shop-api] [nio-8080-exec-2] com.shop.stock.StockService              : Out of stock: SAM-1
+```
+
+(Your time, process number and thread number will differ.) Press **Check**.
+
+Usual slips:
+
+- `Logger` imported from `java.util.logging` or `org.apache.logging.log4j` instead of `org.slf4j`. Then the class does
+  not compile: `org.slf4j.Logger cannot be converted to ...`.
+- `log.info` instead of `log.warn`: the line says `INFO`.
+- `PaymentService.class` copied from the example: the line then names the wrong class, or the class does not compile.
+- `"Out of stock: " + sku` instead of the placeholder. The line looks the same, but Java builds the text even when the
+  line is not written.
 :::
 
 :::step{type=concept title="Actuator: is the app healthy?"}
@@ -151,9 +180,9 @@ decide when to restart a container. They ask the app itself, at **`/actuator/hea
 The load balancer calls health; people and dashboards read info and metrics.
 :::
 
-- **`/actuator/health`** answers `{"status":"UP"}` (with 200) when the app works, and `{"status":"DOWN"}` (with
-  **503**) when it does not. Spring Boot adds a check for each thing the app depends on: with a database, the
-  health includes "can I reach the database?". One part DOWN makes the whole status DOWN.
+- **`/actuator/health`** answers `"status":"UP"` (with 200) when the app works, and `"status":"DOWN"` (with **503**)
+  when it does not. Spring Boot adds a check for each thing the app depends on: with a database, the health includes
+  "can I reach the database?". One part DOWN makes the whole status DOWN.
 - **`/actuator/info`** shows facts you choose: app name, version, git commit, so you know exactly what is running.
 - **`/actuator/metrics`** gives numbers: request counts and times, memory, database connections.
 
@@ -161,69 +190,90 @@ By default, only **health** is reachable over HTTP. The others can reveal intern
 purpose. The log tells you how many are exposed:
 
 ```text
-o.s.b.a.e.web.EndpointLinksResolver : Exposing 1 endpoint beneath base path '/actuator'
+o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
 ```
 :::
 
 :::step{type=example title="Worked example: exposing and filling info"}
-Exposure is a setting:
+Which endpoints answer over HTTP is a setting: a list of names, with commas between them. A team that wants to read info
+and metrics in the browser writes:
 
 ```properties
-management.endpoints.web.exposure.include=health,info
+management.endpoints.web.exposure.include=info,metrics
 ```
 
-The info endpoint is empty until something fills it. The simplest source is your own settings: switch on the
-**env** contributor, and every property starting with `info.` appears in it:
+Your own list **replaces** the default one. In this app `/actuator/health` now answers 404, because `health` is not in
+the list.
+
+The info endpoint is empty until something fills it. What fills it is called an **info contributor**, and each one has
+a switch, `management.info.<its name>.enabled`. The contributor called `java` tells which Java runs the app:
 
 ```properties
-management.info.env.enabled=true
-info.app.name=Payments API
-info.app.team=checkout
+management.info.java.enabled=true
 ```
 
-```bash
-curl -s localhost:8080/actuator/info
-{"app":{"name":"Payments API","team":"checkout"}}
+On our lab machine, `curl localhost:8080/actuator/info` then answered (shortened):
+
+```text
+{"java":{"jvm":{...},"runtime":{...},"vendor":{"name":"Eclipse Adoptium","version":"Temurin-25.0.5.1+2"},"version":"25.0.5.1"}}
 ```
 
-`info.app.name` became the nested JSON `{"app":{"name":...}}`. (Remember chapter 8? These settings switch
-auto-configured features on and off through conditions, just like ShopKit's festival banner.)
+The one you will use most is called **`env`**, for facts you write yourself. It takes every property whose name starts
+with `info.` and shows it without that first word. Every dot in the rest of the name opens a level in the JSON. With
+this contributor switched on, `info.support.phone=022-4000` became:
+
+```text
+{"support":{"phone":"022-4000"}}
+```
+
+(Remember chapter 8? These settings switch auto-configured features on and off through conditions, just like ShopKit's
+festival banner.)
 :::
 
-:::step{type=task task=health_info title="Your turn: expose health and info"}
+:::step{type=task task=health_info title="Your turn: expose health and info" file="27-logging-and-health/src/main/resources/application.properties"}
 In `27-logging-and-health/src/main/resources/application.properties`:
 
-1. expose **`health`** and **`info`** over HTTP;
-2. switch on the **env** info contributor;
+1. expose **`health`** and **`info`** over HTTP, and nothing else;
+2. switch on the info contributor that shows your own `info.` properties;
 3. set **`info.app.name`** to `Shop API`.
 
-Rebuild, run, and look at all three:
+Stop the app with Ctrl+C. Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/27-logging-and-health && mvn -q -o package -DskipTests && java -jar target/logging-and-health.jar
+```
+
+The start-up log now says `Exposing 2 endpoints beneath base path '/actuator'`. Look at all three addresses in the
+second terminal:
 
 ```bash run
 curl localhost:8080/actuator/health; echo; curl localhost:8080/actuator/info; echo; curl localhost:8080/actuator
 ```
 
 ```text
-{"status":"UP"}
+{"groups":["liveness","readiness"],"status":"UP"}
 {"app":{"name":"Shop API"}}
-{"_links":{"self":...,"health":...,"health-path":...,"info":...}}
+{"_links":{"self":{"href":"http://localhost:8080/actuator","templated":false},"info":{"href":"http://localhost:8080/actuator/info","templated":false},"health":{"href":"http://localhost:8080/actuator/health","templated":false},"health-path":{"href":"http://localhost:8080/actuator/health/{*path}","templated":true}}}
 ```
 
-`/actuator` on its own lists every exposed endpoint (`health-path` is health's address for its parts, like
-`/actuator/health/db` when there is a database), and the start-up log now says `Exposing 2 endpoints beneath base
-path '/actuator'`. Those are our lab machine's answers. Press **Check**.
+Those are our lab machine's answers. `/actuator` on its own lists every exposed endpoint. `health-path` is the pattern
+for the parts of health: the two `groups` of the first line have the addresses `/actuator/health/liveness` and
+`/actuator/health/readiness` (the last step of this chapter says what they are for). Press **Check**.
 
-Usual slips: `management.info.env.enabled` forgotten
-(then `/actuator/info` answers `{}`), or `info.app.name` written with quotes (they become part of the name).
+Usual slips:
+
+- The contributor is not switched on. Then `/actuator/info` answers `{}`.
+- `info.app.name` is written with quotes. They become part of the name: `{"app":{"name":"\"Shop API\""}}`.
+- `*` instead of the two names. It exposes everything, also what strangers should not read.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Production runs with the INFO threshold. Which lines are written?
 :::
-- [ ] Only ERROR
+- [ ] ERROR only
 - [x] INFO, WARN and ERROR
-- [ ] All of them, including DEBUG
+- [ ] TRACE, DEBUG and INFO
 :::explain
 A threshold writes its own level and everything more serious. DEBUG and TRACE are skipped (and, with
 placeholders, cost almost nothing).
@@ -234,9 +284,9 @@ placeholders, cost almost nothing).
 :::question
 The database goes down. What does /actuator/health answer?
 :::
-- [ ] 200 UP: the app itself still runs
-- [x] 503 DOWN: the database check fails, so the whole status is DOWN
-- [ ] Nothing: the endpoint stops
+- [x] 503, with the status DOWN: one part that fails is enough
+- [ ] 200, with the status UP: the app still runs
+- [ ] 500, because the check itself has failed
 :::explain
 Each dependency adds its own check. One DOWN makes the status DOWN, and the load balancer stops sending customers
 to this copy.
@@ -247,9 +297,9 @@ to this copy.
 :::question
 Why is `log.debug("total {}", total)` better than `log.debug("total " + total)`?
 :::
-- [ ] It prints more nicely
-- [x] With {}, the text is only built if the line is actually written
-- [ ] The + version does not compile
+- [ ] The total is shown with its type and its name
+- [ ] The version with `+` does not compile
+- [x] The text is only built if the line is really written
 :::explain
 With `+`, Java builds the string before calling `debug`, even when DEBUG is off and the line is thrown away. In a
 loop running a million times, that adds up.
@@ -257,17 +307,27 @@ loop running a million times, that adds up.
 :::
 
 :::step{type=deep-dive title="Go deeper: JSON logs, metrics, request ids, and DevTools"}
-**Logs as JSON.** Log systems (ELK, Loki, Datadog) search logs by field. Spring Boot 3.4 can write each line as a
-JSON object: `logging.structured.format.console=ecs`.
+**Logs as JSON.** Log systems (ELK, Loki, Datadog) search logs by field. Since version 3.4, Spring Boot can write each
+line as a JSON object. One setting is enough, `logging.structured.format.console=ecs` (`ecs` is the name of a common
+format), and our warning becomes:
+
+```text
+{"@timestamp":"2026-12-23T22:51:11.676440047Z","log":{"level":"WARN","logger":"com.shop.stock.StockService"},"process":{"pid":19643,"thread":{"name":"http-nio-8080-exec-1"}},"service":{"name":"shop-api","version":"1.0"},"message":"Out of stock: SAM-1","ecs":{"version":"8.11"}}
+```
 
 **Request ids in every line.** Put chapter 18's request id into SLF4J's **MDC** in the filter, add it to the log
 pattern, and every line of a request carries it: one search finds a request's whole story.
 
 **Metrics.** With the Micrometer Prometheus registry, `/actuator/prometheus` serves every metric for Prometheus and
-Grafana dashboards: requests per second, the slowest endpoints, database pool usage.
+Grafana dashboards: requests per second, the slowest endpoints, database pool usage. Spring Boot 4 also has a starter
+for **OpenTelemetry**, a common standard for sending such numbers, and traces of single requests, to any monitoring
+system.
 
-**Health groups.** Kubernetes separates "alive" from "ready for traffic": Spring Boot offers
-`/actuator/health/liveness` and `/actuator/health/readiness` for exactly that.
+**Health groups.** Kubernetes asks two different questions. Is the app **alive**, or must it be restarted? Is it
+**ready** for requests, or should they go to another copy for now? Spring Boot answers them at
+`/actuator/health/liveness` and `/actuator/health/readiness`. Since version 4.0 both are there without any setting;
+before, you had to switch them on. To see the single parts of health too (the database, the disk), set
+`management.endpoint.health.show-components=always`.
 
 **DevTools.** While developing, `spring-boot-devtools` restarts the app automatically when you rebuild, so you stop
 pressing Ctrl+C after every change. It switches itself off in a packaged production jar.

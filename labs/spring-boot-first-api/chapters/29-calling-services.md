@@ -35,29 +35,48 @@ GET /stock/MISSING   ->  404  (the supplier does not stock it)
 :::
 
 :::step{type=concept title="RestClient"}
-**`RestClient`** (Spring Framework 6.1 and later) is Spring's HTTP client. Spring Boot provides a
-**`RestClient.Builder`** bean, already set up with the same Jackson JSON handling as your controllers:
+**`RestClient`** is Spring's HTTP client. Spring Boot provides a **`RestClient.Builder`** bean, already set up with the
+same Jackson JSON handling as your controllers. It comes with a starter of its own, `spring-boot-starter-restclient`,
+which is in this chapter's `pom.xml`. (Before Spring Boot 4, it was part of the web starter.)
+
+Here a program asks a weather service for today's temperature:
 
 ```java
-RestClient http = builder.baseUrl("https://supplier.example").build();
+RestClient http = builder.baseUrl("https://weather.example").build();
 
-SupplierStock s = http.get()                       // a GET request...
-        .uri("/stock/{sku}", "KUL-1")              // ...to /stock/KUL-1 (the placeholder is filled in, safely encoded)
-        .retrieve()                                // send it, and look at the response
-        .body(SupplierStock.class);                // read the JSON body into a record
+Forecast f = http.get()                       // prepare a GET request...
+        .uri("/today/{city}", "Pune")         // ...to /today/Pune (the placeholder is filled in, safely encoded)
+        .retrieve()                           // "I want the response" (nothing is sent yet)
+        .body(Forecast.class);                // now send it, and read the JSON answer into a record
 ```
 
-Read it as a sentence: get, from this URI, retrieve the response, and give me its body as a `SupplierStock`.
-`body(...)` is `@RequestBody` (chapter 12) in reverse: Jackson turns the supplier's JSON into your record, matching
+Read it as a sentence: get, from this URI, retrieve the response, and give me its body as a `Forecast`.
+`body(...)` is `@RequestBody` (chapter 12) in reverse: Jackson turns the service's JSON into your record, matching
 fields by name. Extra fields are ignored.
 
-When the answer is **not** a success, `retrieve()` throws:
+**The last step is the one that sends the request.** `get()`, `uri(...)` and `retrieve()` only prepare it. When you do
+not need a body, end with `.toBodilessEntity()`: it sends the request too, and gives you the status and the headers.
+End with `.retrieve()`, and nothing is sent at all. We tried it on our lab machine: no error, and not one line in the
+other server's log.
+
+When the answer is **not** a success, that last step throws:
 
 - **4xx**: `HttpClientErrorException` (for 404 specifically, `HttpClientErrorException.NotFound`);
 - **5xx**: `HttpServerErrorException`;
 - **no answer at all** (connection refused, timeout): `ResourceAccessException`.
 
 All three are kinds of **`RestClientException`**, so you can catch them separately or together.
+
+**Sending** JSON works the same way. A `body(...)` before `retrieve()` is what you send, the one after it is what you
+get back:
+
+```java
+Saved saved = http.post()
+        .uri("/reports")
+        .body(new Report("Pune", "rain"))     // this record goes out as JSON
+        .retrieve()
+        .body(Saved.class);                   // and this one is made from the answer
+```
 :::
 
 :::step{type=try title="Start the pretend supplier" file="29-calling-services/supplier/FakeSupplier.java"}
@@ -68,7 +87,7 @@ You need three terminals for this chapter (use **+** to open them). In **Termina
 run a single source file directly):
 
 ```bash run
-cd 29-calling-services/supplier && java FakeSupplier.java
+cd /workspace/29-calling-services/supplier && java FakeSupplier.java
 ```
 
 ```text
@@ -79,7 +98,7 @@ Leave it running. In **Terminal 2**, build and start the Shop API (its `supplier
 `http://localhost:9099`):
 
 ```bash run
-cd 29-calling-services && mvn -q -o package -DskipTests && java -jar target/calling-services.jar
+cd /workspace/29-calling-services && mvn -q -o package -DskipTests && java -jar target/calling-services.jar
 ```
 
 In **Terminal 3**, ask the Shop API about kulfi:
@@ -90,7 +109,11 @@ curl -i localhost:8080/supplier-stock/KUL-1
 
 ```text
 HTTP/1.1 200
-{"sku":"KUL-1","available":-1}
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 21:09:18 GMT
+
+{"available":-1,"sku":"KUL-1"}
 ```
 
 `-1`: the client code is not written yet, and the supplier's terminal shows nobody called it. (That is our lab
@@ -122,13 +145,26 @@ public class WeatherClient {
 - The client is a **bean**, so controllers and services inject it like anything else.
 - The base URL is a **setting** (chapter 7): tests, your laptop and production each point it somewhere else.
 - The constructor builds the `RestClient` once; every call reuses it.
+- `celsius(...)` asks, and picks the one number it needs out of the answer.
 :::
 
-:::step{type=task task=fetch_stock title="Your turn: read the supplier's stock"}
+:::step{type=task task=fetch_stock title="Your turn: read the supplier's stock" file="29-calling-services/src/main/java/com/shop/supplier/SupplierClient.java" line="23-29"}
 In `29-calling-services/src/main/java/com/shop/supplier/SupplierClient.java`, make `available(sku)` call
 **`GET /stock/{sku}`** on the supplier, read the JSON into **`SupplierStock`**, and return its **`available`**.
 
-Rebuild and restart the Shop API (Terminal 2), then ask again in Terminal 3:
+The supplier must still run in Terminal 1. If you have stopped it, start it again there:
+
+```bash run
+cd /workspace/29-calling-services/supplier && java FakeSupplier.java
+```
+
+In Terminal 2, stop the Shop API with Ctrl+C, build it and start it again:
+
+```bash run
+cd /workspace/29-calling-services && mvn -q -o package -DskipTests && java -jar target/calling-services.jar
+```
+
+Then ask again in Terminal 3:
 
 ```bash run
 curl localhost:8080/supplier-stock/KUL-1
@@ -141,9 +177,16 @@ curl localhost:8080/supplier-stock/KUL-1
 And in Terminal 1, the supplier says `Supplier: someone asked for KUL-1`. Two servers just talked. (Both lines are
 what our lab machine showed.) Press **Check**.
 
-Usual slips: `.uri("/stock/" + sku)` built by gluing text (it works for simple skus, but the placeholder form encodes
-odd characters safely), forgetting `.retrieve()` before `.body(...)`, or a `SupplierStock` whose field names differ
-from the JSON (`stock` instead of `available` leaves the number at 0).
+Usual slips:
+
+- The chain ends with `.retrieve()`. It compiles, but nobody asks the supplier (see the RestClient step).
+- `.body(...)` without `.retrieve()` before it. That does not compile (`cannot find symbol`, `method body`): before
+  `retrieve()` there is no answer to read yet.
+- `.uri("/stock/" + sku)`, glued together. It works for simple skus, but the placeholder form encodes odd characters
+  safely.
+- A `SupplierStock` whose field names differ from the JSON, for example `stock` instead of `available`. The JSON then has
+  no value for that `int`, and Jackson refuses to invent one (chapter 12). The answer is 500, and the log says
+  ``Cannot map `null` into type `int` ``.
 :::
 
 :::step{type=concept title="When the other side says no: 404"}
@@ -153,45 +196,71 @@ Now ask about something the supplier does not stock:
 curl -i localhost:8080/supplier-stock/MISSING
 ```
 
-The supplier answered 404, so `retrieve()` threw `HttpClientErrorException.NotFound`, nobody caught it, and your
+On our lab machine:
+
+```text
+HTTP/1.1 500
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 23:00:42 GMT
+Connection: close
+
+{"timestamp":"2026-12-23T23:00:42.030Z","status":500,"error":"Internal Server Error","path":"/supplier-stock/MISSING"}
+```
+
+The supplier answered 404, so `body(...)` threw `HttpClientErrorException.NotFound`, nobody caught it, and your
 API answered **500**. But for this supplier, 404 is a perfectly normal answer: "we do not stock that". It means
 **0 available**, not "the server broke".
 
 This is a decision you make for every call to another service: **what does each of its answers mean for you?**
-Here: 200 means "use the number", 404 means "0". You express it with a `try`/`catch` around the call:
+Here: 200 means "use the number", 404 means "0". You express it with a `try`/`catch` around the call.
+
+The weather client has the same question to answer. Its service sends 404 for a city it does not know. Zero degrees would
+be a lie there, so this method answers with an empty `Optional`:
 
 ```java
-try {
-    return http.get().uri("/today/{city}", city).retrieve().body(Forecast.class).celsius();
-} catch (HttpClientErrorException e) {
-    if (e.getStatusCode().value() == 404) {
-        return 0;            // unknown city: a normal answer for this API
+public Optional<Integer> celsius(String city) {
+    try {
+        Forecast f = http.get().uri("/today/{city}", city).retrieve().body(Forecast.class);
+        return Optional.of(f.celsius());
+    } catch (HttpClientErrorException.NotFound e) {       // the 404, and only the 404
+        return Optional.empty();
     }
-    throw e;                 // anything else is still an error
 }
 ```
+
+`HttpClientErrorException` comes from `org.springframework.web.client`. Every other failure is not caught here and goes
+on to the caller. That is right: a 500 or a timeout does not mean "unknown city", it means "we do not know".
 :::
 
 :::step{type=concept title="Timeouts: never wait forever"}
-The most dangerous answer is **no answer**. Try the slow item (the supplier waits 3 seconds):
+The most dangerous answer is **no answer**. Try the slow item (the supplier waits 3 seconds), and let curl measure the
+time:
 
 ```bash run
-curl -i localhost:8080/supplier-stock/SLOW
+curl -i -w "\ntook %{time_total}s\n" localhost:8080/supplier-stock/SLOW
 ```
 
-Your request waits the full 3 seconds. Now imagine the supplier is having a bad day and *every* call takes 30
-seconds. Each waiting request holds one of Tomcat's worker threads (at most 200 by default, chapter 10). Within a minute, all
-200 are waiting on the supplier, and the Shop API stops answering **everyone**, even customers who just want the
-product list. One slow dependency has taken your whole app down. This is one of the most common real outages.
+Your request waits the full 3 seconds (on our lab machine: `took 3.025300s`). Now imagine the supplier is having a bad
+day and *every* call takes 30 seconds. Each waiting request holds one of Tomcat's worker threads (at most 200 by
+default, chapter 10). Within a minute, all 200 are waiting on the supplier, and the Shop API stops answering
+**everyone**, even customers who just want the product list. One slow dependency has taken your whole app down. This is
+one of the most common real outages.
 
-The defence is a **timeout**: a limit on how long to wait. After that, give up, and answer quickly:
+The defence is a **timeout**: a limit on how long to wait. After that, give up, and answer quickly. The weather client
+sets its limits in the constructor, on the part of `RestClient` that opens the connections, the **request factory**:
 
 ```java
 SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-factory.setConnectTimeout(Duration.ofSeconds(1));   // max time to connect
-factory.setReadTimeout(Duration.ofSeconds(1));      // max time to wait for the answer
-RestClient http = builder.baseUrl(baseUrl).requestFactory(factory).build();
+factory.setConnectTimeout(Duration.ofSeconds(2));   // the longest time to get connected
+factory.setReadTimeout(Duration.ofSeconds(5));      // the longest time to wait for the answer
+this.http = builder.baseUrl(baseUrl).requestFactory(factory).build();
 ```
+
+(`SimpleClientHttpRequestFactory` comes from `org.springframework.http.client`, `Duration` from `java.time`.) How long is
+right? Longer than the service needs on a normal day, and as short as your own caller can accept. The weather is fetched
+at night, when nobody waits for it, so five seconds do no harm. A customer in front of a shop page will not wait that
+long.
 
 When the time is up, the call throws `ResourceAccessException`. Your API then answers **503 Service Unavailable**,
 which means "I am fine, but something I depend on is not, try again later". That is honest, and fast.
@@ -206,38 +275,67 @@ which means "I am fine, but something I depend on is not, try again later". That
 :::
 :::
 
-:::step{type=task task=handle_supplier_errors title="Your turn: not stocked, down, or too slow"}
+:::step{type=task task=handle_supplier_errors title="Your turn: not stocked, down, or too slow" file="29-calling-services/src/main/java/com/shop/supplier/SupplierClient.java"}
 Three changes:
 
-1. In **`SupplierClient.available`**: when the supplier answers **404**, return **0**.
-2. In **`SupplierClient`'s constructor**: give the client a **1 second** read timeout (and a connect timeout), with
-   a `SimpleClientHttpRequestFactory`.
-3. In **`SupplierController`**: when the client throws a **`RestClientException`** (supplier down or too slow), answer
-   **503** instead of 500.
+1. In **`SupplierClient.available`**: when the supplier answers **404**, return **0**. Every other failure must still
+   reach the caller.
+2. In **`SupplierClient`'s constructor**: wait at most **1 second** for the supplier's answer, and at most 1 second for
+   the connection.
+3. In **`SupplierController`**: when the client throws a **`RestClientException`** (supplier down, broken or too slow),
+   answer **503** instead of 500. A `ResponseEntity` can carry any status and a body (chapter 13). The body is up to you;
+   ours says `{"sku":"SLOW","error":"Supplier unavailable"}`.
 
-Rebuild, restart the Shop API, and try all three cases:
+New imports, first for `SupplierClient.java`, then for `SupplierController.java`:
 
-```bash run
-curl -i localhost:8080/supplier-stock/MISSING; echo; curl -i -w "\ntook %{time_total}s\n" localhost:8080/supplier-stock/SLOW
+```java
+import java.time.Duration;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.HttpClientErrorException;
 ```
 
-`200` with `"available":0`, then `503` after about **1 second**, not 3 (on our lab machine: `took 1.004898s`).
-Finally, stop the supplier (Ctrl+C in Terminal 1) and ask for kulfi: still a calm `503`,
-`{"sku":"KUL-1","error":"Supplier unavailable"}`. All three answers are what our lab machine gave. Press **Check**.
+```java
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.RestClientException;
+```
 
-Usual slips: the timeout factory created but not passed to the builder (`.requestFactory(factory)` is easy to
-forget; the slow call then still takes 3 seconds), catching `HttpClientErrorException` in the controller instead of
-`RestClientException` (a timeout is not a client error, so it still becomes a 500), or returning 0 for *every*
-error (then "supplier down" looks like "out of stock").
+In Terminal 2, stop the Shop API with Ctrl+C, build it and start it again:
+
+```bash run
+cd /workspace/29-calling-services && mvn -q -o package -DskipTests && java -jar target/calling-services.jar
+```
+
+Then try the cases in Terminal 3, the healthy one too:
+
+```bash run
+curl localhost:8080/supplier-stock/KUL-1; echo; curl -i localhost:8080/supplier-stock/MISSING; echo; curl -i -w "\ntook %{time_total}s\n" localhost:8080/supplier-stock/SLOW
+```
+
+You should see `"available":120`, then `200` with `"available":0`, then `503` after about **1 second**, not 3 (on our lab
+machine: `took 1.009319s`). Finally, stop the supplier (Ctrl+C in Terminal 1) and ask for kulfi once more: still a calm
+`503`. All these answers are what our lab machine gave. Press **Check**.
+
+Usual slips:
+
+- The request factory is made, but not given to the builder: `.requestFactory(factory)` is easy to forget. The slow call
+  then still takes 3 seconds.
+- `setReadTimeout(1)`. A bare number counts **milliseconds**, and then even a healthy supplier is too slow.
+- `HttpClientErrorException` caught in the controller instead of `RestClientException`. A timeout is not a client error,
+  so it still becomes a 500.
+- 0 for *every* error. Then "supplier down" looks like "out of stock".
+
+One more line belongs in that branch of the controller: a **WARN** line with the reason (chapter 27). The customer only
+needs to know "not now", but you will want to know tomorrow whether the supplier was down or too slow. Our finished
+version writes `log.warn("Supplier failed for {}: {}", sku, e.getMessage())`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Which exception does RestClient throw when the read timeout passes?
 :::
-- [ ] HttpServerErrorException
+- [ ] HttpClientErrorException
 - [x] ResourceAccessException
-- [ ] TimeoutException
+- [ ] HttpServerErrorException
 :::explain
 Network problems, refused connections and timeouts are `ResourceAccessException`. Status codes from the other side
 are `HttpClientErrorException` (4xx) and `HttpServerErrorException` (5xx).
@@ -248,9 +346,9 @@ are `HttpClientErrorException` (4xx) and `HttpServerErrorException` (5xx).
 :::question
 Why is 503 better than 500 when the supplier is down?
 :::
-- [x] 503 says the problem is temporary and outside this service; clients and load balancers may retry later
-- [ ] 503 is faster to send
-- [ ] 500 cannot have a body
+- [x] It says that the problem is temporary, so trying again later makes sense
+- [ ] It says that the client's request was wrong
+- [ ] A 500 cannot have a body with a message
 :::explain
 500 means "this service has a bug". 503 means "this service is fine, but cannot do this right now".
 :::
@@ -260,26 +358,46 @@ Why is 503 better than 500 when the supplier is down?
 :::question
 Without timeouts, a supplier starts taking 60 seconds per answer. What happens to `GET /products`, which never calls the supplier?
 :::
-- [ ] Nothing: it does not use the supplier
-- [x] It slows down or stops too, once every worker thread is stuck waiting on the supplier
-- [ ] It answers 503
+- [ ] Nothing changes, because it never calls the supplier
+- [ ] It answers 503, like every other request
+- [x] It slows down or stops too, once every worker thread waits for the supplier
 :::explain
 Threads are shared. When enough requests wait on the slow supplier, none are left for anything else. Timeouts
 protect the whole app, not just one endpoint.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: retries, circuit breakers, and declarative clients"}
+:::step{type=deep-dive title="Go deeper: other clients, retries, circuit breakers, and declarative clients"}
+**Other clients you will meet.** `RestTemplate` is Spring's older HTTP client, and nearly every older project uses it. It
+is deprecated since Spring Framework 7.1 and will be removed in version 8, so write new code with `RestClient`.
+`WebClient` belongs to Spring's other, reactive web framework (WebFlux), where no thread ever waits. In an app like this
+one, `RestClient` is the right choice.
+
+**The timeout as a setting.** `spring.http.clients.connect-timeout=1s` and `spring.http.clients.read-timeout=1s` in
+`application.properties` set the limits for every client that is built with Spring Boot's builder and has no request
+factory of its own.
+
 **Retries.** A short glitch often succeeds on a second try. Retry with a growing wait (1s, 2s, 4s), a few times at
-most, and only for requests that are safe to repeat (GET, or calls with an idempotency key, chapter 30).
+most, and only for requests that are safe to repeat (GET, or calls with an idempotency key, chapter 30). Spring
+Framework 7 has this built in: `@Retryable` on a method, switched on with `@EnableResilientMethods`.
 
 **Circuit breakers.** If a service keeps failing, stop calling it for a while and answer at once instead: a
 **circuit breaker** (Resilience4j) "opens" after repeated failures and "closes" again when the service recovers.
 It stops you from hammering a struggling service.
 
-**HTTP interfaces.** Spring 6 can write the client for you: declare an interface with
-`@GetExchange("/stock/{sku}") SupplierStock stock(@PathVariable String sku);` and Spring builds the implementation,
-much like Spring Data builds repositories.
+**HTTP interfaces.** Spring can write the client for you. Declare an interface:
+
+```java
+public interface WeatherApi {
+
+    @GetExchange("/today/{city}")
+    Forecast today(@PathVariable String city);
+}
+```
+
+Since Spring Boot 4, two lines more are enough. `@ImportHttpServices(group = "weather", types = WeatherApi.class)` on a
+configuration class makes it a bean, and `spring.http.serviceclient.weather.base-url` in `application.properties` says
+where the service lives. Spring builds the implementation, much like Spring Data builds repositories.
 
 **Testing clients.** The hidden check for this chapter starts its own fake supplier inside the test (with
 `@DynamicPropertySource` to point `supplier.base-url` at it). WireMock is a popular library for exactly that.
@@ -289,7 +407,8 @@ much like Spring Data builds repositories.
 You can now call other services safely:
 
 - Your app can be a **client**: `RestClient` from Spring Boot's `RestClient.Builder`, with the base URL as a setting.
-- `http.get().uri("/path/{x}", x).retrieve().body(Type.class)` reads the answer into a record.
+- `http.get().uri("/path/{x}", x).retrieve().body(Type.class)` reads the answer into a record. The last step is the one
+  that sends the request.
 - Failures are exceptions: 4xx `HttpClientErrorException`, 5xx `HttpServerErrorException`, no answer
   `ResourceAccessException`, all `RestClientException`s. Decide what each answer **means** for you (404 = 0 here).
 - **Always set timeouts**; one slow dependency can otherwise use up every thread.

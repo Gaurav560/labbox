@@ -48,6 +48,7 @@ filter could run twice). You write one method:
 
 ```java
 protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+        throws ServletException, IOException
 ```
 
 - `request` is the incoming request: you can read its path, headers and parameters.
@@ -66,6 +67,37 @@ request stops right there: nothing after the filter runs. That is how a security
 it sets 401 and simply does not pass it on.
 
 Because it is a `@Component`, Spring Boot registers it automatically for every request.
+:::
+
+:::step{type=example title="Worked example: a filter that chooses a language"}
+Here is a complete filter with a small job. A client may say in a header which language it wants, `X-Language: hi`, and
+every answer says which language it got:
+
+```java
+@Component
+public class LanguageFilter extends OncePerRequestFilter {
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String language = request.getHeader("X-Language");    // null when the client did not send it
+        if (!"hi".equals(language)) {
+            language = "en";                                  // missing, blank or unknown: English
+        }
+        response.setHeader("Content-Language", language);     // before the request goes on
+        chain.doFilter(request, response);                    // now the other filters, Spring MVC, the controller
+    }
+}
+```
+
+- **`request.getHeader(name)`** gives the header's text. It gives `null` when the client did not send the header, and an
+  empty text when the client sent it with nothing after the colon.
+- **`response.setHeader(name, value)`** puts a header on the answer. The body comes later, from the controller.
+- The order matters. An answer is sent headers first, then the body. Once it is on its way, no header can be added any
+  more. So a filter sets its headers **before** `chain.doFilter`.
+
+We ran it on our lab machine. `curl -i -H "X-Language: hi" localhost:8080/ping` answered with `Content-Language: hi`, and
+without the header it said `Content-Language: en`, even for a path that does not exist.
 :::
 
 :::step{type=concept title="Why a request id?"}
@@ -87,17 +119,21 @@ two being equal is so small it can be ignored.
 :::
 
 :::step{type=task task=request_id_filter title="Your turn: the request id filter"}
-In `RequestIdFilter.doFilterInternal`, before `chain.doFilter(...)`:
+Finish `RequestIdFilter`, so that every response carries the header **`X-Request-Id`**:
 
-1. Read the request's `X-Request-Id` header (`request.getHeader("X-Request-Id")`).
-2. If it is `null` or blank, make a new id with `UUID.randomUUID().toString()` (import `java.util.UUID`).
-3. Set it on the response: `response.setHeader("X-Request-Id", id)`.
+- if the request brought an `X-Request-Id` that is not blank, the response carries the same one;
+- otherwise it carries a new UUID, a different one for every request (import `java.util.UUID`).
 
-Build, run, and look at the headers:
+The header has to be on the response before the request is passed on. (`isBlank()` on a text tells you whether it is empty
+or only spaces.)
+
+Build it and start it in Terminal 1:
 
 ```bash run
-cd 18-filters-and-interceptors && mvn -q -o package -DskipTests && java -jar target/filters.jar
+cd /workspace/18-filters-and-interceptors && mvn -q -o package -DskipTests && java -jar target/filters.jar
 ```
+
+And look at the headers in the second terminal:
 
 ```bash run
 curl -i localhost:8080/api/products; echo; curl -i localhost:8080/ping; echo; curl -i -H "X-Request-Id: order-42" localhost:8080/api/products
@@ -106,10 +142,9 @@ curl -i localhost:8080/api/products; echo; curl -i localhost:8080/ping; echo; cu
 Each response has an `X-Request-Id`: a fresh UUID for the first two (even `/ping`: filters see every request), and
 `order-42` for the third, which sent its own. That is what our lab machine answered. Press **Check**.
 
-Usual slips: setting the header *after* `chain.doFilter` (by then the controller may already have sent the
-response, so the header can come too late), testing only for `null` and not for blank (a header sent as
-`X-Request-Id:` with nothing after it is blank), or removing the `chain.doFilter` line (then every request stops in
-the filter).
+Usual slips: setting the header *after* `chain.doFilter` (we tried it: `/api/products` still got the header, but `/ping`
+did not, because its answer was already on its way), testing only for `null` and not for blank (a header can be sent with
+nothing after the colon), or removing the `chain.doFilter` line (then every request stops in the filter).
 :::
 
 :::step{type=concept title="An interceptor" file="18-filters-and-interceptors/src/main/java/com/shop/web/HandledByInterceptor.java" line="9-20"}
@@ -165,29 +200,35 @@ public class WebConfig implements WebMvcConfigurer {
 
 :::step{type=task task=handled_by_interceptor title="Your turn: register the interceptor for the API"}
 `WebConfig.java` already receives the `HandledByInterceptor`. Override **`addInterceptors`** and register
-it for the API's paths only: **`/api/**`**. `/ping` is not part of the API, so it must not get the header.
-(Import `org.springframework.web.servlet.config.annotation.InterceptorRegistry`.)
+it for the API's paths only: everything below **`/api`**, at any depth. `/ping` is not part of the API, so it must not
+get the header. (Import `org.springframework.web.servlet.config.annotation.InterceptorRegistry`.)
 
-Rebuild, run, and compare:
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/18-filters-and-interceptors && mvn -q -o package -DskipTests && java -jar target/filters.jar
+```
+
+And compare in the second terminal:
 
 ```bash run
 curl -i localhost:8080/api/products; echo; curl -i localhost:8080/ping
 ```
 
-On our lab machine:
-
 ```text
-HTTP/1.1 200
-X-Request-Id: aea03228-7934-4a3c-9b46-da94bbe09db4
+HTTP/1.1 200 
+X-Request-Id: 2c22ad75-7c0b-4ae5-bfd6-c96194b561ea
 X-Handled-By: ProductController#all
 Content-Type: application/json
+Content-Length: 40
+Date: Wed, 23 Dec 2026 21:01:44 GMT
 
 ["Mango kulfi","Samosa","Fruit custard"]
-
-HTTP/1.1 200
-X-Request-Id: 7418b4f0-cb5f-455f-9aac-0aaf26d43abb
+HTTP/1.1 200 
+X-Request-Id: 5032a42a-6524-4c00-aa3c-3ae0b9ebfa71
 Content-Type: text/plain;charset=UTF-8
 Content-Length: 4
+Date: Wed, 23 Dec 2026 21:01:44 GMT
 
 pong
 ```
@@ -204,8 +245,8 @@ forgetting `@Override` and misspelling the method name (then Spring never calls 
 In this chapter's app (the interceptor registered for `/api/**`), a request comes in for `/nothing-here`. Which runs?
 :::
 - [ ] The filter and the interceptor
-- [x] Only the filter: `/nothing-here` is outside the interceptor's paths
-- [ ] Neither
+- [x] Only the filter: this path is not one of the interceptor's paths
+- [ ] Neither, because no method is mapped to it
 :::explain
 Filters run for every request, mapped or not. The interceptor only runs for the paths it was registered for. (On
 our lab machine, `/nothing-here` answered 404 with an `X-Request-Id` and no `X-Handled-By`. We also tried the
@@ -218,9 +259,9 @@ Spring Boot answers a 404 by passing the request on to its own error controller,
 :::question
 A filter forgets to call `chain.doFilter(request, response)`. What does the client get?
 :::
-- [ ] The normal response; Spring calls the chain anyway
-- [x] Whatever the filter wrote, usually an empty 200: the controller never runs
-- [ ] A 500 error
+- [ ] The normal answer, because Spring goes on by itself
+- [x] What the filter wrote, often an empty 200
+- [ ] A 500, because the chain was not finished
 :::explain
 The chain *is* the rest of the request. Not calling it stops the request at that filter. That is exactly
 what a security filter does on purpose, after setting a 401.
@@ -231,9 +272,9 @@ what a security filter does on purpose, after setting a 401.
 :::question
 You want to log how long each controller method takes, with the method's name. Filter or interceptor?
 :::
-- [ ] Filter
-- [x] Interceptor: it knows the HandlerMethod
-- [ ] Neither can do that
+- [x] An interceptor: it knows the handler method
+- [ ] A filter: it runs before and after the controller
+- [ ] A filter: it is the only one that sees the request
 :::explain
 A filter can time the whole request, but only an interceptor knows which controller method handled it:
 record the start in `preHandle`, log in `afterCompletion`.

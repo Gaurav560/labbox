@@ -41,26 +41,32 @@ moment it runs. So if a method runs three updates and the third fails, the first
 the quantity (which throws `OutOfStockException` if there is not enough), and saves. The stock starts at: kulfi
 10, samosa **1**, custard 5.
 
-Start the app:
+Build the app and start it in Terminal 1:
 
 ```bash run
-cd 23-transactions && mvn -q -o package -DskipTests && java -jar target/transactions.jar
+cd /workspace/23-transactions && mvn -q -o package -DskipTests && java -jar target/transactions.jar
 ```
 
-Now order 2 kulfis and 5 samosas, then look at the kulfi:
+Now order 2 kulfis and 5 samosas in the second terminal, then look at the kulfi:
 
 ```bash run
 curl -i -X POST localhost:8080/orders -H "Content-Type: application/json" -d '{"KUL-1": 2, "SAM-1": 5}'; echo; curl localhost:8080/stock/KUL-1
 ```
 
 ```text
-HTTP/1.1 409
+HTTP/1.1 409 
+Content-Type: text/plain;charset=UTF-8
+Content-Length: 26
+Date: Wed, 23 Dec 2026 22:12:21 GMT
+
 Not enough stock for SAM-1
 {"quantity":8,"sku":"KUL-1"}
 ```
 
-That is what our lab machine answered. (The stock's two keys may come in either order: we saw `sku` first on
-another run.) The order failed with 409, correctly. But the kulfi stock is **8**. Two kulfis left the shelf for an order that
+(In the last line, `sku` may come first on your machine. The controller builds this answer with `Map.of`, which promises
+no order.)
+
+The order failed with 409, correctly. But the kulfi stock is **8**. Two kulfis left the shelf for an order that
 never happened. Follow it step by step:
 
 :::trace{title="placeOrder(kulfi x2, samosa x5) without a transaction"}
@@ -91,7 +97,7 @@ When `transfer` is called, Spring:
 1. **starts** a transaction, before the method's first line;
 2. runs the method; every database change inside it belongs to the transaction;
 3. if the method **returns normally**, **commits**: all the changes become permanent together;
-4. if the method **throws a `RuntimeException`**, **rolls back**: the database undoes every change since the
+4. if the method **throws a `RuntimeException`**, Spring **rolls back**: the database undoes every change since the
    start, as if none had happened. The exception then continues on to the caller as usual.
 
 Notice that `transfer` does not even call `save`. Inside a transaction, JPA **tracks the entities it loaded**,
@@ -107,18 +113,31 @@ In `OrderService`, make `placeOrder` run in **one transaction**. (`org.springfra
 
 `OutOfStockException` extends `RuntimeException`, so it already triggers a rollback.
 
-Rebuild, run (the stock resets at every start), and repeat the order:
+Build and start again in Terminal 1 (the stock is reset at every start):
+
+```bash run
+cd /workspace/23-transactions && mvn -q -o package -DskipTests && java -jar target/transactions.jar
+```
+
+And repeat the order in the second terminal:
 
 ```bash run
 curl -i -X POST localhost:8080/orders -H "Content-Type: application/json" -d '{"KUL-1": 2, "SAM-1": 5}'; echo; curl localhost:8080/stock/KUL-1
 ```
 
-Still `409`, and now the kulfi stays at **10** (on our lab machine: `{"sku":"KUL-1","quantity":10}`). The kulfi
-change was made, inside the transaction, then undone when the samosas ran out. Press **Check**.
+The answer is still a `409`, but the last line has changed:
+
+```text
+{"quantity":10,"sku":"KUL-1"}
+```
+
+The kulfi stays at **10**. Its change was made, inside the transaction, then undone when the samosas ran out. Press
+**Check**.
 
 Usual slips: `@Transactional` from `jakarta.transaction` instead of Spring's
 `org.springframework.transaction.annotation` (prefer Spring's: it is the one with `rollbackFor`), or putting it on
-the controller method instead of the service method.
+the controller method instead of the service method. The controller catches the exception, so a transaction around the
+controller ends normally, and commits.
 :::
 
 :::step{type=concept title="The surprise: checked exceptions commit"}
@@ -143,32 +162,54 @@ everywhere, to make every exception roll back.)
 
 :::step{type=example title="The declined card that keeps the stock"}
 `placePaidOrder` in the project takes the stock, then charges the card. It is already `@Transactional`. But
-`PaymentDeclinedException` is a **checked** exception (`extends Exception`). Watch:
+`PaymentDeclinedException` is a **checked** exception (`extends Exception`). Your app still runs in Terminal 1. Order one
+custard with a card that will be declined:
 
 ```bash run
 curl -i -X POST "localhost:8080/paid-orders?card=DECLINE-4242" -H "Content-Type: application/json" -d '{"CUS-1": 1}'; echo; curl localhost:8080/stock/CUS-1
 ```
 
 ```text
-HTTP/1.1 402
+HTTP/1.1 402 
+Content-Type: text/plain;charset=UTF-8
+Content-Length: 30
+Date: Wed, 23 Dec 2026 22:12:21 GMT
+
 Card DECLINE-4242 was declined
 {"quantity":4,"sku":"CUS-1"}
 ```
 
-(`402 Payment Required` is the HTTP status for exactly this.) Those are our lab machine's answers. The card was
-declined, the customer pays nothing, and yet the custard stock went from 5 to 4. The transaction **committed**, because the exception was checked.
-That is a real, common bug: in production it shows up as stock that slowly drifts away from reality.
+(`402 Payment Required` is the HTTP status for exactly this.) The card was declined, the customer pays nothing, and yet the
+custard stock went from 5 to 4. The transaction **committed**, because the exception was checked. That is a real, common
+bug: in production it shows up as stock that slowly drifts away from reality.
 :::
 
 :::step{type=task task=rollback_checked title="Your turn: a declined card undoes the order"}
 In `OrderService`, change the `@Transactional` on `placePaidOrder` so that **`PaymentDeclinedException` rolls the
 transaction back** too.
 
-Rebuild, run, and decline the card again: the custard now stays at **5** (ours: `{"sku":"CUS-1","quantity":5}`).
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/23-transactions && mvn -q -o package -DskipTests && java -jar target/transactions.jar
+```
+
+And decline the card again:
+
+```bash run
+curl -i -X POST "localhost:8080/paid-orders?card=DECLINE-4242" -H "Content-Type: application/json" -d '{"CUS-1": 1}'; echo; curl localhost:8080/stock/CUS-1
+```
+
+The answer is still a `402`, and now the custard stays at **5**:
+
+```text
+{"quantity":5,"sku":"CUS-1"}
+```
+
 Press **Check**.
 
 Usual slips: `rollbackFor = "PaymentDeclinedException"` as text (it takes the class: `PaymentDeclinedException.class`),
-or adding a second `@Transactional` instead of changing the existing one.
+or adding a second `@Transactional` instead of changing the existing one (Java allows it only once on a method).
 :::
 
 :::step{type=concept title="The other surprise: calls inside the same class"}
@@ -188,8 +229,21 @@ public void checkout(Map<String, Integer> items) {
 ```
 
 The fix: put `@Transactional` on the method that is called **from outside** (here, `checkout`), or move the
-transactional method to another bean. And because of the proxy, `@Transactional` only works on **public**
-methods called by other beans.
+transactional method to another bean.
+
+The proxy also decides **which** methods can be transactional. It is a subclass that Spring makes of your class, so it can only
+stand in front of methods that a subclass can override. We put `@Transactional` on six methods, and asked inside each one
+whether a transaction was running:
+
+| the method | called from | a transaction? |
+|---|---|---|
+| `public` | another bean | yes |
+| `protected`, or with no access word | another bean in the same package | yes (since Spring 6) |
+| `final` | another bean | no, and Spring warns about it in the log |
+| `private` | its own class | no, and nothing warns you |
+| `public` | its own class | no, and nothing warns you |
+
+So make your transactional methods `public` and call them from another bean. Then you never have to think about this table.
 
 This is the same proxy mechanism behind other Spring annotations too (caching, security on methods). Once you
 know it, the behaviour makes sense.
@@ -199,9 +253,9 @@ know it, the behaviour makes sense.
 :::question
 A `@Transactional` method throws `IllegalStateException`. What happens to its database changes?
 :::
-- [x] Rolled back
-- [ ] Committed
+- [ ] They are committed
 - [ ] It depends on the database
+- [x] They are rolled back
 :::explain
 `IllegalStateException` is a `RuntimeException`: unchecked, so Spring rolls back by default.
 :::
@@ -211,9 +265,9 @@ A `@Transactional` method throws `IllegalStateException`. What happens to its da
 :::question
 A `@Transactional` method throws `IOException` (a checked exception). With no `rollbackFor`, what happens?
 :::
-- [ ] Rolled back
-- [x] Committed: checked exceptions do not roll back by default
-- [ ] The exception is swallowed
+- [x] Its changes are committed
+- [ ] Its changes are rolled back
+- [ ] The exception never reaches the caller
 :::explain
 Spring commits for checked exceptions unless they are listed in `rollbackFor`. The exception still reaches the
 caller.
@@ -224,9 +278,9 @@ caller.
 :::question
 `OrderService.checkout()` (no annotation) calls `this.placeOrder()`, which is `@Transactional`. Is placeOrder transactional here?
 :::
-- [ ] Yes, always
-- [x] No: a call inside the same object skips Spring's proxy
-- [ ] Only if placeOrder is private
+- [ ] Yes: the annotation works for every call of it
+- [x] No: a call inside the same object does not go through the proxy
+- [ ] Only if `placeOrder()` is a private method
 :::explain
 The transaction is added by the proxy around the bean. Calls from other beans go through it; calls on `this`
 do not. Annotate the method that outsiders call.
@@ -246,7 +300,9 @@ customers buying the last samosa at the same moment is a concurrency problem sol
 optimistic locking), a topic for after this course.
 
 **Keep them short.** A transaction holds database locks until it ends. Never call a slow external service
-(payment provider, email) *inside* one; do the database work, commit, then call out.
+(payment provider, email) *inside* one; do the database work, commit, then call out. Our `placePaidOrder` only pretends to
+charge a card, so it may do that inside. A real shop reserves the stock, commits, charges the card, and then confirms the
+order or gives the stock back.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -257,7 +313,8 @@ Your multi-step changes are now safe:
 - **`@Transactional`**: Spring starts a transaction, **commits** on normal return, **rolls back** on a
   `RuntimeException`. Changes to loaded entities are saved at commit, even without `save`.
 - **Checked exceptions commit** by default: add `rollbackFor = SomeException.class`.
-- It works through a **proxy**: public methods, called from **another bean**; calls on `this` skip it.
+- It works through a **proxy**: use it on `public` methods that **another bean** calls. Calls on `this` skip it, and on
+  `private` methods it does nothing.
 
 :::photo{src="/lesson-images/spring/spring-23-notes.webp" alt="Sketchnote: Transactions. A transaction saves changes together, or not at all. Flow: start, change rows, then return or throw, then commit all or roll back all. Remember: a RuntimeException rolls back; a checked exception commits unless listed in rollbackFor; calls on this skip the proxy; keep transactions short." ai="true"}
 One page of notes for this chapter.

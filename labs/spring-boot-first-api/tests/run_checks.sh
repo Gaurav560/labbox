@@ -42,14 +42,145 @@ CHAPTERS="
 30-capstone|30-capstone|checkout checkout_errors
 "
 
+APP_MARK='^[[:space:]]*@([a-z]+\.)*SpringBootApplication'
+
+# A text for a @@RESULT line: one line, no control characters, quotes and backslashes escaped.
+json_text() {
+  printf '%s' "$1" | tr '\n\t' '  ' | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
 fail_all() { # tasks message
-  local m; m=$(printf '%s' "$2" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')
+  local m; m=$(json_text "$2")
   for t in $1; do echo "@@RESULT {\"task\": \"$t\", \"passed\": false, \"message\": \"Not yet: $m\"}"; done
 }
 
 result() { # task passed message
-  local m; m=$(printf '%s' "$3" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')
+  local m; m=$(json_text "$3")
   echo "@@RESULT {\"task\": \"$1\", \"passed\": $2, \"message\": \"$m\"}"
+}
+
+# Why Maven did not get as far as running the tests: pom.xml, a library, or the compiler. Its own words, with the file and
+# the line. Prints nothing when the project was built.
+build_reason() { # log, the project's folder
+  local log=$1 l x line
+  if l=$(grep -m1 -oE "spring-boot-starter-parent:pom:[0-9A-Za-z.-]+" "$log"); then
+    echo "pom.xml asks for Spring Boot ${l##*:}, but this machine has 4.2.1 and works without the internet. In the <parent> of pom.xml, write <version>4.2.1</version>, and <java.version>25</java.version> below it.$(old_names "$2/pom.xml")"
+  elif l=$(grep -m1 -E "'dependencies\.dependency\.version' for .* is missing" "$log"); then
+    x=$(printf '%s' "$l" | sed -E "s/.*version' for ([^ ]*) is missing.*/\1/; s/:jar.*//"); line=$(printf '%s' "$l" | grep -oE "line [0-9]+" | head -1)
+    echo "pom.xml, ${line:-one dependency}: Spring Boot knows no library called ${x##*:}, so it cannot choose a version for it. Is the name spelled right?"
+  elif l=$(grep -m1 -E "(Non-parseable|Invalid) POM" "$log"); then
+    x=$(printf '%s' "$l" | sed -E 's/.*pom\.xml: //; s/ \(position:.*//'); line=$(printf '%s' "$l" | grep -oE "line [0-9]+, column [0-9]+" | tail -1)
+    echo "Maven cannot read pom.xml, ${line:-somewhere}: $x"
+  elif l=$(grep -m1 -E "must be unique: .*duplicate declaration" "$log"); then
+    x=$(printf '%s' "$l" | sed -E 's/.*must be unique: ([^ ]*) ->.*/\1/; s/:jar.*//'); line=$(printf '%s' "$l" | grep -oE "line [0-9]+" | head -1)
+    echo "pom.xml, ${line:-one dependency}: ${x##*:} is there twice. Remove one of the two."
+  elif l=$(grep -m1 -oE "release version [0-9]+ not supported" "$log"); then
+    echo "pom.xml asks for Java $(printf '%s' "$l" | tr -dc 0-9), and this machine has Java 25. Correct <java.version>."
+  elif grep -q "Could not resolve dependencies\|Could not find artifact\|Could not resolve artifact" "$log"; then
+    x=$(grep -m1 -E "^\[ERROR\] dependency: " "$log" | sed -E 's/^\[ERROR\] dependency: ([^ ]*).*/\1/')
+    echo "pom.xml asks for a library that is not in this machine, which works without the internet: ${x:-see Output}. Check its name, and leave out its <version>: Spring Boot chooses the right one."
+  elif l=$(grep -m1 -E "\[ERROR\] .*\.java:\[[0-9]+,[0-9]+\]" "$log"); then
+    compile_reason "$log" "$l"
+  elif grep -q "COMPILATION ERROR" "$log"; then
+    echo "the project does not compile: see Output."
+  fi
+}
+
+# Spring Boot 4 gave some starters new names: say which old ones this pom.xml still has.
+old_names() { # pom.xml
+  local old new list=""
+  while read -r old new; do
+    grep -q "<artifactId>$old</artifactId>" "$1" 2>/dev/null && list="$list${list:+, and }$old is now $new"
+  done <<< "spring-boot-starter-web spring-boot-starter-webmvc
+spring-boot-starter-test spring-boot-starter-webmvc-test
+flyway-core spring-boot-starter-flyway"
+  [ -z "$list" ] || echo " New names in Spring Boot 4: $list."
+}
+
+# "ProductController.java, line 21: cannot find symbol (class Page)": the compiler's first message, whole.
+compile_reason() { # log, the first line with a file name
+  local file line text more moved add=""
+  file=$(printf '%s' "$2" | sed -E 's/.*\/([^/]*\.java):\[.*/\1/')
+  line=$(printf '%s' "$2" | sed -E 's/.*\.java:\[([0-9]+),.*/\1/')
+  text=$(printf '%s' "$2" | sed -E 's/.*\.java:\[[0-9]+,[0-9]+\] *//')
+  # The lines right below it: which symbol, and where the compiler looked for it.
+  more=$(grep -m1 -A2 -F "$2" "$1" | awk 'NR > 1 && /\.java:\[/ {exit} {print}' | sed -n -E 's/^(\[ERROR\])? +(symbol|location): +/\2: /p' | tr '\n' ' ' | sed -E 's/ +/ /g; s/symbol: //; s/ ?location: /, in /; s/ $//')
+  if printf '%s' "$2" | grep -q "src/test/java/.*/check/"; then
+    file=$(printf '%s' "$2" | sed -E 's/^\[ERROR\] (.*)\/src\/test\/java\/.*/\1/')/pom.xml
+    if ! grep -q "<artifactId>spring-boot-starter-webmvc-test</artifactId>" "$file" 2>/dev/null; then
+      echo "pom.xml has no spring-boot-starter-webmvc-test (with <scope>test</scope>), and the check needs it. In Spring Boot 4 it takes the place of spring-boot-starter-test."
+      return
+    fi
+    echo "the check looked for something that is not in your project: ${more:-$text}. Did you rename or remove it?"
+    return
+  fi
+  moved=$(moved_class "$text")
+  [ -n "$moved" ] || add=$(missing_import "$2" "$line" "$more")
+  echo "the project does not compile. $file, line $line: $text${more:+ ($more)}$moved.${add:-}"
+}
+
+# A class used without its import is the most common compile error: name the line that is missing. The project's own
+# classes first, then the list of every import in this course.
+missing_import() { # the compiler's line, the line number, which symbol
+  local path code kind name own import
+  path=$(printf '%s' "$1" | sed -E 's/^\[ERROR\] (.*\.java):\[.*/\1/')
+  code=$(sed -n "$2p" "$path" 2>/dev/null)
+  case "$code" in
+    import\ *) kind=import; name=$(printf '%s' "$code" | sed -nE 's/^import .*\.([A-Za-z0-9_]+);.*/\1/p');;
+    *) read -r kind name <<< "$(printf '%s' "$3" | sed -nE 's/^(class|variable|method) ([A-Za-z0-9_]+).*/\1 \2/p')"
+       # HttpClientErrorException.NotFound without its import: the compiler takes the first name for a package.
+       [ -n "$name" ] || { kind=class; name=$(printf '%s' "$1" | sed -nE 's/.*package ([A-Z][A-Za-z0-9_]*)(\..*)? does not exist.*/\1/p'); };;
+  esac
+  [ -n "$name" ] || return
+  own=$(find "${path%%/src/*}/src/main/java" -name "$name.java" 2>/dev/null | head -1)
+  if [ -n "$own" ]; then import="import $(package_of "$own").$name;"
+  else import=$(sed -n "s/^$name \(import .*\)/\1/p" "$T/common/imports.txt"); fi
+  # when(...) and get(...) are methods: they need "import static", and only a test calls them by their bare name.
+  case "$kind:$import" in
+    *: | variable:"import static "* ) return;;
+    method:"import static "*) case "$path $3" in */src/test/java/*", in class "*) ;; *) return;; esac;;
+    method:*) return;;
+  esac
+  grep -qF "$import" "$path" && return
+  if [ "$kind" = import ]; then echo " This import should be: $import"
+  else echo " One line is missing at the top of $(basename "$path"): $import"; fi
+}
+
+# Imports from pages about Spring Boot 3: say where the class lives now.
+moved_class() { # the compiler's message
+  case "$1" in
+    *org.springframework.boot.test.autoconfigure.web.servlet*) echo ". In Spring Boot 4 this package is org.springframework.boot.webmvc.test.autoconfigure";;
+    *org.springframework.boot.test.autoconfigure.orm.jpa*) echo ". In Spring Boot 4, DataJpaTest is in org.springframework.boot.data.jpa.test.autoconfigure, and TestEntityManager in org.springframework.boot.jpa.test.autoconfigure";;
+    *org.springframework.boot.test.mock.mockito*) echo ". Spring Boot 4 has no @MockBean any more: use @MockitoBean from org.springframework.test.context.bean.override.mockito";;
+    *com.fasterxml.jackson.databind*|*com.fasterxml.jackson.core*) echo ". Spring Boot 4 comes with Jackson 3: its package is tools.jackson";;
+  esac
+}
+
+# Why the app did not start: Spring's own description when it wrote one, or else the deepest "Caused by" (the real
+# reason). Both can go on over several lines. When the learner's own code threw it: which exception, which file and line.
+start_reason() { # log, package of the project, the project's src/main/java
+  local why at apps
+  apps=$(grep -rlE --include=*.java "$APP_MARK" "$3" 2>/dev/null | sed 's/.*\///' | sort)
+  if [ "$(printf '%s\n' "$apps" | grep -c .)" -gt 1 ]; then
+    echo "$(printf '%s' "$apps" | tr '\n' '#' | sed 's/#/ and /g') are both marked @SpringBootApplication. An app has one such class; take the mark off the other one"
+    return
+  fi
+  why=$(awk '/^Description:/ {d = 1; next} /^Action:/ {if (d) exit} d && NF {print}' "$1" | tr '\n' ' ')
+  if [ -z "$why" ]; then
+    why=$(awk '
+      /^Caused by: / {text = $0; more = 6; next}
+      /^\t(at |\.\.\.)/ || !NF || /^[0-9][0-9][0-9][0-9]-/ || /^\[/ {more = 0}
+      more-- > 0 {text = text " " $0}
+      END {print text}' "$1")
+    at=$(awk -v own="$2." '/^Caused by: /{at = ""} /^\tat / && !at {x = $2; if (index(x, own) == 1 && index(x, own "check.") != 1) at = x; else if (x !~ /^java\./) at = "-"} END {print at}' "$1" | sed -n -E 's/.*\(([^:]*\.java):([0-9]+)\).*/\1, line \2/p')
+    if [ -n "$at" ]; then why=$(printf '%s' "$why" | sed -E 's/^Caused by: ([A-Za-z0-9_]+\.)*//; s/\$/./g')" ($at)"
+    else why=$(printf '%s' "$why" | sed -E 's/^Caused by: [A-Za-z0-9_.$]+: //; s/^Caused by: //'); fi
+  fi
+  [ -n "$why" ] || why=$(grep -m1 -E "^([a-z]+\.)+[A-Za-z0-9_$]+(Exception|Error): " "$1" | sed -E 's/^[A-Za-z0-9_.$]+: //')
+  # A comment behind a value is part of the value: the app then stops with a message that does not say so.
+  at=$(cd "$3/../resources" 2>/dev/null && grep -nE '^[^#!]*[=:].*[^[:space:]][[:space:]]+# ' ./*.properties /dev/null | head -1 | sed -E 's/^\.\/([^:]*):([0-9]+):.*/\1, line \2/')
+  [ -n "$at" ] && at=". (Look at $at: in this file a comment needs a line of its own. Behind a value it becomes part of the value)"
+  printf '%s%s' "$(printf '%s' "$why" | tr '\n\t' '  ' | sed -E 's/  +/ /g; s/[ .;:]+$//' | cut -c1-420)" "$at"
 }
 
 # "tests failures" summed over the surefire reports of one Maven run.
@@ -66,38 +197,85 @@ counts() {
   echo "$t $f"
 }
 
-# Chapters whose task is to write tests: run the learner's own tests on the correct code, then again with
-# the planted bug from tests/<chapter>/bug copied over the matching source file.
+# Chapters whose task is to write tests (they have a tests/<chapter>/own.env). The learner's own tests run on the code the
+# chapter came with, and must pass. Then they run again on each planted bug, and must fail there: BUGS in own.env says
+# which folder with a broken class belongs to which task. The planted runs go side by side, each in its own copy.
+own_run() { # project log
+  rm -rf "$1/target/surefire-reports"
+  (cd "$1" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$2" 2>&1)
+}
+
+# The package of a java file, and the place in src/main/java where a planted class belongs.
+package_of() { sed -n 's/^package \([a-zA-Z0-9_.]*\);.*/\1/p' "$1" | head -1; }
+place_of() { echo "src/main/java/$(package_of "$1" | tr . /)/$(basename "$1")"; }
+
+# The first test that failed, in surefire's own words: "ProductControllerTest.returnsTheProduct, line 30: Status expected:..."
+first_failure() { # log
+  local text word full
+  text=$(awk '/^\[ERROR\] (Failures|Errors): *$/ {on = 1; next}
+    on && /^\[ERROR\]   / {if (got) exit; got = 1; sub(/^\[ERROR\]   /, ""); print; next}
+    on && got && /^\[(ERROR|INFO)\]/ {exit}
+    on && got && NF {print}' "$1" | tr '\n' ' ' | sed -E 's/  +/ /g; s/ +$//')
+  # Surefire writes "NullPointer Cannot invoke ..." for a NullPointerException: give the exception its full name.
+  word=$(printf '%s' "$text" | sed -nE 's/^[A-Za-z0-9_$.]+:[0-9]+[^ ]* +([A-Z][A-Za-z]+) .*/\1/p')
+  [ -n "$word" ] && full=$(grep -m1 -oE "^([a-z0-9]+\.)+$word(Exception|Error): " "$1")
+  [ -n "${full:-}" ] && text=$(printf '%s' "$text" | sed -E "s/^([A-Za-z0-9_$.]+:[0-9]+[^ ]*) +$word /\1 ${full##*.}/")
+  printf '%s' "$text" | sed -E 's/^([A-Za-z0-9_$.]+):([0-9]+)[^ ]* +/\1, line \2: /' | cut -c1-420
+}
+
 own_tests() { # chapter work tasks
-  local chapter=$1 work=$2 tasks=$3 log=/tmp/check/$1.log MIN_TESTS TASK_TESTS TASK_BUG PASS_TESTS PASS_BUG MISS_BUG
+  local chapter=$1 work=$2 tasks=$3 log=/tmp/check/$1.log n bad mine why left f b t copy v pkg
+  local MIN_TESTS BUGS MISSING_BEAN=""
   # shellcheck disable=SC1090
   . "$T/$chapter/own.env"
-  (cd "$work" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$log" 2>&1)
-  if grep -q "COMPILATION ERROR" "$log"; then
-    why=$(grep -m1 -E "\[ERROR\] .*\.java:\[[0-9]+" "$log" | sed -E 's/.*\/src\/(main|test)\/java\///; s/^\[ERROR\] //')
-    fail_all "$tasks" "the project does not compile: ${why:-see Output}."; tail -25 "$log"; return
-  fi
+  own_run "$work" "$log"
+  why=$(build_reason "$log" "$work")
+  if [ -n "$why" ]; then fail_all "$tasks" "$why"; tail -25 "$log"; return; fi
   read -r n bad <<< "$(counts "$work")"
   if [ "$n" -lt "$MIN_TESTS" ]; then
-    fail_all "$tasks" "found $n test(s) in src/test/java; write at least $MIN_TESTS."; return
+    left=$(grep -m1 -oE "@Test method '.*' must not .*It will not be executed\." "$log")
+    [ "$n" = 1 ] && v="1 test" || v="$n tests"
+    fail_all "$tasks" "found $v in src/test/java, and at least $MIN_TESTS must be there. Maven runs the methods marked @Test in classes whose name ends with Test.${left:+ JUnit says: $left}"; return
   fi
   if [ "$bad" -gt 0 ]; then
-    which=$(grep -m1 -oE "[A-Za-z0-9_]+\.[A-Za-z0-9_]+ -- Time elapsed.*<<< (FAILURE|ERROR)" "$log" | sed 's/ -- .*//')
-    result "$TASK_TESTS" false "Not yet: $bad of your $n tests fail on the correct code${which:+ (first: $which)}. A test must pass when the code is right; see the Output for what it expected."
-    result "$TASK_BUG" false "Not yet: first make your tests pass on the correct code."
-    tail -40 "$log"; return
+    if grep -q "Failed to load ApplicationContext" "$log"; then
+      for f in "$T/$chapter/given"/*.java; do pkg=$(package_of "$f"); done
+      why=$(start_reason "$log" "$pkg" "$work/src/main/java")
+      case "$why" in *"that could not be found"*) why="$why. $MISSING_BEAN";; esac
+      why="your tests cannot start: $why"
+    else
+      [ "$n" = 1 ] && v="your test fails" || v="$bad of your $n tests fail"
+      why="$v on the code as it is now, and a test must pass when the code is right. First: $(first_failure "$log")"
+      for f in "$T/$chapter/given"/*.java; do
+        diff -qwB "$f" "$work/$(place_of "$f")" > /dev/null 2>&1 || why="$why. (Your $(basename "$f") is not the one this chapter came with. Did you change it back after trying something?)"
+      done
+    fi
+    fail_all "$tasks" "$why"; tail -40 "$log"; return
   fi
-  [ "$n" = 1 ] && word=test || word=tests
-  result "$TASK_TESTS" true "$n $word. $PASS_TESTS"
-  local f pkg
-  for f in "$T/$chapter/bug"/*.java; do
-    pkg=$(sed -n 's/^package \([a-zA-Z0-9_.]*\);.*/\1/p' "$f" | head -1)
-    cp "$f" "$work/src/main/java/$(echo "$pkg" | tr . /)/$(basename "$f")"
+  mine=$n
+  for b in $BUGS; do
+    copy=/tmp/check/$chapter-${b#*:}
+    rm -rf "$copy"; cp -r "$work" "$copy"; rm -rf "$copy/target"
+    for f in "$T/$chapter/${b#*:}"/*.java; do cp "$f" "$copy/$(place_of "$f")"; done
+    own_run "$copy" "$copy.log" &
   done
-  rm -rf "$work/target/surefire-reports"
-  (cd "$work" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$log.bug" 2>&1)
-  read -r n bad <<< "$(counts "$work")"
-  if [ "$bad" -gt 0 ]; then result "$TASK_BUG" true "$PASS_BUG"; else result "$TASK_BUG" false "Not yet: $MISS_BUG"; fi
+  wait
+  [ "$mine" = 1 ] && v="1 test" || v="$mine tests"
+  for t in $tasks; do
+    why=""
+    for b in $BUGS; do
+      [ "${b%%:*}" = "$t" ] || continue
+      copy=/tmp/check/$chapter-${b#*:}
+      why=$(build_reason "$copy.log" "$copy")
+      if [ -n "$why" ]; then
+        why="the check put its own $(basename "$T/$chapter/${b#*:}"/*.java) into your project, and then it did not compile. ${why#the project does not compile. }"; tail -25 "$copy.log"; break
+      fi
+      read -r n bad <<< "$(counts "$copy")"
+      if [ "$bad" = 0 ]; then left=MISS_${b#*:}; left=${left//-/_}; why=${!left}; break; fi
+    done
+    left=PASS_$t
+    if [ -n "$why" ]; then result "$t" false "Not yet: $why"; else result "$t" true "$v. ${!left}"; fi
+  done
 }
 
 echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
@@ -109,7 +287,8 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   (cd "$W/$dir" && tar --exclude=./target --exclude='./[0-9][0-9]-*' -cf - .) | (cd "$work" && tar -xf -)
   if [ -f "$T/$chapter/own.env" ]; then own_tests "$chapter" "$work" "$tasks"; continue; fi
   # The checks go into the package of the learner's @SpringBootApplication class, so Spring finds it.
-  main=$(grep -rl --include=*.java "@SpringBootApplication" "$work/src/main/java" 2>/dev/null | head -1)
+  # Should there be two, take the one nearest to the top: a second one is somebody's try-out (see start_reason).
+  main=$(grep -rlE --include=*.java "$APP_MARK" "$work/src/main/java" 2>/dev/null | awk '{print length($0) "\t" $0}' | sort -n | head -1 | cut -f2-)
   if [ -z "$main" ]; then fail_all "$tasks" "no class with @SpringBootApplication was found in $dir/src/main/java."; continue; fi
   pkg=$(sed -n 's/^package \([a-zA-Z0-9_.]*\);.*/\1/p' "$main" | head -1)
   dest="$work/src/test/java/$(echo "$pkg" | tr . /)/check"
@@ -125,14 +304,14 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   missing=""
   for t in $tasks; do printf '%s' "$results" | grep -q "\"task\": \"$t\"" || missing="$missing $t"; done
   if [ -n "$missing" ]; then
-    if grep -q "COMPILATION ERROR" "$log"; then
-      why=$(grep -m1 -E "\[ERROR\] .*\.java:\[[0-9]+" "$log" | sed -E 's/.*\/src\/(main|test)\/java\///; s/^\[ERROR\] //')
-      fail_all "$missing" "the project does not compile: ${why:-see Output}."
+    why=$(build_reason "$log" "$work")
+    if [ -n "$why" ]; then fail_all "$missing" "$why"
+    elif grep -q "forked VM terminated" "$log"; then fail_all "$missing" "your program ended itself while the check was running (for example with System.exit), so the check could not finish."
     else
-      # The deepest "Caused by" is the real reason; drop its exception class name so it reads plainly.
-      why=$(grep -E "^Caused by: " "$log" | tail -1 | sed -E 's/^Caused by: [A-Za-z0-9_.$]+: //' | cut -c1-220)
-      [ -n "$why" ] || why=$(grep -m1 -E "Application run failed|APPLICATION FAILED TO START" -A2 "$log" | grep -m1 -vE "^\s*$" | cut -c1-220)
-      fail_all "$missing" "the app did not start in the check: ${why:-see Output}."
+      # A chapter can know a mistake better than the log does: tests/<chapter>/explain.sh prints what is wrong, or nothing.
+      why=""; [ -f "$T/$chapter/explain.sh" ] && why=$(bash "$T/$chapter/explain.sh" "$work" "$log")
+      [ -n "$why" ] || why="the app did not start in the check: $(start_reason "$log" "$pkg" "$work/src/main/java")."
+      fail_all "$missing" "$why"
     fi
     echo "---- $chapter: the last lines of the build ----"; tail -25 "$log"
   fi

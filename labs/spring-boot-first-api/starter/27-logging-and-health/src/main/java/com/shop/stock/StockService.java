@@ -13,8 +13,8 @@ public class StockService {
     public boolean take(String sku) {
         int left = stock.getOrDefault(sku, 0);
         if (left == 0) {
-            // TODO (task log_warning): log this with SLF4J at WARN level, as "Out of stock: <sku>",
-            // instead of printing it. (A Logger from LoggerFactory.getLogger(StockService.class).)
+            // TODO (task log_warning): log this with SLF4J at WARN level, as "Out of stock: <sku>", instead of
+            // printing it. The class needs a logger of its own first.
             System.out.println("out of stock " + sku);
             return false;
         }

@@ -22,21 +22,28 @@ says "this product does not exist" in business terms, with no idea about HTTP.
 But nobody translates that exception into HTTP. Start the app and ask for a missing product:
 
 ```bash run
-cd 17-errors && mvn -q -o package -DskipTests && java -jar target/errors.jar
+cd /workspace/17-errors && mvn -q -o package -DskipTests && java -jar target/errors.jar
 ```
+
+In a second terminal:
 
 ```bash run
 curl -i localhost:8080/products/99
 ```
 
 ```text
-HTTP/1.1 500
-{"timestamp":"...","status":500,"error":"Internal Server Error","path":"/products/99"}
+HTTP/1.1 500 
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 21:38:07 GMT
+Connection: close
+
+{"timestamp":"2026-12-23T21:38:07.492Z","status":500,"error":"Internal Server Error","path":"/products/99"}
 ```
 
 **500 Internal Server Error**: "the server is broken". It is not; the client asked for something that does not exist,
 which is a 404. And look at Terminal 1: an `ERROR` line followed by a long **stack trace** (the list of method calls
-that were running when the exception was thrown, one `at ...` line each; on our lab machine, 52 of them). That is
+that were running when the exception was thrown, one `at ...` line each; on our lab machine, 47 of them). That is
 the kind of alarm that wakes up the on-call engineer at night, for a perfectly normal situation.
 
 An exception of your own that nothing handles becomes a 500. (Some of Spring's own exceptions carry a status, like
@@ -72,23 +79,29 @@ public class ApiErrors {
 
 :::step{type=concept title="The standard error shape: ProblemDetail"}
 What should an error look like? There is an official standard for HTTP APIs, **RFC 9457, "Problem Details"**,
-and Spring supports it directly with the class **`ProblemDetail`**. A problem looks like this:
+and Spring supports it directly with the class **`ProblemDetail`**. The standard names five fields. Here is a problem that
+uses all of them, for an order that asks for too much:
 
 ```json
 {
-  "type": "about:blank",
-  "title": "Product not found",
-  "status": 404,
-  "detail": "No product 99",
-  "instance": "/products/99"
+  "type": "https://api.myshop.in/problems/out-of-stock",
+  "title": "Out of stock",
+  "status": 409,
+  "detail": "Only 2 kulfis are left, you asked for 5",
+  "instance": "/orders/7"
 }
 ```
 
-- **`title`**: a short, fixed summary of the *kind* of problem. The same for every missing product.
-- **`status`**: the HTTP status, repeated in the body for convenience.
-- **`detail`**: the explanation for *this* occurrence ("No product 99").
-- **`instance`**: which request it was (Spring fills in the path).
-- **`type`**: a link to documentation about this kind of problem; `about:blank` when there is none.
+- **`title`**: a short, fixed summary of the *kind* of problem. The same for every order that asks for too much.
+- **`status`**: the HTTP status, repeated in the body for convenience. (409 Conflict: the request does not fit the state
+  the server is in.)
+- **`detail`**: the explanation for *this* occurrence.
+- **`instance`**: an address for this one occurrence, here the order it happened to.
+- **`type`**: an address for this kind of problem, best a page of documentation about it.
+
+Every field is optional, and Spring leaves out what you do not set. Most problems need only `title`, `status` and
+`detail`. (In older projects you will also see `"type":"about:blank"`, which means "no special type", and an `instance`
+with the path of the request. Spring used to fill in both by itself.)
 
 The response also gets a special content type, `application/problem+json`, so clients can recognise an error
 body without even reading it. And you can add your **own fields** (like the list of invalid fields, coming
@@ -119,23 +132,38 @@ customer.
 In `ApiErrors`, add a handler for **`ProductNotFoundException`**: a `ProblemDetail` with status **404**, the
 exception's message as the detail, and the title **`Product not found`**.
 
-Imports: `ExceptionHandler` (`org.springframework.web.bind.annotation`), `ProblemDetail` and `HttpStatus`
-(`org.springframework.http`), and `com.shop.product.ProductNotFoundException`.
+New imports for this task, at the top of the file:
 
-Rebuild, run, and ask for product 99 again:
+```java
+import com.shop.product.ProductNotFoundException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+```
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/17-errors && mvn -q -o package -DskipTests && java -jar target/errors.jar
+```
+
+And ask for product 99 again in the second terminal:
 
 ```bash run
 curl -i localhost:8080/products/99
 ```
 
 ```text
-HTTP/1.1 404
+HTTP/1.1 404 
 Content-Type: application/problem+json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 21:00:58 GMT
 
-{"type":"about:blank","title":"Product not found","status":404,"detail":"No product 99","instance":"/products/99"}
+{"detail":"No product 99","status":404,"title":"Product not found"}
 ```
 
-That is the real answer from our lab machine. And no stack trace in the log. Press **Check**.
+That is the real answer from our lab machine. (Spring writes these fields in alphabetical order; the order means nothing.)
+And there is no stack trace in the log. Press **Check**.
 
 Usual slips: `forStatus` instead of `forStatusAndDetail` (then the `detail` is missing), the wrong `HttpStatus`
 (`NOT_FOUND` is 404), or the handler method not inside the `@RestControllerAdvice` class.
@@ -143,55 +171,89 @@ Usual slips: `forStatus` instead of `forStatusAndDetail` (then the `detail` is m
 
 :::step{type=concept title="Validation errors, with every field"}
 Chapter 16 ended with a promise: the validation failure (`MethodArgumentNotValidException`) holds every
-field that failed, and the client deserves to see them. Here is how to read them:
+field that failed, and the client deserves to see them. You need two new tools for that.
+
+**Tool 1: reading the failed rules.** `e.getBindingResult().getFieldErrors()` gives a list of **`FieldError`** objects, one
+for each rule that failed. Each has **`getField()`**, the field's name, and **`getDefaultMessage()`**, the rule's message.
+Here a handler only prints them:
 
 ```java
-e.getBindingResult().getFieldErrors()   // a List<FieldError>, one per failed rule
+for (FieldError f : e.getBindingResult().getFieldErrors()) {
+    System.out.println(f.getField() + ": " + f.getDefaultMessage());
+}
 ```
 
-Each `FieldError` has **`getField()`** (the field's name, like `"name"`) and **`getDefaultMessage()`** (the
-rule's message, like `"must not be blank"`). Turn them into a map from field name to message, and add it to
-the problem as an extra property:
+For a product without a name and with the price -1, our lab machine printed:
+
+```text
+name: must not be blank
+pricePaise: must be greater than 0
+```
+
+The validator does not report them in a fixed order: we sent the same request three times, and once the price came first.
+So clients should look fields up by name, never by position.
+
+**Tool 2: a field of your own in a problem.** **`setProperty(name, value)`** adds one. The value can be a text, a number, or
+a whole `Map`, which becomes a JSON object. Here is a problem that tells how many pieces are left of each product:
 
 ```java
-Map<String, String> errors = new LinkedHashMap<>();
-e.getBindingResult().getFieldErrors()
-        .forEach(f -> errors.put(f.getField(), f.getDefaultMessage()));
+Map<String, Integer> left = new LinkedHashMap<>();
+left.put("KUL-1", 2);
+left.put("SAM-1", 0);
 
-ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
-problem.setTitle("Invalid request");
-problem.setProperty("errors", errors);
+ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+problem.setTitle("Out of stock");
+problem.setProperty("left", left);
 ```
-
-- **`forStatus`** creates a problem with only a status (there is no single detail for several errors).
-- **`setProperty(name, value)`** adds your own field to the JSON.
-- A **`LinkedHashMap`** keeps the order you put things in (a plain `HashMap` does not promise any order). The
-  validator itself, though, does not report the fields in a fixed order: on our lab machine, three runs of the same
-  request gave `name` first once and `pricePaise` first twice. Clients should look fields up by name, never by
-  position.
-
-The client then receives:
 
 ```json
-{"type":"about:blank","title":"Invalid request","status":400,"instance":"/products",
- "errors":{"name":"must not be blank","pricePaise":"must be greater than 0"}}
+{"status":409,"title":"Out of stock","left":{"KUL-1":2,"SAM-1":0}}
 ```
 
-A form can now put each message right next to its field.
+- **`forStatus`** creates a problem with only a status. There is no single `detail` when several things are wrong.
+- A **`LinkedHashMap`** keeps the order you put things in (a plain `HashMap` does not promise any order).
+
+For the validation failure you want a map from each field's name to its message. A form can then put each message right
+next to its field. That is your next task.
 :::
 
 :::step{type=task task=validation_problem title="Your turn: a 400 problem that lists every field"}
-In `ApiErrors`, add a handler for **`MethodArgumentNotValidException`** (from
-`org.springframework.web.bind`): status **400**, title **`Invalid request`**, and a property **`errors`**: a map
-from each field name to its message.
+In `ApiErrors`, add a handler for **`MethodArgumentNotValidException`**: status **400**, title **`Invalid request`**, and
+a property **`errors`**: a map from each field name to its message. (If one field breaks two rules, one of the two messages
+is enough.)
 
-Rebuild, run, and send an invalid product:
+New imports for this task:
+
+```java
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+```
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/17-errors && mvn -q -o package -DskipTests && java -jar target/errors.jar
+```
+
+And send an invalid product from the second terminal:
 
 ```bash run
 curl -i -X POST localhost:8080/products -H "Content-Type: application/json" -d '{"name": "", "pricePaise": -1}'
 ```
 
-You should see `400`, `application/problem+json`, and both fields in `errors` (in either order). Press **Check**.
+```text
+HTTP/1.1 400 
+Content-Type: application/problem+json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 21:00:58 GMT
+Connection: close
+
+{"status":400,"title":"Invalid request","errors":{"pricePaise":"must be greater than 0","name":"must not be blank"}}
+```
+
+You should see the same, with the two fields in either order. Press **Check**.
 
 Usual slips: `MethodArgumentNotValidException` imported from the wrong package (it is
 `org.springframework.web.bind`), `getGlobalErrors()` instead of `getFieldErrors()`, or the map added with a name
@@ -203,31 +265,46 @@ Some exceptions are real bugs: a `NullPointerException` you did not expect. Thos
 careful what a 500 tells the outside world. A stack trace, a database error text or a file path in a
 response is a gift to an attacker: it reveals which libraries you use and how your code is structured.
 
-Spring Boot's default 500 body is safe (`"error":"Internal Server Error"`, no stack trace). If you add a
-handler for `Exception` (the catch-all), keep it that way:
+Spring Boot's default 500 body is safe (`"error":"Internal Server Error"`, no stack trace). But it is not a
+`ProblemDetail`, and neither are the answers to a wrong method or to broken JSON. Since Spring Boot 4.2, one switch gives
+all of them the same shape:
 
 ```java
-@ExceptionHandler(Exception.class)
-public ProblemDetail unexpected(Exception e) {
-    log.error("Unexpected error", e);                         // the details go to YOUR logs
-    ProblemDetail p = ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);
-    p.setTitle("Something went wrong");                       // the client gets no details
-    return p;
+@Configuration
+public class WebConfig implements WebMvcConfigurer {
+
+    @Override
+    public void configureProblemDetails(ProblemDetailsConfigurer configurer) {
+        configurer.renderUnhandledExceptions(true);
+    }
 }
 ```
 
-Log everything (with the request id from chapter 18, you can find it later); tell the client nothing about
-the inside. Spring picks the **most specific** handler for an exception, so this catch-all only applies to
-exceptions no other handler covers.
+**`WebMvcConfigurer`** is an interface with one method for each part of Spring MVC that you can adjust. You override only
+the ones you need. With this switch, your own handlers still come first, and Spring turns every other exception into a
+problem. We tried it on our lab machine, with one endpoint that crashes on purpose:
+
+```text
+DELETE /products               {"detail":"Method 'DELETE' is not supported.","status":405,"title":"Method Not Allowed"}
+POST /products, broken JSON    {"detail":"Failed to read request","status":400,"title":"Bad Request"}
+a NullPointerException         {"status":500,"title":"Internal Server Error"}
+```
+
+The bug tells the client nothing about the inside. Everything about it goes to *your* log: an `ERROR` line with the whole
+stack trace. (With the request id from chapter 18 you will find the right one later.)
+
+**An older way, with a trap.** In many projects you will meet a handler for everything, `@ExceptionHandler(Exception.class)`,
+that answers 500. It also catches Spring's own exceptions. On our lab machine, such a handler turned a wrong method,
+broken JSON and even an unknown path into 500, instead of 405, 400 and 404. The switch above does not have this problem.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 A service throws `OrderNotFoundException`, and no handler exists for it. What does the client get?
 :::
-- [ ] 404 Not Found
-- [x] 500 Internal Server Error
-- [ ] 400 Bad Request
+- [ ] 404, because the name says that it was not found
+- [x] 500, as for every exception without a handler
+- [ ] 400, because the client asked for a wrong order
 :::explain
 Spring has no idea what your exception means. Unhandled exceptions are 500. An `@ExceptionHandler` in the
 advice class is how you say "this one means 404".
@@ -238,9 +315,9 @@ advice class is how you say "this one means 404".
 :::question
 `ApiErrors` handles `ProductNotFoundException`. A new `ReviewController` also throws it. Does it get the 404 problem?
 :::
-- [x] Yes: the advice applies to every controller
-- [ ] No: each controller needs its own handler
-- [ ] Only if ReviewController extends ApiErrors
+- [ ] No: each controller needs a handler of its own
+- [ ] Only if it extends the class `ApiErrors`
+- [x] Yes: the advice covers every controller
 :::explain
 That is the point of `@RestControllerAdvice`: one class, applied to all controllers. Every endpoint answers
 errors the same way.
@@ -251,27 +328,27 @@ errors the same way.
 :::question
 Why should a 500 response not include the exception's stack trace?
 :::
-- [ ] It makes the response too slow
-- [x] It reveals internal details (libraries, code structure, sometimes data) to anyone
-- [ ] JSON cannot hold a stack trace
+- [x] It shows strangers how the app is built, and sometimes its data
+- [ ] It is too long for the body of an answer
+- [ ] JSON has no way to hold a stack trace
 :::explain
 Internal details help attackers and confuse users. Log them on the server, with a request id; send the
 client a short, generic problem.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: ErrorResponseException, and spring.mvc.problemdetails"}
+:::step{type=deep-dive title="Go deeper: ErrorResponseException, and an older setting"}
 **Exceptions that carry their status.** Your own exception can extend Spring's `ErrorResponseException` and
-build its `ProblemDetail` itself; then no handler is needed. Handlers in one advice class are often easier to
-read, though, because all error answers are in one place.
+build its `ProblemDetail` itself. With the switch from this chapter (`renderUnhandledExceptions`), Spring then sends that
+problem without any handler. Handlers in one advice class are often easier to read, though, because all error answers
+are in one place.
 
-**Spring's own errors as problems.** Spring itself raises many exceptions (405, 415, unreadable JSON...). With
-`spring.mvc.problemdetails.enabled=true`, Spring Boot answers all of those as `ProblemDetail` too, so your API
-is consistent even for errors you did not write. Or extend `ResponseEntityExceptionHandler` in your advice
-class for full control.
+**An older setting.** Before Spring Boot 4.2, people used the property `spring.mvc.problemdetails.enabled=true` to get
+Spring's own errors as problems. It still works, but its handler comes before yours: on our lab machine, our `errors` list
+disappeared from the answer to an invalid product. The switch lets your handlers go first.
 
-**The type field.** Mature APIs point `type` to a documentation page per problem kind
-(`https://api.myshop.in/problems/out-of-stock`), so client developers can look up what to do.
+**The type field.** An address in `type` pays off when many people use your API. Each kind of problem then has a page that
+says what it means and what to do about it.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -280,14 +357,16 @@ Your API now fails clearly and consistently:
 - An exception of your own with **no handler is a 500**. Business exceptions (like "not found") need a handler.
 - **`@RestControllerAdvice`** + **`@ExceptionHandler(X.class)`**: one class that turns exceptions from every
   controller into responses.
-- **`ProblemDetail`** (RFC 9457): `title`, `status`, `detail`, `instance`, `type`, plus your own properties
-  with `setProperty`; sent as `application/problem+json`.
+- **`ProblemDetail`** (RFC 9457): `title`, `status`, `detail`, and if you like `instance` and `type`, plus your own
+  properties with `setProperty`; sent as `application/problem+json`.
 - Validation failures: read `getBindingResult().getFieldErrors()` into a field-to-message map, and return a
   400 problem with it.
-- Unexpected errors: log the details on the server, give the client a short, generic 500.
+- Unexpected errors: the details go to the server's log, the client gets a short, generic 500. The switch
+  `renderUnhandledExceptions(true)` does this for every exception without a handler.
 
 :::photo{src="/lesson-images/spring/spring-17-notes.webp" alt="Sketchnote: Errors as answers. Turn exceptions into clear, standard error answers in one place. Flow: a service throws, the controller does not catch, the advice's handler runs, a ProblemDetail is sent. Remember: your own exception with no handler is a 500; @RestControllerAdvice applies to every controller; ProblemDetail has title, status, detail and instance; log the details and send the client a short 500." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (`instance` is still part of the format. Since Spring Framework 7.1 it is only there
+when you set it yourself.)
 :::
 
 Next, chapter 18: code that runs around every request, with filters and interceptors.

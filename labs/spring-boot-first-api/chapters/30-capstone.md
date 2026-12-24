@@ -28,12 +28,12 @@ POST /checkout
 
 **The answers:**
 
-- **201 Created**, a `Location: /orders/{id}` header, and the order as the body:
-  `{"id": 1, "customerEmail": "asha@shop.in", "totalPaise": 7000}`.
+- **201 Created**, a `Location: /orders/{id}` header, and the order as the body, with its `id`, `customerEmail` and
+  `totalPaise`.
 - **400** with a problem titled `Invalid request` and an `errors` map, when the body breaks the rules (a bad email,
   no items, a quantity of 0).
-- **409 Conflict** with a problem titled `Out of stock` and the `sku`, when there is not enough of an item, or the
-  sku does not exist.
+- **409 Conflict** with a problem titled `Out of stock`, a detail that says which item, and the `sku`, when there is not
+  enough of an item, or the sku does not exist.
 
 **The rules:**
 
@@ -51,11 +51,13 @@ Open the project's file tree. It is layered, like chapter 14:
 
 - `CheckoutRequest`: the request body, a record with validation rules already on it (`@NotBlank @Email` email,
   `@NotEmpty` items, each line with a `@NotBlank` sku and a `@Positive` quantity, and `@Valid` on the lines so
-  each line is checked too, chapter 16).
+  each line is checked too, chapter 16). A line is a record inside that record: its type is `CheckoutRequest.Line`.
 - `StockItem` (entity: sku, name, price, quantity, and a `take(n)` method that throws `OutOfStockException` when
   there is not enough), `ShopOrder` (entity: id, email, total), and their repositories.
 - `OutOfStockException`, which carries the sku.
 - `CheckoutController` with `GET /orders/{id}`.
+- The settings, among them `spring.jpa.open-in-view=false` (chapter 21): the service works with the database, and the
+  controller does not.
 
 **Yours to build:**
 
@@ -74,25 +76,26 @@ Each piece is something you have done before, in an earlier chapter. The next st
    `OutOfStockException` with that sku), call `take(quantity)`, and add `price x quantity` to the total;
 3. save a new `ShopOrder` with the email and the total, and return it.
 
-Here is the same shape for a different business, cinema tickets, so you can see the pattern without being given the
-answer:
+Here is one small piece of such a service, from a library that lends a book:
 
 ```java
 @Transactional
-public Booking book(BookingRequest request) {
-    int total = 0;
-    for (BookingRequest.Seat seat : request.seats()) {
-        Show show = shows.findById(seat.showId()).orElseThrow(() -> new SoldOutException(seat.showId()));
-        show.reserve(seat.count());                    // throws SoldOutException if not enough seats
-        total += show.getPricePaise() * seat.count();
-    }
-    return bookings.save(new Booking(request.email(), total));
+public Loan lend(String isbn, String reader) {
+    Book book = books.findById(isbn).orElseThrow(() -> new NoCopyLeftException(isbn));
+    book.takeOneCopy();                          // throws NoCopyLeftException when none is left
+    return loans.save(new Loan(isbn, reader));
 }
 ```
 
-Notice `show.reserve(...)` is never followed by `save(show)`. Inside a transaction, JPA tracks the entities it loaded
-and writes their changes at commit (chapter 23). And if `reserve` throws on the second show, the first show's seats
-are released too: that is the transaction rolling back.
+It is one book and no money. The lines of a checkout, and the total, are yours to work out.
+
+Notice that `book.takeOneCopy()` is never followed by `save(book)`. Inside a transaction, JPA tracks the entities it
+loaded and writes their changes at commit (chapter 23). **Outside** a transaction nobody tracks them, and the change is
+lost without any error. We took `@Transactional` away from our finished checkout to see it: one customer bought all ten
+kulfis, and then the next one bought ten more.
+
+The transaction also does the "all or nothing". If the second item of an order runs out, the first item's change is
+rolled back too:
 
 :::trace{title="checkout: KUL-1 x1, then SAM-1 x5 (only 1 left)"}
 | step | KUL-1 stock | SAM-1 stock | total |
@@ -108,9 +111,9 @@ are released too: that is the transaction rolling back.
 :::question
 Why is the total worked out from `StockItem` prices, and not taken from a price field in the request?
 :::
-- [ ] It is faster
-- [x] The client could send any price; the server must only trust its own data
-- [ ] JSON cannot hold prices
+- [ ] The server works faster with its own numbers
+- [x] A client can send any price it likes
+- [ ] JSON has no exact way to write a price
 :::explain
 Never trust prices, totals, roles or other users' ids from a request. Anyone can send any JSON. The server decides
 from its own database.
@@ -118,50 +121,91 @@ from its own database.
 :::
 
 :::step{type=concept title="The endpoint, and the errors"}
-**`POST /checkout`** in `CheckoutController` (chapters 12, 13, 16): a `@Valid @RequestBody CheckoutRequest`
-parameter, call the service, and answer **201** with `ResponseEntity.created(URI.create("/orders/" + id))` and the
-order as the body. The controller stays thin: no business logic, only HTTP.
+**`POST /checkout`** in `CheckoutController` does three things, and no business logic:
 
-**`ApiErrors`** (chapter 17) needs two `@ExceptionHandler` methods returning `ProblemDetail`:
+- it takes the body as a `CheckoutRequest`, checked against the rules the record carries (chapters 12 and 16);
+- it calls the service;
+- it answers **201**, with the address of the new order in `Location` and the order as the body (chapter 13).
 
-- for **`OutOfStockException`**: status **409**, title **`Out of stock`**, the exception's message as the detail,
-  and a property **`sku`** with the sku (`setProperty("sku", e.sku())`);
-- for **`MethodArgumentNotValidException`**: status **400**, title **`Invalid request`**, and an **`errors`**
-  property mapping each field to its message, exactly as in chapter 17.
+**`ApiErrors`** needs two handlers, and both answer with a problem (chapter 17):
 
-Because the service's exception travels up through the controller to the advice, and the transaction has already
-rolled back by then, the client gets a clear 409 **and** the stock is untouched.
+| what happened | status | title | also |
+|---|---|---|---|
+| the service threw `OutOfStockException` | 409 | `Out of stock` | the exception's own message as the detail, and a property `sku` with the sku |
+| the body breaks the rules | 400 | `Invalid request` | a property `errors`: each field with its message |
+
+Chapter 17 has the name of the exception that Spring throws in the second case, and the way to get the fields out of it.
+
+The service's exception travels up through the controller to the advice. The transaction has already rolled back by
+then, so the client gets a clear 409 **and** the stock is untouched.
 :::
 
 :::step{type=task task=checkout title="Your turn: POST /checkout"}
-Build the **service** and the **endpoint** (the first two pieces). Then run it:
+Build the **service** and the **endpoint** (the first two pieces).
+
+You have written every import line you need in an earlier chapter, and your own files still hold them. For the service, look
+into `/workspace/23-transactions/src/main/java/com/shop/stock/OrderService.java`; for the endpoint, into
+`/workspace/16-validation/src/main/java/com/shop/product/ProductController.java`. If one is missing, the build stops with
+`cannot find symbol` and names the class.
+
+Then build the app and start it in Terminal 1:
 
 ```bash run
-cd 30-capstone && mvn -q -o package -DskipTests && java -jar target/capstone.jar
+cd /workspace/30-capstone && mvn -q -o package -DskipTests && java -jar target/capstone.jar
 ```
 
+Send a checkout from a second terminal, and then read the order it made:
+
 ```bash run
-curl -i -X POST localhost:8080/checkout -H "Content-Type: application/json" -d '{"customerEmail": "asha@shop.in", "items": [{"sku": "KUL-1", "quantity": 2}, {"sku": "CUS-1", "quantity": 1}]}'
+curl -i -X POST localhost:8080/checkout -H "Content-Type: application/json" -d '{"customerEmail": "asha@shop.in", "items": [{"sku": "KUL-1", "quantity": 2}, {"sku": "CUS-1", "quantity": 1}]}'; echo; curl localhost:8080/orders/1
 ```
 
 ```text
 HTTP/1.1 201
 Location: /orders/1
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 21:10:12 GMT
 
-{"id":1,"customerEmail":"asha@shop.in","totalPaise":7000}
+{"customerEmail":"asha@shop.in","totalPaise":7000,"id":1}
+{"customerEmail":"asha@shop.in","totalPaise":7000,"id":1}
 ```
 
-2 kulfis (Rs 40) + 1 custard (Rs 30) = Rs 70, so 7000 paise. Then `curl localhost:8080/orders/1` returns the saved
-order. (Both are the answers our lab machine gave.) The check also confirms the stock went down. Press **Check**.
+2 kulfis (Rs 40) + 1 custard (Rs 30) = Rs 70, so 7000 paise. (These are the answers our lab machine gave.)
 
-Usual slips: no `@Transactional` on `checkout` (the first task still passes, but the second will find the kulfi
-missing), adding up prices from the request instead of from `StockItem`, a missing `@Valid` on the request body (the
-bad requests below are then accepted), or `ResponseEntity.ok(...)` instead of `created(...)` (200 instead of 201,
-and no `Location`).
+Did the stock go down? There were ten kulfis, so eight are left. Try to buy nine:
+
+```bash run
+curl -i -X POST localhost:8080/checkout -H "Content-Type: application/json" -d '{"customerEmail": "asha@shop.in", "items": [{"sku": "KUL-1", "quantity": 9}]}'
+```
+
+This must fail. It answers with a bare `500` for now, because the clear error answer is the next task. A `201` here means
+that the stock never went down. Press **Check**.
+
+Usual slips:
+
+- No `@Transactional` on `checkout`. The order is saved, but the stock stays as it was.
+- No `@Valid` on the request body. Then a quantity of -3 is accepted. We tried it: the total was `-6000`, so the shop owed
+  the customer money.
+- `ResponseEntity.ok(...)` instead of `created(...)`: 200 instead of 201, and no `Location`.
 :::
 
 :::step{type=task task=checkout_errors title="Your turn: clear errors, nothing half-done"}
-Add the two handlers to **`ApiErrors`**. Then try both failures:
+Add the two handlers to **`ApiErrors`**. One import is new, because the exception lives in another package now:
+
+```java
+import com.shop.checkout.OutOfStockException;
+```
+
+The other imports are in your own `/workspace/17-errors/src/main/java/com/shop/ApiErrors.java`.
+
+Stop the app with Ctrl+C, build and start again in Terminal 1 (the stock is back at its first numbers then):
+
+```bash run
+cd /workspace/30-capstone && mvn -q -o package -DskipTests && java -jar target/capstone.jar
+```
+
+In the second terminal, order one kulfi and five samosas. There is only one samosa:
 
 ```bash run
 curl -i -X POST localhost:8080/checkout -H "Content-Type: application/json" -d '{"customerEmail": "ravi@shop.in", "items": [{"sku": "KUL-1", "quantity": 1}, {"sku": "SAM-1", "quantity": 5}]}'
@@ -169,8 +213,24 @@ curl -i -X POST localhost:8080/checkout -H "Content-Type: application/json" -d '
 
 ```text
 HTTP/1.1 409
-{"type":"about:blank","title":"Out of stock","status":409,"detail":"Not enough stock for SAM-1","instance":"/checkout","sku":"SAM-1"}
+Content-Type: application/problem+json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 21:10:12 GMT
+
+{"detail":"Not enough stock for SAM-1","status":409,"title":"Out of stock","sku":"SAM-1"}
 ```
+
+An unknown sku is out of stock too:
+
+```bash run
+curl -X POST localhost:8080/checkout -H "Content-Type: application/json" -d '{"customerEmail": "ravi@shop.in", "items": [{"sku": "NOPE", "quantity": 1}]}'
+```
+
+```text
+{"detail":"Not enough stock for NOPE","status":409,"title":"Out of stock","sku":"NOPE"}
+```
+
+And a request that breaks the rules:
 
 ```bash run
 curl -i -X POST localhost:8080/checkout -H "Content-Type: application/json" -d '{"customerEmail": "not-an-email", "items": []}'
@@ -178,28 +238,47 @@ curl -i -X POST localhost:8080/checkout -H "Content-Type: application/json" -d '
 
 ```text
 HTTP/1.1 400
-{"type":"about:blank","title":"Invalid request","status":400,"instance":"/checkout","errors":{"items":"must not be empty","customerEmail":"must be a well-formed email address"}}
+Content-Type: application/problem+json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 21:10:12 GMT
+Connection: close
+
+{"status":400,"title":"Invalid request","errors":{"items":"must not be empty","customerEmail":"must be a well-formed email address"}}
 ```
 
-Those are our lab machine's answers. (As in chapter 17, the two `errors` fields come in no fixed order: our three runs
-gave `items` first once and `customerEmail` first twice.) An unknown sku is out of stock too: `NOPE` answered `409`
-with `"detail":"Not enough stock for NOPE"`.
+Those are our lab machine's answers. (As in chapter 17, the two `errors` fields come in no fixed order. We saw both.)
 
-The check also makes sure the kulfi taken before the samosas ran out was **put back**. Press **Check**.
+Last, the promise of the contract: a failed checkout changes nothing. The first request above took a kulfi before the
+samosas ran out. If it was **put back**, all ten are still for sale:
 
-Usual slips: the `sku` property forgotten on the 409 problem, `forStatus` without the detail, or the handlers written
-in `CheckoutController` (they only work for every controller in the `@RestControllerAdvice` class).
+```bash run
+curl -X POST localhost:8080/checkout -H "Content-Type: application/json" -d '{"customerEmail": "asha@shop.in", "items": [{"sku": "KUL-1", "quantity": 10}]}'
+```
+
+```text
+{"customerEmail":"asha@shop.in","totalPaise":20000,"id":1}
+```
+
+Ten kulfis for Rs 200, and the order has the number 1: the failed ones left no trace. Press **Check**.
+
+Usual slips:
+
+- The `sku` property is forgotten on the 409, or the detail is missing (`forStatus` instead of `forStatusAndDetail`).
+- `findById(...).orElseThrow()` without an exception of your own. An unknown sku then ends in a 500.
+- The handlers are written in `CheckoutController`. They work there too, but only for that controller. A class with
+  `@RestControllerAdvice` covers the whole app.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Two customers check out the last samosa at exactly the same moment. Can both succeed with this design?
 :::
-- [ ] No: transactions prevent it
-- [x] Yes: both may read quantity 1 before either one commits
-- [ ] No: the database deletes the samosa
+- [ ] No: the transaction of the first one locks the item
+- [ ] No: the second one finds the item deleted
+- [x] Yes: both may read the quantity 1 before one of them commits
 :::explain
-Transactions make each checkout all-or-nothing, but two of them can still read the same old value. Real shops add
+Transactions make each checkout all-or-nothing, but two of them can still read the same old value. We let 20 customers
+buy our one samosa at the same moment: 10 of them got an order for it. Real shops add
 **optimistic locking** (a `@Version` field: the second commit fails and can be retried) or an atomic
 `UPDATE ... SET quantity = quantity - ? WHERE sku = ? AND quantity >= ?`. Both are worth learning next, after this
 course.
@@ -210,9 +289,9 @@ course.
 :::question
 The phone app's network drops just after it sends the checkout, so it retries. What could go wrong?
 :::
-- [ ] Nothing: POST is safe to repeat
-- [x] The customer may be charged and given two orders: POST is not idempotent
-- [ ] The second request always gets 409
+- [x] The customer may get two orders
+- [ ] Nothing, because a POST is safe to repeat
+- [ ] The second request always gets a 409
 :::explain
 POST creates something each time. Production checkouts accept an **idempotency key** (a unique id the client sends
 with the request): a retry with the same key returns the first result instead of creating a second order.
@@ -220,7 +299,8 @@ with the request): a retry with the same key returns the first result instead of
 :::
 
 :::step{type=deep-dive title="What a production checkout adds"}
-What you built is correct for one server and honest traffic. A production checkout adds:
+What you built is correct as long as customers come one after the other. When many come at once, the last item can be
+sold more than once (see the first question above). A production checkout adds:
 
 - **Concurrency**: `@Version` optimistic locking or atomic updates for the last-item race.
 - **Idempotency keys**, so retries never create duplicate orders.
@@ -244,6 +324,14 @@ Look back at what you have learned, from "what is a framework" to a working chec
   JPQL, transactions, Flyway migrations.
 - **Production basics**: tests for controllers and queries, logs and health checks, security, calling other services
   with timeouts.
+
+Three things from this list are not in your checkout. It has no login, it has no test of its own, and Hibernate still
+makes its tables new at every start. A shop that goes live needs all three. If you want to go on, add them to this
+project, one at a time: tests as in chapters 25 and 26, migrations as in chapter 24, a login as in chapter 28. The
+`pom.xml` of each of these chapters shows which starters it needs. We did it on our lab machine, and it worked without the
+internet, because all the libraries are there.
+
+(Finish this chapter's two tasks first. Once your checkout asks for a login, **Check** cannot get in any more.)
 
 :::photo{src="/lesson-images/spring/spring-30-notes.webp" alt="Sketchnote: The checkout capstone. One endpoint that uses the whole course, all or nothing. Flow: validate the request, take the stock, price it on the server, save the order, 201 with Location. Remember: never trust prices from the request; one transaction for the whole checkout; out of stock gives 409 and nothing changes; invalid input gives 400 with every field." ai="true"}
 One page of notes for this chapter.

@@ -25,10 +25,14 @@ Understand what Spring Boot is and why it exists, run the Shop API for the first
 :::step{type=concept title="How this lab works"}
 Before we start, a short tour of the screen, so you always know where to look.
 
+A first visit opens in **Read mode**: you see the lesson and nothing else. At the top of the page is a switch with
+two buttons, **Read** and **Action**. Press **Action** now. The editor, the terminal and the **Check** button appear
+beside the lesson. You can go back to **Read** whenever you only want to read; nothing you wrote is lost.
+
 **On the left** is the lesson you are reading. It is split into small steps. **Continue** (or the right arrow
 key) moves on, **Back** goes back. The dots at the top show where you are; click any dot to jump to it.
 
-**On the right** is your own small Linux computer, running just for you. It already has Java, Maven (the build
+**On the right**, in Action mode, is your own small Linux computer, running just for you. It already has Java, Maven (the build
 tool, chapter 2) and everything Spring needs. At the top is the code editor; at the bottom is a **terminal**, a
 window where you type commands and see what they print.
 
@@ -38,6 +42,10 @@ highlighted. You never have to hunt for anything.
 Commands in the lesson have a **▶ Run in terminal** button. It types the command into your terminal; you still
 press Enter yourself, so you always see what runs. The **+** next to the Terminal tab opens a second terminal,
 which is handy when the first one is busy running your server.
+
+Every terminal opens in the folder `/workspace`. Your work is there, in one folder per chapter; this chapter's folder
+is `/workspace/00-what-is-spring-boot`. The first command of each chapter starts with `cd` ("change directory", which
+means: go to this folder) and the full path, so you can paste it into any terminal, as often as you like.
 
 At the bottom left is the **Check** button. When a step gives you a task, you write the code and press Check,
 and LabBox runs hidden tests on your work. If something is not right yet, it tells you what it expected and what
@@ -151,9 +159,9 @@ A library waits for your code to call it. A framework runs the show and calls yo
 :::question
 In the `@GetMapping("/products")` example above, who calls the `products()` method?
 :::
-- [ ] Your `main` method, once, at start-up
+- [ ] Your `main` method, once, while the app starts
+- [ ] Nobody: the annotation takes the method's place
 - [x] Spring, every time a request for `/products` arrives
-- [ ] Nobody: the annotation replaces the method
 :::explain
 That is inversion of control in one sentence: you write the method and label it, and the framework calls it
 whenever a matching request comes in. A hundred requests mean a hundred calls, and you wrote none of them.
@@ -187,7 +195,11 @@ in **March 2004**.
 
 **Spring Boot 1.0** came out in **April 2014**, built by the Spring team at **Pivotal**. Pivotal became part of
 VMware in 2019, and Broadcom bought VMware in 2023, so today the Spring team works at **Broadcom**, together with a
-large open-source community. This course uses **Spring Boot 3.4** (3.4.1 exactly) with **Java 21**.
+large open-source community.
+
+This course uses **Spring Boot 4.2** (4.2.1 exactly, the newest version in December 2026) with **Java 25**. At work
+and in search results you will also meet projects on **Spring Boot 3**, the version line before it. Almost everything
+you learn here is the same there. A few names differ, and the lessons tell you when that matters.
 
 :::diagram{name="spring-timeline"}
 From one book in 2002 to the most used Java framework today.
@@ -211,8 +223,9 @@ Teams choose it for practical reasons:
 
 - **It covers the whole job.** Web APIs, databases, security, testing, monitoring and messaging come from the same
   family and are built to work together.
-- **It is looked after.** Each Spring Boot version gets about a year of free fixes (paid support goes longer),
-  and every upgrade to a new version comes with written step-by-step notes.
+- **It is looked after.** A new version comes out about every six months. Each one gets about a year of free fixes
+  (4.2 until the end of December 2027; paid support goes longer), and every upgrade comes with written step-by-step
+  notes. So a real project moves to a newer version about once a year.
 - **It is well documented**, and almost any error message you will see has been asked about and answered before.
 - **It is easy to hire for.** Most Java developers know it, so teams can grow.
 
@@ -228,9 +241,10 @@ your objects and connects them. Around it are modules for web requests, database
 
 **Spring Boot** sits on top of Spring and makes it quick to start. It adds three things:
 
-1. **Starters.** One entry in your project, like `spring-boot-starter-web`, brings every library needed for a job,
-   in versions tested to work together. In this lab, the web starter brings 30 libraries, among them the web
-   server (Tomcat 10.1.34), the JSON library (Jackson 2.18.2) and Spring's web module (Spring Web MVC 6.2.1).
+1. **Starters.** One entry in your project, like `spring-boot-starter-webmvc`, brings every library needed for a job,
+   in versions tested to work together. In this lab, that one entry (we call it *the web starter*) brings 33
+   libraries, among them the web server (Tomcat 11.0.30), the JSON library (Jackson 3.1.9) and Spring's web module
+   (Spring Web MVC 7.1.1). In a Spring Boot 3 project the same starter is called `spring-boot-starter-web`.
 2. **Auto-configuration.** When your app starts, Spring Boot looks at which libraries are present and sets them up
    with sensible defaults. The web starter is there? Then it starts a web server on port 8080 and sets up JSON. You
    write configuration only when you want something *different* from the default. (Chapter 8 opens this box and
@@ -243,11 +257,11 @@ So Spring is the engine, and Spring Boot is the engine already assembled, fuelle
 
 :::step{type=predict title="Guess first"}
 :::question
-You add `spring-boot-starter-web` to a project. What else must you install separately to answer HTTP requests?
+You add `spring-boot-starter-webmvc` to a project. What else must you install separately to answer HTTP requests?
 :::
-- [ ] Tomcat, the web server
-- [ ] A JSON library
-- [x] Nothing: the starter brings an embedded Tomcat and a JSON library
+- [x] Nothing: Tomcat and a JSON library come with it
+- [ ] Tomcat, the web server that receives the requests
+- [ ] Jackson, the library that turns objects into JSON
 :::explain
 That is the point of a starter. The web starter brings Tomcat (embedded, inside your app), Jackson (for JSON) and
 Spring's web module, in versions that work together.
@@ -261,13 +275,13 @@ program (chapter 2 covers it; for now we only read the important parts).
 
 The highlighted lines make this a Spring Boot project:
 
-- The `<parent>` block says "this project is built on **spring-boot-starter-parent**, version 3.4.1". The parent
+- The `<parent>` block says "this project is built on **spring-boot-starter-parent**, version 4.2.1". The parent
   fixes the versions of hundreds of libraries for you, so they always fit together.
-- `<java.version>21</java.version>` says the code is Java 21.
-- Inside `<dependencies>` (the libraries this project needs), **spring-boot-starter-web** is the web starter we
+- `<java.version>25</java.version>` says the code is Java 25.
+- Inside `<dependencies>` (the libraries this project needs), **spring-boot-starter-webmvc** is the web starter we
   just talked about: Tomcat, JSON and Spring's web module, in one entry.
-- **spring-boot-starter-test** brings the tools for writing tests. The line `<scope>test</scope>` means "only
-  needed while testing, not in the finished app".
+- **spring-boot-starter-webmvc-test** is its partner: the tools for testing a web app. The line `<scope>test</scope>`
+  means "only needed while testing, not in the finished app".
 
 That is all it takes: one parent, two starters, and Maven fetches and connects everything else.
 :::
@@ -296,25 +310,26 @@ Let's run it. First Maven builds the project into one runnable file (a **jar**, 
 compiled code and its libraries), then Java starts it:
 
 ```bash run
-cd 00-what-is-spring-boot && mvn -q -o package -DskipTests && java -jar target/shop-api.jar
+cd /workspace/00-what-is-spring-boot && mvn -q -o package -DskipTests && java -jar target/shop-api.jar
 ```
 
-The command in parts: `mvn ... package` builds the jar (`-q` prints less, `-o` works offline from the libraries
-already on this machine, `-DskipTests` skips the tests for now); `&&` means "only if that worked, then"; `java
--jar target/shop-api.jar` starts the app from the jar. On our lab machine the build took about 2 seconds and the
-jar was about 20 MB, because it holds the app *and* its 30 libraries.
+The command in parts: `cd /workspace/00-what-is-spring-boot` goes to the project's folder. `mvn ... package` builds the
+jar (`-q` prints less, `-o` works offline from the libraries already on this machine, `-DskipTests` skips the tests for
+now). `java -jar target/shop-api.jar` starts the app from the jar. The `&&` between them means "only if that worked,
+then". On our lab machine the build took about 4 seconds and the jar was about 20 MB, because it holds the app *and*
+34 libraries: the 33 from the web starter, and one small helper that the build adds.
 
 Watch the output scroll past. You can ignore most of it. Look for these three lines (your times will differ):
 
 ```text
 Tomcat initialized with port 8080 (http)
 Tomcat started on port 8080 (http) with context path '/'
-Started ShopApiApplication in 1.122 seconds (process running for 1.395)
+Started ShopApiApplication in 1.786 seconds (process running for 2.471)
 ```
 
 Read them in order. Tomcat (the web server) was set up on port 8080, then started. "Context path '/'" means the
 app's addresses start right at the root, so `/products` is just `/products`. Then the whole application said it
-was ready: on our machine after 1.122 seconds of Spring's own start-up work, 1.395 seconds after Java itself
+was ready: on our machine after 1.786 seconds of Spring's own start-up work, 2.471 seconds after Java itself
 started.
 
 The terminal does not come back to the `$` prompt. That is correct: a server **keeps running**, waiting for
@@ -335,20 +350,18 @@ response's status and headers too, not just the body. On our lab machine the ans
 
 ```text
 HTTP/1.1 404
-Vary: Origin
-Vary: Access-Control-Request-Method
-Vary: Access-Control-Request-Headers
 Content-Type: application/json
 Transfer-Encoding: chunked
-Date: Fri, 27 Nov 2026 20:24:25 GMT
+Date: Wed, 23 Dec 2026 20:50:02 GMT
 
-{"timestamp":"2026-11-27T20:24:25.210+00:00","status":404,"error":"Not Found","path":"/products"}
+{"timestamp":"2026-12-23T20:50:02.043Z","status":404,"error":"Not Found","path":"/products"}
 ```
 
 **404** means "not found". And that is exactly right. The server is running and answering, but no code handles
 `/products` yet. Spring received your request, looked for a method that handles `/products`, found none, and
-answered politely with a 404 and a small JSON body that explains it. (The other header lines are details for
-browsers; chapter 1 explains headers.)
+answered politely with a 404 and a small JSON body that explains it. (The lines between the status and the body are
+**headers**; chapter 1 explains them. The `Z` at the end of the time means UTC, the world's reference time. India is
+5 hours 30 minutes ahead of it.)
 
 You write your first endpoints in chapter 3. For now, click **Terminal 1** and stop the server with **Ctrl+C**.
 The `$` prompt comes back.
@@ -375,30 +388,49 @@ default. Chapter 7 goes deep into configuration.
 :::
 
 :::step{type=task task=app_name title="Your first task: name the application"}
-Every Spring Boot app can have a name. The name appears in its log lines, its health checks and its monitoring.
-Ours has none yet.
+Every Spring Boot app can have a name. It appears in the app's log lines and in its monitoring, so when a company runs
+twenty apps, people can tell whose line they are reading. Ours has no name yet.
+
+**Guess first.** The first line of the app's own log looked like this:
+
+```text
+2026-12-23T20:50:00.307Z  INFO 153 --- [           main] com.shop.ShopApiApplication              : Starting ShopApiApplication v1.0 using Java 25.0.5.1 ...
+```
+
+Where in this line would you expect the name to show up, once the app has one? And will it be in this line only, or in
+every line? Decide, then do the task and look.
 
 What to do, in `00-what-is-spring-boot/src/main/resources/application.properties`:
 
 1. Delete the TODO comment line.
 2. Write one setting in its place: the property `spring.application.name`, an equals sign, and the value
    `shop-api`.
-3. Press **Check**.
+3. In **Terminal 1**, build and start the app again, and look for the name in the log:
 
-Usual slips: spaces or quotes around the value (write the value plain, no quotes), a typo in the property name
-(it is all lower case, with dots), or editing the file in a different chapter's folder.
+```bash run
+cd /workspace/00-what-is-spring-boot && mvn -q -o package -DskipTests && java -jar target/shop-api.jar
+```
 
-If you like, run the app again first: once the name is set, Spring Boot 3.4 shows it in square brackets near the
-start of every log line, like `--- [shop-api] [main]`. Without a name, that part is simply missing.
+4. Stop the app with **Ctrl+C**, and press **Check**.
+
+What you should have seen: the name stands in square brackets near the start of **every** log line, just before the
+name of the thread:
+
+```text
+2026-12-23T20:50:09.392Z  INFO 232 --- [shop-api] [           main] com.shop.ShopApiApplication              : Started ShopApiApplication in 2.824 seconds (process running for 3.652)
+```
+
+Usual slips: quotes around the value, or a space after it (write the value plain, and end the line right after it), a
+typo in the property name (it is all lower case, with dots), or editing the file in a different chapter's folder.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 What does "inversion of control" mean?
 :::
-- [ ] Your code controls when the framework runs
-- [x] The framework runs the program and calls your code when it is needed
-- [ ] The framework rewrites your code when it builds it
+- [ ] Your code decides when the framework is allowed to run
+- [x] The framework runs the program and calls your code
+- [ ] The framework rewrites your code when it builds the jar
 :::explain
 Right: the framework owns the running program. It receives the requests and calls the methods you wrote for them.
 You supply only the parts that are specific to your application.
@@ -409,9 +441,9 @@ You supply only the parts that are specific to your application.
 :::question
 You run the app and request `/products`, and get a 404. What does that tell you?
 :::
-- [ ] The server is not running
-- [ ] Tomcat is broken
-- [x] The server is running fine; no code handles `/products` yet
+- [x] The server runs, but nothing handles `/products` yet
+- [ ] The server is not running, so nobody got the request
+- [ ] Tomcat is running, but it could not start your own code
 :::explain
 A 404 is an answer, and only a running server can answer. If the server were not running, curl would say
 "Connection refused" instead. 404 just means "I am here, but I have nothing at that address".

@@ -21,9 +21,8 @@ Add `PUT /products/{id}` to replace a product, and `PATCH /products/{id}` to cha
   delete (chapter 13).
 
 One small new thing in `one()`: **`ResponseEntity.of(optional)`**. `findById` returns an `Optional`, a box
-that either holds a product or is empty. `ResponseEntity.of` turns a full box into `200` with the product,
-and an empty box into `404`. It is a one-line shortcut for the `map(...).orElse(...)` you wrote in
-chapter 13.
+that either holds a product or is empty (chapter 11). `ResponseEntity.of` turns a full box into `200` with the product,
+and an empty box into `404`. So the method needs no `if` and no exception.
 
 The products live in `ProductRepository`, in memory, keyed by id. (To keep this chapter about HTTP, the
 controller talks to the repository directly; in chapter 14 you saw where a service would sit in between.)
@@ -46,9 +45,9 @@ Three rules for a correct PUT:
 
 1. **The id comes from the path**, never from the body. That is why `ProductInput` (the body's type) has no
    `id` field at all: a client cannot accidentally (or deliberately) change a product's id.
-2. **A missing field is not "unchanged".** PUT means "this is the whole product". If the client leaves
-   out `stock`, the new product has no stock value, which for an `int` means 0. That is correct PUT
-   behaviour, and exactly why PATCH exists.
+2. **A missing field is not "unchanged".** PUT means "this is the whole product", so the old values are never mixed in.
+   If the client leaves out `name`, the new product has no name. If it leaves out `stock`, an `int`, the body is refused
+   with 400 (chapter 12). To change one field and keep the others, there is PATCH.
 3. **Unknown id: 404.** Some APIs let PUT create a new thing at that id, but for products with
    server-chosen ids, PUT on an id that does not exist should answer 404. Creating is POST's job.
 
@@ -89,28 +88,41 @@ At the first TODO in `ProductController`, add **`PUT /products/{id}`**:
 - otherwise save `new Product(id, ...)` with the id from the path and every field from the body, and
   answer `200` with it.
 
-Build, run and try it:
+Build it and start it in Terminal 1:
 
 ```bash run
-cd 15-updating-and-deleting && mvn -q -o package -DskipTests && java -jar target/updating.jar
+cd /workspace/15-updating-and-deleting && mvn -q -o package -DskipTests && java -jar target/updating.jar
 ```
+
+And replace the fruit custard, from the second terminal:
 
 ```bash run
 curl -i -X PUT localhost:8080/products/2 -H "Content-Type: application/json" -d '{"name": "Fruit custard (large)", "pricePaise": 3500, "stock": 20}'
 ```
 
-Now see rule 2 for yourself: PUT again **without** `stock`:
+It answers `200` with the new product. Now see rule 2 for yourself. PUT again, **without** the name:
+
+```bash run
+curl -X PUT localhost:8080/products/2 -H "Content-Type: application/json" -d '{"pricePaise": 3500, "stock": 20}'
+```
+
+```text
+{"id":2,"name":null,"pricePaise":3500,"stock":20}
+```
+
+The product has lost its name. This is not a bug in your code: that is what "replace the whole thing" means. (In chapter
+16 you will learn to refuse such a body.) And once more, **without** the stock:
 
 ```bash run
 curl -X PUT localhost:8080/products/2 -H "Content-Type: application/json" -d '{"name": "Fruit custard (large)", "pricePaise": 3500}'
 ```
 
 ```text
-{"id":2,"name":"Fruit custard (large)","pricePaise":3500,"stock":0}
+{"timestamp":"2026-12-23T21:30:01.856Z","status":400,"error":"Bad Request","path":"/products/2"}
 ```
 
-The stock is now 0. Not a bug in your code: that is what "replace the whole thing" means. (Both answers above are
-what our lab machine sent; the first came with `200`.) Press **Check**.
+`stock` is an `int`, which cannot be `null`, so Jackson refused the whole body, and nothing was stored. In both cases the
+old value was not kept. (All three answers come from our lab machine.) Press **Check**.
 
 Usual slips: taking the id from the body (`ProductInput` has none on purpose; use the path's `id`), answering 200
 for an unknown id instead of 404 (on our lab machine, the finished version answered `404` for `PUT
@@ -140,10 +152,10 @@ at `ProductPatch.java` in the project:
 public record ProductPatch(String name, Integer pricePaise, Integer stock) { }
 ```
 
-The numbers are **`Integer`**, not `int`. An `int` can never be empty: a field missing from the JSON
-becomes `0`, and you cannot tell "the client wants stock 0" from "the client did not mention stock". An
-`Integer` is an object, and a missing field leaves it **`null`**. So the rule in your code becomes simple:
-**null means "keep the old value"**.
+The numbers are **`Integer`**, not `int`. An `int` can never be empty: with `int stock`, a body that sends only the
+price would be refused with 400, as you just saw. (Up to Spring Boot 3, a missing `int` became `0`. Then you could not
+tell "the client wants stock 0" from "the client did not mention stock", which is worse.) An `Integer` is an object, and
+a missing field leaves it **`null`**. So the rule in your code becomes simple: **null means "keep the old value"**.
 
 (`String` is already an object, so a missing `name` is `null` too.)
 :::
@@ -169,10 +181,14 @@ Read the pattern `patch.name() != null ? patch.name() : old.name()`. It is Java'
 operator**: `condition ? valueIfTrue : valueIfFalse`. For each field: if the patch has a value, take it;
 otherwise keep the old one.
 
-And the `findById(id).map(old -> ...).orElse(...)` shape you know from chapter 13: if the customer exists,
-build and save the updated one and answer 200; if not, 404.
+The shape around it, `findById(id).map(old -> ...).orElse(...)`, is new. `findById` gives an `Optional`, the box that is
+full or empty. **`map`** means: if the box is full, run this code on what is inside, and put the result into a new box;
+if it is empty, leave it empty. **`orElse`** then opens the box: it gives what is inside, or, if the box is empty, the
+answer in its brackets. So: the customer exists, build and save the updated one, answer 200; no customer, answer 404. (A
+lambda with several lines stands in `{ }` and needs a `return`. An `if` like the one in the PUT example works just as
+well; use what you can read more easily.)
 
-:::trace{title="PATCH /customers/7 with {\"phone\": \"9876500000\"}"}
+:::trace{title='PATCH /customers/7 with {"phone": "9876500000"}'}
 | field | old value | in the patch | new value |
 |---|---|---|---|
 | id | 7 | (from the path) | 7 |
@@ -186,7 +202,13 @@ At the second TODO, add **`PATCH /products/{id}`** with a `ProductPatch` body: e
 `null` replaces the old value, each `null` keeps it. Answer `200` with the updated product, or `404` if
 there is no such product.
 
-Rebuild, run, and change just the price of the mango kulfi:
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/15-updating-and-deleting && mvn -q -o package -DskipTests && java -jar target/updating.jar
+```
+
+And change just the price of the mango kulfi, in the second terminal:
 
 ```bash run
 curl -X PATCH localhost:8080/products/1 -H "Content-Type: application/json" -d '{"pricePaise": 2200}'
@@ -199,8 +221,8 @@ curl -X PATCH localhost:8080/products/1 -H "Content-Type: application/json" -d '
 The price changed; the name and the stock (40) did not. That is the real answer from our lab machine, and `PATCH
 /products/99` answered `404`. Press **Check**.
 
-Usual slips: `patch.pricePaise() != 0` instead of `!= null` (a missing `Integer` is `null`, not 0), or keeping the
-old value when the patch *has* one (the `? :` the wrong way round).
+Usual slips: `patch.stock() != 0` instead of `!= null` (a missing `Integer` is `null`, not 0, and comparing `null` with a
+number crashes), or keeping the old value when the patch *has* one (the `? :` the wrong way round).
 :::
 
 :::step{type=concept title="DELETE, once more, and what to answer"}
@@ -228,15 +250,15 @@ DELETE /products/{id}   remove one                    204 or 404
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-A product has name "Samosa", price 1800 and stock 60. A client sends `PUT /products/3` with `{"name": "Samosa", "pricePaise": 2000}`. What is the stock afterwards?
+A product has the name "Samosa", the price 1800 and the stock 60. A client sends `PUT /products/3` with `{"pricePaise": 2000, "stock": 60}`. What is the name afterwards?
 :::
-- [ ] 60: PUT keeps fields that were not sent
-- [x] 0: PUT replaces the whole product, and the missing stock becomes 0
-- [ ] The request is rejected
+- [ ] "Samosa": PUT keeps what the client does not send
+- [ ] "Samosa": Spring refuses the body with a 400
+- [x] `null`: PUT replaces the whole product, and this body has no name
 :::explain
-PUT means "this is the complete new version". A missing field is part of the new version too, as its
-default. To change only the price, use PATCH. (Chapter 16's validation can also reject PUT bodies with
-missing fields.)
+PUT means "this is the complete new version", and this version has no name. Only a missing `int` is refused, because an
+`int` cannot be null. To change the price and keep the rest, use PATCH. (Chapter 16's validation refuses PUT bodies
+without a name.)
 :::
 :::
 
@@ -244,12 +266,12 @@ missing fields.)
 :::question
 Why does `ProductPatch` use `Integer pricePaise` instead of `int pricePaise`?
 :::
-- [ ] Integer is faster
-- [x] A missing field becomes null with Integer, but 0 with int, so you could not tell "not sent" from zero
-- [ ] Jackson cannot read int
+- [x] It can be `null` when the field was not sent
+- [ ] Jackson can only fill objects, never an `int`
+- [ ] An `Integer` holds bigger numbers than an `int`
 :::explain
 Objects can be null; primitives like `int` cannot. For a PATCH, null is exactly the signal you need: "the
-client did not send this field".
+client did not send this field". With `int`, Spring Boot 4 refuses the body, and older versions silently put 0 there.
 :::
 :::
 
@@ -257,12 +279,13 @@ client did not send this field".
 :::question
 Which of these requests are idempotent (sending it twice has the same effect as once)?
 :::
-- [ ] POST /products and PUT /products/2
+- [ ] Only the ones that read, such as GET /products/2
 - [x] PUT /products/2 and DELETE /products/2
-- [ ] Only GET requests
+- [ ] POST /products and PUT /products/2
 :::explain
 PUT stores the same complete version again; DELETE leaves the product deleted. POST creates a second
-product. (PATCH can go either way: "set price to 2200" is idempotent, "add 5 to stock" is not.)
+product. GET is idempotent too, because it only reads, but it is not the only one. (PATCH can go either way: "set price to
+2200" is idempotent, "add 5 to stock" is not.)
 :::
 :::
 
@@ -282,15 +305,18 @@ this field" or "add to this list". Most APIs use the simpler merge style.
 :::step{type=recap title="What you can do now"}
 Products in the Shop API now have the full set of operations:
 
-- **PUT** replaces the **whole** resource: id from the path, every field from the body, a missing field
-  becomes its default, unknown id is 404. It is idempotent.
+- **PUT** replaces the **whole** resource: id from the path, every field from the body, a missing field is never
+  "unchanged", unknown id is 404. It is idempotent.
 - **PATCH** changes **only the fields sent**: use object types (`Integer`, `String`) so a missing field is
   `null`, and keep the old value for each `null`.
-- `condition ? a : b` picks a value; `ResponseEntity.of(optional)` answers 200 or 404 from an Optional.
+- `condition ? a : b` picks a value; `ResponseEntity.of(optional)` answers 200 or 404 from an Optional; `map(...)` works
+  on what is in the box, `orElse(...)` answers when it is empty.
 - **DELETE** answers 204, is idempotent, and real systems often soft-delete instead.
 
 :::photo{src="/lesson-images/spring/spring-15-notes.webp" alt="Sketchnote: Updating and deleting. PUT replaces the whole thing; PATCH changes only the fields sent. Flow: find by id, 404 if missing, merge or replace, save, 200 with the result. Remember: the id comes from the path; a field missing from a PUT becomes its default; in a PATCH use Integer, not int, so null means not sent; DELETE gives 204, or 404 if nothing was there." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (One line on it is older than Spring Boot 4: "a field missing from a PUT becomes its
+default". That is still so for a name, which becomes `null`. A missing `int`, like the stock, is refused with 400, as you
+saw.)
 :::
 
 Next, chapter 16: never trust a request body. Validation, done properly.

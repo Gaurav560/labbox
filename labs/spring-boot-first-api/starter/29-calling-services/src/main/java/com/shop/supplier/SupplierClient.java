@@ -15,15 +15,16 @@ public class SupplierClient {
     private final RestClient http;
 
     public SupplierClient(RestClient.Builder builder, @Value("${supplier.base-url}") String baseUrl) {
-        // TODO (task handle_supplier_errors): give the client a read timeout of 1 second (a
-        // SimpleClientHttpRequestFactory with setReadTimeout), so a slow supplier cannot hang the shop.
+        // TODO (task handle_supplier_errors): wait at most 1 second for the supplier's answer, and at most
+        // 1 second for the connection, so a slow supplier cannot hang the shop.
         this.http = builder.baseUrl(baseUrl).build();
     }
 
     /** How many the supplier has. A 404 from the supplier means it does not stock the item: 0. */
     public int available(String sku) {
         // TODO (task fetch_stock): GET /stock/{sku}, read the JSON into SupplierStock, return available.
-        // TODO (task handle_supplier_errors): when the supplier answers 404, return 0.
+        // TODO (task handle_supplier_errors): when the supplier answers 404, return 0. Every other failure
+        // must still reach the caller.
         return -1;
     }
 }

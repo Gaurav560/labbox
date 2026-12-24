@@ -1,6 +1,6 @@
 package com.shop.product;
 
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 
 // TODO (task repository_test): test the repository against a real (in-memory) database. Save a few
 // products of two categories in the test, then check that findByCategoryOrderByNameAsc returns only

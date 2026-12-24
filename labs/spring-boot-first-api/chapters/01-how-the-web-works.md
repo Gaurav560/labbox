@@ -25,8 +25,9 @@ The client always speaks first. It sends a **request**. The server reads it, doe
 exactly one **response**. Then that conversation is over. The next request is a brand new conversation: HTTP
 itself does not remember the previous one. This is called being **stateless**. When an app does need to remember
 you (a login, a shopping cart), the client sends a small reminder with every request, such as a cookie, a
-token or the login details themselves; chapter 28 shows a login travelling with each request. Statelessness is a big reason the web scales well: if the server keeps no memory
-between requests, any of many identical copies of it can answer any request.
+token or the login details themselves; chapter 28 shows a login travelling with each request. Statelessness is a big
+reason the web scales well: if the server keeps no memory between requests, any of many identical copies of it can
+answer any request.
 
 It all began on one machine. In 1990 at CERN, Tim Berners-Lee wrote the first web server and the first browser on
 this NeXT computer. The label on it says it all: "This machine is a server. DO NOT POWER IT DOWN!!"
@@ -205,14 +206,14 @@ understand it yet (you will write code exactly like this in the coming chapters)
 `@GetMapping`, `@PostMapping` and `@DeleteMapping` lines: each one connects a method and a path to a
 piece of Java.
 
-Start the server in your terminal:
+Start the server in your terminal. If the app from chapter 0 is still running there, stop it first with **Ctrl+C**:
 
 ```bash run
-cd 01-how-the-web-works && mvn -q -o package -DskipTests && java -jar target/menu-api.jar
+cd /workspace/01-how-the-web-works && mvn -q -o package -DskipTests && java -jar target/menu-api.jar
 ```
 
-Wait for the line that starts with `Started ShopApiApplication` (on our lab machine it came after about 1.2
-seconds). The server is now running and waiting. Leave it running.
+Wait for the line with `Started ShopApiApplication` (on our lab machine Spring needed about 1.6 seconds to get there).
+The server is now running and waiting. Leave it running.
 
 Now open a **second terminal** with the **+** next to the Terminal tab. That is where you will be the
 client. (Your server stays busy in Terminal 1; Terminal 2 is free for typing requests.)
@@ -231,16 +232,15 @@ headers in what you show me". Without `-i`, curl prints only the body. You will 
 ```text
 HTTP/1.1 200
 Content-Type: application/json
-Transfer-Encoding: chunked
-Date: Sat, 21 Nov 2026 11:25:13 GMT
+Content-Length: 142
+Date: Wed, 23 Dec 2026 20:44:40 GMT
 
 [{"id":1,"name":"Mango kulfi","pricePaise":2000},{"id":2,"name":"Samosa","pricePaise":1800},{"id":3,"name":"Fruit custard","pricePaise":3000}]
 ```
 
 Read it the way you learned: status `200`, so it worked. `Content-Type: application/json`, so the body is JSON.
-`Transfer-Encoding: chunked` means the server sends the body in pieces without saying its total length first, and
-`Date` is when the server answered; you can ignore both. Then the empty line, then the body: a JSON **array** of
-three **objects**, one per menu item.
+`Content-Length: 142` says how long the body is: 142 bytes. `Date` is when the server answered, in the world's
+reference time (GMT). Then the empty line, then the body: a JSON **array** of three **objects**, one per menu item.
 
 Now try one item, and one that does not exist:
 
@@ -252,9 +252,12 @@ curl -i localhost:8080/menu/2
 curl -i localhost:8080/menu/42
 ```
 
-The first answers `200` with a single object. The second answers `404` with `Content-Length: 0`: the body is
-empty, zero bytes long. The server is fine; there just is no item 42. Look carefully at each answer: you will need
-these values for your task.
+The first answers `200` with a single object. This time there is no `Content-Length`. Instead you see
+`Transfer-Encoding: chunked`: the server sends the body in pieces (chunks), without saying the total length first. Both
+ways are correct HTTP, and curl puts the pieces together for you.
+
+The second answers `404` with `Content-Length: 0`: the body is empty, zero bytes long. The server is fine; there just
+is no item 42. Look carefully at each answer: you will need these values for your task.
 :::
 
 :::step{type=task task=http_status title="Your turn: write down what the server said"}
@@ -292,6 +295,8 @@ The server answers:
 HTTP/1.1 201
 Location: /menu/4
 Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 20:46:22 GMT
 
 {"id":4,"name":"Vada pav","pricePaise":2500}
 ```
@@ -331,12 +336,15 @@ You get `405 Method Not Allowed`. On our lab machine the answer was:
 HTTP/1.1 405
 Allow: DELETE, GET
 Content-Type: application/json
-...
-{"timestamp":"2026-11-27T20:27:45.298+00:00","status":405,"error":"Method Not Allowed","path":"/menu/1"}
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 20:47:22 GMT
+
+{"timestamp":"2026-12-23T20:47:22.294Z","status":405,"error":"Method Not Allowed","path":"/menu/1"}
 ```
 
 Look at the `Allow` header: the server even tells you which methods *are* allowed at that path, here DELETE and
-GET. Spring added that for free, because it knows every path and method you mapped.
+GET (yours may name them the other way round). Spring added that for free, because it knows every path and method you
+mapped.
 
 When you are done, go back to **Terminal 1** and stop the server with **Ctrl+C**.
 :::
@@ -352,15 +360,21 @@ Press **Check** when you are done.
 
 Usual slips: if you sent the POST twice, the second item got `/menu/5`; the check expects the answer to the
 *first* POST on a fresh menu, `/menu/4`. Restarting the server resets the menu to its three items, and a new POST
-then gets `/menu/4` again.
+then gets `/menu/4` again. To do that, press Ctrl+C in Terminal 1 and start the server again there:
+
+```bash run
+cd /workspace/01-how-the-web-works && mvn -q -o package -DskipTests && java -jar target/menu-api.jar
+```
+
+Then send the POST and the DELETE of this chapter once more from Terminal 2, and stop the server at the end.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 A client sends a POST with broken JSON in the body (a missing quote). Which status code fits best?
 :::
-- [ ] 500 Internal Server Error
 - [x] 400 Bad Request
+- [ ] 500 Internal Server Error
 - [ ] 404 Not Found
 :::explain
 The *client* sent something wrong, so it is a 4xx, and "this does not make sense" is 400. A 500 would
@@ -373,8 +387,8 @@ blame the server for the client's mistake.
 Which request is designed in the REST style?
 :::
 - [ ] GET /deleteProduct?id=7
-- [x] DELETE /products/7
 - [ ] POST /products/7/delete
+- [x] DELETE /products/7
 :::explain
 The path names the thing (`/products/7`) and the method says what to do with it (`DELETE`). The others
 hide the action in the path.
@@ -386,8 +400,8 @@ hide the action in the path.
 Which of these is valid JSON?
 :::
 - [ ] {'name': 'Kulfi', 'price': 20}
-- [ ] {name: "Kulfi", price: 20}
 - [x] {"name": "Kulfi", "price": 20}
+- [ ] {name: "Kulfi", price: 20}
 :::explain
 JSON needs double quotes around names and string values. Single quotes, or names without quotes, are
 fine in JavaScript code but not in JSON.

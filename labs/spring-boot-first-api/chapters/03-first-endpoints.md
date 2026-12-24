@@ -24,9 +24,8 @@ two things:
 
 A controller is just a normal Java class. Spring finds it at start-up (because of its annotation), creates one
 object of it, and from then on every matching request is routed to one of its methods. ("Routed" means sent to the
-right place, like a letter sorted to the right house.) You
-never create the controller and you never call its methods. Spring does both. (Remember inversion of
-control from chapter 0? This is it, in practice.)
+right place, like a letter sorted to the right house.) You never create the controller and you never call its methods.
+Spring does both. (Remember inversion of control from chapter 0? This is it, in practice.)
 
 Here is the smallest possible controller, with one endpoint:
 
@@ -136,9 +135,9 @@ You will customise this later; for now, enjoy that it just works.
 :::question
 A controller method returns `List.of(3, 1, 2)`. What does the client receive?
 :::
-- [ ] The text 3, 1, 2
-- [x] The JSON array [3,1,2]
-- [ ] The JSON array [1,2,3], sorted
+- [x] The JSON array `[3,1,2]`
+- [ ] The JSON array `[1,2,3]`
+- [ ] The text `3, 1, 2`
 :::explain
 A list becomes a JSON array, in the same order as the list. Spring never sorts anything for you: if you
 want sorted output, you sort it in your method. (Remember that for the second task.)
@@ -158,15 +157,29 @@ static final List<String> MERCHANTS = List.of("Kirana King", "Book Point", "Anna
 (`static final` means it belongs to the class and never changes: a constant. `List.of` makes a list that
 cannot be modified.)
 
+Above the class stand three **`import`** lines:
+
+```java
+import java.util.List;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+```
+
+A class or an annotation from another package needs such a line. It tells Java where to find it. The ones you need in
+this chapter are there already. When a later task needs a new one, the lesson shows you the line, and you type it below the
+others. (Big editors such as IntelliJ IDEA add these lines by themselves. The editor in this lab does not.)
+
 And then two TODO comments, one for each task. But no methods. Which means that right now, every request
 to this app gets... you know the answer by now: 404.
 :::
 
 :::step{type=try title="Build and run" file="03-first-endpoints/src/main/java/com/shop/MerchantController.java" line="13"}
-Let's see that 404 with our own eyes before fixing it. Build and start the app:
+Let's see that 404 with our own eyes before fixing it. If an app from another chapter is still running, stop it with
+Ctrl+C. Then build and start this one:
 
 ```bash run
-cd 03-first-endpoints && mvn -q -o package -DskipTests && java -jar target/shop-api.jar
+cd /workspace/03-first-endpoints && mvn -q -o package -DskipTests && java -jar target/shop-api.jar
 ```
 
 Open a second terminal with **+**, and ask for the greeting:
@@ -179,7 +192,8 @@ curl -i localhost:8080/hello
 
 One thing to know before you change code: **the running app does not see your edits**. Java compiled your
 code when you built the jar. Every time you change a `.java` file, you build and start the app again. It
-will become a habit: change, Ctrl+C, build and run, try.
+will become a habit: change, Ctrl+C, build and run, try. (In the terminal, the **up arrow** key brings back your last
+command, so you do not have to type it again.)
 :::
 
 :::step{type=task task=hello title="Your turn: GET /hello"}
@@ -187,13 +201,19 @@ In `MerchantController.java`, at the first TODO, add a method that handles **GET
 and returns the text `Hello from the Shop API!` (exactly that: capital H, capital S, capital A, and the
 exclamation mark).
 
-The steps:
+The `StatusController` example from earlier is your pattern. Decide three things before you type:
 
-1. Above a new method, write `@GetMapping("/hello")`.
-2. Write a `public` method that returns a `String` (name it `hello`, for example).
-3. In it, return the greeting text.
+- which annotation goes above the method, and what stands in its brackets;
+- which type the method returns, since the answer is text;
+- what the method is called. Any clear name works: Spring does not look at it.
 
-Use the `StatusController` example from earlier as your pattern. Then rebuild, run, and try:
+Then stop the app in Terminal 1 (Ctrl+C), build it again and start it:
+
+```bash run
+cd /workspace/03-first-endpoints && mvn -q -o package -DskipTests && java -jar target/shop-api.jar
+```
+
+And ask for the greeting in the second terminal:
 
 ```bash run
 curl -i localhost:8080/hello
@@ -202,7 +222,8 @@ curl -i localhost:8080/hello
 You should get `200`, `Content-Type: text/plain;charset=UTF-8` and your greeting. Press **Check**.
 
 Usual slips: the greeting text not exactly the same (a missing `!`, a lower-case letter), the method placed
-outside the class's `{ }`, or a missing import for `GetMapping` (the editor offers to add it).
+outside the class's `{ }`, or an `import` line at the top deleted by accident (then the build stops with
+`cannot find symbol`).
 :::
 
 :::step{type=try title="See it in the Preview tab"}
@@ -251,10 +272,17 @@ GET /merchants on our lab machine, from the request to the JSON answer.
 At the second TODO, add a method for **GET `/merchants`** that returns the merchant names **sorted A to Z**,
 as a `List<String>`.
 
-The steps: a `@GetMapping("/merchants")` method that returns `List<String>`; inside it, `MERCHANTS.stream()`,
-then `.sorted()`, then `.toList()`.
+- `MERCHANTS` itself stays as it is. The method builds a sorted copy, the way the example built `ranked` from `scores`.
+- The scores were sorted largest first. Names from A to Z are the natural order, so one part of that example gets
+  shorter here. Which one?
 
-Rebuild, run, and try it:
+Stop the app, then build and start it again:
+
+```bash run
+cd /workspace/03-first-endpoints && mvn -q -o package -DskipTests && java -jar target/shop-api.jar
+```
+
+And ask for the merchants in the second terminal:
 
 ```bash run
 curl -i localhost:8080/merchants
@@ -264,17 +292,17 @@ You should see `Content-Type: application/json` and the array
 `["Annapurna Mess","Book Point","Kirana King"]`. Spring and Jackson turned your list into JSON. Press **Check**.
 
 Usual slips: returning `MERCHANTS` itself (then the order is the list's own order, not A to Z), or trying to sort
-`MERCHANTS` in place with `Collections.sort` (a list made with `List.of` cannot be changed, so that throws an
-error).
+`MERCHANTS` in place with `Collections.sort`. A list made with `List.of` cannot be changed, so that call throws an
+`UnsupportedOperationException`: the client gets a `500`, and the log in Terminal 1 names the exception.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 You add a method with `@GetMapping("/hello")`, but forget `@RestController` on the class. What does GET /hello return?
 :::
-- [ ] Your greeting, as normal
-- [x] 404: without the annotation, Spring never creates the class, so nothing handles /hello
-- [ ] 500: Spring crashes
+- [ ] Your greeting: `@GetMapping` is enough for Spring
+- [x] 404: Spring never creates this class, so nothing handles `/hello`
+- [ ] 500: Spring finds the method, but cannot call it
 :::explain
 Spring only routes to classes it knows about. Without `@RestController`, the class is just a normal Java
 class that nobody creates, and its mappings are never registered.
@@ -285,9 +313,9 @@ class that nobody creates, and its mappings are never registered.
 :::question
 You rename the method `hello()` to `sayHi()`, keeping `@GetMapping("/hello")`. Does `GET /hello` still work?
 :::
-- [x] Yes: the mapping decides the URL, not the method name
-- [ ] No: the method must be called hello
-- [ ] Only after you also rename the class
+- [ ] No: Spring looks for a method with the name of the path
+- [ ] Only if you also change the path to `/sayHi`
+- [x] Yes: the mapping decides, not the method's name
 :::explain
 Spring connects URLs to methods through the mapping annotation. Method names are for humans: choose clear ones.
 :::
@@ -297,9 +325,9 @@ Spring connects URLs to methods through the mapping annotation. Method names are
 :::question
 You changed the greeting text, saved, and curl still shows the old text. Why?
 :::
-- [ ] Spring caches responses
-- [x] The app running is the old build; stop it, build and run again
-- [ ] curl caches responses
+- [x] The app that is running is still the old build
+- [ ] Spring keeps its old answers and sends them again
+- [ ] curl keeps its old answers and shows them again
 :::explain
 The running jar was built from your old code. Every code change needs a rebuild and a restart. (Chapter 27
 mentions DevTools, which can restart automatically.)

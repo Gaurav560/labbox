@@ -28,7 +28,7 @@ public class ProductController {
     // TODO (task validate_product): validate the body before this method runs.
     @PostMapping("/products")
     public ResponseEntity<Product> create(@RequestBody NewProduct body) {
-        Product p = repository.add(body.name(), body.pricePaise(), 0);
+        Product p = repository.add(body.name(), body.pricePaise());
         return ResponseEntity.created(URI.create("/products/" + p.id())).body(p);
     }
 

@@ -1,81 +1,196 @@
 package com.shop.check;
 
+import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shop.checkout.OutOfStockException;
+import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
-
-import com.shop.checkout.StockRepository;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-@SpringBootTest
+/** open-in-view stays off here, whatever the project says: with it on, a checkout without a transaction looks fine. */
+@SpringBootTest(properties = "spring.jpa.open-in-view=false")
 @AutoConfigureMockMvc
 class Ch22Check {
     @Autowired
     MockMvc mvc;
     @Autowired
-    StockRepository stock;
-    final ObjectMapper json = new ObjectMapper();
+    JdbcTemplate db;
+    final JsonMapper json = new JsonMapper();
 
-    MvcResult checkout(String body) throws Exception {
-        return mvc.perform(post("/checkout").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+    /** One line of an order. */
+    private record Line(String sku, int quantity) {
     }
 
-    int qty(String sku) {
-        return stock.findById(sku).orElseThrow().getQuantity();
+    /** What the shop answers. An exception that nobody handles is what a customer sees as 500. */
+    private record Answer(int status, String location, String type, String body, Map<?, ?> fields, Throwable thrown) {
+        String text() {
+            if (thrown != null) {
+                return status + " (" + thrown.getClass().getSimpleName() + ": " + String.valueOf(thrown.getMessage()).lines().findFirst().orElse("") + ")";
+            }
+            return status + (body.isEmpty() ? " with an empty body" : " " + body);
+        }
+
+        boolean problem(int code, String title) {
+            return status == code && title.equals(fields.get("title")) && type.startsWith("application/problem+json");
+        }
+    }
+
+    private Answer answer(org.springframework.test.web.servlet.RequestBuilder request) throws Exception {
+        try {
+            var response = mvc.perform(request).andReturn().getResponse();
+            String body = response.getContentAsString();
+            Map<?, ?> fields = body.startsWith("{") ? json.readValue(body, Map.class) : Map.of();
+            return new Answer(response.getStatus(), response.getHeader("Location"), String.valueOf(response.getContentType()), body, fields, null);
+        } catch (ServletException e) {
+            return new Answer(500, null, "", "", Map.of(), e.getCause() == null ? e : e.getCause());
+        }
+    }
+
+    private Answer checkout(String email, Line... lines) throws Exception {
+        String body = json.writeValueAsString(Map.of("customerEmail", email, "items", List.of(lines)));
+        return answer(post("/checkout").contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    /** Every check starts with the shelf of the lesson: 10 kulfis, 1 samosa, 5 custards. */
+    private void fillShelf() {
+        shelf("KUL-1", "Mango kulfi", 2000, 10);
+        shelf("SAM-1", "Samosa", 1800, 1);
+        shelf("CUS-1", "Fruit custard", 3000, 5);
+        db.update("DELETE FROM stock_item WHERE sku = 'NOPE'");
+    }
+
+    private void shelf(String sku, String name, int pricePaise, int quantity) {
+        db.update("MERGE INTO stock_item (sku, name, price_paise, quantity) KEY (sku) VALUES (?, ?, ?, ?)", sku, name, pricePaise, quantity);
+    }
+
+    private int left(String sku) {
+        return db.queryForObject("SELECT quantity FROM stock_item WHERE sku = ?", Integer.class, sku);
+    }
+
+    private int orders() {
+        return db.queryForObject("SELECT count(*) FROM orders", Integer.class);
     }
 
     @Test
     void checkoutHappyPath() {
         R.task("checkout", () -> {
-            int kulfiBefore = qty("KUL-1");
-            MvcResult r = checkout("{\"customerEmail\": \"asha@shop.in\", \"items\": [{\"sku\": \"KUL-1\", \"quantity\": 2}, {\"sku\": \"CUS-1\", \"quantity\": 1}]}");
-            int code = r.getResponse().getStatus();
-            String location = r.getResponse().getHeader("Location");
-            if (code == 404 || code == 405) {
-                R.fail("checkout", "POST /checkout is not mapped yet.");
+            String task = "checkout";
+            fillShelf();
+            int before = orders();
+            Answer first = checkout("asha@shop.in", new Line("KUL-1", 2), new Line("CUS-1", 1));
+            if (first.status() == 404 || first.status() == 405) {
+                R.fail(task, "POST /checkout is not mapped yet.", "201", String.valueOf(first.status()));
                 return;
             }
-            Map<?, ?> order = r.getResponse().getContentAsString().startsWith("{") ? json.readValue(r.getResponse().getContentAsString(), Map.class) : Map.of();
-            if (code != 201 || location == null || !location.matches(".*/orders/[0-9]+$")) {
-                R.fail("checkout", "A checkout should answer 201 Created with a Location /orders/{id}.", "201, Location /orders/1", code + ", Location " + location);
-            } else if (!Integer.valueOf(7000).equals(order.get("totalPaise"))) {
-                R.fail("checkout", "The total should be 2 kulfis (2 x 2000) plus 1 custard (3000).", "7000", String.valueOf(order.get("totalPaise")));
-            } else if (qty("KUL-1") != kulfiBefore - 2) {
-                R.fail("checkout", "The stock should go down by what was bought.", "KUL-1: " + (kulfiBefore - 2), "KUL-1: " + qty("KUL-1"));
-            } else if (mvc.perform(get(location)).andReturn().getResponse().getStatus() != 200) {
-                R.fail("checkout", "The order should be saved and readable at its Location.");
-            } else {
-                R.pass("checkout", "A real checkout: validated input, stock and order changed in one transaction, and a 201 that points to the new order.");
+            if (first.thrown() instanceof UnsupportedOperationException) {
+                R.fail(task, "POST /checkout calls the service, but the service is still the starter's: write CheckoutService.checkout.", "201", first.text());
+                return;
             }
+            if (first.status() != 201 || first.location() == null || !first.location().matches(".*/orders/[0-9]+$")) {
+                R.fail(task, "A checkout should answer 201 Created with a Location /orders/{id}.", "201, Location /orders/1", first.text() + (first.thrown() == null ? ", Location " + (first.location() == null ? "missing" : first.location()) : ""));
+                return;
+            }
+            String id = first.location().substring(first.location().lastIndexOf('/') + 1);
+            if (!Integer.valueOf(7000).equals(first.fields().get("totalPaise"))) {
+                R.fail(task, "The total should be 2 kulfis (2 x 2000) plus 1 custard (3000).", "\"totalPaise\":7000", first.text());
+                return;
+            }
+            if (!"asha@shop.in".equals(first.fields().get("customerEmail")) || !id.equals(String.valueOf(first.fields().get("id")))) {
+                R.fail(task, "The body should be the saved order: its id (the one in Location), customerEmail and totalPaise.", "{\"customerEmail\":\"asha@shop.in\",\"totalPaise\":7000,\"id\":" + id + "}", first.text());
+                return;
+            }
+            Answer read = answer(get("/orders/" + id));
+            if (orders() != before + 1 || !first.fields().equals(read.fields())) {
+                R.fail(task, "The order should be saved once, so that GET /orders/" + id + " shows it.", first.body(), read.text() + (orders() == before + 1 ? "" : ", and " + (orders() - before) + " new orders in the database"));
+                return;
+            }
+            if (left("KUL-1") == 10 && left("CUS-1") == 5) {
+                R.fail(task, "The order is saved, but the stock did not go down. JPA writes the change of a loaded item only inside a transaction: does checkout run in one (chapter 23)?", "KUL-1: 8, CUS-1: 4", "KUL-1: 10, CUS-1: 5");
+                return;
+            }
+            if (left("KUL-1") != 8 || left("CUS-1") != 4) {
+                R.fail(task, "The stock should go down by what was bought: 2 of 10 kulfis and 1 of 5 custards.", "KUL-1: 8, CUS-1: 4", "KUL-1: " + left("KUL-1") + ", CUS-1: " + left("CUS-1"));
+                return;
+            }
+            Answer second = checkout("ravi@shop.in", new Line("CUS-1", 3), new Line("SAM-1", 1));
+            if (second.status() != 201 || !Integer.valueOf(10800).equals(second.fields().get("totalPaise")) || !"ravi@shop.in".equals(second.fields().get("customerEmail"))) {
+                R.fail(task, "The first order is right. Then ravi@shop.in bought 3 custards (3 x 3000) and the last samosa (1800).", "201 with \"customerEmail\":\"ravi@shop.in\" and \"totalPaise\":10800", second.text());
+                return;
+            }
+            Answer minus = checkout("asha@shop.in", new Line("KUL-1", -3));
+            if (minus.status() != 400) {
+                R.fail(task, "An order for -3 kulfis must be refused. The rule stands in CheckoutRequest already (@Positive), but Spring looks at the rules only when the controller asks for it (chapter 16).", "400", minus.text());
+                return;
+            }
+            R.pass(task, "A real checkout: validated input, stock and order changed in one transaction, and a 201 that points to the new order.");
         });
     }
 
     @Test
     void checkoutErrors() {
         R.task("checkout_errors", () -> {
-            MvcResult bad = checkout("{\"customerEmail\": \"not-an-email\", \"items\": []}");
-            Map<?, ?> p = bad.getResponse().getContentAsString().startsWith("{") ? json.readValue(bad.getResponse().getContentAsString(), Map.class) : Map.of();
-            int kulfiBefore = qty("KUL-1");
-            MvcResult oos = checkout("{\"customerEmail\": \"ravi@shop.in\", \"items\": [{\"sku\": \"KUL-1\", \"quantity\": 1}, {\"sku\": \"SAM-1\", \"quantity\": 5}]}");
-            Map<?, ?> o = oos.getResponse().getContentAsString().startsWith("{") ? json.readValue(oos.getResponse().getContentAsString(), Map.class) : Map.of();
-            if (bad.getResponse().getStatus() != 400 || !"Invalid request".equals(p.get("title")) || !(p.get("errors") instanceof Map<?, ?> e) || !e.containsKey("customerEmail") || !e.containsKey("items")) {
-                R.fail("checkout_errors", "An invalid checkout should answer 400 with a ProblemDetail titled Invalid request and errors for customerEmail and items.", "400 {\"title\":\"Invalid request\",\"errors\":{...}}", bad.getResponse().getStatus() + " " + bad.getResponse().getContentAsString());
-            } else if (oos.getResponse().getStatus() != 409 || !"Out of stock".equals(o.get("title")) || !"SAM-1".equals(o.get("sku"))) {
-                R.fail("checkout_errors", "An out-of-stock checkout should answer 409 with a ProblemDetail titled Out of stock and the sku.", "409 {\"title\":\"Out of stock\",\"sku\":\"SAM-1\"}", oos.getResponse().getStatus() + " " + oos.getResponse().getContentAsString());
-            } else if (qty("KUL-1") != kulfiBefore) {
-                R.fail("checkout_errors", "The samosas ran out, but the kulfi was still taken: the checkout must be one transaction.", "KUL-1: " + kulfiBefore, "KUL-1: " + qty("KUL-1"));
-            } else {
-                R.pass("checkout_errors", "Every failure is a clear ProblemDetail, and a failed checkout changes nothing. You have built a real Spring Boot API.");
+            String task = "checkout_errors";
+            fillShelf();
+            int before = orders();
+            Answer bad = checkout("not-an-email");
+            if (bad.status() == 404 || bad.status() == 405 || bad.thrown() instanceof UnsupportedOperationException) {
+                R.fail(task, "There is no checkout yet that could fail. Do the first task before this one.");
+                return;
             }
+            Object errors = bad.fields().get("errors");
+            if (bad.status() != 400 || !"Invalid request".equals(bad.fields().get("title")) || !(errors instanceof Map<?, ?> e) || !e.containsKey("customerEmail") || !e.containsKey("items")) {
+                R.fail(task, "An invalid checkout should answer 400 with a ProblemDetail titled Invalid request, and errors for customerEmail and items.", "400 {\"title\":\"Invalid request\",\"errors\":{...}}", bad.text());
+                return;
+            }
+            Answer zero = checkout("asha@shop.in", new Line("KUL-1", 0));
+            if (!Map.of("items[0].quantity", "must be greater than 0").equals(zero.fields().get("errors"))) {
+                R.fail(task, "We ordered 0 kulfis with a good email. Then errors should hold this one field, with the message of its rule: getField() and getDefaultMessage().", "\"errors\":{\"items[0].quantity\":\"must be greater than 0\"}", zero.text());
+                return;
+            }
+            Answer samosas = checkout("ravi@shop.in", new Line("KUL-1", 1), new Line("SAM-1", 5));
+            if (samosas.status() != 409 || !"Out of stock".equals(samosas.fields().get("title")) || !"SAM-1".equals(samosas.fields().get("sku"))) {
+                R.fail(task, "An out-of-stock checkout should answer 409 with a ProblemDetail titled Out of stock, and the sku.", "409 {\"title\":\"Out of stock\",\"sku\":\"SAM-1\"}", samosas.text());
+                return;
+            }
+            String detail = new OutOfStockException("SAM-1").getMessage();
+            if (!detail.equals(samosas.fields().get("detail"))) {
+                R.fail(task, "The 409 should also say which item, in its detail: take the message of the exception.", "\"detail\":\"" + detail + "\"", samosas.text());
+                return;
+            }
+            if (!bad.problem(400, "Invalid request") || !samosas.problem(409, "Out of stock")) {
+                R.fail(task, "The fields are right, but the answer is ordinary JSON. Return a ProblemDetail from the handler: then the answer gets the content type for errors.", "application/problem+json", bad.type() + " and " + samosas.type());
+                return;
+            }
+            if (left("KUL-1") != 10) {
+                R.fail(task, "The samosas ran out, but the kulfi was still taken: the checkout must be one transaction.", "KUL-1: 10", "KUL-1: " + left("KUL-1"));
+                return;
+            }
+            Answer unknown = checkout("ravi@shop.in", new Line("NOPE", 1));
+            if (unknown.status() != 409 || !"NOPE".equals(unknown.fields().get("sku"))) {
+                R.fail(task, "A sku that the shop does not have is out of stock too: 409, with that sku.", "409 {\"title\":\"Out of stock\",\"sku\":\"NOPE\"}", unknown.text());
+                return;
+            }
+            // A valid address of 266 letters: the column holds 255, so the database refuses the order at the very end.
+            Answer unsaved = checkout("a".repeat(60) + "@" + ("b".repeat(50) + ".").repeat(4) + "in", new Line("KUL-1", 1));
+            if (unsaved.status() >= 500 && left("KUL-1") != 10) {
+                R.fail(task, "The database refused to save an order (its email was too long), but the kulfi was still taken from stock. The whole checkout must be one transaction.", "KUL-1: 10", "KUL-1: " + left("KUL-1"));
+                return;
+            }
+            if (unsaved.status() != 201 && orders() != before) {
+                R.fail(task, "Every one of those checkouts failed, but an order was saved. A failed checkout must leave nothing behind.", "0 new orders", (orders() - before) + " new orders");
+                return;
+            }
+            R.pass(task, "Every failure is a clear ProblemDetail, and a failed checkout changes nothing. You have built a real Spring Boot API.");
         });
     }
 }

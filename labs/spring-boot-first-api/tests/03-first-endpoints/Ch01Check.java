@@ -2,8 +2,8 @@ package com.shop.check;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -36,8 +36,8 @@ class Ch01Check {
         R.task("merchants", () -> {
             MvcResult r = mvc.perform(get("/merchants")).andReturn();
             int code = r.getResponse().getStatus();
-            String body = r.getResponse().getContentAsString().replace(" ", "");
-            String want = "[\"AnnapurnaMess\",\"BookPoint\",\"KiranaKing\"]";
+            String body = r.getResponse().getContentAsString();
+            String want = "[\"Annapurna Mess\",\"Book Point\",\"Kirana King\"]";
             if (code == 404) {
                 R.fail("merchants", "GET /merchants returned 404: there is no method mapped to /merchants yet.", "200", "404");
             } else if (code == 200 && body.equals(want)) {

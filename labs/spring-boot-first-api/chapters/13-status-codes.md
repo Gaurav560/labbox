@@ -13,8 +13,9 @@ Make `POST /products` answer `201 Created` with a `Location`, and `DELETE /produ
 :::
 :::
 
-:::step{type=concept title="Two endpoints that say 200 for everything" file="13-status-codes/src/main/java/com/shop/product/ProductController.java" line="26-36"}
-Look at the two methods with TODOs on the right.
+:::step{type=concept title="Two endpoints that say 200 for everything" file="13-status-codes/src/main/java/com/shop/product/ProductController.java" line="33-43"}
+Look at the two methods with TODOs on the right. (Above them, `GET /products/{id}` is ready, as you wrote it in chapter
+11. And `Product` has no cost field in this chapter, so nothing internal can leak while we look at status codes.)
 
 `create` returns a `Product`, so Spring answers **200** with it. But something new was just created. HTTP
 has a precise code for that, **201 Created**, plus a convention: a **`Location`** header saying where the
@@ -27,8 +28,10 @@ it. The client is told "done" for an id that never existed.
 See both for yourself:
 
 ```bash run
-cd 13-status-codes && mvn -q -o package -DskipTests && java -jar target/status-codes.jar
+cd /workspace/13-status-codes && mvn -q -o package -DskipTests && java -jar target/status-codes.jar
 ```
+
+In a second terminal:
 
 ```bash run
 curl -i -X POST localhost:8080/products -H "Content-Type: application/json" -d '{"name": "Poha", "pricePaise": 2200}'; echo; curl -i -X DELETE localhost:8080/products/99
@@ -60,13 +63,11 @@ Two shapes to notice:
   `.build()` is a common compile error. We tried it on our lab machine; the build stopped with:
 
   ```text
-  incompatible types: bad type in conditional expression
-      org.springframework.http.ResponseEntity.HeadersBuilder<capture#1 of ?> cannot be converted to org.springframework.http.ResponseEntity<java.lang.Void>
+  incompatible types: org.springframework.http.ResponseEntity.HeadersBuilder<capture#1 of ?> cannot be converted to org.springframework.http.ResponseEntity<java.lang.Void>
   ```
 
   The key words are "HeadersBuilder ... cannot be converted to ... ResponseEntity": a builder is not yet a
-  response. (The first line mentions a conditional expression only because our test used the one-line `? :` form
-  you will meet below.)
+  response. (You can skip `capture#1 of ?`. It is only the compiler's name for a type that it does not know exactly.)
 
 The `<T>` is the type of the body: `ResponseEntity<Product>` for a product, and **`ResponseEntity<Void>`**
 when there is never a body (note the capital V: `Void` is the "no type" type for generics).
@@ -90,10 +91,10 @@ public ResponseEntity<Customer> create(@RequestBody NewCustomer body) {
 - `ResponseEntity.created(location)` sets status **201** *and* the `Location` header in one go.
   `.body(saved)` adds the new customer as the body.
 
-The response:
+We ran it on our lab machine, with 12 as the next free id. The answer (without the `Date` and `Transfer-Encoding` lines):
 
 ```text
-HTTP/1.1 201
+HTTP/1.1 201 
 Location: /customers/12
 Content-Type: application/json
 
@@ -107,59 +108,93 @@ You saw exactly this shape from the menu API in chapter 1. Now you know how it i
 Change `create` so it returns a `ResponseEntity<Product>`: status `201`, a `Location` header of
 `/products/{the new id}`, and the product as the body.
 
-Imports: `org.springframework.http.ResponseEntity` and `java.net.URI`.
+New imports for this task, at the top of the file:
 
-Rebuild, run, and POST again with `-i` to see the headers:
+```java
+import java.net.URI;
+import org.springframework.http.ResponseEntity;
+```
+
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/13-status-codes && mvn -q -o package -DskipTests && java -jar target/status-codes.jar
+```
+
+In the second terminal, POST again with `-i` to see the headers:
 
 ```bash run
 curl -i -X POST localhost:8080/products -H "Content-Type: application/json" -d '{"name": "Poha", "pricePaise": 2200}'
 ```
 
 ```text
-HTTP/1.1 201
+HTTP/1.1 201 
 Location: /products/4
 Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Wed, 23 Dec 2026 21:25:29 GMT
 
-{"id":4,"name":"Poha","pricePaise":2200,"costPaise":0}
+{"id":4,"name":"Poha","pricePaise":2200}
 ```
 
-That is the real answer from our lab machine. Press **Check**.
+That is the real answer from our lab machine. Now do what a client does next: follow the address in `Location`.
+
+```bash run
+curl localhost:8080/products/4
+```
+
+```text
+{"id":4,"name":"Poha","pricePaise":2200}
+```
+
+Press **Check**.
 
 Usual slips: leaving the return type as `Product` (then `ResponseEntity` does not fit it and the build fails), or
 `Location` built before saving (the id is only known after `repository.add`).
 :::
 
 :::step{type=concept title="Choosing the status at run time"}
-`ResponseEntity` really shines when the status **depends on what happened**. The delete endpoint is the
-perfect case: the same request can succeed or find nothing.
+`ResponseEntity` really shines when the status **depends on what happened**. Take the shop's coupon codes: each one can be
+used once. `coupons.use(code)` answers `true` the first time, and `false` when the code has been used before:
 
 ```java
-@DeleteMapping("/customers/{id}")
-public ResponseEntity<Void> delete(@PathVariable long id) {
-    if (customers.delete(id)) {
-        return ResponseEntity.noContent().build();   // deleted: 204, nothing to send back
+@PostMapping("/coupons/{code}/use")
+public ResponseEntity<Void> use(@PathVariable String code) {
+    if (coupons.use(code)) {
+        return ResponseEntity.noContent().build();               // used just now: 204, nothing to send back
     }
-    return ResponseEntity.notFound().build();        // nothing to delete: 404
+    return ResponseEntity.status(HttpStatus.CONFLICT).build();   // used before: 409
 }
 ```
 
-Why **204** and not 200? After a delete there is nothing left to show, and `204 No Content` says precisely
-"success, and intentionally no body". Clients then do not try to read one.
+We sent the same request twice on our lab machine. The first answer was `204`, the second `409` (Conflict, chapter 1: the
+request clashes with how things are now).
+
+Why **204** and not 200? A used coupon has nothing to show, and neither has a deleted product. `204 No Content` says
+precisely "success, and intentionally no body". Clients then do not try to read one.
 
 The `if` can also be written on one line with Java's **conditional operator**, `condition ? valueIfTrue : valueIfFalse`:
 
 ```java
-return customers.delete(id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+return coupons.use(code) ? ResponseEntity.noContent().build() : ResponseEntity.status(HttpStatus.CONFLICT).build();
 ```
 
 Both are fine; choose whichever reads more clearly to you.
+
+Your delete endpoint is the same kind of case: one request, and two things that can happen.
 :::
 
 :::step{type=task task=delete_204 title="Your turn: DELETE answers 204 or 404"}
 Change `delete` to return a `ResponseEntity<Void>`: **`204`** when `repository.delete(id)` deleted
 something (it returns `true`), and **`404`** when it did not.
 
-Rebuild, run, and delete the samosa twice:
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/13-status-codes && mvn -q -o package -DskipTests && java -jar target/status-codes.jar
+```
+
+And delete the samosa twice, in the second terminal:
 
 ```bash run
 curl -i -X DELETE localhost:8080/products/3; echo; curl -i -X DELETE localhost:8080/products/3
@@ -196,9 +231,9 @@ decides the outcome, and the exception when "this cannot continue" is discovered
 :::question
 A search for products under Rs 5 finds nothing. Which answer is right?
 :::
-- [ ] 404 Not Found
-- [x] 200 with an empty list []
-- [ ] 204 No Content
+- [x] 200 with an empty list, `[]`
+- [ ] 404, because there is nothing to show
+- [ ] 204, because the list is empty
 :::explain
 The search worked, and its result is "none". 404 would mean the address `/products/search` itself does not
 exist. Clients can show "no results" from an empty list.
@@ -209,9 +244,9 @@ exist. Clients can show "no results" from an empty list.
 :::question
 Which code compiles and answers 404 with no body?
 :::
-- [ ] return ResponseEntity.notFound();
-- [x] return ResponseEntity.notFound().build();
-- [ ] return ResponseEntity.ok(404);
+- [ ] `return ResponseEntity.notFound();`
+- [ ] `return ResponseEntity.ok(404);`
+- [x] `return ResponseEntity.notFound().build();`
 :::explain
 `notFound()` gives a builder; `.build()` finishes it into a `ResponseEntity`. `ok(404)` would answer 200 with
 the number 404 as the body.
@@ -222,9 +257,9 @@ the number 404 as the body.
 :::question
 Why does a create answer include a Location header?
 :::
-- [ ] Browsers need it to show the page
-- [x] It tells the client the address of the new thing, built from the id the server chose
-- [ ] It is required for status 200
+- [ ] A browser needs it before it can show the page
+- [x] It tells the client where the new thing is
+- [ ] Every answer with the status 200 must have one
 :::explain
 Only the server knows the new id. `Location` hands the client the exact URL to fetch, update or delete the
 new resource.
@@ -239,6 +274,11 @@ new resource.
 **Full URIs.** We wrote `Location: /products/4`, a relative address, which HTTP allows. To build an absolute
 one (`http://api.myshop.in/products/4`) from the current request, Spring has
 `ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(id).toUri()`.
+
+**A second DELETE: 404 or 204?** We answer 404 when the product is already gone, so a client that mistypes an id
+notices it. Other good APIs answer 204 again, because the wish "this product should be gone" is fulfilled either way.
+HTTP allows both. What it asks of DELETE is that sending it twice changes no more than sending it once (this property is
+called **idempotent**), and that is true for both answers. Choose one and use it everywhere in your API.
 
 **Headers.** Any builder accepts more headers: `ResponseEntity.ok().header("Cache-Control", "max-age=60").body(x)`.
 :::

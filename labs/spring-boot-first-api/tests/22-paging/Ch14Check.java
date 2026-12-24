@@ -1,44 +1,52 @@
 package com.shop.check;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shop.product.Product;
+import com.shop.product.ProductRepository;
+import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-
-import java.util.Arrays;
-
-import com.shop.product.ProductRepository;
-import org.springframework.data.jpa.repository.Query;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 class Ch14Check {
     @Autowired
     MockMvc mvc;
-    final ObjectMapper json = new ObjectMapper();
+    @Autowired
+    ProductRepository repository;
+    final JsonMapper json = new JsonMapper();
 
     @Test
     void pagedProducts() {
         R.task("paged_products", () -> {
             String body = mvc.perform(get("/products?page=1&size=2&sort=name")).andReturn().getResponse().getContentAsString();
-            Map<?, ?> page = body.startsWith("{") ? json.readValue(body, Map.class) : Map.of();
-            Object content = page.get("content");
-            Map<?, ?> meta = page.get("page") instanceof Map<?, ?> m ? m : Map.of();
-            List<?> names = content instanceof List<?> l ? l.stream().map(x -> ((Map<?, ?>) x).get("name")).toList() : List.of();
-            if (!(content instanceof List)) {
+            if (!body.startsWith("{") || !(json.readValue(body, Map.class).get("content") instanceof List)) {
                 R.fail("paged_products", "GET /products should return a page (with content and page fields), not a plain list.", "{\"content\": [...], \"page\": {...}}", body.length() > 120 ? body.substring(0, 120) + "..." : body);
-            } else if (!Integer.valueOf(6).equals(meta.get("totalElements")) || !names.equals(List.of("Kachori", "Mango kulfi"))) {
-                R.fail("paged_products", "Page 1 (the second page) of 2, sorted by name, should hold Kachori and Mango kulfi, out of 6 products.", "[Kachori, Mango kulfi], totalElements 6", names + ", totalElements " + meta.get("totalElements"));
+                return;
+            }
+            String second = page("/products?page=1&size=2&sort=name");
+            String dearest = page("/products?page=0&size=3&sort=pricePaise,desc");
+            String all = page("/products?sort=name");
+            if (!second.equals("[Kachori, Mango kulfi] of 6")) {
+                R.fail("paged_products", "Page 1 (the second page) of 2, sorted by name, should hold Kachori and Mango kulfi, out of 6 products.", "[Kachori, Mango kulfi] of 6", second);
+            } else if (!dearest.equals("[Bhel puri, Fruit custard, Vada pav] of 6")) {
+                R.fail("paged_products", "The client chooses page, size and order. For ?page=0&size=3&sort=pricePaise,desc the page should hold the three most expensive products.", "[Bhel puri, Fruit custard, Vada pav] of 6", dearest);
+            } else if (!all.equals("[Bhel puri, Fruit custard, Kachori, Mango kulfi, Samosa, Vada pav] of 6")) {
+                R.fail("paged_products", "When the client sends no page and no size, the first page of 20 should come: here all six products.", "[Bhel puri, Fruit custard, Kachori, Mango kulfi, Samosa, Vada pav] of 6", all);
             } else {
                 R.pass("paged_products", "Pageable turned ?page=1&size=2&sort=name into LIMIT, OFFSET and ORDER BY, and the page reports the total for the client.");
             }
@@ -48,18 +56,65 @@ class Ch14Check {
     @Test
     void priceRange() {
         R.task("price_range", () -> {
-            boolean annotated = Arrays.stream(ProductRepository.class.getDeclaredMethods())
-                    .anyMatch(m -> m.getName().equals("inPriceRange") && m.isAnnotationPresent(Query.class));
-            String body = mvc.perform(get("/products/price-range?min=2000&max=3000")).andReturn().getResponse().getContentAsString();
-            List<Map<String, Object>> list = json.readValue(body, new TypeReference<>() {});
-            List<Object> names = list.stream().map(m -> m.get("name")).toList();
-            if (!annotated) {
-                R.fail("price_range", "ProductRepository needs a method inPriceRange marked with @Query.");
-            } else if (!names.equals(List.of("Mango kulfi", "Kachori", "Vada pav", "Fruit custard"))) {
-                R.fail("price_range", "min=2000&max=3000 should list the products from 2000 to 3000 paise, both included, cheapest first.", "[Mango kulfi, Kachori, Vada pav, Fruit custard]", names.toString());
+            Method query = Arrays.stream(ProductRepository.class.getDeclaredMethods()).filter(m -> m.getName().equals("inPriceRange")).findFirst().orElse(null);
+            Query written = query == null ? null : query.getAnnotation(Query.class);
+            if (written == null) {
+                R.fail("price_range", query == null ? "ProductRepository has no method inPriceRange yet." : "ProductRepository has inPriceRange, but no @Query on it. Write the query in JPQL above the method.");
+            } else if (written.nativeQuery()) {
+                R.fail("price_range", "The query is plain SQL (nativeQuery = true). The task asks for JPQL, which talks about the entity Product and its field pricePaise.");
+            } else if (written.value().contains("?")) {
+                R.fail("price_range", "The query uses numbered parameters. The task asks for named ones: a colon and a name, like :city in the example.");
             } else {
-                R.pass("price_range", "A JPQL query with named parameters: BETWEEN includes both ends, and ORDER BY ran in the database.");
+                String problem = wrong(query, 2000, 3000, "[Mango kulfi, Kachori, Vada pav, Fruit custard]");
+                if (problem == null) {
+                    problem = wrong(query, 1800, 2000, "[Samosa, Mango kulfi]");
+                }
+                if (problem == null) {
+                    R.pass("price_range", "A JPQL query with named parameters: both ends are included, and ORDER BY ran in the database.");
+                }
             }
         });
+    }
+
+    /** Asks the repository, then the web address. Reports the first wrong answer; null when both are right. */
+    private String wrong(Method query, int min, int max, String expected) throws Exception {
+        String task = "the products from " + min + " to " + max + " paise, both included, cheapest first";
+        String direct;
+        try {
+            Object result = query.invoke(repository, min, max);
+            direct = result instanceof List<?> l ? l.stream().map(p -> ((Product) p).getName()).toList().toString() : String.valueOf(result);
+        } catch (InvocationTargetException e) {
+            direct = String.valueOf(e.getCause().getMessage()).lines().findFirst().orElse("an error");
+        }
+        if (!expected.equals(direct)) {
+            R.fail("price_range", "inPriceRange(" + min + ", " + max + ") should give " + task + ".", expected, direct);
+            return direct;
+        }
+        String url = "/products/price-range?min=" + min + "&max=" + max;
+        String body = mvc.perform(get(url)).andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> list = json.readValue(body, new TypeReference<>() {});
+        String names = list.stream().map(m -> m.get("name")).toList().toString();
+        if (!expected.equals(names)) {
+            R.fail("price_range", "The query is right. Now let the controller return its result: GET " + url + " should list " + task + ".", expected, names);
+            return names;
+        }
+        return null;
+    }
+
+    /** One page as a short text, such as "[Kachori, Mango kulfi] of 6". */
+    private String page(String url) throws Exception {
+        MockHttpServletResponse response;
+        try {
+            response = mvc.perform(get(url)).andReturn().getResponse();
+        } catch (ServletException e) { // nobody handled it: a client would get a 500
+            return "status 500";
+        }
+        if (response.getStatus() != 200) {
+            return "status " + response.getStatus();
+        }
+        Map<?, ?> page = json.readValue(response.getContentAsString(), Map.class);
+        List<?> names = ((List<?>) page.get("content")).stream().map(x -> ((Map<?, ?>) x).get("name")).toList();
+        Object total = page.get("page") instanceof Map<?, ?> m ? m.get("totalElements") : page.get("totalElements");
+        return names + " of " + total;
     }
 }

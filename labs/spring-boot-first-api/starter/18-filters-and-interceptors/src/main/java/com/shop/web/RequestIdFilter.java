@@ -16,9 +16,9 @@ public class RequestIdFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        // TODO (task request_id_filter): use the client's X-Request-Id header if it sent one, otherwise a new
-        // random id (UUID.randomUUID().toString()). Put it on the response as the X-Request-Id header,
-        // before passing the request on.
+        // TODO (task request_id_filter): every response carries an X-Request-Id header: the client's own id, if
+        // it sent one that is not blank, otherwise a new random UUID. The header must be on the response
+        // before the request is passed on.
         chain.doFilter(request, response);
     }
 }

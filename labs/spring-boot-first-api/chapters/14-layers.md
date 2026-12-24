@@ -103,8 +103,10 @@ Look at `averagePrice()` in `ProductController`, on the right. It works, but it 
 Meanwhile `ProductService.averagePrice()` exists, and returns `0` with a TODO. Run the app to see both:
 
 ```bash run
-cd 14-layers && mvn -q -o package -DskipTests && java -jar target/layers.jar
+cd /workspace/14-layers && mvn -q -o package -DskipTests && java -jar target/layers.jar
 ```
+
+In a second terminal:
 
 ```bash run
 curl localhost:8080/products/average-price
@@ -123,8 +125,20 @@ Move the calculation where it belongs:
 2. In `ProductController.averagePrice()`, just return what the service gives.
 3. The controller no longer needs the `ProductRepository`: remove that field and constructor parameter.
 
-`GET /products/average-price` still answers `3950`; the check also makes sure the service does the work.
-Press **Check**.
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/14-layers && mvn -q -o package -DskipTests && java -jar target/layers.jar
+```
+
+And ask again in the second terminal:
+
+```bash run
+curl localhost:8080/products/average-price
+```
+
+It still answers `3950`: the client cannot see that the work moved. The check looks inside. It makes sure that the
+service does the work, and that the controller no longer knows the repository. Press **Check**.
 
 Usual slips: `average()` gives an `OptionalDouble` (a decimal that may be missing), not an `int`; finish it with
 `.orElse(0)` and turn it into an `int` with `(int)`, or use `sum()` and divide by the count yourself (checking for
@@ -142,15 +156,24 @@ few would be very slow. A database is excellent at filtering; it should do it.
 So the clean design is: the repository offers a method that answers the **data question** ("products cheaper
 than X"), and the service decides the **business question** ("what counts as budget": X is Rs 50).
 
-```java
-// repository: a data question, with no opinion about what "budget" means
-public List<Product> findCheaperThan(int paise) { ... }
+Here is the same split for another question of the shop: which goods are running low, so that we must order new ones?
 
-// service: the business rule
-public List<Product> budgetProducts() {
-    return repository.findCheaperThan(BUDGET_PAISE);
+```java
+// StockRepository: a data question, with no opinion about what "low" means
+public List<StockItem> findWithFewerPiecesThan(int pieces) {
+    return ITEMS.stream().filter(item -> item.pieces() < pieces).toList();
+}
+
+// StockService: the business rule. The shop orders new goods when fewer than 10 pieces are left.
+static final int REORDER_BELOW = 10;
+
+public List<StockItem> toReorder() {
+    return repository.findWithFewerPiecesThan(REORDER_BELOW);
 }
 ```
+
+The number 10 stands in the service, because a shopkeeper decides it. The repository would answer the same question for
+5 or for 100.
 
 Method names like `findCheaperThan` (or `findByPriceLessThan`) are a strong convention for repositories, and
 in chapter 20 Spring Data will even write their code for you, just from the name.
@@ -161,7 +184,13 @@ in chapter 20 Spring Data will even write their code for you, just from the name
    number of paise.
 2. In `ProductService.budgetProducts()`, return what the repository gives for `BUDGET_PAISE`.
 
-Rebuild, run, and try:
+Build and start again in Terminal 1:
+
+```bash run
+cd /workspace/14-layers && mvn -q -o package -DskipTests && java -jar target/layers.jar
+```
+
+And try it in the second terminal:
 
 ```bash run
 curl localhost:8080/products/budget
@@ -197,8 +226,8 @@ Two common mistakes to avoid:
 Where does the rule "orders over Rs 500 get free delivery" belong?
 :::
 - [ ] In the controller, next to the endpoint
+- [ ] In the repository, inside the query
 - [x] In a service
-- [ ] In the repository's query
 :::explain
 It is a business rule. In a service, every endpoint, report and job that needs it calls the same method.
 :::
@@ -208,9 +237,9 @@ It is a business rule. In a service, every endpoint, report and job that needs i
 :::question
 The products move from an in-memory list to a database. Which classes have to change, in a layered app?
 :::
-- [ ] Controllers, services and repositories
-- [x] Only the repository
-- [ ] Only the controllers
+- [ ] The controllers, the services and the repositories
+- [x] Only the repositories
+- [ ] The services and the repositories
 :::explain
 That is the point of layers: storage is the repository's job, so storage changes stay inside it. The service
 still calls `findCheaperThan(...)`, whatever happens behind it.
@@ -221,9 +250,9 @@ still calls `findCheaperThan(...)`, whatever happens behind it.
 :::question
 Should a service method return `ResponseEntity<Product>`?
 :::
-- [ ] Yes, so the controller has less to do
 - [x] No: status codes are HTTP, so they belong in the controller
-- [ ] Only for errors
+- [ ] Yes: then the controller has less to do
+- [ ] Only when something went wrong, for the status
 :::explain
 A service should be usable from anywhere: HTTP, a scheduled job, a message listener, a test. Return plain
 data (or throw a business exception); the controller turns that into HTTP.

@@ -1,43 +1,101 @@
 package com.shop.check;
 
+import java.lang.reflect.Constructor;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-
+import com.shop.order.CustomerOrder;
+import com.shop.order.OrderItem;
+import com.shop.order.OrderRepository;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.OneToMany;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @AutoConfigureMockMvc
 class Ch13Check {
+    static final List<String> FIVE = List.of("Asha 2 9400", "Ravi 1 3000", "Meera 2 5600", "Kabir 1 8800", "Zoya 1 6000");
+
     @Autowired
     MockMvc mvc;
     @Autowired
     EntityManagerFactory emf;
+    @Autowired
+    OrderRepository orders;
+    @Autowired
+    JdbcTemplate jdbc;
+    final JsonMapper json = new JsonMapper();
 
     @Test
     void orderItems() {
         R.task("order_items", () -> {
-            String body = mvc.perform(get("/orders/1")).andReturn().getResponse().getContentAsString();
-            Map<?, ?> o = body.startsWith("{") ? new ObjectMapper().readValue(body, Map.class) : Map.of();
+            var response = mvc.perform(get("/orders/1")).andReturn().getResponse();
+            String body = response.getContentAsString();
+            Map<?, ?> o = body.startsWith("{") ? json.readValue(body, Map.class) : Map.of();
+            OneToMany one = CustomerOrder.class.getDeclaredField("items").getAnnotation(OneToMany.class);
             if (!Integer.valueOf(2).equals(o.get("items")) || !Integer.valueOf(9400).equals(o.get("totalPaise"))) {
-                R.fail("order_items", "Order 1 should have its 2 items (2 kulfi, 3 samosas), totalling 9400 paise.", "{\"items\":2,\"totalPaise\":9400}", body);
+                R.fail("order_items", "Order 1 should have its 2 items (2 kulfi, 3 samosas), totalling 9400 paise."
+                        + (one != null && one.mappedBy().isEmpty() ? " The items list does not say which field of OrderItem maps it (mappedBy), so Hibernate looks in a new table, which is empty." : ""),
+                        "{\"items\":2,\"totalPaise\":9400}", body.isEmpty() ? "status " + response.getStatus() : body);
+            } else if (one == null || !one.mappedBy().equals("order")) {
+                R.fail("order_items", "The items are found, but CustomerOrder.items is not mapped by the order field of OrderItem. That field owns the relationship; the list should only point to it with mappedBy.");
             } else {
-                R.pass("order_items", "@OneToMany and @ManyToOne map the order_id foreign key in both directions: order.getItems() just works.");
+                String problem = cascadeProblem();
+                if (problem != null) {
+                    R.fail("order_items", problem);
+                } else {
+                    R.pass("order_items", "@OneToMany and @ManyToOne map the order_id foreign key in both directions: order.getItems() just works.");
+                }
             }
         });
+    }
+
+    /** Saves an order with one item, then deletes the order: with all operations cascading, the item comes and goes with it. */
+    private String cascadeProblem() throws Exception {
+        Constructor<OrderItem> make = OrderItem.class.getDeclaredConstructor();
+        make.setAccessible(true);
+        CustomerOrder order = new CustomerOrder("Farah");
+        OrderItem item = make.newInstance();
+        ReflectionTestUtils.setField(item, "product", "Kachori");
+        ReflectionTestUtils.setField(item, "quantity", 1);
+        ReflectionTestUtils.setField(item, "pricePaise", 2200);
+        ReflectionTestUtils.setField(item, "order", order);
+        order.getItems().add(item);
+        try {
+            orders.save(order);
+        } catch (RuntimeException e) {
+            return "The mapping is right, but saving a new order together with its item failed. All operations on an order should cascade to its items.";
+        }
+        try {
+            if (rows(order.getId()) != 1) {
+                return "The mapping is right, but we saved a new order with one item, and the item was not saved with it. All operations on an order should cascade to its items.";
+            }
+            try {
+                orders.deleteById(order.getId());
+            } catch (RuntimeException e) {
+                return "A new order is saved together with its item, but deleting that order failed, because its item was still there. All operations should cascade, not only saving.";
+            }
+            return rows(order.getId()) == 0 ? null : "We deleted an order, but its item is still in the order_item table. All operations should cascade, not only saving.";
+        } finally {
+            jdbc.update("delete from order_item where order_id = ?", order.getId());
+            jdbc.update("delete from orders where id = ?", order.getId());
+        }
+    }
+
+    private int rows(Long orderId) {
+        return jdbc.queryForObject("select count(*) from order_item where order_id = ?", Integer.class, orderId);
     }
 
     @Test
@@ -45,15 +103,34 @@ class Ch13Check {
         R.task("fix_n_plus_one", () -> {
             Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
             stats.clear();
-            String body = mvc.perform(get("/orders")).andReturn().getResponse().getContentAsString();
+            List<String> five = summaries();
             long queries = stats.getPrepareStatementCount();
-            if (!body.contains("Zoya")) {
-                R.fail("fix_n_plus_one", "GET /orders should still list all five orders.");
-            } else if (queries > 2) {
-                R.fail("fix_n_plus_one", "GET /orders ran " + queries + " SQL queries: one for the orders, then one more per order for its items (N+1). Load them together with JOIN FETCH.", "1 query", queries + " queries");
+            jdbc.update("insert into orders (customer) values ('Farah')");
+            List<String> six;
+            try {
+                six = summaries();
+            } finally {
+                jdbc.update("delete from orders where customer = 'Farah'");
+            }
+            if (five == null || !(five.size() == 5 && five.containsAll(FIVE))) {
+                R.fail("fix_n_plus_one", "GET /orders should still list all five orders, each once, with the number of its items and its total.", FIVE.toString(), String.valueOf(five));
+            } else if (queries > 1) {
+                R.fail("fix_n_plus_one", "GET /orders ran " + queries + " SQL queries" + (queries == 6 ? ": one for the orders, then one more per order for its items (N+1)" : "") + ". Load the orders and their items together, in one query with a join fetch.", "1 query", queries + " queries");
+            } else if (six == null || !six.contains("Farah 0 0")) {
+                R.fail("fix_n_plus_one", "It is one query now. But we added an order by Farah that has no items yet, and GET /orders leaves it out. A plain join drops orders without items; the lesson shows the join that keeps them.", "6 orders, with \"Farah 0 0\"", six == null ? "an error" : six.size() + " orders: " + six);
             } else {
-                R.pass("fix_n_plus_one", "One query instead of " + 6 + ": JOIN FETCH loaded every order with its items in a single SELECT.");
+                R.pass("fix_n_plus_one", "One query instead of 6: every order came with its items in a single SELECT, and an order without items is still in the list.");
             }
         });
+    }
+
+    /** GET /orders as short texts, "customer items total", or null when the answer is not a list. */
+    private List<String> summaries() throws Exception {
+        String body = mvc.perform(get("/orders")).andReturn().getResponse().getContentAsString();
+        if (!body.startsWith("[")) {
+            return null;
+        }
+        List<Map<String, Object>> list = json.readValue(body, new TypeReference<>() {});
+        return list.stream().map(m -> m.get("customer") + " " + m.get("items") + " " + m.get("totalPaise")).toList();
     }
 }
