@@ -11,7 +11,7 @@ import json
 import time
 from pathlib import Path
 
-from .. import billing, containers, ide, limits, progress, services, slots
+from .. import billing, containers, ide, limits, progress, services, shared, slots
 from ..focus import chapter_focus, step_file, task_focus
 from ..auth import get_current_user
 from ..checker import task_states
@@ -279,6 +279,7 @@ async def chapter_focus_route(
     too (the labbox-defaults extension watches /tmp/labbox-open.json in the machine). A step names
     its file in the lesson (file=, line=); a task step opens its own task's TODO. Only paths from the
     lab's own content are ever opened, never a path sent by the browser."""
+    asked = time.time()
     lab = get_lab(lab_id)
     ch = lab.chapter(chapter_id)
     give_back(session)
@@ -302,7 +303,7 @@ async def chapter_focus_route(
     else:
         hit = await asyncio.to_thread(chapter_focus, lab, ch, folder)
     if hit and body and body.ide and ide.for_lab(lab):
-        await asyncio.to_thread(_tell_ide, ws.container_name, *hit, end)
+        await asyncio.to_thread(_tell_ide, ws.container_name, *hit, end, asked)
     # A database (or another service) from this chapter on. Last, because it can take half a minute to start: until then
     # VS Code showed a file of the chapter before (24 December).
     await asyncio.to_thread(containers.chapter_services, session, user, lab, chapter_id)
@@ -368,8 +369,13 @@ def _read_lines(lab: LabConfig, folder: Path, path: str) -> list[str] | None:
     return None
 
 
-def _tell_ide(container: str, path: str, line: int, end_line: int | None = None) -> None:
-    request = json.dumps({"path": path, "line": line, "end": end_line, "at": time.time()})
+def _tell_ide(container: str, path: str, line: int, end_line: int | None, asked: float) -> None:
+    # A chapter and one of its steps can be asked for within a second: the later wish wins, whichever is ready first.
+    key = f"ide-open:{container}"
+    if float(shared.get(key) or 0) > asked:
+        return
+    shared.put(key, repr(asked), 3600)
+    request = json.dumps({"path": path, "line": line, "end": end_line, "at": asked})
     try:
         containers.client().containers.get(container).exec_run(
             ["sh", "-c", 'printf "%s" "$LB_OPEN" > /tmp/labbox-open.json'],

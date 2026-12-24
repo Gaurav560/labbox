@@ -38,6 +38,18 @@ def test_other_comment_styles():
     assert focus("python-basics", 0)[0] == "01-first-program/hello.py"  # the first task's TODO, not fix_me.py (sorts first)
 
 
+def test_every_chapter_opens_a_file_of_its_own():
+    """In the three largest courses 24 chapters opened chapter 1's file, because only the first 400 files were searched."""
+    wrong = []
+    for lab in LABS.values():
+        for i, c in enumerate(lab.chapters):
+            own = c.folder or c.id
+            hit = focus(lab.id, i)
+            if (lab.starter_dir / own).is_dir() and not (hit and hit[0].startswith(own + "/")):
+                wrong.append(f"{lab.id}/{c.id}: {hit}")
+    assert not wrong
+
+
 def test_the_learners_own_copy_wins(tmp_path):
     # Lines move as the learner writes code; their copy is searched first.
     (tmp_path / "app.py").write_text("\n" * 40 + "# ---------- chapter 6: caching ----------\n# TODO(price_cache): go\n")
@@ -117,12 +129,28 @@ def test_vs_code_opens_the_file_before_a_slow_service_starts(client: TestClient,
     monkeypatch.setattr(containers, "chapter_services", lambda *a, **k: order.append("services"))
     monkeypatch.setattr(ide, "show_chapter", lambda *a, **k: None)
     monkeypatch.setattr(ide, "for_lab", lambda lab: True)
-    monkeypatch.setattr(lab_routes, "_tell_ide", lambda name, path, line, end=None: order.append(path))
+    monkeypatch.setattr(lab_routes, "_tell_ide", lambda name, path, line, end, asked: order.append(path))
     r = client.post("/api/auth/signup", json={"username": f"focus{random.randint(0, 10**9)}", "password": "secret123"})
     h = {"Authorization": f"Bearer {r.json()['token']}"}
     r = client.post("/api/labs/evals-and-observability/chapters/tool-calls/focus", headers=h, json={"ide": True, "step": 3})
     assert r.status_code == 200, r.text
     assert order == ["17-tool-calls/trajectory.py", "services"]
+
+
+def test_the_later_wish_wins_in_vs_code(monkeypatch):
+    from types import SimpleNamespace
+
+    from app import containers, shared
+    from app.routers import lab_routes
+
+    written: list[str] = []
+    box = SimpleNamespace(exec_run=lambda cmd, user, environment: written.append(environment["LB_OPEN"]))
+    monkeypatch.setattr(containers, "client", lambda: SimpleNamespace(containers=SimpleNamespace(get=lambda name: box)))
+    shared.delete("ide-open:fake-box")
+    lab_routes._tell_ide("fake-box", "17/step.py", 3, None, 1000.5)  # the step, asked for last, was ready first
+    lab_routes._tell_ide("fake-box", "17/chapter.py", 1, None, 1000.0)
+    lab_routes._tell_ide("fake-box", "18/next.py", 1, None, 1001.0)
+    assert ["step" in w or "next" in w for w in written] == [True, True]
 
 
 def test_a_course_with_a_chapter_0_numbers_chapters_by_their_ids(client: TestClient):

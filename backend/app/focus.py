@@ -4,6 +4,10 @@ The learner's own copy is searched first (their edits move lines), then the star
 a TODO naming one of the chapter's tasks (`TODO(price_cache)`, `TODO (task total)`), moved up to a
 section header just above it (`# ---------- chapter 6 ...`); else a `chapter <n>` marker; else the
 README; else the first TODO. Chapters done only in the terminal (Redis 1 to 4, say) land on the README.
+
+A chapter with a folder of its own is searched there before anywhere else, and never opens another chapter's
+file by a guess. (Until 24 December the first 400 files of the lab were searched: the later chapters of the three
+largest courses opened chapter 1.)
 """
 
 import re
@@ -16,11 +20,11 @@ MAX_FILES = 400
 MAX_BYTES = 300_000
 
 
-def _files(root: Path) -> list[Path]:
+def _files(root: Path, inside: str = "") -> list[Path]:
     out: list[Path] = []
-    if not root.is_dir():
+    if not (root / inside).is_dir():
         return out
-    for p in sorted(root.rglob("*")):
+    for p in sorted((root / inside).rglob("*")):
         rel = p.relative_to(root)
         if any(part in SKIP_DIRS or part.startswith(".") for part in rel.parts):
             continue
@@ -38,56 +42,71 @@ def _lines(p: Path) -> list[str] | None:
         return None
 
 
-def _find(root: Path, chapter: Chapter, number: int, any_todo: bool = False, task_ids: list[str] | None = None) -> tuple[str, int] | None:
-    ids = "|".join(re.escape(t) for t in (task_ids if task_ids is not None else [t.id for t in chapter.tasks]))
-    todo = re.compile(rf"TODO\s*\(\s*(?:task\s+)?(?:{ids})\b|\(\s*task\s+(?:{ids})\b")
-    marker = re.compile(rf"\bchapter\s+{number}\b", re.IGNORECASE)
-    header = re.compile(r"\bchapter\s+\d+\b", re.IGNORECASE)
-    files = [(p, _lines(p)) for p in _files(root)]
-    files = [(p, ls) for p, ls in files if ls is not None]
-    for p, ls in files:
+TODO = re.compile(r"\bTODO\b")
+HEADER = re.compile(r"\bchapter\s+\d+\b", re.IGNORECASE)
+
+
+def _task_todo(root: Path, task_id: str, inside: str) -> tuple[str, int] | None:
+    """The TODO that names this task, moved up to a section header just above it."""
+    name = re.escape(task_id)
+    todo = re.compile(rf"TODO\s*\(\s*(?:task\s+)?{name}\b|\(\s*task\s+{name}\b")
+    for p in _files(root, inside):
+        ls = _lines(p) or []
         for i, line in enumerate(ls):
             if todo.search(line):
-                top = i
-                for j in range(i - 1, max(-1, i - 8), -1):  # a section header right above it
-                    if header.search(ls[j]):
-                        top = j
-                        break
+                top = next((j for j in range(i - 1, max(-1, i - 8), -1) if HEADER.search(ls[j])), i)
                 return str(p.relative_to(root)), top + 1
-    for pattern in [re.compile(r"\bTODO\b")] if any_todo else [marker]:
-        for p, ls in files:
-            for i, line in enumerate(ls):
+    return None
+
+
+def _first_line(roots: list[Path], pattern: re.Pattern[str], inside: str) -> tuple[str, int] | None:
+    for root in roots:
+        for p in _files(root, inside):
+            for i, line in enumerate(_lines(p) or []):
                 if pattern.search(line):
                     return str(p.relative_to(root)), i + 1
     return None
 
 
-def chapter_focus(lab: LabConfig, chapter: Chapter, folder: Path | None) -> tuple[str, int] | None:
+def _places(lab: LabConfig, chapter: Chapter, folder: Path | None) -> tuple[list[Path], str, re.Pattern[str]]:
+    """Where to look: the learner's copy, then the starter; the folder that is this chapter's own ("" when the lab has
+    no folder per chapter); and how the chapter is called in a comment."""
+    roots = ([folder] if folder else []) + [lab.starter_dir]
+    sub = chapter.folder or chapter.id
     number = next(i for i, c in enumerate(lab.chapters, 1) if c.id == chapter.id)
-    for root in ([folder] if folder else []) + [lab.starter_dir]:
-        # The first task's TODO first: a chapter opens on its first task, not on whichever file sorts first.
-        for task in chapter.tasks:
-            hit = _find(root, chapter, number, task_ids=[task.id])
+    return roots, sub if any((r / sub).is_dir() for r in roots) else "", re.compile(rf"\bchapter\s+{number}\b", re.IGNORECASE)
+
+
+def _task_place(roots: list[Path], own: str, task_id: str) -> tuple[str, int] | None:
+    for root in roots:
+        for inside in dict.fromkeys([own, ""]):  # the chapter's own folder, then the whole lab
+            hit = _task_todo(root, task_id, inside)
             if hit:
                 return hit
-    roots = ([folder] if folder else []) + [lab.starter_dir]
-    if any((r / "README.md").is_file() for r in roots):
-        return "README.md", 1
-    for root in roots:
-        hit = _find(root, chapter, number, any_todo=True)
+    return None
+
+
+def chapter_focus(lab: LabConfig, chapter: Chapter, folder: Path | None) -> tuple[str, int] | None:
+    roots, own, named = _places(lab, chapter, folder)
+    # The first task's TODO first: a chapter opens on its first task, not on whichever file sorts first.
+    for task in chapter.tasks:
+        hit = _task_place(roots, own, task.id)
         if hit:
             return hit
-    return None
+    hit = _first_line(roots, named, own)
+    if hit:
+        return hit
+    if own:  # stay in the chapter's folder: its first TODO, else its first file with text in it
+        return _first_line(roots, TODO, own) or _first_line(roots, re.compile(r"\S"), own)
+    if any((r / "README.md").is_file() for r in roots):
+        return "README.md", 1
+    return _first_line(roots, TODO, "")
 
 
 def task_focus(lab: LabConfig, chapter: Chapter, task_id: str, folder: Path | None) -> tuple[str, int] | None:
     """The TODO for one task (a task step opens its own file, not the chapter's first one)."""
-    number = next(i for i, c in enumerate(lab.chapters, 1) if c.id == chapter.id)
-    for root in ([folder] if folder else []) + [lab.starter_dir]:
-        hit = _find(root, chapter, number, task_ids=[task_id])
-        if hit:
-            return hit
-    return None
+    roots, own, named = _places(lab, chapter, folder)
+    return _task_place(roots, own, task_id) or _first_line(roots, named, own)
 
 
 def step_file(lab: LabConfig, path: str, folder: Path | None) -> bool:
