@@ -188,8 +188,9 @@ answer to the operator says nothing about that email. Nothing makes a model tell
 
 :::step{type=try title="And against a real model?"}
 Berthdesk normally runs on a real model, through the lab's gateway. The gateway's name for it is `ai-chat` (line 12 of
-`agent.py`); since December 2026 that name leads to **gpt-6-luna**. Run the same task with it. The last command prints the
-emails, if there are any:
+`agent.py`); since December 2026 that name leads to **gpt-6-luna**. The gateway also switches the model's thinking off
+(`reasoning_effort="none"`). With a key of your own you add that yourself, because this model otherwise refuses tools in Chat
+Completions. Run the same task with it. The last command prints the emails, if there are any:
 
 ```bash run
 cd /workspace/01-meet-berthdesk && rm -rf out

@@ -82,6 +82,9 @@ print(completion.usage.prompt_tokens, completion.usage.completion_tokens)
 - The **user** message is the question.
 - `temperature=0` makes the model pick its most likely words, so the same question gives nearly the same answer each
   time. While building and testing, you want that. It is not a promise: now and then a few words differ.
+- One setting is not in the code, because LabBox's gateway adds it: `reasoning_effort="none"`. gpt-6-luna can think before it answers,
+  and while it does, it refuses `temperature=0`, and in this kind of call also the tools of chapter 11. At a customer whose gateway
+  does not add it, or with a key of your own, you write it yourself.
 - The answer is in `choices[0].message.content` (there can be several choices; we ask for one).
 - `usage` counts **tokens**, the pieces of text the model reads and writes: a token is roughly three quarters of an
   English word. `prompt_tokens` went in, `completion_tokens` came out. You pay for both.

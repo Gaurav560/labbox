@@ -91,7 +91,8 @@ alone = client.chat.completions.create(model="lab-chat", temperature=0,
 - `model="lab-chat"` is a name the gateway knows. The gateway decides which real model answers (at the moment OpenAI's
   gpt-6-luna). When that changes, your code does not have to.
 - `temperature=0` asks for the most likely answer each time, so runs stay close to each other. (They can still differ
-  a little; you will see that below.)
+  a little; you will see that below.) In a project of your own, with your own key, write `reasoning_effort="none"` beside it:
+  gpt-6-luna otherwise thinks before it answers, and a model that does so refuses a temperature. The lab's gateway sets that for you.
 - `messages` is the conversation. Here it holds just one message: the question, from the `user`.
 
 Run it:
