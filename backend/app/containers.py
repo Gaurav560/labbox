@@ -827,6 +827,9 @@ def remove_old_check_containers(max_age_seconds: float) -> list[str]:
                 c.remove(force=True)
             except NotFound:  # its check ended at this moment and removed it
                 continue
+            except APIError as e:  # Docker is still ending it: the others must go all the same, and the next round looks again
+                log.warning("Could not remove the leftover check machine %s: %s", c.name, e)
+                continue
             removed.append(c.name)
     return removed
 

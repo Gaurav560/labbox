@@ -6,9 +6,12 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+import requests
 from docker.errors import APIError, NotFound
 
-from app import containers
+from app import checker, containers
+from app.config import get_settings
+from app.labs import load_lab
 from app.models import utcnow
 
 SLOW = APIError("500 Server Error", explanation="cannot remove container: could not kill container: tried to kill container, but did not receive an exit event")
@@ -92,3 +95,34 @@ def test_one_slow_machine_does_not_keep_the_idle_ones_running(monkeypatch):
     monkeypatch.setattr(containers, "get_lab", lambda lab_id: None)
     monkeypatch.setattr(containers.services, "stop_services", lambda lab, ws: None)
     assert containers.stop_idle(session, older_than=utcnow() - timedelta(minutes=10)) == ["good"]
+
+
+def test_a_result_is_kept_when_its_check_machine_does_not_go(monkeypatch, tmp_path):
+    """24 December: a right answer was lost because Docker needed more than a minute to remove the machine that had judged it."""
+
+    class CheckMachine:
+        name = "check-u1-python-basics-1"
+
+        def wait(self, timeout):
+            pass
+
+        def logs(self, **kw):
+            return b"@@RESULT all is well"
+
+        def remove(self, force):
+            raise requests.exceptions.ReadTimeout("read timeout=60")
+
+    monkeypatch.setattr(containers, "client", lambda: SimpleNamespace(containers=SimpleNamespace(run=lambda **kw: CheckMachine())))
+    lab = load_lab(get_settings().LABS_DIR / "python-basics")
+    assert checker._run_container(lab, 1, tmp_path, chapter_id=lab.chapters[0].id) == ("@@RESULT all is well", False)
+
+
+def test_one_leftover_that_does_not_go_does_not_keep_the_others(monkeypatch):
+    class Leftover(Machine):
+        def __init__(self, name, *answers):
+            super().__init__(*answers)
+            self.name, self.attrs = name, {"Created": "2026-12-01T00:00:00.123Z"}
+
+    left = [Leftover("check-1", BUSY), Leftover("check-2", NotFound("No such container")), Leftover("check-3", None)]
+    monkeypatch.setattr(containers, "client", lambda: SimpleNamespace(containers=SimpleNamespace(list=lambda **kw: left)))
+    assert containers.remove_old_check_containers(300) == ["check-3"]

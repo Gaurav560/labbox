@@ -304,7 +304,10 @@ def _run_container(lab: LabConfig, user_id: int, tmp: Path, live_ws: Workspace |
                 pass
         logs = c.logs(stdout=True, stderr=True).decode("utf-8", errors="replace")
     finally:
-        c.remove(force=True)
+        try:
+            c.remove(force=True)
+        except Exception as e:  # a very busy Docker: the learner's result is there, and the reaper removes the rest in five minutes
+            log.warning("Could not remove the check machine %s: %s", c.name, e)
     return logs, timed_out
 
 
