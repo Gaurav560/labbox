@@ -101,6 +101,13 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - **A chapter that prepares itself survives a short loss of the connection.** One lost request left a chapter without its tables or
   its practice repository, and the message was gone after a few seconds. The page asks twice more by itself; after a longer loss a
   note stays on the page with Try again (`e2e/server-busy.spec.ts`). After "Reset lab" the Lite editor opens the chapter's file again.
+- **Whoever left a chapter on a scene that shows a file kept that file in the editor**, in the Lite editor and in VS Code (also on the
+  live site until the next release): for a moment the page looked at the old chapter's scenes and never asked for the new chapter's
+  file. The impatient learner below found it. Stop or Reset during a chapter's preparation now gives a calm message, not a server error.
+- **A lost lesson stayed lost** (also on the live site until the next release): when the connection was away for longer than two seconds,
+  the page stood on "Loading chapter..." until the learner loaded it again. It says so in the lesson's place now, with Try again, and
+  asks again by itself every few seconds. A chapter that somebody only skips past no longer prepares itself: ten skipped chapters of
+  Postgres made the eleventh wait for up to 40 seconds.
 - A new browser test plays an **impatient learner** in every lab: random quick clicks through chapters, scenes, modes, Check, hints,
   questions, terminals, reloads, Stop and Reset (`npm run test:labs -- impatient.spec.ts`; the clicks come from a seed).
 - Quiz options may be reordered by a release: a stored wrong pick never switches off the option that is right today.

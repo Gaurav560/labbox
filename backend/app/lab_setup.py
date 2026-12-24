@@ -6,7 +6,8 @@ import json
 import logging
 from pathlib import Path
 
-from docker.errors import APIError
+from docker.errors import APIError, NotFound
+from docker.models.containers import Container
 from fastapi import HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session
@@ -27,6 +28,20 @@ class SetupResult(BaseModel):
     started_at: str | None  # ISO, UTC; incident countdowns start here
 
 
+def _stopped_meanwhile(ws: Workspace, name: str, box: Container | None) -> bool:
+    """The learner pressed Stop or Reset while the setup ran: that ended it, not a fault of the chapter. Asked under the
+    machine's lock, so a reset that is still under way is over before the answer."""
+    try:
+        with shared.lock(ws.container_name):
+            now = containers.client().containers.get(name)
+    except (NotFound, shared.Busy):
+        return True
+    return now.status != "running" or (box is not None and now.id != box.id)
+
+
+STOPPED = "The machine was stopped or reset while this chapter prepared itself. Try again when it runs."
+
+
 def exec_setup(lab: LabConfig, ws: Workspace, chapter: Chapter) -> None:
     """Run the chapter's setup command (as root, or as the learner) in its target container. Raises HTTPException on failure."""
     assert chapter.setup
@@ -36,14 +51,20 @@ def exec_setup(lab: LabConfig, ws: Workspace, chapter: Chapter) -> None:
         name = services.service_container_name(ws, svc)
     if chapter.setup_target == "workspace" and containers.sysbox(lab) and not containers.wait_machine_ready(name):
         raise HTTPException(503, "Your machine's Docker is still starting. Try again in a moment.")
+    box = None
     try:
         user = containers.exec_user(lab) if chapter.setup_user == "learner" else "0"
         # A root setup in a Sysbox machine must not use the learner's HOME: docker run as root there would leave
         # root-owned files in ~/.docker (buildx state), and the learner's own builds would then be refused.
         env = {"HOME": "/root"} if user == "0" and containers.sysbox(lab) else None
-        result = containers.client().containers.get(name).exec_run(chapter.setup, user=user, environment=env)
+        box = containers.client().containers.get(name)
+        result = box.exec_run(chapter.setup, user=user, environment=env)
     except APIError as e:
+        if _stopped_meanwhile(ws, name, box):
+            raise HTTPException(409, STOPPED)
         raise HTTPException(500, f"Could not run the chapter setup: {e.explanation or e}")
+    if _stopped_meanwhile(ws, name, box):  # also when it went well: the fresh machine must prepare itself again
+        raise HTTPException(409, STOPPED)
     if result.exit_code != 0:
         output = result.output.decode("utf-8", errors="replace")[-OUTPUT_TAIL_CHARS:]
         log.warning("Setup failed in %s for chapter %s:\n%s", name, chapter.id, output)

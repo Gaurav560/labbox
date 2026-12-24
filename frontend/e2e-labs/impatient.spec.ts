@@ -4,7 +4,8 @@
    and the terminal alive. The clicks come from a seed, so a failure can be played again.
 
      LABBOX_LABS=python-basics,express-api npm run test:labs -- impatient.spec.ts
-     IMPATIENT_SEED=7 IMPATIENT_CLICKS=120 LABBOX_LABS=express-api npm run test:labs -- impatient.spec.ts */
+     IMPATIENT_SEED=7 IMPATIENT_CLICKS=120 LABBOX_LABS=express-api npm run test:labs -- impatient.spec.ts
+     IMPATIENT_EDITOR=vscode LABBOX_LABS=express-api npm run test:labs -- impatient.spec.ts */
 import { expect, test, type Page } from "@playwright/test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -13,6 +14,7 @@ import { LABS, inTerminal, newLearner } from "./learner";
 const only = (process.env.LABBOX_LABS ?? "").split(",").filter(Boolean);
 const labs = readdirSync(LABS).filter((l) => existsSync(join(LABS, l, "lab.yaml")) && l !== "challenges" && (!only.length || only.includes(l)));
 const CLICKS = Number(process.env.IMPATIENT_CLICKS ?? 60);
+const vscode = process.env.IMPATIENT_EDITOR === "vscode"; // else the Lite editor
 const SEEDS = (process.env.IMPATIENT_SEED ?? "1").split(",").map(Number);
 
 type Chapter = { id: string; title: string; folder: string | null };
@@ -33,12 +35,19 @@ for (const lab of labs) {
     test(`${lab}: an impatient learner (seed ${seed})`, async ({ page }) => {
       test.setTimeout(12 * 60_000);
       const me = await newLearner(page);
+      if (vscode) await page.evaluate(() => localStorage.setItem("labbox.editor", JSON.stringify("vscode")));
       const get = async (path: string) => (await page.request.get(path, { headers: me.headers })).json();
       const chapters = ((await get(`/api/labs/${lab}`)) as { chapters: Chapter[] }).chapters;
       const roll = dice(seed), pick = <T,>(xs: T[]): T => xs[Math.floor(roll() * xs.length)];
       const did: string[] = [], wrong: string[] = [], seen = new Set<string>();
       const say = (w: string) => { if (!seen.has(w)) { seen.add(w); wrong.push(`${w}   [after: ${did.slice(-6).join(" > ")}]`); } };
-      page.on("pageerror", (e) => say(`the page broke: ${String(e).slice(0, 200)}`));
+      // This computer's own hiccup, not the page's: when Docker adds a network, Chrome drops what it was loading (an editor's part too).
+      let hiccup = 0;
+      page.on("requestfailed", (r) => { if (/ERR_NETWORK_CHANGED/.test(r.failure()?.errorText ?? "")) hiccup = Date.now(); });
+      page.on("pageerror", (e) => {
+        const at = Date.now(), text = String(e).slice(0, 200);
+        setTimeout(() => { if (Math.abs(hiccup - at) > 5000 || !/dynamically imported module|^Event$/.test(text)) say(`the page broke: ${text}`); }, 1000);
+      });
       page.on("dialog", (d) => void d.accept());
       page.on("response", (r) => { if (r.url().includes("/api/") && r.status() >= 500 && r.status() !== 503) say(`${r.status()} from ${new URL(r.url()).pathname}`); });
 
@@ -75,7 +84,11 @@ for (const lab of labs) {
         did.push(move[1]);
         await move[2]();
         await page.waitForTimeout(Math.floor(roll() ** 2 * 900)); // mostly quick, sometimes a moment of reading
-        for (const t of await page.locator(".toast.toast-error").allInnerTexts().catch(() => [])) say(`message: ${t.replace(/\s+/g, " ").slice(0, 200)}`);
+        for (const t of await page.locator(".toast.toast-error").allInnerTexts().catch(() => [])) {
+          // Right after a Stop or a Reset, a chapter's preparation or a Check ends with this calm message; that is as it should be.
+          if (/was stopped or reset while/.test(t) && did.slice(-30).some((d) => d === "Stop machine" || d === "Reset lab")) continue;
+          say(`message: ${t.replace(/\s+/g, " ").slice(0, 200)}`);
+        }
         if (!(await page.locator(".lab-page, .center-screen, .lab-loading").first().isVisible().catch(() => false))) {
           await page.waitForTimeout(3000); // a reload takes a moment
           if (!(await page.locator(".lab-page, .center-screen").first().isVisible().catch(() => false))) say(`no lab on the page: ${(await page.locator("body").innerText()).slice(0, 160)}`);
@@ -105,10 +118,17 @@ for (const lab of labs) {
       // The Lite editor: a chapter's own folder, or a file outside all chapter folders.
       const folders = new Set(chapters.map((c) => c.folder ?? c.id));
       const own = (await (await page.request.post(`/api/labs/${lab}/chapters/${id}/focus`, { headers: me.headers, data: { ide: false } })).json()) as { path: string | null };
-      const active = (await page.locator(".tab.active").count()) ? await page.locator(".tab.active").first().getAttribute("title") : null;
-      const top = active?.split("/")[0] ?? "";
-      if (own.path && !active) say(`chapter ${id}: no file is open`);
-      if (own.path && active?.includes("/") && folders.has(top) && top !== (chapter.folder ?? chapter.id)) say(`chapter ${id} shows ${active}`);
+      const folder = chapter.folder ?? chapter.id;
+      const fits = (path: string) => !path.includes("/") || !folders.has(path.split("/")[0]) || path.split("/")[0] === folder;
+      const openFile = async () => (vscode
+        ? (await page.frameLocator("iframe.ide-frame").locator(".breadcrumbs-control").first().innerText({ timeout: 1000 }).catch(() => "")).trim().replace(/\s*\n\s*/g, "/")
+        : (await page.locator(".tab.active").count()) ? await page.locator(".tab.active").first().getAttribute("title") : "") ?? "";
+      if (own.path) {
+        let open = await openFile();
+        for (let i = 0; i < (vscode ? 120 : 30) && (!open || !fits(open)); i++) { await page.waitForTimeout(500); open = await openFile(); }
+        if (!open) say(`chapter ${id}: no file is open`);
+        else if (!fits(open)) say(`chapter ${id} shows ${open}`);
+      }
       if ((await inTerminal(page, "true", 90)) !== "0") say("the terminal does not answer");
       await page.request.post(`/api/labs/${lab}/workspace/stop`, { headers: me.headers });
       expect(wrong, `clicks: ${did.join(" > ")}`).toEqual([]);

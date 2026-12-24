@@ -84,3 +84,34 @@ def test_every_start_needs_a_setup():
     bare = next(c for c in lab["chapters"] if not c["setup"])
     with pytest.raises(ValueError, match="setup_every_start needs a setup"):
         labs.LabConfig.model_validate(lab | {"chapters": [bare | {"setup_every_start": True}]})
+
+
+@pytest.mark.parametrize("after, ended, status", [
+    ("gone", 137, 409), ("stopped", 137, 409), ("another machine", 137, 409), ("still running", 1, 500),
+    ("another machine", 0, 409), ("still running", 0, None)])  # a setup that just ended when the reset came does not count for the new machine
+def test_stop_or_reset_during_a_setup_is_not_a_fault_of_the_chapter(monkeypatch, tmp_path, after, ended, status):
+    from types import SimpleNamespace
+
+    from docker.errors import NotFound
+    from fastapi import HTTPException
+
+    lab = labs.init_labs(get_settings().LABS_DIR) or labs.get_lab(LAB)
+    chapter = next(c for c in lab.chapters if c.setup)
+    first = SimpleNamespace(id="a", status="running", exec_run=lambda *a, **k: SimpleNamespace(exit_code=ended, output=b""))
+    seen = [first]
+
+    def get(name):
+        if seen:
+            return seen.pop()
+        if after == "gone":
+            raise NotFound("no such container")
+        return SimpleNamespace(id="b" if after == "another machine" else "a", status="exited" if after == "stopped" else "running")
+
+    monkeypatch.setattr(containers, "client", lambda: SimpleNamespace(containers=SimpleNamespace(get=get)))
+    ws = Workspace(user_id=0, lab_id=LAB, container_name="fake", volume_path=str(tmp_path / "ws"))
+    try:
+        lab_setup.exec_setup(lab, ws, chapter)
+        got = None
+    except HTTPException as e:
+        got = e.status_code
+    assert got == status

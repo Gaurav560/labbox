@@ -8,7 +8,8 @@ const LAB = "python-basics";
 const LATE = 1500;
 const later = () => new Promise((r) => setTimeout(r, LATE));
 
-type Chapter = { id: string; title: string; tasks: { id: string; title: string; passed: boolean }[] };
+type Scene = { title: string; file?: string | null; task?: string | null };
+type Chapter = { id: string; title: string; folder: string; tasks: { id: string; title: string; passed: boolean }[] };
 
 async function start(page: Page, local: Record<string, string>) {
   await page.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, JSON.stringify(v)); }, local);
@@ -16,9 +17,10 @@ async function start(page: Page, local: Record<string, string>) {
   await skipAddressQuestion(page.request, token);
   const headers = { Authorization: `Bearer ${token}` };
   const { chapters } = (await (await page.request.get(`/api/labs/${LAB}`, { headers })).json()) as { chapters: Chapter[] };
-  const firstTitle = async (c: Chapter) =>
-    ((await (await page.request.get(`/api/labs/${LAB}/chapters/${c.id}`, { headers })).json()) as { steps: { title: string }[] }).steps[0].title;
-  return { chapters, firstTitle };
+  const steps = async (c: Chapter) =>
+    ((await (await page.request.get(`/api/labs/${LAB}/chapters/${c.id}`, { headers })).json()) as { steps: Scene[] }).steps;
+  const firstTitle = async (c: Chapter) => (await steps(c))[0].title;
+  return { chapters, steps, firstTitle };
 }
 const title = (page: Page) => page.locator("#step-title");
 const choose = (page: Page, c: Chapter) => page.locator("#chapter-select").selectOption(c.id);
@@ -59,6 +61,23 @@ test("a file asked for in the chapter before is not opened over the new chapter'
   await late;
   await page.waitForTimeout(600);
   await expect(page.locator(".tab.active")).toContainText("greet.py");
+});
+
+test("a chapter opened from a scene about a file shows its own file, not that one", async ({ page }) => {
+  const { chapters: [, two, three], firstTitle, steps } = await start(page, { "labbox.editor": "classic" });
+  // A scene about a file, or a task, where the next chapter's scene of the same number is about neither (else its file
+  // would open by luck); and the next chapter begins with a story, which has no file.
+  const [now, next] = [await steps(two), await steps(three)];
+  const own = (s?: Scene) => !!s && (!!s.file || !!s.task);
+  const about = now.findIndex((s, i) => own(s) && !own(next[i]));
+  expect(about).toBeGreaterThan(0);
+  expect(own(next[0])).toBe(false);
+  await page.goto(`/labs/${LAB}?chapter=${two.id}&step=${about}`);
+  await expect(page.locator(".status-label")).toHaveText("Running", { timeout: 60_000 });
+  await expect(page.locator(".tab.active")).toHaveAttribute("title", new RegExp(`^${two.folder}/`), { timeout: 20_000 });
+  await choose(page, three);
+  await expect(title(page)).toHaveText(await firstTitle(three));
+  await expect(page.locator(".tab.active")).toHaveAttribute("title", new RegExp(`^${three.folder}/`), { timeout: 10_000 });
 });
 
 test("a Check that ends after another chapter was opened leaves that chapter alone", async ({ page }) => {
