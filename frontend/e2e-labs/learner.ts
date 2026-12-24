@@ -65,7 +65,8 @@ export const terminalText = (page: Page) => page.locator(".xterm-rows").first().
 async function atPrompt(page: Page): Promise<void> {
   await page.locator(".bottom-tab", { hasText: /^\s*Terminal/ }).first().click().catch(() => {});
   await page.locator(".xterm").first().click();
-  await expect.poll(() => terminalText(page), { timeout: 60_000 }).toMatch(/[$#]\s*$/m);
+  // A Kubernetes machine says "Starting this machine's Docker and Kubernetes..." first: on a busy computer, minutes.
+  await expect.poll(() => terminalText(page), { timeout: 300_000 }).toMatch(/[$#]\s*$/m);
 }
 
 /** Type one command in the lab's terminal and leave it running (a server). */

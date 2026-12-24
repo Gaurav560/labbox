@@ -90,6 +90,7 @@ test("lesson flow: steps, predict, hint, run, check, recap, persistence", async 
   await expect(page.locator(".step-kind")).toHaveText("Try it");
   await expect.poll(() => termText(page), { timeout: 15_000 }).toMatch(/learner@python-basics/);
   await page.getByRole("button", { name: /Run in terminal/ }).click();
+  await expect(page.locator(".toast").last()).toContainText("Press Enter to run it");
   await expect.poll(() => termText(page)).toContain("from greet import greet"); // the long command wraps in the terminal
   await page.waitForTimeout(800);
   expect((await termText(page)).match(/^None$/m)).toBeNull(); // not run yet

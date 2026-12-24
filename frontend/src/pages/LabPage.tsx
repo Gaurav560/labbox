@@ -453,8 +453,18 @@ function LabWorkspace() {
     setBottomTab("terminal");
     // Let the terminal tab become visible first, then paste (no Enter: the learner presses it).
     window.setTimeout(() => {
-      if (!terminalRefs.current.get(activeTerm)?.paste(command)) toast("The terminal is not connected yet");
+      if (terminalRefs.current.get(activeTerm)?.paste(command)) sayPressEnter();
+      else toast("The terminal is not connected yet");
     }, 0);
+  }
+
+  // The first three times a command is put into the terminal, say that Enter starts it: a learner who waits thinks that
+  // the button does not work. Only a lab's first lesson explains it, and many start somewhere else.
+  function sayPressEnter() {
+    const said = Number(localStorage.getItem("labbox.enterHints") ?? 0);
+    if (said >= 3) return;
+    localStorage.setItem("labbox.enterHints", String(said + 1));
+    toast("The command is in the terminal. Press Enter to run it.", "info");
   }
 
   // "Run in terminal" in Read mode opens Action mode and pastes the command once the terminal is connected.
@@ -470,7 +480,9 @@ function LabWorkspace() {
       const cmd = pendingRun.current;
       if (!cmd) return window.clearInterval(id);
       setBottomTab("terminal");
-      if (terminalRefs.current.get(activeTerm)?.paste(cmd) || ++tries > 40) {
+      const pasted = terminalRefs.current.get(activeTerm)?.paste(cmd);
+      if (pasted) sayPressEnter();
+      if (pasted || ++tries > 40) {
         pendingRun.current = null;
         window.clearInterval(id);
       }

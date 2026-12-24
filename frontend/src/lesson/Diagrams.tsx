@@ -930,7 +930,7 @@ function JavaStackTrace() {
       steps={[
         { label: "1. the first line: what went wrong", says: "Exception in thread \"main\" java.lang.ArithmeticException: / by zero. The kind of exception, then its message." },
         { label: "2. the first at line: where", says: "at Report.average(Report.java:8): the method, the file and the line number. This is where the exception was thrown." },
-        { label: "3. the next line: who called it", says: "at Report.summary(Report.java:12): summary called average. Java lists the calls newest first, the opposite of Python." },
+        { label: "3. the next line: who called it", says: "at Report.summary(Report.java:12): summary called average. Java lists the calls newest first, so you read from the top down." },
         { label: "4. the last line: the start", says: "at Report.main(Report.java:17): main called summary with an empty array of fines. There is the real cause." },
         { label: "5. fix the cause", says: "The crash is in average, but the question is what the average of no fines should be. Decide that, and the error is gone for good." },
       ]}
@@ -1627,17 +1627,17 @@ function LinuxCron() {
 }
 
 function AiRequestFlow() {
-  // Still (owner, 25 November): one real question from chapter 1's run, with the gateway's numbers.
+  // Still (owner, 25 November): one real question from chapter 1's run (December 2026, gpt-6-luna), with the gateway's numbers.
   const rows: [string, string, BoxTone][] = [
     ["1. GET /ask?q=What is a black hole?", "a visitor's browser calls Atlas", "plain"],
     ["2. ChatClient builds the prompt", "chat.prompt().user(q): one user message", "plain"],
     ["3. Spring AI sends JSON", "{messages: [...], model: \"ai-chat\"}", "plain"],
-    ["4. The LabBox gateway", "checks the budget, adds the real key, ai-chat = gpt-4o-mini", "accent"],
-    ["5. The model writes", "449 tokens in 6.7 s, about 67 a second", "copy"],
-    ["6. .content() returns the text", "13 in + 449 out = $0.000271", "plain"],
+    ["4. The LabBox gateway", "checks the budget, adds the real key, ai-chat = gpt-6-luna", "accent"],
+    ["5. The model writes", "98 tokens in 1.8 s, about 53 a second", "copy"],
+    ["6. .content() returns the text", "12 in + 98 out = $0.000050", "plain"],
   ];
   return (
-    <Svg viewBox="0 0 440 448" label="One question's journey: the browser calls Atlas, ChatClient builds a prompt, Spring AI sends JSON naming ai-chat, the LabBox gateway forwards it to gpt-4o-mini, the model writes 449 tokens in 6.7 seconds, and the controller returns the text">
+    <Svg viewBox="0 0 440 448" label="One question's journey: the browser calls Atlas, ChatClient builds a prompt, Spring AI sends JSON naming ai-chat, the LabBox gateway forwards it to gpt-6-luna, the model writes 98 tokens in 1.8 seconds, and the controller returns the text">
       {rows.map(([title, detail, tone], i) => {
         const y = 4 + i * 74;
         return (
@@ -1654,11 +1654,11 @@ function AiRequestFlow() {
 }
 
 function AiRoles() {
-  // Still (owner, 25 November): the messages of one real request from chapter 2's run.
+  // Still (owner, 25 November): the messages of one real request from chapter 2's run (December 2026, gpt-6-luna).
   const rows: [string, string, string, BoxTone][] = [
-    ["system", "written by you, sent with every request (79 tokens)", "You are Atlas, the friendly visitor guide of ...", "accent"],
+    ["system", "written by you, sent with every request (83 tokens)", "You are Atlas, the friendly visitor guide of ...", "accent"],
     ["user", "written by the visitor", "Name one planet with rings.", "plain"],
-    ["assistant", "written by the model, within the rules", "Saturn is a planet with beautiful rings. ...", "copy"],
+    ["assistant", "written by the model, within the rules", "Saturn is a planet with rings.", "copy"],
   ];
   return (
     <Svg viewBox="0 0 440 300" label="One request: a system message written by the developer, a user message from the visitor, and the assistant's answer from the model">
@@ -1680,10 +1680,10 @@ function AiRoles() {
 }
 
 function AiTemperature() {
-  // Still (owner, 25 November): real probabilities from the gateway (logprobs) and chapter 3's real runs.
-  const bars: [string, number][] = [["Muse", 77], ["Art", 22.1], ["Museum", 0.3]];
+  // Still (owner, 25 November): real probabilities from the gateway (logprobs) and chapter 3's real runs (December 2026, gpt-6-luna).
+  const bars: [string, number][] = [["M", 51.6], ["Muse", 43.8], ["Cur", 3.3]];
   return (
-    <Svg viewBox="0 0 440 352" label="The model's probabilities for the first piece of a robot name: Muse 77 percent, Art 22 percent, Museum 0.3 percent. At temperature 0 it answered MuseBot three times; at 1.5 MuseoMate, Museum Navigator and MuseoGuide">
+    <Svg viewBox="0 0 440 352" label="The model's probabilities for the first piece of a robot name: M 51.6 percent, Muse 43.8 percent, Cur 3.3 percent. At temperature 0 it answered Muzeo three times; at 1.5 MuseoBot, Muzeo and CurioGuide">
       <text className="dg-label" x={8} y={20}>The first piece of the name, as the model rates it</text>
       {bars.map(([token, pct], i) => {
         const y = 36 + i * 40;
@@ -1697,20 +1697,20 @@ function AiTemperature() {
       })}
       <Box x={8} y={168} w={426} h={74} label="" />
       <text className="dg-label" x={20} y={192}>temperature 0, three runs</text>
-      <text className="dg-note" x={20} y={218}>MuseBot, MuseBot, MuseBot</text>
+      <text className="dg-note" x={20} y={218}>Muzeo, Muzeo, Muzeo</text>
       <Box x={8} y={258} w={426} h={74} label="" tone="copy" />
       <text className="dg-label" x={20} y={282}>temperature 1.5, three runs</text>
-      <text className="dg-note" x={20} y={308}>MuseoMate, Museum Navigator, MuseoGuide</text>
+      <text className="dg-note" x={20} y={308}>MuseoBot, Muzeo, CurioGuide</text>
     </Svg>
   );
 }
 
 function AiStreaming() {
-  // Still (owner, 25 November): one measured run from chapter 4 (first byte 0.96 s, all 1.94 s).
+  // Still (owner, 25 November): one measured run from chapter 4 (December 2026, gpt-6-luna: first words 0.87 s, all 1.98 s).
   const x0 = 96, px = 110; // 110 px a second
   const t = (sec: number) => x0 + sec * px;
   return (
-    <Svg viewBox="0 0 440 250" label="The same answer two ways: with call the screen stays empty for 1.94 seconds and then the whole answer appears; with stream the first words appear at 0.96 seconds and the rest follow until 1.94 seconds">
+    <Svg viewBox="0 0 440 250" label="The same answer two ways: with call the screen stays empty for 1.98 seconds and then the whole answer appears; with stream the first words appear at 0.87 seconds and the rest follow until 1.98 seconds">
       {[0, 1, 2, 3].map((sec) => (
         <g key={sec}>
           <line className="dg-arrow" x1={t(sec)} y1={30} x2={t(sec)} y2={186} strokeDasharray="3 4" />
@@ -1718,23 +1718,23 @@ function AiStreaming() {
         </g>
       ))}
       <text className="dg-label" x={8} y={66}>call()</text>
-      <Box x={t(0)} y={44} w={1.94 * px} h={34} label="screen empty" />
-      <Box x={t(1.94)} y={44} w={40} h={34} label="all" tone="copy" />
+      <Box x={t(0)} y={44} w={1.98 * px} h={34} label="screen empty" />
+      <Box x={t(1.98)} y={44} w={40} h={34} label="all" tone="copy" />
       <text className="dg-label" x={8} y={136}>stream()</text>
-      <Box x={t(0)} y={114} w={0.96 * px} h={34} label="empty" />
-      <Box x={t(0.96)} y={114} w={0.98 * px} h={34} label="words appear" tone="copy" />
+      <Box x={t(0)} y={114} w={0.87 * px} h={34} label="empty" />
+      <Box x={t(0.87)} y={114} w={1.11 * px} h={34} label="words appear" tone="copy" />
       <text className="dg-note" x={8} y={236}>Same answer, same tokens: only the empty wait is shorter.</text>
     </Svg>
   );
 }
 
 function AiStructured() {
-  // Still (owner, 25 November): chapter 5's real tour request, from the gateway's log and the real answer.
+  // Still (owner, 25 November): chapter 5's real tour request (December 2026, gpt-6-luna), from the gateway's log and the real answer.
   const rows: [string, string, BoxTone][] = [
     ["1. record TourPlan(title, stops)", "Spring AI writes its JSON schema", "plain"],
     ["2. the user message", "your question + \"JSON only\" + the schema", "accent"],
-    ["3. the model answers, JSON only", "{\"title\":\"60 Minute Museum Tour\",\"stops\":[...]}", "plain"],
-    ["4. Jackson reads it", "a TourPlan: 5 stops, 10+15+15+10+10 = 60 minutes", "copy"],
+    ["3. the model answers, JSON only", "{\"title\":\"60-Minute Museum Tour\",\"stops\":[...]}", "plain"],
+    ["4. Jackson reads it", "a TourPlan: 5 stops, 12 minutes each = 60 minutes", "copy"],
   ];
   return (
     <Svg viewBox="0 0 440 300" label="Structured output: the TourPlan record becomes a JSON schema in the user message, the model answers in JSON, and Jackson reads it into a TourPlan with five stops adding up to 60 minutes">
@@ -1754,11 +1754,11 @@ function AiStructured() {
 }
 
 function AiMemory() {
-  // Still (owner, 25 November): the real tenth request of chapter 6's run (trigger 8 turns, window 4), from the gateway's log.
+  // Still (owner, 25 November): the real tenth request of chapter 6's run (December 2026, gpt-6-luna; trigger 8 turns, window 4), from the gateway's log.
   const turns = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   const sent: [string, string, BoxTone][] = [
     ["system", "Atlas's rules", "accent"],
-    ["turns 6 to 9", "4 questions + 4 answers: Dwarf Planet ... Gas Giant.", "plain"],
+    ["turns 6 to 9", "4 questions + 4 answers: Saturn ... Mercury.", "plain"],
     ["question 10", "Question 10: name one planet, in two words.", "copy"],
   ];
   return (
@@ -1770,7 +1770,7 @@ function AiMemory() {
         </g>
       ))}
       <text className="dg-note" x={8} y={88}>Turns 1 to 5 stay in the log but leave the view.</text>
-      <text className="dg-label" x={8} y={124}>What the 10th request sends</text>
+      <text className="dg-label" x={8} y={124}>What the 10th request sends: 202 tokens, not 325</text>
       {sent.map(([title, detail, tone], i) => {
         const y = 136 + i * 62;
         return (
@@ -1786,17 +1786,16 @@ function AiMemory() {
 }
 
 function AiToolCalling() {
-  // Still (owner, 26 November): chapter 7's real "this Saturday" request, from the gateway's log.
+  // Still (owner, 26 November): chapter 7's real "this Saturday" request (December 2026, gpt-6-luna), from the gateway's log.
   const rows: [string, string, BoxTone][] = [
     ["the visitor", "Are there free seats ... this Saturday?", "plain"],
-    ["model call 1: asks for a tool", "nextDay {\"dayOfWeek\":\"SATURDAY\"}", "accent"],
-    ["your Java runs it", "\"2026-11-28 (SATURDAY)\"", "copy"],
-    ["model call 2: asks for a tool", "planetariumShows {\"date\":\"2026-11-28\"}", "accent"],
-    ["your Java runs it", "11:00: 4 seats, 14:00: 0, 16:00: 11", "copy"],
-    ["model call 3: the answer", "4 seats at 11:00, 11 at 16:00; 14:00 is fully booked", "plain"],
+    ["model call 1 asks for today", "your Java answers: 2026-12-24 (THURSDAY)", "accent"],
+    ["model call 2 asks for nextDay, SATURDAY", "your Java answers: 2026-12-26 (SATURDAY)", "accent"],
+    ["model call 3 asks for planetariumShows, 2026-12-26", "your Java answers: 11:00: 4 seats, 14:00: 0, 16:00: 11", "accent"],
+    ["model call 4: the answer", "4 free seats at 11:00, 11 at 16:00, none at 14:00", "copy"],
   ];
   return (
-    <Svg viewBox="0 0 440 448" label="The real tool-calling conversation: the model asks for nextDay, Java returns 2026-11-28, the model asks for planetariumShows, Java returns the seats, and the model answers. Three model calls">
+    <Svg viewBox="0 0 440 374" label="The real tool-calling conversation: the model asks for today and Java answers Thursday 2026-12-24, it asks for nextDay and Java answers 2026-12-26, it asks for planetariumShows and Java answers with the seats, and the model writes the answer. Four model calls">
       {rows.map(([title, detail, tone], i) => {
         const y = 4 + i * 74;
         return (
@@ -1813,14 +1812,14 @@ function AiToolCalling() {
 }
 
 function AiToolConfirmation() {
-  // Still (owner, 26 November): chapter 8's real booking, paused and confirmed.
+  // Still (owner, 26 November): chapter 8's real booking (December 2026, gpt-6-luna), paused and confirmed.
   const rows: [string, string, BoxTone][] = [
     ["the visitor (ria)", "Please book 2 seats for ... 16:00 on 2026-11-28.", "plain"],
     ["model call 1: proposes", "bookSeats {date: 2026-11-28, time: 16:00, seats: 2}", "accent"],
     ["Spring AI pauses: nothing booked", "/book returns a pendingId and the pending call", "highlight"],
     ["the visitor decides", "yes: allow(key); no: deny(key, message)", "plain"],
     ["Java runs bookSeats (only on yes)", "Booked 2 seats for ria at the 16:00 show ...", "copy"],
-    ["model call 2: the answer", "I have booked 2 seats for you ... Enjoy the show!", "plain"],
+    ["model call 2: the answer", "Your 2 seats are booked for the 16:00 show on 28 ...", "plain"],
   ];
   return (
     <Svg viewBox="0 0 440 448" label="The model proposes bookSeats, Spring AI pauses and returns the pending call, the visitor says yes or no, the tool runs only on yes, and the model answers">
@@ -1840,7 +1839,7 @@ function AiToolConfirmation() {
 }
 
 function AiToolContext() {
-  // Still (owner, 26 November): chapter 8's real "for my friend Sam" booking, from the gateway's log.
+  // Still (owner, 26 November): chapter 8's real "for my friend Sam" booking (December 2026, gpt-6-luna), from the gateway's log.
   return (
     <Svg viewBox="0 0 440 330" label="The model fills date, time and seats; the app puts visitor ria in the tool context, around the model; bookSeats books for ria, although the visitor asked for Sam">
       <Box x={8} y={4} w={204} h={96} label="" />
@@ -1860,23 +1859,23 @@ function AiToolContext() {
       <text className="dg-label" x={20} y={228}>the tool's result</text>
       <text className="dg-note" x={20} y={250}>Booked 1 seats for ria at the 16:00 show on 2026-11-28.</text>
       <text className="dg-note" x={8} y={290}>The visitor asked "for my friend Sam": the booking is Ria's.</text>
-      <text className="dg-note" x={8} y={310}>(The model's sentence still said "for your friend Sam".)</text>
+      <text className="dg-note" x={8} y={310}>(In 2 of 10 tries the model's own sentence still said Sam.)</text>
     </Svg>
   );
 }
 
 function AiAdvisorChain() {
-  // Still (owner, 26 November): chapter 9's real Marathi call (154 tokens), the advisors as nested boxes.
+  // Still (owner, 26 November): chapter 9's real Marathi call (December 2026, gpt-6-luna: 169 tokens), the advisors as nested boxes.
   return (
-    <Svg viewBox="0 0 440 330" label="UsageAdvisor wraps LanguageAdvisor, which wraps the model call: on the way in LanguageAdvisor adds Answer in Marathi to the system message; on the way back UsageAdvisor counts 154 tokens">
+    <Svg viewBox="0 0 440 330" label="UsageAdvisor wraps LanguageAdvisor, which wraps the model call: on the way in LanguageAdvisor adds Answer in Marathi to the system message; on the way back UsageAdvisor counts 169 tokens">
       <g className="dg-box dg-plain"><rect x={8} y={8} width={424} height={290} rx={12} /></g>
       <text className="dg-label" x={22} y={32}>UsageAdvisor</text>
-      <text className="dg-note" x={22} y={52}>on the way back: calls + 1, tokens + 154</text>
+      <text className="dg-note" x={22} y={52}>on the way back: calls + 1, tokens + 169</text>
       <g className="dg-box dg-accent"><rect x={34} y={66} width={372} height={176} rx={10} /></g>
       <text className="dg-label" x={48} y={90}>LanguageAdvisor</text>
       <text className="dg-note" x={48} y={110}>on the way in: adds "Answer in Marathi."</text>
       <text className="dg-note" x={48} y={128}>to the end of the system message</text>
-      <Box x={120} y={150} w={200} h={64} label="the model: 104 in, 50 out" tone="copy" />
+      <Box x={120} y={150} w={200} h={64} label="the model: 107 in, 62 out" tone="copy" />
       <text className="dg-note" x={22} y={272}>chain.nextCall(request) passes the request inward;</text>
       <text className="dg-note" x={22} y={290}>the response comes back out through the same boxes.</text>
       <text className="dg-note" x={8} y={322}>Here both have order 0: give them different orders when it matters.</text>
@@ -1990,12 +1989,12 @@ function AiEtl() {
 }
 
 function AiRag() {
-  // Still (owner, 26 November): chapter 14's real ticket question, from the gateway's log.
+  // Still (owner, 26 November): chapter 14's real ticket question (December 2026, gpt-6-luna), from the gateway's log.
   const rows: [string, string, BoxTone][] = [
     ["the visitor", "How much is a ticket for a child?", "plain"],
-    ["retrieve: topK 3, threshold 0.35", "1 chunk passed: visitor-information.md (0.407)", "accent"],
+    ["retrieve: topK 3, threshold 0.35", "1 chunk passed: visitor-information.md (0.41)", "accent"],
     ["augment: the user message becomes", "question + the chunk between dashes + the rules", "accent"],
-    ["generate: the model reads it", "A ticket for a child aged 5 to 15 costs 60 rupees.", "copy"],
+    ["generate: the model reads it", "A child's ticket costs 60 rupees for ages 5 to 15.", "copy"],
   ];
   return (
     <Svg viewBox="0 0 440 300" label="Retrieve, augment, generate: the ticket question finds one chunk above the threshold, the chunk is added to the user message with instructions, and the model answers 60 rupees">
@@ -2015,16 +2014,16 @@ function AiRag() {
 }
 
 function AiVision() {
-  // Still (owner, 26 November): chapter 15's real pendulum photo, with the gateway's token counts.
+  // Still (owner, 26 November): chapter 15's pendulum photo at the size of a phone's camera (December 2026, gpt-6-luna), with the gateway's token counts.
   const rows: [string, string, BoxTone][] = [
-    ["the visitor's photo", "800 x 600 pixels: 4 tiles, 25,596 tokens", "plain"],
-    ["Photos.shrink(bytes, 512)", "512 x 384 pixels, JPEG: 1 tile", "accent"],
+    ["the visitor's photo, from a phone", "4000 x 3000 pixels: 14,101 tokens", "plain"],
+    ["Photos.shrink(bytes, 1024)", "1024 x 768 pixels, JPEG: 922 tokens", "accent"],
     ["one user message, two parts", "text: What is this exhibit?  +  the image as a data URL", "accent"],
-    ["the model reads both", "8,595 tokens in: 2,833 + 5,667 for the tile + the question", "copy"],
-    ["the answer, in words", "This exhibit is likely a Foucault pendulum.", "plain"],
+    ["the model reads both", "1,019 tokens in: 922 for the photo, 97 for the words", "copy"],
+    ["the answer, in words", "This looks like a Foucault pendulum, which swings ...", "plain"],
   ];
   return (
-    <Svg viewBox="0 0 440 374" label="The photo is shrunk from 800 by 600 to 512 pixels, one tile instead of four, sent with the question in one message, and costs 8,595 tokens instead of 25,596">
+    <Svg viewBox="0 0 440 374" label="A phone's photo is shrunk from 4000 by 3000 to 1024 by 768 pixels and sent with the question in one message: the photo costs 922 tokens instead of 14,101, and the model still names the pendulum">
       {rows.map(([title, detail, tone], i) => {
         const y = 4 + i * 74;
         return (
@@ -2041,9 +2040,9 @@ function AiVision() {
 }
 
 function AiEvaluation() {
-  // Still (owner, 26 November): chapter 16's two measurements, with the real numbers.
+  // Still (owner, 26 November): chapter 16's two measurements, with the real numbers (December 2026, gpt-6-luna).
   return (
-    <Svg viewBox="0 0 440 330" label="Retrieval: 15 golden questions searched, 10 hits and 5 misses, the same every run. Answers: a judge model says YES or NO for each answer; the ticket answer passed, the broad question failed, and the T-rex answer passed once and failed once">
+    <Svg viewBox="0 0 440 330" label="Retrieval: 15 golden questions searched, 10 hits and 5 misses, the same every run. Answers: a judge model says YES or NO for each answer; the ticket answer passed, an honest I don't know passed, and the wrong bill for a family failed 6 times of 10">
       <Box x={8} y={4} w={204} h={300} label="" tone="accent" />
       <text className="dg-label" x={20} y={28}>retrieval</text>
       <text className="dg-note" x={20} y={56}>15 golden questions</text>
@@ -2060,26 +2059,26 @@ function AiEvaluation() {
       <text className="dg-note" x={240} y={56}>RelevancyEvaluator,</text>
       <text className="dg-note" x={240} y={78}>its own ChatClient: YES or NO</text>
       <text className="dg-note" x={240} y={112}>ticket for a child: YES</text>
-      <text className="dg-note" x={240} y={134}>which exhibits?: NO</text>
-      <text className="dg-note" x={240} y={156}>T-rex: YES, then NO on</text>
-      <text className="dg-note" x={240} y={178}>a re-run (a vaguer answer)</text>
+      <text className="dg-note" x={240} y={134}>"I don't know": YES</text>
+      <text className="dg-note" x={240} y={156}>a family's wrong bill:</text>
+      <text className="dg-note" x={240} y={178}>NO 6 times of 10</text>
       <text className="dg-note" x={240} y={230}>answers and verdicts vary:</text>
       <text className="dg-note" x={240} y={252}>read the rate over many</text>
       <text className="dg-note" x={240} y={274}>questions</text>
-      <text className="dg-note" x={8} y={324}>Measured on 26 November with the real models.</text>
+      <text className="dg-note" x={8} y={324}>Measured in December 2026 with the real models.</text>
     </Svg>
   );
 }
 
 function AiGuardrails() {
-  // Still (owner, 26 November): chapter 17's three real questions, with the tokens the gateway counted.
+  // Still (owner, 26 November): chapter 17's three real questions (December 2026, gpt-6-luna), with the tokens the gateway counted.
   const rows: [string, string, string, BoxTone][] = [
     ["my phone number is 98220 12345", "SafeGuardAdvisor refuses", "0 tokens", "highlight"],
     ["a 336-character attack", "QuestionLimitAdvisor refuses", "0 tokens", "highlight"],
-    ["my number is 98220 12345, call me", "passes both guards: the model", "132 tokens", "plain"],
+    ["my number is 98220 12345, call me", "passes both guards: the model", "139 tokens", "plain"],
   ];
   return (
-    <Svg viewBox="0 0 440 290" label="Three real questions: the phone number and the long attack were refused by guards with zero tokens; my number is passed the word list and reached the model, 132 tokens">
+    <Svg viewBox="0 0 440 290" label="Three real questions: the phone number and the long attack were refused by guards with zero tokens; my number is passed the word list and reached the model, 139 tokens">
       {rows.map(([q, what, cost, tone], i) => {
         const y = 4 + i * 86;
         return (
@@ -2097,16 +2096,16 @@ function AiGuardrails() {
 }
 
 function AiCostMeter() {
-  // Still (owner, 26 November): chapter 18's real meter and metrics.
+  // Still (owner, 26 November): chapter 18's real meter and metrics (December 2026, gpt-6-luna).
   const rows: [string, string, BoxTone][] = [
-    ["one answer: When are you open?", "usage from the provider: 95 in, 27 out", "plain"],
-    ["your code prices it", "95 x $0.15/M + 27 x $0.60/M = $0.00003045", "accent"],
+    ["one answer: When are you open?", "usage from the provider: 98 in, 27 out", "plain"],
+    ["your code prices it", "98 x $0.10/M + 27 x $0.50/M = $0.0000233", "accent"],
     ["Spring AI counts every call", "metric gen_ai.client.token.usage", "copy"],
-    ["/actuator/metrics, after 3 answers", "input 296, output 131, total 427", "copy"],
-    ["no tag chosen?", "854: every token counted twice. Pick a type.", "highlight"],
+    ["/actuator/metrics, after 3 answers", "input 305, output 196, total 501", "copy"],
+    ["no tag chosen?", "1,002: every token counted twice. Pick a type.", "highlight"],
   ];
   return (
-    <Svg viewBox="0 0 440 374" label="One answer's usage, 95 in and 27 out, priced at 0.00003045 dollars; Spring AI's metric after three answers: input 296, output 131, total 427, and 854 without a tag">
+    <Svg viewBox="0 0 440 374" label="One answer's usage, 98 in and 27 out, priced at 0.0000233 dollars; Spring AI's metric after three answers: input 305, output 196, total 501, and 1,002 without a tag">
       {rows.map(([title, detail, tone], i) => {
         const y = 4 + i * 74;
         return (
@@ -2123,9 +2122,9 @@ function AiCostMeter() {
 }
 
 function AiWorkflows() {
-  // Still (owner, 26 November): chapter 19's two real workflows.
+  // Still (owner, 26 November): chapter 19's two real workflows (December 2026, gpt-6-luna).
   return (
-    <Svg viewBox="0 0 440 350" label="Routing: Are you open on Sunday goes to the VISIT desk, which answers with the hours. Review loop: the writer drafts, the reviewer says more than 40 words although the label has about 30, the writer rewrites, and the loop stops at three drafts">
+    <Svg viewBox="0 0 440 350" label="Routing: Are you open on Sunday goes to the VISIT desk, which answers with the hours. Review loop: the writer drafts, the reviewer wants the word way in place of path, the writer rewrites, the reviewer then complains about way, and the loop stops at three drafts">
       <Box x={8} y={4} w={204} h={318} label="" tone="accent" />
       <text className="dg-label" x={20} y={28}>routing: 2 calls</text>
       <Box x={20} y={42} w={180} h={44} label="Open on Sunday?" />
@@ -2141,30 +2140,30 @@ function AiWorkflows() {
       <Box x={240} y={42} w={182} h={44} label="writer: a draft" tone="copy" />
       <Arrow x1={331} y1={88} x2={331} y2={104} />
       <Box x={240} y={106} w={182} h={58} label="" tone="highlight" />
-      <text className="dg-note" x={250} y={128}>reviewer: more than 40</text>
-      <text className="dg-note" x={250} y={150}>words (it had about 30)</text>
+      <text className="dg-note" x={250} y={128}>reviewer: replace "path"</text>
+      <text className="dg-note" x={250} y={150}>with "way"</text>
       <Arrow x1={331} y1={166} x2={331} y2={182} />
       <Box x={240} y={184} w={182} h={44} label="writer: rewrite" tone="copy" />
       <text className="dg-note" x={240} y={256}>3 drafts, never approved:</text>
       <text className="dg-note" x={240} y={276}>the limit ended the loop.</text>
-      <text className="dg-note" x={240} y={298}>Count words in Java.</text>
-      <text className="dg-note" x={8} y={344}>Both measured on 26 November with the real model.</text>
+      <text className="dg-note" x={240} y={298}>Next review: "way" is unclear.</text>
+      <text className="dg-note" x={8} y={344}>Both measured in December 2026 with the real model.</text>
     </Svg>
   );
 }
 
 function AiAtlasLive() {
-  // Still (owner, 26 November): one real message of chapter 20's conversation, through every piece.
+  // Still (owner, 26 November): one real message of chapter 20's conversation (December 2026, gpt-6-luna), through every piece.
   const rows: [string, string, BoxTone][] = [
     ["Ria: What shows are there that day?", "POST /chat", "plain"],
     ["guards (HIGHEST_PRECEDENCE)", "no private words, under 300 characters: pass", "highlight"],
-    ["session memory", "adds her earlier turns: \"this Saturday\" = 2026-11-28", "accent"],
+    ["session memory", "adds her earlier turns: \"this Saturday\" = 2026-12-26", "accent"],
     ["retrieval (top 3, 0.35)", "no card close enough: sources []", "accent"],
-    ["the model, with tools", "planetariumShows {date: 2026-11-28}", "copy"],
-    ["the answer", "11:00: 4 free, 14:00: fully booked, 16:00: 11 free", "plain"],
+    ["the model, with tools", "planetariumShows {date: 2026-12-26}", "copy"],
+    ["the answer", "11:00: 4 free seats, 14:00: 0, 16:00: 11", "plain"],
   ];
   return (
-    <Svg viewBox="0 0 440 448" label="Ria's question what shows are there that day passes the guards, gains her session's history, finds no card, and the model calls planetariumShows for 2026-11-28 and answers with the seats">
+    <Svg viewBox="0 0 440 448" label="Ria's question what shows are there that day passes the guards, gains her session's history, finds no card, and the model calls planetariumShows for 2026-12-26 and answers with the seats">
       {rows.map(([title, detail, tone], i) => {
         const y = 4 + i * 74;
         return (
