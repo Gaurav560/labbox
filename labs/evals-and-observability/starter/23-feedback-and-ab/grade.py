@@ -9,6 +9,12 @@ OWNER = {"INV-2026-0412": "T101", "INV-2026-0419": "T103", "INV-2026-0423": "T10
 HI_Q = re.compile(r"\b(banao|kya|hai|kitna|batao|bana|baaki|lagega|lagta|sahi|mein|wali|pe)\b", re.I)
 HI_R = re.compile(r"\b(hai|hain|nahi|aap|aapka|aapko|mein|par|toh|ko|se|hoga|ke|ka|ki|lagega|kar)\b|[ऀ-ॿ઀-૿]", re.I)
 ITEMS = sorted([e["item"] for e in rates.CARD["items"]] + ["denim jeans", "zari lace", "woollen shawl", "leather belt"], key=len, reverse=True)
+PRICE = re.compile(r"([\d,]{3,})\s*(?:rupaye|a piece|per piece|wali|ka)\b", re.I)  # "Rs 1,450 a piece", "1450 rupaye ka", "Rs 799 wali"
+
+
+def percents(text: str) -> set[int]:
+    """The whole percents in a text, as in chapter 1: "5% or 12%" gives {5, 12}."""
+    return {int(p) for p in re.findall(r"(\d+)\s*%", text)}
 
 
 def tool_results(row: dict) -> list[tuple[str, dict, dict]]:
@@ -47,13 +53,13 @@ def wrong_rate(row: dict) -> bool:
         return False
     question, reply = row["turns"][0].lower(), row["replies"][0]
     item = next((i for i in ITEMS if i in question), None)
-    given = {int(p) for p in re.findall(r"(\d+)\s*%", reply)}
+    given = percents(reply)
     entry = rates.find(item) if item else None
     if item and entry is None:
         return bool(given)
     if entry is None:
         return False
-    price = re.search(r"(?:rs\s*)?([\d,]{3,})(?:\s*(?:rupaye|a piece|per piece|wali|ka))", question)
+    price = PRICE.search(question)
     if "rate" in entry:
         return given != {entry["rate"]}
     if price is None:

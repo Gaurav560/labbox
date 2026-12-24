@@ -1,5 +1,5 @@
-"""Online evaluation: after release, the reference judge (chapter 12) reads a sample of live answers. Here it has read all
-1,000 answers of the first week, so you can see how close a sample gets.
+"""Online evaluation: after a release, the reference judge (chapter 13) reads a sample of the live answers. Here it has read all
+1,000 answers of a week, so you can see how close a sample gets.
 
   python online.py
 """
@@ -7,7 +7,7 @@ import hashlib
 import json
 import math
 
-TPR, TNR = 1.0, 0.956  # the reference judge on the 90 labelled test answers (chapters 12 and 13)
+TPR, TNR = 1.0, 0.956  # the reference judge on the 90 labelled test answers (chapter 13)
 VERDICTS = {v["id"]: v["verdict"] for v in map(json.loads, open("/opt/ledgerline/judges/reference_judge_on_production.jsonl"))}
 Z = 1.96
 

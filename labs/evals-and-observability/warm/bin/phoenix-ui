@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
 """phoenix-ui: makes Phoenix (the service beside your lab machine) reachable on this machine's port 6006, so the Phoenix
-preview tab can show it. It copies bytes both ways and changes nothing. Run it in the background: phoenix-ui &"""
+preview tab can show it. It copies bytes both ways and changes nothing.
+
+  phoenix-ui         start it; it goes on in the background, also when you close this terminal
+  phoenix-ui stop    stop it
+"""
 import asyncio
 import os
+import signal
+import socket
+import sys
+import time
+import urllib.request
 
 TARGET = (os.environ.get("PHOENIX_HOST", "phoenix"), 6006)
+PID = "/tmp/phoenix-ui.pid"
 
 
 async def pipe(reader, writer):
@@ -27,11 +37,57 @@ async def handle(client_r, client_w):
     await asyncio.gather(pipe(client_r, up_w), pipe(up_r, client_w))
 
 
-async def main():
+async def serve():
     server = await asyncio.start_server(handle, "0.0.0.0", 6006)
-    print("Phoenix is on port 6006 now: open the Phoenix preview tab.", flush=True)
     async with server:
         await server.serve_forever()
 
 
-asyncio.run(main())
+def running() -> bool:
+    with socket.socket() as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", 6006)) == 0
+
+
+def phoenix_answers() -> bool:
+    try:
+        return urllib.request.urlopen(f"http://{TARGET[0]}:{TARGET[1]}/healthz", timeout=2).status == 200
+    except OSError:
+        return False
+
+
+def start_in_background():
+    if os.fork() == 0:
+        os.setsid()  # a session of its own, so closing the terminal does not stop it
+        null = os.open(os.devnull, os.O_RDWR)
+        for fd in (0, 1, 2):
+            os.dup2(null, fd)
+        with open(PID, "w") as f:
+            f.write(str(os.getpid()))
+        asyncio.run(serve())
+        os._exit(0)
+    for _ in range(50):
+        if running():
+            return
+        time.sleep(0.1)
+    sys.exit("phoenix-ui could not open port 6006.")
+
+
+if sys.argv[1:] == ["stop"]:
+    try:
+        os.kill(int(open(PID).read()), signal.SIGTERM)
+        print("stopped")
+    except (OSError, ValueError):
+        print("not running")
+    sys.exit()
+if not running():
+    start_in_background()
+if not phoenix_answers():
+    print("Phoenix is still starting. That can take a minute or two.", flush=True)
+    for _ in range(90):
+        if phoenix_answers():
+            break
+        time.sleep(2)
+    else:
+        sys.exit(f"Phoenix does not answer at http://{TARGET[0]}:{TARGET[1]}. Run phoenix-ui again in a minute.")
+print("Phoenix is on port 6006 now: open the Phoenix preview tab.")

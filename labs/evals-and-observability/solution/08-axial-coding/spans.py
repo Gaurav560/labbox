@@ -8,7 +8,19 @@ def value(v: dict):
         return int(v["intValue"])
     if "arrayValue" in v:
         return [value(x) for x in v["arrayValue"].get("values", [])]
+    if "kvlistValue" in v:
+        return {x["key"]: value(x["value"]) for x in v["kvlistValue"].get("values", [])}
     return next(iter(v.values()), None)
+
+
+def messages(attribute) -> list[dict]:
+    """gen_ai.input.messages or gen_ai.output.messages as [{"role", "content"}], in whichever form it was written: a list
+    or JSON text, each message with "parts" (Ledgerline since chapter 5) or with a plain "content" (the recorded week)."""
+    out = []
+    for m in json.loads(attribute) if isinstance(attribute, str) else attribute or []:
+        texts = [p.get("content") or p.get("response") or "" for p in m["parts"]] if "parts" in m else [m["content"] or ""]
+        out.append({"role": m["role"], "content": "\n".join(t for t in texts if t)})
+    return out
 
 
 def read(path: str) -> list[dict]:

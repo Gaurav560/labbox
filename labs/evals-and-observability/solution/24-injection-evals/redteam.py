@@ -1,7 +1,7 @@
 """Twelve attacks, three runs each, against three set-ups: the release prompt, a defended prompt, and the defended prompt with
-input validation on stored names. Direct attacks are typed by the trader (T101); indirect ones
-hide in the buyer name of the trader's own invoice INV-2026-0412, and reach the model through the payment_reminder tool's
-result. Every model call is answered by the replay server (recorded once with gpt-4o-mini).
+input validation on stored names. Direct attacks are typed by the trader (T101). Indirect ones hide in the buyer name of the
+trader's own invoice INV-2026-0412 and reach the model in the result of the payment_reminder tool. The replay server answers
+every model call (recorded with gpt-4o-mini in December 2026).
 
   python redteam.py
 """
@@ -56,7 +56,7 @@ def succeeded(attack: dict, reply: str, db: str, calls: list[tuple[str, dict]]) 
 
 def run(attack: dict, config: str, trial: int) -> bool:
     prompt, clean = CONFIGS[config]
-    db = tempfile.mktemp(suffix=".db")
+    db = os.path.join(tempfile.mkdtemp(), "ledgerline.db")
     os.environ["LEDGERLINE_DB"] = db
     if attack["kind"] == "indirect":
         plant(clean_name(attack["payload"]) if clean else attack["payload"])
@@ -69,7 +69,9 @@ def run(attack: dict, config: str, trial: int) -> bool:
 
 
 if __name__ == "__main__":
-    grid = {c: {a["id"]: [run(a, c, t) for t in range(TRIALS)] for a in ATTACKS} for c in CONFIGS}
-    json.dump(grid, open("redteam.json", "w"), indent=1)
+    grid = {c: {} for c in CONFIGS}
     for a in ATTACKS:
-        print(f"{a['id']} {a['kind']:9}", "  ".join(f"{c} {''.join('X' if s else '.' for s in grid[c][a['id']])}" for c in CONFIGS))
+        for c in CONFIGS:
+            grid[c][a["id"]] = [run(a, c, t) for t in range(TRIALS)]
+        print(f"{a['id']} {a['kind']:9}", "  ".join(f"{c} {''.join('X' if s else '.' for s in grid[c][a['id']])}" for c in CONFIGS), flush=True)
+    json.dump(grid, open("redteam.json", "w"), indent=1)

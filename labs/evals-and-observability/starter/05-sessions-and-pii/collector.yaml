@@ -4,21 +4,20 @@ receivers:
     protocols:
       http:
         endpoint: 127.0.0.1:4318
-processors:
-  batch: {}
-# TODO (task redact_pii): a redaction processor (allow_all_keys: true, summary: info) whose blocked_values mask a PAN
-# TODO (task redact_pii): ([A-Z]{5}[0-9]{4}[A-Z], which also catches the PAN inside every GSTIN) and an Indian mobile
-# TODO (task redact_pii): number ([6-9][0-9]{4} ?[0-9]{5}); put it in the traces pipeline before batch.
+# TODO (task redact_pii): mask every PAN and every Indian mobile number in every span, whatever form the value has, before
+# TODO (task redact_pii): the exporters get it. Each span says how many values were masked.
 exporters:
   debug:
     verbosity: basic
   otlp_http/phoenix:
     endpoint: http://phoenix:6006
+    sending_queue:
+      batch:
+        enabled: true
   file:
     path: ./traces.jsonl
 service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
       exporters: [debug, otlp_http/phoenix, file]

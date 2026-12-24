@@ -16,8 +16,8 @@ class BaggageToAttributes(SpanProcessor):
     """Copies the KEYS baggage entries onto every span when it starts."""
 
     def on_start(self, span, parent_context=None):
-        # TODO (task conversation_ids): for each key in KEYS, read baggage.get_baggage(key, parent_context) and, when it is
-        # TODO (task conversation_ids): not None, span.set_attribute(key, value).
+        # TODO (task conversation_ids): copy the KEYS entries from the baggage onto this new span. A span that starts
+        # TODO (task conversation_ids): outside a trader's turn finds nothing in the baggage, and stays as it is.
         pass
 
 

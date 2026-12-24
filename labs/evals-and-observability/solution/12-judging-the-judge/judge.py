@@ -2,7 +2,7 @@
 an item the card does not cover? It reads the question, the reference (the tool results the answer should rest on) and
 the answer, writes a critique, then a verdict. Uses the real model through the LabBox gateway.
 
-  python judge.py            judge the train split (20 answers, about 14,000 tokens of your daily budget)
+  python judge.py            judge the train split (20 answers, about 7,000 tokens of your daily budget)
 """
 import json
 import os

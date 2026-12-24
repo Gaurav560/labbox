@@ -19,9 +19,14 @@ LABEL = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
 
 def collect() -> str:
     """Run the Collector, send it every trace, and return what its Prometheus endpoint serves."""
-    col = subprocess.Popen(["otelcol-labbox", "--config", "collector.yaml"], stdout=subprocess.DEVNULL, stderr=open("collector.log", "w"))
+    # The Collector serves metrics about itself too, on :8888. Switched off here: one that still runs from chapter 3 has that port.
+    command = ["otelcol-labbox", "--config", "collector.yaml", "--set=service.telemetry.metrics.level=none"]
+    col = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=open("collector.log", "w"))
     try:
         for _ in range(50):
+            if col.poll() is not None:
+                log = open("collector.log").read()
+                raise SystemExit("The Collector does not start with your collector.yaml. " + " ".join(log[max(0, log.rfind("Error:")):].split()))
             try:
                 urllib.request.urlopen("http://127.0.0.1:4320/", timeout=1)
             except urllib.error.HTTPError:
@@ -65,27 +70,27 @@ def exact(operation: str, q: float) -> float:
 
 
 def buckets(all_samples: list[tuple[str, dict, float]], operation: str) -> list[tuple[float, float]]:
-    # TODO (task span_metrics): the METRIC samples whose gen_ai_operation_name is operation, summed by their "le" label
-    # TODO (task span_metrics): across every other label (the week's six service instances), as (upper bound, count)
-    # TODO (task span_metrics): sorted by bound; le="+Inf" is float("inf"). This is sum by (le) in PromQL.
+    # TODO (task span_metrics): one histogram for this operation, over all six processes: (upper bound in ms, count), the smallest bound
+    # TODO (task span_metrics): first. all_samples holds every series of every process, and other metrics too.
     return []
 
 
 def histogram_quantile(q: float, cumulative: list[tuple[float, float]]) -> float:
-    # TODO (task span_metrics): what Prometheus does: rank = q * the +Inf count; find the first bucket whose count reaches
-    # TODO (task span_metrics): the rank and interpolate linearly between the previous bound (0 for the first) and its
-    # TODO (task span_metrics): bound; if that bucket is +Inf, return the last finite bound. Round to 1 place.
+    # TODO (task span_metrics): the quantile q of such a histogram, estimated as in the worked example, rounded to 1 place.
     return 0.0
 
 
 if __name__ == "__main__":
     all_samples = samples(collect())
     if not any(name == METRIC for name, _, _ in all_samples):
-        raise SystemExit("no span metrics on :8889: is the span_metrics connector in both pipelines? (see collector.log)")
+        raise SystemExit("No span metrics on :8889. Is span_metrics an exporter of the traces pipeline and the receiver of a metrics pipeline, and "
+                         "is its metrics_flush_interval 1s?")
     board = {}
     for op in ("invoke_agent", "chat", "execute_tool"):
         b = buckets(all_samples, op)
-        board[op] = {"calls": int(b[-1][1]) if b else 0, "p50": histogram_quantile(0.5, b), "p95": histogram_quantile(0.95, b),
+        if not b:
+            raise SystemExit(f'buckets() returned nothing for "{op}". Is gen_ai.operation.name one of the dimensions in collector.yaml?')
+        board[op] = {"calls": int(b[-1][1]), "p50": histogram_quantile(0.5, b), "p95": histogram_quantile(0.95, b),
                      "exact_p50": exact(op, 0.5), "exact_p95": exact(op, 0.95)}
     json.dump(board, open("dashboard.json", "w"), indent=1)
     print(f"{'operation':14}{'calls':>7}{'p50':>9}{'p95':>9}{'exact p50':>11}{'exact p95':>11}")

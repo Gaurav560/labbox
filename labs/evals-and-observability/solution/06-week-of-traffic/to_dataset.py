@@ -8,8 +8,6 @@ import sys
 
 import spans
 
-PRICES = json.load(open("prices.json"))
-
 
 def rows(path: str) -> list[dict]:
     by_conv: dict[str, list[dict]] = {}
@@ -22,7 +20,7 @@ def rows(path: str) -> list[dict]:
         group = by_conv[cid]
         chats = [s for s in group if s["name"].startswith("chat ")]
         last = max(chats, key=lambda s: s["end_ns"])
-        messages = json.loads(last["attributes"]["gen_ai.input.messages"]) + json.loads(last["attributes"]["gen_ai.output.messages"])
+        messages = spans.messages(last["attributes"]["gen_ai.input.messages"]) + spans.messages(last["attributes"]["gen_ai.output.messages"])
         retrieved, errors = [], 0
         for m in messages:
             if m["role"] == "tool":

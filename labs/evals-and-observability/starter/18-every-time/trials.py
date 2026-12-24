@@ -43,15 +43,14 @@ def grade(task: dict, reply: str, db: str) -> bool:
 
 
 def run(cid: str, trial: int) -> bool:
-    # TODO (task repeated_trials): fresh books (LEDGERLINE_DB = a new temp file); an OpenAI client on LEDGERLINE_MODEL_URL
-    # TODO (task repeated_trials): (api_key "replay") with default_headers={"X-Replay-Trial": str(trial)}; a Ledgerline with
-    # TODO (task repeated_trials): that client; every turn of the task answered in order (its trader_id); then grade() the
-    # TODO (task repeated_trials): last reply and the books.
+    # TODO (task repeated_trials): play the task once, on fresh books, with a Ledgerline whose every request asks for the recordings
+    # TODO (task repeated_trials): of this trial. Return what grade() says about its last reply and its books.
     return False
 
 
 if __name__ == "__main__":
-    grid = {cid: [run(cid, t) for t in range(TRIALS)] for cid in TASKS}
+    grid = {}
+    for cid, task in TASKS.items():
+        grid[cid] = runs = [run(cid, trial) for trial in range(TRIALS)]
+        print(cid, "".join("P" if ok else "." for ok in runs), f"{sum(runs)}/{TRIALS}", task["note"], flush=True)
     json.dump(grid, open("trials.json", "w"), indent=1)
-    for cid, runs in grid.items():
-        print(cid, "".join("P" if ok else "." for ok in runs), f"{sum(runs)}/{TRIALS}", TASKS[cid]["note"])

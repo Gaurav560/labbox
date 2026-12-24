@@ -1,5 +1,6 @@
-"""Chapter 11 (model tasks): the judge's instructions and messages, its train verdicts, and the pairwise run's records.
-The verdicts come from the learner's own run through the gateway; the check reads them, it cannot repeat them offline."""
+"""Chapter 11 (model tasks): the judge's instructions and messages, its train verdicts, and the pairwise comparison with its
+records. The verdicts come from the learner's own run through the gateway: the check reads them, it cannot repeat them offline.
+What can be tested without a model (the messages, the arithmetic of the two orders) is tested here."""
 import json
 import os
 
@@ -7,61 +8,102 @@ import r
 
 ITEMS = {i["id"]: i for i in json.load(open("/opt/ledgerline/judges/judge_set.json"))}
 TRAIN = sorted(i for i, x in ITEMS.items() if x["split"] == "train")
-PAIRS = [p["id"] for p in json.load(open("/opt/ledgerline/judges/pairs.json"))]
+PAIRS = {p["id"]: p for p in json.load(open("/opt/ledgerline/judges/pairs.json"))}
+
+
+def words(messages) -> str:
+    """Everything the judge would read, as plain text."""
+    return "\n".join(m["content"] if isinstance(m.get("content"), str) else json.dumps(m.get("content"), ensure_ascii=False) for m in messages)
 
 
 def test_rate_card_judge():
     def check():
         import judge
         system = judge.SYSTEM.lower()
-        for word, why in (("json", "ask for JSON, so verdicts can be read by code"), ("critique", "ask for a critique before the verdict"),
-                          ("unknown", "allow \"unknown\" when the reference does not decide it"), ("fail", "name the verdicts pass and fail")):
+        for word, why in (("json", "ask for JSON, so that code can read the verdicts"), ("critique", "ask for a critique before the verdict, under the name that parse() reads"),
+                          ("verdict", "ask for a verdict, under the name that parse() reads"), ("fail", "name the verdicts pass and fail"),
+                          ("unknown", "say when the verdict is \"unknown\"")):
             if word not in system:
                 return r.failed("rate_card_judge", f"SYSTEM should {why}.")
-        item = ITEMS[TRAIN[0]]
-        msgs = judge.build_messages(item)
-        text = json.dumps(msgs, ensure_ascii=False)
-        if not msgs or msgs[0].get("role") != "system" or any(part[:40] not in text for part in (item["question"], item["context"], item["reply"])):
-            return r.failed("rate_card_judge", "build_messages: the system message, then a user message with the question, the reference "
-                            "(item[\"context\"]) and the answer (item[\"reply\"]).")
+        for i in TRAIN:
+            item = {**ITEMS[i], "human": "THE-EXPERTS-LABEL", "critique": "THE-EXPERTS-CRITIQUE"}
+            messages = judge.build_messages(item)
+            if not isinstance(messages, list) or not messages or not all(isinstance(m, dict) and "role" in m for m in messages):
+                return r.failed("rate_card_judge", "build_messages(item) returns the list of messages for one call, each a dict with a role and a content.",
+                                "[{\"role\": ..., \"content\": ...}, ...]", repr(messages)[:120])
+            if messages[0]["role"] not in ("system", "developer") or judge.SYSTEM.strip() not in words(messages[:1]):
+                return r.failed("rate_card_judge", "the first message carries your instructions (SYSTEM), with the role system.", "role system", messages[0]["role"])
+            if "THE-EXPERTS" in words(messages):
+                return r.failed("rate_card_judge", "your messages show the judge the expert's own label or critique. Then it only repeats them. Give it the "
+                                "question, the reference and the answer, and nothing else of the item.")
+            text = words(messages[1:])
+            for key, what in (("question", "the question"), ("context", "the reference (item[\"context\"])"), ("reply", "the answer (item[\"reply\"])")):
+                if item[key].strip() not in text:
+                    return r.failed("rate_card_judge", f"the judge never sees {what} of {i}: it belongs in the user message, word for word.")
         if not os.path.exists("verdicts_train.jsonl"):
-            return r.failed("rate_card_judge", "run python judge.py: it judges the 20 train answers with the real model and writes "
-                            "verdicts_train.jsonl.")
+            return r.failed("rate_card_judge", "your instructions and messages are ready. Now run python judge.py: it judges the 20 train answers "
+                            "with the real model and writes verdicts_train.jsonl.")
         rows = [json.loads(line) for line in open("verdicts_train.jsonl") if line.strip()]
         if sorted(x.get("id") for x in rows) != TRAIN:
-            return r.failed("rate_card_judge", "verdicts_train.jsonl needs one verdict per train answer.", f"{len(TRAIN)} ids", f"{len(rows)} rows")
+            return r.failed("rate_card_judge", "verdicts_train.jsonl needs one verdict per train answer. Did the last run stop half way? Run python judge.py again.",
+                            f"{len(TRAIN)} ids", f"{len(rows)} rows")
         bad = [x["id"] for x in rows if x.get("verdict") not in ("pass", "fail", "unknown") or not x.get("critique")]
         if len(bad) > 2:
-            return r.failed("rate_card_judge", "most verdicts came back without a critique or with an unreadable verdict: check the "
-                            "instructions ask for exactly that JSON.", "pass, fail or unknown, with a critique", f"{len(bad)} unreadable")
+            return r.failed("rate_card_judge", f"{len(bad)} verdicts cannot be read, {bad[0]} for example. Your instructions must ask for JSON with exactly the two "
+                            "names that parse() reads, and a verdict that is one of its three words. Then run python judge.py again.",
+                            "critique and verdict", json.dumps(next(x for x in rows if x["id"] == bad[0]), ensure_ascii=False)[:160])
         agree = sum(1 for x in rows if x["verdict"] == ITEMS[x["id"]]["human"])
-        r.passed("rate_card_judge", f"Your judge read 20 train answers and agreed with the labels on {agree}. Read its critiques where "
-                 "it disagreed: the next chapter measures it properly, on answers you did not tune it on.")
+        advice = ("Read its critiques where it disagreed: the next chapter measures it properly, on answers you did not tune it on." if agree >= 15 else
+                  "That is low: ours agrees on 19. Read the critiques where it disagreed, say more exactly in SYSTEM what counts as a failure, and run it again "
+                  "before you go on.")
+        r.passed("rate_card_judge", f"Your judge read 20 train answers and agreed with the expert on {agree}. {advice}")
     r.task("rate_card_judge", check)
 
 
 def test_pairwise_flips():
     def check():
+        import pairwise
+        pair, real, said = PAIRS["c008"], pairwise.ask, []
+        want = {("A", "B"): ("v1", "v1", False), ("B", "A"): ("v2", "v2", False), ("A", "A"): ("v1", "v2", True), ("B", "B"): ("v2", "v1", True)}
+        try:
+            for (ab, ba), (first, second, flip) in want.items():
+                asked = []
+
+                def ask(client, question, first, second):  # the judge, played by the check: it knows only the order
+                    asked.append((question, first, second))
+                    return ab if first == pair["a"] else ba
+                pairwise.ask = ask
+                got = pairwise.compare(None, dict(pair))
+                if not isinstance(got, dict) or not got:
+                    return r.failed("pairwise_flips", "compare(client, pair) returns an empty record: it should ask the judge and return the fields of the lesson's table.")
+                orders = [(a, b) for _, a, b in asked]
+                if sorted(orders) != sorted([(pair["a"], pair["b"]), (pair["b"], pair["a"])]) or any(q != pair["question"] for q, _, _ in asked):
+                    return r.failed("pairwise_flips", "compare should ask the judge about the pair's question twice: once with v1's answer (pair[\"a\"]) first, once with "
+                                    "v2's (pair[\"b\"]) first.", "v1 first, then v2 first", ", ".join("v1 first" if a == pair["a"] else "v2 first" for a, _ in orders) or "never asked")
+                record = {"id": pair["id"], "ab": ab, "ba": ba, "winner_ab": first, "winner_ba": second, "flip": flip}
+                for k, v in record.items():
+                    if got.get(k) != v:
+                        return r.failed("pairwise_flips", f"the judge says \"{ab}\" when v1 is shown first, and \"{ba}\" when v2 is shown first: then {k} is {v}.", v, got.get(k))
+        finally:
+            pairwise.ask = real
         if not os.path.exists("pairwise.json"):
-            return r.failed("pairwise_flips", "run python pairwise.py: it asks the pairwise judge about ten pairs, in both orders.")
+            return r.failed("pairwise_flips", "compare() is right. Now run python pairwise.py: it asks the real judge about ten pairs, in both orders.")
         data = json.load(open("pairwise.json"))
         rows = data.get("pairs") or []
-        if sorted(x.get("id") for x in rows) != sorted(PAIRS):
-            return r.failed("pairwise_flips", "one record per pair in /opt/ledgerline/judges/pairs.json.", len(PAIRS), len(rows))
+        if sorted(x.get("id") or "" for x in rows) != sorted(PAIRS):
+            return r.failed("pairwise_flips", "pairwise.json needs one record per pair in /opt/ledgerline/judges/pairs.json. Run python pairwise.py again: this file is "
+                            "from before your last change.", f"{len(PAIRS)} records with an id", f"{sum('id' in x for x in rows)}")
         for x in rows:
             if x.get("ab") not in ("A", "B") or x.get("ba") not in ("A", "B"):
-                return r.failed("pairwise_flips", f"{x.get('id')}: \"ab\" and \"ba\" keep the judge's raw answers, A or B.", "A or B", (x.get("ab"), x.get("ba")))
-            want_ab = "v1" if x["ab"] == "A" else "v2"
-            want_ba = "v1" if x["ba"] == "B" else "v2"
-            if x.get("winner_ab") != want_ab or x.get("winner_ba") != want_ba or x.get("flip") != (want_ab != want_ba):
-                return r.failed("pairwise_flips", f"{x['id']}: with v1 shown first, A means v1; with v2 shown first, B means v1. "
-                                "flip is True when the two winners differ.", {"winner_ab": want_ab, "winner_ba": want_ba},
-                                {"winner_ab": x.get("winner_ab"), "winner_ba": x.get("winner_ba")})
+                return r.failed("pairwise_flips", f"{x.get('id')}: the judge answered something else than A or B. Run python pairwise.py again.", "A or B", (x.get("ab"), x.get("ba")))
+            first, second, flip = want[(x["ab"], x["ba"])]
+            if (x.get("winner_ab"), x.get("winner_ba"), x.get("flip")) != (first, second, flip):
+                return r.failed("pairwise_flips", f"{x['id']} in pairwise.json does not follow from its two answers. Run python pairwise.py again: this file is from before "
+                                "your last change.", (first, second, flip), (x.get("winner_ab"), x.get("winner_ba"), x.get("flip")))
         flips = sum(x["flip"] for x in rows)
         if data.get("flips") != flips:
             return r.failed("pairwise_flips", "\"flips\" counts the pairs whose winner changed with the order.", flips, data.get("flips"))
-        firsts = sum(1 for x in rows if x["flip"] and x["ab"] == x["ba"] == "A")
-        r.passed("pairwise_flips", f"{flips} of 10 verdicts changed when the order changed" +
-                 (f", {firsts} of them by always choosing the answer shown first." if firsts else ".") +
-                 " Only the pairs that win in both orders say anything about the answers.")
+        wins = [sum(x["winner_ab"] == x["winner_ba"] == v for x in rows) for v in ("v1", "v2")]
+        r.passed("pairwise_flips", f"{flips} of 10 verdicts changed when the order changed. Only the pairs that one side wins in both orders say anything about the "
+                 f"answers: {wins[0]} for v1, {wins[1]} for v2.")
     r.task("pairwise_flips", check)

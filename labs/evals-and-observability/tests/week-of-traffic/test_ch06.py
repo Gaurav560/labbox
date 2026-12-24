@@ -3,12 +3,37 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 import r
 import reference06
 
 WEEK = "/opt/ledgerline/traces/week_full.jsonl"
+GROUPS = reference06.groups(WEEK)
 REF = reference06.rows(WEEK)
+KEYS = {
+    "trader_id": "\"trader_id\" is the trader whose conversation it is: ledgerline.trader_id on its spans.",
+    "tools": "\"tools\" has the name of every tool that ran, in the order they started.",
+    "retrieved": "\"retrieved\" has the ids of the handbook sections that search_handbook returned, in the order they came.",
+    "tool_errors": "\"tool_errors\" counts the tools' results that have an \"error\".",
+    "turns": "\"turns\" is the number of messages the trader wrote.",
+    "input_tokens": "\"input_tokens\" adds up all model calls of the conversation.",
+    "output_tokens": "\"output_tokens\" adds up all model calls of the conversation."}
+
+
+def wrong_messages(cid: str, got) -> str:
+    """What is wrong with these messages, in words."""
+    chats = [s for s in GROUPS[cid] if s["name"].startswith("chat ")]
+    last = max(chats, key=lambda s: s["end_ns"])
+    if not isinstance(got, list):
+        return "\"messages\" is a list of {\"role\", \"content\"}. spans.messages() makes one from the attribute's value."
+    if got == reference06.messages(last)[:-1]:
+        return "Ledgerline's last reply is missing: the last model call was given everything before it, and its own answer is its output."
+    if len(chats) > 1 and got == [m for c in chats for m in reference06.messages(c)]:
+        return "messages come more than once: every model call was given the whole history again, so one of the calls is enough."
+    if len(chats) > 1 and got == reference06.messages(chats[0]):
+        return "the conversation goes on after these messages: they are from its first model call."
+    return "\"messages\" is the whole conversation, every message once, from the system prompt to Ledgerline's last reply."
 
 
 def test_traces_to_dataset():
@@ -16,43 +41,64 @@ def test_traces_to_dataset():
         if os.path.exists("dataset.jsonl"):
             os.remove("dataset.jsonl")
         p = subprocess.run([sys.executable, "to_dataset.py", WEEK], capture_output=True, text=True, timeout=120)
-        if not os.path.exists("dataset.jsonl"):
-            return r.failed("traces_to_dataset", "to_dataset.py wrote no dataset.jsonl: " + ((p.stderr or p.stdout).strip().splitlines() or ["?"])[-1][:200])
+        if p.returncode or not os.path.exists("dataset.jsonl"):
+            return r.failed("traces_to_dataset", r.unfinished(p, "to_dataset.py", "dataset.jsonl"))
         got = [json.loads(line) for line in open("dataset.jsonl")]
-        if [g.get("conversation_id") for g in got] != [x["conversation_id"] for x in REF]:
-            return r.failed("traces_to_dataset", "one row per conversation id (gen_ai.conversation.id), sorted by id.", f"{len(REF)} rows, c001 first",
-                            f"{len(got)} rows" + (f", {got[0].get('conversation_id')} first" if got else ""))
+        if not got:
+            return r.failed("traces_to_dataset", "rows() returned no rows: one dictionary per conversation.", f"{len(REF)} rows", "0 rows")
+        ids = [g.get("conversation_id") for g in got]
+        if ids != [x["conversation_id"] for x in REF]:
+            if sorted(map(str, ids)) == [x["conversation_id"] for x in REF]:
+                return r.failed("traces_to_dataset", "all conversations are there, but not sorted by conversation id.", "c001, c002, c003, ...", ", ".join(ids[:3]) + ", ...")
+            return r.failed("traces_to_dataset", "one row per conversation: group the spans by gen_ai.conversation.id.", f"{len(REF)} rows, c001 first",
+                            f"{len(got)} rows, {ids[0]} first")
         for want, g in zip(REF, got):
-            for k in ("trader_id", "tools", "retrieved", "tool_errors", "turns", "input_tokens", "output_tokens"):
+            cid = want["conversation_id"]
+            for k, why in KEYS.items():
                 if g.get(k) != want[k]:
-                    return r.failed("traces_to_dataset", f"{want['conversation_id']}: \"{k}\" is not what its spans say.", want[k], g.get(k))
-            if abs((g.get("duration_ms") or 0) - want["duration_ms"]) > 0.11:
-                return r.failed("traces_to_dataset", f"{want['conversation_id']}: duration_ms adds the turns' durations.", want["duration_ms"], g.get("duration_ms"))
+                    return r.failed("traces_to_dataset", f"{cid}: {why}", want[k], g.get(k))
+            if not isinstance(g.get("duration_ms"), (int, float)) or abs(g["duration_ms"] - want["duration_ms"]) > 0.11:
+                return r.failed("traces_to_dataset", f"{cid}: \"duration_ms\" is how long the trader waited: the time of the turns (invoke_agent). "
+                                "The model calls and the tools lie inside that time.", want["duration_ms"], g.get("duration_ms"))
             if g.get("messages") != want["messages"]:
-                return r.failed("traces_to_dataset", f"{want['conversation_id']}: \"messages\" is the input messages of the chat span that ended "
-                                "last, then its output messages.", f"{len(want['messages'])} messages", f"{len(g.get('messages') or [])} messages")
+                return r.failed("traces_to_dataset", f"{cid}: {wrong_messages(cid, g.get('messages'))}", f"{len(want['messages'])} messages",
+                                f"{len(g['messages'])} messages" if isinstance(g.get("messages"), list) else str(g.get("messages"))[:120])
         errors = sum(1 for x in REF if x["tool_errors"])
-        r.passed("traces_to_dataset", f"300 conversations from {sum(x['turns'] for x in REF)} traces, with their messages (PAN masked), tools, "
-                 f"handbook sections, tokens and time; {errors} had a tool return an error.")
+        r.passed("traces_to_dataset", f"300 conversations with {sum(x['turns'] for x in REF)} trader messages, one row each: their messages (PAN "
+                 f"masked), tools, handbook sections, tokens and time. In {errors} of them a tool returned an error.")
     r.task("traces_to_dataset", check)
+
+
+GROUP = {"expensive": "the 7 conversations with the most input_tokens, the largest first",
+         "slow": "the 7 with the longest duration_ms that are not chosen yet, the slowest first",
+         "tool_error": "the first 6 by conversation id with a tool error that are not chosen yet",
+         "random": "80 of the others, drawn by a random.Random with seed 42 from their ids in sorted order"}
 
 
 def test_review_sample():
     def check():
-        if not os.path.exists("dataset.jsonl"):
-            return r.failed("review_sample", "finish to_dataset.py first: the sample is chosen from dataset.jsonl.")
-        if os.path.exists("review.jsonl"):
-            os.remove("review.jsonl")
-        p = subprocess.run([sys.executable, "review_sample.py"], capture_output=True, text=True, timeout=60)
-        if not os.path.exists("review.jsonl"):
-            return r.failed("review_sample", "review_sample.py wrote no review.jsonl: " + ((p.stderr or p.stdout).strip().splitlines() or ["?"])[-1][:200])
-        got = [json.loads(line) for line in open("review.jsonl")]
+        with tempfile.TemporaryDirectory() as books:  # on the right dataset, whatever the first task wrote
+            with open(books + "/dataset.jsonl", "w") as f:
+                f.writelines(json.dumps(x, ensure_ascii=False) + "\n" for x in REF)
+            p = subprocess.run([sys.executable, os.path.abspath("review_sample.py")], capture_output=True, text=True, timeout=60, cwd=books)
+            if p.returncode or not os.path.exists(books + "/review.jsonl"):
+                return r.failed("review_sample", r.unfinished(p, "review_sample.py", "review.jsonl"))
+            got = [json.loads(line) for line in open(books + "/review.jsonl")]
+        ids = [g.get("conversation_id") for g in got]
+        if len(set(ids)) != len(ids):
+            twice = next(c for c in ids if ids.count(c) > 1)
+            return r.failed("review_sample", f"{twice} was chosen twice: every group takes only conversations that are not chosen yet.", 100, len(set(ids)))
+        if len(ids) != 100:
+            return r.failed("review_sample", "the sample has 100 conversations: 20 on purpose and 80 at random.", 100, len(ids))
         want = reference06.sample(REF)
-        if len(got) != 100 or len({g["conversation_id"] for g in got}) != 100:
-            return r.failed("review_sample", "100 different conversations: 20 targeted, then 80 random.", 100, len({g.get("conversation_id") for g in got}))
-        for w, g in zip(want, got):
+        for why, what in GROUP.items():
+            w, g = [[x["conversation_id"] for x in part if x.get("why") == why] for part in (want, got)]
             if g != w:
-                return r.failed("review_sample", f"the sample differs at {w['conversation_id']} ({w['why']}): targeted first in the order "
-                                "expensive, slow, tool_error, then random.Random(42).sample over the sorted rest.", w, g)
+                short = lambda c: ", ".join(map(str, c[:7])) + (", ..." if len(c) > 7 else "")
+                order = " These are the right ones, in another order." if sorted(g) == sorted(w) else ""
+                return r.failed("review_sample", f"\"{why}\": {what}.{order}", short(w), short(g) or "none")
+        if got != want:
+            return r.failed("review_sample", "the groups follow each other in the order of the table: expensive, slow, tool_error, random, and every "
+                            "entry has only \"conversation_id\" and \"why\".", want[0], got[0])
         r.passed("review_sample", "100 conversations to read: the 7 most expensive, the 7 slowest, 6 with a tool error, and 80 at random.")
     r.task("review_sample", check)

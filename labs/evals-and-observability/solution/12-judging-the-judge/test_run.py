@@ -1,5 +1,5 @@
 """The one run on the test split: freeze your judge (its instructions, by hash), run it on the first 30 test answers with
-the real model (about 21,000 tokens of your daily budget), and measure it. Change the judge after this, and the test
+the real model (about 10,000 tokens of your daily budget), and measure it. Change the judge after this, and the test
 split no longer tells you anything new about it.
 
   python test_run.py

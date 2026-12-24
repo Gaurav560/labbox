@@ -1,5 +1,5 @@
 """Grade the outcome, not the path: run five invoice requests through Ledgerline (the replay server answers), each on fresh
-books, then look at the books. One new draft invoice for the right buyer with the right total passes, whatever tools
+books, then read the books. One new draft invoice for the right buyer with the right total passes, whatever tools
 Ledgerline called on the way.
 
   python end_state.py
@@ -30,15 +30,14 @@ def expected_total(question: str, trader_id: str) -> float:
 
 
 def grade(db: str, buyer: str, expected: float) -> dict:
-    # TODO (task end_state): open the database and read the invoices with status "draft" (the new ones) for this buyer
-    # TODO (task end_state): (buyer_gstin). Return {"invoices": how many, "total": their total summed (rounded to 2),
-    # TODO (task end_state): "expected": expected, "pass": exactly one, with a total within 0.01 of expected}.
+    # TODO (task end_state): what are the new invoices of this buyer in the database file db, and is it exactly one with the
+    # TODO (task end_state): expected total? The lesson names the four keys of the result.
     return {}
 
 
 def run(cid: str) -> dict:
-    # TODO (task end_state): fresh books (LEDGERLINE_DB = a new temp file), a fresh Ledgerline, every turn of the
-    # TODO (task end_state): conversation answered in order (its trader), then grade(db, the buyer's GSTIN, expected_total).
+    # TODO (task end_state): play this conversation on fresh books with a new Ledgerline, every turn in order, and return the
+    # TODO (task end_state): grade of what it left behind.
     return {}
 
 

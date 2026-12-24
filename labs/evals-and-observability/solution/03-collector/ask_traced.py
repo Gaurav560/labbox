@@ -8,7 +8,7 @@ import tempfile
 from ledgerline import telemetry
 
 provider = telemetry.setup()
-os.environ.setdefault("LEDGERLINE_DB", tempfile.mktemp(suffix=".db"))
+os.environ.setdefault("LEDGERLINE_DB", os.path.join(tempfile.mkdtemp(), "ledgerline.db"))
 from ledgerline.agent import Ledgerline  # noqa: E402
 
 bot = Ledgerline()

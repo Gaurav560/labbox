@@ -1,5 +1,5 @@
-"""Thumbs up and down: what do traders' taps say about quality? The taps here are simulated for the course from the
-expert's labels (traders tap more often after a bad answer, and dislike refusals); the expert's labels are the truth.
+"""Thumbs up and down: what do traders' taps say about quality? The taps are simulated for this course from the expert's labels
+(traders tap more often after a bad answer, and dislike refusals). The expert's labels are the truth.
 
   python feedback.py
 """

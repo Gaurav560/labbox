@@ -2,19 +2,23 @@ dist:
   name: otelcol-labbox
   description: "The Collector for Evals and observability, with only the parts the course uses"
   output_path: /out
+# Collector 0.167.0. Two of its parts are stable and count their versions from 1.0: the OTLP receiver (v1.73.0) and the
+# transform processor (v1.6.0). All these numbers come from the manifest of that release, in
+# github.com/open-telemetry/opentelemetry-collector-releases. The batch processor is deprecated since 24 November 2026 (its
+# removal is planned for May 2027): it stays here only so that a config written before still starts.
 receivers:
-  - gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.166.0
+  - gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v1.73.0
 processors:
-  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.166.0
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.166.0
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.166.0
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/redactionprocessor v0.166.0
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/probabilisticsamplerprocessor v0.166.0
+  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.167.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.167.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v1.6.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/redactionprocessor v0.167.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/probabilisticsamplerprocessor v0.167.0
 exporters:
-  - gomod: go.opentelemetry.io/collector/exporter/debugexporter v0.166.0
-  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.166.0
-  - gomod: go.opentelemetry.io/collector/exporter/otlpexporter v0.166.0
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/fileexporter v0.166.0
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/prometheusexporter v0.166.0
+  - gomod: go.opentelemetry.io/collector/exporter/debugexporter v0.167.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.167.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlpexporter v0.167.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/fileexporter v0.167.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/prometheusexporter v0.167.0
 connectors:
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.167.0

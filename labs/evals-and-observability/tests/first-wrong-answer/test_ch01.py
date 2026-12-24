@@ -1,4 +1,6 @@
 """Chapter 1: the ten answers, and three assertions that catch planted mistakes but pass on honest answers."""
+import contextlib
+import io
 import json
 import os
 import re
@@ -20,12 +22,35 @@ def run_learner_questions():
     return None
 
 
+def books_used() -> list[str | None] | None:
+    """The database file each question was asked on, or None when the learner's file has no main() to run again."""
+    import run_questions
+    from ledgerline import agent
+    if not callable(getattr(run_questions, "main", None)):
+        return None
+    seen, real = [], agent.Ledgerline.answer
+
+    def spy(self, *args, **kwargs):
+        seen.append(os.environ.get("LEDGERLINE_DB"))
+        return real(self, *args, **kwargs)
+    agent.Ledgerline.answer = spy
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            run_questions.main()
+    finally:
+        agent.Ledgerline.answer = real
+    return seen
+
+
 def test_run_questions():
     def check():
         out = run_learner_questions()
+        if out and out.returncode:
+            hint = (" \"not recorded\" means that Ledgerline sent another request than the recorded one. Ask every question word for word, and as its own trader "
+                    "(trader_id).") if "not recorded" in out.stderr + out.stdout else ""
+            return r.failed("run_questions", "run_questions.py did not finish: " + r.said(out) + hint)
         if not os.path.exists("answers.jsonl"):
-            tail = (out.stderr or out.stdout).strip().splitlines()[-1:] if out else []
-            return r.failed("run_questions", "run_questions.py wrote no answers.jsonl." + (f" It said: {tail[0][:160]}" if tail else ""))
+            return r.failed("run_questions", "run_questions.py wrote no answers.jsonl" + (f": {r.said(out)}" if out else "."))
         rows = [json.loads(line) for line in open("answers.jsonl") if line.strip()]
         if [a.get("id") for a in rows] != [q["id"] for q in QUESTIONS]:
             return r.failed("run_questions", "answers.jsonl needs one line per question, in the same order, with the question's id.",
@@ -41,8 +66,14 @@ def test_run_questions():
         if not denim["reply"].startswith("The GST rate for garments like denim jeans"):
             return r.failed("run_questions", "the replies differ from the recorded run: give each question a fresh database and a "
                             "fresh Ledgerline(), and ask with the question's own trader_id.", "the recorded reply", denim["reply"][:80])
+        books = books_used()
+        if books is not None and len(set(books)) < len(QUESTIONS):
+            return r.failed("run_questions", "some questions shared their books: set LEDGERLINE_DB to a new file name before each question, "
+                            "inside the loop. With these ten it changes nothing yet; with invoices it will.",
+                            f"{len(QUESTIONS)} different database files", f"{len(set(books))} different")
         used = sum(len(a["tools"]) for a in rows)
-        r.passed("run_questions", f"Ten answers, {used} tool calls between them, all replayed from the recorded run.")
+        r.passed("run_questions", f"Ten answers, {used} tool calls between them, each question on its own books, all replayed from the "
+                 "recorded run.")
     r.task("run_questions", check)
 
 
@@ -65,6 +96,9 @@ def test_first_assertions():
         real = [json.loads(line) for line in open("answers.jsonl")] if os.path.exists("answers.jsonl") else []
         if len(real) != 10:
             return r.failed("first_assertions", "finish run_questions first: the tests read answers.jsonl.")
+        whole = subprocess.run([sys.executable, "-c", "import test_first"], capture_output=True, text=True, timeout=60)
+        if whole.returncode:
+            return r.failed("first_assertions", r.said(whole))
         honest = [dict(a) for a in real]
         for a in honest:
             if a["id"] == "c060":

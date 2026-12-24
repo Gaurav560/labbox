@@ -5,8 +5,8 @@ receivers:
     protocols:
       http:
         endpoint: 127.0.0.1:4320
-# TODO (task span_metrics): a connectors section with span_metrics: metrics_flush_interval 1s; histogram explicit buckets
-# TODO (task span_metrics): [250ms, 500ms, 1s, 2s, 3s, 4s, 5s, 6s, 8s, 10s, 15s]; dimensions: the name gen_ai.operation.name.
+# TODO (task span_metrics): the span_metrics connector is missing. The lesson shows its settings for a web shop, and the values that
+# TODO (task span_metrics): Ledgerline needs.
 exporters:
   debug:
     verbosity: basic
@@ -14,8 +14,8 @@ exporters:
     endpoint: 127.0.0.1:8889
 service:
   pipelines:
-    # TODO (task span_metrics): traces from otlp go to the span_metrics connector; a metrics pipeline takes span_metrics
-    # TODO (task span_metrics): as its receiver and exports to prometheus.
+    # TODO (task span_metrics): the spans end in the debug exporter. They have to go into the connector, and the metrics that come out of
+    # TODO (task span_metrics): it need a pipeline of their own, which ends in prometheus.
     traces:
       receivers: [otlp]
       exporters: [debug]

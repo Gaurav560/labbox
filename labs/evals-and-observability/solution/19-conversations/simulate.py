@@ -52,7 +52,7 @@ def books(db: str, buyer: str) -> list[float]:
 
 def run(persona: str) -> dict:
     p = PERSONAS[persona]
-    db = tempfile.mktemp(suffix=".db")
+    db = os.path.join(tempfile.mkdtemp(), "ledgerline.db")
     os.environ["LEDGERLINE_DB"] = db
     client = agent.client()
     bot = Ledgerline(model_client=client)

@@ -1,7 +1,7 @@
 """A pairwise judge: for ten questions, the answer of Ledgerline's first system prompt (v1) against its second (v2), asked
 in both orders. A judge that prefers whichever answer it reads first is not judging the answers. Uses the real model.
 
-  python pairwise.py         20 calls, about 12,000 tokens of your daily budget
+  python pairwise.py         20 calls, about 5,000 tokens of your daily budget
 """
 import json
 import os
@@ -23,9 +23,8 @@ def ask(client, question: str, first: str, second: str) -> str:
 
 
 def compare(client, pair: dict) -> dict:
-    # TODO (task pairwise_flips): ask twice: v1 first (pair["a"], pair["b"]) and v2 first (pair["b"], pair["a"]). Return
-    # TODO (task pairwise_flips): {"id", "ab", "ba" (the two raw answers), "winner_ab", "winner_ba" ("v1" or "v2": who won each
-    # TODO (task pairwise_flips): time), "flip" (True when the winner changed with the order)}.
+    # TODO (task pairwise_flips): ask the judge in both orders and work out who won each time: "A" and "B" are places, not
+    # TODO (task pairwise_flips): versions. Return the record that the lesson's table describes.
     return {}
 
 

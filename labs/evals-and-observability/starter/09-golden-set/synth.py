@@ -1,5 +1,5 @@
-"""Turn each golden tuple into the message a trader would really type, with gpt-4o-mini through the LabBox gateway (this
-uses your daily model budget: about 20 calls, 6,000 tokens). Then drop duplicates.
+"""Turn each golden tuple into the message a trader would really type, with the real model through the LabBox gateway (this
+uses your daily model budget: 20 calls, about 3,500 tokens). Then drop what does not fit.
 
   python synth.py
 """
@@ -38,10 +38,9 @@ def language_ok(message: str, language: str) -> bool:
 def main():
     client = OpenAI(base_url=os.environ["OPENAI_BASE_URL"], api_key=os.environ["OPENAI_API_KEY"])  # the gateway, not replay
     tuples = [json.loads(line) for line in open("golden.jsonl")]
-    # TODO (task synthetic_messages): for each tuple, ask the model (model "lab-chat", temperature 0.7) with PROMPT filled in
-    # TODO (task synthetic_messages): from the tuple; keep {"tuple_id", "message" (stripped), "model" (reply.model)}. Drop a
-    # TODO (task synthetic_messages): message in the wrong language (language_ok), whose normal() form was already seen, or
-    # TODO (task synthetic_messages): that contains the scenario word for word. Write synthetic.jsonl; print kept and dropped.
+    # TODO (task synthetic_messages): one message per tuple from the real model, "lab-chat" at temperature 0.7, asked with
+    # TODO (task synthetic_messages): PROMPT. Keep the good ones in synthetic.jsonl, one JSON object per line: "tuple_id",
+    # TODO (task synthetic_messages): "message" and "model". Print how many you kept and how many you dropped.
 
 
 if __name__ == "__main__":

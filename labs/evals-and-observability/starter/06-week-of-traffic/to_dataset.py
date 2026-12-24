@@ -8,18 +8,11 @@ import sys
 
 import spans
 
-PRICES = json.load(open("prices.json"))
-
 
 def rows(path: str) -> list[dict]:
-    # TODO (task traces_to_dataset): group the spans by their gen_ai.conversation.id attribute. For each conversation, the
-    # TODO (task traces_to_dataset): chat span that ended last read everything: its gen_ai.input.messages (a JSON string)
-    # TODO (task traces_to_dataset): plus its gen_ai.output.messages are the whole conversation. Return rows sorted by id:
-    # TODO (task traces_to_dataset): {"conversation_id", "trader_id", "messages", "tools" (execute_tool names, by start
-    # TODO (task traces_to_dataset): time), "retrieved" (the section ids in search_handbook results, from the tool messages:
-    # TODO (task traces_to_dataset): {"sections": [{"id": ...}]}), "tool_errors" (tool messages whose JSON has "error"),
-    # TODO (task traces_to_dataset): "turns" (invoke_agent spans), "input_tokens", "output_tokens", "duration_ms" (the
-    # TODO (task traces_to_dataset): turns' durations, summed, rounded to 1 place)}.
+    # TODO (task traces_to_dataset): one dictionary per conversation, sorted by conversation id, with the ten keys of the
+    # TODO (task traces_to_dataset): lesson's table. spans.read(path) gives the spans; spans.messages(value) reads the
+    # TODO (task traces_to_dataset): messages of a chat span.
     return []
 
 

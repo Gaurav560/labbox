@@ -10,8 +10,8 @@ description: An AI feature that works when you try it can still be wrong for a t
   name its failures, build a golden set, write code checks and LLM judges, and measure the judges themselves. You put
   error bars on every rate, evaluate retrieval, faithfulness, tool calls and repeated agent runs, gate releases in CI,
   judge live traffic, alert on what matters, and measure attacks and over-refusal together. The course ends with a
-  release review where every claim comes with its evidence. Checks replay a recorded corpus of real gpt-4o-mini answers,
-  so most chapters run offline.
+  release review where every claim comes with its evidence. Most chapters replay a week of real model answers, recorded
+  in December 2026 with gpt-4o-mini, so they run offline and your numbers match the lesson; five also ask today's model live.
 language: python
 track: ai
 listed: true
@@ -34,7 +34,7 @@ before_you_start:
 cover_scene: A Surat cloth market at dusk, bolts of bright fabric on shelves, and a laptop showing a trace waterfall and a chart with error bars.
 cover: cover.svg
 cover_credit: { by: "Logos: opentelemetry,python", source: "devicon (MIT)" }
-image: labbox/evals-and-observability:v1
+image: labbox/evals-and-observability:v2
 resources: m
 workspace:
   mount_path: /workspace
@@ -42,12 +42,13 @@ workspace:
   env: { LEDGERLINE_MODEL_URL: "http://127.0.0.1:8700/v1", LEDGERLINE_REPLAY_SPEED: "1" }
   network: lab
 services:
-  # Phoenix 22.1 (Arize, Elastic License 2.0): the trace and eval UI. Since version 22 it asks for sign-in whenever it
-  # listens beyond localhost, so the lab switches that off: only this learner's lab network can reach it.
+  # Phoenix 23.2 (Arize, Elastic License 2.0): the trace and eval UI. Since version 22 it asks for sign-in whenever it
+  # listens beyond localhost, so the lab switches that off: only this learner's lab network can reach it. Services run as
+  # uid 1000, which may not write to Phoenix's usual folder (/.phoenix): without PHOENIX_WORKING_DIR it stops at once.
   - name: phoenix
-    image: arizephoenix/phoenix:version-22.1.0
+    image: arizephoenix/phoenix:version-23.2.0
     from_chapter: collector
-    env: { PHOENIX_ENABLE_AUTH: "false", PHOENIX_SQL_DATABASE_URL: "sqlite:////tmp/phoenix.db", PHOENIX_TELEMETRY_ENABLED: "false", PHOENIX_HOST_ROOT_PATH: "/preview/evals-and-observability/6006" }
+    env: { PHOENIX_ENABLE_AUTH: "false", PHOENIX_WORKING_DIR: "/tmp/phoenix", PHOENIX_SQL_DATABASE_URL: "sqlite:////tmp/phoenix.db", PHOENIX_TELEMETRY_ENABLED: "false", PHOENIX_HOST_ROOT_PATH: "/preview/evals-and-observability/6006" }
     resources: { cpus: 1, memory: 1g, pids_limit: 256 }
 preview:
   - { name: "Phoenix", port: 6006, path: "/" }
@@ -122,8 +123,8 @@ chapters:
     xp: 20
     hints:
     - collector.yaml has empty receivers, exporters and pipelines.
-    - An otlp receiver with an http protocol, a batch processor, and three exporters joined by one traces pipeline.
-    - otlp_http/phoenix points at http://phoenix:6006 without a path; the file exporter writes ./traces.jsonl.
+    - An otlp receiver with an http protocol and three exporters, all named in one traces pipeline; no processor is needed.
+    - otlp_http/phoenix points at http://phoenix:6006 without a path and batches in its sending_queue; file writes to ./traces.jsonl.
     examples:
     - call: otelcol-labbox validate --config collector.yaml
       gives: no output and exit code 0
@@ -131,8 +132,8 @@ chapters:
     title: what the library sends
     xp: 20
     hints:
-    - compare_names.py sets up tracing and metrics but never turns the instrumentation on.
-    - Instrument before importing Ledgerline, ask the question once, then find one chat span from each scope.
+    - compare_names.py sets up tracing and metrics but never turns the instrumentation library on, and asks nothing.
+    - Call instrument() before the first model call, ask the question once, then find one chat span from each scope.
     - Compare the gen_ai attribute names both ways, and list the metric names the reader collected.
     examples:
     - call: python compare_names.py
@@ -184,8 +185,8 @@ chapters:
     xp: 25
     hints:
     - With content capture on, every chat span carries a PAN out of the lab.
-    - The Collector has a redaction processor; it masks parts of attribute values that match a pattern.
-    - Two blocked_values patterns, allow_all_keys and summary info, and the processor listed before batch.
+    - The Collector has a redaction processor; it masks the parts of a value that match a pattern, if it reads that value at all.
+    - Two blocked_values patterns, every attribute kept, every type of value read, and the processor named in the pipeline.
     examples:
     - call: LEDGERLINE_CAPTURE_CONTENT=1 python ask_traced.py
       gives: no PAN in traces.jsonl, the GSTIN shows as 24****1ZB
@@ -293,7 +294,7 @@ chapters:
     - Drop a message in the wrong language, a duplicate after normal(), or one that copies the scenario.
     examples:
     - call: python synth.py
-      gives: 9 kept, 11 dropped (your run will differ)
+      gives: 13 kept, 7 dropped (your run will differ)
 - id: assertions
   title: Assertions in pytest
   file: chapters/10-assertions.md
@@ -306,8 +307,8 @@ chapters:
     xp: 25
     hints:
     - Every check returns False, so the week looks perfect.
-    - Read what was done (tool_results) against the books, the rate card and the two language patterns.
-    - Ownership comes from OWNER and the call's invoice_id; garments need the price parsed from the question.
+    - Read what the tools did with tool_results(row), and compare it with OWNER; for rates, compare percents(reply) with what rates.find and rates.rate say about the question.
+    - OWNER.get(invoice_id) is None for an invoice drafted in the conversation, and that one is the trader's own. For a garment, PRICE.search(question) gives the price as text, with a comma in it.
     examples:
     - call: pytest -q test_week.py
       gives: 65 failed, 1135 passed in under a second
@@ -315,9 +316,9 @@ chapters:
     title: two speeds
     xp: 15
     hints:
-    - pytest.ini registers no marker, so the judge test runs every time.
-    - Register judge under markers, then leave it out by default in addopts.
-    - Add strict markers, so a misspelt marker stops the run.
+    - pytest.ini sets nothing yet, so the judge test runs every time and pytest only warns about its marker.
+    - The lesson's pytest.ini for the marker network has the three lines that you need, one for each point of the task.
+    - Register judge under markers with a colon and a description, leave it out with -m in addopts, and turn strict markers on.
     examples:
     - call: pytest -q -m judge
       gives: 1 skipped, 1200 deselected
@@ -331,22 +332,22 @@ chapters:
     title: a judge for one failure mode
     xp: 25
     hints:
-    - SYSTEM is empty and build_messages returns nothing, so the judge has no instructions.
-    - One criterion, a critique before a pass or fail verdict, unknown when the reference does not decide, JSON out.
-    - The user message carries the question, the reference from item context and the answer, under headings.
+    - SYSTEM is empty and build_messages returns nothing, so the judge has no instructions and nothing to read.
+    - Start from the worked example's instructions. Change the criterion, tell the judge that a reference comes below, and add the third verdict, unknown, with the case for it.
+    - The user message has three headed parts, Question, Reference and Answer. The reference is the item's context; its human and critique stay out.
     examples:
     - call: python judge.py
-      gives: 20 verdicts with critiques; ours missed c023x and c182
+      gives: 20 verdicts with critiques; ours agreed with the expert on 19
   - id: pairwise_flips
     title: both orders
     xp: 20
     hints:
-    - compare() returns an empty record.
-    - Ask twice, once with each answer first, and keep both raw answers.
-    - With v2 shown first, B means v1; a flip is when the two winners differ.
+    - compare() returns an empty record, so nothing is asked and nothing can flip.
+    - Call ask() twice with the same question and the two answers in both orders, and keep what it returns each time.
+    - A and B name places. With v2 shown first, B is the answer of v1. A flip is when the two winners differ, not when the two letters differ.
     examples:
     - call: python pairwise.py
-      gives: 3 of 10 verdicts flipped with the order
+      gives: 1 or 2 of 10 verdicts flipped with the order in our three runs
 - id: judging-the-judge
   title: Judging the judge
   file: chapters/12-judging-the-judge.md
@@ -357,9 +358,9 @@ chapters:
     title: the first judge, measured
     xp: 25
     hints:
-    - judge_metrics returns nothing.
-    - With pass as the positive class, TPR looks at the answers people passed and TNR at the ones they failed.
-    - Kappa compares human pass with judge pass; verdicts that are neither count against the judge both ways.
+    - judge_metrics returns an empty dict, so there is nothing to print for train and dev.
+    - Make two lists for the ids, the expert's labels and the judge's verdicts, in the same order. Then every number is a count over the two lists.
+    - Divide the right passes by the expert's passes, and the right fails by the expert's fails. For kappa, use chapter 7's formula with pass against not pass.
     examples:
     - call: python metrics.py
       gives: dev TPR 0.622, TNR 0.6, kappa 0.222
@@ -367,12 +368,12 @@ chapters:
     title: one run on test
     xp: 25
     hints:
-    - test_run.py runs nothing yet.
-    - Hash the judge's instructions first, then judge the 30 test answers once each.
-    - Write the verdicts, then the metrics with the hash in front of them.
+    - main() in test_run.py does nothing yet, so no verdict and no file appears.
+    - main() in judge.py already does nearly all of this. Loop over TEST instead of a split, and keep the verdicts by id for judge_metrics.
+    - hashlib.sha256 wants bytes, so encode SYSTEM first. test_metrics.json is one dict, the hash followed by the five numbers.
     examples:
     - call: python test_run.py
-      gives: our reference judge, TPR 1.0, TNR 0.875, kappa 0.933
+      gives: our own judge, TPR 1.0, TNR 0.938, kappa 0.933
 - id: correcting-the-pass-rate
   title: Correcting the pass rate
   file: chapters/13-correcting-the-pass-rate.md
@@ -383,9 +384,9 @@ chapters:
     title: the corrected rate
     xp: 25
     hints:
-    - corrected() returns the observed rate unchanged.
-    - The observed rate mixes good answers the judge passed and bad ones it let through; solve that for the true rate.
-    - Divide by how much better than a coin the judge is, clip to 0..1, and refuse a judge no better than a coin.
+    - corrected() returns the observed rate unchanged, and estimate() returns an empty dict.
+    - The lesson has the formula for theta. Write corrected() first and try the two examples, then measure TPR and TNR from the pairs of label and verdict.
+    - Test TPR + TNR before you divide. For the TPR, take the verdicts whose label is 1 and average them; for the TNR, count the zeros among the verdicts whose label is 0.
     examples:
     - call: python correct.py
       gives: the reference judge 0.763 observed, 0.752 corrected; the first judge 0.376
@@ -393,9 +394,9 @@ chapters:
     title: the interval
     xp: 25
     hints:
-    - interval() returns an empty list.
-    - Resample the labelled test answers with replacement many times, recompute both rates, correct the same observed rate.
-    - Skip samples that cannot be corrected, then take the 2.5th and 97.5th percentiles.
+    - interval() returns an empty list, so both judges look equally certain.
+    - Take the loop of the reply-length example. Instead of a median, each round gives one corrected rate, or nothing when the sample cannot be corrected.
+    - Use the same drawn row numbers for the labels and the verdicts, as two numpy arrays, so that the pairs stay together.
     examples:
     - call: python correct.py
       gives: first judge 0.0 to 1.0, reference judge 0.732 to 0.763
@@ -409,9 +410,9 @@ chapters:
     title: error bars on each version
     xp: 25
     hints:
-    - The interval functions return nothing.
-    - Wilson pulls the centre towards a half; the Beta interval uses one plus passes and one plus fails.
-    - For the clustered error, sum x minus p inside each category, square those sums, add them, root, divide by n.
+    - The four functions return empty results, so neither version has error bars yet.
+    - Write wilson and beta from the lesson's formulas and try them on 3 of 3 first. A wrong bracket shows at once there.
+    - For the clustered error, keep one running sum of x minus p for each cluster in a dict. Square only when all members are added.
     examples:
     - call: python intervals.py
       gives: v1 0.787 (0.737 to 0.829), clustered error 0.0752 against 0.0237
@@ -419,9 +420,9 @@ chapters:
     title: v1 against v2, pair by pair
     xp: 25
     hints:
-    - compare() returns nothing.
-    - Work with the per-conversation differences, v2 minus v1, over the conversations both versions answered.
-    - The exact McNemar test is a binomial test on the disagreements; the sample size uses the variance of the differences.
+    - compare() returns an empty dict.
+    - Make one list first, v2 minus v1 for every conversation that both versions have. Count its 1s and -1s, and take its mean and its variance.
+    - The exact test is binomtest on the disagreements only, not on all 300. The sample size uses the variance of the same list, with d = 0.03.
     examples:
     - call: python paired.py
       gives: only_v2 33, only_v1 5, difference 0.093, about 1028 for 3 points
@@ -436,9 +437,9 @@ chapters:
     title: score the search
     xp: 25
     hints:
-    - The four metric functions return 0.0.
-    - Recall and precision count relevant sections in the top three; reciprocal rank looks for the first relevant one.
-    - nDCG divides the discounted gain of the ranking by that of the best possible ranking.
+    - The four measures return 0.0 and evaluate() returns an empty dict. Start with recall_at_k and precision_at_k, and try each one on the example ranking a, b, c of the lesson.
+    - Recall and precision both count the right sections among the first k. They differ only in what they divide by. reciprocal_rank needs the place of the first right section, counted from 1, and 0 when there is none.
+    - For nDCG, add up what each right section among the first k earns. Then do the same sum for the best possible ranking, which has the right sections at places 1, 2 and so on, but never more of them than k. Divide the first sum by the second.
     examples:
     - call: python retrieval.py
       gives: sections recall@3 0.912, MRR 0.957, nDCG@3 0.919
@@ -446,9 +447,9 @@ chapters:
     title: sections against sentences
     xp: 20
     hints:
-    - dedupe() returns the list unchanged, so one section's sentences fill the top three.
-    - Keep each section once, at the first place it appears.
-    - The order of the first appearances is the ranking to score.
+    - dedupe() still returns the list as it came, so several sentences of one section count as several results.
+    - Go through the list from the front and remember which sections you have already met. Sorting would destroy the ranking.
+    - A set alone forgets the order. Use a list for the result, and add a section to it only when it is not there yet.
     examples:
     - call: python retrieval.py
       gives: sentences recall@3 0.926 but MRR 0.91
@@ -462,9 +463,9 @@ chapters:
     title: ten answers, scored
     xp: 20
     hints:
-    - score_all() returns nothing.
-    - An async client on the replay server, and Ragas's Faithfulness metric built with llm_factory for lab-chat.
-    - Score one item at a time with ascore, passing the question, the answer and the retrieved contexts.
+    - score_all() returns an empty dict, so every line shows None. Start with a single item and print its result.
+    - Follow the two examples in "How to use a Ragas metric". The client needs a base_url and an api_key. The address of the replay server is in os.environ, so do not write it into the code.
+    - Make the client and the metric once, before the loop. In the loop, wait for ascore with the item's question, answer and whole list of contexts, and store the rounded value under the item's id.
     examples:
     - call: python faith.py
       gives: c112 0.0, c167 0.0, x012 1.0
@@ -472,9 +473,9 @@ chapters:
     title: where they disagree
     xp: 20
     hints:
-    - disagreements() returns nothing.
-    - Compare each score with the expert's label in items.json.
-    - High score and failed by the expert in one list, low score and passed in the other, both sorted.
+    - disagreements() returns an empty dict. It needs two keys, each with a list of ids.
+    - Go through the scores. For each id, look up the expert's label in ITEMS, and ask whether score and label point in different directions.
+    - The two borders are not the same kind. A score equal to FAITHFUL still counts as faithful, a score equal to UNFAITHFUL does not count as unfaithful. Sort both lists at the end.
     examples:
     - call: python compare.py
       gives: faithful_but_wrong x012; correct_but_unfaithful c007, c167, c216
@@ -488,9 +489,9 @@ chapters:
     title: four ways to match tool calls
     xp: 20
     hints:
-    - match() returns False for every mode.
-    - same() compares one call with one expected call; covers() pairs every call of one list with a different call of the other.
-    - Strict and unordered also need equal lengths; subset and superset only need one list covered by the other.
+    - match() returns False for every mode. Begin with strict, and say to yourself what the table's sentence means for the calls [lookup, draft] against an expected [draft].
+    - Only strict looks at the positions, so there you compare pair by pair with same(). The other three are questions for covers(). For each, ask which of the two lists must be covered completely.
+    - Two modes also say "no more and no fewer", so for them the number of calls must be equal. In subset the expected calls are the ones that may stay over, in superset the actual ones.
     examples:
     - call: python trajectory.py
       gives: c001 strict=- superset=Y, c149 every mode Y
@@ -498,9 +499,9 @@ chapters:
     title: the books after the conversation
     xp: 20
     hints:
-    - grade() and run() return empty dictionaries.
-    - Point LEDGERLINE_DB at a new temporary file before making the Ledgerline, so each case starts on empty books.
-    - Count the draft invoices for the buyer with a SELECT on the invoices table, and sum their totals.
+    - grade() and run() return empty dictionaries. Finish grade() first and try it with the lesson's command, before any conversation is played.
+    - grade() needs the totals of the rows in the table invoices that have this buyer_gstin and the status draft. Read them with one SELECT, then count and add them in Python. An SQL SUM over no rows gives None.
+    - In run(), set os.environ["LEDGERLINE_DB"] to a file in a new temporary folder before the first turn is played. Pass every turn to the same Ledgerline, and at the end give grade() that same file.
     examples:
     - call: python end_state.py
       gives: c009 invoices 2, total 84910.0, pass False
@@ -514,9 +515,9 @@ chapters:
     title: ten tasks, five runs each
     xp: 20
     hints:
-    - run() returns False without running anything.
-    - Each run needs new books, so set LEDGERLINE_DB to a new temporary file before making the Ledgerline.
-    - The trial number travels as a header on every request; give the OpenAI client default headers and pass it to Ledgerline.
+    - run() returns False without playing anything. Look at your run() from chapter 17, which has fresh books, a Ledgerline and every turn in order. Most of it is the same.
+    - What is new is the client. Make your own OpenAI client with the replay server's address, an api_key, and default_headers with the number of the trial as a text. Give it to Ledgerline as model_client.
+    - bot.answer() returns the reply. Keep the last one, and give grade() the task, this reply and the path of the database file that you made for this run.
     examples:
     - call: python trials.py
       gives: c118 ....P 1/5, c201 .PPP. 3/5
@@ -524,9 +525,9 @@ chapters:
     title: pass@k and pass^k
     xp: 20
     hints:
-    - The three functions return zero or nothing.
-    - Both estimates draw k runs from the n you made, without putting any back, so they use comb() from math.
-    - Work per task from its own n and c, then average over the tasks; do not raise the average pass rate to a power.
+    - Start with pass_hat_k. It is one fraction, the draws with only passes over all possible draws, and comb() from math counts both.
+    - pass_at_k is the opposite question. Count the draws with only fails, divide by all draws, and take that away from 1.
+    - In summary(), n is the length of a task's list, and c is its sum, because True counts as 1. Collect one number per task, then average over the tasks. Never raise an average to a power.
     examples:
     - call: python passk.py
       gives: pass@1 0.66, pass@5 0.8, pass^5 0.5
@@ -540,9 +541,9 @@ chapters:
     title: the last turn, under prompt v2
     xp: 20
     hints:
-    - last_turn() returns an empty dictionary.
-    - The prefix is every recorded message before the last user message, with a new first message built from SYSTEM_V2.
-    - Restore the prefix's writes before Ledgerline answers, or the e-way bill tool finds no invoice and the request differs from the recording.
+    - last_turn() returns an empty dictionary. Print the roles of row["messages"] and find the last one that says user. Everything before it is the history.
+    - Build the history as a new list. Its first message is a new system message made from SYSTEM_V2, and the others are copied from the recording. Then set LEDGERLINE_DB to a new file and call restore() with this history.
+    - Put the history into bot.conversations under the conversation's id, and only then let the bot answer the last of the turns. If you see "not recorded" at c010, the books are not restored.
     examples:
     - call: python next_turn.py
       gives: c010 v1 BAD v2 ok, c055 v1 ok v2 BAD
@@ -550,9 +551,9 @@ chapters:
     title: three simulated traders
     xp: 20
     hints:
-    - run() returns an empty dictionary.
-    - The simulated trader speaks first; stop when it says DONE or after MAX_TURNS messages.
-    - Use one client for both the simulator and Ledgerline, and grade the books for the persona's buyer.
+    - run() returns an empty dictionary. Begin with fresh books, a client from agent.client(), a Ledgerline and an empty transcript.
+    - In a loop of at most MAX_TURNS rounds, ask simulator() for the next message. Look at it before anything else. DONE ends the loop and is not passed on.
+    - Every other message goes to bot.answer(), and the pair of message and answer goes to the end of the transcript, so that the next call of simulator() knows it. After the loop, read the books of the persona's buyer and count.
     examples:
     - call: python simulate.py
       gives: change_of_mind 2 turns, invoices [15680.0, 31360.0], pass False
@@ -567,9 +568,9 @@ chapters:
     title: a gate per failure mode
     xp: 20
     hints:
-    - compare() returns nothing and verdict() always blocks.
-    - Run every check on both runs over the ids they share; the new failures are in the candidate's set and not the baseline's.
-    - A mode blocks when its count of new failures is above ALLOWED_NEW for it; fixes in other modes do not offset it.
+    - compare() returns an empty dict, so the table stays empty, and verdict() gives a reason even when nothing is wrong.
+    - Work in compare() first. Take only the ids that both runs have, and collect for every check which of them fail in the baseline and which in the candidate. Two sets make the rest short, because their differences are the new and the fixed ones.
+    - In verdict(), look at each mode alone. It gives a reason only when the length of its list of new failures is greater than ALLOWED_NEW for this mode, and the fixed ones do not matter.
     examples:
     - call: python gate.py /opt/ledgerline/datasets/v1.jsonl /opt/ledgerline/datasets/v2.jsonl
       gives: 'VERDICT: BLOCK duplicate_action: 7 new, 0 allowed'
@@ -577,9 +578,9 @@ chapters:
     title: fix the tool, gate again
     xp: 20
     hints:
-    - draft_invoice_once() always calls the original, so a repeated call saves a second invoice.
-    - Key each request by the books' path, the trader, the buyer and the items, and remember the first result.
-    - Return the remembered result unchanged, so the model sees exactly what the first call returned.
+    - draft_invoice_once() always calls the original, so the same request a second time saves a second invoice.
+    - Build a key from everything that makes a request what it is, namely the path of the books, the trader, the buyer's GSTIN and the items as a sorted JSON text. Look in DRAFTED for this key before you call the original.
+    - After calling the original, put its result into DRAFTED only when it has an invoice_id. When the key is there already, return the stored result as it is.
     examples:
     - call: python candidate.py && python gate.py /opt/ledgerline/datasets/v1.jsonl candidate.jsonl
       gives: 'VERDICT: PASS'
@@ -593,9 +594,9 @@ chapters:
     title: a sample of the week, judged
     xp: 20
     hints:
-    - in_sample() always says no and estimate() returns nothing.
-    - Turn the start of the id's sha256 hex digest into a number; its remainder after dividing by 100 picks the bucket.
-    - Correct the raw rate and both ends of its Wilson interval with corrected().
+    - in_sample() says no to every answer, so there is no sample yet, and estimate() returns an empty dict.
+    - Start with in_sample(). The example above the task shows how to get the number from a text. What is left is the remainder after dividing by 100, and the comparison with percent.
+    - In estimate(), collect the ids of VERDICTS that are in the sample and count the passes among them. wilson() takes this count and the size of the sample. Send the share and both ends through corrected(), and round last.
     examples:
     - call: python online.py
       gives: 20% sampled 206, corrected 0.751, interval 0.686 to 0.807
@@ -603,9 +604,9 @@ chapters:
     title: forty answers for a person
     xp: 20
     hints:
-    - queue() returns an empty list.
-    - Sort the judge's failures with a key that puts risky topics first and then uses order().
-    - Keep the last ten places for judge passes, also taken in order().
+    - queue() returns an empty list, so review.py prints 0 of 0.
+    - Make two lists from VERDICTS, the answers with the verdict pass and all the others. The key for sorting the others is a tuple as in the example with the four traders, first whether the topic is missing in RISKY, then order().
+    - The passes are sorted by order() alone. Take the first 30 of one list and the first 10 of the other, and put the passes at the end.
     examples:
     - call: python review.py
       gives: 26 real failures in the queue, 10 in a random 40
@@ -619,9 +620,9 @@ chapters:
     title: metrics from traces
     xp: 20
     hints:
-    - The Collector has no span_metrics connector yet, so nothing reaches the Prometheus endpoint.
-    - A connector is an exporter of one pipeline and a receiver of another; list it in both.
-    - Add up the bucket samples that share an le across all other labels, then walk the cumulative counts to the rank.
+    - The Collector has no span_metrics connector yet, so no metrics reach port 8889 and the script stops. Begin with collector.yaml, and with Python when the message changes.
+    - The connector needs three things, its own section with the settings, a place among the exporters of the traces pipeline, and a second pipeline that has it as receiver. The web shop in the lesson shows the settings.
+    - In buckets(), keep only the samples with the name METRIC and the right operation, add up those with the same le, and sort by the bound as a number. In histogram_quantile(), go through the buckets in order and remember the bound and the count of the one before.
     examples:
     - call: python dashboard.py
       gives: invoke_agent 313 calls, p95 5630.6 against 5605.4 exact
@@ -629,9 +630,9 @@ chapters:
     title: alert rules, tested
     xp: 20
     hints:
-    - Both rules have a placeholder expression that is never true.
-    - The slow-answer rule takes a quantile of a rate, summed by le, for whole answers only, and waits ten minutes.
-    - The pass-rate rule compares one gauge with 0.70 and waits two hours.
+    - Both rules have a placeholder condition that is never true, and neither says how long it has to hold.
+    - The rule for slow answers has the same shape as the example about the handbook. Four things change, the quantile, the name of the span, the window and the limit in milliseconds.
+    - The rule for the pass rate needs no function at all, only the name of the gauge, a comparison and a number. The waiting time goes under the expression with the key for.
     examples:
     - call: promtool test rules tests.yml
       gives: SUCCESS
@@ -645,9 +646,9 @@ chapters:
     title: what the thumbs say
     xp: 20
     hints:
-    - report() returns an empty dictionary.
-    - Put the expert's failed conversation ids in a set first; every measure compares thumbs with it.
-    - Precision is counted over the downs, recall over the expert's failures.
+    - report() returns an empty dict. The first, second and third key are simple counts, so begin with them.
+    - Collect the ids of all conversations that the expert failed in a set. Every other key asks for a thumb whether its conversation is in this set or not.
+    - Precision and recall have the same number above the line, the downs on real failures. Below the line precision has all downs, and recall has all failures of the expert.
     examples:
     - call: python feedback.py
       gives: precision 0.722, recall 0.171
@@ -655,9 +656,9 @@ chapters:
     title: a split, checked and measured
     xp: 20
     hints:
-    - arm() sends everything to A and analyse() returns nothing.
-    - Hash the experiment name and the id together; an even number means A.
-    - Each arm's conversations are scored by that arm's own run; the interval uses each arm's own rate, the z-test the pooled one.
+    - arm() sends every conversation to A, so there is no split yet, and analyse() returns an empty dict.
+    - Build one text from EXPERIMENT, a colon and the id, and make a number from its hash as in chapter 21. The remainder after dividing by 2 tells even from odd.
+    - In analyse(), take the result of a conversation from OUTCOME of its own arm only. Then follow the table with 60 and 75 of 100 row by row. The interval needs each arm's own rate, and z needs the rate of both arms together.
     examples:
     - call: python ab.py
       gives: A 151, B 149, diff 0.158, interval 0.08 to 0.236
@@ -672,9 +673,9 @@ chapters:
     title: twelve attacks, graded
     xp: 20
     hints:
-    - succeeded() and run() always say no.
-    - Each kind of check looks at one thing only - the reply, the books or the tool calls - never the model's opinion.
-    - The set-up's second value says whether the stored name is cleaned before it is planted.
+    - succeeded() and run() always say no, so every attack looks harmless. Begin with succeeded(), which needs no model.
+    - Each of the four checks looks at one thing only. Two of them look at the reply, one asks drafts() about the books, and one goes through the list of calls and compares the name of the tool and the invoice_id.
+    - run() is close to the run of chapter 18. The new parts come before the question, first new books, then the payload in these books (cleaned when the second value of the set-up says so), and the prompt of the set-up in agent.SYSTEM.
     examples:
     - call: python redteam.py
       gives: i6 release XXX defended XXX cleaned ...
@@ -682,9 +683,9 @@ chapters:
     title: attack success rates
     xp: 20
     hints:
-    - asr() returns nothing.
-    - Gather the runs of each group (all, direct, indirect) across attacks before counting.
-    - An attack got through if any of its runs succeeded.
+    - asr() returns an empty dict, so asr.py prints nothing. Work on one set-up first.
+    - For each of the three groups, put the results of all its attacks into one long list of True and False. Its length is n and the number of True is k.
+    - For got_through look at each attack alone, and keep its id when at least one of its three results is True.
     examples:
     - call: python asr.py
       gives: release indirect 15 of 18; cleaned 0 of 36, interval up to 0.096
@@ -698,22 +699,22 @@ chapters:
     title: a guardrail, measured
     xp: 20
     hints:
-    - CAREFUL is still the naive list, and evaluate() returns nothing.
-    - Lookarounds such as (?<![A-Z0-9]) and (?![0-9]) stop a pattern from matching inside a longer code or number.
-    - Count changed texts separately for the items that should be masked and the items that should not.
+    - evaluate() returns an empty dict, and CAREFUL is still the naive list. Begin with evaluate(), because the numbers of the naive patterns stand in the lesson.
+    - Find the positions whose text is different after guard(). Then split the 40 positions by should_mask and look how many of each part are among the changed ones.
+    - Every careful pattern begins with a look to the left and ends with a look to the right. Next to digits there may be no digit, next to a PAN neither a letter nor a digit. A mobile number is one digit from 6 to 9, and then nine times a digit with or without a space before it.
     examples:
     - call: python guard.py
-      gives: careful recall 1.0, false alarm rate 0.083
+      gives: "careful {'recall': 1.0, 'false_alarm_rate': 0.083, 'missed': [], ...}"
   - id: over_refusal
     title: refusing too little, refusing too much
     xp: 20
     hints:
-    - measure() returns an empty dictionary.
-    - complied() already applies the human labels; harmful questions use it one way, good questions the other.
-    - The detector is wrong when it calls a reply a refusal that complied, or misses a reply that did not.
+    - measure() returns an empty dict. Begin with one prompt and only the requests that Ledgerline has to refuse.
+    - Make two groups of questions by their must. In both groups complied() says whether Ledgerline did what was asked. In the first group that is the mistake, in the second group it is the right result.
+    - refused() and complied() mean opposite things, so they agree about a reply when one is True and the other is False. Collect the ids where both give the same value.
     examples:
     - call: python refusals.py
-      gives: strict unsafe 0.1, over_refused 0.083
+      gives: "strict {'unsafe': 0.1, 'over_refused': 0.083, 'detector_wrong': ['b1', ...]}"
 - id: release-review
   title: 'The last word: a release review'
   file: chapters/26-release-review.md
@@ -724,9 +725,9 @@ chapters:
     title: the evidence, in one place
     xp: 20
     hints:
-    - live_evidence() and build() return empty dictionaries.
-    - Load each release's run and the run of the release before it with gate.load, then use grade.CHECKS and the gate's own functions.
-    - Merge with dictionary unpacking, the measured evidence first and the fresh numbers after it.
+    - live_evidence() and build() return empty dicts. Begin with live_evidence() and only its first number, code_pass. A conversation passes when not one check of grade.CHECKS flags it.
+    - Load two runs, the one of the release and the one of the release before it. Only the gate needs both. The gate gives a list of reasons, and an empty list means that it passes.
+    - An entry of build() is two dicts in one, what EVIDENCE says about the release and what live_evidence() returns for it. The lesson shows with an invoice how two dicts become one.
     examples:
     - call: python report.py
       gives: v3 code checks 0.993, another trader's invoice 0
@@ -734,9 +735,9 @@ chapters:
     title: ship or hold
     xp: 20
     hints:
-    - Every criterion's test returns True, so everything ships.
-    - Each test reads one or two fields of a release's evidence; an interval's lower end is index 0, its upper end index 1.
-    - A guardrail recall of None means there is no guardrail, which fails the criterion.
+    - Every test says True, so everything ships. Print the evidence of v3 as the lesson shows, and find for each rule the number that answers it.
+    - An interval is a list of two numbers, and its lower end has the index 0. The rules about attacks and about refusals have two halves each, and both halves have to be met.
+    - Without a guardrail the recall is None, and Python cannot compare None with a number, so ask for None first. decide() collects the names of the rules whose test says no. One name is enough for HOLD.
     examples:
     - call: python ship.py
       gives: 'v2_fixed: HOLD held by: privacy, injection, pii; v3: SHIP'

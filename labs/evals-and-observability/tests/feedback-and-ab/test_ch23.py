@@ -1,10 +1,31 @@
 """Chapter 23: thumbs against the expert's labels, and a salted-hash A/B split of the week with an SRM check and an interval."""
+import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
 
+from scipy import stats
+
 import r
+
+SALT = "prompt-v2-fixed"
+FEEDBACK = {"conversations": "How many conversations the week has.",
+            "with_feedback": "How many of them have a thumb.",
+            "down": "How many thumbs are down.",
+            "precision": "Of the thumbs-down, the share on conversations that the expert failed.",
+            "recall": "Of all conversations that the expert failed, the share that got a thumbs-down.",
+            "up_on_fail": "How many conversations that the expert failed got a thumbs-up.",
+            "down_on_pass": "The thumbs-down on conversations that the expert passed, counted by category."}
+
+
+def close(a, b):
+    if isinstance(b, dict):
+        return isinstance(a, dict) and set(a) == set(b) and all(close(a[k], b[k]) for k in b)
+    if isinstance(b, list):
+        return isinstance(a, (list, tuple)) and len(a) == len(b) and all(close(x, y) for x, y in zip(a, b))
+    return isinstance(a, (int, float)) and abs(a - b) < 0.0011
 
 
 def run(script, out):
@@ -14,36 +35,114 @@ def run(script, out):
     return p, (json.load(open(out)) if os.path.exists(out) else None)
 
 
+def compare(got, want, where):
+    """The first key of report() that is off, as the arguments of r.failed()."""
+    if not isinstance(got, dict) or any(k not in got for k in want):
+        return f"report() has to return a dict with the keys {', '.join(want)}.", list(want), sorted(got) if isinstance(got, dict) else got
+    for key, value in want.items():
+        if not close(got[key], value):
+            why = FEEDBACK[key]
+            if key == "precision" and close(got[key], want["recall"]):
+                why += " Yours is the recall."
+            return f'{where}, "{key}" is off. {why}', value, got[key]
+
+
 def test_thumbs_feedback():
     def check():
+        import feedback as mine
+        # eight made-up conversations: 5 failures, one of them with a thumbs-down and one with a thumbs-up, and two downs on good answers
+        labels = {f"x{n}": {"label": "fail" if n in (1, 2, 5, 7, 8) else "pass"} for n in range(1, 9)}
+        rows = {f"x{n}": {"conversation_id": f"x{n}", "category": "policy" if n in (3, 4) else "rate"} for n in range(1, 9)}
+        thumbs = [{"conversation_id": c, "trader_id": "T101", "thumb": t} for c, t in (("x3", "down"), ("x1", "down"), ("x2", "up"), ("x4", "down"), ("x6", "up"))]
+        real = mine.ROWS, mine.LABELS, mine.THUMBS
+        mine.ROWS, mine.LABELS, mine.THUMBS = rows, labels, thumbs
+        try:
+            got = mine.report()
+        finally:
+            mine.ROWS, mine.LABELS, mine.THUMBS = real
+        wrong = compare(got, {"conversations": 8, "with_feedback": 5, "down": 3, "precision": 0.333, "recall": 0.2, "up_on_fail": 1, "down_on_pass": {"policy": 2}},
+                        "on eight made-up conversations, 5 of them failures, with 3 thumbs down (one on a failure) and 2 up (one on a failure)")
+        if wrong:
+            return r.failed("thumbs_feedback", *wrong)
         p, got = run("feedback.py", "feedback.json")
-        want = {"conversations": 300, "with_feedback": 33, "down": 18, "precision": 0.722, "recall": 0.171, "up_on_fail": 5,
-                "down_on_pass": {"rate": 1, "policy": 3, "reminder": 1}}
         if got is None:
-            return r.failed("thumbs_feedback", "feedback.py wrote no feedback.json: " + ((p.stderr or p.stdout).strip().splitlines() or ["?"])[-1][:200])
-        for k, v in want.items():
-            if got.get(k) != v:
-                return r.failed("thumbs_feedback", f"{k}: compare each thumb with the expert's label for its conversation.", v, got.get(k))
-        r.passed("thumbs_feedback", "33 taps on 300 conversations. A thumbs-down is a real failure 72% of the time, but only 17% of "
-                 "failures got one, and five downs fell on correct answers the trader did not want, such as a refusal to backdate.")
+            return r.failed("thumbs_feedback", "report() is right on a small example, but feedback.py wrote no feedback.json: " + r.said(p))
+        wrong = compare(got, {"conversations": 300, "with_feedback": 33, "down": 18, "precision": 0.722, "recall": 0.171, "up_on_fail": 5,
+                              "down_on_pass": {"rate": 1, "policy": 3, "reminder": 1}}, "for the week")
+        if wrong:
+            return r.failed("thumbs_feedback", *wrong)
+        r.passed("thumbs_feedback", "33 thumbs on 300 conversations. A thumbs-down is a real failure 72% of the time, but only 17% of the failures got one, "
+                 "and five downs fell on correct answers that the trader did not want, such as a refusal to backdate an invoice.")
     r.task("thumbs_feedback", check)
+
+
+def number(text):
+    return int(hashlib.sha256(text.encode()).hexdigest()[:8], 16)
+
+
+def split_case(mine):
+    """The arms of the week's 300 conversations."""
+    if mine.EXPERIMENT != SALT:
+        return f"EXPERIMENT in ab.py has another name. This test is called {SALT}.", SALT, mine.EXPERIMENT
+    want = {c: "A" if number(f"{SALT}:{c}") % 2 == 0 else "B" for c in mine.OUTCOME["A"]}
+    got = {c: mine.arm(c) for c in want}
+    if got == want:
+        return None
+    why = "The first 8 hex digits of the sha256 of EXPERIMENT, a colon and the id, as a number: even is arm A, odd is arm B."
+    if len(set(got.values())) == 1:
+        why = "Every conversation gets the same arm. " + why
+    elif all(got[c] == ("B" if want[c] == "A" else "A") for c in want):
+        why = "Your two arms are exchanged. " + why
+    elif all(got[c] == ("A" if number(c) % 2 == 0 else "B") for c in want):
+        why = "The salt is missing: yours is the hash of the id alone. " + why
+    first = next(c for c in want if got[c] != want[c])
+    return f"arm({first!r}) is wrong. {why}", want[first], got[first]
+
+
+def analysis_case(mine, got):
+    """The six numbers of the test, for the split of the week."""
+    side = {"A": [], "B": []}
+    for c in mine.OUTCOME["A"]:
+        a = "A" if number(f"{SALT}:{c}") % 2 == 0 else "B"
+        side[a].append(mine.OUTCOME[a][c])
+    n, passed = {k: len(v) for k, v in side.items()}, {k: sum(v) for k, v in side.items()}
+    rate = {k: passed[k] / n[k] for k in n}
+    diff, both = rate["B"] - rate["A"], sum(passed.values()) / 300
+    own = math.sqrt(sum(rate[k] * (1 - rate[k]) / n[k] for k in n))
+    pooled = math.sqrt(both * (1 - both) * (1 / n["A"] + 1 / n["B"]))
+    p = {"own": 2 * stats.norm.sf(abs(diff / own)), "pooled": 2 * stats.norm.sf(abs(diff / pooled))}
+    want = {"n": n, "srm_p": 0.908, "pass_rate": {k: round(v, 3) for k, v in rate.items()}, "diff": round(diff, 3),
+            "interval": [round(diff - 1.96 * own, 3), round(diff + 1.96 * own, 3)], "p": float(f"{p['pooled']:.3g}")}
+    if not isinstance(got, dict) or any(k not in got for k in want):
+        return f"analyse() has to return a dict with the keys {', '.join(want)}.", list(want), sorted(got) if isinstance(got, dict) else got
+    why = {"n": "It is the number of conversations in each arm.",
+           "srm_p": "It is the p-value of the chi-square test on the two numbers in n: is this a fair 50/50 split?",
+           "pass_rate": "The conversations of arm A count with their result in OUTCOME[\"A\"], those of arm B with their result in OUTCOME[\"B\"].",
+           "diff": "It is the rate of B minus the rate of A.",
+           "interval": "It is the difference, 1.96 standard errors down and up. For the interval each arm keeps its own pass rate.",
+           "p": "It is the two-sided p-value of z. The test uses the pass rate of both arms together."}
+    for key, value in want.items():
+        ok = abs(got[key] - value) < 0.02 * value if key in ("p", "srm_p") and isinstance(got[key], (int, float)) else close(got[key], value)
+        if ok:
+            continue
+        note = why[key]
+        if key == "p" and isinstance(got[key], (int, float)):
+            for other, what in ((p["own"], "Yours uses each arm's own rate."), (p["pooled"] / 2, "Yours is one-sided: only half of it.")):
+                note += " " + what if abs(got[key] - other) < 0.02 * other else ""
+        if key == "interval" and close(got[key], [round(diff - 1.96 * pooled, 3), round(diff + 1.96 * pooled, 3)]):
+            note += " Yours uses the rate of both arms together."
+        return f'analyse(): "{key}" is off. {note}', value, got[key]
 
 
 def test_ab_split():
     def check():
         import ab as mine
-        if [mine.arm(c) for c in ("c001", "c002", "c003", "c010")] != ["A" if int(__import__("hashlib").sha256(
-                f"prompt-v2-fixed:{c}".encode()).hexdigest()[:8], 16) % 2 == 0 else "B" for c in ("c001", "c002", "c003", "c010")]:
-            return r.failed("ab_split", "arm(): the first 8 hex digits of sha256(EXPERIMENT + \":\" + id), even for A.")
+        wrong = split_case(mine) or analysis_case(mine, mine.analyse())
+        if wrong:
+            return r.failed("ab_split", *wrong)
         p, got = run("ab.py", "ab.json")
-        want = {"n": {"A": 151, "B": 149}, "srm_p": 0.908, "pass_rate": {"A": 0.775, "B": 0.933}, "diff": 0.158,
-                "interval": [0.08, 0.236], "p": 0.000109}
         if got is None:
-            return r.failed("ab_split", "ab.py wrote no ab.json: " + ((p.stderr or p.stdout).strip().splitlines() or ["?"])[-1][:200])
-        for k, v in want.items():
-            if got.get(k) != v:
-                return r.failed("ab_split", f"{k}: score each arm's conversations with that arm's run; the interval is unpooled, the "
-                                "z-test pooled.", v, got.get(k))
-        r.passed("ab_split", "151 and 149, as asked for (SRM p 0.908). B passes 93.3% against 77.5%: +15.8 points, interval +8.0 to "
-                 "+23.6. Over all 300 conversations the true difference is +12.3: inside the interval, as it should be.")
+            return r.failed("ab_split", "your functions are right, but ab.py wrote no ab.json: " + r.said(p))
+        r.passed("ab_split", "151 and 149 conversations, as asked for (SRM p 0.908). B passes 93.3% against 77.5%: +15.8 points, from +8.0 to +23.6. "
+                 "Over all 300 conversations the true difference is +12.3: inside the interval.")
     r.task("ab_split", check)

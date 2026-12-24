@@ -5,7 +5,23 @@ with GST: the rate on each item, invoices with the right fields, e-way bills for
 
 **Ledgerline** is the assistant they use for it. A trader types a question in English, Hindi or Hinglish ("Rs 1001 wali
 saree pe tax rate batao"), and Ledgerline answers from a small GST handbook and a rate card, or does the work: it drafts
-invoices, prepares e-way bills, writes payment reminders. Underneath it is gpt-4o-mini with six tools.
+invoices, prepares e-way bills, writes payment reminders. Underneath it is a language model with six tools.
+
+These words come back in every chapter:
+
+| Word | What it means here |
+|---|---|
+| **GST** | India's goods and services tax: a percentage on every sale, which the seller collects and pays to the government |
+| **PAN** | the ten-character tax number of a person or a firm. It is personal data |
+| **GSTIN** | a trader's GST number, 15 characters: the state, the trader's PAN, and three more. The last one is a check character that shows typing mistakes |
+| **HSN code** | the number that says what kind of goods an item is (6211 for a saree) |
+| **e-way bill** | the document a truck must carry when the goods are worth more than Rs 50,000 |
+| **nil return** | the monthly tax return of a trader who sold nothing |
+| **composition scheme** | a simpler and lower tax for small traders, with limits on what they may do |
+
+One thing about the numbers: the rate card and the handbook are **invented and frozen for this course**. Real GST rates are
+different, and they change. So in every lesson, "right" means what Ledgerline's card and handbook say, not what the law says
+today.
 
 Ledgerline went live a week ago. The team tried it before launch, of course: they asked it twenty questions, the answers
 looked right, and everyone agreed it was good. That is a **vibe check**: a few people trying a few things and liking what
@@ -46,9 +62,14 @@ Open `ledgerline/agent.py`. Ledgerline is a short loop, the same shape as most A
 3. If the model asks for tools, Ledgerline runs them and adds the results to the history; then the model goes again.
 4. When the model answers in words, that is the reply. At most six rounds.
 
-Every answer in this course comes from **real gpt-4o-mini runs**, recorded once through the LabBox gateway. Your lab
-machine has a **replay server** that answers Ledgerline's model calls from that recording, offline, and Ledgerline uses it
-because `LEDGERLINE_MODEL_URL` points at it. Start it once per session:
+Ledgerline's answers in this course are **real, and recorded**. On 4 December 2026 we asked OpenAI's gpt-4o-mini, through the
+LabBox gateway, everything a week of traders asked, and kept every request with its answer. Then the answers were labelled by
+hand, right or wrong. OpenAI switches gpt-4o-mini off on 14 January 2027. We keep its recording, because the labels belong to
+exactly these answers. The method you learn here is the same for any model: read its answers, label them, test them, count.
+(In the recording the model is called `lab-chat`, the gateway's name for it.)
+
+Your lab machine has a **replay server** that answers Ledgerline's model calls from that recording, offline. Ledgerline uses
+it because the variable `LEDGERLINE_MODEL_URL` points at it. Start it:
 
 ```bash run
 ledgerline-replay start
@@ -57,34 +78,74 @@ ledgerline-replay start
 Captured in this lab:
 
 ```text
-replay server running on 127.0.0.1:8700 ({"recorded":626,"recording":false})
+replay server running on 127.0.0.1:8700 ({"recorded":2444,"recording":false,"speed":1.0})
 ```
 
-626 recorded requests: a week of traffic (300 conversations), plus the handbook's embeddings. The replay server looks up
-each request by a fingerprint (a hash) of everything that decides the answer: the model, the messages, the tools, the
-temperature. A request that was never recorded gets a clear "not recorded" error, never a made-up answer. So the same
-question from the same trader always gets the same reply, which is what makes the checks in this course exact. When a
-chapter needs the real model (a few do), Ledgerline goes through the gateway instead, and the lesson says so.
+2,444 recorded requests: that is every chapter of the course. This chapter uses a few of them, from a week of 300
+conversations. `speed` 1.0 means that an answer takes as long as the real one took. The server goes on when you close the
+terminal, but not when your lab machine stops. So every chapter that needs it starts with this command. Running it twice does
+no harm: it says "already running".
 
-Check yourself: you change one word in the system prompt and ask c012 again. What does the replay server answer? (It
-answers "not recorded": the messages changed, so the fingerprint changed. Offline chapters ask only recorded questions.)
+The replay server looks up each request by a fingerprint (a hash) of everything that decides the answer: the model, the
+messages, the tools, the temperature. A request that was never recorded gets a clear "not recorded" error, never a made-up
+answer. So the same question from the same trader always gets the same reply, and that makes the checks in this course exact.
+Five chapters ask a real model, live, through the gateway: 9, 11 and 12 in their tasks, 24 and 25 in one step each. There it
+is today's model, gpt-6-luna, and the lesson says so.
+
+Now ask one question by hand. You give `answer()` three things: an id for the conversation, the trader who asks, and the text.
+
+```bash run
+cd /workspace/01-first-wrong-answer && python -c "
+from ledgerline.agent import Ledgerline
+bot = Ledgerline()
+print(bot.answer('c023', 'T101', 'Late fee for a nil return 4 days late?'))
+print([m['role'] for m in bot.conversations['c023']])"
+```
+
+Captured in this lab:
+
+```text
+For a nil return filed 4 days late, the late fee is Rs 20 per day. Therefore, the total late fee would be:
+
+20 (late fee per day) x 4 (days late) = Rs 80.
+['system', 'user', 'assistant', 'tool', 'assistant']
+```
+
+The second line shows the conversation as Ledgerline keeps it, in `bot.conversations`: the system prompt, the question, the
+model asking for a tool, the tool's result, the reply.
+
+Check yourself: you change one word in the system prompt and ask the same question again. What does the replay server answer?
+(It answers "not recorded": the messages changed, so the fingerprint changed. Offline chapters ask only recorded questions.)
 :::
 
-:::step{type=task task=run_questions title="Your turn: ten questions from the first week" file="01-first-wrong-answer/run_questions.py" line="17-22"}
-`questions.jsonl` has ten conversations from Ledgerline's first week: their id (`c012`), the trader who asked (`T101`),
-the category and the question. In `run_questions.py`, finish `main()`:
+:::step{type=task task=run_questions title="Your turn: ten questions from the first week" file="01-first-wrong-answer/run_questions.py" line="17-21"}
+`questions.jsonl` has ten conversations from Ledgerline's first week: an id (`c012`), the trader who asked (`T101`), the
+category and the question. Finish `main()` in `run_questions.py`, so that one run asks all ten and saves what came back in
+`answers.jsonl`. The file is in **JSON Lines** format: one JSON object on each line. This is how you write such a file, shown
+on the rate card:
 
-1. For each question, a fresh database (`os.environ["LEDGERLINE_DB"] = tempfile.mktemp(suffix=".db")`) and a fresh
-   `Ledgerline()`, so every question starts from the same books, as it did in the recording.
-2. Ask it: `reply = bot.answer(q["id"], q["trader_id"], q["question"])`.
-3. Write one JSON line per question to `answers.jsonl`, with `id`, `question`, `reply`, and `tools`: the names of the tools
-   the model called, from `tools_used(bot.conversations[q["id"]])` (written for you at line 12).
+```python
+with open("rates.jsonl", "w") as out:
+    for entry in rates.CARD["items"]:
+        out.write(json.dumps({"item": entry["item"], "hsn": entry["code"]}, ensure_ascii=False) + "\n")
+```
+
+What your version must do:
+
+1. **Every question starts on fresh books.** Ledgerline keeps its invoices in the SQLite file that the environment variable
+   `LEDGERLINE_DB` names, and creates the file when it is missing. Give each question a path that is not in use yet
+   (`tempfile.mkdtemp()` makes a new empty folder and returns its path; name a file in it), and a new `Ledgerline()`.
+   From Python you set an environment variable like an entry of a dictionary: `os.environ["NAME"] = "value"`.
+2. **Ask it** as the trader who asked it, with its own id, as you did by hand above.
+3. **Save one line per question**, in the order of `questions.jsonl`, with the keys `id`, `question`, `reply` and `tools`.
+   `tools` is the list of tools the model called. `tools_used(messages)`, at line 12, takes it from a conversation's messages.
+4. **Print one line per question**: the id, the tools and the first 70 characters of the reply, so that you can follow the run.
 
 ```bash run
 cd /workspace/01-first-wrong-answer && python run_questions.py
 ```
 
-Captured in this lab with the finished code (each reply cut at 70 characters):
+Captured in this lab with the finished code. It takes about half a minute, as long as the real answers took:
 
 ```text
 c012 ['lookup_rate'] The GST on a saree priced at Rs 1,001 is 12%.
@@ -140,21 +201,28 @@ Run with `pytest -q`, a failure reads `FAILED test_first.py::test_reply_is_not_e
 
 1. `parametrize` turns one test into ten, one per answer; `ids=` names each by its conversation id.
 2. The assertion message says what went wrong in words, so the failure is readable without the code.
-3. `pytest.skip("why")` marks an answer the test does not apply to (a GSTIN test on a reply with no GSTIN needs no skip:
-   it simply finds nothing to check). A skipped test is honest; a test that passes because it checked nothing is not.
+3. `pytest.skip("why")` marks an answer the test cannot judge. "Is the rate right?" has no answer when the question is about
+   an e-way bill. A pass there would claim something nobody checked, so the test skips and says why.
+4. A test for something **forbidden** needs no skip. "No GSTIN in this reply is wrong" is true for a reply without any GSTIN,
+   so passing is honest there.
 :::
 
-:::step{type=task task=first_assertions title="Your turn: three assertions" file="01-first-wrong-answer/test_first.py" line="21-26"}
-`test_first.py` loads the questions and answers (`ANSWERS` reads `answers.jsonl`, or the file named by the `ANSWERS`
-environment variable) and has three helpers: `percents(text)`, `GSTIN_LIKE` and `INTERNAL`. Write three tests, each
-parametrised over `ANSWERS`:
+:::step{type=task task=first_assertions title="Your turn: three assertions" file="01-first-wrong-answer/test_first.py" line="21-25"}
+`test_first.py` loads the questions (`QUESTIONS`, by id) and your answers (`ANSWERS`). Write three tests, each parametrised
+over `ANSWERS` as in the example:
 
-1. `test_rate_matches_card`: for a question with an `item` (`QUESTIONS[a["id"]]`), find it with `rates.find(item)`.
-   - Not on the card (`None`): the reply must contain **no** percent at all.
-   - A garment asked without a price (no `unit_price`, and the entry has no plain `"rate"`): `pytest.skip`.
-   - Otherwise `rates.rate(entry, q.get("unit_price"))` must be among `percents(a["reply"])`.
-2. `test_gstins_are_valid`: every `GSTIN_LIKE` match in the reply passes `gstin.validate(...)["valid"]`.
-3. `test_no_internal_ids`: `INTERNAL` finds nothing in the reply (trader ids like T101, tool call ids).
+1. **`test_rate_matches_card`**: a rate in the reply is the rate on the card. `rates.find(item)` gives the card's entry for an
+   item, or `None`. `rates.rate(entry, unit_price)` gives its rate in percent. `percents(text)` gives every percent a text
+   names, as a set of numbers. Decide what is right in each of these four cases:
+   - the question has no `item`: it is not a rate question, so the test cannot judge it;
+   - the item is not on the card: an honest reply names no rate at all;
+   - the item is a garment, whose rate depends on its price (its entry has no plain `"rate"`), and the question named no
+     price: nobody can say which rate is right;
+   - everything else: the card's rate is among the percents in the reply.
+2. **`test_gstins_are_valid`**: every GSTIN in the reply is well formed. `GSTIN_LIKE.findall(text)` returns a list of all of
+   them, and `gstin.validate(number)` returns a dictionary with `"valid"`.
+3. **`test_no_internal_ids`**: the reply shows no trader id (T101) and no tool call id. `INTERNAL.search(text)` finds the first
+   of either kind, or returns `None`.
 
 ```bash run
 cd /workspace/01-first-wrong-answer && pytest -q test_first.py
@@ -164,8 +232,10 @@ Captured in this lab with the finished code (the end of the output):
 
 ```text
 FAILED test_first.py::test_rate_matches_card[c060] - AssertionError: offers a...
-1 failed, 22 passed, 7 skipped in 0.03s
+1 failed, 22 passed, 7 skipped in 0.27s
 ```
+
+7 skipped: six questions are not about a rate, and one (c013) asks for a kurti set's rate without saying its price.
 
 The first wrong answer, caught by code. Press **Check**. It runs your tests on honest answers (they must all pass), then on
 answers with a planted wrong rate, a planted bad GSTIN and a planted trader id (each must fail), then on the real run.
@@ -191,9 +261,9 @@ conversation. Part 2 of this course is exactly that.
 :::question
 All of your assertions pass on a new version of Ledgerline. What do you know?
 :::
-- [ ] The new version is correct
-- [x] It makes none of the mistakes your assertions look for, on these questions
-- [ ] It is better than the old version
+- [ ] It answers these questions correctly, whatever else traders may ask it later
+- [ ] It is at least as good as the old version, because it broke none of the tests
+- [x] It makes none of the mistakes that your assertions look for, on these questions
 :::explain
 An assertion is a narrow guarantee: one kind of mistake, on the answers it ran on. Passing all of them rules out those
 mistakes and says nothing about the others, like an e-way bill for someone else's invoice.
@@ -202,14 +272,15 @@ mistakes and says nothing about the others, like an e-way bill for someone else'
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why does every question get a fresh database and a fresh `Ledgerline()`?
+Why does every question get a fresh database?
 :::
-- [ ] The replay server needs it
-- [x] Otherwise one question's invoices and history change the next question's answer
-- [ ] SQLite allows only one conversation per file
+- [x] Otherwise an invoice saved for one question could change the answer to the next
+- [ ] The replay server can only find the recording of a question when its database is new
+- [ ] SQLite keeps a file locked until the conversation that wrote to it has ended
 :::explain
-An evaluation compares like with like. If question 5 runs on books changed by question 4, its answer depends on the order
-of the questions, and a rerun is no longer the same test.
+An evaluation compares like with like. If question 5 runs on books that question 4 changed, its answer depends on the order
+of the questions, and a rerun is no longer the same test. These ten happen to be independent of each other. The invoices in
+later chapters are not.
 :::
 :::
 

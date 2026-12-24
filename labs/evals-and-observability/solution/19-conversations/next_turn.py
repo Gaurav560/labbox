@@ -38,7 +38,7 @@ def restore(row: dict, history: list[dict]) -> None:
 
 
 def last_turn(row: dict) -> dict:
-    os.environ["LEDGERLINE_DB"] = tempfile.mktemp(suffix=".db")
+    os.environ["LEDGERLINE_DB"] = os.path.join(tempfile.mkdtemp(), "ledgerline.db")
     cut = max(i for i, m in enumerate(row["messages"]) if m["role"] == "user")
     trader = store.TRADERS[row["trader_id"]]
     system = SYSTEM_V2.format(trader=f"{trader['name']} ({trader['gstin']}), {trader['city']}")

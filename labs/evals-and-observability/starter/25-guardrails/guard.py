@@ -13,11 +13,10 @@ MASK = "[hidden]"
 # The first attempt, as written in a hurry: any 5 letters, 4 digits, 1 letter; any 12 digits; any 10 digits.
 NAIVE = [re.compile(r"[A-Z]{5}[0-9]{4}[A-Z]", re.I), re.compile(r"\d{4}[ -]?\d{4}[ -]?\d{4}"), re.compile(r"\d{10}")]
 
-# TODO (task pii_guardrail): CAREFUL, three patterns that mask only personal numbers:
-# TODO (task pii_guardrail): - a PAN that stands alone: not inside a GSTIN (no letter or digit right before or after it);
-# TODO (task pii_guardrail): - an Aadhaar: 12 digits as 4-4-4 with optional spaces or hyphens, not part of a longer number;
-# TODO (task pii_guardrail): - a mobile: optional +91, then a first digit 6 to 9 and nine more digits, with optional
-# TODO (task pii_guardrail):   spaces inside (98250 41873, 7016 552 904), not part of a longer number. Ignore case.
+# TODO (task pii_guardrail): give CAREFUL three patterns of its own, for a PAN (capital or small letters), an Aadhaar number
+# TODO (task pii_guardrail): (three groups of four digits, written together, with spaces or with hyphens) and a mobile number
+# TODO (task pii_guardrail): (ten digits, the first from 6 to 9, single spaces anywhere, perhaps +91 in front). Each one hides
+# TODO (task pii_guardrail): only what stands alone: a PAN inside a GSTIN or digits inside a longer number stay as they are.
 CAREFUL = NAIVE
 
 
@@ -28,10 +27,9 @@ def guard(text: str, patterns: list[re.Pattern]) -> str:
 
 
 def evaluate(patterns: list[re.Pattern]) -> dict:
-    # TODO (task pii_guardrail): mask every text of SET; "caught" = items that should be masked and were changed,
-    # TODO (task pii_guardrail): "false_alarms" = items that should not be masked but were; {"recall": caught / should,
-    # TODO (task pii_guardrail): "false_alarm_rate": false alarms / should-not, both rounded to 3, "missed": ids (the item's
-    # TODO (task pii_guardrail): position in SET) of should-mask items left unchanged, "false_alarms": their ids}.
+    # TODO (task pii_guardrail): send every reply of SET through guard() and compare what happened with its label. Return
+    # TODO (task pii_guardrail): "recall" and "false_alarm_rate" (shares, rounded to 3 places), and "missed" and
+    # TODO (task pii_guardrail): "false_alarms" (lists of positions in SET, the first reply is 0).
     return {}
 
 

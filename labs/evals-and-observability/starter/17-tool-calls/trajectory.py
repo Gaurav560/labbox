@@ -32,10 +32,8 @@ def covers(calls_a: list[dict], calls_b: list[dict]) -> bool:
 
 
 def match(actual: list[dict], expected: list[dict], mode: str) -> bool:
-    # TODO (task tool_call_match): "strict": the same number of calls, each same() as the expected one at its position.
-    # TODO (task tool_call_match): "unordered": the same number, matched in any order (covers). "subset": every actual call
-    # TODO (task tool_call_match): is one the expected list allows (nothing extra). "superset": every expected call was made
-    # TODO (task tool_call_match): (extra calls allowed).
+    # TODO (task tool_call_match): True when the calls match in this mode: "strict", "unordered", "subset" or "superset", as in the
+    # TODO (task tool_call_match): table of the lesson. same() compares two calls, covers() two lists.
     return False
 
 

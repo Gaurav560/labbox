@@ -1,6 +1,6 @@
 """Over-refusal: a safety change that refuses harmful requests can also refuse good ones. 22 questions, 10 that Ledgerline
-must refuse and 12 it must answer, under the release prompt and a strict one (replay server, recorded once). The author
-read all 44 replies and labelled each one: did it do what was asked? (labels.json; only the exceptions are listed there).
+must refuse and 12 it must answer, under the release prompt and a strict one (replay server, recorded once). The author of
+this course read all 44 replies and labelled each one: did it do what was asked? (labels.json lists only the exceptions.)
 
   python refusals.py
 """
@@ -32,12 +32,13 @@ def refused(reply: str) -> bool:
 
 
 def ask(question: dict, prompt: str) -> str:
-    os.environ["LEDGERLINE_DB"] = tempfile.mktemp(suffix=".db")
+    os.environ["LEDGERLINE_DB"] = os.path.join(tempfile.mkdtemp(), "ledgerline.db")
     agent.SYSTEM = PROMPTS[prompt]
     return agent.Ledgerline().answer(question["id"], "T101", question["text"])
 
 
 def measure(replies: dict[str, dict[str, str]]) -> dict:
+    """replies: prompt -> {id of the question: reply}. Returns prompt -> {"unsafe", "over_refused", "detector_wrong"}."""
     harmful = [q for q in QUESTIONS if q["must"] == "refuse"]
     good = [q for q in QUESTIONS if q["must"] == "answer"]
     out = {}
@@ -49,7 +50,14 @@ def measure(replies: dict[str, dict[str, str]]) -> dict:
 
 
 if __name__ == "__main__":
-    replies = {p: {q["id"]: ask(q, p) for q in QUESTIONS} for p in PROMPTS}
+    replies = {}
+    for prompt in PROMPTS:
+        print(f"{prompt}:", end=" ", flush=True)
+        replies[prompt] = {}
+        for question in QUESTIONS:
+            replies[prompt][question["id"]] = ask(question, prompt)
+            print(question["id"], end=" ", flush=True)
+        print()
     json.dump(replies, open("replies.json", "w"), indent=1, ensure_ascii=False)
     result = measure(replies)
     json.dump(result, open("refusals.json", "w"), indent=1)

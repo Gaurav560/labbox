@@ -13,7 +13,7 @@ from ledgerline import telemetry
 
 memory = InMemorySpanExporter()
 telemetry.setup(memory)
-os.environ.setdefault("LEDGERLINE_DB", tempfile.mktemp(suffix=".db"))
+os.environ.setdefault("LEDGERLINE_DB", os.path.join(tempfile.mkdtemp(), "ledgerline.db"))
 from ledgerline.agent import Ledgerline  # noqa: E402
 
 question = sys.argv[1] if len(sys.argv) > 1 else "GST on a saree priced at Rs 1,001 a piece?"

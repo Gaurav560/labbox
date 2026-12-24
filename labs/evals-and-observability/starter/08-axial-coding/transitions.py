@@ -9,8 +9,8 @@ import yaml
 
 
 def matrix(taxonomy: dict, rows: dict) -> dict:
-    # TODO (task transition_matrix): {last step: {mode: count}}: for every conversation in every mode, the last step is the
-    # TODO (task transition_matrix): last name in rows[conversation]["tools"], or "start" when the list is empty.
+    # TODO (task transition_matrix): the grid {last step: {mode: how many failing conversations}}. rows gives you the dataset's
+    # TODO (task transition_matrix): row of a conversation by its id, and the row has the tools in the order they ran.
     return {}
 
 

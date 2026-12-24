@@ -12,13 +12,9 @@ from intervals import Z, results
 
 def compare(a: dict, b: dict) -> dict:
     """a, b: conversation id -> (passed, category), for v1 and v2."""
-    # TODO (task paired_comparison): over the ids both have: only_v1 (v1 passed, v2 failed) and only_v2 (the reverse);
-    # TODO (task paired_comparison): difference = v2's rate minus v1's; the paired standard error = the standard deviation of
-    # TODO (task paired_comparison): the per-conversation differences (v2 minus v1, as 1, 0 or -1; divide by n) over sqrt(n);
-    # TODO (task paired_comparison): McNemar's exact p-value = stats.binomtest(only_v2, only_v1 + only_v2, 0.5).pvalue; and
-    # TODO (task paired_comparison): items_for_3_points = ceil((Z + 0.84)^2 x variance of the differences / 0.03^2) (80% power).
-    # TODO (task paired_comparison): Return {"n", "only_v1", "only_v2", "difference" (3), "se_paired" (4), "mcnemar_p" (3 significant figures),
-    # TODO (task paired_comparison): "items_for_3_points"}.
+    # TODO (task paired_comparison): compare the two versions conversation by conversation, over the ids that both have, and
+    # TODO (task paired_comparison): return the seven numbers of the lesson's table. Everything follows from one list: v2 minus
+    # TODO (task paired_comparison): v1 for every conversation, which is 1, 0 or -1.
     return {}
 
 

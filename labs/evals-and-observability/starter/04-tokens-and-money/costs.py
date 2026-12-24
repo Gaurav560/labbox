@@ -12,16 +12,13 @@ PRICES = json.load(open("prices.json"))
 
 def span_cost(attrs: dict) -> float:
     """The US dollar cost of one chat span."""
-    # TODO (task cost_per_conversation): price = PRICES[gen_ai.request.model]; input tokens times price["input"] plus output
-    # TODO (task cost_per_conversation): tokens times price["output"], per million tokens.
+    # TODO (task cost_per_conversation): price this one model call from its token counts and its model's two prices.
     return 0.0
 
 
 def main(path: str) -> dict:
-    # TODO (task cost_per_conversation): add up span_cost over the chat spans of each trace, then write costs.json with
-    # TODO (task cost_per_conversation): "turns" (the number of traces), "total_usd", "mean_usd_per_turn" (rounded to 8
-    # TODO (task cost_per_conversation): places), "tokens" ({"input": ..., "output": ...} over the week) and "top5": the five
-    # TODO (task cost_per_conversation): most expensive trace ids, most expensive first.
+    # TODO (task cost_per_conversation): the week's bill. Which spans cost money, and which of them belong to one message?
+    # TODO (task cost_per_conversation): Return the five keys of the lesson's table, and write them to costs.json.
     return {}
 
 

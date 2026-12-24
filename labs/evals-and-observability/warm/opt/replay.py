@@ -1,4 +1,5 @@
-"""Ledgerline's replay server: an OpenAI-compatible endpoint that answers from recorded gpt-4o-mini responses.
+"""Ledgerline's replay server: an OpenAI-compatible endpoint that answers from recorded responses. The recordings are
+gpt-4o-mini's, made in December 2026.
 
   ledgerline-replay start                           replay on 127.0.0.1:8700, in the background (offline)
   ledgerline-replay serve --record FILE             record: forward to the LabBox gateway, save each answer to FILE
@@ -105,7 +106,7 @@ async def answer(path: str, request: Request):
     k = key(path, body, trial)
     record = STATE["records"].get(k)
     if record is None and STATE["record_to"]:
-        for attempt in range(30):  # the gateway allows about 20 requests a minute: wait and try again on 429
+        for attempt in range(30):  # the gateway allows 60 requests a minute: wait and try again on 429
             try:
                 response, ttft, total = await upstream(path, body)
                 break
@@ -161,7 +162,8 @@ async def embeddings(request: Request):
 
 @app.get("/health")
 def health():
-    return {"recorded": len(STATE["records"]), "recording": bool(STATE["record_to"])}
+    return {"recorded": len(STATE["records"]), "recording": bool(STATE["record_to"]),
+            "speed": float(os.environ.get("LEDGERLINE_REPLAY_SPEED", "1"))}
 
 
 def main():

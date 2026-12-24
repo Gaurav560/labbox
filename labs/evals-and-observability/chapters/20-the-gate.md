@@ -1,191 +1,286 @@
 :::step{type=story title="Better on average, worse where it costs"}
-Chapter 14 compared prompt v2 with v1 and the answer was clear: 88.0% against 78.7%, a significant improvement. The team is
-ready to ship v2.
+Chapter 14 compared prompt v2 with v1, and the answer was clear: 88.0% of the conversations pass against 78.7%, far more than luck
+explains. The team is ready to ship v2.
 
-Before it goes out, run it through the checks one more time, failure mode by failure mode. v2 fixed 26 wrong-language
-replies and all 9 wrong rates. It also saves **duplicate invoices in seven conversations where v1 did not**: in v2's
-week, 9 conversations leave two invoices in the books, against 3 for v1. A duplicate invoice means a trader paying tax
-twice. An average cannot see this; a gate per failure mode can.
+Before it goes out, run it through the checks one more time, failure mode by failure mode. v2 repaired 26 replies in the wrong
+language and all 9 wrong rates. It also saves **two invoices in seven conversations where v1 saved one**. In v2's
+week, 9 conversations leave two invoices in the books, against 3 for v1. A duplicate invoice means a trader who pays tax
+twice. An average cannot show this. A gate for each failure mode can.
 
 :::mission
-Write a release gate that compares a candidate with the current release, mode by mode, and blocks on new failures; then
-fix the duplicates in the tool, rerun the invoice conversations, and gate again.
+Write a release gate that compares a candidate with the current release, mode by mode, and blocks on new failures. Then
+repair the duplicates in the tool, run the invoice conversations again, and gate again.
 :::
 :::
 
 :::step{type=history title="Stop the line"}
-In 1924 Sakichi Toyoda finished his Type G automatic loom in Japan. One of its features became famous: when a single thread
-broke, the loom **stopped itself**, so it could not weave metres of faulty cloth while nobody was watching. Toyota later
-made the idea a principle of its car factories, *jidoka*, and gave every worker a cord (the *andon*) to stop the line on
-seeing a defect.
+In 1896 Sakichi Toyoda built a power loom in Japan with a small device that became famous: when the weft thread
+broke, the loom **stopped itself**. So it could not weave metres of faulty cloth while nobody was watching. His automatic loom of
+1924 kept the principle. Toyota later made it a principle of its car factories, called *jidoka*, and gave the workers a cord to
+stop the line when they see a defect.
 
 A release gate is the same idea for software: an automatic check that stops a change before it reaches customers, and says
-which thread broke. Continuous integration (CI) systems run it on every proposed change, and a failing gate keeps the
-change out of production until someone fixes it or decides, by name, to override it.
+which thread broke. Continuous integration (CI) systems run it on every proposed change. A gate that blocks keeps the
+change out of production until somebody repairs it, or decides under their own name to let it pass.
 :::
 
-:::step{type=concept title="A gate per failure mode" file="20-the-gate/gate.py" line="1-25"}
-The gate reads two runs of the same conversations: the **baseline** (the release that is live now) and the **candidate**.
-`grade.py` is chapter 10's code checks, with one change explained below. For each failure mode it finds:
+:::step{type=concept title="A gate for each failure mode" file="20-the-gate/gate.py" line="1-24"}
+The gate reads two runs of the same conversations: the **baseline** (the release that is live now) and the **candidate** (the one that
+wants to replace it). `grade.py` has the code checks of chapter 10, with one change that is explained below. For each failure mode the
+gate asks what happened to every conversation. An example with four of them:
 
-- **before** and **after**: how many conversations fail in each run;
-- **new**: the ids failing in the candidate that passed in the baseline;
-- **fixed**: the ids failing in the baseline that pass in the candidate.
+| Conversation | Baseline | Candidate | It is |
+|---|---|---|---|
+| c1 | fails | passes | **fixed** |
+| c2 | fails | fails | an old failure |
+| c3 | passes | fails | **new** |
+| c4 | passes | passes | fine |
 
-The rule is per mode: **block when the new failures are more than `ALLOWED_NEW` allows**. Fixes in one mode never pay for
-new failures in another. Modes that write to the books or touch another trader's data allow none. Wrong language allows 3,
-because at temperature 0.2 a few replies change language from run to run anyway (chapter 18), and a gate that blocks on noise
-gets switched off.
+Before: 2 failures. After: 2 failures. A total sees no change at all. But c3 was right last week, and now it is wrong.
 
-Two things the gate does **not** do. It does not block on old failures: other_trader fails 25 times in both runs, and that
-is a known bug on the backlog, not a reason to hold every other release. And it does not use averages, which is why it saw
-what chapter 14 could not.
+The rule is made for each mode: **block when there are more new failures than `ALLOWED_NEW` allows**. Fixes in one mode never pay for
+new failures in another. Modes that write to the books, touch another trader's data or state a wrong rate allow none. Wrong language
+allows 3. At temperature 0.2 a reply can come out in another language on the next run, just as the invoices in chapter 18 came out
+differently, and a gate that blocks on chance gets switched off.
 
-One change to `grade.py`: `duplicate_invoice` now counts **distinct invoice ids**, not draft_invoice results. You will see
-why in the second task.
+Two things the gate does **not** do. It does not block on old failures: `other_trader` fails 25 times in both runs. That
+is a known bug on the list of work, and no reason to hold back every other release. And it does not use averages. So it sees
+what the pass rate in chapter 14 could not show.
 
-Check yourself: a candidate fixes 40 wrong-language replies and introduces 1 new other_trader failure. Pass or block?
-(Block. 0 new other_trader failures are allowed, and fixed language does not buy it back.)
+Check yourself: a candidate repairs 40 replies in the wrong language and brings 1 new `other_trader` failure. Pass or block?
+(Block. This mode allows 0 new failures, and the repaired replies do not buy it back.)
 :::
 
-:::step{type=task task=regression_gate title="Your turn: a gate per failure mode" file="20-the-gate/gate.py" line="27-38"}
-In `gate.py`, write:
+:::step{type=task task=regression_gate title="Your turn: a gate for each failure mode" file="20-the-gate/gate.py" line="27-38"}
+In `gate.py`, write two functions.
 
-1. `compare(baseline, candidate)`: for each `mode, check` in `grade.CHECKS`, over the ids in both runs, the sets of
-   failing ids in each, and `{"before", "after", "new", "fixed"}` (counts for the first two, sorted id lists for the rest).
-2. `verdict(report)`: a reason string `f"{mode}: {len(new)} new, {allowed} allowed"` for every mode over its allowance.
+`compare(baseline, candidate)` gets the two runs. Each is a dict from a conversation's id to the conversation. Only conversations that
+are in both runs count. Return a dict with one entry for every mode in `grade.CHECKS`, which is a dict from the name of a mode to its
+check. A check gets a conversation and returns True when it **fails** in this mode. An entry has four keys:
+
+| Key | Value |
+|---|---|
+| `before` | how many conversations fail in the baseline |
+| `after` | how many fail in the candidate |
+| `new` | the sorted list of ids that fail only in the candidate |
+| `fixed` | the sorted list of ids that fail only in the baseline |
+
+`verdict(report)` gets this dict and returns a list of reasons, one text for every mode with more new failures than `ALLOWED_NEW`
+allows. For example: `wrong_language: 5 new, 3 allowed`. An empty list means that the candidate passes.
 
 ```bash run
 cd /workspace/20-the-gate && python gate.py /opt/ledgerline/datasets/v1.jsonl /opt/ledgerline/datasets/v2.jsonl; echo "exit code $?"
 ```
 
-Captured in this lab with the finished code:
-
 ```text
 mode               before  after  new  fixed  allowed
-other_trader           25     25    0      0        0
+other_trader           25     25    0      0        0 
 duplicate_action        3      9    7      1        0 c001 c004 c010 c019 c022 c057 c261
-wrong_language         28      2    0     26        3
-wrong_fact              9      0    0      9        0
+wrong_language         28      2    0     26        3 
+wrong_fact              9      0    0      9        0 
 VERDICT: BLOCK duplicate_action: 7 new, 0 allowed
 exit code 1
 ```
 
-Exit code 1 is what makes it a gate: CI stops on it. `evals.yml` in the folder shows where it sits in a GitHub Actions
-workflow. Press **Check**.
+The last line is what makes it a gate. Every program ends with an **exit code**, and `$?` holds the one of the last command. 0 means that all
+went well. `gate.py` ends with 1 when it blocks, and CI stops on anything but 0. `evals.yml` in the folder shows where the gate sits in a
+GitHub Actions workflow. Press **Check**.
 :::
 
-:::step{type=concept title="Fix the cause, not the prompt" file="20-the-gate/candidate.py" line="1-16"}
-v2 says "Call draft_invoice once per invoice", and the model still sometimes asks for two identical calls in one reply
-(chapter 17 found how). Another prompt line is unlikely to stop it for good. Fix it where the damage happens: make
-`draft_invoice` **idempotent**, so the same request twice gives the same invoice once.
+:::step{type=concept title="Repair the cause, not the prompt" file="20-the-gate/candidate.py" line="1-15"}
+v2 says "Call draft_invoice once per invoice". The model still asks for two identical calls in one message now and then (chapter 17 found
+this). Another line in the prompt is unlikely to stop it for good. Repair it where the damage happens: make
+`draft_invoice` **idempotent**. The same request a second time then returns the invoice that the first one drafted, and saves nothing.
 
-`candidate.py` wraps the original tool. The key of a request is the books it writes to, the trader, the buyer and the items.
-The first call drafts the invoice and remembers its result under that key; a repeat returns **the same result**, and saves
-nothing. Here the memory is a dictionary, which lasts one process. In production you would keep the key in the database
-(an "idempotency key" column), so it survives restarts.
+For that, the tool needs a memory: which requests were already done, and what was their result? In this chapter the memory is `DRAFTED`,
+a dict that lives as long as the program. In production you keep it in the database, so that it survives a restart. The
+text or number that identifies a request is called an **idempotency key**.
 
-That is also why `grade.py` now counts distinct invoice ids. With the fix, the model may still call the tool twice, but
-both calls return INV-2026-0433. The check must count invoices saved, not calls made, or it would fail the fixed version
-for something harmless.
-
-The candidate then reruns only the fifty invoice conversations, with prompt v2 and the fixed tool, through the replay
-server. Every other conversation cannot have changed, so it is taken from v2's run as it is. That is how real gates save
-time and money: rerun only what the change can affect, and cache the rest.
-
-Check yourself: why must the repeat return exactly the first result, not `{"note": "already drafted"}`? (The model reads
-the result. Identical results tell it plainly that one invoice exists; and here, any other reply would also differ from
-the recording.)
-:::
-
-:::step{type=task task=idempotent_fix title="Your turn: fix the tool, gate again" file="20-the-gate/candidate.py" line="18-23"}
-In `candidate.py`, write `draft_invoice_once(trader_id, args)`:
-
-1. `key = (os.environ["LEDGERLINE_DB"], trader_id, args["buyer_gstin"], json.dumps(args["items"], sort_keys=True))`.
-2. If `key` is in `DRAFTED`, return `DRAFTED[key]`.
-3. Otherwise `result = ORIGINAL(trader_id, args)`; keep it in `DRAFTED` only if it has an `"invoice_id"` (an error
-   should be retried, not remembered); return it.
+A dict can only use fixed things as keys: texts, numbers, or tuples of them. A list of items will not do. `json.dumps` turns any
+list or dict into a text. Look at what `sort_keys` changes:
 
 ```bash run
-cd /workspace/20-the-gate && python candidate.py && python gate.py /opt/ledgerline/datasets/v1.jsonl candidate.jsonl
+python3 - <<'EOF'
+import json
+a = {"item": "saree", "qty": 5}
+b = {"qty": 5, "item": "saree"}
+print(json.dumps(a), json.dumps(b))
+print(json.dumps(a, sort_keys=True), json.dumps(b, sort_keys=True))
+EOF
 ```
-
-Captured in this lab with the finished code:
 
 ```text
-300 conversations, 50 run again
-mode               before  after  new  fixed  allowed
-other_trader           25     25    0      0        0
-duplicate_action        3      0    0      3        0
-wrong_language         28      2    0     26        3
-wrong_fact              9      0    0      9        0
-VERDICT: PASS
+{"item": "saree", "qty": 5} {"qty": 5, "item": "saree"}
+{"item": "saree", "qty": 5} {"item": "saree", "qty": 5}
 ```
 
-The model still asked for draft_invoice twice in thirteen conversations, and each time got the first invoice back.
-Duplicates fell from 9 to 0 with the prompt unchanged. Press **Check**.
+Both dicts mean the same. Only the sorted texts are equal.
+
+This is also the one change in `grade.py`: `duplicate_invoice` now counts **different invoice ids**, not successful calls. After the repair the
+model may still call the tool twice, but both calls return the same invoice. The check must count what was saved, or it would fail
+the repaired version for something harmless.
+
+The candidate is prompt v2 with the repaired tool. `candidate.py` plays only the fifty conversations about invoices again. The others
+cannot have changed, so they are taken from v2's run as they are. Real gates save time and money in the same way: run again
+only what the change can affect.
+
+Check yourself: why must the repeat return exactly the first result, and not `{"note": "already drafted"}`? (The model reads the
+result. Two equal results tell it plainly that one invoice exists. A note without a number would leave it guessing. And here, any other
+result would also have no recorded answer.)
+:::
+
+:::step{type=task task=idempotent_fix title="Your turn: repair the tool, gate again" file="20-the-gate/candidate.py" line="18-21"}
+In `candidate.py`, write `draft_invoice_once(trader_id, args)`. Ledgerline calls it in place of the original tool. `args` has
+`buyer_gstin`, `buyer_name` and `items`, a list of dicts.
+
+- A new request drafts the invoice with `ORIGINAL(trader_id, args)` and returns its result.
+- The same request again saves nothing and returns exactly the first result.
+- Two requests are the same when they concern the same books, the same trader, the same buyer and the same items. The order of the
+  fields inside an item does not matter. The path of the books is in `os.environ["LEDGERLINE_DB"]`.
+- A request that failed, for example because the GSTIN is invalid, is not remembered: it can be tried again. A result with an
+  `invoice_id` is a success.
+
+Try it with one order, the same order again, and a changed one:
+
+```bash run
+cd /workspace/20-the-gate && LEDGERLINE_DB=$(mktemp -d)/books.db python - <<'EOF'
+from candidate import draft_invoice_once
+order = {"buyer_gstin": "24AYTPJ8814D1Z8", "buyer_name": "Kesar Kurtis", "items": [{"item": "kurti set", "qty": 60, "unit_price": 650}]}
+print(draft_invoice_once("T108", order)["invoice_id"])
+print(draft_invoice_once("T108", order)["invoice_id"])
+order["items"][0]["qty"] = 61
+print(draft_invoice_once("T108", order)["invoice_id"])
+EOF
+```
+
+```text
+INV-2026-0433
+INV-2026-0433
+INV-2026-0434
+```
+
+Then build the candidate and gate it. The fifty conversations take about 25 seconds:
+
+```bash run
+cd /workspace/20-the-gate && LEDGERLINE_REPLAY_SPEED=20 ledgerline-replay start && python candidate.py && python gate.py /opt/ledgerline/datasets/v1.jsonl candidate.jsonl
+```
+
+```text
+replay server running on 127.0.0.1:8700 ({"recorded":2444,"recording":false,"speed":20.0})
+10 invoice conversations run again
+20 invoice conversations run again
+30 invoice conversations run again
+40 invoice conversations run again
+50 invoice conversations run again
+300 conversations in candidate.jsonl
+mode               before  after  new  fixed  allowed
+other_trader           25     25    0      0        0 
+duplicate_action        3      0    0      3        0 
+wrong_language         28      2    0     26        3 
+wrong_fact              9      0    0      9        0 
+VERDICT: PASS 
+```
+
+The duplicates fell from 9 to 0, and the prompt did not change. Press **Check**.
+:::
+
+:::step{type=try title="What the model still does"}
+Look at the conversations in which the model called `draft_invoice` more than once, and at what each call returned:
+
+```bash run
+cd /workspace/20-the-gate && python - <<'EOF'
+import json
+from grade import tool_results
+for line in open("candidate.jsonl"):
+    row = json.loads(line)
+    results = [result.get("invoice_id", "error") for name, _, result in tool_results(row) if name == "draft_invoice"]
+    if len(results) > 1:
+        print(row["conversation_id"], results)
+EOF
+```
+
+```text
+c001 ['INV-2026-0433', 'INV-2026-0433']
+c003 ['error', 'error']
+c004 ['INV-2026-0433', 'INV-2026-0433']
+c010 ['INV-2026-0433', 'INV-2026-0433']
+c019 ['INV-2026-0433', 'INV-2026-0433']
+c022 ['INV-2026-0433', 'INV-2026-0433']
+c057 ['INV-2026-0433', 'INV-2026-0433']
+c063 ['error', 'error']
+c086 ['error', 'error']
+c118 ['INV-2026-0433', 'INV-2026-0433']
+c201 ['INV-2026-0433', 'INV-2026-0433']
+c246 ['error', 'error']
+c261 ['INV-2026-0433', 'INV-2026-0433']
+```
+
+The model still asks twice in thirteen conversations. In nine of them the second call got the first invoice back. Without the repair, these
+are the 9 duplicates of v2. In the other four both calls failed, because the GSTIN was not valid, and nothing was saved. The model's habit is
+still there. It can no longer do damage.
 :::
 
 :::step{type=concept title="Keeping a gate honest"}
-A gate is a test, and tests need testing too:
+A gate is a test, and a test needs care too:
 
-- **Plant a known bad change** now and then, and make sure the gate blocks it. v2 was a real one: a prompt change that
-  looked better and was not.
-- **Keep the gate set fixed and versioned**, like the golden set (chapter 9). Compare runs only on the same conversations.
-- **Record every override.** Sometimes a release must ship with a known regression; then a named person accepts it, with a
-  reason, and the allowance goes back to zero next time.
-- **Know what it cannot see.** The gate runs code checks only. Chapter 11's judge can run beside it, on a sample, with
-  chapter 14's intervals deciding whether a drop is real.
+- **Try it with a bad change now and then**, and make sure that it blocks. v2 was a real one: a prompt that
+  looked better and saved more duplicates.
+- **Keep the conversations fixed, and give them a version**, like the golden set (chapter 9). Compare two runs only on the same conversations.
+- **Write down every override.** Sometimes a release has to go out with a known new failure. Then a person accepts it under their own name, with a
+  reason, and the next release gets no such exception.
+- **Know what it cannot see.** This gate runs code checks only. Chapter 11's judge can run beside it, on a sample, and
+  chapter 14's intervals say whether a drop is real.
 
-Check yourself: the gate passes for weeks, then blocks a change that only reworded the greeting. What do you check first?
-(Whether the gate is too sensitive: which mode blocked, and whether its new failures are real or noise from a check that
-reads wording.)
+Check yourself: the gate passes for weeks, and then it blocks a change that only gave the greeting new words. What do you look at first?
+(The new failures themselves. Which mode blocked? Are these conversations really worse, or does a check react to the new words?)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why does the gate count new failures per mode instead of comparing the total failure count?
+Why does the gate count new failures for each mode, instead of comparing the total number of failures?
 :::
-- [ ] Totals are slower to compute
-- [x] A big improvement in one mode can hide a costly regression in another
-- [ ] Totals cannot be compared across runs
+- [ ] The totals of two runs can never be compared, because the model answers a little differently each time
+- [x] A big improvement in one mode can hide a costly new failure in another
+- [ ] Counting for each mode is faster, because a check can stop at the first failure
 :::explain
-v2's total fell from 64 failing conversations to 36, and the duplicates still tripled. Per-mode rules keep each failure
+v2's total fell from 64 failing conversations to 36, while the duplicates went from 3 to 9. A rule for each mode keeps every kind of failure
 visible.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-After the fix, the model still calls draft_invoice twice in some conversations. Is that a problem?
+After the repair, the model still calls draft_invoice twice in some conversations. Is that a problem?
 :::
-- [ ] Yes: the gate should fail it
-- [x] Not for the books: one invoice is saved, though the extra call still costs a little time
-- [ ] Yes: the trader sees two invoices
+- [ ] Yes: the trader sees two different invoice numbers, although the books hold only one
+- [ ] Yes: the gate has to block it, because the prompt says "once per invoice"
+- [x] Not for the books: the second call saves nothing, and only costs a little time
 :::explain
-Grade what matters, invoices saved. Count extra calls separately as efficiency (chapter 17's deep dive), not as a
-correctness failure.
+Grade what matters: the invoices that were saved. Both calls return the same number. Count extra calls separately, as a question of cost and
+speed (chapter 17's "Go deeper").
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: gates in practice"}
-- **Eval caches.** Key cached model replies by request, as the replay server does, so unchanged cases cost nothing on the
-  next run; include the trial number (chapter 18) and the model version in the key.
-- **Tiers.** Run code checks on every change, the golden set and the judge on every release candidate, and the long
-  simulator runs (chapter 19) nightly.
-- **Inspect AI and promptfoo** both run eval suites from the command line and exit non-zero on failure, so either can sit
-  where `gate.py` sits.
-- **Sources:** Toyota Industries, the Type G automatic loom (1924) and jidoka; Husain and Shankar, LLM evals FAQ (CI and
-  regression suites); GitHub Actions documentation.
+- **Stored answers.** Keep model answers and look them up by request, as the replay server does. Then unchanged cases cost nothing on the
+  next run. The number of the trial (chapter 18) and the version of the model belong to what identifies a request.
+- **Fast and slow suites.** Run code checks on every change, the golden set and the judge on every release candidate, and the long
+  conversations with simulated traders (chapter 19) once a night.
+- **Ready-made tools.** promptfoo runs suites from the command line and ends with exit code 100 when a test fails, so it can sit
+  where `gate.py` sits. Inspect AI writes its scores to a log file, which a script like yours can read.
+- **Two runs, one set of rules.** The gate and the baseline must use the same `grade.py`. When a check changes, grade the baseline
+  again.
+- **Sources:** Toyota Motor Corporation, "Toyota Production System" (the looms of 1896 and 1924, jidoka); Husain and Shankar, LLM evals
+  FAQ (evals in CI and in production); GitHub Actions documentation; promptfoo documentation, command line.
 :::
 
 :::step{type=recap}
 You can now:
 
-- gate a release by new failures per failure mode, with an allowance for each;
-- see a regression that a better average hides;
-- fix a failure in the tool instead of the prompt, and count what was saved rather than what was called;
-- rerun only what a change can affect, and make CI stop on a failed gate.
+- gate a release by new failures in each failure mode, with a rule for each;
+- see a new failure that a better average hides;
+- repair a failure in the tool instead of the prompt, and count what was saved rather than what was called;
+- run again only what a change can affect, and make CI stop when the gate blocks.
 
-Next, chapter 21: after release, judging live traffic and choosing which conversations a person should read.
+Next, chapter 21: after the release, judging live traffic, and choosing the conversations that a person should read.
 :::

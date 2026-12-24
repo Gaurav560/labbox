@@ -2,7 +2,7 @@
 an item the card does not cover? It reads the question, the reference (the tool results the answer should rest on) and
 the answer, writes a critique, then a verdict. Uses the real model through the LabBox gateway.
 
-  python judge.py            judge the train split (20 answers, about 14,000 tokens of your daily budget)
+  python judge.py            judge the train split (20 answers, about 7,000 tokens of your daily budget)
 """
 import json
 import os
@@ -12,15 +12,14 @@ from openai import OpenAI
 
 ITEMS = json.load(open("/opt/ledgerline/judges/judge_set.json"))
 
-# TODO (task rate_card_judge): the judge's instructions. One criterion only; binary pass or fail; a short critique first,
-# TODO (task rate_card_judge): then the verdict; "unknown" when the reference does not cover the question; the answer as
-# TODO (task rate_card_judge): JSON: {"critique": "...", "verdict": "pass" or "fail" or "unknown"}.
+# TODO (task rate_card_judge): the judge's instructions, for the one failure mode in this file's first lines. Say what counts
+# TODO (task rate_card_judge): as a failure, when the verdict is "unknown", and which JSON to reply with: parse() must read it.
 SYSTEM = ""
 
 
 def build_messages(item: dict) -> list[dict]:
-    # TODO (task rate_card_judge): the system message SYSTEM, then one user message with the question, the reference
-    # TODO (task rate_card_judge): (item["context"]) and the answer (item["reply"]), each under its own heading.
+    # TODO (task rate_card_judge): the messages of one call: your instructions, and what the judge has to read, each part under
+    # TODO (task rate_card_judge): its own heading. The item also holds the expert's label: the judge must not see it.
     return []
 
 

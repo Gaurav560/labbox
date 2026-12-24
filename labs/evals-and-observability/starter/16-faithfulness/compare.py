@@ -9,8 +9,8 @@ FAITHFUL, UNFAITHFUL = 0.9, 0.6
 
 
 def disagreements(scores: dict[str, float]) -> dict:
-    # TODO (task faithful_but_wrong): {"faithful_but_wrong": ids scored at least FAITHFUL that the expert failed,
-    # TODO (task faithful_but_wrong): "correct_but_unfaithful": ids scored below UNFAITHFUL that the expert passed}, sorted.
+    # TODO (task faithful_but_wrong): two sorted lists of ids, under the names that the lesson gives: where the score is high
+    # TODO (task faithful_but_wrong): and the expert says fail, and where the score is low and the expert says pass.
     return {}
 
 

@@ -38,12 +38,9 @@ def restore(row: dict, history: list[dict]) -> None:
 
 
 def last_turn(row: dict) -> dict:
-    # TODO (task next_turn_replay): fresh books (LEDGERLINE_DB = a new temp file). The prefix is row["messages"] up to (not
-    # TODO (task next_turn_replay): including) the last message with role "user", with its first message (the system
-    # TODO (task next_turn_replay): prompt) replaced by SYSTEM_V2 formatted the way agent.py formats SYSTEM. restore() the
-    # TODO (task next_turn_replay): prefix's writes, give a new Ledgerline the prefix as bot.conversations[cid], answer the
-    # TODO (task next_turn_replay): last turn, and return {"before": the recorded last reply, "after": the new one,
-    # TODO (task next_turn_replay): "language_ok": language_ok(row["turns"], the new reply)}.
+    # TODO (task next_turn_replay): play only the last turn of this conversation, on fresh books that match its history, with
+    # TODO (task next_turn_replay): prompt v2 in place of the old one and everything else before that turn as it was recorded.
+    # TODO (task next_turn_replay): The lesson names the three keys of the result.
     return {}
 
 

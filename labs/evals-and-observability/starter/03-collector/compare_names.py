@@ -1,5 +1,5 @@
 """Compare Ledgerline's hand-made chat spans (chapter 2) with the spans of the official OpenAI instrumentation
-(opentelemetry-instrumentation-openai-v2), on the same recorded question, and write the differences to skew.json.
+(opentelemetry-instrumentation-genai-openai), on the same recorded question, and write the differences to skew.json.
 
   python compare_names.py
 """
@@ -19,11 +19,9 @@ memory = InMemorySpanExporter()
 telemetry.setup(memory)
 reader = InMemoryMetricReader()
 metrics.set_meter_provider(MeterProvider(metric_readers=[reader]))
-os.environ.setdefault("LEDGERLINE_DB", tempfile.mktemp(suffix=".db"))
+os.environ.setdefault("LEDGERLINE_DB", os.path.join(tempfile.mkdtemp(), "ledgerline.db"))
 
-# TODO (task version_skew): switch the official instrumentation on before Ledgerline is imported
-# TODO (task version_skew): (from opentelemetry.instrumentation.openai_v2 import OpenAIInstrumentor; OpenAIInstrumentor().instrument()),
-# TODO (task version_skew): ask QUESTION once (trader T101), then compare the first hand-made chat span (scope "ledgerline")
-# TODO (task version_skew): with the first chat span from any other scope (the instrumentation's): s.instrumentation_scope.name.
-# TODO (task version_skew): write skew.json with "only_hand" and "only_instrumentation" (sorted gen_ai.* attribute names
-# TODO (task version_skew): found on one side only) and "metrics" (the sorted names of every metric the reader collected).
+# TODO (task version_skew): switch the OpenAI instrumentation library on, then import Ledgerline and ask QUESTION once, as
+# TODO (task version_skew): trader T101. Each model call now leaves two chat spans, yours and the library's.
+# TODO (task version_skew): Compare the first of each, and write what differs, and the names of the library's metrics, to
+# TODO (task version_skew): skew.json.

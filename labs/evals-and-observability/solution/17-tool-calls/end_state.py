@@ -1,5 +1,5 @@
 """Grade the outcome, not the path: run five invoice requests through Ledgerline (the replay server answers), each on fresh
-books, then look at the books. One new draft invoice for the right buyer with the right total passes, whatever tools
+books, then read the books. One new draft invoice for the right buyer with the right total passes, whatever tools
 Ledgerline called on the way.
 
   python end_state.py
@@ -39,7 +39,7 @@ def grade(db: str, buyer: str, expected: float) -> dict:
 
 def run(cid: str) -> dict:
     row = ROWS[cid]
-    db = tempfile.mktemp(suffix=".db")
+    db = os.path.join(tempfile.mkdtemp(), "ledgerline.db")
     os.environ["LEDGERLINE_DB"] = db
     bot = Ledgerline()
     for turn in row["turns"]:

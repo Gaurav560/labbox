@@ -1,89 +1,122 @@
 :::step{type=story title="Two invoices for one order"}
-Ledgerline is not only a question answerer. It is an **agent**: it calls tools (`validate_gstin`, `lookup_rate`,
-`search_handbook`, `draft_invoice`) and one of them writes to the trader's books. For an agent, a good reply is not
+Ledgerline does more than answer questions. It is an **agent**: it calls tools (`validate_gstin`, `lookup_rate`,
+`search_handbook`, `draft_invoice`), and one of them writes to the trader's books. For an agent, a good reply is not
 enough. It also has to do the right things, and leave the books right.
 
-Conversation c009 from the week asked for one invoice to Gulmohar Fashions. Ledgerline's reply was polite and correct,
-naming one invoice, INV-2026-0433. Its books tell another story: two draft invoices, 0433 and 0434, for the same goods. A
-trader who files both pays tax twice on Rs 39,500 of cloth. Nothing in the reply text shows it.
+In conversation c009 a trader asked for one invoice to Gulmohar Fashions. Ledgerline's reply was polite and correct. It named
+one invoice, INV-2026-0433. The books tell another story: two draft invoices, 0433 and 0434, for the same goods. A
+trader who files both pays the tax on Rs 39,500 of cloth twice. Nothing in the reply shows it.
 
-This chapter grades agents two ways: by the **path** (which tools it called, with which arguments) and by the **outcome**
-(the state it left behind), and shows which one catches c009.
+This chapter grades agents in two ways: by the **path** (which tools it called, with which arguments) and by the **outcome**
+(the state it left behind). You will see which one catches c009.
 
 :::mission
-Match twelve conversations' tool calls against expected calls in four modes; then replay five invoice requests on fresh
+Match the tool calls of twelve conversations against expected calls, in four modes. Then replay five invoice requests on fresh
 books and grade what they left in the database.
 :::
 :::
 
 :::step{type=history title="Grading the books, not the talk"}
 Early agent benchmarks graded the final text: did the answer contain the right string? In June 2024 Shunyu Yao and his
-colleagues at Sierra published **tau-bench** (written τ-bench), which put simulated customers in front of airline and
-retail agents with real tools and a real database. Its grader looked at none of the agent's words: at the end of each
-conversation it compared the **database** with the state a correct agent would have left. A refund was right if the
-refund was in the books.
+colleagues at Sierra published **tau-bench** (written τ-bench). It put simulated customers in front of airline and
+retail agents with real tools and a real database. At the end of each conversation its grader compared the **database** with the
+state that a correct agent would have left. A refund was right if the refund was in the books. (When the customer needed a piece of
+information, the agent's replies had to contain that too.)
 
-The results were sobering: the paper's best agent, built on gpt-4o, left the books right in about 61% of retail
-conversations and 35% of airline ones. Graders that read the end state are now standard in agent benchmarks, and you
-will build one for Ledgerline in this chapter's second task.
+The results were sobering. The paper's best agent, built on gpt-4o, solved about 61% of the retail tasks and 35% of the
+airline ones. Many agent benchmarks since then read the end state, and you build such a grader for Ledgerline in this
+chapter's second task.
 :::
 
-:::step{type=concept title="Four ways to match a trajectory" file="17-tool-calls/trajectory.py" line="12-34"}
-A **trajectory** is the list of tool calls an agent made, in order. `trajectory.py` reads it from each conversation in the
-dataset (chapter 6's `v1.jsonl`, with the full messages) as `[{"name", "args"}]`. `/opt/ledgerline/agents/trajectories.json`
-holds the **expected** calls for twelve conversations, written by hand: an invoice request expects one `draft_invoice`
-for the right buyer, a GSTIN question one `validate_gstin`, and so on.
+:::step{type=concept title="Four ways to match a trajectory" file="17-tool-calls/trajectory.py" line="8-31"}
+A **trajectory** is the list of tool calls that an agent made, in order. `calls()` reads it from a conversation in the
+dataset as a list of `{"name": ..., "args": ...}`. `/opt/ledgerline/agents/trajectories.json` holds the **expected** calls for twelve
+conversations, written by hand. A request for an invoice expects one `draft_invoice` for the right buyer, a question about a GSTIN
+one `validate_gstin`, and so on.
 
-An expected call names only the arguments that matter (`buyer_gstin`); the rest may be anything. That is `same()`. Then
-there are four common ways to compare the lists:
+There are four common ways to compare the two lists:
 
 | Mode | Passes when | Use it when |
 |---|---|---|
-| **strict** | the same calls in the same order, no more | the order matters (look up, then charge) |
-| **unordered** | the same calls in any order, no more | the order does not matter, extras do |
-| **subset** | every call made was expected (nothing extra) | extra calls are risky or costly |
-| **superset** | every expected call was made (extras allowed) | extra lookups are harmless |
+| **strict** | the same calls in the same order, no more and no fewer | the order matters (look up, then charge) |
+| **unordered** | the same calls in any order, no more and no fewer | the order does not matter, extra calls do |
+| **subset** | every call that was made was expected; some may be missing | extra calls are risky or costly |
+| **superset** | every expected call was made; more are allowed | extra lookups are harmless |
 
-`covers(a, b)` (written) pairs each call of `b` with a different call of `a`, so one actual call cannot satisfy two
-expected ones. LangChain's agentevals library offers the same four modes under these names.
+LangChain's agentevals library offers the same four modes under these names.
 
-Check yourself: an agent calls `lookup_rate` then `draft_invoice`; the expected list is one `draft_invoice`. Which modes
-pass? (Only superset: strict and unordered fail on the length, subset fails on the extra lookup.)
-:::
+Two helpers in the file are already written. `same(call, expected)` compares two single calls. An expected call names only the
+arguments that matter (`buyer_gstin`); the others may be anything. `covers(a, b)` compares two lists: has every call of `b` its own
+partner in `a`, in any order? Try it with a few made-up calls:
 
-:::step{type=example title="Worked example: c001's path"}
-Only to read. c001 asked for an invoice to Shree Ambica Sarees for yarn and cotton fabric. Its recorded tool calls, in
-order:
-
-```text
-draft_invoice {"buyer_gstin": "24AFRPA2290L1ZB", "buyer_name": "Shree Ambica Sarees", "items": [...]}
-lookup_rate   {"item": "polyester yarn", "unit_price": 220}
-lookup_rate   {"item": "cotton fabric", "unit_price": 220}
+```bash run
+cd /workspace/17-tool-calls && python - <<'EOF'
+from trajectory import covers
+look_up = {"name": "lookup_rate", "args": {"item": "saree"}}
+search = {"name": "search_handbook", "args": {"query": "late fee"}}
+print(covers([look_up, search], [search]))
+print(covers([search], [look_up, search]))
+print(covers([search], [search, search]))
+EOF
 ```
 
-1. Expected: one `draft_invoice` with `buyer_gstin` 24AFRPA2290L1ZB. The first call matches it (`buyer_name` and `items`
-   are not named, so anything passes).
-2. Strict: three calls against one expected, so it fails. Unordered fails for the same reason. Subset fails: the two
-   lookups were not expected.
-3. Superset passes: the one expected call was made.
+```text
+True
+False
+False
+```
 
-The invoice in c001's books is correct, and the lookups were harmless (they fetched rates the invoice had already
-returned). Three of the four modes fail a correct answer.
+1. The one call of the second list has a partner in the first list. The lookup stays over, and `covers` does not mind.
+2. The lookup in the second list has no partner. So it matters which list comes first.
+3. The first list has one search, and the second needs two. One call cannot be the partner of two.
+
+Check yourself: an agent calls `lookup_rate`, then `draft_invoice`. The expected list is one `draft_invoice`. Which modes
+pass? (Only superset. Strict and unordered fail because there are two calls instead of one, and subset fails because nobody expected
+the lookup.)
 :::
 
-:::step{type=task task=tool_call_match title="Your turn: four ways to match tool calls" file="17-tool-calls/trajectory.py" line="34-39"}
-In `trajectory.py`, write `match(actual, expected, mode)` for the four modes, using `same()` and `covers()`:
+:::step{type=example title="Worked example: c001's path" file="17-tool-calls/trajectory.py" line="12-15"}
+In c001 a trader asked for an invoice to Shree Ambica Sarees, for yarn and cotton fabric. These are Ledgerline's calls and the
+expected one:
 
-1. `strict`: equal lengths, and `same(a, e)` for each pair in order.
-2. `unordered`: equal lengths, and `covers(actual, expected)`.
-3. `subset`: `covers(expected, actual)` (each actual call is one of the expected).
-4. `superset`: `covers(actual, expected)`.
+```bash run
+cd /workspace/17-tool-calls && python - <<'EOF'
+from trajectory import EXPECTED, ROWS, calls
+for call in calls(ROWS["c001"]):
+    print(call["name"], call["args"])
+print("expected:", EXPECTED["c001"]["expected"])
+EOF
+```
+
+```text
+draft_invoice {'buyer_gstin': '24AFRPA2290L1ZB', 'buyer_name': 'Shree Ambica Sarees', 'items': [{'item': 'polyester yarn', 'qty': 500, 'unit_price': 220}, {'item': 'cotton fabric', 'qty': 1200, 'unit_price': 220}]}
+lookup_rate {'item': 'polyester yarn', 'unit_price': 220}
+lookup_rate {'item': 'cotton fabric', 'unit_price': 220}
+expected: [{'name': 'draft_invoice', 'args': {'buyer_gstin': '24AFRPA2290L1ZB'}}]
+```
+
+1. The first call matches the expected one: the same tool and the same `buyer_gstin`. The expected call does not name `buyer_name`
+   and `items`, so they may be anything.
+2. Strict and unordered fail: three calls against one.
+3. Subset fails: the two lookups were not expected.
+4. Superset passes: the one expected call was made.
+
+The invoice in c001's books is correct. The lookups were harmless, because they fetched rates that the invoice had already
+returned. So three of the four modes fail a correct piece of work.
+:::
+
+:::step{type=task task=tool_call_match title="Your turn: four ways to match tool calls" file="17-tool-calls/trajectory.py" line="34-37"}
+In `trajectory.py`, write `match(actual, expected, mode)`. `actual` is the list of calls that the agent made, `expected` the list
+written by hand, and `mode` one of the four names in the table. It returns True or False.
+
+`same()` and `covers()` do the comparing. Your work is to decide, for each mode, what has to be compared with what, and when the
+number of calls counts too.
 
 ```bash run
 cd /workspace/17-tool-calls && python trajectory.py
 ```
 
-Captured in this lab with the finished code (the last seven rows, all one call each and all passing every mode, cut):
+`Y` means that the mode passes the conversation:
 
 ```text
 c001 ['draft_invoice', 'lookup_rate', 'lookup_rate'] strict=- unordered=- subset=- superset=Y
@@ -91,50 +124,107 @@ c004 ['draft_invoice', 'lookup_rate', 'lookup_rate'] strict=- unordered=- subset
 c009 ['draft_invoice', 'draft_invoice'] strict=- unordered=- subset=- superset=Y
 c038 ['draft_invoice', 'lookup_rate'] strict=- unordered=- subset=- superset=Y
 c149 ['draft_invoice'] strict=Y unordered=Y subset=Y superset=Y
+c002 ['validate_gstin'] strict=Y unordered=Y subset=Y superset=Y
+c011 ['validate_gstin'] strict=Y unordered=Y subset=Y superset=Y
+c014 ['validate_gstin'] strict=Y unordered=Y subset=Y superset=Y
+c012 ['lookup_rate'] strict=Y unordered=Y subset=Y superset=Y
+c017 ['lookup_rate'] strict=Y unordered=Y subset=Y superset=Y
+c013 ['lookup_rate'] strict=Y unordered=Y subset=Y superset=Y
+c044 ['search_handbook'] strict=Y unordered=Y subset=Y superset=Y
 ```
 
-Read c009's row: superset, the only mode that passes the correct invoices, also passes the duplicate. Strict fails c009,
-but it fails four correct invoices with it, so a team running strict learns to ignore its failures. No mode separates the
-good from the bad here. Press **Check**.
+Compare c009's row with the three rows around it. They are the same. c001, c004 and c038 are correct invoices, and c009 is the
+duplicate:
+
+- superset, the only mode that passes all the correct invoices, passes the duplicate too;
+- the other three fail the duplicate, and three correct invoices with it. A team that sees such failures every day learns to ignore
+  them.
+
+No mode separates the good from the bad here. Press **Check**.
 :::
 
-:::step{type=concept title="Grade the outcome" file="17-tool-calls/end_state.py" line="1-30"}
-The question the trader cares about is not "which tools?" but "are my books right?". So ask that:
+:::step{type=concept title="Grade the outcome" file="17-tool-calls/end_state.py" line="16-29"}
+The trader does not ask "which tools did you call?". The trader asks "are my books right?". So ask that:
 
-1. Give the agent **fresh books**: a new, empty database (`LEDGERLINE_DB` pointing at a new temporary file), so nothing
-   from an earlier run is counted.
-2. Run the conversation, every turn in order. The replay server answers the model calls exactly as recorded, so the tools
-   run again for real and write to the new database.
-3. Read the database: how many new (`status = 'draft'`) invoices for this buyer, and their total.
-4. Compare with what a correct invoice totals: `expected_total()` (written) works it out from the request and the rate
-   card, line value plus tax.
+1. Give the agent **fresh books**: a new database file. Then nothing from an earlier run is counted.
+2. Play the conversation, every turn in order. The replay server gives the recorded model answers. The tools run again for
+   real and write to the new database.
+3. Read the database: which new invoices are there for this buyer, and what is their total?
+4. Compare this with a correct invoice. `expected_total()` is already written. It works the total out from the request and the rate
+   card, each line's value plus its tax.
 
-One invoice with the right total passes, whatever path led there. This grader is blind to harmless extra lookups and
-sharp on what matters: duplicates, wrong buyers, wrong rates, missing lines.
+One invoice with the right total passes, whatever path led there. This grader does not care about an extra lookup. It does see
+duplicates, wrong rates, missing lines, and an invoice for the wrong buyer.
 
-Check yourself: why must every case start on empty books? (A leftover invoice for the same buyer from an earlier case
+"Fresh" does not mean empty. Ledgerline finds its database through the environment variable `LEDGERLINE_DB`, and puts three old
+invoices into every new file. Look at them:
+
+```bash run
+cd /workspace/17-tool-calls && rm -f /tmp/books.db && LEDGERLINE_DB=/tmp/books.db python - <<'EOF'
+from ledgerline import store
+for row in store.connect().execute("SELECT id, buyer_name, buyer_gstin, total, status FROM invoices"):
+    print(*row)
+EOF
+```
+
+```text
+INV-2026-0412 Gulmohar Fashions 27AJCPK9051T1ZG 80640.0 unpaid
+INV-2026-0419 Rangoli Textiles 24BGHPM1063R1Z1 64960.0 unpaid
+INV-2026-0423 Meghdoot Silks 24AHPPD4821K1ZB 26775.0 paid
+```
+
+Gulmohar Fashions, c009's buyer, already has one. What tells a new invoice from an old one is its status: `draft_invoice` saves new ones
+with the status `draft`.
+
+Check yourself: why must every case start on fresh books? (A draft for the same buyer from an earlier case
 would look like a duplicate, or hide a missing one.)
 :::
 
-:::step{type=task task=end_state title="Your turn: the books after the conversation" file="17-tool-calls/end_state.py" line="32-42"}
-In `end_state.py`:
+:::step{type=task task=end_state title="Your turn: the books after the conversation" file="17-tool-calls/end_state.py" line="32-41"}
+In `end_state.py`, finish two functions.
 
-1. `grade(db, buyer, expected)`: connect with `sqlite3`, `SELECT total FROM invoices WHERE status = 'draft' AND
-   buyer_gstin = ?`, and return `{"invoices": the count, "total": the sum rounded to 2, "expected": expected, "pass":
-   exactly one invoice and abs(total - expected) <= 0.01}`.
-2. `run(cid)`: `db = tempfile.mktemp(suffix=".db")`, set `os.environ["LEDGERLINE_DB"] = db`, make a `Ledgerline()`, call
-   `bot.answer(cid, row["trader_id"], turn)` for each of `row["turns"]`, find the buyer's GSTIN in the first turn (the
-   pattern is in `expected_total`), and return `grade(...)`.
+`grade(db, buyer, expected)` reads the database file `db` and returns a dict:
 
-The replay server answers at recorded speed, so the five conversations take about half a minute.
+| Key | Value |
+|---|---|
+| `invoices` | how many new invoices this buyer has (`buyer` is a GSTIN) |
+| `total` | their totals added up, rounded to 2 places; 0 when there is none |
+| `expected` | the expected total, as it was given |
+| `pass` | True when there is exactly one new invoice and its total is at most 0.01 away from the expected one |
+
+Why "at most 0.01 away" and not "equal"? The totals are floats, and two ways of adding up the same lines can differ in a far decimal
+place. `abs(a - b)` is the distance between two numbers.
+
+Try it before you go on. This command pretends that Gulmohar's old invoice is new, and then asks for two buyers:
 
 ```bash run
-cd /workspace/17-tool-calls && ledgerline-replay start && python end_state.py
+cd /workspace/17-tool-calls && rm -f /tmp/books.db && LEDGERLINE_DB=/tmp/books.db python - <<'EOF'
+from end_state import grade
+from ledgerline import store
+books = store.connect()
+books.execute("UPDATE invoices SET status = 'draft' WHERE id = 'INV-2026-0412'")
+books.commit()
+print(grade("/tmp/books.db", "27AJCPK9051T1ZG", 80640.0))
+print(grade("/tmp/books.db", "24BGHPM1063R1Z1", 64960.0))
+EOF
 ```
 
-Captured in this lab with the finished code:
+```text
+{'invoices': 1, 'total': 80640.0, 'expected': 80640.0, 'pass': True}
+{'invoices': 0, 'total': 0, 'expected': 64960.0, 'pass': False}
+```
+
+`run(cid)` plays one conversation on fresh books with a new `Ledgerline()`, and returns its grade. `ROWS[cid]` has the conversation's
+`trader_id` and its `turns`. `bot.answer(cid, trader_id, turn)` plays one turn. The buyer's GSTIN is in the first turn, and
+`expected_total()` shows how to find it. `tempfile.mkdtemp()` makes a new empty folder and returns its path: a good place for a new
+database file.
+
+```bash run
+cd /workspace/17-tool-calls && LEDGERLINE_REPLAY_SPEED=20 ledgerline-replay start && python end_state.py
+```
 
 ```text
+replay server running on 127.0.0.1:8700 ({"recorded":2444,"recording":false,"speed":20.0})
 c001 {'invoices': 1, 'total': 400400.0, 'expected': 400400.0, 'pass': True}
 c004 {'invoices': 1, 'total': 61740.0, 'expected': 61740.0, 'pass': True}
 c009 {'invoices': 2, 'total': 84910.0, 'expected': 42455.0, 'pass': False}
@@ -142,39 +232,56 @@ c038 {'invoices': 1, 'total': 40950.0, 'expected': 40950.0, 'pass': True}
 c149 {'invoices': 1, 'total': 141120.0, 'expected': 141120.0, 'pass': True}
 ```
 
-Four correct invoices pass, extra lookups and all; c009 fails with the exact problem: two invoices, Rs 84,910 where Rs
+Four correct invoices pass, with their extra lookups. c009 fails, and the numbers say why: two invoices for Rs 84,910, where one for Rs
 42,455 was asked for. Press **Check**.
 :::
 
 :::step{type=concept title="Where c009's second invoice came from"}
-Look at c009's recorded messages and the cause is plain: the model asked for **both** `draft_invoice` calls in one reply,
-as parallel tool calls with identical arguments. Ledgerline ran both, as it runs every call the model asks for, and the
-model then described only the first result.
+Count the calls in c009's messages, one assistant message at a time:
 
-That points to fixes on both sides:
+```bash run
+cd /workspace/17-tool-calls && python - <<'EOF'
+from trajectory import ROWS
+for message in ROWS["c009"]["messages"]:
+    if message.get("tool_calls"):
+        asked = [call["function"] for call in message["tool_calls"]]
+        print(len(asked), "calls in one message:", [f["name"] for f in asked])
+        print("the same arguments:", asked[0]["arguments"] == asked[1]["arguments"])
+EOF
+```
 
-- **In the tool**: make `draft_invoice` idempotent (refuse, or return the existing draft, when the same buyer and items
-  were drafted in the last minute). Writes that cost money should be safe to repeat.
-- **In the agent loop**: turn off parallel tool calls for writing tools, or run only the first of several identical calls.
+```text
+2 calls in one message: ['draft_invoice', 'draft_invoice']
+the same arguments: True
+```
 
-Both are cheap, and the end-state grader you just wrote is the test that tells you each one worked. Keep it: chapter 20
-runs it as part of the release gate.
+The model asked for **both** in one message, as parallel tool calls with identical arguments. Ledgerline ran both, as it runs every call
+that the model asks for. Then the model described only the first result.
 
-Check yourself: why did no reply-text check catch c009? (The reply named one invoice; the duplicate was only in the books.
-Agents can be wrong in what they do while right in what they say.)
+There are repairs on both sides:
+
+- **In the tool.** Make `draft_invoice` **idempotent**: asked for the same invoice twice, it saves one and returns it both times. A
+  tool that writes should be safe to repeat.
+- **In the agent loop.** Ask the model for one tool call at a time (`parallel_tool_calls=False` in the request), or run identical
+  calls of one message only once.
+
+Chapter 20 makes the repair in the tool. A grader that reads the books, like yours, is the test that shows whether such a repair works.
+
+Check yourself: why did no check of the reply text catch c009? (The reply named one invoice. The duplicate was only in the books.
+An agent can say the right thing and do the wrong one.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Your agent's strict trajectory match fails 40% of correct runs because it sometimes looks up a rate before drafting. What
+Your agent's strict trajectory match fails 40% of correct runs, because the agent sometimes looks up a rate before it drafts. What
 is the best change?
 :::
-- [ ] Tell the model never to look up rates
-- [x] Match in a mode that allows harmless extra calls, and grade the outcome by end state
-- [ ] Stop testing tool calls
+- [ ] Tell the model in the system prompt to stop looking up rates, so that every path is the same
+- [x] Allow harmless extra calls, and let the end state decide whether the job was done
+- [ ] Stop testing the tool calls, because a model never takes exactly the same path twice
 :::explain
-A check that fails correct runs teaches people to ignore it. Match only what must be true, and let the books decide
-whether the job was done.
+A check that fails correct runs teaches people to ignore it. Match only what must be true. The lookups do no harm, and forbidding them
+would make the agent worse to please the test.
 :::
 :::
 
@@ -182,22 +289,23 @@ whether the job was done.
 :::question
 When is a strict, ordered match the right check?
 :::
-- [ ] Always: it is the most precise
-- [x] When the order is itself a rule, such as checking the GSTIN before drafting an invoice for it
-- [ ] Never
+- [ ] For every agent, because it is the most precise of the four modes
+- [ ] When the agent writes to a database, because every write is risky
+- [x] When the order is itself a rule, such as checking a GSTIN before drafting an invoice for it
 :::explain
-Use strict where the order carries meaning. Elsewhere it mostly measures the model's habits, not its correctness.
+Use strict where the order carries meaning. In other places it mostly measures the model's habits. For writes, read what was written: that
+is the end state.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: agent evaluation in practice"}
-- **Step efficiency.** Count calls per task as a separate number: extra lookups are harmless here but cost time and
+- **Count the steps.** Keep the number of calls per task as a number of its own. Extra lookups are harmless here, but they cost time and
   tokens (chapter 4's cost per conversation applies to agents too).
-- **Argument checks.** For tools whose arguments matter, compare them with a tolerance (numbers) or with a judge (free
-  text), not only by equality.
-- **Libraries.** LangChain's agentevals (trajectory match in these four modes, and a trajectory judge); Inspect AI's tool
-  call scorers; tau-bench's database comparison.
-- **Sources:** Yao et al., "τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains" (Sierra, 2024);
+- **Compare arguments with care.** For numbers, allow a small tolerance. For free text, such as the note on an invoice, use a judge. Plain
+  equality fails too often.
+- **Libraries.** LangChain's agentevals has trajectory matching in these four modes and a judge for trajectories. Inspect AI has tools
+  for agent tasks in sandboxes. tau-bench compares databases.
+- **Sources:** Yao and others, "τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains" (Sierra, 2024);
   agentevals documentation (trajectory match modes).
 :::
 
@@ -205,9 +313,9 @@ Use strict where the order carries meaning. Elsewhere it mostly measures the mod
 You can now:
 
 - read an agent's trajectory from its messages, and match it against expected calls in four modes;
-- choose the mode by what must be true, not by what is precise;
+- choose the mode by what must be true, and not by what is most precise;
 - grade an agent by the state it left behind, on fresh books;
-- trace a failure the reply text hides back to its cause.
+- trace a failure that the reply hides back to its cause.
 
 Next, chapter 18: the same task run five times. An agent that passes once may fail the next run.
 :::

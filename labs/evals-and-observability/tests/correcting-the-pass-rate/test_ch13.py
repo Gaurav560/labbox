@@ -9,6 +9,18 @@ import numpy as np
 import r
 
 
+J = "/opt/ledgerline/judges/"
+ITEMS = {i["id"]: i for i in json.load(open(J + "judge_set.json"))}
+TEST = sorted(i for i, x in ITEMS.items() if x["split"] == "test")
+
+
+def load(name):
+    """Labels on test, verdicts on test, verdicts on production, as correct.load gives them, whatever the learner's file does."""
+    verdicts = {v["id"]: v["verdict"] for v in map(json.loads, open(f"{J}{name}_judge_on_judge_set.jsonl"))}
+    return ([int(ITEMS[i]["human"] == "pass") for i in TEST], [int(verdicts[i] == "pass") for i in TEST],
+            [int(v["verdict"] == "pass") for v in map(json.loads, open(f"{J}{name}_judge_on_production.jsonl"))])
+
+
 def reference_interval(labels, preds, unlabeled):
     rng = np.random.default_rng(13)
     labels, preds = np.asarray(labels), np.asarray(preds)
@@ -31,33 +43,44 @@ def run():
         os.remove("corrected.json")
     p = subprocess.run([sys.executable, "correct.py"], capture_output=True, text=True, timeout=180)
     if not os.path.exists("corrected.json"):
-        return None, ((p.stderr or p.stdout).strip().splitlines() or ["?"])[-1][:200]
+        return None, r.said(p)
     return json.load(open("corrected.json")), None
 
 
 def test_rogan_gladen():
     def check():
         import correct
-        try:
-            correct.corrected(0.6, 0.5, 0.45)
-            return r.failed("rogan_gladen", "corrected() should raise ValueError when TPR + TNR <= 1: such a judge carries no information.")
-        except ValueError:
-            pass
+        for (observed, tpr, tnr), want in (((0.7, 0.9, 0.8), 0.714), ((0.75, 0.9, 0.8), 0.786), ((0.1, 0.9, 0.8), 0.0), ((0.98, 0.9, 0.9), 1.0)):
+            g = correct.corrected(observed, tpr, tnr)
+            if not isinstance(g, (int, float)) or abs(g - want) > 0.001:
+                return r.failed("rogan_gladen", f"corrected({observed}, {tpr}, {tnr}): " + (
+                    "the formula gives a number outside 0..1 here, and a share cannot be that. Return the nearest end." if want in (0.0, 1.0) else
+                    "that is not the Rogan-Gladen estimate of the lesson."), want, g)
+        for tpr, tnr in ((0.5, 0.45), (0.5, 0.5)):
+            try:
+                correct.corrected(0.6, tpr, tnr)
+            except ValueError:
+                continue
+            except ZeroDivisionError:
+                return r.failed("rogan_gladen", "corrected() divides by zero when TPR + TNR is exactly 1. Refuse such a judge first, with a ValueError.", "ValueError", "ZeroDivisionError")
+            return r.failed("rogan_gladen", f"corrected() should raise ValueError for TPR {tpr} and TNR {tnr}: when they add up to 1 or less, the judge carries no information.")
         got, err = run()
         if got is None:
             return r.failed("rogan_gladen", "correct.py wrote no corrected.json: " + err)
         for name in ("first", "reference"):
-            labels, preds, unlabeled = correct.load(name)
+            labels, preds, unlabeled = load(name)
             # judgy also draws a bootstrap; with one unseeded draw it sometimes found no usable sample and raised (5 December).
             # Only its point estimate is compared here, which does not depend on the draws.
             np.random.seed(13)
             theta, _, _ = judgy.estimate_success_rate(labels, preds, unlabeled, bootstrap_iterations=200)
             g = got.get(name) or {}
-            if round(sum(unlabeled) / len(unlabeled), 3) != g.get("observed"):
-                return r.failed("rogan_gladen", f"{name}: \"observed\" is the share of production verdicts that are pass.", round(sum(unlabeled) / len(unlabeled), 3), g.get("observed"))
-            if g.get("corrected") != round(theta, 3):
-                return r.failed("rogan_gladen", f"{name}: the corrected rate differs from judgy's: (observed + TNR - 1) / (TPR + TNR - 1), "
-                                "with TPR and TNR from the labelled test answers.", round(theta, 3), g.get("corrected"))
+            good, bad = [p for x, p in zip(labels, preds) if x], [p for x, p in zip(labels, preds) if not x]
+            for key, want, what in (("observed", sum(unlabeled) / len(unlabeled), "is the share of production verdicts that are pass"),
+                                    ("tpr", sum(good) / len(good), "is measured on the labelled answers: the share of the expert's passes that the judge passed"),
+                                    ("tnr", 1 - sum(bad) / len(bad), "is measured on the labelled answers: the share of the expert's fails that the judge failed"),
+                                    ("corrected", theta, "is what corrected() makes of the other three. judgy gets another number")):
+                if not isinstance(g.get(key), (int, float)) or abs(g[key] - want) > 0.0011:
+                    return r.failed("rogan_gladen", f"{name}: \"{key}\" {what}.", round(want, 3), g.get(key))
         f, ref = got["first"], got["reference"]
         r.passed("rogan_gladen", f"The first judge saw {f['observed']:.1%} pass and corrects to {f['corrected']:.1%}; the reference judge saw "
                  f"{ref['observed']:.1%} and corrects to {ref['corrected']:.1%}. Same answers, very different instruments.")
@@ -71,11 +94,20 @@ def test_bootstrap_interval():
         if got is None:
             return r.failed("bootstrap_interval", "correct.py wrote no corrected.json: " + err)
         for name in ("first", "reference"):
-            want = reference_interval(*correct.load(name))
+            want = reference_interval(*load(name))
             g = (got.get(name) or {}).get("interval") or []
-            if len(g) != 2 or any(abs(a - b) > 0.02 for a, b in zip(g, want)):
-                return r.failed("bootstrap_interval", f"{name}: the 95% interval should come from resampling the labelled test answers, "
-                                "recomputing TPR and TNR, and correcting the same observed rate each time.", want, g)
+            if len(g) != 2 or any(abs(a - b) > 0.0025 for a, b in zip(g, want)):  # another seed moves the ends by 0.001 or 0.002
+                return r.failed("bootstrap_interval", f"{name}: the interval is off. Each time, draw as many labelled answers as there are, with replacement, "
+                                "label and verdict together. Work out TPR and TNR on that sample, and correct the same observed rate with them.", want, g or "an empty list")
+        few = [1] * 30 + [0] * 4, [1] * 27 + [0] * 3 + [0, 0, 0, 1], [1] * 17 + [0] * 3  # with four bad answers, some samples have none
+        try:
+            g = correct.interval(*few, 4000, 13)
+        except (ZeroDivisionError, ValueError) as e:
+            return r.failed("bootstrap_interval", f"interval() stops with {type(e).__name__} when only 4 of the labelled answers are bad: then some samples hold no bad answer "
+                            "at all, or have TPR + TNR of 1 or less. Leave such samples out.", [0.7, 1.0], f"{type(e).__name__}: {e}")
+        if any(abs(a - b) > 0.04 for a, b in zip(g, (0.7, 1.0))):
+            return r.failed("bootstrap_interval", "with only 4 bad answers among the labelled ones, the interval is off. Some samples cannot be corrected there: leave them "
+                            "out, instead of counting them with a number of their own.", [0.7, 1.0], g)
         f, ref = got["first"]["interval"], got["reference"]["interval"]
         r.passed("bootstrap_interval", f"The first judge's 95% interval is {f[0]:.0%} to {f[1]:.0%}: it says nothing. The reference judge's is "
                  f"{ref[0]:.1%} to {ref[1]:.1%}. A correction is only as good as the judge behind it.")

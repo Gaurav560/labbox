@@ -20,35 +20,33 @@ def ranking(client, question: str, index: list[dict]) -> list[str]:
 
 
 def recall_at_k(ranked: list[str], relevant: list[str], k: int = K) -> float:
-    # TODO (task retrieval_scores): the share of the relevant sections found in the first k.
+    # TODO (task retrieval_scores): recall@k: how many of the right sections made it into the first k?
     return 0.0
 
 
 def precision_at_k(ranked: list[str], relevant: list[str], k: int = K) -> float:
-    # TODO (task retrieval_scores): the share of the first k that are relevant.
+    # TODO (task retrieval_scores): precision@k: how much of the first k is useful?
     return 0.0
 
 
 def reciprocal_rank(ranked: list[str], relevant: list[str]) -> float:
-    # TODO (task retrieval_scores): 1 / the position (from 1) of the first relevant section; 0 if there is none.
+    # TODO (task retrieval_scores): the reciprocal rank: how high up is the first right section?
     return 0.0
 
 
 def ndcg_at_k(ranked: list[str], relevant: list[str], k: int = K) -> float:
-    # TODO (task retrieval_scores): DCG = sum over the first k of (1 if relevant) / log2(position + 1); divide by the best
-    # TODO (task retrieval_scores): possible DCG, with min(len(relevant), k) relevant sections at the top.
+    # TODO (task retrieval_scores): nDCG@k: the discounted gain of this ranking, over that of the best ranking possible in k places.
     return 0.0
 
 
 def dedupe(sections: list[str]) -> list[str]:
-    # TODO (task chunking_compare): each section once, at its first (best) position: sentence chunks of one section count
-    # TODO (task chunking_compare): as one result, or one long section would fill the whole top k.
+    # TODO (task chunking_compare): several sentences of one section are one result, at the place of the best of them.
     return sections
 
 
 def evaluate(client, index: list[dict]) -> dict:
-    # TODO (task retrieval_scores): for each question of SET, rank with ranking() then dedupe(); average the four metrics over
-    # TODO (task retrieval_scores): the questions: {"recall@3", "precision@3", "mrr", "ndcg@3"}, each rounded to 3 places.
+    # TODO (task retrieval_scores): rank every question of SET in this index, and return the averages of the four measures, under
+    # TODO (task retrieval_scores): the names that the lesson gives. Pass each ranking through dedupe(), which the next task writes.
     return {}
 
 

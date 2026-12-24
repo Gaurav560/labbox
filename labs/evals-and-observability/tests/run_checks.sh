@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Hidden checks for Evals and observability. Each chapter's checks are pytest files, run inside a temporary copy of that
-# chapter's folder, with Ledgerline's replay server answering from the recorded corpus (no network, no cost). They print one @@RESULT line per task and never
-# fail the run, so every task gets a result. LABBOX_CHAPTER (set by LabBox) limits the run to one chapter.
+# chapter's folder, with Ledgerline's replay server answering from the recorded corpus (no network, no cost). They print one
+# @@RESULT line per task and never fail the run, so every task gets a result. LABBOX_CHAPTER (set by LabBox) limits the run to one chapter.
 set -u
 W=/check/workspace
 T=/check/tests
@@ -50,15 +50,22 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   (cd "$W/$dir" && tar --exclude=__pycache__ --exclude=.venv -cf - .) | (cd "$work" && tar -xf -)
   mkdir -p "$work/_checks"
   cp "$T/common"/*.py "$work/_checks/" && cp -r "$T/$chapter"/. "$work/_checks/"
+  printf '[pytest]\n' > "$work/_checks/pytest.ini" # the checks never run with the learner's own pytest.ini (chapter 10)
   log=/tmp/check/$chapter.log
-  (cd "$work" && timeout 200 python3 -m pytest -q -s -p no:cacheprovider --rootdir="$work/_checks" "$work/_checks" > "$log" 2>&1)
+  (cd "$work" && timeout -s INT -k 10 200 python3 -m pytest -q -s -p no:cacheprovider --rootdir="$work/_checks" "$work/_checks" > "$log" 2>&1)
+  code=$?
   results=$(grep -o '@@RESULT .*' "$log")
   printf '%s\n' "$results" | grep -v '^$'
   missing=""
   for t in $tasks; do printf '%s' "$results" | grep -q "\"task\": \"$t\"" || missing="$missing $t"; done
   if [ -n "$missing" ]; then
     why=$(grep -m1 -E "^E +[A-Za-z]+Error|SyntaxError|IndentationError|ModuleNotFoundError" "$log" | sed -E 's/^E +//' | cut -c1-220)
-    fail_all "$missing" "the checks could not run your code: ${why:-see Output}."
+    why="the checks could not run your code: ${why:-see Output}."
+    if [ "$code" = 124 ] || [ "$code" = 137 ]; then # stopped by timeout: pytest then says in which line it was
+      line=$(grep -E "^[^ ]+\.py:[0-9]+: KeyboardInterrupt" "$log" | grep -vE "_checks/|/usr/" | head -1 | sed -E 's/^(.*\/)?([^/]+):([0-9]+): .*/ It was in \2, line \3./')
+      why="your code did not come to an end within 200 seconds, so the check stopped it.$line Look for a loop that never ends."
+    fi
+    fail_all "$missing" "$why"
     echo "---- $chapter: the last lines ----"; tail -20 "$log"
   fi
 done

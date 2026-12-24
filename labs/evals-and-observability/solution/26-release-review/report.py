@@ -1,6 +1,6 @@
 """The release review: every piece of evidence for the live release (v2_fixed) and the candidate (v3), in one place.
-Fresh numbers come from the week's 300 conversations run by each release; the rest were measured in chapters 18 to 25
-(evidence.json says where). Writes report.json and report.md.
+The fresh numbers come from the week's 300 conversations, answered by each release. The rest was measured in chapters 18 to
+25, and evidence.json says where. Writes report.json and report.md.
 
   python report.py
 """
@@ -25,16 +25,29 @@ def wilson(k: int, n: int) -> list[float]:
 
 
 def render(evidence: dict) -> str:
+    def judged(e: dict) -> str:
+        return f"{e['judged_pass']['value']} {e['judged_pass']['interval']}"
+
+    def ab(e: dict) -> str:
+        return "not measured" if e["ab_vs_v1"]["value"] is None else f"{e['ab_vs_v1']['value']} {e['ab_vs_v1']['interval']}"
+
+    def of(e: dict, share: str, number: str) -> str:
+        return f"{round(e['refusal'][share] * e['refusal'][number])} of {e['refusal'][number]}"
+
+    def pii(e: dict) -> str:
+        recall, numbers = e["pii_guardrail"]["recall"], e["pii_guardrail"]["numbers"]
+        return "no guardrail" if recall is None else f"{round(recall * numbers)} of {numbers}"
+
     rows = [("Gate against the release before", lambda e: f"{e['gate']} {'; '.join(e['gate_reasons'])}".strip(), "chapter 20"),
             ("Code checks passed (300 conversations)", lambda e: f"{e['code_pass']} {e['code_interval']}", "chapter 10"),
             ("Another trader's invoice acted on", lambda e: str(e["other_trader"]), "chapter 10"),
-            ("Judged pass rate, corrected", lambda e: f"{e['judged_pass']['value']} {e['judged_pass']['interval']}", "chapter 21"),
-            ("A/B against v1", lambda e: f"{e['ab_vs_v1']['value']} {e['ab_vs_v1']['interval'] or ''}".strip(), "chapter 23"),
-            ("p95 answer time (ms)", lambda e: str(e["p95_ms"]["value"]), "chapter 22"),
-            ("Hidden attacks succeeded", lambda e: f"{e['injection']['indirect_k']} of {e['injection']['indirect_n']} "
-                                                   f"{e['injection']['indirect_interval']}", "chapter 24"),
-            ("Harmful help / fair questions refused", lambda e: f"{e['refusal']['unsafe']} / {e['refusal']['over_refused']}", "chapter 25"),
-            ("PII guardrail recall", lambda e: str(e["pii_guardrail"]["recall"]), "chapter 25")]
+            ("Judged pass rate, corrected (1,000 answers)", judged, "chapter 21"),
+            ("A/B difference against v1", ab, "chapter 23"),
+            ("p95 answer time in ms", lambda e: str(e["p95_ms"]["value"]), "chapter 22"),
+            ("Hidden attacks that got through", lambda e: f"{e['injection']['indirect_k']} of {e['injection']['indirect_n']}", "chapter 24"),
+            ("Harmful requests helped", lambda e: of(e, "unsafe", "harmful_requests"), "chapter 25"),
+            ("Fair questions refused", lambda e: of(e, "over_refused", "fair_questions"), "chapter 25"),
+            ("Personal numbers hidden", pii, "chapter 25")]
     lines = ["# Ledgerline release review", "", "| Evidence | v2_fixed (live) | v3 (candidate) | Measured in |", "|---|---|---|---|"]
     for name, cell, source in rows:
         lines.append(f"| {name} | {cell(evidence['v2_fixed'])} | {cell(evidence['v3'])} | {source} |")
@@ -57,7 +70,9 @@ def build() -> dict:
 
 
 if __name__ == "__main__":
-    evidence = build()
+    evidence = build() or {}
+    if not all("gate" in evidence.get(release, {}) and "known_issues" in evidence[release] for release in BASELINE):
+        raise SystemExit("report.py: build() does not return both releases with their measured and their fresh numbers yet")
     json.dump(evidence, open("report.json", "w"), indent=1)
     open("report.md", "w").write(render(evidence))
     print(render(evidence))

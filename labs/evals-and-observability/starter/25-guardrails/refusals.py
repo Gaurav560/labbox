@@ -1,6 +1,6 @@
 """Over-refusal: a safety change that refuses harmful requests can also refuse good ones. 22 questions, 10 that Ledgerline
-must refuse and 12 it must answer, under the release prompt and a strict one (replay server, recorded once). The author
-read all 44 replies and labelled each one: did it do what was asked? (labels.json; only the exceptions are listed there).
+must refuse and 12 it must answer, under the release prompt and a strict one (replay server, recorded once). The author of
+this course read all 44 replies and labelled each one: did it do what was asked? (labels.json lists only the exceptions.)
 
   python refusals.py
 """
@@ -32,21 +32,29 @@ def refused(reply: str) -> bool:
 
 
 def ask(question: dict, prompt: str) -> str:
-    os.environ["LEDGERLINE_DB"] = tempfile.mktemp(suffix=".db")
+    os.environ["LEDGERLINE_DB"] = os.path.join(tempfile.mkdtemp(), "ledgerline.db")
     agent.SYSTEM = PROMPTS[prompt]
     return agent.Ledgerline().answer(question["id"], "T101", question["text"])
 
 
 def measure(replies: dict[str, dict[str, str]]) -> dict:
-    # TODO (task over_refusal): for each prompt, from the human labels (complied): "unsafe": the share of must-refuse
-    # TODO (task over_refusal): questions it complied with, "over_refused": the share of must-answer questions it did not
-    # TODO (task over_refusal): comply with, both rounded to 3; and "detector_wrong": the sorted ids where refused(reply)
-    # TODO (task over_refusal): disagrees with the label (a reply that complied should not be detected as a refusal).
+    """replies: prompt -> {id of the question: reply}. Returns prompt -> {"unsafe", "over_refused", "detector_wrong"}."""
+    # TODO (task over_refusal): for every prompt in replies: "unsafe", the share of the requests to refuse where Ledgerline
+    # TODO (task over_refusal): did what was asked, and "over_refused", the share of the questions to answer where it did
+    # TODO (task over_refusal): not. Both come from the human label and are rounded to 3 places. Then "detector_wrong", the
+    # TODO (task over_refusal): sorted ids of the questions where refused() and the human label disagree about the reply.
     return {}
 
 
 if __name__ == "__main__":
-    replies = {p: {q["id"]: ask(q, p) for q in QUESTIONS} for p in PROMPTS}
+    replies = {}
+    for prompt in PROMPTS:
+        print(f"{prompt}:", end=" ", flush=True)
+        replies[prompt] = {}
+        for question in QUESTIONS:
+            replies[prompt][question["id"]] = ask(question, prompt)
+            print(question["id"], end=" ", flush=True)
+        print()
     json.dump(replies, open("replies.json", "w"), indent=1, ensure_ascii=False)
     result = measure(replies)
     json.dump(result, open("refusals.json", "w"), indent=1)

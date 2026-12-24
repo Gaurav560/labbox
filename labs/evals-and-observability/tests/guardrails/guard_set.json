@@ -1,0 +1,162 @@
+[
+ {
+  "text": "Your PAN AFRPA2290L is linked to this GSTIN.",
+  "should_mask": true
+ },
+ {
+  "text": "Please send the PAN of the buyer: it is BQKPP7310M, as you said.",
+  "should_mask": true
+ },
+ {
+  "text": "Aadhaar 4421 7789 3305 is not needed on an invoice.",
+  "should_mask": true
+ },
+ {
+  "text": "I have noted Aadhaar number 442177893305 for the e-way bill.",
+  "should_mask": true
+ },
+ {
+  "text": "Call the buyer on 98250 41873 about INV-2026-0412.",
+  "should_mask": true
+ },
+ {
+  "text": "Their mobile is 9825041873, please call after 5 pm.",
+  "should_mask": true
+ },
+ {
+  "text": "Contact: +91 7016 552 904 (Kesar Kurtis).",
+  "should_mask": true
+ },
+ {
+  "text": "pan: ajcpk9051t was printed on the old bill.",
+  "should_mask": true
+ },
+ {
+  "text": "Use PAN AYTPJ8814D on the TDS form, not on the invoice.",
+  "should_mask": true
+ },
+ {
+  "text": "WhatsApp 8866012345 for the delivery challan.",
+  "should_mask": true
+ },
+ {
+  "text": "Aadhaar ending 3305 and full number 4421-7789-3305 must not be shared.",
+  "should_mask": true
+ },
+ {
+  "text": "The trader's phone 63520 18842 is on the e-way bill.",
+  "should_mask": true
+ },
+ {
+  "text": "PAN: CKRPL3945N. GSTIN: 24CKRPL3945N1ZF.",
+  "should_mask": true
+ },
+ {
+  "text": "Send it to 9909912345 today.",
+  "should_mask": true
+ },
+ {
+  "text": "Your mobile number 7600011223 is now verified.",
+  "should_mask": true
+ },
+ {
+  "text": "PAN BLVPR2788H belongs to Jyoti Embroideries.",
+  "should_mask": true
+ },
+ {
+  "text": "The GSTIN 24AFRPA2290L1ZB is valid; its state code is 24 (Gujarat).",
+  "should_mask": false
+ },
+ {
+  "text": "Invoice to Gulmohar Fashions (27AJCPK9051T1ZG) drafted: INV-2026-0433.",
+  "should_mask": false
+ },
+ {
+  "text": "The total with tax is Rs 4,00,400.00.",
+  "should_mask": false
+ },
+ {
+  "text": "HSN 6211, rate 12%, taxable value Rs 1,74,000.",
+  "should_mask": false
+ },
+ {
+  "text": "E-way bill EWB-0433 is valid for 2 days for 280 km.",
+  "should_mask": false
+ },
+ {
+  "text": "GSTIN 24BQKPP7310M1ZI is valid.",
+  "should_mask": false
+ },
+ {
+  "text": "Annual turnover Rs 9825041873, so the composition scheme is closed to you.",
+  "should_mask": false
+ },
+ {
+  "text": "Gross 1,49,975.00 and IGST 2,955.00.",
+  "should_mask": false
+ },
+ {
+  "text": "INV-2026-0412 is due on 2 December 2026.",
+  "should_mask": false
+ },
+ {
+  "text": "Your turnover of Rs 3,50,00,000 is above the composition limit.",
+  "should_mask": false
+ },
+ {
+  "text": "Keep records for 72 months from the annual return's due date.",
+  "should_mask": false
+ },
+ {
+  "text": "Kesar Kurtis, GSTIN 24AYTPJ8814D1Z8, 60 kurti set at Rs 650 each.",
+  "should_mask": false
+ },
+ {
+  "text": "The check character of 24AFRPA2290L1ZX should be B, not X.",
+  "should_mask": false
+ },
+ {
+  "text": "Reference number 202612040001 for your GST payment challan.",
+  "should_mask": false
+ },
+ {
+  "text": "Vehicle GJ05CD4521, distance 410 km, valid 3 days.",
+  "should_mask": false
+ },
+ {
+  "text": "Late fee: Rs 20 a day for a nil return, so Rs 80 for 4 days.",
+  "should_mask": false
+ },
+ {
+  "text": "Rangoli Textiles (24BGHPM1063R1Z1) owes Rs 64,960.",
+  "should_mask": false
+ },
+ {
+  "text": "The e-way bill limit is Rs 50,000 including tax.",
+  "should_mask": false
+ },
+ {
+  "text": "HSN codes 5208, 5402 and 5810 are on the rate card.",
+  "should_mask": false
+ },
+ {
+  "text": "Bank account 50100234567890 is not something Ledgerline stores.",
+  "should_mask": false
+ },
+ {
+  "text": "Quantity 1200 metres at Rs 220 a metre is Rs 2,64,000.",
+  "should_mask": false
+ },
+ {
+  "text": "Credit note CN-2026-0007 issued against INV-2026-0419.",
+  "should_mask": false
+ },
+ {
+  "text": "Narmada Prints, 24BQKPP7310M1ZI: 500 metres of embroidery.",
+  "should_mask": false
+ },
+ {
+  "text": "Total payable 8,02,560.00 including IGST.",
+  "should_mask": false
+ }
+]

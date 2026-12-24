@@ -8,9 +8,8 @@ import yaml
 
 
 def count(taxonomy: dict) -> dict:
-    # TODO (task failure_taxonomy): {"modes": {name: number of conversations}, most frequent first (ties by name), "failures":
-    # TODO (task failure_taxonomy): the number of conversations in all modes, "share": {name: its share of the failures,
-    # TODO (task failure_taxonomy): rounded to 3 places}}.
+    # TODO (task failure_taxonomy): how often each mode happens, as {"modes", "failures", "share"}, the most frequent mode
+    # TODO (task failure_taxonomy): first. taxonomy is what taxonomy.yaml holds: {"modes": [{"name", "conversations", ...}]}.
     return {}
 
 

@@ -8,38 +8,39 @@ judge passes bad answers and fails good ones, you can work backwards from its ra
 and put an interval around it that says how much to trust it. You will see that the correction works for one judge, and
 tells you honestly that the other one is useless.
 
-(The author built these thousand answers and knows the truth: exactly 75% are correct. You will not see that in any file;
-it is here so you can judge the methods.)
+(These thousand answers were made for this lab, so the truth is known. It lies in a file that you open at the end of the
+chapter, to see how well the methods did.)
 
 :::mission
-Correct each judge's raw pass rate on production for its known TPR and TNR, and match the judgy library; then put a
+Correct each judge's raw pass rate on production for its known TPR and TNR, and match the judgy library. Then put a
 bootstrap interval around each corrected rate, and see what a weak judge's interval looks like.
 :::
 :::
 
-:::step{type=concept title="Working backwards from a judge's errors" file="13-correcting-the-pass-rate/correct.py" line="1-25"}
-Say the true pass rate is θ (theta). A judge with true positive rate TPR and true negative rate TNR (pass as the positive
-class, as in chapter 12) passes:
+:::step{type=concept title="Working backwards from a judge's errors" file="13-correcting-the-pass-rate/correct.py" line="1-24"}
+Call the true pass rate θ (the Greek letter theta). A judge with true positive rate TPR and true negative rate TNR (pass as the
+positive class, as in chapter 12) passes:
 
 - the good answers it recognises: θ x TPR;
 - plus the bad answers it misses: (1 - θ) x (1 - TNR).
 
-So the observed pass rate is `p = θ x TPR + (1 - θ) x (1 - TNR)`. Solve for θ:
+So the observed pass rate is `p = θ x TPR + (1 - θ) x (1 - TNR)`. Solve this for θ:
 
 ```text
 θ = (p + TNR - 1) / (TPR + TNR - 1)
 ```
 
-This is the **Rogan-Gladen** estimator. Epidemiologists published it in 1978 for a problem with the same shape: a screening
-test for a disease has a known sensitivity and specificity, and the share of people who test positive is not the share who
-are ill. Clip the result to 0..1, because noise can push it outside.
+This is the **Rogan-Gladen** estimator. Two epidemiologists published it in 1978 for a problem with the same shape: a screening
+test for a disease has known error rates, and the share of people who test positive is not the share who are ill. Noise can push
+the result below 0 or above 1; then take 0 or 1.
 
-Look at the denominator. `TPR + TNR - 1` is how much better than a coin the judge is: 0 for a coin (TPR 0.5, TNR 0.5), 1 for
+Look at the denominator. `TPR + TNR - 1` says how much better than a coin the judge is: 0 for a coin (TPR 0.5, TNR 0.5), 1 for
 a perfect judge. When it is close to 0, you divide by almost nothing, and every small error in p, TPR or TNR is magnified.
 When it is 0 or below, the judge carries no information and no correction exists.
 
-`load(name)` (written) gives you, for each judge, the human labels and its verdicts on the 90 labelled **test** answers, and
-its verdicts on the 1,000 production answers, all as 1 for pass and 0 for anything else.
+The two judges of this chapter are recorded, with gpt-4o-mini, in December 2026: `first` is the team's first judge, `reference` is ours
+from chapter 11. `load(name)` (already written) gives you three lists of 1 (pass) and 0 (anything else): the expert's labels of the 90 **test**
+answers, the judge's verdicts on the same 90, and its verdicts on the 1,000 production answers.
 
 Check yourself: a judge with TPR 0.9 and TNR 0.8 passes 70% of production answers. What is the corrected rate? (θ = (0.7 +
 0.8 - 1) / (0.9 + 0.8 - 1) = 0.5 / 0.7 = 0.714.)
@@ -56,53 +57,99 @@ Only to read. A judge measured on labelled answers: it passed 45 of 50 good answ
    the balance, and the direction of the correction, can flip.
 :::
 
-:::step{type=task task=rogan_gladen title="Your turn: the corrected rate" file="13-correcting-the-pass-rate/correct.py" line="27-37"}
-In `correct.py`:
+:::step{type=task task=rogan_gladen title="Your turn: the corrected rate" file="13-correcting-the-pass-rate/correct.py" line="27-36"}
+In `correct.py`, finish two functions:
 
-1. `corrected(observed, tpr, tnr)`: the Rogan-Gladen estimate, clipped to 0..1; raise `ValueError` when `tpr + tnr <= 1`.
-2. `estimate(labels, preds, unlabeled)`: TPR and TNR from the labelled test answers (pass = 1), the observed pass rate on
-   production, and the corrected rate: `{"observed", "tpr", "tnr", "corrected"}`, each rounded to 3 places.
+| Function | What it returns |
+|---|---|
+| `corrected(observed, tpr, tnr)` | the Rogan-Gladen estimate, never below 0 and never above 1. For a judge with TPR + TNR of 1 or less it raises a `ValueError`: there is nothing to correct with |
+| `estimate(labels, preds, unlabeled)` | a dict with `observed` (the share of production answers that the judge passed), `tpr` and `tnr` (from the labelled answers) and `corrected`. Each is rounded to 3 places, but only at the end: calculate with the exact numbers |
 
-The check compares your corrected rates with `judgy`, the library Hamel Husain and Shreya Shankar's course uses for exactly
-this (`judgy.estimate_success_rate(test_labels, test_preds, unlabeled_preds)`).
+The two examples above are your first test: `corrected(0.7, 0.9, 0.8)` and `corrected(0.75, 0.9, 0.8)`.
 
 ```bash run
 cd /workspace/13-correcting-the-pass-rate && python correct.py
 ```
 
-Captured in this lab with the finished code (the intervals belong to the next task):
+Captured in this lab with these two functions finished. The intervals are the next task:
 
 ```text
-"first":     "observed": 0.539, "tpr": 0.622, "tnr": 0.511, "corrected": 0.376
-"reference": "observed": 0.763, "tpr": 1.0,   "tnr": 0.956, "corrected": 0.752
+{
+ "first": {
+  "observed": 0.539,
+  "tpr": 0.622,
+  "tnr": 0.511,
+  "corrected": 0.376,
+  "interval": []
+ },
+ "reference": {
+  "observed": 0.763,
+  "tpr": 1.0,
+  "tnr": 0.956,
+  "corrected": 0.752,
+  "interval": []
+ }
+}
 ```
 
-The reference judge: observed 76.3%, corrected 75.2%, and the truth is 75%. The first judge: observed 53.9%, corrected
-37.6%: the correction made it worse. Its TPR + TNR is 1.133, barely better than a coin, and a 0.133 denominator turns small
-errors in its measured rates into a big error in the estimate. Press **Check**.
+The two judges read the same thousand answers. Corrected, they are even further apart than before: 37.6% and 75.2%. At least one of them
+must be badly wrong. The denominators give a hint: 0.956 for the reference judge, 0.133 for the first. The first judge is barely better
+than a coin, and dividing by 0.133 makes every error in its measured rates more than seven times as large. Press **Check**: it compares
+your numbers with those of `judgy`, the library that Hamel Husain and Shreya Shankar's course uses for exactly this.
 :::
 
-:::step{type=concept title="How sure are we? Bootstrap the judge's measurement" file="13-correcting-the-pass-rate/correct.py" line="39-44"}
+:::step{type=concept title="How sure are we? The bootstrap" file="13-correcting-the-pass-rate/correct.py" line="39-44"}
 The corrected rate inherits uncertainty from the judge's TPR and TNR, which were measured on only 90 labelled answers (45
-good, 45 bad). A different 90 would have given slightly different rates, and a different correction.
+good, 45 bad). A different 90 would have given slightly different rates, and a different correction. How different?
 
-The **bootstrap** estimates that uncertainty without any formula: pretend the 90 labelled answers are the whole world,
-draw 90 from them **with replacement** (some appear twice, some not at all), recompute TPR, TNR and the correction, and
-repeat 20,000 times. The middle 95% of those corrected rates is the interval. Bradley Efron introduced the bootstrap in
-1979; it is how `judgy` computes its interval too.
+The **bootstrap** answers this without any formula. Bradley Efron introduced it in 1979. Take the sample you have as the whole
+world, and draw a new sample of the same size from it **with replacement**: some rows come twice, some not at all. Work out your number
+on the new sample. Do this thousands of times. The middle 95% of the results is the interval.
 
-Two details: skip resamples that contain no good or no bad answer (TPR or TNR is undefined), and resamples where TPR + TNR
-<= 1 (no correction exists). Use a seeded generator (`np.random.default_rng(13)`), so the interval is the same every run.
+Here it is on another question: how many words has a typical Ledgerline reply? There is no simple formula for the interval of a
+median, but the bootstrap does not need one. The sample is the first 40 conversations of the week:
 
-Check yourself: why resample the labelled answers and not the 1,000 production verdicts? (The production rate's own sampling
-error is small with 1,000 answers; the big uncertainty is in TPR and TNR, measured on 90.)
+```bash run
+cd /workspace/13-correcting-the-pass-rate && python - <<'EOF'
+import json
+import numpy as np
+rows = [json.loads(line) for line in open("/opt/ledgerline/datasets/v1.jsonl")]
+words = np.array([len(row["replies"][0].split()) for row in rows[:40]])
+rng = np.random.default_rng(7)
+medians = []
+for _ in range(10000):
+    pick = rng.integers(0, len(words), len(words))
+    medians.append(np.median(words[pick]))
+print("the sample:", np.median(words), "95% interval:", np.percentile(medians, [2.5, 97.5]))
+print("all 300:", np.median([len(row["replies"][0].split()) for row in rows]))
+EOF
+```
+
+```text
+the sample: 29.0 95% interval: [17.5 39. ]
+all 300: 27.0
+```
+
+1. `rng.integers(0, 40, 40)` draws 40 row numbers, with repeats, and `words[pick]` is the new sample. A generator with a fixed seed
+   makes the same draws in every run.
+2. `np.percentile(..., [2.5, 97.5])` cuts off the lowest and the highest 2.5% of the results. What is left is the middle 95%.
+3. Forty replies pin the median down only to somewhere between 17 and 39 words. The truth for the week, 27, is inside.
+
+For the judge there is one more thing to mind. A sample may hold no good or no bad answer, and then TPR or TNR does not exist. Or
+it has TPR + TNR of 1 or less, and then no correction exists. Such samples are left out.
+
+Check yourself: the judge read all 1,000 production answers. Why do we resample only the 90 labelled ones? (The question is about these
+1,000 answers, and the judge read every one of them, so there is no luck in *which* answers it saw. The luck is in its measured error
+rates.)
 :::
 
 :::step{type=task task=bootstrap_interval title="Your turn: the interval" file="13-correcting-the-pass-rate/correct.py" line="39-44"}
-In `correct.py`, finish `interval(labels, preds, unlabeled, iterations=20000, seed=13)`: with
-`rng = np.random.default_rng(seed)`, draw `rng.integers(0, n, n)` indices each time, recompute TPR and TNR on that sample,
-skip samples with no pass, no fail, or TPR + TNR <= 1, correct the same observed rate, and return the 2.5th and 97.5th
-percentiles (`np.percentile`), rounded to 3 places.
+In `correct.py`, finish `interval(labels, preds, unlabeled, iterations=20000, seed=13)`. It returns a list with the two ends of the
+corrected rate's 95% interval, rounded to 3 places. In each of the `iterations` rounds:
+
+- draw a new sample of the labelled answers. A label and its verdict belong together;
+- measure TPR and TNR on it, and leave the sample out if it cannot be corrected;
+- correct the **same** observed production rate with these two numbers.
 
 ```bash run
 cd /workspace/13-correcting-the-pass-rate && python correct.py
@@ -111,12 +158,62 @@ cd /workspace/13-correcting-the-pass-rate && python correct.py
 Captured in this lab with the finished code:
 
 ```text
-"first":     "corrected": 0.376, "interval": [0.0, 1.0]
-"reference": "corrected": 0.752, "interval": [0.732, 0.763]
+{
+ "first": {
+  "observed": 0.539,
+  "tpr": 0.622,
+  "tnr": 0.511,
+  "corrected": 0.376,
+  "interval": [
+   0.0,
+   1.0
+  ]
+ },
+ "reference": {
+  "observed": 0.763,
+  "tpr": 1.0,
+  "tnr": 0.956,
+  "corrected": 0.752,
+  "interval": [
+   0.732,
+   0.763
+  ]
+ }
+}
 ```
 
-The first judge's 95% interval is 0% to 100%: an honest statement that it knows nothing. The reference judge's is 73.2% to
-76.3%, and the truth, 75%, is inside it. Report a corrected rate without its interval, and nobody can tell these two apart.
+The first judge's interval goes from 0% to 100%. That is an honest statement: this judge knows nothing. The reference judge's goes from
+73.2% to 76.3%. Report a corrected rate without its interval, and nobody can tell these two apart.
+
+**Now open the envelope.** `production_labels.json` holds the truth about the thousand answers. This prints it, with the error rates that the
+two judges really had on them:
+
+```bash run
+cd /workspace/13-correcting-the-pass-rate && python - <<'EOF'
+import json
+from correct import J, JUDGES
+truth = {i: x["expert"] for i, x in json.load(open(J + "production_labels.json")).items()}
+good = [i for i in truth if truth[i] == "pass"]
+bad = [i for i in truth if truth[i] == "fail"]
+print("really correct:", len(good), "of", len(truth))
+for name, (_, production) in JUDGES.items():
+    says = {v["id"]: v["verdict"] for v in map(json.loads, open(J + production))}
+    print(name, "TPR", round(sum(says[i] == "pass" for i in good) / len(good), 3), "TNR", round(sum(says[i] != "pass" for i in bad) / len(bad), 3))
+EOF
+```
+
+```text
+really correct: 750 of 1000
+first TPR 0.621 TNR 0.708
+reference TPR 0.983 TNR 0.896
+```
+
+The truth is 75%. The reference judge's corrected 75.2% is almost exactly right. The first judge's 37.6% is worse than its raw number, and you
+can see why: the 45 bad test answers put its TNR at 0.511, but on production it was 0.708. For a judge this weak, an error of that size
+decides the result.
+
+And the reference judge? It was measured at TPR 1.0 and TNR 0.956, and on production it had 0.983 and 0.896. Both were a little too
+high, and the two errors nearly cancelled. That was partly luck, and it is the reason to report the interval and not only the number.
 Press **Check**.
 :::
 
@@ -124,33 +221,43 @@ Press **Check**.
 :::question
 A judge has TPR 0.55 and TNR 0.50. What does the correction give you?
 :::
-- [ ] A better estimate than the raw rate
-- [x] Nothing: TPR + TNR = 1.05, so the denominator is tiny and the interval spans almost everything
-- [ ] The raw rate, unchanged
+- [ ] A better estimate than the raw rate, because every known error is now taken out
+- [ ] The raw rate again, because the judge's two kinds of errors cancel each other
+- [x] Next to nothing: the denominator is 0.05, so the interval covers almost everything
 :::explain
-A judge barely better than a coin cannot be rescued by arithmetic. Improve the judge (chapter 12) or label more answers.
+TPR + TNR - 1 is 0.05, so every small error is multiplied by 20. A judge barely better than a coin cannot be rescued by arithmetic. Improve
+the judge (chapter 12), or label the answers yourself.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Your judge's correction is 75% with an interval of 73% to 76%. A colleague labels 90 more test answers. What happens to the
-interval?
+Your corrected rate is 75%, with an interval from 73% to 76%. A colleague labels 90 more test answers for the judge. What do you expect of
+the interval?
 :::
-- [ ] Nothing: the production sample is the same
-- [x] It narrows: TPR and TNR are measured more precisely
-- [ ] It widens: more data, more noise
+- [x] It gets narrower, because TPR and TNR are now measured on twice as many answers
+- [ ] It stays the same, because the thousand production answers and the judge's verdicts on them are the same
+- [ ] It gets wider, because more answers bring more disagreements between the judge and the expert
 :::explain
-Most of the uncertainty comes from the labelled set. More labels make TPR and TNR more precise, and the correction with them.
+All the uncertainty in this interval comes from the labelled answers. With more of them, TPR and TNR are known better, and so is the
+corrected rate.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: corrected rates in practice"}
-- **Where TPR and TNR come from.** Use the test split's numbers, measured on the frozen judge. Measuring them on the same
-  answers you tuned the prompt on makes the correction look better than it is.
+- **Where TPR and TNR come from.** Use the test split's numbers, measured on the frozen judge. Measured on the answers that you
+  tuned the prompt on, they are too good, and the correction inherits that.
+- **What the bootstrap cannot see.** The reference judge passed all 45 good test answers, so every new sample gives TPR 1.0 too, and the
+  interval ends exactly at the raw 76.3%. The bootstrap can only draw what was observed: a mistake that did not show in 45 answers does
+  not exist for it. When a measured rate is exactly 0 or 1, the interval is too narrow on that side.
+- **These answers, or all answers?** The interval is about these 1,000 answers. If they are a sample of a bigger week, the sample adds
+  its own luck: about 2.6 points up or down for 1,000 answers at 76%. Taking both together, the reference judge's interval grows to 71.7% to
+  78.2%.
+- **With the library.** `judgy.estimate_success_rate(labels, preds, unlabeled)` returns the corrected rate and the two ends of its
+  interval. For the reference judge it gave us 0.752, 0.732 and 0.763.
 - **Drift.** A judge's error rates hold for answers like those it was measured on. A new prompt or model changes the answers,
-  and possibly the judge's errors; re-measure on fresh labels after big changes.
-- **Report both.** Teams often report the raw judge rate (for trend) and the corrected rate with its interval (for decisions).
+  and possibly the judge's errors. Measure again on fresh labels after big changes.
+- **Report both.** Teams often report the raw judge rate (for the trend) and the corrected rate with its interval (for decisions).
 - **Sources:** Rogan and Gladen, "Estimating prevalence from the results of a screening test", American Journal of
   Epidemiology (1978); Efron, "Bootstrap methods: another look at the jackknife" (1979); the judgy library (MIT licence).
 :::
@@ -160,7 +267,8 @@ You can now:
 
 - explain how a judge's TPR and TNR distort its raw pass rate;
 - correct a pass rate with the Rogan-Gladen estimator, and say when no correction exists;
-- put a bootstrap interval around the corrected rate, and read what a wide one means;
+- put a bootstrap interval around any number, and read what a wide one means;
+- say what such an interval covers, and what it leaves out;
 - match a library (`judgy`) with your own code, so you know what it does.
 
 Next, chapter 14: error bars on any pass rate, and a fair way to compare two versions.

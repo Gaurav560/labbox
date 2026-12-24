@@ -14,53 +14,94 @@ EXPERT = json.load(open("/opt/ledgerline/labels/expert.json"))
 def test_annotation_screen():
     def check():
         import annotate
-        screen = annotate.render(ROWS["c006"], 9, 100)
-        need = [("Conversation c006 (trader T105), 9 of 100 reviewed", "the first line names the conversation, the trader and the progress"),
-                ("TRADER: Prepare an e-way bill for INV-2026-0412", "each trader message starts with TRADER: "),
-                ('TOOL RESULT: {"eway_bill_id": "EWB-0412"', "each tool message starts with TOOL RESULT: and its (shortened) text"),
-                ("LEDGERLINE: The e-way bill has been prepared", "each reply with text starts with LEDGERLINE: "),
-                ("Tools used: draft_eway_bill", "a line \"Tools used: \" with the tools"),
-                ("Handbook sections read: none", "a line \"Handbook sections read: \", or none")]
-        for text, why in need:
-            if text not in screen:
-                return r.failed("annotation_screen", why + ".", text, screen.splitlines()[0][:80] if screen else "(empty)")
+        screen = annotate.render(ROWS["c006"], 43, 100)
+        if not isinstance(screen, str) or not screen.strip():
+            return r.failed("annotation_screen", "render() returns the whole screen as one text.", "a text", "an empty text" if isinstance(screen, str) else screen)
+        lines = screen.splitlines()
+        near = lambda word: next((line for line in lines if word in line), "no such line")[:120]
+        need = [("Conversation c006 (trader T105), 43 of 100 reviewed", "the first line names the conversation, the trader and how far you are", lines[0][:120]),
+                ("TRADER: Prepare an e-way bill for INV-2026-0412", "what the trader wrote starts with \"TRADER: \"", near("Prepare an e-way bill")),
+                ('TOOL RESULT: {"eway_bill_id": "EWB-0412"', "what a tool returned starts with \"TOOL RESULT: \"", near('"eway_bill_id"')),
+                ("LEDGERLINE: The e-way bill has been prepared", "what Ledgerline answered starts with \"LEDGERLINE: \"", near("has been prepared")),
+                ("Tools used: draft_eway_bill", "a line \"Tools used: \" with the names of the tools", near("Tools used")),
+                ("Handbook sections read: none", "a line \"Handbook sections read: \", with \"none\" when there were none", near("Handbook sections"))]
+        for text, why, got in need:
+            if text not in (lines[0] if text.startswith("Conversation") else screen):
+                return r.failed("annotation_screen", why + ".", text, got)
         if "You are Ledgerline" in screen:
             return r.failed("annotation_screen", "leave the system prompt out: it is the same in every conversation and hides what differs.")
-        rag = annotate.render(ROWS["c023"], 1, 100)
-        if "Handbook sections read: 13-late-fees" not in rag.replace(", ", ","):
-            return r.failed("annotation_screen", "list the handbook sections the conversation read, from row[\"retrieved\"].",
-                            "13-late-fees, ...", [line for line in rag.splitlines() if line.startswith("Handbook")])
+        if any(line.strip() in ("LEDGERLINE:", "LEDGERLINE: None") for line in lines):
+            return r.failed("annotation_screen", "a message from Ledgerline without text is a request for a tool. Leave it out: the reader learns nothing "
+                            "from an empty line.", "no empty LEDGERLINE line", "LEDGERLINE: (nothing)")
+        places = [screen.index(text) for text, _, _ in need]
+        if places != sorted(places):
+            return r.failed("annotation_screen", "show the messages in the order they happened, and the tools and sections at the end.",
+                            [text.split(":")[0] for text, _, _ in need], [need[places.index(p)][0].split(":")[0] for p in sorted(places)])
+        rag = annotate.render(ROWS["c023"], 1, 7)
+        if "1 of 7 reviewed" not in rag:
+            return r.failed("annotation_screen", "the first line uses the two numbers that render() gets.", "1 of 7 reviewed", rag.splitlines()[0][:120])
+        if "Handbook sections read: 13-late-fees, 17-reminders" not in rag:
+            return r.failed("annotation_screen", "list the handbook sections that the conversation read, with a comma and a space between them.",
+                            "Handbook sections read: 13-late-fees, 17-reminders, ...", next((line for line in rag.splitlines() if "Handbook sections" in line), "no such line"))
+        result = next(m["content"] for m in ROWS["c023"]["messages"] if m["role"] == "tool")
+        if " ".join(result.split()) in " ".join(rag.split()):
+            return r.failed("annotation_screen", "a tool's result can be very long, and then nobody finds the reply below it. short() shortens it.",
+                            "at most about 300 characters, then \" ...\"", f"all {len(result)} characters of a result")
+        quiet = next(x for x in ROWS.values() if not x["tools"])
+        if "Tools used: none" not in annotate.render(quiet, 1, 7):
+            return r.failed("annotation_screen", f"{quiet['conversation_id']} used no tool: say so with \"none\".", "Tools used: none",
+                            next((line for line in annotate.render(quiet, 1, 7).splitlines() if "Tools used" in line), "no such line"))
         r.passed("annotation_screen", "One screen per conversation: what the trader asked, what every tool returned, what Ledgerline "
                  "said, and where you are in the hundred.")
     r.task("annotation_screen", check)
 
 
+def expected(pairs: list[tuple[str, str]]) -> dict:
+    n = len(pairs)
+    table = {f"{a}/{b}": sum(1 for x, y in pairs if (x, y) == (a, b)) for a in ("pass", "fail") for b in ("pass", "fail")}
+    po = (table["pass/pass"] + table["fail/fail"]) / n
+    yours, expert = (table["pass/pass"] + table["pass/fail"]) / n, (table["pass/pass"] + table["fail/pass"]) / n
+    pe = yours * expert + (1 - yours) * (1 - expert)
+    return {"n": n, "table": table, "agreement": round(po, 3), "kappa": round((po - pe) / (1 - pe), 3)}
+
+
+def wrong(got, want: dict, where: str) -> bool:
+    """Reports the first value that is not right; False when all are right."""
+    if not isinstance(got, dict) or got.get("table") != want["table"]:
+        r.failed("kappa_with_expert", f"{where}: \"table\" counts the four pairs, your label first and the expert's second.",
+                 want["table"], got.get("table") if isinstance(got, dict) else got)
+        return True
+    for k, why in (("n", "is the number of pairs"), ("agreement", "is the share of the pairs in which both labels are the same, rounded to 3 places"),
+                   ("kappa", "is (po - pe) / (1 - pe), rounded to 3 places. pe comes from both people's shares, of pass and of fail; round only the result")):
+        if got.get(k) != want[k]:
+            r.failed("kappa_with_expert", f"{where}: \"{k}\" {why}.", want[k], got.get(k))
+            return True
+    return False
+
+
 def test_kappa_with_expert():
     def check():
+        import kappa
+        four = [("pass", "pass"), ("pass", "fail"), ("fail", "fail"), ("fail", "fail")]
+        many = [("pass", "pass")] * 20 + [("pass", "fail")] * 5 + [("fail", "pass")] * 2 + [("fail", "fail")] * 3
+        for pairs, where in ((four, "the four labels of the worked example"), (many, "30 labels of our own")):
+            if wrong(kappa.kappa(pairs), expected(pairs), where):
+                return
         notes = [json.loads(line) for line in open("notes.jsonl") if line.strip()] if os.path.exists("notes.jsonl") else []
         if len(notes) < 30:
-            return r.failed("kappa_with_expert", f"label at least 30 conversations with python annotate.py (you have {len(notes)}).")
+            return r.failed("kappa_with_expert", f"kappa() is right. Now label at least 30 conversations with python annotate.py: you have {len(notes)}.",
+                            "30 labels or more", len(notes))
         bad = [n.get("conversation_id") for n in notes if n.get("conversation_id") not in REVIEW or n.get("label") not in ("pass", "fail")]
         if bad:
-            return r.failed("kappa_with_expert", "every note needs a conversation id from review.jsonl and a label pass or fail.", "pass or fail", bad[:3])
+            return r.failed("kappa_with_expert", "every line in notes.jsonl needs a conversation id from review.jsonl and a label pass or fail.", "pass or fail", bad[:3])
         if os.path.exists("kappa.json"):
             os.remove("kappa.json")
         p = subprocess.run([sys.executable, "kappa.py"], capture_output=True, text=True, timeout=60)
-        if not os.path.exists("kappa.json"):
-            return r.failed("kappa_with_expert", "kappa.py wrote no kappa.json: " + ((p.stderr or p.stdout).strip().splitlines() or ["?"])[-1][:200])
-        got = json.load(open("kappa.json"))
-        pairs = [(n["label"], EXPERT[n["conversation_id"]]["label"]) for n in notes]
-        n = len(pairs)
-        table = {f"{a}/{b}": sum(1 for x, y in pairs if (x, y) == (a, b)) for a in ("pass", "fail") for b in ("pass", "fail")}
-        po = (table["pass/pass"] + table["fail/fail"]) / n
-        yp, ep = (table["pass/pass"] + table["pass/fail"]) / n, (table["pass/pass"] + table["fail/pass"]) / n
-        pe = yp * ep + (1 - yp) * (1 - ep)
-        kappa = round((po - pe) / (1 - pe), 3) if pe < 1 else None
-        if got.get("table") != table:
-            return r.failed("kappa_with_expert", "the table counts (your label)/(the expert's label) pairs.", table, got.get("table"))
-        if got.get("agreement") != round(po, 3) or got.get("kappa") != kappa:
-            return r.failed("kappa_with_expert", "agreement is agreeing pairs over n; kappa = (po - pe) / (1 - pe), with pe from both "
-                            "pass shares.", {"agreement": round(po, 3), "kappa": kappa}, {"agreement": got.get("agreement"), "kappa": got.get("kappa")})
-        r.passed("kappa_with_expert", f"{n} labels: you agree with the expert on {po:.0%} of them, kappa {kappa}. Kappa removes the agreement "
-                 "two reviewers would reach by chance.")
+        if p.returncode or not os.path.exists("kappa.json"):
+            return r.failed("kappa_with_expert", r.unfinished(p, "kappa.py", "kappa.json"))
+        want = expected([(n["label"], EXPERT[n["conversation_id"]]["label"]) for n in notes])
+        if wrong(json.load(open("kappa.json")), want, "your own labels"):
+            return
+        r.passed("kappa_with_expert", f"{want['n']} labels: you agree with the expert on {want['agreement']:.0%} of them, kappa {want['kappa']}. Kappa "
+                 "removes the agreement two reviewers would reach by chance.")
     r.task("kappa_with_expert", check)

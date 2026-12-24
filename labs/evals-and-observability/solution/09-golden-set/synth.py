@@ -1,5 +1,5 @@
-"""Turn each golden tuple into the message a trader would really type, with gpt-4o-mini through the LabBox gateway (this
-uses your daily model budget: about 20 calls, 6,000 tokens). Then drop duplicates.
+"""Turn each golden tuple into the message a trader would really type, with the real model through the LabBox gateway (this
+uses your daily model budget: 20 calls, about 3,500 tokens). Then drop what does not fit.
 
   python synth.py
 """

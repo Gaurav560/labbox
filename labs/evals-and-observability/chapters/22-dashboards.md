@@ -1,75 +1,110 @@
 :::step{type=story title="Someone has to be told"}
-Online evals produce numbers every hour: pass rates, latencies, costs. Nobody reads a log of numbers all day. A team needs
+Online evals produce numbers every hour: pass rates, waiting times, costs. Nobody reads a log of numbers all day. A team needs
 two things from them: a **dashboard** that shows at a glance how Ledgerline is doing, and **alerts** that tell a person,
 at the right moment and not more often, that something needs them.
 
-Both start from data you already have. Every answer Ledgerline gave is a trace (chapter 2), with spans for the whole answer,
-each model call and each tool. This chapter turns those spans into metrics, computes the dashboard's numbers the way
-Prometheus does, and writes two alert rules with tests, so they are known to fire when they should and stay quiet when they
-should not.
+Both start from data that you already have. Every answer of Ledgerline is a trace (chapter 2), with spans for the whole answer,
+each model call and each tool call. In this chapter you turn these spans into metrics and compute the dashboard's numbers the way
+Prometheus does. Then you write two alert rules and test them, so that you know when they fire and when they stay quiet.
 
 :::mission
-Configure the Collector's span_metrics connector to turn the week's traces into latency histograms, and compute calls, p50
-and p95 per operation from them; then write two alert rules and make them pass promtool's unit tests.
+Configure the Collector's span_metrics connector to turn the week's traces into histograms of durations, and compute calls, p50
+and p95 for each operation from them. Then write two alert rules and make them pass their unit tests.
 :::
 :::
 
 :::step{type=history title="From Borgmon to Prometheus"}
-Inside Google, the monitoring system for its Borg clusters, Borgmon, scraped numbers from every server and evaluated rules
-over them. Engineers who left Google missed it. In 2012 two of them, Matt T. Proud and Julius Volz, started an open-source
-system in the same spirit at SoundCloud in Berlin, and called it **Prometheus**. It scrapes plain-text metrics over HTTP,
+Google's clusters were run by a system called Borg, and watched by one called Borgmon. It collected numbers from every
+server and evaluated rules over them. Engineers who left Google missed it. In 2012 two of them, Matt T. Proud and Julius Volz, built
+an open-source system in the same spirit at SoundCloud in Berlin, and called it **Prometheus**. It fetches metrics as plain text over HTTP,
 stores them as time series, and has its own query language, PromQL. In 2016 it became the second project of the Cloud
 Native Computing Foundation, after Kubernetes.
 
-Its text format is now what most tools speak, including the OpenTelemetry Collector's prometheus exporter you use here.
-Grafana draws dashboards from it; Alertmanager routes its alerts to chat, email or a phone.
+Many tools read and write its text format today. The `prometheus` exporter of the OpenTelemetry Collector, which you use here, is one of them.
+Grafana draws dashboards from it, and Alertmanager sends its alerts to a chat, an email address or a phone.
 :::
 
 :::step{type=concept title="Spans in, histograms out" file="22-dashboards/collector.yaml" line="1-21"}
-A **connector** in the Collector is the exporter of one pipeline and the receiver of another. The **span_metrics**
-connector reads every span that passes through it and keeps, per span name and the dimensions you choose:
+You know the Collector's pipelines from chapter 3: receivers, processors, exporters. A **connector** joins two of them. It is an
+exporter of the first pipeline and a receiver of the second. The **span_metrics** connector takes spans and gives back metrics:
 
-- a **calls** counter (`traces_span_metrics_calls_total`);
-- a **duration histogram** (`traces_span_metrics_duration_milliseconds_bucket`): for each bucket bound `le` ("less than or
-  equal"), how many spans were at most that long. The counts are cumulative: the 5 s bucket includes everything in the
-  4 s bucket.
+| Metric, as Prometheus sees it | What it counts |
+|---|---|
+| `traces_span_metrics_calls_total` | the spans |
+| `traces_span_metrics_duration_milliseconds_bucket` | for each bound `le` ("less than or equal"), the spans that took at most that long |
 
-So the config needs a traces pipeline that **exports to** span_metrics, and a metrics pipeline that **receives from**
-span_metrics and exports to prometheus (served on :8889). Choose buckets for the durations you care about: whole answers
-take 1 to 15 seconds, so the bounds here are 250 ms to 15 s. Add `gen_ai.operation.name` as a dimension, so you can split
-answers (`invoke_agent`), model calls (`chat`) and tools (`execute_tool`).
+The second one is a **histogram**, and its counts are cumulative: the bucket up to 5 seconds also holds everything from the bucket up to 4 seconds.
+You choose the bounds. You also choose **dimensions**: attributes of the span by which the counts are split.
 
-One detail of this week's data: it was recorded in six processes (the week ran in shards), so every series appears six
-times, once per `service.instance.id`. A dashboard must add them up, per bucket, before taking a quantile: `sum by (le)` in
-PromQL.
+This is how a web shop could configure it, for pages that take 10 to 1000 milliseconds, split by the HTTP method:
 
-Check yourself: why must the per-instance counts be summed before the quantile, not the quantiles averaged? (A quantile of
-a combined distribution is not the average of quantiles. Summing the bucket counts combines the distributions correctly.)
+```yaml
+connectors:
+  span_metrics:
+    metrics_flush_interval: 15s
+    histogram:
+      explicit:
+        buckets: [10ms, 50ms, 200ms, 1s]
+    dimensions:
+      - name: http.request.method
+```
+
+`connectors:` is a section of its own, beside `receivers:` and `exporters:`. Every bound needs its unit. In the metrics the dots of a dimension
+become underscores, so the label is `http_request_method`.
+
+The week has one more property that you have to know. It was recorded in six processes, so every series appears six times, once for each
+`instance`. A dashboard has to add the six up, bucket by bucket, **before** it takes a quantile.
+
+Check yourself: why not take the p95 of every process and average them? (Say one process gave 99 answers in 1 second each, and
+another gave one answer in 10 seconds. The average of the two p95 values is 5.5 seconds, but 99 of 100 traders waited 1
+second. Added counts describe all answers together. Averaged quantiles describe nothing.)
 :::
 
 :::step{type=example title="Worked example: a quantile from buckets"}
-Only to read. 100 answers in these cumulative buckets: `le=1000: 10, le=2000: 60, le=5000: 95, le=+Inf: 100`. For p50:
+Only to read. A histogram does not keep the durations themselves, only the counts. Here are 100 answers in cumulative buckets:
 
-1. Rank = 0.5 x 100 = 50.
-2. The first bucket whose count reaches 50 is `le=2000` (60). The one before it ends at 1000 ms with 10.
-3. Assume the 50 answers in that bucket are spread evenly: 1000 + (2000 - 1000) x (50 - 10) / (60 - 10) = **1800 ms**.
+| `le`, in ms | 1000 | 2000 | 5000 | +Inf |
+|---|---|---|---|---|
+| Count | 10 | 60 | 95 | 100 |
 
-For p99, rank 99 falls in the +Inf bucket, which has no upper bound, so Prometheus returns the last finite bound, 5000 ms.
-That is why the top bucket must be above anything you want to measure.
+Prometheus estimates the p50 like this:
+
+1. The rank is 0.5 x 100 = 50: we look for the fiftieth fastest answer.
+2. The first bucket whose count reaches 50 is the one up to 2000, with 60. It starts where the one before it ends: at 1000 ms, with 10
+   answers already counted.
+3. So 50 answers lie between 1000 and 2000 ms, and ours is number 40 of them. Assume that they are spread evenly:
+   1000 + (2000 - 1000) x 40 / 50 = **1800 ms**.
+
+The first bucket starts at 0. The last one, `+Inf`, has no upper end. When the rank falls there, as rank 99 does for the p99, Prometheus gives the last
+finite bound, here 5000 ms. So the highest finite bound must be above everything that you want to measure.
 :::
 
-:::step{type=task task=span_metrics title="Your turn: metrics from traces" file="22-dashboards/dashboard.py" line="67-78"}
-1. In `collector.yaml`, add a `connectors:` section with `span_metrics` (`metrics_flush_interval: 1s`, the explicit
-   buckets in the TODO, `dimensions: [{name: gen_ai.operation.name}]`), make the traces pipeline export to
-   `span_metrics`, and add a `metrics` pipeline from `span_metrics` to `prometheus`.
-2. In `dashboard.py`, write `buckets(all_samples, operation)` (sum by `le`, sorted, `+Inf` as `float("inf")`) and
-   `histogram_quantile(q, cumulative)`, as in the worked example.
+:::step{type=task task=span_metrics title="Your turn: metrics from traces" file="22-dashboards/dashboard.py" line="72-80"}
+**First `collector.yaml`.** Add the `span_metrics` connector for Ledgerline:
+
+- the bounds are 250 ms, 500 ms, then 1, 2, 3, 4, 5, 6, 8, 10 and 15 seconds (the answers of the week took 0.9 to 7.5 seconds);
+- the counts are split by `gen_ai.operation.name`: whole answers (`invoke_agent`), model calls (`chat`) and tools (`execute_tool`);
+- it sends its numbers every second. The default is once a minute, and the script does not wait that long.
+
+The spans have to go from `otlp` into the connector. Its metrics need a second pipeline, named `metrics`, that ends in `prometheus`.
+
+**Then `dashboard.py`.** The script starts the Collector with your configuration, sends it the week's traces and reads the metrics back. `all_samples` is
+a list of `(name, labels, value)`. This is one of them, without the labels that do not matter here. It says that one of the six processes
+made 88 model calls of at most 2 seconds:
+
+```text
+('traces_span_metrics_duration_milliseconds_bucket', {'gen_ai_operation_name': 'chat', 'instance': '02713f65-e253-4bbf-9c80-0809f627e833', 'le': '2000'}, 88.0)
+```
+
+- `buckets(all_samples, operation)` returns the histogram of one operation over all processes, as a list of `(bound, count)`, the smallest bound first.
+  A bound is a number of milliseconds. For `+Inf` it is `float("inf")`.
+- `histogram_quantile(q, cumulative)` takes such a list and estimates a quantile as in the worked example, rounded to 1 place.
 
 ```bash run
 cd /workspace/22-dashboards && python dashboard.py
 ```
 
-Captured in this lab with the finished code:
+When only the first part is done, the script stops with "buckets() returned nothing", and you know that the Collector has started. In the end it prints:
 
 ```text
 operation       calls      p50      p95  exact p50  exact p95
@@ -78,105 +113,156 @@ chat              628   1548.1   2843.8     1277.3     2626.9
 execute_tool      356    168.6    924.4       10.1      769.5
 ```
 
-For whole answers, the histogram is within 1% of the exact values from chapter 4: good enough for a dashboard and an alert,
-at a fraction of the storage. For tools it is badly off: p50 168.6 ms where the truth is 10.1, because most tool calls take
-under 20 ms and the first bucket is 250 ms wide. **A histogram can only see as finely as its buckets.** Tools would need
-their own, smaller bounds. Press **Check**.
+The last two columns are the exact values, from the spans themselves (chapter 4). For whole answers the histogram is within 1% of them. That is good enough
+for a dashboard and an alert, and it stores twelve counts instead of every single duration.
+
+For model calls the p50 is 21% too high: 281 of the 489 calls between 1 and 2 seconds are faster than 1.3 seconds, but the estimate spreads them
+evenly. For tools it says 168.6 ms where the truth is 10.1: most tool calls take less than 20 ms, and the first bucket is 250 ms wide. **A
+histogram sees only as finely as its buckets.** Tools would need small bounds of their own. Press **Check**.
 :::
 
-:::step{type=concept title="Alerts people can trust" file="22-dashboards/rules.yml" line="1-21"}
-An alert is a PromQL condition plus a duration. Two habits keep alerts useful:
+:::step{type=concept title="Alerts that people trust" file="22-dashboards/rules.yml" line="1-19"}
+An alert rule has a condition in PromQL and a time for which it must hold. This one opens a ticket when the median search of the handbook takes more
+than 2 seconds, for 15 minutes:
 
-- **Alert on what traders feel**, not on every internal number: answers too slow (p95 of whole answers), and answers too
-  often wrong (the online judge's corrected pass rate from chapter 21, exported as a gauge, `ledgerline_judge_pass_lower`:
-  the lower end of its interval). A slow tool matters only if it makes answers slow.
-- **Wait before firing** (`for:`), so one slow minute pages nobody. Pages (`severity: page`) wake someone; tickets
-  (`severity: ticket`) wait for working hours. A pass rate that drifts down is a ticket.
-
-The slow-answer rule in PromQL:
-
-```text
-histogram_quantile(0.95, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{span_name="invoke_agent ledgerline"}[10m]))) > 8000
+```yaml
+- alert: HandbookSearchSlow
+  expr: histogram_quantile(0.5, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{span_name="execute_tool search_handbook"}[5m]))) > 2000
+  for: 15m
+  labels:
+    severity: ticket
 ```
 
-`rate(...[10m])` turns the ever-growing counters into answers per second over the last ten minutes, so the quantile is of
-**recent** answers, not of everything since the start.
+Read the condition from the inside out:
 
-**Test alerts like code.** `tests.yml` (written) feeds made-up series to the rules and states what must fire when:
-slow answers must page after 10 minutes and not before, normal traffic and slow tools must page nobody, and a pass rate of
-0.66 must open a ticket only after two hours below 0.70. `promtool test rules` runs them in a second, offline.
+| Part | What it does |
+|---|---|
+| `..._bucket{span_name="execute_tool search_handbook"}` | picks the series with this label: all buckets, all processes |
+| `rate( ... [5m])` | how fast each counter grew during the last 5 minutes, per second |
+| `sum by (le) ( ... )` | adds the processes up and keeps one number for each bound |
+| `histogram_quantile(0.5, ... )` | the quantile, as your own function computes it |
+| `> 2000` | keeps the result only when it is above 2000 ms. When something is left, the rule is true |
 
-Check yourself: a rule without `for:` fires on a single bad evaluation. What happens at 3 a.m. when one batch of slow
-answers passes in a minute? (Someone is woken for nothing, and after a few nights the team mutes the alert.)
+`rate` matters because the counters only grow. A quantile over all answers since the start would hardly move in a bad hour. A quantile over the last
+minutes moves when traders feel it.
+
+Two habits keep alerts useful:
+
+- **Alert on what traders feel**, not on every number inside: answers that are too slow (the p95 of whole answers), and answers that are wrong too
+  often. For the second we use the judged pass rate of chapter 21: a metric with the name `ledgerline_judge_pass_lower` holds the lower end of its interval.
+  It is a **gauge**, a number that goes up and down.
+- **Wait before you fire** (`for:`), so that one slow minute wakes nobody. A `page` calls a person now, also at night. A `ticket` waits for working
+  hours. (`severity` is only a label. Alertmanager reads it and decides where the alert goes.) A pass rate that drifts down is a ticket.
+
+A limit on the lower end depends on the sample. In chapter 21, a normal week, the lower end was 0.724 with all 1,000 answers judged, but 0.686 with the 20%
+sample. A limit of 0.70 fits the first. With the second it would open a ticket every week. Choose the limit and the size of the sample together.
+
+**Test alerts like code.** `tests.yml` is ready. It feeds made-up series to your rules, one value a minute, and says what must fire and when:
+
+| Test | What has to happen |
+|---|---|
+| slow from the start | nothing after 8 minutes, a page after 13 |
+| normal, and almost too slow (p95 is 7.8 s) | nobody is paged |
+| only a tool is slow | nobody is paged |
+| one small process is slow, with 1 answer of 100 | nobody is paged |
+| a good day, then slow | a page after half an hour |
+| the pass rate falls | a ticket, after two hours below the limit |
+
+Check yourself: a rule without `for:` fires as soon as it is true once. What happens at 3 in the morning when one batch of slow answers passes within a
+minute? (Somebody is woken for nothing. After a few such nights the team mutes the alert, and then it also misses the real one.)
 :::
 
-:::step{type=task task=alert_rules title="Your turn: alert rules, tested" file="22-dashboards/rules.yml" line="1-21"}
-In `rules.yml`, replace both placeholder expressions and add the durations:
+:::step{type=task task=alert_rules title="Your turn: alert rules, tested" file="22-dashboards/rules.yml" line="1-19"}
+In `rules.yml`, replace the two placeholders and say how long each condition has to hold:
 
-1. LedgerlineSlowAnswers: the expression above, `for: 10m`.
-2. LedgerlinePassRateLow: `ledgerline_judge_pass_lower < 0.70`, `for: 2h`.
+- `LedgerlineSlowAnswers` is true when the p95 of whole answers is above 8 seconds: over the last 10 minutes, and over all processes together. The
+  spans of whole answers have the name `invoke_agent ledgerline`. It has to hold for 10 minutes.
+- `LedgerlinePassRateLow` is true when the lower end of the judged pass rate is below 0.70. It has to hold for 2 hours.
+
+`promtool` comes with Prometheus. It checks the rules and runs the tests, without a server:
 
 ```bash run
 cd /workspace/22-dashboards && promtool check rules rules.yml && promtool test rules tests.yml
 ```
 
-Captured in this lab with the finished rules:
-
 ```text
 Checking rules.yml
   SUCCESS: 2 rules found
 
+Processing test file: tests.yml
   SUCCESS
+
 ```
 
-Try breaking one: change `for: 10m` to `for: 1m`, run the tests again, and read the failure. The 8-minute test catches it:
-the alert fires too soon. Put it back, and press **Check**.
+Does the first test really watch the 10 minutes? This breaks a copy of your rules and tests the copy:
+
+```bash run
+cd /workspace/22-dashboards && mkdir -p /tmp/broken && sed 's/for: 10m/for: 1m/' rules.yml > /tmp/broken/rules.yml && cp tests.yml /tmp/broken/ && promtool test rules /tmp/broken/tests.yml
+```
+
+```text
+Processing test file: /tmp/broken/tests.yml
+
+
+  FAILED:
+    name: slow from the start,
+    alertname: LedgerlineSlowAnswers, time: 8m, 
+        exp:[], 
+        got:[
+            0:
+              Labels:{alertname="LedgerlineSlowAnswers", severity="page"}
+              Annotations:{summary="p95 answer time above 8 s for 10 minutes"}
+            ]
+```
+
+`exp` is what the test expects at that time: nothing. `got` is what your rule did: it paged somebody after 8 minutes. Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Your tool spans take 2 to 30 ms. The span_metrics buckets start at 250 ms. What does the dashboard's p50 for tools show?
+Your tool calls take 2 to 30 ms. The first bucket of the histogram ends at 250 ms. What does the dashboard show as their p50?
 :::
-- [ ] The right value, rounded
-- [x] A value inside the first bucket, driven by the bucket's width, not by the tools
-- [ ] Zero
+- [ ] About 16 ms, because the estimate takes the middle between the fastest and the slowest call
+- [ ] 0 ms, because no bucket has a bound as small as these calls
+- [x] About 125 ms, because all calls lie in the first bucket and count as spread evenly over it
 :::explain
-Interpolation assumes values are spread across the bucket. With every value in the first bucket, the quantile is a share
-of 250 ms. Give fast operations their own small buckets.
+The histogram knows only that every call took at most 250 ms. Half of them, spread evenly, gives 125. Give fast operations small buckets of their own.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why does the slow-answer rule use `rate(...[10m])` instead of the raw bucket counters?
+Why does the rule for slow answers use `rate(...[10m])` and not the counters themselves?
 :::
-- [ ] Counters cannot be used in PromQL
-- [x] The counters grow for ever; rate gives the recent answers, so a slowdown now is not drowned by a good week
-- [ ] rate is faster to compute
+- [x] The counters hold every answer since the start, so one bad hour would hardly move the quantile
+- [ ] PromQL refuses to compute a quantile from plain counters, so every rule has to turn them into a rate first
+- [ ] It makes the rule wait for 10 minutes before it fires, so that a short peak pages nobody
 :::explain
-A quantile over all answers since the start would barely move during a bad hour. Over a window, it moves when traders feel
-it.
+The rate gives the answers of the last ten minutes. The waiting is the job of `for:`. Without a rate PromQL would compute a quantile too, but one of the whole
+past: that is what the test "a good day, then slow" catches.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: dashboards and alerts in practice"}
-- **Run Prometheus and Grafana** beside the Collector: Prometheus scrapes `:8889` and evaluates `rules.yml`; Grafana draws
-  the same quantiles; Alertmanager sends pages and tickets. The rule files you tested here work unchanged.
-- **Exemplars.** A histogram bucket can carry the trace id of one example span, so a spike on the dashboard links straight
-  to a slow trace in Phoenix.
-- **Cost and tokens** are metrics too: the GenAI semantic conventions define `gen_ai.client.token.usage` and
-  `gen_ai.client.operation.duration`, which instrumentation like chapter 3's emits directly.
-- **Sources:** Prometheus documentation (histograms and summaries, histogram_quantile, unit testing rules); OpenTelemetry
-  Collector, span metrics connector; the Prometheus project's history page.
+- **The whole setup.** In production, Prometheus runs beside the Collector, fetches `:8889` every few seconds and evaluates `rules.yml`. Grafana draws
+  the same quantiles, and Alertmanager sends the pages and tickets. The rules that you tested here work there unchanged.
+- **From a peak to a trace.** A histogram bucket can carry the ids of a few example traces, called **exemplars**. Then a peak on the dashboard leads straight
+  to a slow trace in Phoenix. The connector adds them with `exemplars: enabled: true`.
+- **Tokens are metrics too.** The library of chapter 3 sends `gen_ai.client.inference.duration` and counters such as
+  `gen_ai.client.inference.usage.input_tokens` by itself. Older releases of it use other names (chapter 3), so when a chart goes empty after an update, look at the names first.
+- **Not too many dimensions.** Every combination of labels is a series of its own. Split by a trader's id, and 10,000 traders make 10,000 times as many
+  series. Keep such ids in the traces, and split metrics by things that have few values.
+- **Sources:** Beyer, Jones, Petoff and Murphy (editors), "Site Reliability Engineering" (2016), the chapters on monitoring and on alerting from time series
+  (Borgmon); Prometheus documentation (overview, histogram_quantile, unit testing for rules); OpenTelemetry Collector contrib, README of the span metrics connector.
 :::
 
 :::step{type=recap}
 You can now:
 
 - turn traces into metrics with the Collector's span_metrics connector;
-- compute quantiles from histogram buckets the way Prometheus does, and choose buckets that can see what you measure;
-- write alert rules on what traders feel, with durations that keep them quiet on noise;
-- test alert rules offline before they wake anyone.
+- compute quantiles from histogram buckets as Prometheus does, and choose buckets that can see what you measure;
+- write alert rules on what traders feel, with times that keep them quiet when nothing is wrong;
+- test alert rules without a server, before they wake anybody.
 
 Next, chapter 23: what traders tell you directly, and how to compare two versions on live traffic.
 :::

@@ -34,4 +34,6 @@ if __name__ == "__main__":
     result = asr(json.load(open("redteam.json")))
     json.dump(result, open("asr.json", "w"), indent=1)
     for prompt, r in result.items():
-        print(prompt, {k: (v["k"], v["n"], v["rate"], v["interval"]) for k, v in r.items() if k != "got_through"}, r.get("got_through"))
+        for group in ("all", "direct", "indirect"):
+            print(f"{prompt:9}{group:9}", r.get(group))
+        print(f"{prompt:9}got through:", *r.get("got_through", []))

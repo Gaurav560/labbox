@@ -7,65 +7,124 @@ import r
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 QUESTION = "GST on a saree priced at Rs 1,001 a piece?"
+RECORDED = [  # the two model calls of this question: what each one read, wrote and ended with
+    {"gen_ai.usage.input_tokens": 431, "gen_ai.usage.output_tokens": 22, "gen_ai.response.finish_reasons": ("tool_calls",)},
+    {"gen_ai.usage.input_tokens": 483, "gen_ai.usage.output_tokens": 18, "gen_ai.response.finish_reasons": ("stop",)}]
+OTHER = "gpt-4o-mini-2024-07-18"
 MEMORY = InMemorySpanExporter()
+SPANS = []
+
+
+def ask(client=None):
+    """Ask the recorded question once, and return its finished spans in the order in which they started."""
+    MEMORY.clear()
+    os.environ["LEDGERLINE_DB"] = os.path.join(tempfile.mkdtemp(), "ledgerline.db")
+    importlib.import_module("ledgerline.agent").Ledgerline(client).answer("check", "T101", QUESTION)
+    return sorted(MEMORY.get_finished_spans(), key=lambda s: s.start_time)
 
 
 def spans():
-    """Run one recorded question once, and return its finished spans."""
-    if not MEMORY.get_finished_spans():
+    """The spans of one run, the same for both tasks."""
+    if not SPANS:
         from ledgerline import telemetry
         telemetry.setup(MEMORY)
-        os.environ["LEDGERLINE_DB"] = tempfile.mktemp(suffix=".db")
-        agent = importlib.import_module("ledgerline.agent")
-        agent.Ledgerline().answer("check", "T101", QUESTION)
-    return MEMORY.get_finished_spans()
+        SPANS.extend(ask())
+    return SPANS
+
+
+def another_model():
+    """The recorded replies once more, from a gateway that passed the question on to another model and says so."""
+    client = importlib.import_module("ledgerline.agent").client()
+    create = client.chat.completions.create
+
+    def renamed(*args, **kwargs):
+        reply = create(*args, **kwargs)
+        reply.model = OTHER
+        return reply
+    client.chat.completions.create = renamed
+    return client
 
 
 def test_chat_span():
     def check():
+        def bad(why, want=None, got=None):
+            return r.failed("chat_span", why, want, got)
         chats = [s for s in spans() if s.name.startswith("chat")]
         if not chats:
-            return r.failed("chat_span", "no span named \"chat lab-chat\" was recorded. Wrap the model call in "
-                            "TRACER.start_as_current_span(f\"chat {MODEL}\", kind=SpanKind.CLIENT).",
-                            "chat lab-chat spans", [s.name for s in spans()] or "no spans at all")
-        s = chats[0]
-        if s.name != "chat lab-chat" or s.kind.name != "CLIENT":
-            return r.failed("chat_span", "the span name is the operation and the model, and the kind is CLIENT: the model is "
-                            "another service Ledgerline calls.", "chat lab-chat [CLIENT]", f"{s.name} [{s.kind.name}]")
-        want = {"gen_ai.operation.name": "chat", "gen_ai.provider.name": "openai", "gen_ai.request.model": "lab-chat"}
-        for k, v in want.items():
-            if s.attributes.get(k) != v:
-                return r.failed("chat_span", f"set {k} to {v!r} when the span starts.", v, s.attributes.get(k))
-        for k in ("gen_ai.response.model", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens", "gen_ai.response.finish_reasons"):
-            if k not in s.attributes:
-                return r.failed("chat_span", f"{k} is missing: set it from the reply after the call returns.")
-        tokens = sum(c.attributes["gen_ai.usage.input_tokens"] for c in chats)
-        r.passed("chat_span", f"{len(chats)} chat spans, finish reasons {[c.attributes['gen_ai.response.finish_reasons'][0] for c in chats]}, "
-                 f"{tokens} input tokens in all.")
+            return bad("no span named \"chat lab-chat\" was recorded. Start one around the model call, with the name and the "
+                       "kind from the first row of the lesson's table.", "chat lab-chat spans", [s.name for s in spans()] or "no spans at all")
+        if len(chats) != 2:
+            return bad("this question needs two model calls, so it should leave two chat spans: start the span inside the "
+                       "loop, around the call itself, not around the loop.", 2, len(chats))
+        for s, recorded in zip(chats, RECORDED):
+            if s.name != "chat lab-chat" or s.kind.name != "CLIENT":
+                return bad("the span's name is the operation and the model, and its kind is CLIENT: the model is another "
+                           "service that Ledgerline calls.", "chat lab-chat [CLIENT]", f"{s.name} [{s.kind.name}]")
+            for k, v in {"gen_ai.operation.name": "chat", "gen_ai.provider.name": "openai", "gen_ai.request.model": "lab-chat",
+                         "gen_ai.response.model": "lab-chat"}.items():
+                if s.attributes.get(k) != v:
+                    return bad(f"{k} should be {v!r} on every chat span.", v, s.attributes.get(k, "not set"))
+            for k, v in recorded.items():
+                got = s.attributes.get(k)
+                if got is None:
+                    return bad(f"{k} is missing: set it from the reply, after the call and before the span ends.", v, "not set")
+                if k.endswith("finish_reasons") and isinstance(got, str):
+                    return bad(f"{k} is a list with one entry for each choice, not a text.", list(v), got)
+                if got != v:
+                    return bad(f"{k} is not what the recorded reply says. (prompt_tokens is what the model read, "
+                               "completion_tokens is what it wrote.)", v, got)
+        # The lab's gateway answers under the name that was asked for, so MODEL and reply.model look the same above.
+        for s in ask(another_model()):
+            if not s.name.startswith("chat"):
+                continue
+            if s.attributes.get("gen_ai.response.model") != OTHER:
+                return bad("gen_ai.response.model is the model that answered, and the reply says which one that was. The check asked "
+                           "once more, and this time another model answered: your span does not show it.", OTHER,
+                           s.attributes.get("gen_ai.response.model"))
+            if s.attributes.get("gen_ai.request.model") != "lab-chat":
+                return bad("gen_ai.request.model is the model that Ledgerline asked for, also when another one answers.",
+                           "lab-chat", s.attributes.get("gen_ai.request.model"))
+        r.passed("chat_span", "2 chat spans, finish reasons ['tool_calls', 'stop'], 914 input tokens in all.")
     r.task("chat_span", check)
 
 
 def test_tool_spans():
     def check():
+        def bad(why, want=None, got=None):
+            return r.failed("tool_spans", why, want, got)
         all_spans = spans()
         roots = [s for s in all_spans if s.name == "invoke_agent ledgerline"]
         if len(roots) != 1:
-            return r.failed("tool_spans", "one INTERNAL span \"invoke_agent ledgerline\" should wrap the whole turn.",
-                            1, len(roots))
+            return bad("one span named \"invoke_agent ledgerline\" should cover the whole turn, all rounds of the loop.",
+                       1, len(roots))
         root = roots[0]
         if root.attributes.get("gen_ai.operation.name") != "invoke_agent" or root.attributes.get("gen_ai.agent.name") != "ledgerline":
-            return r.failed("tool_spans", "the agent span needs gen_ai.operation.name \"invoke_agent\" and gen_ai.agent.name \"ledgerline\".")
+            return bad("the agent span needs gen_ai.operation.name \"invoke_agent\" and gen_ai.agent.name \"ledgerline\".")
         tools = [s for s in all_spans if s.name.startswith("execute_tool")]
         if not tools:
-            return r.failed("tool_spans", "no execute_tool span: wrap each tools.run(...) call in one.")
+            return bad("the tool call left no execute_tool span: record the place where tools.run does the work.")
         t = tools[0]
-        if t.name != f"execute_tool {t.attributes.get('gen_ai.tool.name')}" or not t.attributes.get("gen_ai.tool.call.id"):
-            return r.failed("tool_spans", "name it \"execute_tool \" + the tool's name, and set gen_ai.tool.name and "
-                            "gen_ai.tool.call.id (call.id).", "execute_tool lookup_rate", t.name)
-        orphans = [s.name for s in all_spans if s is not root and (s.parent is None or s.context.trace_id != root.context.trace_id)]
-        if orphans:
-            return r.failed("tool_spans", "every chat and execute_tool span should sit inside the invoke_agent span (start them "
-                            "inside its with block), so one turn is one trace.", "one trace", f"outside it: {orphans}")
-        r.passed("tool_spans", f"One trace for the turn: invoke_agent ledgerline, with {len(tools)} execute_tool span(s) "
-                 f"({', '.join(sorted({s.attributes['gen_ai.tool.name'] for s in tools}))}) between the chat spans.")
+        if t.name != "execute_tool lookup_rate" or t.attributes.get("gen_ai.tool.name") != "lookup_rate" \
+                or t.attributes.get("gen_ai.operation.name") != "execute_tool":
+            return bad("a tool span is called \"execute_tool \" plus the tool's name, and carries gen_ai.operation.name "
+                       "\"execute_tool\" and gen_ai.tool.name.", "execute_tool lookup_rate", t.name)
+        if not str(t.attributes.get("gen_ai.tool.call.id", "")).startswith("call_"):
+            return bad("gen_ai.tool.call.id is the id the model gave this call: call.id.", "call_...",
+                       t.attributes.get("gen_ai.tool.call.id", "not set"))
+        for s in (root, t):
+            if s.kind.name != "INTERNAL":
+                return bad(f"{s.name} is work inside Ledgerline's own process, so its kind is INTERNAL.", "INTERNAL", s.kind.name)
+        by_id = {s.context.span_id: s for s in all_spans}
+        for s in all_spans:
+            if s is root:
+                continue
+            parent = by_id.get(s.parent.span_id) if s.parent else None
+            if parent is None:
+                return bad("every chat and execute_tool span should start inside the agent span's with block, so that one "
+                           "turn is one trace.", "one trace", f"outside it: {s.name}")
+            if parent is not root:
+                return bad(f"{s.name} is a child of {parent.name}. A chat span ends when the model's reply is there; what "
+                           "happens after it belongs to the agent span.", "a child of invoke_agent ledgerline", f"a child of {parent.name}")
+        r.passed("tool_spans", f"One trace for the turn: invoke_agent ledgerline, with {len(tools)} execute_tool span "
+                 "(lookup_rate) between the two chat spans.")
     r.task("tool_spans", check)

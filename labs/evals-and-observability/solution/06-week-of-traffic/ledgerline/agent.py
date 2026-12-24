@@ -23,6 +23,17 @@ def client() -> OpenAI:
     return OpenAI(base_url=base, api_key=os.environ.get("OPENAI_API_KEY", "replay"))
 
 
+def as_parts(message: dict) -> dict:
+    """One chat message in the form of the GenAI conventions: a role, and a list of parts (text, tool calls, a tool's answer)."""
+    if message["role"] == "tool":
+        return {"role": "tool", "parts": [{"type": "tool_call_response", "id": message["tool_call_id"], "response": message["content"]}]}
+    parts = [{"type": "text", "content": message["content"]}] if message.get("content") else []
+    for call in message.get("tool_calls") or []:
+        parts.append({"type": "tool_call", "id": call["id"], "name": call["function"]["name"],
+                      "arguments": json.loads(call["function"]["arguments"] or "{}")})
+    return {"role": message["role"], "parts": parts}
+
+
 class Ledgerline:
     def __init__(self, model_client: OpenAI | None = None):
         self.client = model_client or client()
@@ -57,10 +68,8 @@ class Ledgerline:
                     span.set_attribute("gen_ai.usage.input_tokens", reply.usage.prompt_tokens)
                     span.set_attribute("gen_ai.usage.output_tokens", reply.usage.completion_tokens)
                     if os.environ.get("LEDGERLINE_CAPTURE_CONTENT") == "1":  # off by default: messages hold traders' details
-                        span.set_attribute("gen_ai.input.messages", json.dumps(
-                            [{"role": m["role"], "content": m.get("content") or ""} for m in history], ensure_ascii=False))
-                        span.set_attribute("gen_ai.output.messages", json.dumps(
-                            [{"role": "assistant", "content": reply.choices[0].message.content or ""}], ensure_ascii=False))
+                        span.set_attribute("gen_ai.input.messages", [as_parts(m) for m in history])
+                        span.set_attribute("gen_ai.output.messages", [as_parts(reply.choices[0].message.model_dump())])
                 msg = reply.choices[0].message
                 if not msg.tool_calls:
                     history.append({"role": "assistant", "content": msg.content})

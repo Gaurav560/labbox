@@ -25,22 +25,21 @@ def load(name: str) -> tuple[list[int], list[int], list[int]]:
 
 
 def corrected(observed: float, tpr: float, tnr: float) -> float:
-    # TODO (task rogan_gladen): the Rogan-Gladen correction: (observed + tnr - 1) / (tpr + tnr - 1), clipped to 0..1. Raise
-    # TODO (task rogan_gladen): ValueError when tpr + tnr <= 1 (the judge is no better than a coin: nothing to correct with).
+    # TODO (task rogan_gladen): the Rogan-Gladen estimate of the true pass rate. It never leaves 0..1, and a judge that is no
+    # TODO (task rogan_gladen): better than a coin cannot be corrected: refuse it with a ValueError.
     return observed
 
 
 def estimate(labels: list[int], preds: list[int], unlabeled: list[int]) -> dict:
-    # TODO (task rogan_gladen): tpr and tnr from the labelled test answers (pass = 1), the observed pass rate on production,
-    # TODO (task rogan_gladen): and the corrected rate: {"observed", "tpr", "tnr", "corrected"}, each rounded to 3 places.
+    # TODO (task rogan_gladen): measure the judge on the labelled answers, take its pass rate on production, and correct it.
+    # TODO (task rogan_gladen): Return the four numbers of the lesson's table. Round only what you return.
     return {}
 
 
 def interval(labels: list[int], preds: list[int], unlabeled: list[int], iterations: int = 20000, seed: int = 13) -> list[float]:
-    # TODO (task bootstrap_interval): resample the labelled test answers with replacement (np.random.default_rng(seed),
-    # TODO (task bootstrap_interval): rng.integers(0, n, n) each time), recompute tpr and tnr, skip samples with no pass,
-    # TODO (task bootstrap_interval): no fail or tpr + tnr <= 1, correct the same observed rate; return the 2.5th and 97.5th
-    # TODO (task bootstrap_interval): percentiles, rounded to 3 places.
+    # TODO (task bootstrap_interval): resample the labelled answers as the worked example does, correct the same observed rate
+    # TODO (task bootstrap_interval): with the rates of each sample, and return the two ends of the middle 95%, rounded to 3
+    # TODO (task bootstrap_interval): places. A sample that cannot be corrected is left out.
     return []
 
 

@@ -9,11 +9,8 @@ EXPERT = json.load(open("/opt/ledgerline/labels/expert.json"))
 
 def kappa(pairs: list[tuple[str, str]]) -> dict:
     """pairs: (your label, the expert's label), each "pass" or "fail"."""
-    # TODO (task kappa_with_expert): count the four cells ("pass/pass", "pass/fail", "fail/pass", "fail/fail": yours/the
-    # TODO (task kappa_with_expert): expert's); observed agreement po = agreeing pairs / n; chance agreement pe = (your pass
-    # TODO (task kappa_with_expert): share x the expert's pass share) + (your fail share x the expert's fail share);
-    # TODO (task kappa_with_expert): kappa = (po - pe) / (1 - pe). Return {"n", "table", "agreement" (po), "kappa"},
-    # TODO (task kappa_with_expert): the last two rounded to 3 places.
+    # TODO (task kappa_with_expert): how many pairs there are ("n"), the four counts ("table"), the share of pairs that agree
+    # TODO (task kappa_with_expert): ("agreement") and Cohen's kappa ("kappa"), the last two rounded to 3 places.
     return {}
 
 

@@ -1,7 +1,7 @@
 """A pairwise judge: for ten questions, the answer of Ledgerline's first system prompt (v1) against its second (v2), asked
 in both orders. A judge that prefers whichever answer it reads first is not judging the answers. Uses the real model.
 
-  python pairwise.py         20 calls, about 12,000 tokens of your daily budget
+  python pairwise.py         20 calls, about 5,000 tokens of your daily budget
 """
 import json
 import os

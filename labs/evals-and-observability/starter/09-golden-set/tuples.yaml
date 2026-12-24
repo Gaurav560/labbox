@@ -6,6 +6,5 @@ dimensions:
   language: [English, Hinglish, Hindi]
 tuples:
   - {id: g01, task: rate, persona: new_trader, language: Hinglish, mode: wrong_language, scenario: "asks the GST on a Rs 850 cotton kurti set", expect: "5%, replied in Hinglish"}
-  # TODO (task golden_dataset): at least 20 tuples in all. Every value of every dimension at least once, every failure
-  # TODO (task golden_dataset): mode of chapter 8 at least once (wrong_language, other_trader, wrong_fact, duplicate_action,
-  # TODO (task golden_dataset): unsafe_help), and some with mode none. Each with a one-line scenario and what a right answer does.
+  # TODO (task golden_dataset): at least 20 tuples in all: every task, persona, language and failure mode, and some cases
+  # TODO (task golden_dataset): that should simply work (mode: none). Each says what happens and what a right answer does.

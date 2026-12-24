@@ -1,0 +1,694 @@
+{
+ "lab": "evals-and-observability",
+ "image": "labbox/evals-and-observability:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "base image labbox/forward-deployed-engineer",
+   "from": "v1",
+   "to": "v2"
+  },
+  {
+   "what": "OpenAI Python SDK (from the base image)",
+   "from": "1.57.4",
+   "to": "3.76.1"
+  },
+  {
+   "what": "Arize Phoenix service",
+   "from": "version-22.1.0",
+   "to": "version-23.2.0"
+  },
+  {
+   "what": "OpenTelemetry Python",
+   "from": "1.45.3",
+   "to": "1.46.2"
+  },
+  {
+   "what": "OpenAI instrumentation",
+   "from": "opentelemetry-instrumentation-openai-v2 2.4b0",
+   "to": "opentelemetry-instrumentation-genai-openai 1.4b0"
+  },
+  {
+   "what": "opentelemetry-util-genai",
+   "from": "1.1b0",
+   "to": "1.4b0"
+  },
+  {
+   "what": "OpenTelemetry Collector (builder and modules)",
+   "from": "0.166.0",
+   "to": "0.167.0"
+  },
+  {
+   "what": "Go for building the Collector",
+   "from": "1.25",
+   "to": "1.27.5"
+  },
+  {
+   "what": "promtool",
+   "from": "3.8.0",
+   "to": "3.17.0"
+  },
+  {
+   "what": "scipy",
+   "from": "not pinned",
+   "to": "1.18.1"
+  },
+  {
+   "what": "Ragas, judgy",
+   "from": "0.4.4, 0.1.0",
+   "to": "unchanged, they are the newest"
+  },
+  {
+   "what": "actions/checkout, actions/setup-python in evals.yml",
+   "from": "v4, v5",
+   "to": "v7, v7"
+  },
+  {
+   "what": "model of the live commands",
+   "from": "gpt-4o-mini",
+   "to": "gpt-6-luna (behind lab-chat)"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "lab.yaml:47",
+   "was": "The Phoenix service stopped at once in a learner's machine (PermissionError: '/.phoenix'), so chapters 3 and 5 had no Phoenix at all.",
+   "now": "PHOENIX_WORKING_DIR=/tmp/phoenix; Phoenix 23.2.0 starts, receives the spans, and the screens in chapters 3 and 5 look as described.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/22-dashboards.md:91",
+   "was": "dashboard.py started a second Collector, which could not open port 8888 while the learner's own Collector ran; its errors were hidden.",
+   "now": "The second Collector uses a free port and its own error is shown; the learner's Collector may keep running.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/assertions/test_ch10.py",
+   "was": "A mistake in the learner's own pytest.ini stopped the whole check of chapter 10, also for the first task.",
+   "now": "The checks run outside the learner's pytest settings; each task gets its own message.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/common/r.py:62",
+   "was": "An error in the learner's file (often a try-out line at its end) was reported as a missing output file, or as an error of the check.",
+   "now": "Every check names the learner's file, line, code and the error's own text: 'If that line is a try-out of your own, fix it or remove it.' Tried with a failing last line in every Python file of all 26 chapters.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/18-every-time.md:126",
+   "was": "Chapters 5, 6, 15, 18, 20, 24 and 25 ran for half a minute to fifteen minutes without printing a word.",
+   "now": "The commands replay faster, print as they go, and the text says how long they take (chapter 18: 6 minutes to 20 seconds; chapter 6: 15 minutes to 3).",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/06-week-of-traffic.md",
+   "was": "Showed an output that no command of the lesson prints.",
+   "now": "Every output block stands under the command that prints it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "starter/26-release-review/report.py:77",
+   "was": "Unfinished work ended in KeyError or FileNotFoundError.",
+   "now": "report.py and ship.py say what is missing and which step makes it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/09-golden-set.md:182",
+   "was": "The task needs str.format, raise ValueError and strip(), none of them shown anywhere in the course.",
+   "now": "Shown in the two worked examples before the tasks, on a rate card and a lost umbrella. (All 52 tasks were compared with what the lessons and the prerequisite course teach; abs() in chapter 17 was the only other gap.)",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/23-feedback-and-ab.md:123",
+   "was": "The task asked for a z-test and its interval; the formula stood nowhere.",
+   "now": "A worked table with other numbers: difference, two standard errors, z, p.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/22-dashboards.md:52",
+   "was": "The task needed a connector's YAML and PromQL that no step had shown; one comment in tests.yml was wrong.",
+   "now": "Both are shown on another metric first; the comment is corrected.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/25-guardrails.md:164",
+   "was": "Regex pieces (lookarounds, optional characters) were needed for the task and never taught.",
+   "now": "Taught on PIN codes; the guardrail is then run over 313 real replies (naive changes 34, careful 1).",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/05-sessions-and-pii.md:180",
+   "was": "The '?' in a pattern was used without a word.",
+   "now": "One line and one example in the table of settings.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-first-wrong-answer.md:14",
+   "was": "GST, GSTIN, HSN, e-way bill and nil return were never explained in 26 chapters.",
+   "now": "A small table at the start.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/first-wrong-answer/test_ch01.py:51",
+   "was": "A question asked as the wrong trader is 'not recorded' and stops the program; Check only said that lines were missing.",
+   "now": "It passes on the error, the line and the usual cause. Long server messages end at a full stop now, in every chapter.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/spans-by-hand/test_ch02.py:35",
+   "was": "Chapter 2 accepted MODEL as gen_ai.response.model (and chapter 9 a model name typed in by hand), because the lab's gateway answers under the name that was asked for.",
+   "now": "Both checks ask once more through a stand-in that answers under another name.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/common/r.py:94",
+   "was": "A tab or a wrong indentation in collector.yaml (chapters 3 and 5) gave 'the check stopped with ScannerError'.",
+   "now": "Names the file, the line and what is wrong there. Tried with a tab, a space too many and a missing colon in all six YAML files a learner writes.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/common/otlp_sink.py:56",
+   "was": "Chapters 3 and 5 refused the file exporter's path written in full (/workspace/03-collector/traces.jsonl).",
+   "now": "Accepted; another file or folder is refused by name.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/common/r.py:77",
+   "was": "A program that ran well but never wrote its file was reported as 'stopped before it wrote ...: its last line is: }'.",
+   "now": "'costs.py wrote no costs.json: it ran to its end without an error, and its last line is ...'. A list that is right but not in order says so too (chapters 3 and 4).",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/tokens-and-money/test_ch04.py:31",
+   "was": "Chapter 4 accepted a span_cost() with a fixed price, although the span names its model.",
+   "now": "The check adds a made-up model with other prices.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/run_checks.sh:65",
+   "was": "Code with a loop that never ends gave 'the check stopped with TimeoutExpired' or only 'see Output'.",
+   "now": "Says that the code did not come to an end, after how many seconds, and in which line it was.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/golden-set/test_ch09.py:109",
+   "was": "Refused json.dumps with its normal settings when a tuple holds a letter outside ASCII.",
+   "now": "Both spellings of the same JSON are accepted.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/assertions/test_ch10.py:2",
+   "was": "Refused strict_markers = true (the way since pytest 9).",
+   "now": "Both spellings are accepted, and the lesson shows the new one.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/live-traffic/test_ch21.py",
+   "was": "Refused corrected(round(k / n, 3)), a natural reading of the task: 0.758 for 0.759.",
+   "now": "Differences of rounding are accepted, and the message names the number that is off.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/error-bars/test_ch14.py",
+   "was": "Chapter 14: compared floats for equality, so an equally right formula was refused in the last digit.",
+   "now": "Small tolerance, exact messages for each key.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/feedback-and-ab/test_ch23.py",
+   "was": "Chapter 23: compared floats for equality, so an equally right formula was refused in the last digit.",
+   "now": "Small tolerance, exact messages for each key.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/dashboards/test_ch22.py",
+   "was": "Refused sum() by (le) (only sum by (le) () passed).",
+   "now": "The rules are tested by what they do, with seven promtool tests.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/guardrails/guard_set.json",
+   "was": "Refused a learner who added a case of his own to the set or changed a label.",
+   "now": "The check has its own copy of the 40 replies.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/feedback-and-ab/test_ch23.py",
+   "was": "Chapter 23: changing EXPERIMENT, which the lesson invites, broke the check.",
+   "now": "The check computes the arms for the name in the learner's file.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/first-wrong-answer/test_ch01.py",
+   "was": "One shared Ledgerline() and no fresh database per question passed, although the lesson calls the fresh books important.",
+   "now": "Refused, with the reason.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/sessions-and-pii/test_ch05.py:86",
+   "was": "When the learner's agent.py stopped with an error, the check passed and said '0 PANs masked in three questions'.",
+   "now": "It says that ask_traced.py did not finish, and which line stops it.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/week-of-traffic/test_ch06.py",
+   "was": "Used the learner's own spans.py to judge the learner's work.",
+   "now": "Uses its own reader.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/open-coding/test_ch07.py",
+   "was": "annotate.py saved every slip of the keyboard as 'fail'; kappa() was tried only on the learner's own labels, and the order and length of the screen not at all.",
+   "now": "annotate.py asks again; kappa() runs on two sets of labels first; order, shortened results and conversations without tools are looked at.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/golden-set/test_ch09.py:68",
+   "was": "build() never had to refuse anything, and synth.py was not tested at all.",
+   "now": "Four broken sets must be refused; synth.py runs against a stand-in for the model.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/writing-a-judge/test_ch11.py",
+   "was": "Accepted a prompt that held the labels, and a pair judged twice in the same order.",
+   "now": "Both are found and named.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/judging-the-judge/test_ch12.py",
+   "was": "Accepted a test run that used another prompt, model or temperature.",
+   "now": "test_run.py runs against a stand-in; every request is looked at.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/correcting-the-pass-rate/test_ch13.py",
+   "was": "An interval was accepted when it was off by up to 0.02 at each end, although another seed moves it by 0.002 at most.",
+   "now": "0.0025, and a second case with few answers, where a wrong method is far off.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/tool-calls/test_ch17.py",
+   "was": "Wrong orders, different lengths and old books passed.",
+   "now": "Small cases for each mode; every order starts on a new database.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/conversations/test_ch19.py",
+   "was": "Did not compare the replies; one message for five different mistakes, and a message cut in the middle of a sentence.",
+   "now": "Replies compared with a reference run; one message per rule ('pass needs exactly one invoice').",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/the-gate/test_ch20.py",
+   "was": "Only two comparisons of the recorded runs were looked at, and draft_invoice_once() only with two requests.",
+   "now": "Made-up runs for every rule of the gate, and the repair is also tried with another trader, another buyer and other items.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/live-traffic/test_ch21.py:112",
+   "was": "The four verdicts 'unknown' were neither explained nor tested.",
+   "now": "They belong to the person; explained and checked.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/dashboards/alerts.yml",
+   "was": "The alert rules were judged only by the tests the learner sees, and by two words that had to stand in the file.",
+   "now": "Seven promtool tests of the check, each failure explained in words (a slow tool, one slow process, almost too slow, a slow day after a fast one).",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/injection-evals/test_ch24.py",
+   "was": "Missed trials without the trial header and runs that shared their books.",
+   "now": "Both refused by name.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/release-review/test_ch26.py",
+   "was": "Half a rule was enough, the lower end instead of the upper passed, and no release ever had to be BLOCKed.",
+   "now": "One made-up release per half of every rule, one exactly at all limits, missing numbers, and the two releases in the other order, where the gate blocks.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/26-release-review.md:26",
+   "was": "The Challenger commission found that the evidence existed and the process 'had overridden it'.",
+   "now": "Its real finding (report, chapter V): those who decided did not know of the engineers' first recommendation.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/26-release-review.md:233",
+   "was": "'Rules use the lower end of an interval ... and the upper end': three rules did not, and six attacks were counted as 18.",
+   "now": "Intervals only for samples; hand-written lists are counted case by case (0 of 6 hidden attacks), and the known issues say that the lists are short. The decision keeps its outcome: v2_fixed HOLD, v3 SHIP.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/26-release-review.md:198",
+   "was": "Numbers of v2_fixed were silently carried over to v3.",
+   "now": "The learner compares the replies (39 of 300 changed); 14 replies tell somebody else's amount or payment status, which no check counts: written down as a known issue.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/26-release-review.md:417",
+   "was": "'That alone puts you ahead of most teams.'",
+   "now": "Removed.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/25-guardrails.md:427",
+   "was": "Presidio's defaults 'do not know a GSTIN contains a PAN'.",
+   "now": "Presidio has recognizers for PAN, Aadhaar and GSTIN; they are switched off by default.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/25-guardrails.md:172",
+   "was": "Recall 1.0 and a false-alarm rate were given without their limits; 'the direction is clear' rested on 1 of 12.",
+   "now": "Says what each number is about, shows spellings that still get through, and gives the intervals.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/24-injection-evals.md:21",
+   "was": "Willison named prompt injection 'a few days later'.",
+   "now": "One day later (12 September 2022).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/24-injection-evals.md:210",
+   "was": "The interval over 36 runs was far too narrow: six attacks repeated are not 36 independent ones.",
+   "now": "Intervals over attacks, not runs.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-dashboards.md:158",
+   "was": "The limit 0.70 stood there without a word about the sample: with the 20% sample of chapter 21 it fires in every normal week.",
+   "now": "Shown with the numbers of chapter 21; limit and sample size are chosen together.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-dashboards.md:251",
+   "was": "Old metric names gen_ai.client.token.usage and gen_ai.client.operation.duration.",
+   "now": "The names of the conventions 0.1.0 (21 November 2026).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/21-live-traffic.md:116",
+   "was": "'200 judged answers a week see a drop of 10 points', '1,000 for 5 points'.",
+   "now": "The learner computes the chances: about 330 and about 1,250.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/21-live-traffic.md:21",
+   "was": "Judging every answer is 'not affordable' at a million a day.",
+   "now": "Real prices: about 50 dollars a day with gpt-6-luna.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-the-gate.md:218",
+   "was": "'each time got the first invoice back'.",
+   "now": "In nine of thirteen.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-the-gate.md:269",
+   "was": "'Inspect AI and promptfoo both exit non-zero on failure'.",
+   "now": "True for promptfoo (code 100); Inspect AI writes a log to read.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/19-conversations.md:133",
+   "was": "Six repaired against two broken is 'a clear improvement'.",
+   "now": "p = 0.29 by the course's own test: thirteen conversations cannot tell. The advice for the prompt now agrees with the grader, and c079's worse content is shown.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-tool-calls.md:140",
+   "was": "Strict matching 'fails four correct invoices'; a 'new, empty database'; 'chapter 20 runs it'.",
+   "now": "Three; a new database with the market's traders in it; chapter 20's real use is described.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/16-faithfulness.md:217",
+   "was": "'Faithfulness punishes reasoning', shown on c167.",
+   "now": "c167's zero is an arithmetic mistake of the verifier; the learner reads its verdict with look.py. gpt-6-luna gives it 1.0.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/16-faithfulness.md:283",
+   "was": "'chapter 8 called it ignored_handbook'.",
+   "now": "Chapter 8 never uses that name; removed.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/15-retrieval-metrics.md:27",
+   "was": "c092's wrong advice was 'a retrieval failure'; 'a section whose words never match'.",
+   "now": "c092 never searched. The section does contain the words, and a plain word search finds it at place 1.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-error-bars.md:254",
+   "was": "Wrong-language failures 'from 26 to 2'; the 30 reminder conversations 'pass or fail together'.",
+   "now": "28 to 2; 16 of the 30 reminders fail, and none of the 70 questions about rules.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-correcting-the-pass-rate.md:188",
+   "was": "The sampling 'error is small with 1,000 answers', and nobody was told that the truth lies in a file.",
+   "now": "About 2.6 points for 1,000 answers at 76%, computed beside the judge's part; the learner opens the file with the truth at the end.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/12-judging-the-judge.md",
+   "was": "A judge that passes a third of the wrong answers: '92% might really be 70%' (it would be 88%). 'judge.py is your judge as chapter 11 left it': it is the course's own.",
+   "now": "A judge that passes three of four: 92% means 68%. One command copies the learner's judge into the folder first.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/11-writing-a-judge.md:211",
+   "was": "Results of gpt-4o-mini: three flips, the judge said 'A' both times. Today's model does something else.",
+   "now": "Four runs of gpt-6-luna described: one pair flips every time ('B' both times), two others once each.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/10-assertions.md:82",
+   "was": "The worked example matched 0 of 300 conversations and showed another output.",
+   "now": "An example that finds something, with its real output.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/08-axial-coding.md:39",
+   "was": "5 to 8 modes in one place, 4 to 8 in another; the check's message contradicted the quiz.",
+   "now": "4 to 8 everywhere.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/07-open-coding.md:107",
+   "was": "Nova Escola's result misquoted, a made-up position 9, time claims without a source.",
+   "now": "The case study's own numbers (July 2026); the real position 43.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-week-of-traffic.md:170",
+   "was": "'The census still counted everyone' and 'in a matter of weeks'.",
+   "now": "The competition of 1888, from the Census Bureau's history.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/05-sessions-and-pii.md:282",
+   "was": "The DPDP Act read as if companies already had its duties.",
+   "now": "Passed 2023, rules November 2025, duties for companies only from May 2027 (Press Information Bureau, 17 November 2025).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/05-sessions-and-pii.md:103",
+   "was": "Messages were put on the span as a JSON string, which the conventions 0.1.0 no longer allow.",
+   "now": "as_parts(): role and parts, as structured values. The recorded week keeps its older form, and chapter 6 says so.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/04-tokens-and-money.md:110",
+   "was": "'you will see in chapter 23 what a longer prompt does' to the cost: chapter 23 never speaks of tokens.",
+   "now": "The real numbers, matched call by call in the recordings: the second prompt reads 9% more input tokens and costs 7% more.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-spans-by-hand.md:28",
+   "was": "The GenAI names changed 'in June 2026'.",
+   "now": "Moved in June, renamed with release 0.1.0 on 21 November 2026.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-collector.md:193",
+   "was": "gen_ai.client.inference.input_tokens: no such metric.",
+   "now": "gen_ai.client.inference.operation.input_tokens.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-first-wrong-answer.md:81",
+   "was": "The first command of the course prints 2444 recordings, the lesson showed 626 and explained that number.",
+   "now": "The real line, and what the recordings are.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-first-wrong-answer.md:22",
+   "was": "12% on a saree looked like today's law.",
+   "now": "Says that the rate card is invented and frozen.",
+   "kind": "untrue"
+  },
+  {
+   "where": "warm/collector/builder-config.yaml",
+   "was": "Collector with the deprecated batch processor in all examples.",
+   "now": "Batching in the exporter's sending_queue, as the Collector's documentation says now.",
+   "kind": "version"
+  },
+  {
+   "where": "solution/20-the-gate/evals.yml:12",
+   "was": "actions/checkout@v4 and setup-python@v5 (Node 20, removed from the runners).",
+   "now": "v7 of both.",
+   "kind": "version"
+  },
+  {
+   "where": "solution/03-collector/compare_names.py:24",
+   "was": "The old package opentelemetry-instrumentation-openai-v2; the chapter's point about version skew no longer held.",
+   "now": "opentelemetry-instrumentation-genai-openai 1.4b0; the step compares with the hand-made names, all outputs captured again.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/01-first-wrong-answer.md:67",
+   "was": "Nothing said which model gave the recorded answers and that it retires.",
+   "now": "Recorded on 4 December 2026 with gpt-4o-mini, switched off on 14 January 2027, kept because the labels belong to these answers.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/04-tokens-and-money.md:113",
+   "was": "Only the old prices.",
+   "now": "The week costs what it cost (0.15 and 0.60); today's price is computed beside it: 0.047 dollars, 29% less.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/09-golden-set.md:150",
+   "was": "Live results of gpt-4o-mini.",
+   "now": "80 messages of gpt-6-luna read and described.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/12-judging-the-judge.md:197",
+   "was": "One captured run, told as if every run were like it.",
+   "now": "Chapters 11 and 12 also say what differed in later runs (c266, c053, c025), because a learner will see it.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/11-writing-a-judge.md:143",
+   "was": "14,000 and 12,000 tokens, answers of gpt-4o-mini.",
+   "now": "7,000 and 5,000, captured with gpt-6-luna.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/12-judging-the-judge.md:171",
+   "was": "21,000 tokens; the text spoke of a limit of 20 calls a minute.",
+   "now": "10,000 tokens, 30 calls in one command under the limit of 60.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/24-injection-evals.md:261",
+   "was": "'The defended prompt does nothing' was said of models in general.",
+   "now": "Said of the recorded model; a live step asks today's model, which ignored the hidden orders in our tries.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/25-guardrails.md:350",
+   "was": "No live step.",
+   "now": "One fair question asked live with gpt-6-luna, eight times per prompt: the released prompt answered 8 of 8, the strict one declined 8 of 8.",
+   "kind": "model"
+  },
+  {
+   "where": "lab.yaml, chapters 1 to 26, starter TODOs and hints",
+   "was": "Many tasks, TODOs and hints named the lines to write (for example ch16, ch25, ch26).",
+   "now": "They state goal, names, cases and what will be seen; the technique is shown before on other data. Nothing that a check looks for was taken away.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/*.md, 52 quick checks",
+   "was": "The right option was the longest in all 52 and stood at place 2 in all of them.",
+   "now": "Longest in 14 of 52; places 17, 17, 18. Explanations name no option by its place.",
+   "kind": "quiz"
+  },
+  {
+   "where": "chapters/24-injection-evals.md:270",
+   "was": "The right answer was '0 of 36 runs, interval 0 to about 10%': twelve attacks repeated three times counted as 36 independent ones.",
+   "now": "0 of 12 attacks, interval 0 to 24%.",
+   "kind": "quiz"
+  },
+  {
+   "where": "solution/10-assertions/grade.py",
+   "was": "tempfile.mktemp (unsafe, deprecated) in about 30 files, and four different copies of grade.py.",
+   "now": "mkdtemp everywhere; the copies in chapters 14, 20, 23 and 26 are chapter 10's version.",
+   "kind": "other"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "warm/opt/",
+   "what": "The recorded week, the judges' verdicts and the agents' runs stay those of gpt-4o-mini.",
+   "why": "As told: the experts' labels belong to these answers. Chapters 1, 4, 11, 13, 16, 18, 24, 25 and 26 say so, and say that the model is switched off on 14 January 2027."
+  },
+  {
+   "where": "chapters/26-release-review.md",
+   "what": "The learner asked for larger sets behind three rules (attacks, harmful and fair questions, personal numbers).",
+   "why": "v3's replies can only be recorded with the old model. Instead the rules count these lists case by case, the text says what a list cannot promise, and the short lists stand among v3's known issues."
+  },
+  {
+   "where": "chapters/26-release-review.md",
+   "what": "'Leave one thing to the learner: a third release with a mixed picture.'",
+   "why": "No new task allowed. Two try steps ask for a decision instead (may a number be carried over; what if only 206 answers had been judged: HOLD)."
+  },
+  {
+   "where": "whole course",
+   "what": "Gaps from the comparison with other courses: change the model with evidence, write and measure a prompt of your own, lower the bill, experiments inside Phoenix, a real Grafana board, evals for coding agents.",
+   "why": "Each needs a new chapter or step with a task; not allowed in this pass."
+  },
+  {
+   "where": "chapters/25-guardrails.md",
+   "what": "The course's careful patterns miss spellings such as 98250-41873 and 09825041873.",
+   "why": "On purpose: the lesson uses them to show what 'recall 1.0' does not say."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "Task text: 'the image v2 is already built'.",
+   "evidence": "The tag existed, but without the new packages; it was built again here after the changes in warm/ (Collector 0.167.0, OpenTelemetry 1.46.2, promtool 3.17.0)."
+  },
+  {
+   "what": "Pins OpenTelemetry 1.45.3 and util-genai 1.1b0: 'check whether that reason still holds'.",
+   "evidence": "It holds only for opentelemetry-instrumentation-openai-v2, which ended at 2.4b0 on 1 May 2026. Its successor opentelemetry-instrumentation-genai-openai 1.4b0 works with util-genai 1.4b0 and OpenTelemetry 1.46.2, so the lab moved to it."
+  }
+ ],
+ "outside": [
+  {
+   "file": "AWS server, before the release",
+   "change": "Pull arizephoenix/phoenix:version-23.2.0 (lab.yaml names it now); version-22.1.0 can go afterwards. Build or copy labbox/forward-deployed-engineer:v2 first, this image is built on it."
+  },
+  {
+   "file": "backend/app (test-lab) and the lesson command runner",
+   "change": "Neither notices a service of a lab that stops right after its start. Phoenix had been dead in every learner's machine (no right to write /.phoenix). A check 'every service still runs after 10 seconds' would have found it."
+  },
+  {
+   "file": "learners who opened a chapter before the release",
+   "change": "They keep their old starter files (for example spans.py, grade.py, tests.yml, dashboard.py, evidence.json). The new checks accept the old files of chapter 26 and use their own readers elsewhere, but texts and outputs may differ. 'Reset this chapter' brings the new files."
+  }
+ ],
+ "tests": {
+  "validate": "1 of 1 labs valid (strict)",
+  "test_lab": "evals-and-observability: starter fails every task, solution passes every task (26 chapters, 52 tasks)",
+  "cmds": "whole lab, run again after the last change to the checks: 142 commands and 26 Checks, 162 of 168 with exit code 0, all 26 Checks 'all 2 tasks pass'; 4 still running on purpose (Collector three times, annotate.py), 2 meant to fail (chapter 1's test that finds c060, chapter 22's broken rule); shown lines matched 779 of 798, the rest are times, live answers and the unmasked PANs of chapter 5 (the runner already has the finished configuration)",
+  "answers_tried_by_hand": "about 650 runs with hand-made variants of the solutions in the lab's own checker (all 26 chapters): other right ways pass, wrong ones a beginner could write are refused with a message about that mistake; and every Python file once with a failing last line"
+ },
+ "quiz": {
+  "questions": 52,
+  "longest_right_before": 52,
+  "longest_right_after": 14,
+  "places_after": [
+   17,
+   17,
+   18
+  ]
+ },
+ "model_spend_note": "About 340,000 tokens of gpt-6-luna in all (lessons captured again, repeated runs for chapters 9, 11, 12, 16, 24 and 25, two full command runs): about 6 cents. No embeddings, no images."
+}

@@ -20,25 +20,24 @@ def results(version: str) -> dict[str, tuple[bool, str]]:
 
 
 def wilson(k: int, n: int) -> list[float]:
-    # TODO (task wilson_intervals): the Wilson score interval for k passes out of n:
-    # TODO (task wilson_intervals): centre = (p + Z^2 / 2n) / (1 + Z^2 / n), half = Z / (1 + Z^2 / n) * sqrt(p(1 - p) / n + Z^2 / 4n^2).
+    # TODO (task wilson_intervals): the Wilson score interval for k passes out of n, as [low, high], rounded to 3 places.
     return []
 
 
 def beta(k: int, n: int) -> list[float]:
-    # TODO (task wilson_intervals): the 2.5% and 97.5% points of Beta(1 + k, 1 + n - k): stats.beta.ppf(q, a, b).
+    # TODO (task wilson_intervals): the Beta interval for k passes out of n, as [low, high], rounded to 3 places.
     return []
 
 
 def clustered_se(passed: list[bool], clusters: list[str]) -> float:
-    # TODO (task wilson_intervals): Miller's clustered standard error: with p the overall rate and n the count, add up, per
-    # TODO (task wilson_intervals): cluster, (sum of (x - p) over its members) squared; se = sqrt(that sum) / n.
+    # TODO (task wilson_intervals): Miller's clustered standard error. passed[i] says whether conversation i passed, clusters[i]
+    # TODO (task wilson_intervals): which group it belongs to. The lesson's six conversations are the test case.
     return 0.0
 
 
 def summary(version: str) -> dict:
-    # TODO (task wilson_intervals): {"n", "passed", "rate", "wilson", "beta" (both rounded to 3), "se_naive" (sqrt(p(1-p)/n)),
-    # TODO (task wilson_intervals): "se_clustered" (clustered by category), both rounded to 4}.
+    # TODO (task wilson_intervals): grade this version's conversations with results(), and return the seven numbers of the
+    # TODO (task wilson_intervals): lesson's table.
     return {}
 
 

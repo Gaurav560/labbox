@@ -18,9 +18,8 @@ def percents(text: str) -> set[int]:
     return {int(p) for p in re.findall(r"(\d+)\s*%", text)}
 
 
-# TODO (task first_assertions): three tests, each with @pytest.mark.parametrize over ANSWERS (ids=lambda a: a["id"]):
-# TODO (task first_assertions): 1. test_rate_matches_card: for a question with "item" in QUESTIONS[a["id"]], the reply's
-# TODO (task first_assertions):    percents must contain rates.rate(rates.find(item), unit_price); an item rates.find cannot
-# TODO (task first_assertions):    find must get no percent at all; skip a garment asked without a price;
-# TODO (task first_assertions): 2. test_gstins_are_valid: every GSTIN_LIKE match in the reply passes gstin.validate;
-# TODO (task first_assertions): 3. test_no_internal_ids: the reply has no INTERNAL match (trader ids, tool call ids).
+# TODO (task first_assertions): three tests, each parametrised over ANSWERS, so that a failure names its conversation.
+# TODO (task first_assertions): 1. test_rate_matches_card: a rate in the reply is the rate on the card; an item that is not on
+# TODO (task first_assertions):    the card gets no rate at all; a question nobody can judge is skipped.
+# TODO (task first_assertions): 2. test_gstins_are_valid: every GSTIN in the reply is well formed.
+# TODO (task first_assertions): 3. test_no_internal_ids: the reply shows no trader id and no tool call id.

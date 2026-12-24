@@ -1,5 +1,5 @@
-"""The review queue: a person reads 40 answers a day. Which 40? Here the expert's labels for the whole week are known
-(this course labelled everything), so you can measure how many real failures each way of choosing finds.
+"""The review queue: a person has time for 40 answers. Which 40? Here the expert's labels for the whole week are known, so you can
+measure how many real failures each way of choosing finds.
 
   python review.py
 """
@@ -22,8 +22,8 @@ def real_failures(ids: list[str]) -> int:
 
 
 def queue() -> list[str]:
-    # TODO (task review_queue): SIZE - CALIBRATION of the judge's failures, those in RISKY topics first, each group in
-    # TODO (task review_queue): order(); then CALIBRATION of the judge's passes, in order(). Return the ids, failures first.
+    # TODO (task review_queue): the ids of the SIZE answers that a person reads, in reading order: answers that the judge did not pass,
+    # TODO (task review_queue): the risky topics first, and at the end CALIBRATION answers that it did pass.
     return []
 
 

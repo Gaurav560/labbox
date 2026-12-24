@@ -18,7 +18,7 @@ def main():
     questions = [json.loads(line) for line in open("questions.jsonl")]
     with open("answers.jsonl", "w") as out:
         for q in questions:
-            os.environ["LEDGERLINE_DB"] = tempfile.mktemp(suffix=".db")  # every question starts from the same books
+            os.environ["LEDGERLINE_DB"] = os.path.join(tempfile.mkdtemp(), "ledgerline.db")  # every question starts from the same books
             bot = Ledgerline()
             reply = bot.answer(q["id"], q["trader_id"], q["question"])
             row = {"id": q["id"], "question": q["question"], "reply": reply, "tools": tools_used(bot.conversations[q["id"]])}

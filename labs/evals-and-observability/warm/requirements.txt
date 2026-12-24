@@ -1,10 +1,11 @@
-# The packages the course adds to the Forward Deployed Engineer image, pinned. Spike, 4 December 2026:
-# opentelemetry-instrumentation-openai-v2 2.4b0 imports opentelemetry.util.genai.instruments, which
-# opentelemetry-util-genai 1.2b0 and 1.3b0 removed, so util-genai stays at 1.1b0.
+# The packages the course adds to the Forward Deployed Engineer image, pinned (24 December 2026).
+# opentelemetry-instrumentation-genai-openai continues opentelemetry-instrumentation-openai-v2, which ended at 2.4b0 on
+# 1 May 2026. It and opentelemetry-util-genai move together: both 1.4b0.
 ragas==0.4.4
 judgy==0.1.0
-opentelemetry-api==1.45.3
-opentelemetry-sdk==1.45.3
-opentelemetry-exporter-otlp-proto-http==1.45.3
-opentelemetry-instrumentation-openai-v2==2.4b0
-opentelemetry-util-genai==1.1b0
+scipy==1.18.1
+opentelemetry-api==1.46.2
+opentelemetry-sdk==1.46.2
+opentelemetry-exporter-otlp-proto-http==1.46.2
+opentelemetry-instrumentation-genai-openai==1.4b0
+opentelemetry-util-genai==1.4b0

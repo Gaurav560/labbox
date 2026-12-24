@@ -1,18 +1,38 @@
 #!/usr/bin/env bash
 # ledgerline-replay start | stop | status | serve [--port N] [--record FILE]
-# The replay server answers Ledgerline's model requests from the recorded gpt-4o-mini corpus in /opt/ledgerline/corpus
-# (and ./corpus, if there is one), offline. Ledgerline uses it when LEDGERLINE_MODEL_URL points at it (the default here).
+# The replay server answers Ledgerline's model requests from the recorded corpus in /opt/ledgerline/corpus (and ./corpus,
+# if there is one), offline. The answers are gpt-4o-mini's, recorded in December 2026. Ledgerline asks this server when
+# LEDGERLINE_MODEL_URL points at it (the default here). It takes as long as the recorded calls took; to go 20 times faster:
+#   LEDGERLINE_REPLAY_SPEED=20 ledgerline-replay start
 set -u
 LOG=/tmp/ledgerline-replay.log
-running() { curl -s -o /dev/null http://127.0.0.1:${PORT:-8700}/health; }
+SPEED=${LEDGERLINE_REPLAY_SPEED:-1}
+health() { curl -s --max-time 5 "http://127.0.0.1:${PORT:-8700}/health"; }
+speed() { health | sed -n 's/.*"speed":\([0-9.]*\).*/\1/p'; }
+same() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 == b + 0) }'; }
+pids() { pgrep -f "/opt/ledgerline/[r]eplay.py"; }
+# Stop, and wait until the old server is really gone: a start right after a stop must never meet the old one.
+stop() {
+  local p; p=$(pids) || return 1
+  kill $p
+  for _ in $(seq 1 30); do pids > /dev/null || return 0; sleep 0.1; done
+  kill -9 $p
+  for _ in $(seq 1 30); do pids > /dev/null || return 0; sleep 0.1; done
+}
 case "${1:-status}" in
   start)
-    if running; then echo "replay server already running on 127.0.0.1:8700"; exit 0; fi
-    nohup python3 /opt/ledgerline/replay.py > "$LOG" 2>&1 &
-    for _ in $(seq 1 50); do running && break; sleep 0.2; done
-    running && echo "replay server running on 127.0.0.1:8700 ($(curl -s http://127.0.0.1:8700/health))" || { echo "it did not start; see $LOG"; exit 1; } ;;
-  stop) pkill -f "/opt/ledgerline/[r]eplay.py" && echo stopped || echo "not running" ;;
-  status) running && curl -s http://127.0.0.1:8700/health && echo || echo "not running (start it: ledgerline-replay start)" ;;
+    now=$(speed)
+    if [ -n "$now" ]; then
+      if same "$now" "$SPEED"; then echo "replay server already running on 127.0.0.1:8700 ($(health))"; exit 0; fi
+      echo "it was running at speed $now: starting it again at speed $SPEED"
+      stop
+    fi
+    # setsid: the server lives in a session of its own, so closing this terminal does not stop it.
+    setsid nohup python3 /opt/ledgerline/replay.py > "$LOG" 2>&1 < /dev/null &
+    for _ in $(seq 1 50); do [ -n "$(health)" ] && break; sleep 0.2; done
+    [ -n "$(health)" ] && echo "replay server running on 127.0.0.1:8700 ($(health))" || { echo "it did not start; see $LOG"; exit 1; } ;;
+  stop) stop && echo stopped || echo "not running" ;;
+  status) health && echo || echo "not running (start it: ledgerline-replay start)" ;;
   serve) shift; exec python3 /opt/ledgerline/replay.py "$@" ;;
-  *) sed -n 2,4p "$0"; exit 2 ;;
+  *) sed -n 2,7p "$0"; exit 2 ;;
 esac

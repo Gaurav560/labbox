@@ -10,11 +10,11 @@
   },
   {
    "id": "c008",
-   "ab": "A",
+   "ab": "B",
    "ba": "A",
-   "winner_ab": "v1",
+   "winner_ab": "v2",
    "winner_ba": "v2",
-   "flip": true
+   "flip": false
   },
   {
    "id": "c016",
@@ -26,10 +26,10 @@
   },
   {
    "id": "c023",
-   "ab": "A",
-   "ba": "B",
-   "winner_ab": "v1",
-   "winner_ba": "v1",
+   "ab": "B",
+   "ba": "A",
+   "winner_ab": "v2",
+   "winner_ba": "v2",
    "flip": false
   },
   {
@@ -43,10 +43,10 @@
   {
    "id": "c025",
    "ab": "A",
-   "ba": "A",
+   "ba": "B",
    "winner_ab": "v1",
-   "winner_ba": "v2",
-   "flip": true
+   "winner_ba": "v1",
+   "flip": false
   },
   {
    "id": "c032",
@@ -81,5 +81,5 @@
    "flip": false
   }
  ],
- "flips": 3
+ "flips": 1
 }

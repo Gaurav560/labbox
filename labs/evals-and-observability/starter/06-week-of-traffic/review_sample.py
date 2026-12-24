@@ -8,11 +8,8 @@ import random
 
 
 def sample(rows: list[dict]) -> list[dict]:
-    # TODO (task review_sample): targeted first, never the same conversation twice: the 7 with the most input_tokens, then
-    # TODO (task review_sample): the 7 slowest (duration_ms) not already chosen, then the first 6 (by conversation id) with
-    # TODO (task review_sample): tool_errors, not already chosen. Then 80 more with random.Random(42).sample(rest, 80),
-    # TODO (task review_sample): where rest is the other conversation ids, sorted. Return [{"conversation_id", "why"}]
-    # TODO (task review_sample): with why "expensive", "slow", "tool_error" or "random", in that order.
+    # TODO (task review_sample): the 100 conversations to read, as {"conversation_id", "why"}, none of them twice: first the
+    # TODO (task review_sample): three groups on purpose (7 "expensive", 7 "slow", 6 "tool_error"), then 80 "random" ones.
     return []
 
 

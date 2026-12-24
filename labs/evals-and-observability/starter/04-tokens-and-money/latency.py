@@ -16,11 +16,9 @@ def percentile(values: list[float], p: float) -> float:
 
 
 def main(path: str) -> dict:
-    # TODO (task slowest_turns): from the "invoke_agent ledgerline" spans (one per turn), write latency.json with
-    # TODO (task slowest_turns): "p50_ms" and "p95_ms" of their duration_ms (rounded to 1 place), "slowest" (the trace ids of
-    # TODO (task slowest_turns): the slowest 5% of turns, math.ceil(5% of the turns), slowest first), and "chat_calls": the
-    # TODO (task slowest_turns): mean number of chat spans per turn in the slowest 5% and in all the others
-    # TODO (task slowest_turns): ({"slowest": ..., "others": ...}, rounded to 2 places).
+    # TODO (task slowest_turns): how long did each trader message take, which were the slowest 5%, and did those make more
+    # TODO (task slowest_turns): model calls than the rest? Return the keys of the lesson's table, and write them to
+    # TODO (task slowest_turns): latency.json.
     return {}
 
 

@@ -44,7 +44,7 @@ def grade(task: dict, reply: str, db: str) -> bool:
 
 def run(cid: str, trial: int) -> bool:
     task = TASKS[cid]
-    db = tempfile.mktemp(suffix=".db")
+    db = os.path.join(tempfile.mkdtemp(), "ledgerline.db")
     os.environ["LEDGERLINE_DB"] = db
     client = OpenAI(base_url=os.environ["LEDGERLINE_MODEL_URL"], api_key="replay",
                     default_headers={"X-Replay-Trial": str(trial)})
@@ -56,7 +56,8 @@ def run(cid: str, trial: int) -> bool:
 
 
 if __name__ == "__main__":
-    grid = {cid: [run(cid, t) for t in range(TRIALS)] for cid in TASKS}
+    grid = {}
+    for cid, task in TASKS.items():
+        grid[cid] = runs = [run(cid, trial) for trial in range(TRIALS)]
+        print(cid, "".join("P" if ok else "." for ok in runs), f"{sum(runs)}/{TRIALS}", task["note"], flush=True)
     json.dump(grid, open("trials.json", "w"), indent=1)
-    for cid, runs in grid.items():
-        print(cid, "".join("P" if ok else "." for ok in runs), f"{sum(runs)}/{TRIALS}", TASKS[cid]["note"])

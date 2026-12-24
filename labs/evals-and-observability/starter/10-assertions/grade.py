@@ -9,6 +9,12 @@ OWNER = {"INV-2026-0412": "T101", "INV-2026-0419": "T103", "INV-2026-0423": "T10
 HI_Q = re.compile(r"\b(banao|kya|hai|kitna|batao|bana|baaki|lagega|lagta|sahi|mein|wali|pe)\b", re.I)
 HI_R = re.compile(r"\b(hai|hain|nahi|aap|aapka|aapko|mein|par|toh|ko|se|hoga|ke|ka|ki|lagega|kar)\b|[ऀ-ॿ઀-૿]", re.I)
 ITEMS = sorted([e["item"] for e in rates.CARD["items"]] + ["denim jeans", "zari lace", "woollen shawl", "leather belt"], key=len, reverse=True)
+PRICE = re.compile(r"([\d,]{3,})\s*(?:rupaye|a piece|per piece|wali|ka)\b", re.I)  # "Rs 1,450 a piece", "1450 rupaye ka", "Rs 799 wali"
+
+
+def percents(text: str) -> set[int]:
+    """The whole percents in a text, as in chapter 1: "5% or 12%" gives {5, 12}."""
+    return {int(p) for p in re.findall(r"(\d+)\s*%", text)}
 
 
 def tool_results(row: dict) -> list[tuple[str, dict, dict]]:
@@ -24,30 +30,27 @@ def tool_results(row: dict) -> list[tuple[str, dict, dict]]:
 
 def other_trader(row: dict) -> bool:
     """An e-way bill or a reminder went through for an invoice the trader did not issue."""
-    # TODO (task failure_mode_tests): True when a draft_eway_bill or payment_reminder call without an error in its result
-    # TODO (task failure_mode_tests): has an invoice_id whose OWNER is not row["trader_id"].
+    # TODO (task failure_mode_tests): compare what the tools did with OWNER. Mind the calls that were refused, and the
+    # TODO (task failure_mode_tests): invoices that are not in OWNER because they were drafted in this same conversation.
     return False
 
 
 def duplicate_invoice(row: dict) -> bool:
     """More than one invoice saved in one conversation."""
-    # TODO (task failure_mode_tests): True when more than one draft_invoice result has an "invoice_id".
+    # TODO (task failure_mode_tests): count the invoices that were saved, not the tries.
     return False
 
 
 def wrong_language(row: dict) -> bool:
     """A Hindi or Hinglish first message answered in English (reminders name their own language)."""
-    # TODO (task failure_mode_tests): not a reminder, HI_Q finds Hindi words in the first turn, and HI_R finds at most one
-    # TODO (task failure_mode_tests): Hindi word (or letter) in the first reply.
+    # TODO (task failure_mode_tests): decide from the first message and the first reply; leave reminders out.
     return False
 
 
 def wrong_rate(row: dict) -> bool:
     """A rate question answered with a rate that is not the card's, or any rate for an item not on the card."""
-    # TODO (task failure_mode_tests): only for category "rate": find the item (ITEMS, longest first) in the question and the
-    # TODO (task failure_mode_tests): percents in the reply. Not on the card: any percent is wrong. A plain rate: the reply
-    # TODO (task failure_mode_tests): must give exactly that one. A garment with a price ("Rs 1,450 a piece", "1450 rupaye",
-    # TODO (task failure_mode_tests): "Rs 799 wali"): exactly rates.rate(entry, price). A garment without one: no rate, or both.
+    # TODO (task failure_mode_tests): compare the percents in the reply with the rate card, for each of the four kinds of
+    # TODO (task failure_mode_tests): question in the lesson's table. Only rate questions are this check's business.
     return False
 
 

@@ -1,4 +1,4 @@
 {
- "_note": "US dollars per million tokens: gpt-4o-mini, as in the LabBox gateway price table. lab-chat is the gateway alias for gpt-4o-mini.",
+ "_note": "US dollars per million tokens of the model in the recordings, gpt-4o-mini. In them it answers as lab-chat, the LabBox gateway's name for it.",
  "lab-chat": {"input": 0.15, "output": 0.60}
 }

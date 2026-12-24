@@ -16,10 +16,8 @@ ITEMS = json.load(open("/opt/ledgerline/faithfulness/items.json"))
 
 
 async def score_all() -> dict[str, float]:
-    # TODO (task faithfulness_score): an AsyncOpenAI client on LEDGERLINE_MODEL_URL (api_key "replay"), a Faithfulness metric
-    # TODO (task faithfulness_score): with llm_factory("lab-chat", client=client); then, one item at a time, await
-    # TODO (task faithfulness_score): metric.ascore(user_input=question, response=answer, retrieved_contexts=contexts) and
-    # TODO (task faithfulness_score): keep round(float(result.value), 3) by id.
+    # TODO (task faithfulness_score): the Faithfulness score of every item in ITEMS, by id, rounded to 3 places. Ragas asks the
+    # TODO (task faithfulness_score): model lab-chat, and the calls go to the replay server at LEDGERLINE_MODEL_URL.
     return {}
 
 

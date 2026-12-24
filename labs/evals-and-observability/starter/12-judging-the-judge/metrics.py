@@ -11,10 +11,8 @@ ITEMS = {i["id"]: i for i in json.load(open("/opt/ledgerline/judges/judge_set.js
 
 def judge_metrics(verdicts: dict[str, str], ids: list[str]) -> dict:
     """verdicts: id -> the judge's verdict; ids: the answers to measure on."""
-    # TODO (task judge_metrics): for each id, the human label is ITEMS[id]["human"]. TPR = judge pass among human pass; TNR =
-    # TODO (task judge_metrics): judge fail among human fail. Cohen's kappa between the human label and the judge's (pass,
-    # TODO (task judge_metrics): or not pass). Return {"n", "tpr", "tnr", "kappa" (all three rounded to 3), "unknown" (how
-    # TODO (task judge_metrics): many verdicts were neither pass nor fail)}.
+    # TODO (task judge_metrics): compare the judge's verdicts with the expert's labels in ITEMS, for these ids only. Return the
+    # TODO (task judge_metrics): five numbers of the lesson's table. The example with ten answers shows what each one counts.
     return {}
 
 

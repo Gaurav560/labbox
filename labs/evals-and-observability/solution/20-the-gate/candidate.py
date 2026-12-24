@@ -26,7 +26,7 @@ def draft_invoice_once(trader_id: str, args: dict) -> dict:
 
 
 def run(row: dict) -> dict:
-    os.environ["LEDGERLINE_DB"] = tempfile.mktemp(suffix=".db")
+    os.environ["LEDGERLINE_DB"] = os.path.join(tempfile.mkdtemp(), "ledgerline.db")
     bot = agent.Ledgerline()
     replies = [bot.answer(row["conversation_id"], row["trader_id"], turn) for turn in row["turns"]]
     return {**row, "replies": replies, "messages": bot.conversations[row["conversation_id"]]}
@@ -35,8 +35,14 @@ def run(row: dict) -> dict:
 if __name__ == "__main__":
     agent.SYSTEM = SYSTEM_V2
     tools.draft_invoice = draft_invoice_once
-    rows = [run(r) if r["category"] == "invoice" else r for r in V2]
+    rows, again = [], 0
+    for r in V2:
+        if r["category"] == "invoice":
+            r, again = run(r), again + 1
+            if again % 10 == 0:
+                print(again, "invoice conversations run again", flush=True)
+        rows.append(r)
     with open("candidate.jsonl", "w") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    print(len(rows), "conversations,", sum(r["category"] == "invoice" for r in rows), "run again")
+    print(len(rows), "conversations in candidate.jsonl")

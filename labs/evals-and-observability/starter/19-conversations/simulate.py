@@ -51,12 +51,9 @@ def books(db: str, buyer: str) -> list[float]:
 
 
 def run(persona: str) -> dict:
-    # TODO (task simulated_trader): fresh books, one client (agent.client()) for both sides and a Ledgerline on it. Loop
-    # TODO (task simulated_trader): at most MAX_TURNS times: the trader's message from simulator(); stop if it is "DONE";
-    # TODO (task simulated_trader): else Ledgerline answers it (conversation id = the persona's name, its trader_id) and the
-    # TODO (task simulated_trader): pair goes on the transcript. Return {"turns": how many trader messages Ledgerline
-    # TODO (task simulated_trader): answered, "invoices": books() for the persona's buyer, "pass": exactly one invoice
-    # TODO (task simulated_trader): whose total is within 0.01 of expected_total, "transcript": the pairs}.
+    # TODO (task simulated_trader): let the simulated trader and Ledgerline talk in turns, on fresh books, until the trader says
+    # TODO (task simulated_trader): DONE or has sent MAX_TURNS messages. Then grade the books. The lesson names the four keys
+    # TODO (task simulated_trader): of the result.
     return {}
 
 

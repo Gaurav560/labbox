@@ -25,16 +25,14 @@ def show(report: dict, verdict: list[str]) -> None:
 
 
 def compare(baseline: dict[str, dict], candidate: dict[str, dict]) -> dict:
-    # TODO (task regression_gate): for each mode in grade.CHECKS, over the conversation ids both runs share: the ids
-    # TODO (task regression_gate): failing in each run, then {"before": count in baseline, "after": count in candidate,
-    # TODO (task regression_gate): "new": sorted ids failing in candidate but not in baseline, "fixed": sorted ids
-    # TODO (task regression_gate): failing in baseline but not in candidate}.
+    # TODO (task regression_gate): for every failure mode in grade.CHECKS, what got worse and what got better between the two runs?
+    # TODO (task regression_gate): Only conversations that are in both runs count. The lesson names the four keys of each entry.
     return {}
 
 
 def verdict(report: dict) -> list[str]:
-    # TODO (task regression_gate): one reason per mode with more new failures than ALLOWED_NEW allows, like
-    # TODO (task regression_gate): "duplicate_action: 7 new, 0 allowed"; an empty list means PASS.
+    # TODO (task regression_gate): one reason, as a text, for every mode with more new failures than its rule allows. No reason at all
+    # TODO (task regression_gate): means that the candidate may be released.
     return ["not written yet"]
 
 

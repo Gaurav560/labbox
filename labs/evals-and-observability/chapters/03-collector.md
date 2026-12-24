@@ -26,27 +26,36 @@ right stations, without stopping the train.
 Railway Post Office clerks sorting mail inside a moving mail car. Letters came in one door and left, sorted, for many destinations: what a Collector does with spans.
 :::
 
-The Collector is that car. Ledgerline hands it every span; the Collector batches them and sends a copy to each destination
-its configuration names. The sender never needs to know where the mail goes.
+The Collector is that car. Ledgerline hands it every span; the Collector sends a copy to each destination that its
+configuration names. The sender never needs to know where the mail goes.
 :::
 
-:::step{type=concept title="Receivers, processors, exporters" file="03-collector/collector.yaml" line="1-8"}
+:::step{type=concept title="Receivers, processors, exporters" file="03-collector/collector.yaml" line="1-7"}
 A Collector configuration has four parts:
 
 | Part | Does | In this course |
 |---|---|---|
 | **receivers** | take data in | `otlp`: OTLP over HTTP on 127.0.0.1:4318, where Ledgerline sends |
-| **processors** | change it on the way | `batch` (send in groups); later `redaction`, `transform`, sampling |
-| **exporters** | send it out | `debug` (the console), `otlp_http/phoenix`, `file` |
-| **service.pipelines** | join them | one `traces` pipeline: receivers, then processors, then exporters |
+| **processors** | change it on the way | none in this chapter; later `redaction`, `transform`, sampling |
+| **exporters** | send it out | `debug` (the console), `otlp_http/phoenix`, `file` (its one setting is `path`) |
+| **service.pipelines** | join them | one `traces` pipeline: receivers, then processors if there are any, then exporters |
 
-Two details trip people up. A component's type comes before the slash and an optional name after it: `otlp_http/phoenix`
-is an `otlp_http` exporter called phoenix, so you could have two. And the names changed in 2026: this Collector (version
-0.166, built for this course with only what it needs) calls the HTTP exporter `otlp_http`; older guides say `otlphttp`.
-The lab's `otelcol-labbox components` lists what this build has.
+Three details trip people up.
+
+- **Names with a slash.** A component's type comes before the slash and an optional name of your own after it:
+  `otlp_http/phoenix` is an `otlp_http` exporter called phoenix, so you could have two.
+- **An old name.** This Collector is version 0.167, built for this course with only what it needs (`otelcol-labbox
+  components` lists it all). It calls the HTTP exporter `otlp_http`. Older guides say `otlphttp`; that still works, with a
+  warning.
+- **Sending in groups.** One request for every few spans is slow. So an exporter that sends over the network can wait a
+  moment, and send what has gathered as one request. This is called **batching**, and you switch it on in the exporter's
+  `sending_queue`. In most configurations on the web a processor called `batch` does this job. The Collector project
+  deprecated that processor on 11 November 2026, and plans to remove it in May 2027. It still runs in our version, and
+  the Collector prints a warning when it finds one.
 
 `ledgerline/telemetry.py` changed for this chapter: with no exporter given, `setup()` now sends spans over OTLP to
-`http://127.0.0.1:4318/v1/traces`, in batches (`BatchSpanProcessor`), so a slow destination never slows a trader's answer.
+`http://127.0.0.1:4318/v1/traces`. A `BatchSpanProcessor` does it in the background, every five seconds, so a slow
+destination never slows a trader's answer.
 
 Phoenix runs as a **service** beside your lab machine, at `http://phoenix:6006`: it receives OTLP on `/v1/traces` and
 serves its web UI on the same port. Its own docs call its licence Elastic License 2.0: free to self-host, but not an
@@ -57,104 +66,147 @@ more exporter in the Collector's configuration, added to the pipeline.)
 :::
 
 :::step{type=example title="Worked example: a pipeline with one exporter"}
-Only to read; it is not your configuration:
+Only to read; it is not your configuration. The market's accounts program sends its spans to its own Collector, on port 4320,
+and that one passes them on to an archive:
 
 ```yaml
 receivers:
   otlp:
     protocols:
       http:
-        endpoint: 127.0.0.1:4318
+        endpoint: 127.0.0.1:4320
 exporters:
-  debug:
-    verbosity: detailed
+  otlp_http/archive:
+    endpoint: http://archive:4318
+    sending_queue:
+      batch:
+        enabled: true
 service:
   pipelines:
     traces:
       receivers: [otlp]
-      exporters: [debug]
+      exporters: [otlp_http/archive]
 ```
 
-1. `verbosity: detailed` prints every span with all its attributes; `basic` prints one line per batch.
-2. No processors is allowed, but every span is then sent alone; `batch` is the usual first processor.
-3. `otelcol-labbox validate --config file.yaml` checks a configuration without starting anything: run it first, every
-   time.
+1. The exporter's `endpoint` is only the address. The exporter adds the path, `/v1/traces`, by itself.
+2. With `batch` enabled, the exporter sends after 200 milliseconds, or sooner when 8,192 spans have gathered.
+3. A receiver or an exporter that no pipeline names does nothing. The Collector does not complain about it.
+4. The `debug` exporter prints to the console: `verbosity: basic` gives one line for each delivery, `detailed` every span
+   with all its attributes.
+5. `otelcol-labbox validate --config file.yaml` checks a configuration without starting anything: run it first, every
+   time. It prints nothing when all is well.
 :::
 
-:::step{type=task task=collector_pipeline title="Your turn: one pipeline, three destinations" file="03-collector/collector.yaml" line="1-8"}
-Write `collector.yaml`:
+:::step{type=task task=collector_pipeline title="Your turn: one pipeline, three destinations" file="03-collector/collector.yaml" line="1-7"}
+Write `collector.yaml`: one pipeline for traces, from Ledgerline to three places at once.
 
-1. A receiver `otlp` with an `http` protocol on `127.0.0.1:4318`.
-2. A processor `batch: {}`.
-3. Three exporters: `debug` (`verbosity: basic`), `otlp_http/phoenix` (`endpoint: http://phoenix:6006`, with no path: the
-   exporter adds `/v1/traces` itself) and `file` (`path: ./traces.jsonl`).
-4. `service.pipelines.traces` joining them all.
+1. **In**: OTLP over HTTP, at the address where `ledgerline/telemetry.py` sends.
+2. **Out to the console**: one line for each delivery.
+3. **Out to Phoenix**: an `otlp_http` exporter with the name `phoenix`, at `http://phoenix:6006`, that sends in groups.
+4. **Out to a file**: `./traces.jsonl`.
 
-Validate it, start it in one terminal tab, and in a second ask three recorded questions with tracing on:
+There is nothing to change on the way, so this pipeline needs no processor. Check the configuration and start the Collector:
 
 ```bash run
 cd /workspace/03-collector && otelcol-labbox validate --config collector.yaml && otelcol-labbox --config collector.yaml
 ```
 
+It is ready when the last line says `Everything is ready. Begin running and processing data.` It goes on running in this
+terminal, so leave it there (Ctrl+C stops it). Open a second terminal tab, and ask three recorded questions with tracing on.
+That takes about ten seconds:
+
 ```bash run
-cd /workspace/03-collector && ledgerline-replay start && python ask_traced.py
+ledgerline-replay start
 ```
 
-Captured in this lab with the finished configuration, the Collector's debug line (the resource details cut):
+```bash run
+cd /workspace/03-collector && python ask_traced.py
+```
+
+Now look at the Collector's tab. Captured in this lab with the finished configuration (the resource details cut):
 
 ```text
-2026-12-04T08:55:30.697Z	info	Traces	{"otelcol.component.id": "debug", "otelcol.component.kind": "exporter", "otelcol.signal": "traces", "resource spans": 1, "spans": 12}
+2026-12-23T21:09:44.313Z	info	Traces	{"resource": {...}, "otelcol.component.id": "debug", "otelcol.component.kind": "exporter", "otelcol.signal": "traces", "resource spans": 1, "spans": 6}
+2026-12-23T21:09:47.833Z	info	Traces	{"resource": {...}, "otelcol.component.id": "debug", "otelcol.component.kind": "exporter", "otelcol.signal": "traces", "resource spans": 1, "spans": 6}
 ```
 
-Twelve spans for three trader messages. `traces.jsonl` holds the same twelve as OTLP JSON, one batch per line. Press
-**Check**.
+Two deliveries, because Ledgerline sends what it has every five seconds: together twelve spans for three trader messages.
+`traces.jsonl` holds the same twelve as JSON, one delivery per line. If you see `Exporting failed. Will retry the request
+after interval.`, Phoenix is still starting (it needs a minute or two after your lab machine starts). The Collector keeps
+trying for five minutes, so nothing is lost. Press **Check**.
 :::
 
 :::step{type=try title="Your traces in Phoenix"}
-Start `phoenix-ui &` in a terminal (it forwards your machine's port 6006 to the Phoenix service) and open the **Phoenix**
-preview tab, project `default`. Captured in this lab, the e-way bill question's trace:
+Phoenix runs beside your lab machine, not in it. This command makes it reachable on your machine's port 6006, in the
+background:
+
+```bash run
+phoenix-ui
+```
+
+```text
+Phoenix is on port 6006 now: open the Phoenix preview tab.
+```
+
+Open the **Phoenix** preview tab, then the project `default`. Each row is one trader message, the newest on top: click the
+first `invoke_agent ledgerline`, the e-way bill question. Captured in this lab, its trace:
 
 :::photo{src="/lesson-images/evals-and-observability/phoenix-trace.webp" alt="The Phoenix trace view: on the left a tree with invoke_agent ledgerline over two chat lab-chat spans and an execute_tool search_handbook span; on the right the agent span's attributes" credit="Phoenix 22.1, captured in this lab" license="Own work" source="this course"}
-The e-way bill question's trace in Phoenix: 3.1 seconds in all, two model calls (455 and 792 tokens) around a handbook search of 634 ms. Phoenix reads the gen_ai names itself: the agent, LLM and tool icons come from your spans.
+The e-way bill question's trace in Phoenix: 3.1 seconds in all, two model calls (455 and 792 tokens) around a handbook search of 634 ms. Phoenix reads the gen_ai names itself: the agent, LLM and tool icons come from your spans. (The picture was taken with version 22.1; the 23.2 in your lab looks the same.)
 :::
 
 Two things to notice. Phoenix understood your hand-made spans: it marked `invoke_agent` as an agent, `chat` as an LLM call
 and `execute_tool` as a tool, and added its own `openinference.span.kind` attribute. And "Total Cost: $0": Phoenix does not
-know what `lab-chat` costs. Chapter 4 fixes that.
+know what `lab-chat` costs. In chapter 4 you work it out yourself.
+
+When you have looked around, stop the Collector with Ctrl+C in its tab. Chapter 5 starts another one, on the same port.
 :::
 
-:::step{type=concept title="The library's spans are not quite yours" file="03-collector/compare_names.py" line="1-29"}
+:::step{type=concept title="The library's spans are not quite yours" file="03-collector/compare_names.py" line="1-27"}
 Writing spans by hand taught you what they mean. In practice most teams switch on an **instrumentation library** that
-wraps the OpenAI client and records model calls by itself. OpenTelemetry's own is `opentelemetry-instrumentation-openai-v2`
-(version 2.4b0 in this lab: "b" for beta).
+wraps a client and records its calls by itself. Every OpenTelemetry library of this kind is switched on the same way, with
+an "instrumentor", before the first call. For the HTTP client httpx, for example:
 
-Libraries follow the conventions, but each follows **a version** of them, and the conventions are moving: in June 2026 they
-moved into their own project (`semantic-conventions-genai`), and its first release (0.1.0) renamed the metrics, for
-example `gen_ai.client.token.usage` became separate input and output metrics under `gen_ai.client.inference.*`. Most
-libraries released before that still emit the old names, and say so nowhere obvious.
+```python
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 
-We found one more surprise while building this course: version 2.4b0 of the instrumentation does not even import with the
-newest version of its own helper package, `opentelemetry-util-genai` (1.2b0 and 1.3b0 removed a module it needs). The lab
-pins the helper to 1.1b0. Version skew is not a theory; it broke our install before it changed a single name.
+HTTPXClientInstrumentor().instrument()      # from here on, every httpx request leaves a span
+```
 
-The habit this teaches: **look at what a library actually emits** before you build dashboards and alerts on its names.
+For the OpenAI client, OpenTelemetry's own library is `opentelemetry-instrumentation-genai-openai` (version 1.4b0 in this
+lab: "b" for beta). You import `OpenAIInstrumentor` from `opentelemetry.instrumentation.genai.openai`.
+
+Libraries follow the conventions, but each release follows **one version** of them, and the conventions are moving. In June
+2026 the GenAI conventions moved into their own project (`semantic-conventions-genai`), and its first release (0.1.0, on
+21 November 2026) renamed the metrics. For example, the one metric `gen_ai.client.token.usage` became separate input and
+output metrics under `gen_ai.client.inference.*`. A library released before that still sends the old names, and says so
+nowhere obvious.
+
+The library itself moved too. Until July 2026 it was called `opentelemetry-instrumentation-openai-v2`; most guides still
+name that one. Its last release does not even import any more next to the newest version of its own helper package,
+`opentelemetry-util-genai`: a module it needs is gone. We met that while building this course. Version skew is not a theory;
+it broke our install before it changed a single name.
+
+The habit this teaches: **look at what a library actually sends** before you build dashboards and alerts on its names.
 `compare_names.py` does exactly that, side by side.
 
-Check yourself: a dashboard queries `gen_ai.client.inference.input_tokens`, and shows nothing for Ledgerline. Likely
-cause? (The instrumentation emits the older `gen_ai.client.token.usage`: the dashboard follows the new conventions, the
-library the old ones.)
+Check yourself: a dashboard draws the metric `gen_ai.client.inference.operation.input_tokens`, and stays empty. Traders are
+asking, and the answers arrive. Likely cause? (The library that sends the metrics is an older release: it still uses
+`gen_ai.client.token.usage`. The dashboard follows the new conventions, the library the old ones, and nobody gets an error.)
 :::
 
-:::step{type=task task=version_skew title="Your turn: what the library sends" file="03-collector/compare_names.py" line="24-29"}
-`compare_names.py` already sends spans to memory and collects metrics with an in-memory reader. Finish it:
+:::step{type=task task=version_skew title="Your turn: what the library sends" file="03-collector/compare_names.py" line="24-27"}
+`compare_names.py` already keeps spans in memory, and metrics in an in-memory reader. Finish it, so that it shows what the
+library sends for one question, next to what you send:
 
-1. Switch the instrumentation on **before** importing Ledgerline: `from opentelemetry.instrumentation.openai_v2 import
-   OpenAIInstrumentor`, then `OpenAIInstrumentor().instrument()`.
-2. Ask `QUESTION` once, as trader T101. Now each model call has two chat spans: yours (scope `ledgerline`) and the
-   library's (another scope; read `s.instrumentation_scope.name`).
-3. Take the first of each, compare their `gen_ai.*` attribute names, and write `skew.json` with `only_hand` and
-   `only_instrumentation` (sorted lists), and `metrics`: the sorted names of every metric the reader collected
-   (`reader.get_metrics_data()`, then resource metrics, scope metrics, metrics).
+1. Switch the OpenAI instrumentation on, then ask `QUESTION` once, as trader T101. Each model call now leaves two chat spans.
+   `s.instrumentation_scope.name` tells you who made a span: yours say `ledgerline`, the library's say something else.
+2. Take the first chat span of each, and compare the **names** of their `gen_ai.*` attributes.
+3. Write `skew.json` with three sorted lists: `only_hand` (names that only your span has), `only_instrumentation` (names that
+   only the library's span has) and `metrics` (the name of every metric that the reader collected).
+   `reader.get_metrics_data()` holds them three levels deep: `resource_metrics`, in each of those `scope_metrics`, in each
+   of those `metrics`.
+4. Print the same, and under it the finish reasons of your span and of the library's.
 
 ```bash run
 cd /workspace/03-collector && python compare_names.py
@@ -170,26 +222,36 @@ Captured in this lab with the finished code:
   "gen_ai.response.id"
  ],
  "metrics": [
-  "gen_ai.client.operation.duration",
-  "gen_ai.client.token.usage"
+  "gen_ai.client.inference.duration",
+  "gen_ai.client.inference.operation.input_tokens",
+  "gen_ai.client.inference.operation.output_tokens",
+  "gen_ai.client.inference.usage.input_tokens",
+  "gen_ai.client.inference.usage.output_tokens"
  ]
 }
+finish reasons: ['tool_calls'] by hand, ['tool_call'] from the library
 ```
 
-Everything you recorded, the library recorded too, plus two more attributes. Its scope turned out to be
-`opentelemetry.util.genai.handler`, not the package's name. And its metrics are the pre-June names. Press **Check**.
+Everything you recorded, the library recorded too, plus two more attributes. The metrics are the other half of the story.
+With the older library this same script printed two metrics, `gen_ai.client.operation.duration` and
+`gen_ai.client.token.usage`. One update of a library, not one changed line in Ledgerline, and every chart on the old names
+goes empty.
+
+The last line shows a skew that a comparison of names cannot find. Your span has OpenAI's own word, `tool_calls`; the
+library writes `tool_call`. A chart that counts one of the two misses the other. So look at values too. Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Phoenix is down for ten minutes. What happens to Ledgerline's answers?
 :::
-- [ ] Ledgerline stops answering until Phoenix is back
-- [x] Nothing: Ledgerline sends spans to the Collector in batches; the Collector cannot deliver to Phoenix, and the other exporters still work
-- [ ] The spans are delivered twice when Phoenix comes back
+- [x] Nothing: Ledgerline hands its spans to the Collector, and only the Collector waits for Phoenix
+- [ ] They get slower, because every span has to wait until Phoenix has confirmed it
+- [ ] They stop after five minutes, when the Collector's queue for Phoenix is full
 :::explain
-Tracing must never slow or break the product. The batch processor in Ledgerline and the Collector in between keep a trace
-store's outage away from traders. The Collector retries for a while, then drops what it cannot deliver.
+Tracing must never slow or break the product. Ledgerline sends its spans in the background, to the Collector. The Collector
+tries Phoenix again for five minutes, then drops what it could not deliver. The console and the file still get everything.
+Traders notice nothing; you lose some traces in Phoenix.
 :::
 :::
 
@@ -197,12 +259,13 @@ store's outage away from traders. The Collector retries for a while, then drops 
 :::question
 Your hand-made chat span and the library's chat span both exist for every model call. Is that a problem in production?
 :::
-- [ ] No, more spans are always better
-- [x] Yes: every model call is counted twice, so tokens and costs add up double
-- [ ] No, Phoenix removes duplicates
+- [ ] No: the two spans have different scopes, so every tool knows that they describe one call
+- [x] Yes: every model call is counted twice, so tokens and costs come out double
+- [ ] Yes: a trace cannot hold two spans with the same name, so one of the two is lost
 :::explain
 Pick one source of model-call spans. This chapter keeps both only to compare them; a real service either instruments by
-hand or uses the library, and keeps its agent and tool spans either way.
+hand or uses the library, and keeps its agent and tool spans either way. Tools add up the tokens of every chat span they
+get; they do not look for twins.
 :::
 :::
 
@@ -214,15 +277,16 @@ hand or uses the library, and keeps its agent and tool spans either way.
 - **Heavier stores.** Langfuse, a popular open-source LLM observability platform, needs Postgres, ClickHouse, Redis and S3,
   and its self-hosting guide asks for a 4-core, 16 GB machine: too much beside a lab machine. Phoenix runs as one container.
   The Collector lets you switch without changing Ledgerline.
-- **Sources:** OpenTelemetry Collector documentation (configuration, components); `opentelemetry-instrumentation-openai-v2`
-  on PyPI; semantic-conventions-genai 0.1.0 changelog; Phoenix documentation (self-hosting, OTLP).
+- **Sources:** OpenTelemetry Collector documentation (configuration, components); "Deprecating the Collector Batch
+  Processor" (OpenTelemetry blog, 11 November 2026); `opentelemetry-instrumentation-genai-openai` on PyPI;
+  semantic-conventions-genai 0.1.0 changelog; Phoenix documentation (self-hosting, OTLP).
 :::
 
 :::step{type=recap}
 You can now:
 
 - explain why programs send spans to a Collector, not straight to a tool;
-- write a Collector pipeline from an OTLP receiver through a batch processor to several exporters at once;
+- write a Collector pipeline from an OTLP receiver to several exporters at once, and let an exporter send in groups;
 - read a trace in Phoenix, and see how it reads the GenAI names;
 - compare what an instrumentation library emits with what you expect, and spot convention versions that disagree.
 

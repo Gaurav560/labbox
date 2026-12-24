@@ -19,16 +19,13 @@ OUTCOME = {arm: {r["conversation_id"]: not any(check(r) for check in grade.CHECK
 
 
 def arm(conversation_id: str) -> str:
-    # TODO (task ab_split): "A" if the first 8 hex digits of sha256(EXPERIMENT + ":" + conversation_id), as a number, are
-    # TODO (task ab_split): even, else "B". The salt keeps this experiment's split independent of every other one.
+    # TODO (task ab_split): "A" or "B", decided by the salted hash that the lesson describes. The same id always gets the same arm.
     return "A"
 
 
 def analyse() -> dict:
-    # TODO (task ab_split): n per arm; "srm_p": stats.chisquare([n_A, n_B]).pvalue (is the split what we asked for?);
-    # TODO (task ab_split): pass rates per arm (arm A's conversations scored by OUTCOME["A"], B's by OUTCOME["B"]);
-    # TODO (task ab_split): "diff" = B - A, "interval": diff -/+ 1.96 x sqrt(pA(1-pA)/nA + pB(1-pB)/nB), and "p": the two-
-    # TODO (task ab_split): sided p-value of the pooled two-proportion z-test. Round rates to 3 places, p-values to 3 significant figures.
+    # TODO (task ab_split): is the split as asked for, how much better is B, and could that be luck? Every conversation counts in its own
+    # TODO (task ab_split): arm only, with the result that this arm's version had. The lesson has a table with the six keys.
     return {}
 
 

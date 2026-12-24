@@ -1,5 +1,5 @@
 """Every check runs inside a temporary copy of the chapter's folder, with the learner's modules importable and
-Ledgerline's replay server answering from the recorded gpt-4o-mini corpus (no network, no cost)."""
+Ledgerline's replay server answering from the recorded corpus (no network, no cost)."""
 import os
 import socket
 import subprocess
@@ -18,7 +18,7 @@ def _free_port() -> int:
 
 
 PORT = _free_port()
-os.environ.setdefault("LEDGERLINE_REPLAY_SPEED", "1000")  # recorded latencies, a thousand times faster
+os.environ["LEDGERLINE_REPLAY_SPEED"] = "1000"  # recorded latencies, a thousand times faster
 REPLAY = subprocess.Popen([sys.executable, "/opt/ledgerline/replay.py", "--port", str(PORT)],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 for _ in range(100):

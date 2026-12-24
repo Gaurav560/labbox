@@ -14,70 +14,121 @@ EXPERT = json.load(open("/opt/ledgerline/labels/expert.json"))
 FAILING = {x["conversation_id"] for x in map(json.loads, open("review.jsonl")) if EXPERT[x["conversation_id"]]["label"] == "fail"}
 
 
-def taxonomy():
-    t = yaml.safe_load(open("taxonomy.yaml")) or {}
-    return t.get("modes") or []
+def taxonomy() -> tuple[list, str | None]:
+    """The modes, or what is wrong with the file."""
+    try:
+        t = yaml.safe_load(open("taxonomy.yaml"))
+    except yaml.YAMLError as e:
+        line = f" near line {e.problem_mark.line + 1}" if getattr(e, "problem_mark", None) else ""
+        return [], f"taxonomy.yaml is not valid YAML{line}. Look at the indentation, the colons and the brackets there."
+    modes = (t or {}).get("modes") if isinstance(t, dict) or not t else None
+    if not isinstance(modes or [], list) or any(not isinstance(m, dict) for m in modes or []):
+        return [], "\"modes\" in taxonomy.yaml is a list, and every entry starts with \"- name:\"."
+    return modes or [], None
 
 
 def run(script, out):
     if os.path.exists(out):
         os.remove(out)
     p = subprocess.run([sys.executable, script], capture_output=True, text=True, timeout=60)
-    return (json.load(open(out)), None) if os.path.exists(out) else (None, ((p.stderr or p.stdout).strip().splitlines() or ["?"])[-1][:200])
+    if p.returncode or not os.path.exists(out):
+        return None, r.unfinished(p, script, out)
+    return json.load(open(out)), None
+
+
+def counted(modes: list) -> dict:
+    sizes = {m["name"]: len(m["conversations"]) for m in modes}
+    ordered = dict(sorted(sizes.items(), key=lambda kv: (-kv[1], kv[0])))
+    total = sum(sizes.values())
+    return {"modes": ordered, "failures": total, "share": {k: round(v / total, 3) for k, v in ordered.items()}}
+
+
+def wrong_count(got, want: dict, where: str) -> bool:
+    if not isinstance(got, dict) or got.get("modes") != want["modes"]:
+        r.failed("failure_taxonomy", f"{where}: \"modes\" has the size of every mode, by its name.", want["modes"], got.get("modes") if isinstance(got, dict) else got)
+    elif list(got["modes"]) != list(want["modes"]):
+        r.failed("failure_taxonomy", f"{where}: the most frequent mode comes first, and modes of the same size follow each other by name.",
+                 list(want["modes"]), list(got["modes"]))
+    elif got.get("failures") != want["failures"]:
+        r.failed("failure_taxonomy", f"{where}: \"failures\" is the number of failing conversations in all modes together.", want["failures"], got.get("failures"))
+    elif got.get("share") != want["share"]:
+        r.failed("failure_taxonomy", f"{where}: \"share\" is the size of each mode divided by all failures, rounded to 3 places.", want["share"], got.get("share"))
+    else:
+        return False
+    return True
 
 
 def test_failure_taxonomy():
     def check():
-        modes = taxonomy()
+        modes, problem = taxonomy()
+        if problem:
+            return r.failed("failure_taxonomy", problem)
         if not 4 <= len(modes) <= 8:
             return r.failed("failure_taxonomy", "group the failures into 4 to 8 modes: fewer hides different problems, more splits one problem.",
                             "4 to 8 modes", len(modes))
         for m in modes:
-            if not re.fullmatch(r"[a-z][a-z0-9_]*", str(m.get("name", ""))) or len(str(m.get("description", ""))) < 20 or not m.get("conversations"):
-                return r.failed("failure_taxonomy", "each mode needs a snake_case name, a description a new reviewer could apply (a full "
-                                "sentence), and its conversations.", "name, description, conversations", m)
-        seen = [c for m in modes for c in m["conversations"]]
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", str(m.get("name", ""))):
+                return r.failed("failure_taxonomy", "a mode's name is in snake_case: small letters, digits and underscores.", "like wrong_platform", m.get("name"))
+            if len(str(m.get("description") or "")) < 20:
+                return r.failed("failure_taxonomy", f"{m['name']}: a new reviewer decides with the description alone. Write a full sentence.",
+                                "a sentence of at least 20 characters", m.get("description"))
+            if not isinstance(m.get("conversations"), list) or not m["conversations"]:
+                return r.failed("failure_taxonomy", f"{m['name']}: \"conversations\" is a list of ids in square brackets, with at least one.", "[c001, c002]", m.get("conversations"))
+        names = [m["name"] for m in modes]
+        if len(set(names)) != len(names):
+            return r.failed("failure_taxonomy", "two modes have the same name.", "different names", [n for n in names if names.count(n) > 1][0])
+        seen = [str(c) for m in modes for c in m["conversations"]]
         dupes = sorted({c for c in seen if seen.count(c) > 1})
         if dupes:
-            return r.failed("failure_taxonomy", "a conversation belongs to one mode: its first failure.", "each once", f"twice: {dupes[:3]}")
-        if set(seen) != FAILING:
-            missing, extra = sorted(FAILING - set(seen)), sorted(set(seen) - FAILING)
-            return r.failed("failure_taxonomy", "the taxonomy covers exactly the failing conversations of the review sample "
-                            "(python show_failures.py lists them).", f"{len(FAILING)} conversations",
-                            f"missing {missing[:3]}" if missing else f"not failing: {extra[:3]}")
+            return r.failed("failure_taxonomy", "a conversation belongs to one mode: that of its first failure.", "each once", f"twice: {', '.join(dupes[:3])}")
+        missing, extra = sorted(FAILING - set(seen)), sorted(set(seen) - FAILING)
+        if extra:
+            return r.failed("failure_taxonomy", "only the failing conversations of the hundred belong here (python show_failures.py lists them).",
+                            f"{len(FAILING)} conversations", f"not a failure of the hundred: {', '.join(extra[:3])}")
+        if missing:
+            return r.failed("failure_taxonomy", "every failing conversation of the hundred needs a mode (python show_failures.py lists them).",
+                            f"{len(FAILING)} conversations", f"{len(set(seen))}, without {', '.join(missing[:3])}")
+        import count_modes
+        example = [{"name": "late_bus", "conversations": ["b1"]}, {"name": "wrong_stop", "conversations": ["b2", "b3", "b4"]}, {"name": "closed_road", "conversations": ["b5"]}]
+        if wrong_count(count_modes.count({"modes": example}), counted(example), "a small taxonomy of our own"):
+            return
         got, err = run("count_modes.py", "counts.json")
         if got is None:
-            return r.failed("failure_taxonomy", "count_modes.py wrote no counts.json: " + err)
-        sizes = {m["name"]: len(m["conversations"]) for m in modes}
-        want = dict(sorted(sizes.items(), key=lambda kv: (-kv[1], kv[0])))
-        if list((got.get("modes") or {}).items()) != list(want.items()) or got.get("failures") != len(FAILING):
-            return r.failed("failure_taxonomy", "counts.json: each mode's size, most frequent first, and the number of failures.", want, got.get("modes"))
-        if got.get("share") != {k: round(v / len(FAILING), 3) for k, v in want.items()}:
-            return r.failed("failure_taxonomy", "\"share\" is each mode's size over all failures, rounded to 3 places.")
-        top = next(iter(want))
-        r.passed("failure_taxonomy", f"{len(modes)} modes cover the {len(FAILING)} failures; the largest, {top}, is "
-                 f"{want[top] / len(FAILING):.0%} of them. Fix that one first.")
+            return r.failed("failure_taxonomy", err)
+        want = counted(modes)
+        if wrong_count(got, want, "counts.json"):
+            return
+        top = next(iter(want["modes"]))
+        r.passed("failure_taxonomy", f"{len(modes)} modes cover the {len(FAILING)} failures; the largest, {top}, is {want['modes'][top] / len(FAILING):.0%} of "
+                 "them. Weigh how often against how harmful before you decide what to fix first.")
     r.task("failure_taxonomy", check)
 
 
 def test_transition_matrix():
     def check():
-        modes = taxonomy()
-        if not modes:
-            return r.failed("transition_matrix", "write taxonomy.yaml first: the matrix needs each failure's mode.")
+        modes, problem = taxonomy()
+        if problem:
+            return r.failed("transition_matrix", problem)
+        if not modes or any(not isinstance(m.get("conversations"), list) or not set(map(str, m["conversations"])) <= set(ROWS) for m in modes):
+            return r.failed("transition_matrix", "finish taxonomy.yaml first: the grid needs the mode of every failing conversation.")
         got, err = run("transitions.py", "transitions.json")
         if got is None:
-            return r.failed("transition_matrix", "transitions.py wrote no transitions.json: " + err)
+            return r.failed("transition_matrix", err)
         want = {}
         for m in modes:
             for c in m["conversations"]:
                 step = ROWS[c]["tools"][-1] if ROWS[c]["tools"] else "start"
                 want.setdefault(step, {})
                 want[step][m["name"]] = want[step].get(m["name"], 0) + 1
+        if not got:
+            return r.failed("transition_matrix", "matrix() returned an empty grid.", want, got)
         if got != want:
-            step = next((s for s in want if got.get(s) != want[s]), next(iter(want)))
-            return r.failed("transition_matrix", f"the row for {step} is off: count each failure under the last tool its conversation "
-                            "used (or start).", want.get(step), got.get(step))
-        r.passed("transition_matrix", "Every failure placed after the last step before it. Read it by rows: a failure mode that "
+            step = next((s for s in want if got.get(s) != want[s]), None)
+            if step is None:
+                extra = sorted(set(got) - set(want))[0]
+                return r.failed("transition_matrix", f"there should be no row for {extra}: no failing conversation ended with it.", sorted(want), sorted(got))
+            what = "conversations that used no tool stand in the row \"start\"" if step == "start" else f"the row {step} counts the failures whose last tool was {step}"
+            return r.failed("transition_matrix", what + ".", want[step], got.get(step))
+        r.passed("transition_matrix", "Every failure stands in the row of the last step before it. Read it by rows: a failure mode that "
                  "only ever follows one tool points at that tool.")
     r.task("transition_matrix", check)

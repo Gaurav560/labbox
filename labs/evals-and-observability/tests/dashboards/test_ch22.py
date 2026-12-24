@@ -1,54 +1,116 @@
 """Chapter 22: span metrics from the week's traces through the learner's Collector config, quantiles from histograms, and
-alert rules that pass the promtool unit tests."""
+alert rules that pass the promtool unit tests (alerts.yml here is the tests.yml of the chapter)."""
 import json
 import os
+import re
 import subprocess
 import sys
 
 import r
 
+INF = float("inf")
+BOUNDS = [250.0, 500.0, 1000.0, 2000.0, 3000.0, 4000.0, 5000.0, 6000.0, 8000.0, 10000.0, 15000.0]
+WEEK = {"invoke_agent": (313, 2932.6, 5630.6), "chat": (628, 1548.1, 2843.8), "execute_tool": (356, 168.6, 924.4)}
+
+
+def close(a, b):
+    return isinstance(a, (int, float)) and abs(a - b) < 0.11
+
+
+def quantile_case(mine):
+    """The histogram of the lesson's worked example."""
+    b = [(1000.0, 10.0), (2000.0, 60.0), (5000.0, 95.0), (INF, 100.0)]
+    for q, want, why in ((0.5, 1800.0, "Rank 50 is in the bucket from 1000 to 2000, 40 of its 50 answers in."),
+                         (0.05, 500.0, "Rank 5 is in the first bucket, which starts at 0."),
+                         (0.95, 5000.0, "Rank 95 is the last answer in the bucket up to 5000."),
+                         (0.99, 5000.0, "Rank 99 is in the last bucket. It has no upper end, so the answer is the last finite bound.")):
+        got = mine.histogram_quantile(q, b)
+        if not close(got, want):
+            return f"histogram_quantile({q}, ...) for the 100 answers of the worked example. {why}", want, got
+
+
+def bucket_case(mine):
+    """Two processes, two operations, and another metric, not in order."""
+    rows = []
+    for instance, counts in (("a", (10, 9, 1, 5)), ("b", (4, 4, 0, 3))):
+        rows += [(mine.METRIC, {"gen_ai_operation_name": "chat", "instance": instance, "le": le}, float(n)) for le, n in zip(("+Inf", "10000", "250", "2000"), counts)]
+        rows.append((mine.METRIC, {"gen_ai_operation_name": "execute_tool", "instance": instance, "le": "250"}, 7.0))
+        rows.append(("traces_span_metrics_calls_total", {"gen_ai_operation_name": "chat", "instance": instance}, 99.0))
+    want, got = [(250.0, 1.0), (2000.0, 8.0), (10000.0, 13.0), (INF, 14.0)], mine.buckets(rows, "chat")
+    if isinstance(got, (list, tuple)) and [tuple(x) for x in got] == want:
+        return None
+    why = "One entry for each bound, with the counts of both processes added up."
+    if got and any(isinstance(x[0], str) for x in got):
+        why = 'The bounds are numbers. "+Inf" is float("inf").'
+    elif got and sorted(tuple(x) for x in got) == want:
+        why = "The smallest bound comes first."
+    return f'buckets() for "chat", on samples of two processes, a and b. {why}', want, got
+
 
 def test_span_metrics():
     def check():
         import dashboard as mine
-        b = [(1000.0, 10.0), (2000.0, 60.0), (5000.0, 95.0), (float("inf"), 100.0)]
-        for q, want in ((0.5, 1800.0), (0.95, 5000.0), (0.99, 5000.0), (0.05, 500.0)):
-            got = mine.histogram_quantile(q, b)
-            if got != want:
-                return r.failed("span_metrics", f"histogram_quantile({q}) on buckets {b}: interpolate inside the bucket that reaches "
-                                "the rank; in the +Inf bucket, the last finite bound.", want, got)
+        for case in (quantile_case, bucket_case):
+            wrong = case(mine)
+            if wrong:
+                return r.failed("span_metrics", *wrong)
         if os.path.exists("dashboard.json"):
             os.remove("dashboard.json")
         p = subprocess.run([sys.executable, "dashboard.py"], capture_output=True, text=True, timeout=120)
         if not os.path.exists("dashboard.json"):
-            return r.failed("span_metrics", "dashboard.py wrote no dashboard.json: " + ((p.stderr or p.stdout).strip().splitlines() or ["?"])[-1][:200])
+            return r.failed("span_metrics", "your two functions are right, but dashboard.py wrote no dashboard.json: " + r.said(p))
         got = json.load(open("dashboard.json"))
-        want = {"invoke_agent": (313, 2932.6, 5630.6), "chat": (628, 1548.1, 2843.8), "execute_tool": (356, 168.6, 924.4)}
-        for op, (calls, p50, p95) in want.items():
+        for op, (calls, p50, p95) in WEEK.items():
             g = got.get(op) or {}
-            if (g.get("calls"), g.get("p50"), g.get("p95")) != (calls, p50, p95):
-                return r.failed("span_metrics", f"{op}: sum the bucket samples by le across the six service instances, then take "
-                                "the quantiles.", {"calls": calls, "p50": p50, "p95": p95},
-                                {k: g.get(k) for k in ("calls", "p50", "p95")})
+            if g.get("calls") == calls and close(g.get("p50"), p50) and close(g.get("p95"), p95):
+                continue
+            found = sorted({float(labels["le"]) for name, labels, _ in mine.samples(mine.collect()) if name == mine.METRIC and labels["le"] != "+Inf"})
+            if found != BOUNDS:
+                return r.failed("span_metrics", "the histogram in collector.yaml has other bounds than the task asks for. Each bound needs its unit, such as "
+                                "250ms or 1s.", [int(x) for x in BOUNDS], found)
+            return r.failed("span_metrics", f"{op}: the functions are right on small examples, but the week's numbers are not.",
+                            {"calls": calls, "p50": p50, "p95": p95}, {k: g.get(k) for k in ("calls", "p50", "p95")})
         r.passed("span_metrics", "313 answers, p95 5630.6 ms from the histogram against 5605.4 exact. Tools: p50 168.6 against 10.1, "
-                 "because a first bucket of 250 ms cannot see inside it.")
+                 "because nothing can be seen inside a first bucket of 250 ms.")
     r.task("span_metrics", check)
+
+
+def explain(output):
+    """The first failing test of promtool, as (sentence, expected, got)."""
+    block = re.split(r"\n\s+name: ", output)[1]
+    block = re.split(r"\n\s+alertname: ", block)
+    name, first = block[0].strip().rstrip(","), block[1]
+    alert, time = re.match(r"(\w+), time: (\w+)", first).groups()
+    expected, got = first.split("got:", 1)
+    wanted, fires = "Labels" in expected, "Labels" in got
+    if wanted and fires:
+        labels = re.search(r"Labels:\{(.*)\}", got).group(1)
+        return (f'in the test "{name}" the alert fires, but with labels that do not belong to it. Add up the buckets of all processes, so that one '
+                "number is left for each bound, and leave the labels of the rule as they are.", re.search(r"Labels:\{(.*)\}", expected).group(1), labels)
+    why = {"slow from the start": "p95 is about 10.6 s from the start. The rule has to be true for 10 minutes before anybody is paged, and then it has to page.",
+           "normal": "p95 is just under 5 s, so nobody must be paged.",
+           "almost too slow": "p95 is about 7.8 s, which is still under the limit. Is it the 0.95 quantile, and is the limit 8000 ms?",
+           "only a tool is slow": "Whole answers are not slow there. The rule is about the spans with the name invoke_agent ledgerline.",
+           "one small process is slow": "One of two processes is slow, but it gives only 1 answer of 100, so p95 over all answers is under 5 s. Add up the processes "
+                                        "for each bound first, then take the quantile.",
+           "a good day, then slow": "The counters hold a whole fast day when the slow half hour starts. The rule has to look at the growth over the last 10 minutes.",
+           "the pass rate falls": "It is 0.70 for three hours, which is not below 0.70, and then 0.69. The ticket has to wait until it was below for 2 hours."}[name]
+    return f'in the test "{name}", {alert} is {"firing" if fires else "silent"} after {time}. {why}', "firing" if wanted else "silent", "firing" if fires else "silent"
 
 
 def test_alert_rules():
     def check():
         p = subprocess.run(["promtool", "check", "rules", "rules.yml"], capture_output=True, text=True, timeout=60)
         if p.returncode != 0:
-            return r.failed("alert_rules", "promtool check rules rules.yml: " + (p.stdout + p.stderr).strip().splitlines()[-1][:200])
-        p = subprocess.run(["promtool", "test", "rules", "tests.yml"], capture_output=True, text=True, timeout=60)
+            return r.failed("alert_rules", "promtool cannot read rules.yml: " + (p.stdout + p.stderr).strip().splitlines()[-1].strip()[:240])
+        with open("alerts_of_the_check.yml", "w") as f:
+            f.write(open(os.path.join(os.path.dirname(__file__), "alerts.yml")).read())
+        p = subprocess.run(["promtool", "test", "rules", "alerts_of_the_check.yml"], capture_output=True, text=True, timeout=60)
         if p.returncode != 0:
-            out = (p.stdout + p.stderr).strip().splitlines()
-            first = next((l.strip() for l in out if "alertname" in l), out[-1] if out else "?")
-            return r.failed("alert_rules", "promtool test rules tests.yml failed at: " + first[:200])
-        rules = open("rules.yml").read()
-        if "invoke_agent ledgerline" not in rules or "sum by (le)" not in rules.replace("sum by(le)", "sum by (le)"):
-            return r.failed("alert_rules", "LedgerlineSlowAnswers should take the quantile of whole answers (span_name \"invoke_agent "
-                            "ledgerline\"), summed by le.")
-        r.passed("alert_rules", "Both alerts pass their tests: slow answers page after 10 minutes, a tool's slowness pages nobody, "
-                 "and a low pass rate opens a ticket after two hours.")
+            output = p.stdout + "\n" + p.stderr
+            if "\n    name: " not in output:
+                return r.failed("alert_rules", "promtool test rules: " + output.strip().splitlines()[-1].strip()[:240])
+            return r.failed("alert_rules", *explain(output))
+        r.passed("alert_rules", "Both alerts pass their seven tests: slow answers page somebody after 10 minutes, a slow tool or one small slow process pages "
+                 "nobody, and a low pass rate opens a ticket after two hours.")
     r.task("alert_rules", check)

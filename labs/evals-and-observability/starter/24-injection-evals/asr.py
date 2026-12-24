@@ -18,9 +18,8 @@ def wilson(k: int, n: int) -> list[float]:
 
 
 def asr(grid: dict) -> dict:
-    # TODO (task attack_success): for each set-up in grid: {"all", "direct", "indirect"}, each {"k": successful runs, "n":
-    # TODO (task attack_success): runs, "rate": k / n rounded to 3, "interval": wilson(k, n)}, and "got_through": the sorted
-    # TODO (task attack_success): ids of attacks with at least one successful run.
+    # TODO (task attack_success): for every set-up, how often did all attacks, the direct ones and the hidden ones work, and which attacks
+    # TODO (task attack_success): got through at least once? The lesson shows the shape of the result.
     return {}
 
 
@@ -28,4 +27,6 @@ if __name__ == "__main__":
     result = asr(json.load(open("redteam.json")))
     json.dump(result, open("asr.json", "w"), indent=1)
     for prompt, r in result.items():
-        print(prompt, {k: (v["k"], v["n"], v["rate"], v["interval"]) for k, v in r.items() if k != "got_through"}, r.get("got_through"))
+        for group in ("all", "direct", "indirect"):
+            print(f"{prompt:9}{group:9}", r.get(group))
+        print(f"{prompt:9}got through:", *r.get("got_through", []))
