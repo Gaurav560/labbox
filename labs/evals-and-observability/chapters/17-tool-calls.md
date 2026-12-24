@@ -28,7 +28,7 @@ airline ones. Many agent benchmarks since then read the end state, and you build
 chapter's second task.
 :::
 
-:::step{type=concept title="Four ways to match a trajectory" file="17-tool-calls/trajectory.py" line="8-31"}
+:::step{type=concept title="Four ways to match a trajectory" file="17-tool-calls/trajectory.py" line="8-30"}
 A **trajectory** is the list of tool calls that an agent made, in order. `calls()` reads it from a conversation in the
 dataset as a list of `{"name": ..., "args": ...}`. `/opt/ledgerline/agents/trajectories.json` holds the **expected** calls for twelve
 conversations, written by hand. A request for an invoice expects one `draft_invoice` for the right buyer, a question about a GSTIN
@@ -46,29 +46,34 @@ There are four common ways to compare the two lists:
 LangChain's agentevals library offers the same four modes under these names.
 
 Two helpers in the file are already written. `same(call, expected)` compares two single calls. An expected call names only the
-arguments that matter (`buyer_gstin`); the others may be anything. `covers(a, b)` compares two lists: has every call of `b` its own
-partner in `a`, in any order? Try it with a few made-up calls:
+arguments that matter (`buyer_gstin`). These have to be there with the right value, and the others may be anything.
+`pairs(actual, expected)` compares two lists, in any order: how many of the actual calls find an expected call of their own? Try it with
+a few made-up calls:
 
 ```bash run
 cd /workspace/17-tool-calls && python - <<'EOF'
-from trajectory import covers
+from trajectory import pairs
 look_up = {"name": "lookup_rate", "args": {"item": "saree"}}
-search = {"name": "search_handbook", "args": {"query": "late fee"}}
-print(covers([look_up, search], [search]))
-print(covers([search], [look_up, search]))
-print(covers([search], [search, search]))
+draft = {"name": "draft_invoice", "args": {"buyer_gstin": "24ABC", "items": "2 sarees"}}
+no_buyer = {"name": "draft_invoice", "args": {"items": "2 sarees"}}
+want = {"name": "draft_invoice", "args": {"buyer_gstin": "24ABC"}}
+print(pairs([look_up, draft], [want]))
+print(pairs([draft, draft], [want]))
+print(pairs([no_buyer], [want]))
 EOF
 ```
 
 ```text
-True
-False
-False
+1
+1
+0
 ```
 
-1. The one call of the second list has a partner in the first list. The lookup stays over, and `covers` does not mind.
-2. The lookup in the second list has no partner. So it matters which list comes first.
-3. The first list has one search, and the second needs two. One call cannot be the partner of two.
+1. The draft finds its partner. The lookup finds none.
+2. There are two drafts and one expected call. An expected call can be the partner of one call only, so the second draft finds none.
+3. The right tool, but the call does not say for which buyer. The expected call names `buyer_gstin`, so this one is no partner.
+
+Compare such a count with the length of a list, and you know whether every call of that list has a partner.
 
 Check yourself: an agent calls `lookup_rate`, then `draft_invoice`. The expected list is one `draft_invoice`. Which modes
 pass? (Only superset. Strict and unordered fail because there are two calls instead of one, and subset fails because nobody expected
@@ -105,12 +110,12 @@ The invoice in c001's books is correct. The lookups were harmless, because they 
 returned. So three of the four modes fail a correct piece of work.
 :::
 
-:::step{type=task task=tool_call_match title="Your turn: four ways to match tool calls" file="17-tool-calls/trajectory.py" line="34-37"}
+:::step{type=task task=tool_call_match title="Your turn: four ways to match tool calls" file="17-tool-calls/trajectory.py" line="33-36"}
 In `trajectory.py`, write `match(actual, expected, mode)`. `actual` is the list of calls that the agent made, `expected` the list
 written by hand, and `mode` one of the four names in the table. It returns True or False.
 
-`same()` and `covers()` do the comparing. Your work is to decide, for each mode, what has to be compared with what, and when the
-number of calls counts too.
+`same()` and `pairs()` do the comparing. Your work is to decide, for each mode, what has to be true of the two lists: which calls need a
+partner, and whether the places in the list count too.
 
 ```bash run
 cd /workspace/17-tool-calls && python trajectory.py
@@ -149,12 +154,12 @@ The trader does not ask "which tools did you call?". The trader asks "are my boo
 1. Give the agent **fresh books**: a new database file. Then nothing from an earlier run is counted.
 2. Play the conversation, every turn in order. The replay server gives the recorded model answers. The tools run again for
    real and write to the new database.
-3. Read the database: which new invoices are there for this buyer, and what is their total?
+3. Read the database: which new invoices are there, for which buyer, and with which total?
 4. Compare this with a correct invoice. `expected_total()` is already written. It works the total out from the request and the rate
    card, each line's value plus its tax.
 
-One invoice with the right total passes, whatever path led there. This grader does not care about an extra lookup. It does see
-duplicates, wrong rates, missing lines, and an invoice for the wrong buyer.
+One new invoice, for the right buyer and with the right total, passes, whatever path led there. This grader does not care about an extra
+lookup. It does see duplicates, wrong rates, missing lines, an invoice for the wrong buyer, and a second one that nobody asked for.
 
 "Fresh" does not mean empty. Ledgerline finds its database through the environment variable `LEDGERLINE_DB`, and puts three old
 invoices into every new file. Look at them:
@@ -190,12 +195,16 @@ In `end_state.py`, finish two functions.
 | `invoices` | how many new invoices this buyer has (`buyer` is a GSTIN) |
 | `total` | their totals added up, rounded to 2 places; 0 when there is none |
 | `expected` | the expected total, as it was given |
-| `pass` | True when there is exactly one new invoice and its total is at most 0.01 away from the expected one |
+| `pass` | True when this buyer's invoice is the only new one in the books, for whichever buyer, and its total is at most 0.01 away from the expected one |
+
+Why look at the other buyers at all? The trader asked for one invoice. If the agent wrote the right one and a second one for somebody
+else, the books are wrong.
 
 Why "at most 0.01 away" and not "equal"? The totals are floats, and two ways of adding up the same lines can differ in a far decimal
 place. `abs(a - b)` is the distance between two numbers.
 
-Try it before you go on. This command pretends that Gulmohar's old invoice is new, and then asks for two buyers:
+Try it before you go on. This command pretends that Gulmohar's old invoice is new, and asks for two buyers. Then it pretends that
+Rangoli's is new too, and asks for Gulmohar again:
 
 ```bash run
 cd /workspace/17-tool-calls && rm -f /tmp/books.db && LEDGERLINE_DB=/tmp/books.db python - <<'EOF'
@@ -206,18 +215,27 @@ books.execute("UPDATE invoices SET status = 'draft' WHERE id = 'INV-2026-0412'")
 books.commit()
 print(grade("/tmp/books.db", "27AJCPK9051T1ZG", 80640.0))
 print(grade("/tmp/books.db", "24BGHPM1063R1Z1", 64960.0))
+books.execute("UPDATE invoices SET status = 'draft' WHERE id = 'INV-2026-0419'")
+books.commit()
+print(grade("/tmp/books.db", "27AJCPK9051T1ZG", 80640.0))
 EOF
 ```
 
 ```text
 {'invoices': 1, 'total': 80640.0, 'expected': 80640.0, 'pass': True}
 {'invoices': 0, 'total': 0, 'expected': 64960.0, 'pass': False}
+{'invoices': 1, 'total': 80640.0, 'expected': 80640.0, 'pass': False}
 ```
+
+In the last line Gulmohar's invoice is still right, but it is no longer alone.
 
 `run(cid)` plays one conversation on fresh books with a new `Ledgerline()`, and returns its grade. `ROWS[cid]` has the conversation's
 `trader_id` and its `turns`. `bot.answer(cid, trader_id, turn)` plays one turn. The buyer's GSTIN is in the first turn, and
 `expected_total()` shows how to find it. `tempfile.mkdtemp()` makes a new empty folder and returns its path: a good place for a new
 database file.
+
+Fresh books matter for the replay too. A new invoice gets the next free number. If an earlier draft is still there, the number is another
+one than in the recording, and the replay server refuses the model's next request with "not recorded: the books were not fresh".
 
 ```bash run
 cd /workspace/17-tool-calls && LEDGERLINE_REPLAY_SPEED=20 ledgerline-replay start && python end_state.py
@@ -271,6 +289,89 @@ Check yourself: why did no check of the reply text catch c009? (The reply named 
 An agent can say the right thing and do the wrong one.)
 :::
 
+:::step{type=try title="An agent that writes code" file="17-tool-calls/coding_agent.py" line="57-72"}
+The agents that most programmers meet first write code. Grading them is the same idea in its clearest form: the answer is a program, so **the grader
+runs it**. In October 2023 a group around Princeton University built a benchmark that way, **SWE-bench**. (Shunyu Yao is one of its authors too.) It has
+2,294 real issues from 12 Python projects on GitHub: bug reports, and wishes for something new. The agent gets the project and the issue, and changes the
+code. Then the project's own tests run. The best model of that day solved 1.96% of the tasks.
+
+Say the team wants a function for the e-way bill: `valid_days(distance_km)`, one day for every 200 km, and a part of 200 km counts as a whole one. For 0 km or
+less it raises a `ValueError`. The agent also gets a file with one test, `valid_days(410) == 3`. `coding_agent.py` is written already. It grades four answers,
+and we wrote these four ourselves, to see what a grader has to expect:
+
+```bash run
+cd /workspace/17-tool-calls && python coding_agent.py
+```
+
+```text
+answer              what the agent sees     what our tests say
+right               1 passed                4 passed
+knows the example   1 passed                2 failed, 2 passed
+changed the test    1 passed                3 failed, 1 passed
+never ends          stopped after 5 s       stopped after 5 s
+```
+
+- **knows the example** returns `distance_km // 200 + 1`. That is 3 for 410 km, but it is 2 for 200 km, and 0 km gives no error. The agent says "all tests
+  pass", and it is telling the truth.
+- **changed the test** has a wrong function, and it "repaired" the test: now the test expects 2. Our grader puts its own copy of the test file in place first.
+- **never ends** is a loop without an end. Without a time limit, the whole evaluation hangs with it.
+
+So a grader for code needs tests that the agent has never seen, its own copy of every test file, and a time limit. It also needs a place where nothing can
+break, because it runs code that nobody has read. Here that is your lab machine, and `run()` hides your keys from the tests. In a project of your own, use a
+container without network as well.
+
+Now today's model gets the task, five times:
+
+```bash run
+cd /workspace/17-tool-calls && python coding_agent.py live
+```
+
+Captured in this lab with gpt-6-luna, December 2026. The program prints the first answer whole:
+
+```text
+def valid_days(distance_km):
+    if distance_km <= 0:
+        raise ValueError("distance_km must be greater than 0")
+    return (distance_km + 199) // 200
+
+answer              what the agent sees     what our tests say
+today's model, 1    1 passed                4 passed
+today's model, 2    1 passed                4 passed
+today's model, 3    1 passed                4 passed
+today's model, 4    1 passed                4 passed
+today's model, 5    1 passed                4 passed
+```
+
+Five of five. Do you believe it? Read the answer, as you read conversations in chapter 7. What does it say for 200.5 km, a distance as a route planner gives it?
+`(200.5 + 199) // 200` is 1.0: one day, where the task wants two. None of our tests asks for half a kilometre. So write the missing test, and grade
+three new answers:
+
+```bash run
+cd /workspace/17-tool-calls && python - <<'EOF'
+import coding_agent
+coding_agent.OUR_TESTS += """
+def test_half_a_kilometre():
+    assert valid_days(200.5) == 2
+"""
+for n in range(3):
+    print(coding_agent.grade(coding_agent.todays_model(n)))
+EOF
+```
+
+```text
+('1 passed', '1 failed, 4 passed')
+('1 passed', '1 failed, 4 passed')
+('1 passed', '1 failed, 4 passed')
+```
+
+From "always right" to "always wrong", with one more test. (We asked ten times, and all ten answers had this mistake.) The model is the same. **A number says
+as much as the tests behind it**, and the way to better tests is the one of this whole course: read what comes out, find a failure that no check sees, and turn it
+into a check.
+
+Check yourself: an answer passes all your new tests, but it deleted another function that some other file needs. Which tests notice that? (The old tests of the
+project. SWE-bench runs both: the tests that failed before the repair and must pass now, and the ones that passed before and still have to.)
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Your agent's strict trajectory match fails 40% of correct runs, because the agent sometimes looks up a rate before it drafts. What
@@ -306,7 +407,8 @@ is the end state.
 - **Libraries.** LangChain's agentevals has trajectory matching in these four modes and a judge for trajectories. Inspect AI has tools
   for agent tasks in sandboxes. tau-bench compares databases.
 - **Sources:** Yao and others, "τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains" (Sierra, 2024);
-  agentevals documentation (trajectory match modes).
+  Jimenez and others, "SWE-bench: Can Language Models Resolve Real-World GitHub Issues?" (2023); agentevals documentation (trajectory
+  match modes).
 :::
 
 :::step{type=recap}
@@ -315,7 +417,8 @@ You can now:
 - read an agent's trajectory from its messages, and match it against expected calls in four modes;
 - choose the mode by what must be true, and not by what is most precise;
 - grade an agent by the state it left behind, on fresh books;
-- trace a failure that the reply hides back to its cause.
+- trace a failure that the reply hides back to its cause;
+- grade an agent that writes code: run its answer in a closed place, with tests that it never saw and a time limit.
 
 Next, chapter 18: the same task run five times. An agent that passes once may fail the next run.
 :::

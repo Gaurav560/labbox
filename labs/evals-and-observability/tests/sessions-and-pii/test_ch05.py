@@ -35,11 +35,15 @@ def test_conversation_ids():
         from ledgerline.agent import Ledgerline
         Ledgerline().answer("check-c012", "T101", "GST on a saree priced at Rs 1,001 a piece?")
         spans = memory.get_finished_spans()
-        missing = [s.name for s in spans if s.attributes.get(IDS[0]) != "check-c012" or s.attributes.get(IDS[1]) != "T101"]
-        if missing:
+        missing = {k: sorted({s.name for s in spans if s.attributes.get(k) != v}) for k, v in zip(IDS, ("check-c012", "T101"))}
+        if all(missing.values()):
             return r.failed("conversation_ids", "every span of the turn needs gen_ai.conversation.id and ledgerline.trader_id: put both in "
                             "the baggage in answer(), and copy them onto each span in BaggageToAttributes.on_start.",
-                            "all spans", f"missing on: {sorted(set(missing))}")
+                            "both ids on all spans", f"both missing on: {missing[IDS[0]]}")
+        if any(missing.values()):
+            lost, there = sorted(IDS, key=lambda k: not missing[k])
+            return r.failed("conversation_ids", f"{there} is on every span, but {lost} is not. set_baggage() does not change a context, it returns a new one: does the "
+                            "second call get the context that the first one returned?", f"{lost} on all spans", f"missing or wrong on: {missing[lost]}")
         if any(baggage.get_baggage(k) is not None for k in IDS):
             return r.failed("conversation_ids", "the baggage is still attached after answer() returned: detach it, or the next request "
                             "would carry this conversation's id.")
@@ -77,6 +81,12 @@ def test_redact_pii():
         def bad(why, want=None, got=None):
             return r.failed("redact_pii", why, want, got)
         conf = read_config("05-sessions-and-pii")
+        parts = conf.get("processors") if isinstance(conf.get("processors"), dict) else {}
+        patterns = [p for name, part in parts.items() if str(name).startswith("redaction") and isinstance(part, dict) for p in part.get("blocked_values") or []]
+        eaten = next((p for p in patterns if any(ord(c) < 32 for c in str(p))), None)
+        if eaten:
+            return bad("one of your blocked_values has an invisible control character in it. Between double quotes, YAML turns \\b into a backspace, so the pattern "
+                       "finds nothing. Write a pattern with a backslash between single quotes.", "a backslash and a b", repr(eaten))
         with collector(conf) as (sink, process, log):
             if process.poll() is not None:
                 return bad("the Collector did not start with your collector.yaml. It says: " + last_words(log))

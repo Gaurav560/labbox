@@ -40,7 +40,8 @@ def compare(got, want, where):
     if not isinstance(got, dict) or any(k not in got for k in want):
         return f"report() has to return a dict with the keys {', '.join(want)}.", list(want), sorted(got) if isinstance(got, dict) else got
     for key, value in want.items():
-        if not close(got[key], value):
+        mine = {k: v for k, v in got[key].items() if v != 0} if key == "down_on_pass" and isinstance(got[key], dict) else got[key]  # a category without any may stand there as 0
+        if not close(mine, value):
             why = FEEDBACK[key]
             if key == "precision" and close(got[key], want["recall"]):
                 why += " Yours is the recall."
@@ -87,6 +88,16 @@ def split_case(mine):
     want = {c: "A" if number(f"{SALT}:{c}") % 2 == 0 else "B" for c in mine.OUTCOME["A"]}
     got = {c: mine.arm(c) for c in want}
     if got == want:
+        mine.EXPERIMENT = "another-test"
+        try:
+            again = {c: mine.arm(c) for c in want}
+        finally:
+            mine.EXPERIMENT = SALT
+        wrong = next((c for c in want if again[c] != ("A" if number(f"another-test:{c}") % 2 == 0 else "B")), None)
+        if wrong:
+            return ("arm() is right for this experiment, but it keeps to the old name after EXPERIMENT has changed, so the next experiment would get the same split. Read "
+                    "EXPERIMENT inside the function. As the default value of a parameter it is read only once, when the file is loaded.",
+                    f"a new split when EXPERIMENT is another-test, {wrong} for example", "the split of " + SALT if again == want else "another one")
         return None
     why = "The first 8 hex digits of the sha256 of EXPERIMENT, a colon and the id, as a number: even is arm A, odd is arm B."
     if len(set(got.values())) == 1:
@@ -126,7 +137,9 @@ def analysis_case(mine, got):
         if ok:
             continue
         note = why[key]
-        if key == "p" and isinstance(got[key], (int, float)):
+        if key in ("p", "srm_p") and isinstance(got[key], (int, float)) and got[key] == round(p["pooled"] if key == "p" else value, 3):
+            note += " Yours is rounded to 3 places, and nothing is left of it. Keep 3 significant digits."
+        elif key == "p" and isinstance(got[key], (int, float)):
             for other, what in ((p["own"], "Yours uses each arm's own rate."), (p["pooled"] / 2, "Yours is one-sided: only half of it.")):
                 note += " " + what if abs(got[key] - other) < 0.02 * other else ""
         if key == "interval" and close(got[key], [round(diff - 1.96 * pooled, 3), round(diff + 1.96 * pooled, 3)]):

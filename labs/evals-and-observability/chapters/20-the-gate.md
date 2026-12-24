@@ -96,6 +96,10 @@ For that, the tool needs a memory: which requests were already done, and what wa
 a dict that lives as long as the program. In production you keep it in the database, so that it survives a restart. The
 text or number that identifies a request is called an **idempotency key**.
 
+What belongs in the key? Everything that makes two requests the same one, and nothing less. In our evaluation every conversation has books of its
+own, so the path of the books tells the conversations apart. In production all conversations share one database, and a trader may well sell the same
+goods to the same buyer again next week. That is a new sale and needs a new invoice. There the key also holds the id of the conversation.
+
 A dict can only use fixed things as keys: texts, numbers, or tuples of them. A list of items will not do. `json.dumps` turns any
 list or dict into a text. Look at what `sort_keys` changes:
 

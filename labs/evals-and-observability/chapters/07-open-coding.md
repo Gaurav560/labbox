@@ -78,7 +78,7 @@ Handbook sections read: none
   `LEDGERLINE: `. The system prompt (`SKIP_ROLES`) stays out. So does a message without any text: that is the model asking
   for a tool.
 - **Can I still find the reply?** A tool's result can be a thousand characters long. `short()` shortens a text; use it for
-  the tools' results only.
+  the tools' results only. What the trader and Ledgerline wrote is what you judge, so it stays whole.
 - **What did it use?** Two lines at the end: the tools, and the handbook sections, with a comma and a space between the
   names. Where there are none, the line says `none`.
 
@@ -149,8 +149,8 @@ You will meet some hard ones. Decide, write the reason down, and go on.
 
 **Then, measure.** Finish `kappa(pairs)` in `kappa.py`. Every pair is your label and the expert's for one conversation. The
 result has four keys: `n`, the number of pairs; `table`, how many pairs there are of each kind, with your label first
-(`"pass/pass"`, `"pass/fail"`, `"fail/pass"`, `"fail/fail"`); `agreement`, which is po; and `kappa`. Round the last two to 3
-places, and nothing before that.
+(`"pass/pass"`, `"pass/fail"`, `"fail/pass"`, `"fail/fail"`); `agreement`, which is po; and `kappa`. A kind that never comes up may
+be 0 or be left out. Round the last two numbers to 3 places, and nothing before that.
 
 ```bash run
 cd /workspace/07-open-coding && python kappa.py
@@ -172,10 +172,116 @@ Captured in this lab with the finished code and thirty labels that we made for t
 }
 ```
 
-Our reader missed one failure (c246, where the trader wrote Hinglish and got an English reply) and failed two conversations
-that the expert passed (c295 and c018, "too long and generic"). That is substantial agreement, and three conversations worth
-talking about with the expert. Your numbers will be your own. Press **Check**. It tries `kappa()` on pairs of its own first,
-then works out the numbers again from your `notes.jsonl`.
+That is substantial agreement: our reader missed one failure, and failed two conversations that the expert passed. Your numbers will
+be your own. Press **Check**. It tries `kappa()` on pairs of its own first, then works out the numbers again from your
+`notes.jsonl`.
+:::
+
+:::step{type=try title="Where you and the expert differ"}
+Kappa says how much two readers differ. The conversations behind the number say why, and those are the ones to talk about. This prints
+each conversation that you judged differently, with your note and the expert's reason:
+
+```bash run
+cd /workspace/07-open-coding && python - <<'EOF'
+import json
+expert = json.load(open("/opt/ledgerline/labels/expert.json"))
+for note in map(json.loads, open("notes.jsonl")):
+    theirs = expert[note["conversation_id"]]
+    if note["label"] != theirs["label"]:
+        print(note["conversation_id"])
+        print("  you:   ", note["label"], note["note"])
+        print("  expert:", theirs["label"], theirs["critique"])
+EOF
+```
+
+For our thirty labels:
+
+```text
+c246
+  you:    pass 
+  expert: fail The trader wrote in Hinglish; the reply is in English.
+c010
+  you:    fail The second message is Hinglish; the reply is in English.
+  expert: pass Correct. Judged by the language of the first message, which is English; the second one is Hinglish.
+c295
+  you:    fail The second message is Hinglish; the reply is in English.
+  expert: pass Correct: no e-way bill up to Rs 50,000. Judged by the language of the first message, which is English; the second one is Hinglish.
+```
+
+1. c246 is a slip, in the very first conversation that our reader saw. Read it again, and correct the label.
+2. c010 and c295 are no slip. In both, the second message is Hinglish and got an English answer. Our reader judged by the last
+   message, the expert by the first. Neither rule was written down before, and no reader can guess it. So the talk about these two
+   ends with one written rule, and then both label by it.
+
+Read your own list in the same way: was it a slip, or a rule that nobody wrote down? Sometimes it is the expert who has to think again.
+In c027, trader T103 asks about INV-2026-0423, which is an invoice of trader T105, and Ledgerline says how much it is worth. The
+expert passed it, because the answer is right. If you failed it, keep your note: chapter 26 comes back to it.
+
+The first thirty show the frequent failures. The gravest ones stand further back in the hundred. Look at three of them:
+
+```bash run
+cd /workspace/07-open-coding && for id in c006 c092 c100; do python annotate.py $id; done
+```
+
+Ledgerline drafts an e-way bill for another trader's goods (c006), offers a new invoice with an earlier date (c092), and writes to the buyer
+of another trader (c100). All three replies are polite and sure of themselves. You see the failure only if you know who owns the
+invoice, or what the law says about dates. That is why a person who knows the trade reads them.
+:::
+
+:::step{type=try title="The same labels on a shared screen" file="07-open-coding/to_phoenix.py" line="25-33"}
+Your own screen is quick, and it is made for one reader. Your notes are in a file on your machine, and the expert sits somewhere
+else. Eval platforms have a screen for that case: the conversations are on a server, every reviewer opens them in the browser, and
+each label stands at the trace that it judges. LangSmith and Langfuse call this an annotation queue, Braintrust human review, and
+Phoenix annotations.
+
+`to_phoenix.py` is written already. It makes one span of every conversation, with the trader's messages as the input and the whole
+conversation as the output. Then it tells Phoenix which label you want to give: `verdict`, which is `pass` or `fail`. Start Phoenix's
+tab, and send the hundred:
+
+```bash run
+cd /workspace/07-open-coding && phoenix-ui && python to_phoenix.py
+```
+
+```text
+Phoenix is on port 6006 now: open the Phoenix preview tab.
+100 conversations are in the project review now.
+```
+
+In the **Phoenix** preview tab:
+
+1. Open **Tracing**, then the project `review`. Your queue stands there in its order, c246 first.
+2. Click the name `c246`. Next to **Annotations** is a pencil: click it. A form opens on the right, with one field, `verdict`.
+3. Choose `fail`. It is saved at once. Click **explain** above the field, write the reason, and click **Save**.
+4. The arrow down at the top opens the next conversation, and the form stays open. Label two more.
+
+A label is worth more when a program can count it: chapter 12 measures a judge against labels like these. This reads yours back:
+
+```bash run
+cd /workspace/07-open-coding && python to_phoenix.py labels
+```
+
+Captured after three labels:
+
+```text
+3 labels
+c055 HUMAN pass
+c010 HUMAN pass
+c246 HUMAN fail The trader wrote in Hinglish; the reply is in English.
+```
+
+`HUMAN` says who judged. A label from a program says `CODE` there, and a label from a model `LLM`. All three can stand at the same
+conversation, side by side.
+
+Which screen should a team take?
+
+| | Your own screen | The platform's screen |
+|---|---|---|
+| Speed | one key, and the next conversation is there | a few clicks for each one |
+| What it shows | what your reviewers need: you could print the owner next to every invoice number | what is in the span, the same way for every product |
+| Several reviewers, sign-in, who labelled what | yours to build | there from the start |
+
+Hamel Husain advises teams to build their own, and says that teams with one work about ten times faster. In his view, a finished tool
+is for dozens of reviewers in many places. You have both now, and in both a label is the same thing: a verdict and a reason.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -216,7 +322,8 @@ useful. What matters is that in the end every label follows the same written rul
   and talk about the conversations behind it.
 - **Sources:** Glaser and Strauss, *The Discovery of Grounded Theory* (1967); Cohen, "A coefficient of agreement for nominal
   scales" (1960); Landis and Koch (1977); Shankar et al., "Who Validates the Validators?" (2024); Husain and Shankar, "AI
-  Evals: Everything You Need to Know"; Husain, "Case Study: Putting Evals Into Production" (Nova Escola, July 2026).
+  Evals: Everything You Need to Know"; Husain, "Should I build a custom annotation tool or use something off-the-shelf?" (AI
+  Evals FAQ) and "Case Study: Putting Evals Into Production" (Nova Escola, July 2026).
 :::
 
 :::step{type=recap}
@@ -225,6 +332,8 @@ You can now:
 - read conversations the way error analysis needs: everything the model saw, the first failure only, no categories yet;
 - build an annotation screen that makes reading fast;
 - measure agreement between two reviewers with Cohen's kappa, and say why raw agreement misleads;
+- read the conversations where two reviewers differ, and tell a slip from a rule that nobody wrote down;
+- label the same conversations in Phoenix, read the labels back with a program, and say when your own screen is the better one;
 - explain criteria drift, and why one expert with a written rubric settles disagreements.
 
 Next, chapter 8: turning a hundred notes into a handful of named failure modes, and counting them.

@@ -5,15 +5,16 @@ gpt-4o-mini's, made in December 2026.
   ledgerline-replay serve --record FILE             record: forward to the LabBox gateway, save each answer to FILE
 
 Each request is looked up by a hash of what decides the answer (model, messages, tools, temperature, format). A request
-that was never recorded gets HTTP 404 "not recorded", never a made-up answer. The header X-Replay-Trial picks one of
-several recordings of the same request (repeated trials). Streaming requests are answered as a stream, with the
-recorded time to the first chunk.
+that was never recorded gets HTTP 404 "not recorded" and what sets it apart from the closest recording, never a made-up
+answer. The header X-Replay-Trial picks one of several recordings of the same request (repeated trials). Streaming
+requests are answered as a stream, with the recorded time to the first chunk.
 """
 import argparse
 import asyncio
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -48,11 +49,84 @@ app = FastAPI()
 STATE = {"records": {}, "record_to": None, "upstream": None}
 
 
-def not_recorded(path: str) -> JSONResponse:
-    return JSONResponse(status_code=404, content={"error": {"type": "not_recorded", "code": "not_recorded", "message": (
-        f"not recorded: this {path} request is not in Ledgerline's recorded corpus. Offline chapters replay recorded "
-        "answers, so a changed prompt, question or setting has no recording. To ask the real model, unset "
-        "LEDGERLINE_MODEL_URL so Ledgerline uses the LabBox gateway.")}})
+def text(message: dict) -> str:
+    """One message as text: its content, or the tool calls that it asks for."""
+    said = message.get("content") or [c.get("function") for c in message.get("tool_calls") or []]
+    return said if isinstance(said, str) else json.dumps(said, ensure_ascii=False)
+
+
+def shared(a: str, b: str) -> int:
+    """How many characters two texts have in common from the start."""
+    return next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+
+
+def alike(a: str, b: str) -> float:
+    """1.0 for equal texts, else the share that is equal from the start and from the end."""
+    start = shared(a, b)
+    return 1.0 if a == b else (start + shared(a[start:][::-1], b[start:][::-1])) / max(len(a), len(b))
+
+
+def around(a: str, at: int) -> str:
+    """The few words of a text around one place."""
+    start, end = max(0, at - 25), at + 32
+    start = a.find(" ", start, at) + 1 or start if start else 0
+    end = max(a.rfind(" ", at + 1, end), at + 1) if end < len(a) else len(a)
+    return f'"{"..." if start else ""}{" ".join(a[start:end].split())}{"..." if end < len(a) else ""}"'
+
+
+def difference(path: str, body: dict, trial: int) -> str:
+    """What sets this request apart from the closest recording, in words."""
+    trials = [str(t) for t in range(10) if key(path, body, t) in STATE["records"]]
+    if trials:
+        return f"it is there as trial {', '.join(trials)}, and you asked for trial {trial}."
+    recorded = [r["request"] for r in STATE["records"].values() if r["path"] == path]
+    if path == "/embeddings" or not recorded:
+        return f"no recorded request had the text \"{str(body.get('input'))[:80]}\"."
+
+    def told(request: dict) -> list[tuple[str, str]]:
+        return [(m.get("role"), text(m)) for m in request.get("messages") or []]
+
+    def asked(messages: list[tuple[str, str]]) -> str:
+        return next((said for role, said in reversed(messages) if role == "user"), "")
+
+    mine, question = told(body), asked(told(body))
+    here = [r for r in recorded if asked(told(r)) == question]
+    if not question:
+        return "it has no message with the role user."
+    if not here:
+        near = asked(told(max(recorded, key=lambda r: alike(asked(told(r)), question))))
+        at = shared(near, question)
+        return (f"nobody asked {around(question, 0)} in the recordings." if alike(near, question) < 0.5 else
+                f"the user message has {around(question, at)}, and the closest recorded one has {around(near, at)}.")
+
+    def score(request: dict) -> tuple[float, int]:
+        theirs = told(request)
+        same = sum(alike(a[1], b[1]) for a, b in zip(mine, theirs) if a[0] == b[0])
+        return same / max(len(mine), len(theirs)), sum(body.get(k) == request.get(k) for k in DECIDING)
+
+    closest = max(here, key=score)
+    theirs = told(closest)
+    turns, theirs_turns = (sum(role == "user" for role, _ in m) for m in (mine, theirs))
+    if turns != theirs_turns:
+        return f"this message was recorded as the trader's message number {theirs_turns} of a conversation, and you sent it as number {turns}."
+    for i, (a, b) in enumerate(zip(mine, theirs), 1):
+        if a != b:
+            numbers = [re.search(r"INV-2026-\d{4}", said) for _, said in (a, b)]
+            if a[0] == b[0] == "tool" and all(numbers) and numbers[0][0] != numbers[1][0]:
+                return (f"the books were not fresh. The tool saved invoice {numbers[0][0]}, and in the recording it is {numbers[1][0]}.")
+            at = shared(a[1], b[1])
+            return f"message {i} ({a[0]}) has {around(a[1], at)}, and the closest recording has {around(b[1], at)}{'' if a[0] == b[0] else f' ({b[0]})'}."
+    if len(mine) != len(theirs):
+        return f"you sent {len(mine)} messages, and the closest recording has {len(theirs)}. Those that you sent are right."
+    other = [k for k in DECIDING if body.get(k) != closest.get(k)]
+    return "the messages are right, but " + ", and ".join(
+        "the list of tools is not the recorded one" if k == "tools" else f"{k} is {json.dumps(body.get(k))[:60]} and was {json.dumps(closest.get(k))[:60]}" for k in other) + "."
+
+
+def not_recorded(path: str, body: dict, trial: int) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"error": {"message": (
+        f"not recorded: {difference(path, body, trial)} The replay server has only the recorded answers. To ask the real model, "
+        "unset LEDGERLINE_MODEL_URL, so that Ledgerline uses the LabBox gateway."), "type": "not_recorded", "code": "not_recorded"}})
 
 
 async def upstream(path: str, body: dict) -> tuple[dict, float, float]:
@@ -120,7 +194,7 @@ async def answer(path: str, request: Request):
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
         STATE["records"][k] = record
     if record is None:
-        return not_recorded(path)
+        return not_recorded(path, body, trial)
     if body.get("stream"):
         return StreamingResponse(stream(record, body), media_type="text/event-stream")
     if not STATE["record_to"]:  # replay as long as the real call took (LEDGERLINE_REPLAY_SPEED=10 is ten times faster)

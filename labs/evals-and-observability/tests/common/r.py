@@ -35,6 +35,8 @@ def failed(task: str, message: str, expected=None, actual=None) -> None:
 
 def _short(error: str, most: int = 240) -> str:
     """The error's own text. A long one ends at its last full stop, so that no sentence stops halfway."""
+    error = error.split(" The replay server has only")[0]  # what follows is about asking the real model
+    most = 340 if "not recorded: " in error else most
     cut = error[:most]
     return error if len(error) <= most else cut[:cut.rindex(". ")] if ". " in cut[60:] else cut + " ..."
 

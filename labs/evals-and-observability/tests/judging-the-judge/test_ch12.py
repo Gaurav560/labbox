@@ -135,6 +135,9 @@ def test_frozen_test_run():
         if key:
             return r.failed("frozen_test_run", f"{key} in test_metrics.json does not follow from verdicts_test.jsonl. Run python test_run.py again, so that both files come "
                             "from the same run.", want[key], got.get(key))
+        weak = min(want["tpr"], want["tnr"]) < 0.8
         r.passed("frozen_test_run", f"Your frozen judge (hash {frozen[:12]}...) on 30 unseen answers: TPR {want['tpr']}, TNR {want['tnr']}, "
-                 f"kappa {want['kappa']}. These are the numbers to quote for it. These 30 answers are now used up: a changed judge needs others.")
+                 f"kappa {want['kappa']}. " + ("The measurement is right, and the judge is not ready: it is wrong on too many " +
+                 ("good" if want["tpr"] <= want["tnr"] else "bad") + " answers. Go back to dev with it. " if weak else "These are the numbers to quote for it. ") +
+                 "These 30 answers are now used up: a changed judge needs others.")
     r.task("frozen_test_run", check)

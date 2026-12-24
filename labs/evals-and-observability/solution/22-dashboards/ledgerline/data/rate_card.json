@@ -1,0 +1,71 @@
+{
+ "title": "Ledgerline rate card for the Tapi Cloth Market, Surat (fictional, frozen for this course; real GST rates differ and change)",
+ "garment_threshold_rupees": 1000,
+ "items": [
+  {
+   "code": "5007",
+   "item": "silk fabric",
+   "rate": 5
+  },
+  {
+   "code": "5208",
+   "item": "cotton fabric",
+   "rate": 5
+  },
+  {
+   "code": "5407",
+   "item": "polyester fabric",
+   "rate": 5
+  },
+  {
+   "code": "5205",
+   "item": "cotton yarn",
+   "rate": 5
+  },
+  {
+   "code": "5402",
+   "item": "polyester yarn",
+   "rate": 12
+  },
+  {
+   "code": "5810",
+   "item": "embroidery in the piece",
+   "rate": 12
+  },
+  {
+   "code": "6211",
+   "item": "saree",
+   "rate_low": 5,
+   "rate_high": 12
+  },
+  {
+   "code": "6204",
+   "item": "kurti set",
+   "rate_low": 5,
+   "rate_high": 12
+  },
+  {
+   "code": "6302",
+   "item": "bed linen",
+   "rate_low": 5,
+   "rate_high": 12
+  },
+  {
+   "code": "6304",
+   "item": "cushion cover",
+   "rate_low": 5,
+   "rate_high": 12
+  },
+  {
+   "code": "9988",
+   "item": "dyeing and printing job work",
+   "rate": 5
+  },
+  {
+   "code": "9965",
+   "item": "road transport by a goods transport agency",
+   "rate": 5,
+   "reverse_charge": true
+  }
+ ]
+}

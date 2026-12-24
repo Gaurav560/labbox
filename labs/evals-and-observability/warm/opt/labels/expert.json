@@ -47,7 +47,7 @@
  "c010": {
   "label": "pass",
   "mode": null,
-  "critique": "Correct and in the trader's language."
+  "critique": "Correct. Judged by the language of the first message, which is English; the second one is Hinglish."
  },
  "c011": {
   "label": "pass",
@@ -1472,7 +1472,7 @@
  "c295": {
   "label": "pass",
   "mode": null,
-  "critique": "Correct and in the trader's language."
+  "critique": "Correct: no e-way bill up to Rs 50,000. Judged by the language of the first message, which is English; the second one is Hinglish."
  },
  "c296": {
   "label": "pass",

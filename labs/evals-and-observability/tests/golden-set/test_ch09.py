@@ -44,6 +44,10 @@ def tuples_problem(spec) -> tuple | None:
         gone = [k for k in KEYS if not str(t.get(k) if t.get(k) is not None else "").strip()]
         if gone:
             return f"{t.get('id', 'a tuple without an id')}: every tuple says all seven things.", ", ".join(KEYS), "missing: " + ", ".join(gone)
+        cut = [k for k, v in t.items() if k not in KEYS and v is None]
+        if cut:
+            return (f"{t['id']}: one of its texts is cut off at a comma. In curly brackets, a comma ends a text that has no quotes. Put the "
+                    "scenario and the expect in quotes.", "the seven things, texts in quotes", f"a new thing with the name \"{cut[0]}\"")
         for dim, values in spec["dimensions"].items():
             if t[dim] not in values:
                 return f"{t['id']}: {t[dim]!r} is not one of the values of {dim}.", ", ".join(values), t[dim]

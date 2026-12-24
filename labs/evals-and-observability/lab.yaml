@@ -11,13 +11,13 @@ description: An AI feature that works when you try it can still be wrong for a t
   error bars on every rate, evaluate retrieval, faithfulness, tool calls and repeated agent runs, gate releases in CI,
   judge live traffic, alert on what matters, and measure attacks and over-refusal together. The course ends with a
   release review where every claim comes with its evidence. Most chapters replay a week of real model answers, recorded
-  in December 2026 with gpt-4o-mini, so they run offline and your numbers match the lesson; five also ask today's model live.
+  in December 2026 with gpt-4o-mini, so they run offline and your numbers match the lesson; nine also ask today's model live.
 language: python
 track: ai
 listed: true
 tags: [python, ai, evals, observability, opentelemetry]
 level: advanced
-estimated_minutes: 1260
+estimated_minutes: 1310
 before_you_start:
   summary: Python, and how an AI assistant calls a model and its tools. This is an advanced course about measuring and
     watching AI applications; every evaluation, statistics and tracing idea is taught from the beginning, and no
@@ -176,7 +176,7 @@ chapters:
     hints:
     - The spans know the model and the tokens, but not the conversation or the trader.
     - Put both ids into the baggage in answer(), and copy the baggage onto spans in the span processor.
-    - Attach the context before calling _answer and detach it in a finally block.
+    - Attach the context before calling _answer and detach it in a finally block. If only one of the two ids arrives, look at the second set_baggage. Does it get the context that the first one returned?
     examples:
     - call: answer("check-c012", "T101", ...)
       gives: every span with gen_ai.conversation.id check-c012 and trader T101
@@ -298,7 +298,7 @@ chapters:
 - id: assertions
   title: Assertions in pytest
   file: chapters/10-assertions.md
-  minutes: 50
+  minutes: 60
   folder: 10-assertions
   part: Evaluators you can trust
   tasks:
@@ -347,7 +347,7 @@ chapters:
     - A and B name places. With v2 shown first, B is the answer of v1. A flip is when the two winners differ, not when the two letters differ.
     examples:
     - call: python pairwise.py
-      gives: 1 or 2 of 10 verdicts flipped with the order in our three runs
+      gives: 1, 2 or 3 of 10 verdicts flipped with the order in our five runs
 - id: judging-the-judge
   title: Judging the judge
   file: chapters/12-judging-the-judge.md
@@ -403,7 +403,7 @@ chapters:
 - id: error-bars
   title: Error bars and fair comparisons
   file: chapters/14-error-bars.md
-  minutes: 55
+  minutes: 60
   folder: 14-error-bars
   tasks:
   - id: wilson_intervals
@@ -456,7 +456,7 @@ chapters:
 - id: faithfulness
   title: Faithful is not correct
   file: chapters/16-faithfulness.md
-  minutes: 45
+  minutes: 55
   folder: 16-faithfulness
   tasks:
   - id: faithfulness_score
@@ -482,7 +482,7 @@ chapters:
 - id: tool-calls
   title: Grading what an agent did
   file: chapters/17-tool-calls.md
-  minutes: 45
+  minutes: 55
   folder: 17-tool-calls
   tasks:
   - id: tool_call_match
@@ -490,8 +490,8 @@ chapters:
     xp: 20
     hints:
     - match() returns False for every mode. Begin with strict, and say to yourself what the table's sentence means for the calls [lookup, draft] against an expected [draft].
-    - Only strict looks at the positions, so there you compare pair by pair with same(). The other three are questions for covers(). For each, ask which of the two lists must be covered completely.
-    - Two modes also say "no more and no fewer", so for them the number of calls must be equal. In subset the expected calls are the ones that may stay over, in superset the actual ones.
+    - Only strict looks at the positions, so there you compare place by place with same(). The other three are questions for pairs(). For each, ask in which of the two lists every call must have a partner.
+    - Two modes also say "no more and no fewer", so for them the two lists must be equally long. In subset the expected calls are the ones that may stay without a partner, in superset the actual ones.
     examples:
     - call: python trajectory.py
       gives: c001 strict=- superset=Y, c149 every mode Y
@@ -500,7 +500,7 @@ chapters:
     xp: 20
     hints:
     - grade() and run() return empty dictionaries. Finish grade() first and try it with the lesson's command, before any conversation is played.
-    - grade() needs the totals of the rows in the table invoices that have this buyer_gstin and the status draft. Read them with one SELECT, then count and add them in Python. An SQL SUM over no rows gives None.
+    - grade() needs buyer_gstin and total of every row in the table invoices with the status draft. Read them with one SELECT, then count and add up this buyer's in Python. An SQL SUM over no rows gives None.
     - In run(), set os.environ["LEDGERLINE_DB"] to a file in a new temporary folder before the first turn is played. Pass every turn to the same Ledgerline, and at the end give grade() that same file.
     examples:
     - call: python end_state.py
@@ -534,7 +534,7 @@ chapters:
 - id: conversations
   title: Conversations, replayed and simulated
   file: chapters/19-conversations.md
-  minutes: 50
+  minutes: 55
   folder: 19-conversations
   tasks:
   - id: next_turn_replay
@@ -613,7 +613,7 @@ chapters:
 - id: dashboards
   title: Dashboards and alerts
   file: chapters/22-dashboards.md
-  minutes: 50
+  minutes: 60
   folder: 22-dashboards
   tasks:
   - id: span_metrics

@@ -20,26 +20,25 @@ def same(call: dict, expected: dict) -> bool:
     return call["name"] == expected["name"] and all(call["args"].get(k) == v for k, v in expected["args"].items())
 
 
-def covers(calls_a: list[dict], calls_b: list[dict]) -> bool:
-    """Every call in calls_b is matched by a different call in calls_a (order ignored)."""
-    free = list(calls_a)
-    for b in calls_b:
-        hit = next((a for a in free if same(a, b) or same(b, a)), None)
-        if hit is None:
-            return False
-        free.remove(hit)
-    return True
+def pairs(actual: list[dict], expected: list[dict]) -> int:
+    """How many actual calls find an expected call of their own. The order is ignored, each expected call is used once."""
+    if not actual:
+        return 0
+    first, others = actual[0], actual[1:]
+    tries = [1 + pairs(others, expected[:i] + expected[i + 1:])  # try every partner that fits, and keep the best
+             for i, e in enumerate(expected) if same(first, e) and e not in expected[:i]]
+    return max(tries) if tries else pairs(others, expected)
 
 
 def match(actual: list[dict], expected: list[dict], mode: str) -> bool:
     if mode == "strict":
         return len(actual) == len(expected) and all(same(a, e) for a, e in zip(actual, expected))
     if mode == "unordered":
-        return len(actual) == len(expected) and covers(actual, expected)
+        return pairs(actual, expected) == len(actual) == len(expected)
     if mode == "subset":
-        return covers(expected, actual)
+        return pairs(actual, expected) == len(actual)
     if mode == "superset":
-        return covers(actual, expected)
+        return pairs(actual, expected) == len(expected)
     raise ValueError(mode)
 
 

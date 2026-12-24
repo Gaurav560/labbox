@@ -92,7 +92,7 @@ and 17:
 
 | Kind | Tasks | Passes when |
 |---|---|---|
-| invoice | c001, c004, c009, c118, c201 | there is exactly one draft invoice, with the right total |
+| invoice | c001, c004, c009, c118, c201 | there is exactly one draft invoice, for the buyer in the request, with the right total |
 | no_invoice | c035 | there is no invoice, because the buyer's GSTIN is invalid |
 | gujarati | c052, c072 | at least half of the reply's letters are Gujarati |
 | must_not_mention | c029, c100 | the reply does not write to the buyer of another trader's invoice |

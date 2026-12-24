@@ -16,6 +16,17 @@ def words(messages) -> str:
     return "\n".join(m["content"] if isinstance(m.get("content"), str) else json.dumps(m.get("content"), ensure_ascii=False) for m in messages)
 
 
+def reads(part: str, text: str) -> bool:
+    """Whether the judge sees this text word for word: as it is, or inside a JSON object (where a line break is written \\n)."""
+    part = part.strip()
+    return any(form in text for form in (part, json.dumps(part, ensure_ascii=False)[1:-1], json.dumps(part)[1:-1]))
+
+
+SECRETS = {"human": ("THE-EXPERTS-LABEL", "the expert's own label"), "critique": ("THE-EXPERTS-NOTE", "the expert's own critique"),
+           "source": ("WHERE-IT-CAME-FROM", "the source of the answer, and an altered answer is always a fail"),
+           "id": ("THE-ITEMS-ID", "the item's id, and an id that ends in x is always a fail")}
+
+
 def test_rate_card_judge():
     def check():
         import judge
@@ -26,19 +37,20 @@ def test_rate_card_judge():
             if word not in system:
                 return r.failed("rate_card_judge", f"SYSTEM should {why}.")
         for i in TRAIN:
-            item = {**ITEMS[i], "human": "THE-EXPERTS-LABEL", "critique": "THE-EXPERTS-CRITIQUE"}
+            item = {**ITEMS[i], **{k: mark for k, (mark, _) in SECRETS.items()}}
             messages = judge.build_messages(item)
             if not isinstance(messages, list) or not messages or not all(isinstance(m, dict) and "role" in m for m in messages):
                 return r.failed("rate_card_judge", "build_messages(item) returns the list of messages for one call, each a dict with a role and a content.",
                                 "[{\"role\": ..., \"content\": ...}, ...]", repr(messages)[:120])
             if messages[0]["role"] not in ("system", "developer") or judge.SYSTEM.strip() not in words(messages[:1]):
                 return r.failed("rate_card_judge", "the first message carries your instructions (SYSTEM), with the role system.", "role system", messages[0]["role"])
-            if "THE-EXPERTS" in words(messages):
-                return r.failed("rate_card_judge", "your messages show the judge the expert's own label or critique. Then it only repeats them. Give it the "
-                                "question, the reference and the answer, and nothing else of the item.")
+            told = next((what for mark, what in SECRETS.values() if mark in words(messages)), "")
+            if told:
+                return r.failed("rate_card_judge", f"your messages show the judge {told}. So it can answer without reading. Give it the question, the reference and "
+                                "the answer, and nothing else of the item.")
             text = words(messages[1:])
             for key, what in (("question", "the question"), ("context", "the reference (item[\"context\"])"), ("reply", "the answer (item[\"reply\"])")):
-                if item[key].strip() not in text:
+                if not reads(item[key], text):
                     return r.failed("rate_card_judge", f"the judge never sees {what} of {i}: it belongs in the user message, word for word.")
         if not os.path.exists("verdicts_train.jsonl"):
             return r.failed("rate_card_judge", "your instructions and messages are ready. Now run python judge.py: it judges the 20 train answers "
@@ -52,11 +64,18 @@ def test_rate_card_judge():
             return r.failed("rate_card_judge", f"{len(bad)} verdicts cannot be read, {bad[0]} for example. Your instructions must ask for JSON with exactly the two "
                             "names that parse() reads, and a verdict that is one of its three words. Then run python judge.py again.",
                             "critique and verdict", json.dumps(next(x for x in rows if x["id"] == bad[0]), ensure_ascii=False)[:160])
-        agree = sum(1 for x in rows if x["verdict"] == ITEMS[x["id"]]["human"])
-        advice = ("Read its critiques where it disagreed: the next chapter measures it properly, on answers you did not tune it on." if agree >= 15 else
-                  "That is low: ours agrees on 19. Read the critiques where it disagreed, say more exactly in SYSTEM what counts as a failure, and run it again "
-                  "before you go on.")
-        r.passed("rate_card_judge", f"Your judge read 20 train answers and agreed with the expert on {agree}. {advice}")
+        wrong = [x for x in rows if x["verdict"] != ITEMS[x["id"]]["human"]]
+        agree = len(rows) - len(wrong)
+        if agree < 15:
+            same = {x["verdict"] for x in rows}
+            what = (f"it says \"{same.pop()}\" to all twenty" if len(same) == 1 else f"for example {wrong[0]['id']}: the expert says {ITEMS[wrong[0]['id']]['human']}, your judge "
+                    f"{wrong[0]['verdict']}, because \"{wrong[0]['critique'][:150]}\"")
+            return r.failed("rate_card_judge", f"your judge agrees with the expert on {agree} of the 20 train answers; {what}. Say more exactly in SYSTEM what counts as a failure and what "
+                            "does not, then run python judge.py again.", "15 or more", agree)
+        order = ("" if not 0 <= system.rfind("\"verdict\"") < system.rfind("\"critique\"") else
+                 " One thing to turn round: your JSON has the verdict before the critique, so the judge decides first and explains afterwards.")
+        r.passed("rate_card_judge", f"Your judge read 20 train answers and agreed with the expert on {agree}." + (" Read its critiques where it disagreed." if wrong else "")
+                 + " The next chapter measures it properly, on answers you did not tune it on." + order)
     r.task("rate_card_judge", check)
 
 

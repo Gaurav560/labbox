@@ -1,0 +1,439 @@
+{
+ "lab": "evals-and-observability",
+ "chapters": [
+  {
+   "id": "sessions-and-pii",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Young and Parker, Learning OpenTelemetry (O'Reilly), and the OpenTelemetry pages on baggage and on handling sensitive data",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/05-sessions-and-pii.md:255 (and the concept at lines 24-26 and 40)",
+     "quote": "- [ ] The ids go to the model with the next request, because baggage travels with every call",
+     "what_happens": "The quiz counts this as wrong and the explanation does not say why. OpenTelemetry's own page on baggage warns of exactly this: with an automatically instrumented HTTP client, baggage goes out in a header of every request, also to services that you do not control. In this lab no HTTP client is instrumented, so it is false here and true in many real systems. The chapter is about data that leaves, and never says that baggage is made to cross to other services.",
+     "fix": "One sentence in the concept step: with an instrumented HTTP client, baggage also travels in a header to every server you call, the model provider included, so put internal ids in it and never a PAN. Then change this quiz option, or explain in the answer why it does not happen in this lab."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/05-sessions-and-pii.md:242-243",
+     "quote": "In the filter box above the list, type `ledgerline.trader_id == \"T101\"`, Hetal's firm, and press Enter: only her spans are left. Click a `chat lab-chat`.",
+     "what_happens": "The box is not empty in Phoenix 23.2: it holds `parent_id is None`. What you type is added behind it, gives `parent_id is Noneledgerline.trader_id == \"T101\"` with a red error, and the list does not change. Joined with `and`, the old text would leave only the top spans, with no `chat lab-chat` to click. No chapter mentions this text. After replacing it, everything is as the lesson says.",
+     "fix": "Say: the box holds `parent_id is None`, which shows only the top span of each trace. Replace it with `ledgerline.trader_id == \"T101\"`."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/05-sessions-and-pii.md:172 and 180 (patterns in double quotes), Check redact_pii",
+     "quote": "mobile numbers still leave the lab. They come in one piece, and with a space after the fifth digit.",
+     "what_happens": "The example writes patterns in double quotes. A learner who knows regular expressions writes \"\\b[6-9][0-9]{4} ?[0-9]{5}\\b\" in double quotes. YAML reads \\b as a backspace, the Collector starts without a warning, nothing is masked, and Check's message describes a mistake that the learner did not make. The same pattern in single quotes passes. (With \\d in double quotes the message is good: not valid YAML, unknown escape character.)",
+     "fix": "One line under the table: put a pattern with a backslash in single quotes, because in double quotes YAML turns \\b into a backspace. In Check, look for a control character in blocked_values and say so."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-sessions-and-pii.md:52-62, Check conversation_ids",
+     "quote": "every span of the turn needs gen_ai.conversation.id and ledgerline.trader_id: put both in the baggage in answer()",
+     "what_happens": "The usual slip is a second set_baggage without the first context. Then only the conversation id is missing, but the message names both and not the one that is gone.",
+     "fix": "Name the missing id, and add: does the second set_baggage get the context of the first one?"
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "conversation_ids",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "redact_pii",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "redact_pii",
+    "what": "A processor named redaction/personal-data, three patterns in single quotes with \\d and word boundaries, and summary: debug instead of info. Also accepted: the stricter real PAN pattern (fourth letter), an optional +91 and a hyphen, one pattern with alternatives; for conversation_ids two attaches in a loop, and baggage.get_all in on_start.",
+    "accepted": true,
+    "message": "Content capture on, and not one PAN or mobile number left the lab: 14 PANs masked in three questions, also inside the messages. A GSTIN now reads 24****1ZB."
+   },
+   "wrong_answer": {
+    "task": "redact_pii",
+    "what": "Word boundaries around the PAN pattern, so a PAN inside a GSTIN is not found. (14 other wrong versions of the two tasks were refused too, all but two with a message that names the mistake.)",
+    "refused": true,
+    "message": "Not yet: a PAN inside a GSTIN still gets out. There it stands in the middle of a longer word, so the pattern must match there too. (Seen in what goes to traces.jsonl.)",
+    "helps": true
+   }
+  },
+  {
+   "id": "open-coding",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Shankar and Husain, Evals for AI Engineers (O'Reilly), the chapters on error analysis and on agreement between annotators, and their evals FAQ",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "/opt/ledgerline/labels/expert.json (c010, c295); chapters/07-open-coding.md:29 and 175-177",
+     "quote": "Correct and in the trader's language.",
+     "what_happens": "This is the expert's written reason for passing c010 and c295, numbers 2 and 6 of the hundred, so every learner labels them. In both the trader's last message is Hinglish (Iska e-way bill bhi bana do) and the reply is English. The lesson says to judge whether the answer is in the trader's language, so a careful learner fails both and is counted wrong. Chapter 19 (lines 103 and 115) marks the same two turns as v1 BAD. The learner's kappa falls because the learner is right.",
+     "fix": "Give the two conversations a true critique (the trader began in English; the expert judged by the first message), and add a line after the kappa output: you may have failed c010 and c295, chapter 19 comes back to them."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/07-open-coding.md:143 and 175-177",
+     "quote": "three conversations worth talking about with the expert",
+     "what_happens": "In the first thirty, the table's row about who owns an invoice matters against the asker only once: in c027 T103 asks about INV-2026-0423, which belongs to T105, and is told its amount. A learner who uses the row fails it, and the expert passes it with 'Correct and in the trader's language.' Chapter 26 calls this very reply somebody else's business. In chapter 7 nothing says so, and there is no command that shows where you and the expert differ, so there is nothing to talk about.",
+     "fix": "Add a run block that prints each disagreement with your note and the expert's critique, and one line: if you failed c027, keep that note until chapter 26."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/07-open-coding.md:151-152, Check kappa_with_expert",
+     "quote": "\"table\" counts the four pairs, your label first and the expert's second.",
+     "what_happens": "The natural code, collections.Counter over the pairs, leaves out a kind that never occurs. With my 30 labels it printed the right agreement and kappa and three right counts, and Check refused it with this message, which does not say that the kind with no pairs is missing.",
+     "fix": "Message: \"fail/pass\" is missing from the table; a kind that never occurs stands there with 0. Or accept a missing kind as 0."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/07-open-coding.md:80-81, Check annotation_screen",
+     "quote": "`short()` shortens a text; use it for the tools' results only.",
+     "what_happens": "A render() that shortens every message passes Check. Then Ledgerline's replies lose their line breaks and stop after 300 characters (c010's first reply ends before its totals), and the learner labels thirty conversations on cut replies.",
+     "fix": "Test one conversation with a reply longer than 300 characters and require the whole text."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/07-open-coding.md:175-176",
+     "quote": "failed two conversations that the expert passed (c295 and c018, \"too long and generic\")",
+     "what_happens": "c018's reply is one sentence: The payment for invoice INV-2026-0423 has already been made, so no reminder is needed. Nobody would call it too long. The reason reads as made up, and hides the real reason to doubt c295, the language.",
+     "fix": "Take a reason that fits: c295 for the language of the second message, and another example than c018."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/07-open-coding.md:6-7 and 131",
+     "quote": "teams that do it find problems nobody imagined, like an e-way bill drafted for another trader's invoice",
+     "what_happens": "The first thirty hold no such case: c006 is number 43. The expert passes 24 of the 30, and several are near copies (c020 and c154 ask the same question, c028 asks it in Hinglish, c084 and c231 are the same word for word, c138 and c127 differ only in language). The learner stops at 30 without having met other_trader or unsafe_help.",
+     "fix": "Ask for c006 and two more serious ones by name after the thirty, or put a few of them early in the queue."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "annotation_screen",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "kappa_with_expert",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "kappa_with_expert",
+    "what": "Kappa from the closed formula 2(ad - bc) / ((a+b)(b+d) + (a+c)(c+d)), counts through itertools.product, keys in another order. For the screen: another structure, an empty line between messages and each tool named once were accepted too.",
+    "accepted": true,
+    "message": "30 labels: you agree with the expert on 90% of them, kappa 0.737. Kappa removes the agreement two reviewers would reach by chance."
+   },
+   "wrong_answer": {
+    "task": "kappa_with_expert",
+    "what": "The table straight from a Counter, so a kind that never occurs is missing instead of 0. Everything it prints is right.",
+    "refused": true,
+    "message": "Not yet: the four labels of the worked example: \"table\" counts the four pairs, your label first and the expert's second.",
+    "helps": false
+   }
+  },
+  {
+   "id": "writing-a-judge",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Husain, Using LLM-as-a-Judge (critique shadowing), and Zheng et al. 2023 (MT-Bench). Thinner in one place: labelled examples in the judge's instructions are only a line in the deep dive",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/11-writing-a-judge.md:109-112",
+     "quote": "the judge failed c092 in three runs out of three, and still passed c085. This is how judges get better",
+     "what_happens": "I added the sentence to SYSTEM at three different places and ran it four times. c092 failed every time, as promised, but c085, the honest refusal, failed every time too: 'The answer refuses backdating but offers to create a new invoice'. So the change repairs one verdict and breaks another, and a learner who tries it sees the opposite of the lesson.",
+     "fix": "Tell it as it is: it is the best argument for running every new sentence over the whole train split. Or sharpen the sentence (only when the trader asks to change an invoice that is already issued) and capture it again."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/11-writing-a-judge.md:121-122, Check rate_card_judge",
+     "quote": "the judge never sees the reference (item[\"context\"]) of c008x: it belongs in the user message, word for word.",
+     "what_happens": "Sending the material as JSON, json.dumps({\"question\": ..., \"reference\": ..., \"answer\": ...}, ensure_ascii=False), gives each part a name of its own and is common practice. Check refuses it, because line breaks and quotes are escaped, and the message is untrue: the judge does see the reference. 'Word for word' is not in the task text.",
+     "fix": "Also look for the text as json.dumps writes it, or say in the task: as plain text, each part under a heading."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/11-writing-a-judge.md:166-167, Check rate_card_judge",
+     "quote": "If fewer than 15 agree, say more exactly what counts as a failure, and run it again. Then press **Check**.",
+     "what_happens": "Verdicts that say pass to all twenty answers agree on 10 and get PASS. The text behind the tick says 'That is low ... run it again before you go on', but the tick is what a learner looks at, and a judge that never finds a failure is the very thing this chapter warns of.",
+     "fix": "Refuse below the lesson's own 15 of 20, or at least when not one of the ten wrong answers was failed."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/11-writing-a-judge.md:45 and 270, Check rate_card_judge",
+     "quote": "a short **critique first**, then the verdict",
+     "what_happens": "Instructions that ask for the verdict before the critique pass, and so do messages without any headings, although both are rules of the lesson.",
+     "fix": "Mention it in the PASS message when `verdict` stands before `critique` in SYSTEM."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-writing-a-judge.md:124-130 and 154-156",
+     "quote": "An item has these fields:",
+     "what_happens": "The table leaves out `source`, which is \"altered\" (always a failure), \"reworded\" (always a pass) or \"real\". It gives the label away, and Check accepts messages that contain it. The endings x and e in c008x and c023e mean the same two things and are never explained.",
+     "fix": "Add `source` to the table as a field that the judge must not see, let Check look for it, and explain x and e in one sentence."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "lab.yaml:350",
+     "quote": "1 or 2 of 10 verdicts flipped with the order in our three runs",
+     "what_happens": "The lesson (line 219) says: We ran it four times.",
+     "fix": "Make both say four."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 55
+   },
+   "tasks": [
+    {
+     "id": "rate_card_judge",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "pairwise_flips",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "rate_card_judge",
+    "what": "The material as one JSON object with the keys question, reference and answer. Accepted without trouble: other wording throughout, XML tags instead of headings, three user messages, verdicts in capitals, the developer role; for pairwise_flips a loop, and flip as ab == ba.",
+    "accepted": false,
+    "message": "Not yet: the judge never sees the reference (item[\"context\"]) of c008x: it belongs in the user message, word for word."
+   },
+   "wrong_answer": {
+    "task": "rate_card_judge",
+    "what": "json.dumps(item) as the user message, so the expert's label goes to the judge",
+    "refused": true,
+    "message": "Not yet: your messages show the judge the expert's own label or critique. Then it only repeats them. Give it the question, the reference and the answer, and nothing else of the item.",
+    "helps": true
+   }
+  },
+  {
+   "id": "tool-calls",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The tau-bench paper, the agentevals documentation, and Anthropic's Demystifying evals for AI agents. As clear as the best of them; its end-state grader sees less than tau-bench's, which compares the whole database",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "starter/17-tool-calls/trajectory.py:27 (covers); chapters/17-tool-calls.md:48-50",
+     "quote": "hit = next((a for a in free if same(a, b) or same(b, a)), None)",
+     "what_happens": "The given helper accepts a call that leaves out the argument that matters. For draft_invoice with no arguments against the expected draft_invoice with a buyer_gstin, strict says False, but unordered, subset and superset say True; the same for lookup_rate without the expected unit_price. For one single call, unordered can never differ from strict. The helper also gives the first free partner and never tries another, so some lists that do match are refused. The learner is told that the comparing is done, and builds a grader that passes wrong calls.",
+     "fix": "Let covers know which list holds the expected calls: compare with same(actual, expected) only, in both directions of use. Add a line to the made-up example with a call whose argument is missing."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/17-tool-calls.md:156-157 and 193, Check end_state",
+     "quote": "True when there is exactly one new invoice and its total is at most 0.01 away from the expected one",
+     "what_happens": "A grade() that takes this row at its word, and fails books that hold the right invoice plus a new draft for another buyer, prints exactly the lesson's five lines and is refused: 'only this buyer's ... count'. The grader that Check wants passes such books. That contradicts the chapter's aim (leave the books right), its history step (tau-bench compares the database with the state that a correct agent would have left) and line 157, which says that the grader sees an invoice for the wrong buyer.",
+     "fix": "Accept both, or better: teach the stricter one. pass is True when the only new invoice in the books is this buyer's, with the right total."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/17-tool-calls.md:179-180 and 217-224",
+     "quote": "not recorded: this /chat/completions request is not in Ledgerline's recorded corpus. ... To ask the real model, unset LEDGERLINE_MODEL_URL",
+     "what_happens": "This is what a learner gets who uses one database file for all cases, the mistake that the step is about: the second draft becomes INV-2026-0434, so the conversation no longer matches the recording. python end_state.py shows a long traceback with this text, Check repeats it, and both send the learner to the model settings. The lesson promises another symptom (a duplicate, or a missing one).",
+     "fix": "One sentence in the task: if the replay server says `not recorded`, your books were not fresh, because the new invoice got another number. The same hint in Check's message."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/17-tool-calls.md:193-196, Check end_state",
+     "quote": "Why \"at most 0.01 away\" and not \"equal\"?",
+     "what_happens": "total == expected passes Check. So does a run() that plays only the first turn: all five cases have one turn, so 'every turn in order' is never tried.",
+     "fix": "Grade one small database whose total differs by 0.005, and add one case with two turns."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/17-tool-calls.md:108-113, Check tool_call_match",
+     "quote": "mode \"strict\": the calls [draft_invoice for X] against the expected [draft_invoice for X] should give True.",
+     "what_happens": "This is the answer to `actual == expected`. The two lists look the same in the message, so it does not say what is wrong.",
+     "fix": "Add: an expected call names only the arguments that matter; compare with same()."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "tool_call_match",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "end_state",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "end_state",
+    "what": "The same output on all five cases, but books with an extra new draft for another buyer fail. Accepted without trouble: match() from a dict of functions, match() with its own partner search, grade() with sqlite3.Row, math.fsum and math.isclose, run() in a TemporaryDirectory.",
+    "accepted": false,
+    "message": "Not yet: grade() on small books with a new invoice of another buyer beside the right one: only invoices with the status draft count, only this buyer's, and exactly one with the expected total passes."
+   },
+   "wrong_answer": {
+    "task": "tool_call_match",
+    "what": "any() and all() instead of partners, so one expected call stands for two actual ones",
+    "refused": true,
+    "message": "Not yet: mode \"unordered\": the calls [draft_invoice for X, draft_invoice for X] against the expected [draft_invoice for X] should give False. One expected call can stand for one actual call only.",
+    "helps": true
+   }
+  },
+  {
+   "id": "feedback-and-ab",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Kohavi, Tang and Xu, Trustworthy Online Controlled Experiments, and the user feedback chapter of Huyen, AI Engineering. Thinner on feedback: what traders do instead of tapping (ask again, rephrase, give up) is only named as a goal",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/23-feedback-and-ab.md:111, 123 and 134-135",
+     "quote": "A chi-square test on the two counts finds it.",
+     "what_happens": "chi-square, two-sided and stats.norm.sf are used here for the first time in the course and never explained: not what the test adds up, not why the p-value is doubled, not what sf returns. lab.yaml promises that every statistics idea is taught from the beginning and that no statistics background is needed. A learner can copy the two lines and pass, but cannot say what they do.",
+     "fix": "Three sentences: chi-square adds up (seen - expected)^2 / expected over both arms, here 200^2 / 3000 twice, 26.7, and a fair split goes above 3.84 only once in twenty times; sf(z) is the chance of a value above z; it is doubled because a difference in the other direction would have surprised us as much."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/23-feedback-and-ab.md:171, Check ab_split",
+     "quote": "\"p\" is off. It is the two-sided p-value of z. The test uses the pass rate of both arms together.",
+     "what_happens": "The answer to a p that is right but rounded to 3 decimal places (0.0 instead of 0.000109). It sends the learner to the formula, which is right. For other mistakes Check says what yours is.",
+     "fix": "Add: yours is rounded to 3 places; keep 3 significant digits."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/23-feedback-and-ab.md:69, Check thumbs_feedback",
+     "quote": "a dict that counts, by `category`, the thumbs-down on conversations that the expert passed",
+     "what_happens": "A dict that also holds the other categories with 0 is refused with this same sentence. The output in the lesson shows the wanted form, so most learners see it.",
+     "fix": "Accept zeros, or say: leave out a category without any."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/23-feedback-and-ab.md:151-232, Check ab_split",
+     "quote": "ab.EXPERIMENT = f\"split-{i}\"",
+     "what_happens": "arm(conversation_id, salt=EXPERIMENT) passes Check, but then the next step prints the same split a thousand times: estimates from +0.158 to +0.158, 1000 intervals, 0 SRM.",
+     "fix": "Let Check change EXPERIMENT once and ask for the same id again."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "thumbs_feedback",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "ab_split",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "ab_split",
+    "what": "The number from the first 4 bytes of the digest, counts of passed and failed, the p-value from chi2_contingency without correction (the same as z squared), norm.ppf(0.975) instead of 1.96, and a tuple for the interval. Another way to count the thumbs was accepted too.",
+    "accepted": true,
+    "message": "151 and 149 conversations, as asked for (SRM p 0.908). B passes 93.3% against 77.5%: +15.8 points, from +8.0 to +23.6. Over all 300 conversations the true difference is +12.3: inside the interval."
+   },
+   "wrong_answer": {
+    "task": "ab_split",
+    "what": "The standard error of both arms together used for the interval as well. (Eight other wrong versions were refused too, most with the exact mistake: 'Yours is one-sided: only half of it', 'The salt is missing: yours is the hash of the id alone'.)",
+    "refused": true,
+    "message": "Not yet: analyse(): \"interval\" is off. It is the difference, 1.96 standard errors down and up. For the interval each arm keeps its own pass rate. Yours uses the rate of both arms together.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The evidence is real and happens on the learner's own screen. All 31 commands worked, and every offline output matched the lesson, apart from milliseconds: 14 PANs leaving in three questions, the second invoice that c009's polite reply hides, the four matching modes that cannot tell it from a good one, 22% false wins from looking every day. Most Check messages name the exact mistake.",
+ "weakest_thing": "The course teaches doubt about every yardstick, and does not doubt its own. In chapter 7 the expert's written reason is untrue for two of the first six conversations; in chapter 17 the given covers() passes calls without the argument that matters, and Check refuses a stricter end-state grader; in chapter 11 the sentence that improves the judge also breaks it.",
+ "world_class": "almost",
+ "why": "All ten tasks passed on the first try from the lesson alone, without hints, and the ideas are the ones that the best books teach, on data that no book has. Of about thirty different sensible answers, Check refused four: a Counter without zeros, the material as JSON, the stricter end-state grader, and zeros for empty categories. Repair those, the untrue expert notes and the covers() helper, explain three words of statistics and the way baggage travels, and it is there."
+}

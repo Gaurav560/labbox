@@ -66,7 +66,7 @@ In `feedback.py`, write `report()`. It has three sources: `ROWS`, the week's con
 | `precision` | of the thumbs-down, the share on conversations that the expert failed |
 | `recall` | of all conversations that the expert failed, the share that got a thumbs-down |
 | `up_on_fail` | how many conversations that the expert failed got a thumbs-up |
-| `down_on_pass` | a dict that counts, by `category`, the thumbs-down on conversations that the expert passed |
+| `down_on_pass` | a dict that counts, by `category`, the thumbs-down on conversations that the expert passed. Leave out a category that has none |
 
 Round the two shares to 3 places. The category of a conversation is in `ROWS`.
 
@@ -108,9 +108,37 @@ would cut the traffic in the same way, and the effects of one would show up in t
 
 **Check the split before you read anything else.** You asked for half and half. When the two arms differ by more than luck allows,
 something loses or moves conversations: one arm crashes and its logs are gone, or a cache serves one arm more often. This is called a **sample ratio
-mismatch** (SRM). A chi-square test on the two counts finds it. A tiny p-value means: stop, find the cause, do not read the results.
+mismatch** (SRM).
 
-**Then the difference, with an interval and a p-value.** Say that arm A passes 60 of 100 conversations and arm B 75 of 100:
+The **chi-square test** tells such a loss from luck. Say that 6,000 conversations arrived as 3,200 and 2,800. A fair split expects 3,000 and
+3,000. The test takes the distance from the expected number, squares it, and divides by the expected number: 200² / 3,000 = 13.33. It adds this up
+over both arms: 26.67. That number is turned into a p-value, as in chapter 14: how often would a fair split be at least this uneven?
+
+```bash run
+python3 - <<'EOF'
+from scipy import stats
+for arms in ([3200, 2800], [3050, 2950]):
+    test = stats.chisquare(arms)
+    print(arms, "chi-square", round(test.statistic, 2), "p", float(f"{test.pvalue:.3g}"))
+EOF
+```
+
+```text
+[3200, 2800] chi-square 26.67 p 2.42e-07
+[3050, 2950] chi-square 1.67 p 0.197
+```
+
+1. 3,200 against 2,800: a fair split is this uneven about twice in ten million times. So this is not luck. Stop, find the cause, do not read the results.
+2. 3,050 against 2,950: one fair split in five is this uneven. Go on.
+
+(`float(f"{x:.3g}")` keeps 3 significant digits of a number. `round(x, 3)` would make 0.0 of the first p-value.)
+
+Check yourself: arm B has 3,200 conversations and arm A 2,800, and B has the better pass rate. What do you do? (Nothing with the pass rate yet. Find
+out where the conversations of A went. If A lost those in which it crashed, its pass rate is wrong too.)
+:::
+
+:::step{type=concept title="The difference: an interval and a p-value" file="23-feedback-and-ab/ab.py" line="26-29"}
+The split is fair. Now, which version is better, by how much, and could it be luck? Say that arm A passes 60 of 100 conversations and arm B 75 of 100:
 
 | Step | With these numbers |
 |---|---|
@@ -125,27 +153,28 @@ mismatch** (SRM). A chi-square test on the two counts finds it. A tiny p-value m
 The interval and the p-value use different standard errors, because they answer different questions. The interval asks how big the difference is. The p-value
 asks how surprising it would be **if there were none**, and then both arms share one rate.
 
-scipy has both tests. The first line asks whether 3,200 and 2,800 can come from a fair split, the second gives the p-value of z = 2.26. The third shows how to
-keep 3 significant digits of a small number:
+The last row needs a word. If A and B were equally good, z would still not be 0 in every test: from test to test it moves around 0, in a bell curve.
+scipy knows how much of this curve lies above any point:
 
 ```bash run
 python3 - <<'EOF'
 from scipy import stats
-print(stats.chisquare([3200, 2800]).pvalue)
-print(2 * stats.norm.sf(2.26))
-print(float(f"{0.000123456:.3g}"))
+above = stats.norm.sf(2.26)
+print("above 2.26:", round(above, 4))
+print("above 2.26 or below -2.26:", round(2 * above, 4))
 EOF
 ```
 
 ```text
-2.4175638811190183e-07
-0.023821250837094132
-0.000123
+above 2.26: 0.0119
+above 2.26 or below -2.26: 0.0238
 ```
 
-Check yourself: on a split of half and half, arm B has 3,200 conversations and arm A 2,800, and B has the better pass rate. What do you do? (Nothing with
-the pass rate yet. A p-value of 0.0000002 says that this split is not fair. Find out where the conversations of A went. If A lost those in
-which it crashed, its pass rate is wrong too.)
+Why both ends? We did not know before which arm would win. A z of -2.26, with A as the winner, would have surprised us just as much. So both ends count, and the
+p-value is twice the area of one. That is what **two-sided** means.
+
+Check yourself: the interval of a difference goes from -0.02 to 0.10. Is B better? (Perhaps. The data also fit "no difference" and "a little worse". You need more
+conversations to know.)
 :::
 
 :::step{type=task task=ab_split title="Your turn: a split, checked and measured" file="23-feedback-and-ab/ab.py" line="21-29"}

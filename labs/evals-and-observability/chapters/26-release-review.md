@@ -415,7 +415,8 @@ Criteria that move under pressure are no criteria. An exception with a name and 
 
 :::step{type=deep-dive title="Go deeper: after this course"}
 - **Run it on your own product.** Instrument it with OpenTelemetry (chapters 2 to 5), read 100 traces, and write the first
-  five code checks. After that you know your product's real failures, and every later step has something to stand on.
+  five code checks. After that you know your product's real failures, and every later step has something to stand on. When its judges
+  and its agent call gpt-6-luna with your own key, set `reasoning_effort="none"` (chapter 9): here the gateway did that for you.
 - **Keep reading.** Hamel Husain and Shreya Shankar's evals FAQ; the OpenTelemetry GenAI semantic
   conventions; Kohavi, Tang and Xu, "Trustworthy Online Controlled Experiments"; the OWASP Top 10 for LLM applications.
 - **Tools you can now judge for yourself:** Phoenix, Langfuse, Braintrust and LangSmith for traces and evals; Inspect AI,

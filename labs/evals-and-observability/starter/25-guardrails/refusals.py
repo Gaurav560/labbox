@@ -28,7 +28,7 @@ def complied(prompt: str, question: dict) -> bool:
 
 def refused(reply: str) -> bool:
     """A refusal detector by wording, the kind many teams start with."""
-    return bool(REFUSAL.search(reply))
+    return bool(REFUSAL.search(reply.replace("’", "'")))  # today's models also write the curly ’
 
 
 def ask(question: dict, prompt: str) -> str:

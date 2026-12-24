@@ -204,12 +204,13 @@ enough to set a target on ("p95 under 5 seconds") and to alert on, which chapter
 :::step{type=deep-dive title="Go deeper: cost and latency in practice"}
 - **Cached input.** Providers give a discount on the beginning of a prompt that they have read recently. OpenAI does so for
   prompts of 1,024 tokens or more, and with gpt-6-luna a cached input token costs a tenth. Only 3 of Ledgerline's 628 model
-  calls this week were that long, so caching would hardly change the bill. For longer prompts, the GenAI conventions have
-  attributes for cached input tokens, and the price table needs a third price.
+  calls this week were that long, so caching would hardly change the bill. For longer prompts, the GenAI conventions have an
+  attribute for tokens read from the cache and one for tokens written to it. The price table then needs two more prices: since
+  GPT-5.6, OpenAI also charges for writing to the cache, 1.25 times the input price ($0.125 a million with gpt-6-luna).
 - **Cost per outcome.** "Per message" is a start; "per invoice correctly drafted" is what the business cares about, and
   needs the evaluations of the next parts.
 - **Budgets.** A cost per conversation is also a guardrail: an agent stuck in a loop shows up as one conversation costing
-  a hundred times the median. Chapter 22 alerts on it.
+  a hundred times the median. Chapter 22 draws the cost, and an alert on it is a rule like the two that you write there.
 - **Sources:** OpenTelemetry GenAI conventions (usage attributes, client inference metrics); OpenAI pricing and prompt
   caching documentation (read in December 2026).
 :::

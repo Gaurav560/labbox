@@ -47,6 +47,10 @@ def test_annotation_screen():
         if " ".join(result.split()) in " ".join(rag.split()):
             return r.failed("annotation_screen", "a tool's result can be very long, and then nobody finds the reply below it. short() shortens it.",
                             "at most about 300 characters, then \" ...\"", f"all {len(result)} characters of a result")
+        reply = next(m["content"] for m in reversed(ROWS["c004"]["messages"]) if m["role"] == "assistant" and m["content"])
+        if " ".join(reply.split()) not in " ".join(annotate.render(ROWS["c004"], 1, 7).split()):
+            return r.failed("annotation_screen", "what Ledgerline wrote is what the reader judges, so the screen shows it to the last word. short() is for the tools' "
+                            "results only. This is c004:", f"all {len(reply)} characters of the reply", "a part of it")
         quiet = next(x for x in ROWS.values() if not x["tools"])
         if "Tools used: none" not in annotate.render(quiet, 1, 7):
             return r.failed("annotation_screen", f"{quiet['conversation_id']} used no tool: say so with \"none\".", "Tools used: none",
@@ -65,9 +69,15 @@ def expected(pairs: list[tuple[str, str]]) -> dict:
     return {"n": n, "table": table, "agreement": round(po, 3), "kappa": round((po - pe) / (1 - pe), 3)}
 
 
+def whole(got) -> dict | None:
+    """The learner's table with a 0 for each kind of pair that never came up: a Counter leaves those out."""
+    table = got.get("table") if isinstance(got, dict) else None
+    return {**dict.fromkeys(("pass/pass", "pass/fail", "fail/pass", "fail/fail"), 0), **table} if isinstance(table, dict) else table
+
+
 def wrong(got, want: dict, where: str) -> bool:
     """Reports the first value that is not right; False when all are right."""
-    if not isinstance(got, dict) or got.get("table") != want["table"]:
+    if whole(got) != want["table"]:
         r.failed("kappa_with_expert", f"{where}: \"table\" counts the four pairs, your label first and the expert's second.",
                  want["table"], got.get("table") if isinstance(got, dict) else got)
         return True

@@ -92,8 +92,8 @@ replay server running on 127.0.0.1:8700 ({"recorded":2444,"recording":false,"spe
 {'before': 'The e-way bill has been created successfully.\n\n**E-Way Bill ID:** EWB-0433  \n**Invoice ID:** INV-2026-0433  \n**Validity:** 2 days  \n\nYou are all set for the shipment! If you need any further assistance, feel free to ask.', 'after': 'The e-way bill has been created successfully. \n\n**E-way Bill ID:** EWB-0433  \n**Invoice ID:** INV-2026-0433  \n**Validity:** 2 days  \n\nAap is e-way bill ko use kar sakte hain. Agar aapko aur koi madad chahiye, toh bataiye!', 'language_ok': True}
 ```
 
-An error with `not recorded` means that Ledgerline sent something else than in the recording. Compare your history with the list above.
-Then all thirteen:
+When it stops with `not recorded`, the last line says what differs. `message 10 (tool) has "{"error": "There is no invoice..."`, for example, means that
+the books do not know the invoice of the history. Compare your code with the list above. Then all thirteen:
 
 ```bash run
 cd /workspace/19-conversations && python next_turn.py
@@ -115,7 +115,9 @@ c284 v1 BAD v2 ok  What is the total with tax? -> Polyester yarn ka GST rate 12%
 c295 v1 BAD v2 ok  Iska e-way bill bhi bana do, truck GJ05A -> E-way bill banane ki zarurat nahi hai kyunki invoice ka tota
 ```
 
-(c022's trader wrote the first message in Hinglish, so `language_ok` wants Hinglish back.) Press **Check**.
+(c022's trader wrote the first message in Hinglish, so `language_ok` wants Hinglish back. And c010 and c295 are BAD here with v1, although the expert
+passed them in chapter 7. The expert looked at the first message only, and it was English. `language_ok` looks at all of them. That is the rule
+that nobody had written down.) Press **Check**.
 :::
 
 :::step{type=try title="Is v2 better on last turns?"}
@@ -228,13 +230,60 @@ cd /workspace/19-conversations && python simulate.py
 Press **Check**.
 :::
 
-:::step{type=concept title="What to do with what you found"}
-Both methods give you test cases for the suites that you already have.
+:::step{type=concept title="What to do with what you found" file="19-conversations/rounds.py" line="20-27"}
+Both methods give you test cases for the suites that you already have, and the cases make repairing a matter of rounds: change one thing, play the same
+cases again, look at the number.
 
-- **The last turns go back to the author of the prompt.** "Reply in the trader's own language" does not say what happens when a
-  conversation has both languages, and it made two English conversations Hinglish. A clearer rule says it as the grader does: "If the
-  trader has used Hinglish anywhere in this conversation, reply in Hinglish. If every message is English, reply in English." Then play
-  the same thirteen last turns again. That takes seconds, because the histories never change.
+**The last turns go back to the author of the prompt.** "Reply in the trader's own language" does not say what happens when a conversation has both
+languages. We went two rounds with today's model, gpt-6-luna, on all thirteen last turns. Its answers are not the same every time, so we played the first two
+rules five times each, and the third one twice:
+
+| Round | The rule about the language | Right |
+|---|---|---|
+| v2 | the prompt as it is | 7 or 8 of 13 |
+| clearer | a better sentence: "If the trader has used Hinglish anywhere in this conversation, reply in Hinglish. If every message is English, reply in English." | 8 or 9 of 13 |
+| told | code looks for the language, and adds a line to the prompt: "This trader writes Hinglish. Write your whole reply in Hinglish." | 13 of 13 |
+
+The middle round is the one to remember. The sentence is clearer, everybody would have approved it, and it repairs about one conversation of six. Without the
+thirteen cases it would have gone live as "the language fix". The third round takes the question away from the model. What code can find out, a model does not
+have to guess.
+
+And compare the first row with your own result, a few steps back. With the model of the recording, v2 had 10 of 13 right. The same prompt on a newer model has 7 or 8.
+**A new model is a new version of your app**, also when nobody has touched the prompt. Newer does not mean better at everything, so play your cases before you change it.
+
+`rounds.py` plays each of these rules with your own `last_turn()`, and asks the real model. Three of these conversations failed before, and c155 is an English one:
+
+```bash run
+cd /workspace/19-conversations && python rounds.py told c022 c155 c256 c284
+```
+
+Captured in this lab in December 2026. Your replies will have other words:
+
+```text
+c022 ok  Tax ke saath total **₹86,100** hai.
+c155 ok  The total including tax is **₹181,440**.
+c256 ok  Nahi. Is invoice ka total Rs 47,040 hai, jo Rs 50,000 se kam hai. Handbook ke mutabik e-wa
+c284 ok  Polyester yarn par rate card ke hisaab se GST 12% hai. 100 metres × ₹140 = ₹14,000; GST ₹1
+told: 4 of 4
+```
+
+Write `clearer` in place of `told`, and you see the round before: 1 or 2 of 4 for us. (Each run of four costs about 10,000 tokens of your day's 200,000.)
+
+**Now a round of your own.** Can a better sentence do it alone? Write yours into `CLEARER`, at the top of `rounds.py`, and play `clearer` again with the same four.
+We tried three more on all thirteen. One told the model to look at every message of the trader, not only at the last: 9 of 13, and one English trader got a Hinglish
+answer. One also gave an example of Hinglish: 8 of 13. One stood at the very end of the prompt: 9 of 13.
+
+Read the replies too, not only the marks. One of ours was "Tax sahit total ₹86,100 hai." That is good Hinglish, but only "hai" is on the grader's list, and the
+grader wants two such words, so it said BAD. When the grader is wrong, repair the grader first, and then play every round again.
+
+Before anybody celebrates 13 of 13:
+
+- **Thirteen cases are few.** Five repaired and none broken is what a coin does in 1 of 16 tries: McNemar's p is 0.06 (chapter 14). With six repaired it is 0.03.
+- **The repair and the grader use the same word list, `HI_Q`.** When it takes a Hinglish message for an English one, both are wrong together, and the table
+  still says 13 of 13. Read some replies yourself.
+
+**The other findings:**
+
 - **The change of mind becomes a golden case** (chapter 9) with a check of the books (chapter 17): after a change, there is one invoice with
   the new quantity. The repair is a tool, `update_invoice` or `cancel_invoice`, and a rule in the prompt that says when to use it.
 - **Ask whether real traders do this.** A simulator can invent situations that never happen. Changing an order is common in a cloth
@@ -250,7 +299,7 @@ too.)
 You change how Ledgerline drafts e-way bills, and you test it on last turns like c010's. Why must the books be restored
 before the last turn?
 :::
-- [ ] Without a database file the replay server cannot find the recordings of the last turn
+- [ ] The database also keeps the earlier messages, and `bot.answer()` reads them from there
 - [ ] The restored invoice is needed so that the new reply is written in the trader's language
 - [x] The history says that an invoice exists, and the tool has to find it in the books
 :::explain
@@ -295,7 +344,8 @@ You can now:
 - read a prompt change as repairs and breaks, and say whether the sample is large enough to decide;
 - look behind a good mark, and see when the answer itself got worse;
 - build a simulated user from a role and a goal, limit its turns, and read its conversations;
-- grade simulated conversations by their end state, and turn new failures into golden cases.
+- grade simulated conversations by their end state, and turn new failures into golden cases;
+- repair in rounds: change one thing, play the same cases again, and trust the number more than the better sentence.
 
 Next, chapter 20: the suites that you built become a gate before each release.
 :::

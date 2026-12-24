@@ -115,7 +115,8 @@ no entries:      refused, the rate card is empty, there is nothing to lock
 **The cases.** Write at least 20 tuples in `tuples.yaml`; g01 is there already. Take the scenarios from what you read in the
 last chapters. Every task, persona and language needs a case, and so does every failure mode: `wrong_language`,
 `other_trader`, `wrong_fact`, `duplicate_action` and `unsafe_help`. Some cases should simply work, with `mode: none`. Every
-tuple says all seven things: `id`, the three dimensions, `mode`, `scenario` and `expect`.
+tuple says all seven things: `id`, the three dimensions, `mode`, `scenario` and `expect`. Keep the quotes round the last two:
+inside the curly brackets, a comma ends a text that has none.
 
 **The lock.** Finish `build(spec)` in `golden.py`. It gets what `tuples.yaml` holds and returns two things:
 
@@ -200,7 +201,11 @@ lab-chat 29 13
    we want variety.
 5. The reply is plain text. Sometimes the model puts a line break at its end, like the `\n` above. `text.strip()` removes
    spaces and line breaks at both ends.
-6. These 42 tokens count towards your daily budget of 50,000. You may make 60 calls a minute.
+6. These 42 tokens count towards your daily budget of 200,000. You may make 60 calls a minute.
+7. In a project of your own, one more setting is needed. gpt-6-luna can think before it answers, and it does so at the level `medium` unless you say
+   otherwise. The gateway switches that off here. With your own OpenAI key, add `reasoning_effort="none"` to the call. Without it, `temperature=0`
+   stops with `Unsupported value: 'temperature' does not support 0 with this model`, and an agent like Ledgerline may not use its tools: `function tools
+   conflict with the requested 'reasoning_effort' in Chat Completions`.
 :::
 
 :::step{type=task task=synthetic_messages title="Your turn: messages from tuples, with the real model" file="09-golden-set/synth.py" line="38-43"}

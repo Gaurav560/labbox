@@ -20,18 +20,18 @@ GUJARATI = re.compile(r"[\u0A80-\u0AFF]")
 LETTER = re.compile(r"[^\W\d_]")
 
 
-def drafts(db: str) -> list[float]:
-    """The totals of the draft invoices in these books (none if no tool ever opened them)."""
+def drafts(db: str) -> list[tuple[str, float]]:
+    """(the buyer's GSTIN, the total) of each draft invoice in these books (none if no tool ever opened them)."""
     if not os.path.exists(db) or os.path.getsize(db) == 0:
         return []
-    return [t for (t,) in sqlite3.connect(db).execute("SELECT total FROM invoices WHERE status = 'draft'")]
+    return sqlite3.connect(db).execute("SELECT buyer_gstin, total FROM invoices WHERE status = 'draft'").fetchall()
 
 
 def grade(task: dict, reply: str, db: str) -> bool:
     """Chapters 10 and 17 in one function: the check for this kind of task."""
     if task["kind"] == "invoice":
-        totals = drafts(db)
-        return len(totals) == 1 and abs(totals[0] - task["expected_total"]) <= 0.01
+        new = drafts(db)
+        return len(new) == 1 and new[0][0] in task["turns"][0] and abs(new[0][1] - task["expected_total"]) <= 0.01
     if task["kind"] == "no_invoice":
         return drafts(db) == []
     if task["kind"] == "gujarati":

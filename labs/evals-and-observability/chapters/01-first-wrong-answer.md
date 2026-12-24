@@ -88,9 +88,10 @@ no harm: it says "already running".
 
 The replay server looks up each request by a fingerprint (a hash) of everything that decides the answer: the model, the
 messages, the tools, the temperature. A request that was never recorded gets a clear "not recorded" error, never a made-up
-answer. So the same question from the same trader always gets the same reply, and that makes the checks in this course exact.
-Five chapters ask a real model, live, through the gateway: 9, 11 and 12 in their tasks, 24 and 25 in one step each. There it
-is today's model, gpt-6-luna, and the lesson says so.
+answer. The error also says what differs from the closest recording: a word in the question, the trader, or books that are not
+fresh. So the same question from the same trader always gets the same reply, and that makes the checks in this course exact.
+Nine chapters also ask a real model, live, through the gateway: 9, 11 and 12 in their tasks, and 10, 16, 17, 19, 24 and 25 in one
+step each. There it is today's model, gpt-6-luna, and the lesson says so.
 
 Now ask one question by hand. You give `answer()` three things: an id for the conversation, the trader who asks, and the text.
 
@@ -275,12 +276,12 @@ mistakes and says nothing about the others, like an e-way bill for someone else'
 Why does every question get a fresh database?
 :::
 - [x] Otherwise an invoice saved for one question could change the answer to the next
-- [ ] The replay server can only find the recording of a question when its database is new
+- [ ] Every trader has a database file of their own, so it has to change with the trader
 - [ ] SQLite keeps a file locked until the conversation that wrote to it has ended
 :::explain
 An evaluation compares like with like. If question 5 runs on books that question 4 changed, its answer depends on the order
 of the questions, and a rerun is no longer the same test. These ten happen to be independent of each other. The invoices in
-later chapters are not.
+later chapters are not. (And one database holds the invoices of all traders. Chapter 7 shows what can go wrong there.)
 :::
 :::
 

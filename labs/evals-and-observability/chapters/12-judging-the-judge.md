@@ -229,16 +229,17 @@ nothing about which answers you have read, and the gateway knows nothing about i
 :::
 
 :::step{type=deep-dive title="Go deeper: validating judges in practice"}
-- **Measure your judge on dev too.** `python judge.py dev` writes `verdicts_dev.jsonl`: 90 calls and about 32,000 tokens, more than half of a
-  day's budget, so keep it for a day without other model tasks. Then `judge_metrics` tells you the rest.
+- **Measure your judge on dev too.** `python judge.py dev` writes `verdicts_dev.jsonl`: 90 calls and about 32,000 tokens, a
+  sixth of a day's budget. Then `judge_metrics` tells you the rest.
 - **Read the disagreements.** Each false alarm and each missed failure has a critique. Group them as in chapter 8. They show
   what the instructions leave unclear, and sometimes a label that is wrong.
 - **The same call can give two verdicts.** c175 was "pass" in two of our repeated calls and "unknown" in the others, at temperature 0. A
   verdict close to the edge moves; an average over many answers moves much less.
 - **Re-validate.** A judge measured in December may drift when the product changes (new answer styles) or when the judge's model is
   replaced. Keep labelling a few answers a week and measure again.
-- **GitHub's practice.** GitHub's Copilot team checks answers to more than a thousand technical questions with a judge model, and audits
-  that judge's verdicts routinely: a judge is only as good as its last check.
+- **GitHub's practice.** GitHub's Copilot team tests models on more than a thousand technical questions. Simple true-or-false ones are
+  graded by a program, the harder answers by a judge model. The team audits that judge's verdicts routinely: a judge is only as good as
+  its last check.
 - **Sources:** Shankar et al., "Who Validates the Validators?" (2024); Husain and Shankar, LLM evals FAQ; Husain, "Using LLM-as-a-Judge";
   GitHub engineering blog on Copilot's offline evaluations (January 2025).
 :::

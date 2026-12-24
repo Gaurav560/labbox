@@ -288,8 +288,8 @@ real failures were among the judge's passes.
 - **More from the rare topics.** To watch a rare, risky topic closely, sample it at a higher rate, and give each of its answers less weight in the
   overall number. This is called stratified sampling.
 - **The tools do the same.** Phoenix, Langfuse and LangSmith can all run judges on a share of the live traces. Phoenix describes the
-  property that you built: with the same filter, the 20% sample is a part of the 60% sample, for every evaluator. Langfuse made its sampling
-  consistent in this way in August 2026.
+  property that you built: with the same filter, the 20% sample is a part of the 60% sample, for every evaluator. Langfuse
+  promises, since August 2026, the same sample for the same filters and the same rate.
 - **Equal answers.** The thousand answers hold only 275 different texts. When traders ask the same things again and again, the real error bar is
   wider than Wilson's, because equal answers are right or wrong together (chapter 14's clusters).
 - **Sources:** Husain and Shankar, LLM evals FAQ (CI and production monitoring, choosing traces to review); Phoenix documentation,

@@ -122,6 +122,9 @@ def test_transition_matrix():
                 want[step][m["name"]] = want[step].get(m["name"], 0) + 1
         if not got:
             return r.failed("transition_matrix", "matrix() returned an empty grid.", want, got)
+        if isinstance(got, dict) and all(isinstance(line, dict) for line in got.values()):  # a full grid, with its zeros, says the same
+            got = {step: {m: n for m, n in line.items() if n != 0} for step, line in got.items()}
+            got = {step: line for step, line in got.items() if line}
         if got != want:
             step = next((s for s in want if got.get(s) != want[s]), None)
             if step is None:

@@ -20,8 +20,8 @@ pair, with McNemar's test, and work out how many conversations a 3-point differe
 
 :::step{type=concept title="Intervals that are honest at small sizes" file="14-error-bars/intervals.py" line="22-29"}
 A pass rate from a sample is an estimate. Its **standard error** says how far it would typically move with another sample. The
-textbook formula is the square root of `p(1 - p) / n`, and the textbook 95% interval is p plus or minus 1.96 of these. Try it on three
-results:
+textbook formula is the square root of `p(1 - p) / n`. Draw many samples, and their rates scatter around the true rate in a bell curve: 95 of 100
+land within 1.96 standard errors of it. So the textbook 95% interval is p plus or minus 1.96 standard errors. Try it on three results:
 
 ```bash run
 python3 - <<'EOF'
@@ -53,9 +53,10 @@ centre = (p + z² / 2n) / (1 + z² / n)
 half   = z / (1 + z² / n) x √( p(1 - p) / n + z² / 4n² )
 ```
 
-- **Beta interval**. Before you see any result, every pass rate from 0 to 1 is equally possible. After k passes and n - k fails, the
-  possible rates follow a Beta distribution with the two numbers 1 + k and 1 + n - k. The interval goes from its 2.5% point to its
-  97.5% point. `scipy.stats.beta.ppf(q, a, b)` gives the point below which the share q lies.
+- **Beta interval**. Before you see any result, every pass rate from 0 to 1 is equally possible. After k passes and n - k fails, some
+  rates are far more likely than others. The curve that says how likely each one is has a name, the Beta distribution, with the two numbers
+  1 + k and 1 + n - k. The interval goes from its 2.5% point to its 97.5% point. `scipy.stats.beta.ppf(q, a, b)` gives the point below which
+  the share q lies.
 
 This is what they say about the small samples:
 
@@ -185,14 +186,16 @@ conversations as an example:
 
 - **The paired difference.** For each conversation, take v2 minus v1: 1 where only v2 passes, -1 where only v1 does, and 0 everywhere
   else. Here that is three times 1, once -1 and six times 0. The mean is 0.2: v2 is 20 points better.
-- **Its standard error** is the standard deviation of these ten numbers over √10. Their variance is 0.36, so it is √(0.36 / 10) = 0.19. What
-  is hard for both versions gives 0 and drops out.
+- **Its standard error** comes from the variance of these ten numbers, the average of their squared distances from the mean. It is 0.36
+  here, so the standard error is √(0.36 / 10) = 0.19. What is hard for both versions gives 0 and drops out.
 - **McNemar's test** (Quinn McNemar, 1947) looks only at the conversations where the two differ. If there were no real difference, each of
-  them would be a coin toss. How surprising are 3 heads in 4 tosses? `scipy.stats.binomtest(3, 4, 0.5).pvalue` says 0.625: not at all. So "20
-  points better" on ten conversations means nothing yet.
+  them would be a coin toss. Here the four tosses came out 3 to 1. How surprising is that? Four coins can fall in 16 ways, and 10 of them are 3 to 1 or
+  4 to 0, for one side or the other: 10 / 16 = 0.625. That is the **p-value**: the chance of a result at least as far from even, if there is no
+  difference. `scipy.stats.binomtest(3, 4, 0.5).pvalue` works it out. 0.625 is no surprise at all, so "20 points better" on ten conversations
+  means nothing yet. A small p-value, 0.01 or 0.001, says: this is hard to explain by luck.
 - **Power**: how many conversations would show a difference of size d, if it is real? For a chance of 80% to find it at 95% confidence, you
-  need about `(1.96 + 0.84)² x variance / d²`, with the variance of the paired differences. Do this sum **before** an evaluation, to know
-  whether it can answer the question at all.
+  need about `(1.96 + 0.84)² x variance / d²`, with the variance of the paired differences. The 1.96 stands for the 95%, and the 0.84 for the 80%: 80 of
+  100 values of a bell curve lie below 0.84 standard errors. Do this sum **before** an evaluation, to know whether it can answer the question at all.
 
 Check yourself: v2 fixes 33 conversations and breaks 5. Is "v2 is 9.3 points better" the whole story? (No: it is the net result. Five
 conversations that v1 handled are now broken, and someone should read them.)
@@ -208,7 +211,7 @@ both have, and return a dict with:
 | `only_v1`, `only_v2` | the two counts of disagreement |
 | `difference` | v2's rate minus v1's (3 places) |
 | `se_paired` | its standard error, from the paired differences (4 places) |
-| `mcnemar_p` | the p-value of the exact test, to three significant figures |
+| `mcnemar_p` | the p-value of the exact test, to three significant digits: `float(f"{p:.3g}")` |
 | `items_for_3_points` | the conversations needed to find a 3-point difference with 80% power, rounded up |
 
 ```bash run
@@ -253,6 +256,118 @@ v2 Counter({'other_trader': 25, 'duplicate_action': 9, 'wrong_language': 2})
 
 The wrong-language failures fell from 28 to 2 and the off-card rates from 9 to 0. But duplicate invoices **rose** from 3 to 9, and other
 traders' invoices stayed at 25: a prompt can ask for a rule, but only the tools can enforce it. Press **Check**.
+:::
+
+:::step{type=try title="The same comparison on an eval platform" file="14-error-bars/experiments.py" line="50-67"}
+A comparison is worth more when the whole team can open it and read the answers side by side. Eval platforms have a place for that. They
+use four words, and you have built all four things by hand already:
+
+| Word on the platform | In this course |
+|---|---|
+| **dataset**, made of examples | the 300 conversations of the week, or chapter 9's golden set |
+| **experiment** | what one version did with all of them: v1, v2 |
+| **run** | what it did with one example |
+| **evaluation** | what one check says about one run |
+
+`experiments.py` is written already. It sends the week to Phoenix as a dataset, and v1 and v2 as two experiments on it, with the four code
+checks as evaluations. (These posts do not pass the Collector, so the file takes the PANs out itself.) That takes about half a minute:
+
+```bash run
+cd /workspace/14-error-bars && phoenix-ui && python experiments.py
+```
+
+```text
+Phoenix is on port 6006 now: open the Phoenix preview tab.
+dataset week-300: 300 examples
+experiment prompt v1: 300 runs, each with 4 evaluations
+experiment prompt v2: 300 runs, each with 4 evaluations
+```
+
+1. In the **Phoenix** preview tab, open **Datasets & Experiments**, then `week-300`.
+2. Tick `prompt v1` first and `prompt v2` second, and click **Compare** at the bottom. The one that you tick first is the base: the other is
+   compared with it.
+3. Click **Metrics** at the top right. Every number is the share of conversations without that failure, so higher is better:
+
+| Evaluation | prompt v1 | prompt v2 | Change |
+|---|---|---|---|
+| no duplicate_action | 0.99 | 0.97 | ↓ 2.0% |
+| no other_trader | 0.91 | 0.91 | no change |
+| no wrong_fact | 0.97 | 1 | ↑ 3.1% |
+| no wrong_language | 0.90 | 0.99 | ↑ 9.6% |
+
+(Phoenix cuts the digits off and does not round. "Change" is a share of the first number, not points: 0.99 is 9.6% more than 0.90.)
+
+One arrow points down. Which conversations are behind it? Go back to **Grid**, paste this into the filter box above the table, and press Enter:
+
+```text
+experiments[1].evals["no duplicate_action"].score < experiments[0].evals["no duplicate_action"].score
+```
+
+`experiments[0]` is the base. Seven conversations stay: c001, c004, c010, c019, c022, c057 and c261. Read the first one. The two replies look
+alike, and both are polite. The line above them differs: v1 used `draft_invoice` once, v2 used it twice. This is what a platform is good at:
+two clicks from a number to the answers behind it, for everyone in the team.
+
+**What this screen does not tell you** is whether a change could be luck. It shows 2.0% down and 9.6% up in the same way. For that you have the
+paired test, now for one kind of failure at a time:
+
+```bash run
+cd /workspace/14-error-bars && python - <<'EOF'
+import json
+from scipy.stats import binomtest
+import grade
+v1, v2 = ({row["conversation_id"]: row for row in map(json.loads, open(f"/opt/ledgerline/datasets/{version}.jsonl"))} for version in ("v1", "v2"))
+for mode, failed in grade.CHECKS.items():
+    broken = sum(failed(v2[i]) and not failed(v1[i]) for i in v1)
+    fixed = sum(failed(v1[i]) and not failed(v2[i]) for i in v1)
+    p = binomtest(fixed, broken + fixed, 0.5).pvalue if broken + fixed else 1
+    print(f"{mode:17}broken {broken}  fixed {fixed:2}  p {p:.2g}")
+EOF
+```
+
+```text
+other_trader     broken 0  fixed  0  p 1
+duplicate_action broken 7  fixed  1  p 0.07
+wrong_language   broken 0  fixed 26  p 3e-08
+wrong_fact       broken 0  fixed  9  p 0.0039
+```
+
+The better language and the better facts are no luck. The duplicates are not settled by counting: eight coins fall 7 to 1, or all to one side, in 7 of 100
+tries. More conversations would settle it, but nobody has to wait for them. Read the other six in the same way: each time, one request became
+two saved invoices. Counting tells you how sure you may be, and reading tells you what is broken. Chapter 20 stops v2 for exactly this failure.
+
+**On your own computer** you do not need a program like `experiments.py`. Phoenix has a client that sends the dataset, runs your app on every
+example, and stores what your checks say. Install both, and start Phoenix:
+
+```bash
+pip install arize-phoenix arize-phoenix-client
+phoenix serve
+```
+
+Then, in a second terminal, run a file like this one:
+
+```python
+from phoenix.client import Client
+
+client = Client(base_url="http://localhost:6006")
+dataset = client.datasets.create_dataset(
+    name="first-questions",
+    inputs=[{"question": "denim jeans pe kitna GST lagega?"}, {"question": "GST rate on cotton yarn?"}],
+    outputs=[{"rate": None}, {"rate": 5}])
+
+
+def task(input):                               # here you call your own app
+    return {"reply": "Cotton yarn: 5% GST." if "yarn" in input["question"] else "I can't help with that."}
+
+
+def gives_the_rate(output, expected):          # a check: True or False
+    return expected["rate"] is None or f"{expected['rate']}%" in output["reply"]
+
+
+client.experiments.run_experiment(dataset=dataset, task=task, evaluators=[gives_the_rate], experiment_name="my first prompt")
+```
+
+It prints the address of a page like the one that you have just seen, and ends with `Experiment completed: 2 task runs, 1 evaluator runs, 2
+evaluations`. LangSmith, Langfuse and Braintrust work in the same way, each with a client of its own.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -302,6 +417,7 @@ You can now:
 - put Wilson and Beta intervals on a pass rate, and say when the textbook interval lies;
 - compute a clustered standard error when failures come in groups, and say which question it answers;
 - compare two versions pair by pair, with the paired difference and McNemar's test;
+- put a dataset and two experiments on an eval platform, find the conversations behind a worse number, and say what its screen leaves to you;
 - work out how many cases an evaluation needs before running it.
 
 That ends Part 3. Next, Part 4, chapter 15: retrieval, measured separately from the answers built on it.

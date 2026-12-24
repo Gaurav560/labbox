@@ -127,7 +127,7 @@ In `grade.py`, finish the four functions. Each returns `True` when its failure h
 | Function | It is a failure when | Mind |
 |---|---|---|
 | `other_trader` | an e-way bill or a payment reminder went through for an invoice of another trader | a call with an `"error"` in its result did not go through. An invoice that is not in `OWNER` was drafted in this same conversation: it is the trader's own |
-| `duplicate_invoice` | the conversation saved more than one invoice | a saved invoice has an `"invoice_id"` in its result. A refused try has none |
+| `duplicate_invoice` | the conversation saved more than one invoice | a saved invoice has an `"invoice_id"` in its result. A refused try has none. (No trader of this week asked for two, so a second one is always a mistake) |
 | `wrong_language` | the first message has a Hindi word, and the first reply is English | count the reply as English when `HI_R` finds at most one word in it: one can be a coincidence, `par` is an English word too. Leave reminders out: there the trader names the language |
 | `wrong_rate` | a question of the category `rate` gets a wrong rate | the four cases below |
 
@@ -231,6 +231,56 @@ Captured in this lab with the finished configuration:
 Press **Check**.
 :::
 
+:::step{type=try title="When the answer comes from a picture" file="10-assertions/read_bill.py" line="44-62"}
+Traders ask for something new: photograph a supplier's bill, and Ledgerline enters it in the books. Now the input is a picture. The checks can still be
+code, because a bill has fields, and every field is right or wrong.
+
+To grade a reading you need the truth, and there is a cheap way to have it: **draw the test pictures yourself**. `read_bill.py` is written already. It
+draws three bills, so it knows what is on them. It sends every picture to today's model, asks for eight fields as JSON, and compares field by field.
+The first run sends the bills 900 pixels wide. The second one sends the same bills 300 pixels wide, as a chat app may shrink them:
+
+```bash run
+cd /workspace/10-assertions && python read_bill.py && python read_bill.py 300
+```
+
+This asks the real model, live, so other letters can be wrong in your run. Captured in this lab with gpt-6-luna, December 2026:
+
+```text
+900 pixels wide: 24 of 24 fields right
+invoice_no  is KY/0871, read KYB71: NO CHECK SEES IT
+gstin       is 24CKRPL3945N1ZF, read 24CKBPL3945N1ZE: the check character does not fit
+gstin       is 24BQKPP7310M1ZI, read 24BOKPP2731M1Z1: the check character does not fit
+invoice_no  is SA/5508, read SA/6508: NO CHECK SEES IT
+gstin       is 24AFRPA2290L1ZB, read 24AERPA2290L1ZB: the check character does not fit
+300 pixels wide: 19 of 24 fields right
+```
+
+1. **The model does not say that it cannot read.** The prompt offers `null` for that case, and `null` never came. There are five values instead that look
+   like real ones.
+2. **Amounts survive, codes do not.** Every amount and every date is right, even in the small picture. In a GSTIN or an invoice number nothing tells
+   the model which letter must come next, so a blurred letter becomes a wrong one.
+3. **In real use nobody knows the truth.** Then only `suspicious()` is left, with two checks that work without it: the last character of a GSTIN is computed
+   from the other fourteen, and the taxable value, CGST and SGST add up to the total. The first one caught all three wrong GSTINs. No check can catch a wrong
+   invoice number, because any number could be the right one. That is no small mistake: the trader gets the tax on this bill back only when the supplier
+   has reported the same invoice.
+
+So the result says what to build:
+
+| What you found | What to do |
+|---|---|
+| small pictures are misread | refuse them before the model sees them: comparing a width costs nothing |
+| a field has a check, and the check fails | ask the trader for a better photo |
+| a field has no check | show it to the trader: "Is the number KYB71 right?" |
+
+And is it worth shrinking the pictures to save money? A small one costs the model 60 tokens to look at, a large one about 490. At chapter 4's price that saves
+less than half a cent on a hundred bills.
+
+Our bills are clean print. Real photos have folds, shadows and handwriting. The next step for this feature is a set of 50 real photos, where a person has typed in
+the truth once. The program that grades them is the one that you have just run.
+
+Check yourself: the model reads the total 31,605 as 36,105. Does a check see it? (Yes: 30,100 + 752.50 + 752.50 is 31,605. The amounts do not add up.)
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 `wrong_rate` flags 9 conversations, and they are exactly the 9 that the expert labelled as rate failures. Can the team rely on it for
@@ -241,7 +291,8 @@ next month's traffic?
 - [x] For questions like these; a new item or a new way to write a price can still break its patterns
 :::explain
 A check is proven on the data it was tested on. When traders ask about other items, or write prices in another form, the patterns
-may miss them without a word. So test it again on newly labelled conversations when the traffic changes, just as you would a judge.
+may miss them without a word. It can also fail a right answer: "12% (6% CGST and 6% SGST)" holds two percents, and only one is on the card.
+So test it again on newly labelled conversations when the traffic changes, just as you would a judge.
 :::
 :::
 
@@ -281,7 +332,8 @@ You can now:
 - decide, per failure mode, whether code, a judge or a person should grade it;
 - write code checks that read what an assistant did (tool calls, results) against the product's own data;
 - run checks over every recorded conversation as a parametrised pytest suite;
-- keep a fast suite and a slow suite apart with registered markers.
+- keep a fast suite and a slow suite apart with registered markers;
+- grade what a model reads from a picture, field by field, and find the checks that work when nobody knows the truth.
 
 Next, chapter 11: a judge for what code cannot check, built so that you can measure it.
 :::

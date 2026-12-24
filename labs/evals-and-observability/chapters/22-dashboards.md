@@ -121,6 +121,73 @@ evenly. For tools it says 168.6 ms where the truth is 10.1: most tool calls take
 histogram sees only as finely as its buckets.** Tools would need small bounds of their own. Press **Check**.
 :::
 
+:::step{type=try title="A dashboard to look at" file="22-dashboards/board.py" line="32-52"}
+Your `dashboard.py` prints numbers. A team wants to see them as lines, day after day. Which lines? Four questions are enough to begin with:
+
+| Question | What answers it |
+|---|---|
+| How many ask? | answers a day |
+| How long do they wait? | the p50 and the p95 of whole answers |
+| What does it cost? | tokens and money a day |
+| Is it right? | the share of conversations that pass your checks |
+
+The first three are on the dashboard of every web service. The fourth is yours to bring, because no server knows it: a wrong answer takes as long as
+a right one, and it does not look like an error.
+
+Phoenix draws a dashboard for every project. `board.py` is written already, and gives it two weeks to draw: the recorded week with prompt v1, and then
+the same questions with chapter 20's repaired v2. The times and the tokens are the recorded ones of the model calls (the tools' time is left out). The
+days are moved, so that the second week ends yesterday. For every conversation it also sends what the code checks say:
+
+```bash run
+cd /workspace/22-dashboards && phoenix-ui && python board.py
+```
+
+```text
+Phoenix is on port 6006 now: open the Phoenix preview tab.
+week 1, v1: 300 conversations, 236 pass the code checks
+week 2, v2_fixed: 300 conversations, 273 pass the code checks
+```
+
+Phoenix needs about half a minute to store the 1,833 spans. Then, in the **Phoenix** preview tab:
+
+1. Open **Dashboards**, and choose the project `two-weeks` at the top left.
+2. Click **Last 7 Days** at the top right, type `15d`, and press Enter.
+
+These four charts answer the four questions. `code checks` is far down on the page:
+
+| Chart | Week 1, prompt v1 | Week 2, after the release |
+|---|---|---|
+| Traces | 43 to 47 answers a day | 43 to 47 answers a day |
+| Trace latency, P50 | 2.5 to 2.9 seconds | 2.6 to 2.9 seconds |
+| Cost | about 1 cent a day | about 1 cent a day |
+| `code checks` | 0.72 to 0.88 | 0.86 to 0.95 |
+
+Cover the last chart with your hand. The others show two healthy weeks that look alike. Nobody would guess that in the first of them one conversation in
+five went wrong.
+
+**One day is not a trend.** In the first week the line falls from 0.88 to 0.72, and nobody had changed anything. A day has 43 conversations, and chapter 14's
+interval for so few is about 12 points to each side. In the same way the P95 climbs above 7 seconds on the first day of the second week, and is back the
+day after: with 45 answers a day, it rests on the two or three slowest ones. So look at the level of a week, not at the step from one day to the next. The
+alert rules in the next steps wait for the same reason.
+
+**From a line to the conversations.** Open **Tracing**, then `two-weeks`. Set the time to `15d` again, put this into the filter box in place of
+`parent_id is None`, and press Enter:
+
+```text
+evals["code checks"].label == "other_trader"
+```
+
+On the right, **Stats** counts 50 traces: 25 from each week. The release mended the language and the rates. It did not touch these: Ledgerline still writes
+reminders and e-way bills for the invoices of other traders. Click one and read it. Chapter 26 comes back to them.
+
+Two things to know when you build this for your own app:
+
+- **Prices are found by name.** Phoenix has a price list inside. It knows `gpt-4o-mini`, but not our gateway's alias `lab-chat`, so `board.py` sends the
+  name of the model as well. When a dashboard shows $0, look at the name first.
+- **Every road needs the redaction.** These spans go to Phoenix without passing the Collector, so `masked()` takes the PANs out here. Chapter 14's
+  `experiments.py` does the same.
+:::
+
 :::step{type=concept title="Alerts that people trust" file="22-dashboards/rules.yml" line="1-19"}
 An alert rule has a condition in PromQL and a time for which it must hold. This one opens a ticket when the median search of the handbook takes more
 than 2 seconds, for 15 minutes:
@@ -244,8 +311,57 @@ past: that is what the test "a good day, then slow" catches.
 :::
 
 :::step{type=deep-dive title="Go deeper: dashboards and alerts in practice"}
-- **The whole setup.** In production, Prometheus runs beside the Collector, fetches `:8889` every few seconds and evaluates `rules.yml`. Grafana draws
-  the same quantiles, and Alertmanager sends the pages and tickets. The rules that you tested here work there unchanged.
+**Prometheus and Grafana on your own computer.** In production, Prometheus runs beside the Collector, fetches `:8889` every few seconds and evaluates
+`rules.yml`. Grafana draws the same quantiles as lines. Your two files work there as they are, apart from one address. This lab's machine has neither program, so
+this part is for your own computer, with Docker on it. We tried it in December 2026 with the versions below.
+
+Copy your `collector.yaml` and `rules.yml` into a new folder. In the copy of `collector.yaml`, write `0.0.0.0` in place of both `127.0.0.1`: inside a container
+`127.0.0.1` is only the container itself, and nobody else could reach the Collector. Then add two files. `prometheus.yml` says where the numbers are, and which rules to watch:
+
+```yaml
+global:
+  scrape_interval: 5s
+rule_files: [rules.yml]
+scrape_configs:
+  - job_name: ledgerline
+    static_configs:
+      - targets: ["collector:8889"]
+```
+
+`compose.yaml` starts the three programs. Each can reach the others by the name of its service, as in `collector:8889`:
+
+```yaml
+services:
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/collector.yaml"]
+    volumes: ["./collector.yaml:/etc/collector.yaml"]
+    ports: ["127.0.0.1:4320:4320"]
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml", "./rules.yml:/etc/prometheus/rules.yml"]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:13.4.1
+    ports: ["127.0.0.1:3000:3000"]
+```
+
+Run `docker compose up -d` in that folder, and let your app send its spans to `http://localhost:4320/v1/traces`. (Does its span have another name? Then write that
+one in `rules.yml` in place of `invoke_agent ledgerline`.) Now look:
+
+1. `http://localhost:9090/alerts` lists your two rules as inactive. The one on the pass rate stays so until your job of chapter 21 sends `ledgerline_judge_pass_lower`.
+2. Open Grafana at `http://localhost:3000`. The first time, the name and the password are both `admin`, and it asks for a new password.
+3. Click **Connections**, **Data sources**, **Add data source**, **Prometheus**. The URL is `http://prometheus:9090`. **Save & test** has to answer
+   "Successfully queried the Prometheus API."
+4. Click **Dashboards**, **New**, **New dashboard**, then the small chart with the blue plus, then **Configure visualization**. Set the time at the top to **Last 15 minutes**.
+5. Switch **Builder** to **Code**. Paste the condition of your first rule without its limit `> 8000`, and press Shift+Enter. The p95 is a line now. Choose
+   **Time series** on the right, then **Save**.
+
+`docker compose stop` stops all three. `docker compose down` deletes the containers, and your dashboard with them. The messages to a chat or a phone come from
+one more program, Alertmanager.
+
+More from practice:
+
 - **From a peak to a trace.** A histogram bucket can carry the ids of a few example traces, called **exemplars**. Then a peak on the dashboard leads straight
   to a slow trace in Phoenix. The connector adds them with `exemplars: enabled: true`.
 - **Tokens are metrics too.** The library of chapter 3 sends `gen_ai.client.inference.duration` and counters such as
@@ -261,6 +377,7 @@ You can now:
 
 - turn traces into metrics with the Collector's span_metrics connector;
 - compute quantiles from histogram buckets as Prometheus does, and choose buckets that can see what you measure;
+- put the four questions on one dashboard (how many, how long, how much, and is it right), and go from a line to the conversations behind it;
 - write alert rules on what traders feel, with times that keep them quiet when nothing is wrong;
 - test alert rules without a server, before they wake anybody.
 

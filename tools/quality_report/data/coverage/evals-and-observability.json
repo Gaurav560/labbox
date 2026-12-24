@@ -1,0 +1,250 @@
+{
+ "lab": "evals-and-observability",
+ "topics": [
+  {
+   "topic": "Why 'it worked when we tried it' proves nothing; the kinds of evaluation",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-first-wrong-answer.md: It worked when we tried it; Your turn: ten questions from the first week; Three levels of evaluation; What the assertions did not see",
+   "why": ""
+  },
+  {
+   "topic": "Traces and spans: recording every model and tool call",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-spans-by-hand.md: A span, and the GenAI names; Your turn: a span for every model call; Your turn: one turn, one trace; 03-collector.md: Your turn: what the library sends",
+   "why": ""
+  },
+  {
+   "topic": "OpenTelemetry as the common format, and a Collector that feeds several tools",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-collector.md: Receivers, processors, exporters; Worked example: a pipeline with one exporter; Your turn: one pipeline, three destinations",
+   "why": ""
+  },
+  {
+   "topic": "Tokens, money and waiting time per answer",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-tokens-and-money.md: Where the money goes; Your turn: the week's bill; Waiting time: percentiles, not averages; Your turn: who waited longest, and why",
+   "why": "The week's numbers were computed again from the recorded traces and are right; the time to the first token is still only explained, because Ledgerline does not stream."
+  },
+  {
+   "topic": "Following one conversation and one user through the traces",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-sessions-and-pii.md: Baggage: context that every span can read; Your turn: ids on every span; Your turn: no PAN leaves the lab",
+   "why": ""
+  },
+  {
+   "topic": "Personal data in traces: what to record, what to hide",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-sessions-and-pii.md: Content capture: the messages on the spans; See the leak; Worked example: masking in the Collector; Your turn: no PAN leaves the lab",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Choosing which conversations to read",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-week-of-traffic.md: Random and on purpose; Worked example: a sample you can draw again; Your turn: the hundred to read; 21-live-traffic.md: A queue for the person who reviews; Your turn: forty answers for a person",
+   "why": ""
+  },
+  {
+   "topic": "Error analysis: reading conversations, writing notes, naming and counting failures",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-open-coding.md: Open coding: notes before categories; Your turn: label thirty, then measure; 08-axial-coding.md: Axial coding: from notes to modes; Your turn: Ledgerline's failure modes; Your turn: the transition failure matrix",
+   "why": ""
+  },
+  {
+   "topic": "Letting a model help with the reading and grouping",
+   "before": "partly",
+   "now": "partly",
+   "where": "08-axial-coding.md: Go deeper: taxonomies in practice",
+   "why": "Still one short paragraph (a model can propose groups, a person decides the names); nothing is shown or run."
+  },
+  {
+   "topic": "Human labels: a review screen, and how far two reviewers agree",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-open-coding.md: Your turn: the annotation screen; Do two readers agree?; Your turn: label thirty, then measure; Where you and the expert differ; The same labels on a shared screen",
+   "why": "More than before: the learner now also labels in a shared review screen in the browser (Phoenix) and reads the labels back with a program."
+  },
+  {
+   "topic": "A fixed test set built from requirements and real failures",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-golden-set.md: Dimensions and tuples; Worked example: a lock for a file; Your turn: twenty cases, locked",
+   "why": ""
+  },
+  {
+   "topic": "Made-up test messages before real users exist",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-golden-set.md: Letting a model write the messages; Worked example: one call to the real model; Your turn: messages from tuples, with the real model",
+   "why": ""
+  },
+  {
+   "topic": "Checks written in code",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-first-wrong-answer.md: Your turn: three assertions; 10-assertions.md: A check per mode, over real conversations; Worked example: a check for a new mode; Your turn: four code checks; Your turn: two speeds",
+   "why": ""
+  },
+  {
+   "topic": "A model as judge: one question, pass or fail, with the facts beside it",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-writing-a-judge.md: A judge you can measure; Worked example: a judge for another failure mode; Worked example: write down what the expert knows; Your turn: a judge for one failure mode",
+   "why": ""
+  },
+  {
+   "topic": "Checking the judge against people",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-judging-the-judge.md: Two error rates, not one accuracy; Your turn: the first judge, measured; Train, dev, test, and freezing; Your turn: one run on test",
+   "why": ""
+  },
+  {
+   "topic": "Correcting a pass rate for the judge's own mistakes",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-correcting-the-pass-rate.md: Working backwards from a judge's errors; Your turn: the corrected rate; How sure are we? The bootstrap; Your turn: the interval",
+   "why": "Checked at random: read again and the corrected rates computed again, nothing was lost."
+  },
+  {
+   "topic": "Error bars, and how many examples are enough",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-error-bars.md: Intervals that are honest at small sizes; Failures come in groups; Your turn: error bars on each version; Compare pairs, not averages; 21-live-traffic.md: How many answers are enough?",
+   "why": ""
+  },
+  {
+   "topic": "Comparing two versions side by side",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-writing-a-judge.md: Pairwise judges, and the order trap; Your turn: both orders; 14-error-bars.md: Compare pairs, not averages; Your turn: v1 against v2, pair by pair; The same comparison on an eval platform; 20-the-gate.md: Your turn: a gate for each failure mode",
+   "why": ""
+  },
+  {
+   "topic": "Search quality and grounded answers in a RAG assistant",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-retrieval-metrics.md: Four measures of a ranking; Your turn: score the search; Your turn: sections against sentences; 16-faithfulness.md: How a faithfulness score is computed; Your turn: ten answers, scored; Your turn: where they disagree",
+   "why": ""
+  },
+  {
+   "topic": "Judging an agent's tool calls and the path it took",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-tool-calls.md: Four ways to match a trajectory; Your turn: four ways to match tool calls",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Judging the result it left behind, not its words",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-tool-calls.md: Grade the outcome; Your turn: the books after the conversation; 18-every-time.md: Your turn: ten tasks, five runs each",
+   "why": ""
+  },
+  {
+   "topic": "Conversations of several turns, and simulated users",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-conversations.md: Hold the past, test the next turn; Your turn: the last turn, under prompt v2; A simulated trader; Your turn: three simulated traders",
+   "why": ""
+  },
+  {
+   "topic": "Evals in CI: stop a release that breaks something",
+   "before": "covered",
+   "now": "covered",
+   "where": "20-the-gate.md: A gate for each failure mode; Your turn: a gate for each failure mode; Your turn: repair the tool, gate again; Keeping a gate honest",
+   "why": "Checked at random: read again, nothing was lost; the GitHub Actions file is still given to read, not written or run."
+  },
+  {
+   "topic": "Watching live answers after release",
+   "before": "covered",
+   "now": "covered",
+   "where": "21-live-traffic.md: Sample by hash, correct, put an error bar on it; Your turn: a sample of the week, judged; Your turn: forty answers for a person; Closing the loop",
+   "why": ""
+  },
+  {
+   "topic": "Dashboards and alerts",
+   "before": "partly",
+   "now": "covered",
+   "where": "22-dashboards.md: Your turn: metrics from traces; A dashboard to look at; Alerts that people trust; Your turn: alert rules, tested; Go deeper: dashboards and alerts in practice",
+   "why": "A ready program now puts two weeks on Phoenix's own dashboard, and the learner goes from a line to the conversations behind it; the two alert rules are the learner's own and tested with promtool. Prometheus with Grafana stays a recipe for the learner's own computer, and no alert fires from a running server in the lab."
+  },
+  {
+   "topic": "Feedback from users, and A/B tests on live traffic",
+   "before": "covered",
+   "now": "covered",
+   "where": "23-feedback-and-ab.md: Your turn: what the thumbs say; A split that you can trust; The difference: an interval and a p-value; Your turn: a split, checked and measured; Offline first, A/B for what only traders show",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Attacks and guardrails",
+   "before": "covered",
+   "now": "covered",
+   "where": "24-injection-evals.md: Your turn: twelve attacks, graded; Your turn: attack success rates; Today's model, and a name that passes; 25-guardrails.md: Your turn: a guardrail, measured; Your turn: refusing too little, refusing too much",
+   "why": ""
+  },
+  {
+   "topic": "Improving the assistant from what the evals show, round after round",
+   "before": "partly",
+   "now": "partly",
+   "where": "19-conversations.md: What to do with what you found; 20-the-gate.md: Your turn: repair the tool, gate again; 11-writing-a-judge.md: Worked example: write down what the expert knows",
+   "why": "Much more than before: rounds of one language rule on real last turns with today's model, one with a sentence of the learner's own, and one tool repaired and gated again. But it is one rule on 4 to 13 cases and has no task, and the prompts v2 and v3 that answer the whole list of failures are still handed over ready."
+  },
+  {
+   "topic": "The same quality for less money: cheaper models, routing, caching",
+   "before": "missing",
+   "now": "partly",
+   "where": "04-tokens-and-money.md: Your turn: the week's bill; Go deeper: cost and latency in practice; 10-assertions.md: When the answer comes from a picture",
+   "why": "The week is priced again with a newer model, cached input is explained and counted (3 of 628 calls are long enough), and smaller pictures are weighed, money against quality. No routing from a cheap model to a strong one, and no cheaper set-up of the assistant is measured with the evals."
+  },
+  {
+   "topic": "Choosing or changing the model with evidence",
+   "before": "missing",
+   "now": "partly",
+   "where": "19-conversations.md: What to do with what you found; 16-faithfulness.md: Look behind three scores; 24-injection-evals.md: Today's model, and a name that passes; 25-guardrails.md: Today's model, and a question of your own; 26-release-review.md: Your turn: ship or hold",
+   "why": "Four chapters show that another model behaves differently (7 or 8 of 13 last turns right instead of 10), and the release review says that the next model needs a review of its own. No chapter runs the golden set, the checks and the judge on a candidate model and decides."
+  },
+  {
+   "topic": "Prompts as managed things: versions, a playground, a shared store",
+   "before": "partly",
+   "now": "partly",
+   "where": "12-judging-the-judge.md: Train, dev, test, and freezing; Your turn: one run on test; 14-error-bars.md: The same comparison on an eval platform; 16-faithfulness.md: A whole document, and the words to prove it",
+   "why": "Prompts are files with a version name and a hash, and experiments carry the prompt's name; there is no playground and no shared prompt store."
+  },
+  {
+   "topic": "Working inside an eval platform: datasets, experiments and labels in its own screens",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-open-coding.md: The same labels on a shared screen; 14-error-bars.md: The same comparison on an eval platform; 22-dashboards.md: A dashboard to look at; 03-collector.md: Your traces in Phoenix",
+   "why": "The learner now sends a dataset, two experiments and a hundred conversations to Phoenix with ready programs, then works in its screens (labels, compare, metrics, filter), reads the labels back, and gets a small program with Phoenix's own client for home. No task checks it."
+  },
+  {
+   "topic": "Public benchmarks and what they can tell you",
+   "before": "partly",
+   "now": "partly",
+   "where": "17-tool-calls.md: Grading the books, not the talk; An agent that writes code; 18-every-time.md: pass@k, and then pass^k; 11-writing-a-judge.md: When a model started grading models; 25-guardrails.md: Refusals have the same two errors",
+   "why": "How MT-Bench, HumanEval, tau-bench, SWE-bench and XSTest grade is told with their numbers, and a small grader in the way of SWE-bench is run. No public benchmark is run, and no lesson says what such a score can and cannot tell about your own product."
+  },
+  {
+   "topic": "Evals for coding agents, images and long documents",
+   "before": "missing",
+   "now": "covered",
+   "where": "17-tool-calls.md: An agent that writes code; 10-assertions.md: When the answer comes from a picture; 16-faithfulness.md: A whole document, and the words to prove it",
+   "why": "Each of the three is explained, run with today's model and graded by code. The whole document is a handbook of 18 short pages (about 1,700 tokens), as the lesson says, and none of the three has a task."
+  },
+  {
+   "topic": "Presenting the results so that others can decide",
+   "before": "covered",
+   "now": "covered",
+   "where": "26-release-review.md: Evidence with its source; Your turn: the evidence, in one place; Criteria first, decision second; Your turn: ship or hold",
+   "why": ""
+  }
+ ]
+}

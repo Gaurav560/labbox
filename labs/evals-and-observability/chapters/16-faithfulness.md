@@ -135,8 +135,9 @@ c024 pass 1.0
 x012 fail 1.0
 ```
 
-An error that ends with `not recorded` means that your request differs from the recorded one. Compare the model's name and the three
-arguments. Press **Check**.
+If your request differs from the recorded one, the script stops after a few seconds, and the last line of the error says what differs:
+`not recorded: the messages are right, but model is "gpt-4o-mini" and was "lab-chat"`, for example. The cause is the model's name or one of the
+three arguments. Press **Check**.
 :::
 
 :::step{type=try title="Look behind three scores"}
@@ -259,6 +260,80 @@ cd /workspace/16-faithfulness && python compare.py
 For four of ten answers the score and the expert disagree. Press **Check**.
 :::
 
+:::step{type=try title="A whole document, and the words to prove it" file="16-faithfulness/quotes.py" line="26-41"}
+Until now a search picked three sections for each question. Today's models can also read a whole document at once. Then "is it in the context?" says
+little, because everything is in the context. So teams ask for evidence: the answer has to name its page and copy the words that it rests on. Code can
+check both.
+
+`quotes.py` is written already. It puts all 18 pages of the handbook into one prompt and asks today's model four questions. A person has written down the
+right page and the right fact for each of them. That makes three checks:
+
+| Check | How code does it |
+|---|---|
+| the quote stands on that page | it looks for the copied words in the page, letter by letter (only the curly ’, which some models write, counts as a ') |
+| it is the right page | it compares with the page that the person found, as in chapter 15 |
+| the answer is right | it looks for the fact in the answer: "one year", "yes", 4 (chapter 10) |
+
+```bash run
+cd /workspace/16-faithfulness && python quotes.py
+```
+
+This asks the real model, so your answers can differ. Captured in this lab with gpt-6-luna, December 2026:
+
+```text
+I sent fabric for dyeing. When must it come back?
+  answer: It must come back within one year.
+  quote:  The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year. (07-job-work)
+  the quote stands on that page: yes, it is the right page: yes, the answer is right: yes
+
+Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?
+  answer: Yes. The total value including tax is Rs 50,400, which is more than Rs 50,000.
+  quote:  Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. (10-eway-bill)
+  the quote stands on that page: yes, it is the right page: yes, the answer is right: yes
+
+How many HSN digits must my invoice show? My turnover is Rs 3 crore.
+  answer: Your invoice must show 6-digit HSN codes.
+  quote:  Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits. (08-invoice-fields)
+  the quote stands on that page: yes, it is the right page: yes, the answer is right: NO
+
+What is the GST on denim jeans?
+  answer: None
+  quote:  None (None)
+  nothing invented: yes
+```
+
+1. **A true quote can carry a wrong answer.** Look at the third one. The words are copied exactly, and the page is the right one. But 3 crore is less than
+   5 crore, so the invoice needs 4 digits. It is the mistake of c112 again, made by a newer model. A quote proves where an answer comes from. It does
+   not prove that the answer follows from it, so the third check has to stay.
+2. **Ask for something that is not there.** The handbook says nothing about denim jeans, and the model says so. Keep a few of these questions in every
+   set. Without them you never see whether a model invents a page.
+
+The third answer is not wrong every time. Now change something that looks like a detail. `MARK` shows the model where a page begins, with a tag:
+`<page name="08-invoice-fields">`. This asks the third question three times with headings instead:
+
+```bash run
+cd /workspace/16-faithfulness && python - <<'EOF'
+import quotes
+quotes.MARK = "## {name}\n{text}"
+for _ in range(3):
+    print(quotes.ask(quotes.QUESTIONS[2][0])["answer"])
+EOF
+```
+
+```text
+Your invoice must show 4-digit HSN codes.
+Your invoice must show 4-digit HSN codes.
+Your invoice must show 4-digit HSN codes.
+```
+
+The model is the same, and so are the question and every word of the handbook. We asked five times each way: with tags one answer of five was right, with
+headings all five. That does not make headings better than tags, because the next question can go the other way. It says that the layout of a prompt
+belongs to the version. When you change a bracket, run the golden set again.
+
+And a really long document? These 18 pages are short, and one question costs about 1,700 tokens. 300 full pages are roughly 150,000 tokens, or 1.5 cents for
+every question at chapter 4's price of today. There you let the search pick the pages first. The three checks stay the same.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 An answer scores 1.0 on faithfulness. What do you know?
@@ -304,6 +379,7 @@ You can now:
 - run a Ragas metric with any OpenAI-compatible server, also a recorded one;
 - look behind a score, and tell a mistake of the answer from a mistake of the judge;
 - name the two blind spots: a wrong source, and correct answers that calculate;
+- ask for a page and a quote when a model reads a whole document, check both with code, and say what a true quote does not prove;
 - use faithfulness as one signal beside correctness and the quality of the search.
 
 Next, chapter 17: agents, graded by what they did and what they left behind.

@@ -45,6 +45,27 @@ processor, and `setup()` registers it first, so the ids are on every span before
 The `detach` matters. Ledgerline is a web service: the next request may run on the same thread. A context left attached
 would stamp the next trader's spans with this trader's conversation id.
 
+**What may go into the baggage?** Baggage is made to travel. An HTTP client with OpenTelemetry instrumentation puts it into a header of
+every request that it sends, so that the next service can go on with the same ids. Here is that header:
+
+```bash run
+cd /workspace/05-sessions-and-pii && python - <<'EOF'
+from opentelemetry import baggage, propagate
+ctx = baggage.set_baggage("ledgerline.trader_id", "T101")
+headers = {}
+propagate.inject(headers, ctx)  # what an instrumented client does before each request
+print(headers)
+EOF
+```
+
+```text
+{'baggage': 'ledgerline.trader_id=T101'}
+```
+
+Such a client sends it to every server that it calls, the model provider included. Ledgerline's client has no such instrumentation, so
+nothing leaves in this chapter. But one day somebody adds it. So put only ids of your own into the baggage, like T101, and never a PAN, a
+name or a phone number.
+
 Check yourself: a tool, written by another team, starts its own span. Does it get the conversation id? (Yes: the span
 processor copies the baggage onto every span that starts in that context, whoever starts it.)
 :::
@@ -180,12 +201,14 @@ processors:
 | `blocked_values` | regular expressions for what must never leave. `[A-Z]{4}` is four letters. A `?` makes the character before it optional: `SBIN-?0` finds `SBIN0` and `SBIN-0` |
 | `summary: info` | add `redaction.masked.count` to a span: how many of its values were masked |
 
-Two traps:
+Three traps:
 
 1. **The messages are not plain text.** They are lists of objects, and the processor passes such values on unread unless
    `redact_all_types` is `true`. It gives no warning. We tried it: with the right patterns and without this setting, all
    fourteen PANs from the last step still left the lab.
 2. **A processor that no pipeline names does nothing.** It has to stand in the pipeline's `processors: [...]` list.
+3. **A backslash needs single quotes.** In a pattern, `\b` is the edge of a word. Between double quotes, YAML turns `\b` into a backspace
+   character before the Collector sees it. The pattern then finds nothing, again without a warning. So write `'\bSBIN'`, not `"\bSBIN"`.
 
 One side effect: a list in which something was masked leaves the Collector as one JSON text; a list with nothing to mask
 stays a list. Whoever reads the traces later has to cope with both. `spans.py` does so in chapter 6.
@@ -239,8 +262,9 @@ Now look at it in Phoenix, with Hetal's phone call in mind:
 phoenix-ui
 ```
 
-Open the **Phoenix** preview tab and the project `default`. In the filter box above the list, type
-`ledgerline.trader_id == "T101"`, Hetal's firm, and press Enter: only her spans are left. Click a `chat lab-chat`. The
+Open the **Phoenix** preview tab and the project `default`. The filter box above the list already holds `parent_id is None`: Phoenix shows
+only the first span of each trace. Replace it with `ledgerline.trader_id == "T101"`, Hetal's firm, and press Enter. (Typed behind the old
+filter, it is an error.) All her spans appear, and nobody else's. Click a `chat lab-chat`. The
 messages are there to read, her PAN is not, and `redaction.masked.count` stands under **Attributes**. (The traces from
 before the repair are still in Phoenix, with the PAN in them. What has left, has left.) Press **Check**. It runs your
 Collector, sends the three questions and some spans of its own, and searches everything that comes out.
@@ -252,7 +276,7 @@ Collector, sends the three questions and some spans of its own, and searches eve
 :::
 - [ ] The ids disappear from the spans, because the baggage was never closed properly
 - [x] Later requests on the same thread carry an earlier trader's conversation id
-- [ ] The ids go to the model with the next request, because baggage travels with every call
+- [ ] The next `attach()` stops with an error, because the old context is still there
 :::explain
 Context is per thread (or per task). A context that is never detached stays current, and the next request's spans quietly
 inherit the wrong ids, which is worse than having none. The spans of the first turn are fine, so nobody notices at once.
@@ -294,6 +318,7 @@ same masked GSTIN, so the engineer uses the id.
 You can now:
 
 - carry ids through a request with OpenTelemetry baggage, and copy them onto every span with a span processor;
+- say what may go into the baggage, because an instrumented client sends it along to every server;
 - explain why a context must be detached after each request;
 - switch on message content capture knowingly, and say what personal data it exposes;
 - mask personal data in the Collector, before spans reach any store, and search what comes out to prove it.
