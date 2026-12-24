@@ -41,7 +41,7 @@
  ],
  "fixed": [
   {
-   "where": "chapters/28-capstone.md:16; chapters/28-capstone.md:220; chapters/28-capstone.md:361; starter/28-capstone/src/lib.rs:44",
+   "where": "chapters/28-capstone.md:16; chapters/28-capstone.md:221; chapters/28-capstone.md:362; starter/28-capstone/src/lib.rs:44",
    "was": "The lesson printed the complete body of both handlers, and the TODO printed the first one again. The learner copied about 14 lines.",
    "now": "A worked service about another case comes first (a store room for spare parts, examples/parts.rs, new): request and answer, the extractors, the lock, the routes, a 404 with ok_or and ?. The learner starts it, asks it with curl in a second terminal and sees the answers. The two tasks then give rules, a table of requests and answers, and numbers worked out by hand. Code stands only in the example; three hints climb towards the answer.",
    "kind": "task"
@@ -49,23 +49,23 @@
   {
    "where": "tests/capstone/check.rs:47",
    "was": "Check passed code that throws away a turbine's older readings, that stores a power below 0, that refuses exactly 2,500 kW, and code with the comparison turned round.",
-   "now": "It posts six readings of two turbines (0, 140, 2100 and 2500 kW are kept, 9999 and -50 refused) and then looks into the store; the summary is asked for a turbine with 4 readings (1 weak) and one with 2 (0 weak), with its JSON fields, and for one nobody knows. A handler that locks the store twice waits for itself: Check gives it 5 seconds and says so. 20 wrong and 3 right versions tried, all judged rightly.",
+   "now": "It posts six readings of two turbines (0, 140, 2100 and 2500 kW are kept, 9999 and -50 refused) and then looks into the store; the summary is asked for a turbine with 5 readings (2 weak) and one with 2 (0 weak), with its JSON fields, and for one nobody knows. A handler that locks the store twice waits for itself: Check gives it 5 seconds and says so. 20 wrong and 3 right versions tried, all judged rightly.",
    "kind": "check too loose"
   },
   {
-   "where": "chapters/28-capstone.md:483; chapters/28-capstone.md:523",
+   "where": "chapters/28-capstone.md:484; chapters/28-capstone.md:524",
    "was": "A last chapter without a test and without a decision of the learner's own.",
    "now": "A test with oneshot is shown, run and explained, and a last step asks for one more route (GET /turbines) without any code; one solution stands in Go deeper and was tried.",
    "kind": "task"
   },
   {
-   "where": "chapters/01-why-rust.md:278; chapters/16-error-types.md:39; chapters/28-capstone.md:634",
+   "where": "chapters/01-why-rust.md:278; chapters/16-error-types.md:39; chapters/28-capstone.md:635",
    "was": "`cargo new`, `cargo add` and how to install Rust at home stood in none of the 28 chapters. After the course a learner could not start a project.",
    "now": "Chapter 1 makes a project in the home folder with cargo new, reads the two files and runs it. Chapter 16 makes one and adds anyhow with cargo add, shows what changed in Cargo.toml, and what a crate that is not in this lab answers (`cargo add rand`, the real error), so the learner knows what works here and what at home. The capstone ends with the way home: rustup.rs, cargo new, cargo add, all tried offline.",
    "kind": "stuck"
   },
   {
-   "where": "tests/run_checks.py:107",
+   "where": "tests/run_checks.py:157",
    "was": "A `cargo new` inside /workspace adds itself to the workspace's Cargo.toml. From then on every Check of every chapter failed with a message about a missing member.",
    "now": "Check builds in a small workspace of its own and does not read the learner's Cargo.toml.",
    "kind": "stuck"
@@ -77,15 +77,15 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/16-error-types.md:372",
+   "where": "chapters/16-error-types.md:375",
    "was": "`Io(#[from] std::io::Error)` was offered for an enum that derives PartialEq: E0369.",
    "now": "The whole enum is shown without PartialEq, with the reason. It is compiled like every other block.",
    "kind": "stuck"
   },
   {
-   "where": "chapters/03-types.md:209; chapters/08-slices-and-strings.md:122; chapters/11-match.md:75; chapters/19-lifetimes.md:203; chapters/24-smart-pointers.md:229; chapters/25-threads.md:259",
+   "where": "chapters/03-types.md:252; chapters/08-slices-and-strings.md:122; chapters/11-match.md:75; chapters/19-lifetimes.md:203; chapters/24-smart-pointers.md:231; chapters/25-threads.md:259",
    "was": "Lessons quoted the output of programs that no learner had (src/bin/overflow.rs, boundary.rs, missing_arm.rs, too_short.rs, rc_thread.rs, a RefCell borrowed twice), and two run buttons failed for that reason.",
-   "now": "Every quoted program is a file in the chapter's `examples` folder with a run button. The course has 72 example programs now (1 before). 15 of them do not compile, on purpose, and say so.",
+   "now": "Every quoted program is a file in the chapter's `examples` folder with a run button. The course has 91 example programs now (1 before, 72 after the first round). 16 of them do not compile, on purpose, and say so.",
    "kind": "stuck"
   },
   {
@@ -95,19 +95,19 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/16-error-types.md:90; chapters/16-error-types.md:184; chapters/18-traits.md:326",
+   "where": "chapters/16-error-types.md:93; chapters/16-error-types.md:187; chapters/18-traits.md:388",
    "was": "`Error`, `From::from` and `implements` were used two chapters before traits, and `.into()` in four chapters without a word.",
    "now": "Two sentences say what the ability called Error is and what the derive gives; From and into are explained in chapter 18; `.into()` is gone from the programs before that.",
    "kind": "stuck"
   },
   {
-   "where": "chapters/16-error-types.md:379; starter/16-error-types/examples/glitches.rs:6",
+   "where": "chapters/16-error-types.md:382; starter/16-error-types/examples/glitches.rs:6",
    "was": "The chapter's reason for an error enum is that code can react to the kind of error, but no program did. The line it showed fails on the result of load.",
    "now": "examples/glitches.rs counts the glitches by matching on the error, runs after the first task, and the last step shows downcast_ref for an error that anyhow already holds.",
    "kind": "stuck"
   },
   {
-   "where": "chapters/25-threads.md:283; chapters/28-capstone.md:355",
+   "where": "chapters/25-threads.md:287; chapters/28-capstone.md:356",
    "was": "Arc<Mutex<...>> was three lines in a Go deeper note, and then the capstone needed it. Nobody said why lock() can fail or that a lock must not be held at an .await.",
    "now": "A step with a program (three inspectors, one tally) in chapter 25, and a part in chapter 28 about the lock in a service.",
    "kind": "stuck"
@@ -119,19 +119,19 @@
    "kind": "stuck"
   },
   {
-   "where": "tests/run_checks.py:70; tests/run_checks.py:56",
+   "where": "tests/run_checks.py:80; tests/run_checks.py:56",
    "was": "A line left from trying things out (at the bottom of lib.rs or in main) was blamed on the task, or on a file inside Rust itself (/rustc/.../macros.rs).",
    "now": "The message names the learner's own file and line, the compiler's words, and what to do: fix the line, move it into main, or remove it. Every chapter tried with such a line.",
    "kind": "stuck"
   },
   {
-   "where": "tests/run_checks.py:286; tests/common/check.rs:65",
+   "where": "tests/run_checks.py:336; tests/common/check.rs:65",
    "was": "An endless loop ran for 200 seconds, and then both tasks failed. A function that calls itself without an end gave 'the checks could not finish: test failed, to rerun pass ...' for both tasks.",
    "now": "Every task has 20 seconds of its own. If one stops the test, the others are judged alone. The message says what happened: still running after 20 seconds, prints without an end, calls itself again and again, used up all the memory, ended the whole program. 9 such programs tried.",
    "kind": "stuck"
   },
   {
-   "where": "tests/run_checks.py:313",
+   "where": "tests/run_checks.py:363",
    "was": "A print! without a line break in the learner's function hid the result: 'the checks could not finish'.",
    "now": "The result is found anywhere in a line.",
    "kind": "check too strict"
@@ -143,13 +143,13 @@
    "kind": "stuck"
   },
   {
-   "where": "tests/run_checks.py:138",
+   "where": "tests/run_checks.py:188",
    "was": "Chapter 1's second task passed for a program that only prints the finished text.",
    "now": "Check runs the program again with 20 turbines and expects 50 MW. A space too many at the end of a line is named as such.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/run_checks.py:193",
+   "where": "tests/run_checks.py:243",
    "was": "Chapter 22 planted one bug for each test. A test with 7.5 and 25 m/s passed, and so did one that never looked at the message.",
    "now": "Four bugs for the curve and three for the parser, one at a time; the message names the first one that the learner's test missed.",
    "kind": "check too loose"
@@ -197,7 +197,7 @@
    "kind": "task"
   },
   {
-   "where": "chapters/28-capstone.md:273",
+   "where": "chapters/28-capstone.md:274",
    "was": "Status 422 'comes from WebDAV (2007)'.",
    "now": "1999, RFC 2518, section 10.3; today it is part of HTTP itself (RFC 9110).",
    "kind": "untrue"
@@ -233,25 +233,25 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/25-threads.md:119; chapters/09-structs.md:129; chapters/05-control-flow.md:175",
+   "where": "chapters/25-threads.md:119; chapters/09-structs.md:185; chapters/05-control-flow.md:175",
    "was": "Hoare's CSP paper of 1978 sent messages 'over channels'; C had structs in 1972; no word about when `break value` came.",
    "now": "In the paper a process names its partner, channels came later; structs by early 1973; Rust 1.19, July 2017. All from the primary sources.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/28-capstone.md:611",
+   "where": "chapters/28-capstone.md:612",
    "was": "`TimeoutLayer::new(...)`, deprecated since tower-http 0.6.7.",
    "now": "`TimeoutLayer::with_status_code(...)`.",
    "kind": "version"
   },
   {
-   "where": "chapters/28-capstone.md:229",
+   "where": "chapters/28-capstone.md:230",
    "was": "The service refuses a power below 0 as impossible, while chapters 9 and 10 say that an idle turbine takes a little power from the grid and shows less than 0.",
    "now": "The lesson, the comment and the message say that this service counts only power that a turbine makes, and why an idle turbine's reading does not belong in it.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/27-speed.md:193; chapters/26-async.md:284; chapters/25-threads.md:335; chapters/21-iterators.md:198",
+   "where": "chapters/27-speed.md:193; chapters/26-async.md:353; chapters/25-threads.md:377; chapters/21-iterators.md:199",
    "was": "Timings of the old toolchain.",
    "now": "Measured again on Rust 1.100.1, several runs and the spread; the reader is told that the numbers will differ.",
    "kind": "version"
@@ -263,7 +263,7 @@
    "kind": "other"
   },
   {
-   "where": "chapters/12-modules.md:63; chapters/19-lifetimes.md:27; chapters/25-threads.md:263",
+   "where": "chapters/12-modules.md:73; chapters/19-lifetimes.md:27; chapters/25-threads.md:263",
    "was": "Compiler messages of Rust 1.100.0.",
    "now": "All captured again on 1.100.1 with the files that the learner has; what is left out is marked with '...'.",
    "kind": "version"
@@ -279,6 +279,118 @@
    "was": "The right option was the longest in 75 of 84 questions (89%) and stood second in 62 of them.",
    "now": "Longest in 21 (25%); right at place 1, 2 and 3 in 28 questions each. Wrong options are mistakes that learners really make, and the explanation says why each is wrong where that helps.",
    "kind": "quiz"
+  },
+  {
+   "where": "chapters/24-smart-pointers.md:213; chapters/24-smart-pointers.md:244; starter/24-smart-pointers/examples/double_borrow.rs:4; starter/24-smart-pointers/examples/short_borrow.rs:4; chapters/24-smart-pointers.md:151",
+   "was": "'The loan ends when it is no longer used': that is the rule for a plain reference, and false for a RefCell. The learner moved the println! up, as the text suggests, and it still panicked.",
+   "now": "The rule is right now: the loan ends when the guard that borrow() gave back is dropped, for a guard with a name at the end of its block. The broken program shows it (the println! stands before the second loan, and it panics all the same), and examples/short_borrow.rs runs the three cures: no name for the guard, a block, drop(...). Chapter 25 speaks of the same guard for lock and RwLock.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/structs/check.rs:22; tests/enums/check.rs:10; tests/closures/check.rs:10; tests/iterators/check.rs:22; chapters/09-structs.md:234; chapters/10-enums.md:94; chapters/21-iterators.md:183",
+   "was": "Check passed `self.power_kw > 0.0 && ...` in underperforming: a turbine that makes nothing at 10 m/s was healthy. The same hole stood in chapters 10, 20, 21 and 28.",
+   "now": "A turbine that stands still in good wind is a case of its own in all five checks and in the tables of the tasks, with a message about the worst fault of all.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/traits/check_impl_display.rs:7; tests/run_checks.py:108; tests/traits/check_impl_sensor.rs:6; chapters/18-traits.md:266",
+   "was": "Check passed a hand-written to_string() without Display. And `impl PowerMeter` in place of `impl Sensor for PowerMeter` got two messages that led away from the mistake (about `pub`, then about a missing method).",
+   "now": "Check prints the reading with {}. Both tasks name the missing trait and the first line of its block at once, in the first message. The slip stands in the lesson as well. Other messages that sent a learner to `pub` or to a wrong file were rewritten in the same way (re_export, make_public, private names, missing names).",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-types.md:120; starter/03-types/examples/casts.rs:2; chapters/03-types.md:328",
+   "was": "The chapter says that Rust makes a number that does not fit loud, right after a story about a conversion, and teaches only `as`, which loses the number without a word. No chapter said so or named try_from.",
+   "now": "A new step after the rocket: a program shows 70000.0 as i16 = 32767, 260 as u8 = 4, -1 as u32 = 4294967295, and u8::try_from, which says no; what `as` does to decimals and to whole numbers, that there is no try_from for decimals, and what really happened on board (the inquiry report). The history step now says 'a sum'.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-structs.md:100; starter/09-structs/examples/hire.rs:10",
+   "was": "Changing a struct and `&mut self` had half a sentence in brackets. The first such method came in chapter 17.",
+   "now": "A new step: a crew hires two people with a method that takes &mut self, a field is changed from outside, the error without `mut` (E0596) as captured, and which self a method needs. The recap says it.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-modules.md:102; chapters/12-modules.md:162; starter/12-modules/src/lib.rs:13; starter/12-modules/examples/harbour/main.rs:2; tests/modules/check_make_public.rs:5; lab.yaml:340",
+   "was": "The recap promises splitting a crate into modules and files, and the learner never did it: the first task was the one word `pub`, the second a copied line.",
+   "now": "Task make_public (same id, new title and hints) is the split itself: Reading and parse_line stand in lib.rs and move into src/reading.rs. A worked program in two files comes before it, with the four moves, and the compiler's messages on the way. Check uses the module from outside, looks where the code stands, and accepts every finished workspace of today. pub in enums, `super` and the folder tree are explained.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "tests/modules/check_re_export.rs:12",
+   "was": "A function in lib.rs that only calls the old one passed with the words 'pub use made ... a short path to the same function'.",
+   "now": "It still passes, and the message says what it is: a second function, and that `pub use` gives the same one a second name.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-types.md:24; chapters/03-types.md:174; starter/03-types/src/main.rs:6; chapters/03-types.md:98; chapters/09-structs.md:274; chapters/09-structs.md:326; chapters/18-traits.md:2; chapters/18-traits.md:202; chapters/20-closures.md:41",
+   "was": "Low ones: 'the machine's size'; no word about winds[3] and [0.0; 24]; 60000.0 in the table and 60000 on the screen, 312.5 and 312; 'debug builds' and 'nacelle' unexplained; `..old` moves two texts out; `pub` opens a field for changes, too; `impl Trait` as a parameter missing.",
+   "now": "Each has its sentence, and the program prints 60000.0. Every one was tried on the machine, also why 312.5 becomes 312 with {:.0}.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-traits.md:388; starter/18-traits/examples/turbine_id.rs:9; chapters/16-error-types.md:179",
+   "was": "Conversions: two sentences in a Go deeper note.",
+   "now": "A new step builds a turbine's id as a type of its own (newtype) with TryFrom, FromStr and From, and shows what parse(), into(), ? and AsRef have to do with them.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-traits.md:294; starter/18-traits/examples/operators.rs:26; starter/18-traits/examples/supertrait.rs:5; chapters/21-iterators.md:240; starter/21-iterators/examples/waits.rs:8",
+   "was": "Operators, an order of your own, Default, associated types, supertraits and an iterator of your own: a sentence each, or nothing.",
+   "now": "Two new steps. Chapter 18: a time as people write it (1 h 30 min and 0 h 90 min are equal), with PartialEq, Ord, Add and Default, and why derive would be wrong here; associated types and supertraits, both with a program. Chapter 21: endless waiting times 1, 2, 4, 8 as an iterator, with `type Item` and `impl Iterator<Item = u32>`.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-errors.md:271; starter/15-errors/examples/ask.rs:6",
+   "was": "Reading what somebody types stood in no chapter.",
+   "now": "A new step: read_line, flush, a loop that asks again until the answer is a number, the end of the input, and the same program behind a |. The session was captured in a real terminal.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/24-smart-pointers.md:358; starter/24-smart-pointers/examples/last_owner.rs:17; chapters/24-smart-pointers.md:466; starter/24-smart-pointers/examples/weak.rs:3",
+   "was": "Drop, Deref and Weak were named and never seen at work.",
+   "now": "A new step with a program that prints when the last owner goes and reaches a value through a wrapper of its own; in Go deeper two programs, a circle that is never freed and the same with Weak.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/25-threads.md:338; starter/25-threads/examples/readers.rs:20; chapters/25-threads.md:282",
+   "was": "RwLock had one sentence in Go deeper, Sync one in the history.",
+   "now": "The step about Arc and Mutex shows eight readers behind a Mutex (400 ms) and behind an RwLock (50 ms), and the step before it says what Sync is, with the compiler's words for a RefCell.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/26-async.md:284; starter/26-async/examples/watch.rs:25; chapters/26-async.md:374; starter/26-async/examples/busy.rs:4",
+   "was": "select!, streams, Pin and spawn_blocking: two short notes in Go deeper, or nothing.",
+   "now": "A new step: reports from a channel until the shift is over, with select! and pin!, what a stream is, and where the trait Stream lives. The try step measures a calculation in the async code (an answer that takes 100 ms came after 611) and with spawn_blocking (101).",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/01-why-rust.md:367; chapters/22-testing.md:320; starter/22-testing/src/lib.rs:17; chapters/28-capstone.md:646; chapters/28-capstone.md:676; chapters/09-structs.md:330; chapters/10-enums.md:286",
+   "was": "rustfmt, Clippy, doc tests: a sentence each. Publishing a crate, unsafe, macros of your own, builder and state: nothing.",
+   "now": "rustfmt and Clippy tidy up a program (chapter 1), cargo test runs an example out of a comment (22), a builder and a value that goes from state to state are programs in Go deeper (9, 10). The end of the course packs a crate, gives the commands to publish it from one's own computer, and says honestly what unsafe and macros are for.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-error-types.md:76",
+   "was": "Cargo features: the lesson said what they are, and not how to ask for one. The capstone uses `--features` without a word.",
+   "now": "Chapter 16 gives the command, `cargo add serde --features derive`, and the line that it writes into Cargo.toml (tried), and points at chapter 23.",
+   "kind": "missing",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -294,8 +406,18 @@
   },
   {
    "where": "the whole course",
-   "what": "Unsafe Rust, writing macros, operators and order by your own rule, your own iterator, conversions with a task, select! and streams, reading a line that the user types.",
-   "why": "These need new chapters or tasks (syllabus/rust-basics.json lists them); that decision waits for the owner. From, into and operator traits have a short note in chapter 18."
+   "what": "Unsafe Rust and writing macros, each with an example and a task.",
+   "why": "They need a chapter; that decision waits for the owner. The closing step says in a paragraph what each is for."
+  },
+  {
+   "where": "chapters 15, 18, 21, 24, 25, 26",
+   "what": "Tasks of their own for conversions, operators, an own iterator, RwLock, select! and reading a line.",
+   "why": "No new tasks. Each has a step with a program that the learner runs."
+  },
+  {
+   "where": "chapters/26-async.md",
+   "what": "The trait Stream with its adapters.",
+   "why": "It lives in crates (tokio-stream, futures) that are not in this lab, and no new package was allowed. The idea is shown with a channel."
   },
   {
    "where": "chapters/27-speed.md, the notes page",
@@ -319,10 +441,10 @@
   }
  ],
  "tests": {
-  "validate": "1 of 1 labs valid",
-  "test_lab": "✓ rust-basics: starter fails every task, solution passes every task (28 chapters, 56 tasks). After the last two changed messages (chapters 7 and 20) these two and chapter 27 again: green.",
-  "cmds": "rust-basics: 231 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 714/730 = 98%. The other 16 lines are dates, thread numbers and cargo test's colour codes. Check passes at the end of all 28 chapters; the 37 commands that end with an error, or run until they are stopped (the web service), are meant to. In the last whole run Check of chapter 27 did not start (Docker: 'unable to start unit ... message bus'), so chapters 7, 20 and 27 ran again: 23 commands, 87/87 = 100%. The backend's tests that read the labs: test_labs, test_focus, test_content_v2, test_quiz: 64 passed.",
-  "answers_tried_by_hand": "By hand, in a learner's machine: about 280 presses of Check (619 verdicts read), wrong and right answers for every task, lines left from trying things out in every chapter, 9 programs that never end or stop halfway. Then 371 answers for all 28 chapters through the lab's own Check: 130 right ones written in another way (all pass) and 241 wrong ones (all refused, each with a message that was read). Lesson code: 103 code blocks compiled, 99 compile and 4 fail with exactly the error that the lesson shows (E0425 in 01, E0382 in 06, E0072 in 24, E0277 in 25). 72 example programs built: 54 run, 15 do not compile on purpose, 3 panic on purpose."
+  "validate": "✓ rust-basics / 1 of 1 labs valid (strict)",
+  "test_lab": "✓ rust-basics: starter fails every task, solution passes every task (the whole lab, 28 chapters and 56 tasks, after the last change)",
+  "cmds": "Round 2, the 14 chapters whose programs or commands changed: \"rust-basics: 144 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 418/437 = 96%\". Together with the other 14 chapters from round 1: 224 commands of the lessons and Check at the end of all 28 chapters (all 28 pass), 797/816 = 98% of the shown lines. The other 19 lines are dates, thread numbers, the seconds of a doc test, cargo test's colour codes, and the two lines that a person types into the new program ask (tried in a real terminal instead). Every command that ends with an error, waits for typing or runs until it is stopped is meant to.",
+  "answers_tried_by_hand": "Round 2: 403 answers for all 28 chapters through the lab's own Check, after the last change to the checks: 141 right ones written in another way (all pass) and 262 wrong ones (all refused), 0 with another verdict than expected. Round 1 before that: about 280 presses of Check by hand in a learner's machine. Lesson code: every code block of the changed chapters compiled again (84 blocks: 72 compile, 3 fail as the lesson says, 9 are fragments whose variables stand in an earlier block). All 91 example programs built: 16 do not compile on purpose, 3 panic on purpose, 72 run (4 of them need an argument, a file or a visitor, as the lesson says)."
  },
  "quiz": {
   "questions": 84,
@@ -338,6 +460,8 @@
   "Checks are stricter where the task's text asks for it (22, 23, 25, 26, 28). Learners who passed keep their progress; nothing they wrote is changed.",
   "A power below 0 kW stays refused with 422 in the capstone, as the course had it; the reason is now given.",
   "Chapter 27 accepts a solution that splits into a Vec<&str>: it copies no text, which is what the task asks for.",
+  "Round 2: task make_public keeps its id and asks for more (the split into a file). Everybody who solved the old one passes the new check with the old files.",
+  "Round 2: six new steps for the gaps (15, 18 twice, 21, 24, 26) and three for the learner's report (3, 9, 12). The builder, the state pattern, rustfmt, Clippy and Weak went into Go deeper with a program each, so that no chapter gets longer than it has to be.",
   "Examples live in each chapter's `examples` folder (Cargo runs them with --example), so the folders and the files learners have keep their names."
  ],
  "model_spend_note": "No model used."

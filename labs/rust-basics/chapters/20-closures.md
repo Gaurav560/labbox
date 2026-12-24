@@ -37,8 +37,9 @@ fn due_after(limit_days: u32) -> impl Fn(u32) -> bool {
 }
 ```
 
-- `-> impl Fn(u32) -> bool` says "this function returns some closure that takes a `u32` and gives a `bool`". Every closure
-  has a type of its own without a name, so you describe what it can do.
+- `-> impl Fn(u32) -> bool` says "this function returns some closure that takes a `u32` and gives a `bool`". It is the
+  `impl Trait` of chapter 18, this time for the answer instead of an input. Every closure has a type of its own without a
+  name, so you describe what it can do: `Fn` is a trait, and closures have it.
 - `move` says "take what you use with you". The next step shows what happens without it.
 
 ```rust
@@ -321,8 +322,8 @@ Changing a capture needs `FnMut`; only reading is `Fn`. That is also why the var
 :::
 
 :::step{type=deep-dive title="Go deeper: closures in practice"}
-**Taking closures.** `fn apply(f: impl Fn(f64) -> f64)` is the simple way; a generic `F: Fn(f64) -> f64` is the same;
-`&dyn Fn(f64) -> f64` avoids a copy of the function per closure type.
+**Taking closures.** `fn apply(f: impl Fn(f64) -> f64)` is the simple way; a generic `F: Fn(f64) -> f64` is the same, as
+with every trait (chapter 18); `&dyn Fn(f64) -> f64` avoids a copy of the function per closure type.
 
 **Closures in the standard library.** `sort_by_key`, `retain`, `map`, `filter`, `unwrap_or_else` all take closures;
 chapter 21 chains them.

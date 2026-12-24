@@ -21,7 +21,7 @@ group of values.
 | `u32` | 0 to about 4.3 billion | most counts: kW, minutes |
 | `u64` | 0 to about 18 quintillion | very large counts, timestamps |
 | `i32`, `i64` | negative and positive | temperatures, differences |
-| `usize` | the machine's size | positions in a list |
+| `usize` | as wide as a memory address: 64 bits on this machine | positions in a list |
 | `f64` | decimal numbers, about 15 digits | wind speed, energy |
 | `bool` | `true` or `false` | is it running? |
 | `char` | one character, like `'K'` or `'₹'` | single letters |
@@ -95,19 +95,19 @@ On **4 June 1996** the first **Ariane 5** rocket veered off course 37 seconds af
 guidance software converted a 64-bit decimal number (the rocket's sideways speed, far larger than on Ariane 4) into a
 16-bit whole number that could not hold it, and the conversion failed. In **2014** the video of "Gangnam Style" passed
 2,147,483,647 views on YouTube, the largest number a 32-bit signed counter can hold, and YouTube moved its counters to
-64 bits. Rust makes the problem loud: in debug builds an overflowing sum **stops the program**, and the standard
-library offers `checked_add` (returns `None` if it does not fit), `saturating_add` (stops at the top) and
-`wrapping_add` (wraps, on purpose).
+64 bits. Rust makes a **sum** that does not fit loud: in the normal build, the one that `cargo run` makes, it **stops the
+program**. And the standard library lets you say what should happen instead: `checked_add` (returns `None` if it does not
+fit), `saturating_add` (stops at the top) and `wrapping_add` (wraps, on purpose).
 
 :::solved
-**Overflow you can see.** Tests in debug builds catch it, and the code can say what should happen when a number does
-not fit.
+**Overflow you can see.** While you develop, a sum that does not fit stops the program, so you find it before your users
+do. And the code can say what should happen when a number does not fit.
 :::
 
 :::timeline
 - **1996** Ariane 5: a number that did not fit.
 - **2014** A view counter outgrows 32 bits.
-- **2015** Rust 1.0: overflow stops debug builds.
+- **2015** Rust 1.0: a sum that does not fit stops the program while you develop.
 :::
 
 An Ariane 5 on its launch pad in French Guiana. The type flew more than a hundred times after its first flight ended 37 seconds after launch, because of one number that did not fit.
@@ -115,6 +115,42 @@ An Ariane 5 on its launch pad in French Guiana. The type flew more than a hundre
 :::photo{src="/lesson-images/rust/ariane.webp" alt="A tall white rocket with two side boosters standing on a launch pad, seen through mist above green trees" credit="Bill Ingalls, NASA" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Ariane_5_on_Launch_Pad_with_James_Webb_Space_Telescope_(December_23,_2021).jpg"}
 An Ariane 5 with the James Webb Space Telescope, December 2021.
 :::
+:::
+
+:::step{type=concept title="Would Rust have saved the rocket?" file="03-types/examples/casts.rs" line="2-14"}
+Not on its own. What went wrong there was not a sum. It was a **conversion** into a smaller type, and the conversion you
+know is `as`. `as` never complains. When the number does not fit, you get another number, without a word:
+
+```bash run
+cd /workspace/03-types && cargo run -q --example casts
+```
+
+```text
+70000 as i16 is 32767
+260 as u8 is 4
+-1 as u32 is 4294967295
+u8::try_from(250) is Ok(250)
+u8::try_from(260) is Err(TryFromIntError(PosOverflow))
+```
+
+The first three lines are three numbers that did not fit:
+
+- **A decimal number** loses its fraction, and stops at the largest or smallest value of the new type. 70,000 is too much
+  for 16 bits with a sign, so you get 32,767.
+- **A whole number** keeps only the bits that the new type has room for. 260 becomes 4, the same 4 as in the story. And the
+  bits of -1, read as a number without a sign, are the largest `u32`.
+
+So use `as` on the way to a type that holds every value of the old one, such as `u32` to `f64` in your first task. On the
+way to a smaller type, use the conversion that can say no: **`u8::try_from(number)`**. It gives `Ok` with the number when
+it fits, and `Err` when it does not. That is the same kind of answer that `parse()` gave in chapter 2, so `.unwrap()` works
+here too: it takes the number out, or stops the program. Chapter 15 shows how to go on without stopping.
+
+One gap is left. There is no `try_from` for decimal numbers. Before `sideways as i16`, compare the number with the limits
+yourself. They have names: `i16::MIN` and `i16::MAX`.
+
+And the rocket? Its computer **did** notice that the number did not fit. But nobody had planned for it. The rule was that
+the computer stops at any error, and this computer told the rocket where it was going. A language can tell you that a
+number does not fit. What happens next is always your decision.
 :::
 
 :::step{type=concept title="Tuples, arrays, and text with a format" file="03-types/examples/shift.rs" line="2-10"}
@@ -131,6 +167,13 @@ let second = winds[1];                        // 13.0: counting starts at 0
 
 The second line is the useful one. The round brackets on the left have the same shape as the tuple, so each part gets
 its own name.
+
+The type `[f64; 3]` says "three values of type `f64`". Many equal values are written in the same way: `[0.0; 24]` is an
+array of 24 zeros, one for every hour of a day.
+
+And `winds[3]`? There are three values, at the positions 0, 1 and 2. The compiler sees the mistake and refuses: "this
+operation will panic at runtime". When the position is only known while the program runs, the program stops at that line:
+"index out of bounds: the len is 3 but the index is 3". It never goes on with whatever stands in memory behind the array.
 
 `format!` builds a text the way `println!` prints one, and gives it to you as a **`String`**, Rust's type for text you
 own (chapter 8). Inside the curly brackets, a **format** can follow a colon:
@@ -189,7 +232,7 @@ cd /workspace/03-types && cargo run -q
 
 ```text
 2100 kW for 10 minutes: 350.0 kWh
-2500 kW for a day: 60000 kWh
+2500 kW for a day: 60000.0 kWh
 T07: 12.4 m/s, 2100 kW
 T12: 3.0 m/s, 40 kW
 T31: 25.0 m/s, 2500 kW
@@ -282,7 +325,7 @@ like function signatures (the first line of a function, with its inputs and what
 :::step{type=recap}
 You can now:
 
-- choose an integer or float type, and convert between them with `as`;
+- choose an integer or float type, convert between them with `as`, and use `try_from` where a number might not fit;
 - group values with tuples and arrays, and take a tuple apart;
 - format numbers with padding and rounding;
 - explain overflow in debug and release builds, and why decimal numbers are approximate.

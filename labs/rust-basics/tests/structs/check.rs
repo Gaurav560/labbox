@@ -19,12 +19,15 @@ fn labbox_checks() {
     task("underperforming", || {
         let r = |wind: f64, kw: f64| Reading { turbine: "T".into(), time: "t".into(), wind_ms: wind, power_kw: kw };
         let cases = [(7.5, 140.0, true), (7.5, 305.0, false), (14.0, 1900.0, true), (14.0, 2100.0, false), (2.0, 0.0, false), (26.0, 0.0, false),
-                     (7.5, 250.0, false), (2.0, -5.0, false)];
+                     (7.5, 250.0, false), (2.0, -5.0, false), (10.0, 0.0, true), (14.0, -5.0, true), (26.0, -5.0, false)];
         for (wind, kw, want) in cases {
             let got = r(wind, kw).underperforming();
             if got != want {
                 let expected = r(wind, kw).expected_kw();
-                let why = if kw < 0.0 {
+                let why = if want && kw <= 0.0 {
+                    format!(" It stands still in a good wind, and the power curve expects {expected:.0} kW there. So something is badly wrong with it. \
+                        Whether you judge a turbine depends on what is expected of it, and not on what it makes.")
+                } else if kw < 0.0 {
                     " An idle turbine takes a little power from the grid. Nothing is expected of it, so it is not underperforming.".to_string()
                 } else if kw == 250.0 {
                     " That is exactly 80 percent, and only less than 80 percent is too little.".to_string()

@@ -63,8 +63,18 @@ def first_error(log: str) -> tuple[str, str, int]:
     return (m.group(1), at.group(1), int(at.group(2))) if at else (m.group(1), "", 0)
 
 
+def open_it(text: str) -> str:
+    """What to do about "function `x` is private"."""
+    return "Write `pub` in front of its `mod` line." if text.startswith("module ") else "Write `pub` in front of it, in the file where it is defined."
+
+
 # The compiler's words for "this code stands outside every function".
 OUTSIDE = ("macro expansion ignores", "missing `fn`", "expected item", "non-item in item position")
+
+
+# Chapter 12: the module that the learner makes.
+NO_READING = ("the library has no module `reading` yet. The first two moves: the code goes into src/reading.rs, and a `mod` line in "
+              "lib.rs names that file.")
 
 
 def stopped_by(log: str, blocked: str = "") -> str:
@@ -77,17 +87,57 @@ def stopped_by(log: str, blocked: str = "") -> str:
             else "`main` in src/main.rs"
         what = (f"{file}, line {line}, stands outside every function ({text}). Move that line into {inside}, or remove it.")
     elif text.endswith("is private"):
-        what = f"{file}, line {line}, may not use this: {text}, in the file where it is defined."
-        if file != "src/lib.rs":
-            what += " Write `pub` in front of it there."
+        what = f"{file}, line {line}, may not use this: {text}. {open_it(text)}"
     elif "Handler<" in text:  # axum's message points at the route, and the mistake is in the function
         what = (f"{file}, line {line}, uses a function that cannot be a handler ({text}). Look at the function itself: are its "
                 "parameters and its return type as in the starter, and does it let go of the lock before any `.await`?")
+    elif text.startswith("unresolved import `ch12_modules::reading`"):
+        what = f"{file}, line {line}, asks for the module `reading`, and {NO_READING}"
+    elif text.startswith("unresolved import `crate::"):
+        what = (f"{file}, line {line}, looks for something in the wrong place: {text}. In which module does it stand now, and does a "
+                "`mod` line name the file of that module?")
     elif text.startswith("unresolved import"):
-        what = f"{file}, line {line}, asks for a name that is not there: {text}. Does it still have the name from the task?"
+        what = (f"{file}, line {line}, asks for a name that is not there: {text}. Does it have the name from the task, and does it "
+                "stand in the right place?")
     else:
         what = f"{file}, line {line}, does not compile: {text}. Fix that line, or remove it if it was only a try of yours."
     return f"{what}{blocked if file != 'src/lib.rs' else ''} The compiler's full message is in Output."
+
+
+# Tasks that ask for a trait. Without it the compiler complains about a line of the hidden check, so name the trait.
+TRAITS = {
+    "impl_display": ("a `Reading` cannot be printed with {} yet. For that it needs the trait Display, in a block that begins with "
+                     "`impl fmt::Display for Reading`. A method `to_string` in a plain `impl Reading` is something else: println! does "
+                     "not use it."),
+    "impl_sensor": ("a `PowerMeter` is not a Sensor yet. That takes a block that begins with `impl Sensor for PowerMeter`. In a plain "
+                    "`impl PowerMeter` the same methods belong to the power meter alone, and not to the trait."),
+}
+
+
+def out_of_reach(task: str, text: str) -> str:
+    """The learner's crate compiles, but the hidden check cannot use it. What is missing there, and what to do about it."""
+    no_trait = re.search(r"doesn't implement|the trait bound .* is not satisfied", text)
+    if task in TRAITS and no_trait:
+        return TRAITS[task]
+    if task == "re_export" and text.endswith("is private"):
+        return ("lib.rs knows the name `farm_summary` now, but only for itself: a plain `use` is private, like everything else. Which word "
+                "opens it for others?")
+    if task == "re_export" and text.startswith("unresolved import"):
+        return ("there is no `farm_summary` at the top of the library yet, only the one inside `report`. The second path takes one line in "
+                "lib.rs.")
+    if task == "make_public" and text.startswith("unresolved import `ch12_modules::reading`"):
+        return NO_READING
+    if text.endswith("is private"):
+        advice = open_it(text)
+    elif re.search(r"unresolved import|cannot find|could not find|no .* (?:named|found)|has no field", text):
+        advice = "Compare the names with the task, and look whether each of them stands in the right place."
+    elif text.startswith("mismatched types") or "argument" in text:
+        advice = "The inputs of a function and what it returns have to be of the types in the task."
+    elif no_trait or "cannot be applied" in text:
+        advice = "Compare the first line of the function, and any `derive` line above your types, with the starter."
+    else:
+        advice = "Compare the names and the types with the task."
+    return f"your code compiles, but Check cannot use it yet: {text}. {advice}"
 
 
 def panic_line(log: str) -> str:
@@ -324,8 +374,7 @@ def run_tests(folder, tasks, work, pkg, targets):
         text, file, _ = first_error(err)
         for t in missing:
             if file.startswith("tests/labbox_"):  # the learner's crate compiled; the check cannot reach what it needs
-                result(t, False, f"your code compiles, but what the check needs is not there yet: {text}. "
-                                 "Compare the names and types with the task, and see that they are `pub`.")
+                result(t, False, out_of_reach(t, text))
             else:
                 result(t, False, stopped_by(err, " Until then, your functions cannot be tested."))
     else:

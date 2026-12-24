@@ -3,7 +3,7 @@ use ch18_traits::*;
 #[test]
 fn labbox_checks() {
     task("impl_sensor", || {
-        let m = PowerMeter { turbine: "T07".into(), kw: 2100.0 };
+        let m: &dyn Sensor = &PowerMeter { turbine: "T07".into(), kw: 2100.0 }; // as a Sensor, so that only the trait counts
         for (method, got, want) in [("id", m.id(), "T07 power meter"), ("value", m.value().to_string(), "2100"), ("unit", m.unit().to_string(), "kW"),
                                     ("describe", m.describe(), "T07 power meter reads 2100.0 kW")] {
             if got != want {

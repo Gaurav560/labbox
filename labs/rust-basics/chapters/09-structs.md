@@ -31,7 +31,7 @@ let r = Reading { turbine: "T07".to_string(), time: "10:10".to_string(), wind_ms
 println!("{} makes {} kW", r.turbine, r.power_kw);
 ```
 
-- Each field has a name and a type; `pub` lets code outside this file read it.
+- Each field has a name and a type. `pub` opens it for code outside this module, to read it and to change it (chapter 12).
 - A value is made by naming **every** field: Rust has no half-made structs.
 - `"T07".to_string()` makes a `String` out of the borrowed text, because the field wants a text it can own.
 - `#[derive(Debug, Clone, PartialEq)]` asks the compiler to write three abilities for you: print it with `{:?}`
@@ -39,7 +39,7 @@ println!("{} makes {} kW", r.turbine, r.power_kw);
 - The struct owns its fields: its two `String`s are dropped when the reading is.
 :::
 
-:::step{type=concept title="impl: functions that belong to a type" file="09-structs/examples/crew.rs" line="2-28"}
+:::step{type=concept title="impl: functions that belong to a type" file="09-structs/examples/crew.rs" line="2-27"}
 Functions that belong to a type go into an `impl` block, short for "implementation". Here is a repair crew. Its data
 comes as a line of text, `"North, 4"`: the name, and the number of people.
 
@@ -59,6 +59,7 @@ impl Crew {
         }
     }
 
+    /// How many turbines the crew can check in a day: two people check three.
     fn turbines_a_day(&self) -> u32 {
         self.people / 2 * 3
     }
@@ -79,7 +80,7 @@ things: `name` must own its text, so `.to_string()`; `people` is a number, so `.
 
 **A method starts with `&self`.** `&self` is the crew it is called on, borrowed. You call it on a value, with a dot:
 `north.turbines_a_day()`. Inside, the fields are `self.people` and `self.name`, and one method can call another through
-`self`, as `too_small_for` does. (`&mut self` borrows the value to change it; plain `self` takes it.)
+`self`, as `too_small_for` does.
 
 `&&` means "and": the result is true only when both sides are true. `self.people > 0 && ...` makes sure that a crew with
 nobody in it is not called "too small": there is nobody to judge.
@@ -94,6 +95,61 @@ North checks 6 turbines a day
 too small for 10 turbines? true
 too small for 5 turbines? false
 ```
+:::
+
+:::step{type=example title="Changing a struct: mut and &mut self" file="09-structs/examples/hire.rs" line="2-22"}
+The methods so far only looked at their crew. When a crew grows, a method has to change it:
+
+```rust
+impl Crew {
+    /// More people join the crew.
+    fn hire(&mut self, more: u32) {
+        self.people += more;
+    }
+}
+
+fn main() {
+    let mut north = Crew { name: "North".to_string(), people: 4 };
+    north.hire(2);
+    println!("{north:?}");
+
+    north.name = "North and East".to_string(); // a field can also be changed directly
+    println!("{} has {} people", north.name, north.people);
+}
+```
+
+```bash run
+cd /workspace/09-structs && cargo run -q --example hire
+```
+
+```text
+Crew { name: "North", people: 6 }
+North and East has 6 people
+```
+
+- **`&mut self`** borrows the crew so that the method may change it, like the `&mut` of chapter 7. A method that only reads
+  keeps `&self`. (And a method with plain `self` takes the value, as in chapter 6. Afterwards it is gone.)
+- The variable needs its `mut`, too: `let mut north`. That one word is for the whole value. A single field cannot have a
+  `mut` of its own.
+
+The usual slip is a `let` without `mut`. We tried it on this lab's machine, and the help line shows the cure:
+
+```text
+error[E0596]: cannot borrow `north` as mutable, as it is not declared as mutable
+  --> 09-structs/examples/hire.rs:17:5
+   |
+17 |     north.hire(2);
+   |     ^^^^^ cannot borrow as mutable
+   |
+help: consider changing this to be mutable
+   |
+16 |     let mut north = Crew { name: "North".to_string(), people: 4 };
+   |         +++
+```
+
+It is a promise to the reader as well. The line `north.hire(2);` does not tell you whether it changes anything. But where a
+value is made with a plain `let`, you know that no method changes its fields. (Chapter 24 shows a type that is made to be an
+exception.)
 :::
 
 :::step{type=task task=from_line title="Your turn: a Reading from a log line" file="09-structs/src/lib.rs" line="15-22"}
@@ -175,6 +231,7 @@ power curve expects at this wind speed, and `false` otherwise.
 | 7.5 m/s | 140 kW | 312.5 kW | `true` | far too little |
 | 7.5 m/s | 305 kW | 312.5 kW | `false` | close to the curve |
 | 7.5 m/s | 250 kW | 312.5 kW | `false` | exactly 80 percent is still fine |
+| 10 m/s | 0 kW | about 1176 kW | `true` | it stands still in a good wind: the worst fault of all |
 | 2 m/s | -5 kW | 0 kW | `false` | nothing is expected in a calm |
 
 The last row is real: a turbine that stands still takes a little power from the grid for its own electronics, so its
@@ -213,6 +270,9 @@ T31 at 25.6 m/s:      0 kW of      0 expected
 T12 and T19 feel the same wind, 7.5 m/s. T19 makes 305 kW, close to its curve. T12 makes **140**, less than half of
 what it should: Windwatch flags it. T07 at 2,100 of 2,500 is fine (84%, above the 80% line). T31 makes nothing, but
 nothing is expected in a storm.
+
+(The curve says 312.5 kW at 7.5 m/s, and the program prints 312. An exact half goes to the **even** neighbour in Rust: 312.5
+becomes 312, and 313.5 becomes 314.)
 
 Is the test for "something is expected" really needed? For 0 kW of 0 expected it changes nothing: 0 is not less than 80
 percent of 0. It matters for the idle turbine whose meter shows -5 kW. -5 is less than 0, so without the test Windwatch
@@ -259,19 +319,58 @@ Owning is simpler.
 
 :::step{type=deep-dive title="Go deeper: structs in practice"}
 **Tuple structs.** `struct Kw(f64);` gives a plain number its own type, so a `Kw` can never be passed where an `Ms` (wind
-speed) is expected: a cheap guard against swapped arguments.
+speed) is expected: a cheap guard against swapped arguments. Chapter 18 builds one that also checks its value.
 
 **Shorthand.** When a variable has the name of the field, you write it once: `Reading { turbine, time, wind_ms,
-power_kw }`. And `Reading { wind_ms: 13.0, ..old }` takes every field you did not name from another reading, `old`.
+power_kw }`. And `Reading { wind_ms: 13.0, ..old }` takes every field you did not name from another reading, `old`. The two
+texts **move** out of it (chapter 6), so afterwards you cannot use `old` as a whole any more. To keep it, write `..old.clone()`.
 
 **Default.** `#[derive(Default)]` gives a value with every field zero or empty: `Reading::default()`.
+
+**A builder.** Some structs have many fields, and most of them nearly always hold the usual value. Then `new` asks only for what
+is needed, and every other field gets a method of its own. The method takes the value, changes one thing and gives the value back,
+as your `add_reading` did in chapter 6. So the calls can stand one after the other:
+
+```rust
+impl Order {
+    fn new(part: &str) -> Order {
+        Order { part: part.to_string(), amount: 1, urgent: false }
+    }
+    fn amount(mut self, amount: u32) -> Order {
+        self.amount = amount;
+        self
+    }
+    fn urgent(mut self) -> Order {
+        self.urgent = true;
+        self
+    }
+}
+
+let small = Order::new("fuse");
+let big = Order::new("blade bolt").amount(12).urgent();
+```
+
+`main` prints both orders:
+
+```bash run
+cd /workspace/09-structs && cargo run -q --example order
+```
+
+```text
+1 x fuse, urgent: false
+12 x blade bolt, urgent: true
+```
+
+The second order says what it wants in words. `Order { part, amount: 12, urgent: true }` would need all the fields every time,
+and every caller would have to change when a field is added. This way of making a value is called the **builder** pattern. Many
+libraries use it, and the web service of chapter 28 is put together with one.
 :::
 
 :::step{type=recap}
 You can now:
 
 - define a struct with named, typed fields, and make values of it;
-- add associated functions and methods in an `impl` block, with `&self`;
+- add associated functions and methods in an `impl` block, with `&self` to read and `&mut self` to change;
 - derive `Debug`, `Clone` and `PartialEq`;
 - spot a turbine making far less than its power curve promises.
 

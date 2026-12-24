@@ -190,9 +190,11 @@ store itself is dropped. `Rc::strong_count` reads the counter: `store`, `van_a` 
 An `Rc` alone gives only shared access, like `&T`: everyone may look and nobody may change. **`RefCell<T>`** adds the
 changing. It keeps chapter 7's rule, "many readers or one writer", but it checks the rule while the program runs:
 
-- `.borrow()` lends the value for reading;
-- `.borrow_mut()` lends it for changing;
-- the loan ends when it is no longer used, here at the end of each line, and the `RefCell` keeps count.
+- `.borrow()` lends the value for reading, and `.borrow_mut()` lends it for changing.
+- Both give you a small value that stands for the loan, a **guard**. You use it like the store itself, and the `RefCell`
+  counts its guards. That is how it knows who has the store just now.
+- The loan ends when its guard is dropped. On the lines above, nobody gave the guard a name, so it is gone at the end of its
+  line.
 
 Van A pushes a part and van B sees it, because there is only one store.
 
@@ -209,34 +211,73 @@ Two turbines hold Rc pointers to one RefCell; each borrow_mut is counted, and th
 :::
 
 :::step{type=example title="The rule, broken while running" file="24-smart-pointers/examples/double_borrow.rs" line="2-9"}
-What happens when somebody breaks the rule of the `RefCell`? This small program keeps a list borrowed for reading and asks
-for a change at the same time:
+What happens when somebody breaks the rule of the `RefCell`? In this small program the guard gets a name, `list`. It is
+printed, and after that line nobody uses it any more. Then a new part arrives:
 
 ```rust
 use std::cell::RefCell;
 
 fn main() {
     let parts = RefCell::new(vec!["fuse", "blade bolt"]);
-    let list = parts.borrow(); // a shared borrow, still in use two lines further down
+    let list = parts.borrow(); // a loan for reading, with a name
+    println!("{list:?}"); // after this line nobody uses `list` any more
     parts.borrow_mut().push("bearing");
-    println!("{list:?}");
 }
 ```
 
-It compiles without a word. Then it stops:
+It compiles without a word. Then it prints the list, and stops:
 
 ```bash run
 cd /workspace/24-smart-pointers && cargo run -q --example double_borrow
 ```
 
 ```text
-thread 'main' (12361) panicked at 24-smart-pointers/examples/double_borrow.rs:7:11:
+["fuse", "blade bolt"]
+
+thread 'main' (21) panicked at 24-smart-pointers/examples/double_borrow.rs:8:11:
 RefCell already borrowed
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 ```
 
-It is the mistake of chapter 7, found a moment later: not by the compiler, but by a panic with the exact line. That is the
-price of `RefCell`. So keep each borrow short. In `store.rs` every one of them was over at the end of its line.
+Does that surprise you? With a plain reference, `let list = &parts;`, the same lines are fine. We tried it. The compiler sees
+where a reference is used for the last time, and its loan ends there (chapter 7). A `RefCell` cannot see that. It only knows
+whether the guard still exists, and **a guard with a name lives until the end of its block**, used or not.
+
+So end each loan in time. There are three ways, and `examples/short_borrow.rs` uses all of them:
+
+```rust
+println!("{:?}", parts.borrow()); // 1. without a name, the loan is over at the end of the line
+parts.borrow_mut().push("bearing");
+
+{
+    let list = parts.borrow();
+    println!("{list:?}");
+} // 2. in a block of its own, the loan is over here
+parts.borrow_mut().push("fan belt");
+
+let list = parts.borrow();
+println!("{list:?}");
+drop(list); // 3. or you give it back yourself
+parts.borrow_mut().push("oil filter");
+
+println!("{} parts", parts.borrow().len());
+```
+
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q --example short_borrow
+```
+
+```text
+["fuse", "blade bolt"]
+["fuse", "blade bolt", "bearing"]
+["fuse", "blade bolt", "bearing", "fan belt"]
+5 parts
+```
+
+The first way is the usual one. In `store.rs` no guard had a name, and every loan was over at the end of its line.
+
+The panic is the mistake of chapter 7, found a moment later: not by the compiler, but by the running program, with the exact
+line. That is the price of `RefCell`.
 :::
 
 :::step{type=history title="Who frees shared memory?"}
@@ -314,6 +355,76 @@ owners after T19 is removed: 2
 - `drop(t19)` takes T19 out of service. The count falls to 2, and the crew lives on while anyone still holds it.
 :::
 
+:::step{type=concept title="The last owner goes: Drop and Deref" file="24-smart-pointers/examples/last_owner.rs" line="2-38"}
+"When the last owner goes, the value is dropped." You have read that several times now, and never seen it, because a crew goes
+without a sound. So let us build a small smart pointer that speaks. It needs two traits:
+
+```rust
+/// Holds a value, lets you use it like the value itself, and says when it goes.
+struct Tracked<T> {
+    value: T,
+}
+
+impl<T> Deref for Tracked<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.value
+    }
+}
+
+impl<T> Drop for Tracked<T> {
+    fn drop(&mut self) {
+        println!("    (dropped)");
+    }
+}
+```
+
+- **`Deref`** says which value is behind the pointer. That is what you get with `*`, and Rust also goes there by itself when you
+  write a dot. So a `Tracked` with a vector in it has a `.len()`, the vector's. (`type Target = T;` names the type behind the
+  pointer. It is an associated type, like `Item` in chapter 21.)
+- **`Drop`** has one method, for the last thing to do when a value goes. You never call it yourself. Rust does, at the end of the
+  value's life.
+
+`main` uses it twice, first without a name, and then in an `Rc` with two owners. (`new_store()` makes a `Tracked` with a vector
+of two parts.)
+
+```rust
+println!("{} parts, without a name", new_store().len());
+println!("the next line");
+
+let store = Rc::new(new_store());
+let van = Rc::clone(&store);
+println!("{} parts, {} owners", store.len(), Rc::strong_count(&store));
+drop(store);
+println!("one owner is gone, one is left");
+drop(van);
+println!("the end of main");
+```
+
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q --example last_owner
+```
+
+```text
+2 parts, without a name
+    (dropped)
+the next line
+2 parts, 2 owners
+one owner is gone, one is left
+    (dropped)
+the end of main
+```
+
+- The first store has no name, so it lives for one line. The guard of a `RefCell` goes in the same way.
+- `drop(store)` takes one owner away, and nothing is printed: the van still has the store. When the van goes too, the store is
+  dropped.
+- `store.len()` went through two pointers, from the `Rc` to the `Tracked`, and from there to the vector.
+
+All smart pointers are made like this: a small struct with these two traits. In its `drop`, a `Box` gives its memory back, an `Rc`
+takes one off its counter, and the guard of a `RefCell` ends the loan. Even `String` has a `Deref`, to `str`. That is why you can
+pass `&line` where a `&str` is wanted, when `line` is a `String` (chapter 8).
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 `let t20 = Turbine { id: "T20".to_string(), crew: Rc::clone(&north) };` How many North crews exist now?
@@ -352,15 +463,52 @@ shows `Mutex`.
 :::
 
 :::step{type=deep-dive title="Go deeper: smart pointers in practice"}
-**Cycles.** Two `Rc`s pointing at each other never reach zero, so they are never freed. `Weak<T>` (from
-`Rc::downgrade`) points without owning; a crew can hold `Weak` pointers back to its turbines.
+**Owners in a circle.** Counting has one weak spot. In `examples/cycle.rs`, every crew has a stand-in for the days when it is ill,
+and holds it with an `Rc`. North's stand-in is South, and South's is North. A `Drop` prints a line for each crew that goes:
+
+```rust
+struct Crew {
+    name: String,
+    stand_in: RefCell<Option<Rc<Crew>>>,
+}
+```
+
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q --example cycle
+```
+
+```text
+owners: 2 and 2
+the end of main
+the East crew is dropped
+```
+
+At the end of `main` its three variables go. The East crew, which is nobody's stand-in, is dropped. But North and South still have
+one owner each: the other one. They keep each other alive, although nobody can reach them any more. That is a **memory leak**. It
+does no harm to other data, and the memory comes back only when the program ends.
+
+The cure is a pointer that does not count as an owner, **`Weak<T>`**. `Rc::downgrade(&south)` makes one. Before you use it, you ask
+whether the value is still there: `upgrade()` gives `Some` with an `Rc`, or `None`. In `examples/weak.rs` the field is a
+`RefCell<Weak<Crew>>`, and South leaves before North:
+
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q --example weak
+```
+
+```text
+owners: 1 and 1
+South stands in for North
+the South crew is dropped
+is anybody there for North now? false
+the end of main
+the North crew is dropped
+```
+
+So when two values point at each other, decide which one owns the other, and make the way back `Weak`. A turbine owns its crew,
+together with the other turbines; a list of turbines inside the crew would be a list of `Weak`s.
 
 **Reach for them last.** Most Rust code needs none of these: one owner and borrows cover it. `Rc<RefCell<T>>`
 everywhere is usually a sign that the data wants a different shape, such as a `HashMap` of crews looked up by name.
-
-**Two traits make a pointer smart.** `Deref` lets you use the pointer like the value behind it, which is why `rest.people()`
-works on a `Box` directly. `Drop` holds the code that runs when an owner goes away: a `Box` gives its memory back, an `Rc`
-takes one off its counter.
 :::
 
 :::step{type=recap}
@@ -368,7 +516,9 @@ You can now:
 
 - put a value on the heap with `Box`, and build a type that contains itself;
 - share one value between several owners with `Rc`, and read `Rc::strong_count`;
-- change shared data with `RefCell` and `borrow_mut`, and read the panic when the rule is broken;
+- change shared data with `RefCell` and `borrow_mut`, and end each loan in time: a guard with a name lives until the end of
+  its block;
+- write a `Drop` and a `Deref` of your own, and say what happens when the last owner goes;
 - choose the simplest owner that works.
 
 Next, chapter 25: threads, and many turbines at once.

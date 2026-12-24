@@ -6,7 +6,8 @@ fn labbox_checks() {
         let rule = below(200.0);
         let cases = [(7.5, 140.0, true, "good wind and too little power"), (7.5, 250.0, false, "250 kW is not below the limit"),
                      (5.0, 50.0, false, "at 5 m/s the wind is too weak to complain"), (12.0, 199.9, true, "199.9 kW is below the limit"),
-                     (6.0, 140.0, true, "exactly 6 m/s counts as good wind"), (7.5, 200.0, false, "exactly the limit is not below it")];
+                     (6.0, 140.0, true, "exactly 6 m/s counts as good wind"), (7.5, 200.0, false, "exactly the limit is not below it"),
+                     (7.5, 0.0, true, "a turbine that stands still in a good wind is below every limit")];
         for (wind, kw, want, why) in cases {
             let got = rule(&Reading::new("T", wind, kw));
             if got != want {

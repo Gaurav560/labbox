@@ -91,7 +91,8 @@ cd /workspace/10-enums && cargo run -q
 The first four lines should show one turbine in each of the four states. Then the program stops at the `todo!` of the
 next task.
 
-Press **Check**. It also tries a fault in calm wind and in a storm: the fault always wins.
+Press **Check**. It also tries a fault in calm wind and in a storm: the fault always wins. And it tries a turbine that makes 0 kW
+in a good wind: without a fault, only the wind decides.
 :::
 
 :::step{type=history title="The billion-dollar mistake"}
@@ -281,6 +282,44 @@ Can a Rust `&Reading` ever be null?
 
 **Size.** An enum is as big as its biggest variant plus a small tag; `Option<&T>` is the size of a plain reference,
 because Rust uses the impossible "null" address to mean `None`.
+
+**From state to state.** Many things go through stages: a repair is reported, then planned, then done. Give each stage a variant,
+and let it hold only what is known by then. A method takes the state and gives back the next one:
+
+```rust
+enum Repair {
+    Reported,
+    Planned { day: u32 },
+    Done { day: u32, hours: u32 },
+}
+
+impl Repair {
+    fn next(self) -> Repair {
+        match self {
+            Repair::Reported => Repair::Planned { day: 3 },
+            Repair::Planned { day } => Repair::Done { day, hours: 5 },
+            Repair::Done { day, hours } => Repair::Done { day, hours },
+        }
+    }
+}
+```
+
+`main` starts with a reported repair. Four times it prints the state, and then asks for the next one:
+
+```bash run
+cd /workspace/10-enums && cargo run -q --example repair
+```
+
+```text
+Reported
+Planned { day: 3 }
+Done { day: 3, hours: 5 }
+Done { day: 3, hours: 5 }
+```
+
+There is no repair that is only reported and has hours already, because no variant can say that. And add a fourth stage, and the
+compiler shows you every `match` that has to know about it. In many other languages this needs a class for each stage, the
+**state** pattern.
 
 **Option methods.** `.map(|kw| kw / 1000.0)` converts the value inside, `.is_some()` and `.is_none()` ask, `.ok_or(..)`
 turns it into a `Result` (chapter 15).

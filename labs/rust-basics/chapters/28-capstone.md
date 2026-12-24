@@ -96,7 +96,8 @@ async fn main() -> anyhow::Result<()> {
 - `.route("/parts", post(deliver))`: a `POST` to `/parts` calls `deliver`.
 - `.route("/parts/{name}", get(look_up))`: a `GET` to `/parts/bolt` or `/parts/fuse` calls `look_up`, which you will read later in
   this chapter. `{name}` stands for one piece of a path, whatever it is.
-- `.with_state(stock)` gives the stock to every handler that asks for `State`.
+- `.with_state(stock)` gives the stock to every handler that asks for `State`. Each of these methods takes the router, adds one
+  thing and gives it back, so the calls can stand in a chain. That is a **builder** (chapter 9, "Go deeper").
 - `bind("0.0.0.0:3001")` opens **port** 3001. The port number tells the services on one machine apart. The `0.0.0.0` in front of
   it lets other machines ask, too.
 - `axum::serve(...)` answers requests until you stop the program.
@@ -398,7 +399,7 @@ You should see `{"turbine":"T12","readings":2,"average_kw":222.5,"underperformin
 The usual slip, tried on this lab's machine: dividing the sum by the number of readings as it is. `len()` gives a whole number, and
 the compiler says "cannot divide `f64` by `usize`". Chapter 7 had the same average to work out.
 
-Press **Check**. It uses two turbines with six readings, and asks for a third one that is unknown.
+Press **Check**. It uses two turbines with seven readings, and asks for a third one that is unknown.
 :::
 
 :::step{type=try title="Windwatch, live"}
@@ -638,6 +639,54 @@ The program in it only says `Hello, world!` so far, and Cargo warns that `axum` 
 `src/main.rs` is up to you. On your own computer, install Rust first, from [rustup.rs](https://rustup.rs) (chapter 1). There,
 `cargo add` can fetch every crate on crates.io.
 
+**Giving it to others.** A finished program is one file, the one that `cargo build --release` makes. A library, or a tool for
+other Rust programmers, goes to crates.io. Cargo packs it first, and you can watch that here:
+
+```bash run
+cd ~/my-service && cargo package --allow-dirty
+```
+
+```text
+warning: manifest has no description, license, license-file, documentation, homepage or repository
+  |
+  = note: see https://doc.rust-lang.org/cargo/reference/manifest.html#package-metadata for more info
+   Packaging my-service v0.1.0 (/home/learner/my-service)
+    Packaged 4 files, 13.5KiB (4.1KiB compressed)
+   Verifying my-service v0.1.0 (/home/learner/my-service)
+...
+```
+
+(Shortened with "...".) Cargo put four files into one package, unpacked it in another place, and built it there. So it is sure
+that nothing is missing. (`--allow-dirty` means "I know that I have not committed these files to Git yet".) The warning names
+what other people will ask for. crates.io insists on two of these lines in `Cargo.toml`, `description` and `license` (or
+`license-file`, for a text of your own).
+
+The upload needs the internet and an account, so it is for your own computer. Log in on crates.io with a GitHub account, confirm
+your email address, and create an API token in the settings of your account. Then:
+
+```bash
+cargo login               # paste the token; keep it secret, like a password
+cargo publish --dry-run   # packs and builds, and uploads nothing
+cargo publish
+```
+
+Think before the last line. A name can be taken only once, and a version that is published stays: you can add a newer one, but
+you cannot overwrite it.
+
+**What this course left out.** Two things stand in most books about Rust, and not here. You can write Rust for a long time before
+you need them, but you should know what they are for.
+
+- **`unsafe`.** Some things the compiler cannot check: following a raw address in memory, calling a library written in C, talking to
+  a device. A block with the word `unsafe` in front of it allows such actions, five kinds of them, and nothing else. The borrow
+  checker stays on. The word means "here I promise, and not the compiler, that the memory is used correctly". `Vec`, `Rc` and `Mutex`
+  have such blocks inside, and a safe surface around them, so you have used them since chapter 6 without noticing.
+- **Macros of your own.** A function takes a fixed number of inputs. `println!` and `vec!` take as many as you like, because a macro
+  writes code before the compiler reads it. With `macro_rules!` you write one yourself: a pattern on the left, the code to write on
+  the right. `#[derive(Serialize)]` is another kind, a small program that reads your struct and writes an `impl` for it. Macros are
+  harder to read than functions, so try a function first, then a generic, and a macro only when neither can do it.
+
+Both have a place in the Book below, in its chapter "Advanced Features".
+
 **Where to go next.** **The Rust Programming Language** (the free official book, "the Book") goes deeper into every chapter
 here; **Rust by Example** is the same ideas as short programs; **Rustlings** is small exercises in your own terminal. For
 async services, the **Tokio tutorial**. And read other people's code: ripgrep and the crates you used here are open source,
@@ -652,7 +701,7 @@ You can now:
 - answer with the right status code: 201, 404 and 422, with `?` turning a missing value into an answer;
 - trust serde to refuse a body that does not fit, before your code runs;
 - try a service with `curl`, and test it without a network;
-- start a project of your own.
+- start a project of your own, and pack it for others.
 
 That is the end of the course. Windwatch is a real program now, and so is everything you write next.
 

@@ -281,6 +281,75 @@ The last line should be `T31: Err("T31 did not answer in 500 ms") after 0.50 s`.
 Press **Check**. It tries two turbines and three limits.
 :::
 
+:::step{type=concept title="select!: whichever comes first" file="26-async/examples/watch.rs" line="7-33"}
+`timeout` waits for two things at once, your future and a clock, and goes on with the first of them. Sometimes the two things
+are of another kind. At night, reports come in over the radio, nobody knows when, and the watch goes home when the shift is
+over.
+
+The radio is a task of its own. It sends its reports through a channel, like the threads of chapter 25. Tokio brings its own
+channel, `tokio::sync::mpsc`, because waiting for a message must not keep the thread here:
+
+```rust
+async fn radio(tx: mpsc::Sender<String>) {
+    for n in 1.. {
+        sleep(Duration::from_millis(200)).await;
+        if tx.send(format!("report {n}")).await.is_err() {
+            return;
+        }
+    }
+}
+```
+
+The range `1..` has no end, so the radio goes on for as long as somebody listens. When nobody does any more, `send` gives an
+`Err`, and the task is over.
+
+`main` starts it with `tokio::spawn`, which makes a single task (a `JoinSet` is for many). Then it listens:
+
+```rust
+let (tx, mut rx) = mpsc::channel(10);
+tokio::spawn(radio(tx));
+
+let shift = sleep(Duration::from_millis(700));
+tokio::pin!(shift);
+loop {
+    tokio::select! {
+        Some(report) = rx.recv() => println!("{report}"),
+        _ = &mut shift => {
+            println!("the shift is over");
+            break;
+        }
+    }
+}
+```
+
+```bash run
+cd /workspace/26-async && cargo run -q --example watch
+```
+
+```text
+report 1
+report 2
+report 3
+the shift is over
+```
+
+- **`select!`** waits for all its futures at the same time. Each arm has a pattern, the future after the `=`, and what to do
+  after the arrow. The arm that is ready first runs, and the others are dropped for this round. For `recv` that does no harm:
+  a report that nobody has taken yet stays in the channel.
+- **`channel(10)`** has room for ten messages. When it is full, `send(...).await` waits until there is room again. So a fast
+  sender cannot fill the memory.
+- **A stream** is what the reports are: values that come one after another, with waiting in between. Think of an iterator
+  whose next item you have to await. When there is nothing else to wait for, a loop is enough, and you know its form from
+  `join_next`: `while let Some(report) = rx.recv().await`. (There is also a trait `Stream`, which has `map`, `filter` and
+  `take` for such values. It is not in the standard library yet. It comes from crates such as `tokio-stream`, which this lab
+  does not have.)
+- **`tokio::pin!(shift)`** belongs to the clock. `select!` comes back to the same clock in every round, so you only lend it,
+  with `&mut shift`. But a future that has begun must not be moved to another place in memory, because it may hold references
+  to parts of itself. `pin!` keeps it where it is. Without this line the compiler says "`PhantomPinned` cannot be unpinned",
+  and its note names the cure: "consider using the `pin!` macro". The type behind this promise is **`Pin`**. You will see it
+  in signatures, and you will seldom write it.
+:::
+
 :::step{type=try title="Five seconds become a seventh of one" file="26-async/src/main.rs" line="6-26"}
 Read `main.rs` and run the finished program once more:
 
@@ -301,6 +370,37 @@ threads as it sees CPUs, two in this lab, and all the tasks share them.
 
 T07 answered in 0.14 s, well inside its 500 ms. T31 would have taken 3 s. After 0.50 s the timeout dropped the request and gave
 back the error, so one weak radio can no longer hold up the round.
+
+**Something else still can.** The tasks can share two threads because each of them gives its thread back at every `.await`. A
+long calculation has no `.await`. `examples/busy.rs` asks a radio that answers after 100 ms, and calculates for 600 ms in the
+meantime. The first time it does so in the middle of the async code, the second time with `spawn_blocking`:
+
+```rust
+let answer = tokio::spawn(radio());
+sleep(Duration::from_millis(10)).await; // the question is on its way
+yearly_report();
+println!("in the async code: {} ms for an answer", answer.await.unwrap());
+
+let answer = tokio::spawn(radio());
+let report = spawn_blocking(yearly_report);
+println!("spawn_blocking:    {} ms for an answer", answer.await.unwrap());
+report.await.unwrap();
+```
+
+```bash run
+cd /workspace/26-async && cargo run -q --example busy
+```
+
+```text
+in the async code: 611 ms for an answer
+spawn_blocking:    101 ms for an answer
+```
+
+The answer was there after 100 ms both times. In the first round nobody could take it, because the only thread was
+calculating. (This program runs all its tasks on one thread, `#[tokio::main(flavor = "current_thread")]`, so that you see the
+trouble at once. With two threads it takes two such calculations.) `tokio::task::spawn_blocking` hands the function to
+another thread, one that Tokio keeps for this kind of work, and gives you a handle that you can await. So whatever takes long
+**without an `.await`** goes there: calculations, and also ordinary file or database calls, which wait in the old way.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -347,11 +447,12 @@ right moment.
 :::
 
 :::step{type=deep-dive title="Go deeper: async in practice"}
-**Both together.** Tokio runs its tasks on a few threads, one per CPU, so async code uses every CPU too. Heavy
-computing inside async code goes in `tokio::task::spawn_blocking`, so it does not stall the waiting tasks.
+**Both together.** Tokio runs its tasks on a few threads, one per CPU, so async code uses every CPU too. (`busy.rs` switched
+that off.)
 
-**select!** `tokio::select!` waits for whichever of several futures finishes first: an answer, a shutdown signal or a
-timer.
+**What a future is.** `Future` is a trait with one method, `poll`. The runtime calls it, and the answer is either
+`Poll::Ready(value)` or `Poll::Pending`, which means "not yet". Its first parameter is a `Pin<&mut Self>`: here the promise
+from `pin!` is asked for. For an `async fn`, the compiler writes this method for you.
 
 **Real networks.** The same code shape works with `reqwest` for HTTP clients and `tokio::net` for sockets; chapter 28's
 web server is built on it.
@@ -363,6 +464,8 @@ You can now:
 - write `async fn`s and `.await` them inside a Tokio runtime;
 - start many tasks at once with a `JoinSet` and gather their answers;
 - put a time limit on any future with `timeout`, and know that it is dropped;
+- wait for whichever comes first with `select!`, and take values from a channel as they arrive;
+- keep a long calculation off the async threads with `spawn_blocking`;
 - choose async for waiting and threads for computing.
 
 Next, chapter 27: how fast Rust really is, against Python.

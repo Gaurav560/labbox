@@ -70,9 +70,12 @@ edition = "2024"
 anyhow = "1.0.105"
 ```
 
-Cargo looked up the newest version and wrote the last line for you. **Features** are parts of a crate that you can switch
-on (`+`) or leave off (`-`). From now on, `use anyhow::Context;` works in this project. The opposite command is
-`cargo remove anyhow`.
+Cargo looked up the newest version and wrote the last line for you. From now on, `use anyhow::Context;` works in this
+project. The opposite command is `cargo remove anyhow`.
+
+**Features** are parts of a crate that you can switch on (`+`) or leave off (`-`). You ask for one by its name:
+`cargo add serde --features derive`. In `Cargo.toml` that becomes `features = ["derive"]`, and you will see it there in
+chapter 23.
 
 **On your own computer** this works for every crate on crates.io, because Cargo downloads what is missing. In this lab
 there is no internet, so you can add only the crates that this course uses, such as anyhow, axum, clap, csv, serde,
@@ -173,7 +176,7 @@ cd /workspace/16-error-types && cargo run -q --example glitches
 Before your change it does not compile: "no variant named `TooMuchPower`". After it, it prints
 `3 good readings, 1 glitch skipped`. Open the file `examples/glitches.rs` and look at its `match`: that is what an enum of
 errors makes possible. (`other.into()` there turns our error into anyhow's, the type that `main` promises. `?` makes this
-conversion by itself; with `return` you have to ask for it.)
+conversion by itself; with `return` you have to ask for it. Chapter 18 shows how such a conversion is written.)
 
 The usual slip, tried on this lab's machine: a variant without its message above it. thiserror then says
 "missing #[error("...")] display attribute".

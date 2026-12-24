@@ -105,7 +105,13 @@ pub fn task(name: &str, check: impl FnOnce() -> Result<String, Fail>) {
                 format!("Not yet: {at} still says todo!(). Replace the todo!() with your code.")
             } else {
                 let at = if at.is_empty() { at } else { format!(" in {at}") };
-                format!("Not yet: your code stopped with a panic{at}: {text}.{}", called())
+                let loan = if text.starts_with("RefCell already") {
+                    " Another loan of the same RefCell was not over yet. A loan with a name lasts until the end of its block, even when you \
+                     do not use the name again. Do without the name, or end the loan with drop()."
+                } else {
+                    ""
+                };
+                format!("Not yet: your code stopped with a panic{at}: {text}.{loan}{}", called())
             };
             emit_result(name, false, &msg, None, None);
         }

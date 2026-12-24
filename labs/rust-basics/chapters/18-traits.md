@@ -1,7 +1,7 @@
 :::step{type=story title="An anemometer and a power meter"}
-Each turbine carries several sensors: an **anemometer** on top of the nacelle measures the wind, a **power meter** at
-the base measures what the turbine makes. They are different devices with different data, but Windwatch wants to ask
-every one of them the same questions: who are you, what do you read, in what unit?
+Each turbine carries several sensors. An **anemometer** on top of the nacelle, the housing behind the blades, measures the
+wind. A **power meter** at the base measures what the turbine makes. They are different devices with different data, but
+Windwatch wants to ask every one of them the same questions: who are you, what do you read, in what unit?
 
 Rust's answer is a **trait**: a named set of methods that many types can implement. `Sensor` says "a sensor has an id,
 a value and a unit"; `Anemometer` and `PowerMeter` each say how. Code that only needs "some sensor" works with both,
@@ -196,8 +196,11 @@ So there are two ways to say "any type with this trait":
 
 | Write | Means | Cost |
 |---|---|---|
-| `fn show<S: Service>(s: &S)` | a generic: one copy per type (chapter 17) | none at run time |
+| `fn show<S: Service>(s: &S)`, or shorter: `fn show(s: &impl Service)` | a generic: one copy per type (chapter 17) | none at run time |
 | `&dyn Service`, `Box<dyn Service>` | a **trait object**: any of the types, chosen at run time | one pointer look-up per call |
+
+`&impl Service` is the short form of the generic: "a reference to some type that has the trait `Service`". You will meet it
+often, because it needs no letter and no angle brackets.
 
 Windwatch's `report` uses the second way, because one turbine has several kinds of sensors in one list:
 
@@ -256,8 +259,13 @@ cd /workspace/18-traits && cargo run -q --example sensors
 This is the chapter's big example. It compiles only when both tasks are done, and then prints five lines, with
 `T07 power meter reads 2100.0 kW` among them.
 
-The usual slip, tried on this lab's machine: one method forgotten. The compiler says "not all trait items implemented,
-missing: `unit`", and shows the line in the trait that asks for it.
+Two usual slips, both tried on this lab's machine:
+
+- **One method is forgotten.** The compiler says "not all trait items implemented, missing: `unit`", and shows the line in
+  the trait that asks for it.
+- **The block begins with `impl PowerMeter {`**, as in chapter 9. Then the methods are there, but they belong to the power
+  meter alone. The compiler says "the trait bound `PowerMeter: Sensor` is not satisfied". The first line of the block has
+  to name the trait.
 
 Press **Check**.
 :::
@@ -281,6 +289,200 @@ for programmers (every digit, every field name).
 The report held two kinds of sensor in one `Vec<Box<dyn Sensor>>`, and called the same `describe` on each. Neither
 `Anemometer` nor `PowerMeter` wrote `describe`: the trait's default built the sentence from their own `id`, `value` and
 `unit`. Adding a thermometer next year is one new `impl Sensor`; `report` does not change.
+:::
+
+:::step{type=concept title="==, < and + for your own type" file="18-traits/examples/operators.rs" line="6-45"}
+A technician writes down how long a turbine stood still: `1 h 30 min`. A colleague writes `0 h 90 min`. Those are the same
+90 minutes. Does your program know it?
+
+An operator is a trait too. `a == b` calls a method of the trait `PartialEq`, `a < b` one of `PartialOrd`, and `a + b` one
+of `Add`. So you can say what they mean for your type. Here is the type, with a method that turns both fields into minutes:
+
+```rust
+#[derive(Debug, Clone, Copy, Default)]
+struct Downtime {
+    hours: u32,
+    minutes: u32,
+}
+
+impl Downtime {
+    fn total(&self) -> u32 {
+        self.hours * 60 + self.minutes
+    }
+}
+```
+
+And here are three of its traits:
+
+```rust
+impl PartialEq for Downtime {
+    fn eq(&self, other: &Downtime) -> bool {
+        self.total() == other.total()
+    }
+}
+
+impl Ord for Downtime {
+    fn cmp(&self, other: &Downtime) -> Ordering {
+        self.total().cmp(&other.total())
+    }
+}
+
+impl Add for Downtime {
+    type Output = Downtime;
+
+    fn add(self, other: Downtime) -> Downtime {
+        let total = self.total() + other.total();
+        Downtime { hours: total / 60, minutes: total % 60 }
+    }
+}
+```
+
+`main` compares two times, sorts three of them, and adds them up:
+
+```rust
+let monday = Downtime { hours: 1, minutes: 30 };
+let tuesday = Downtime { hours: 0, minutes: 90 };
+let friday = Downtime { hours: 1, minutes: 5 };
+println!("monday == tuesday? {}", monday == tuesday);
+println!("friday < monday?   {}", friday < monday);
+
+let mut stops = vec![monday, tuesday, friday];
+stops.sort();
+println!("the shortest: {:?}", stops[0]);
+
+let mut week = Downtime::default();
+for stop in stops {
+    week = week + stop;
+}
+println!("together: {} h {} min", week.hours, week.minutes);
+```
+
+```bash run
+cd /workspace/18-traits && cargo run -q --example operators
+```
+
+```text
+monday == tuesday? true
+friday < monday?   true
+the shortest: Downtime { hours: 1, minutes: 5 }
+together: 4 h 5 min
+```
+
+- **`PartialEq`** has one method, `eq`. You know the short way, `#[derive(PartialEq)]`. It compares field by field, and that
+  is right for most types. Here it would be wrong: 1 and 30 are not 0 and 90.
+- **`Ord`** is the trait that `sort()` asked for in chapter 13. `cmp` says which of two values comes first. Its answer is an
+  `Ordering`, an enum with three variants, `Less`, `Equal` and `Greater`. Here the `cmp` of two whole numbers supplies it. We
+  tried `derive` for this trait too. It also goes field by field, the hours first, so it called Tuesday's 90 minutes the shortest.
+- **`Add`** has a line that you have not seen yet: `type Output = Downtime;`. The trait leaves one type open, the type of the
+  answer, and each `impl` fills it in. This is called an **associated type**. You will meet more of them.
+- **`Default`** gives a value to start with, `Downtime::default()`: 0 for every number, an empty text for every `String`.
+  `derive` is enough for it. When another start is the usual one, write `impl Default` with its one function, `default()`.
+
+Two more small blocks stand in the file, because `Ord` insists on them. `impl Eq for Downtime {}` has no method. It is a
+promise that every value equals itself (a decimal number cannot promise that, because of NaN). And `PartialOrd` hands the
+question on to your `cmp`. These lines are the same for every type that has an `Ord`, so copy them.
+
+One rule for all of them: `==` and `cmp` must agree. Two values are equal exactly when neither comes before the other.
+:::
+
+:::step{type=concept title="One type out of another: From, TryFrom and parse" file="18-traits/examples/turbine_id.rs" line="4-45"}
+So far a turbine's id has been a plain text. Nothing stops you from handing over `"north"` or `"T99"`, although the farm has
+only the turbines 1 to 40. A type of its own can check that once, at the door:
+
+```rust
+struct TurbineId(u32);
+```
+
+This is a struct with one field that has no name. You reach it by its place, as in a tuple: `id.0`. A type that wraps one
+value like this is called a **newtype**. Now a function can ask for a `TurbineId`, and nobody can hand it a wind speed by
+mistake.
+
+How does a number or a text become a `TurbineId`? The standard library has a trait for each case:
+
+| Trait | Use it when | You write | Then you can call |
+|---|---|---|---|
+| `From<A>` | it always works | `from` | `B::from(a)`, and also `a.into()` |
+| `TryFrom<A>` | it can fail | `try_from`, with a `Result` | `B::try_from(a)` |
+| `FromStr` | it starts with a text, and can fail | `from_str`, with a `Result` | `text.parse::<B>()` |
+
+So you have used them for a long time: `String::from("T07")`, `u8::try_from(260)` in chapter 3, and **every `parse()`**
+since chapter 2. Now you write your own:
+
+```rust
+impl TryFrom<u32> for TurbineId {
+    type Error = String;
+
+    fn try_from(number: u32) -> Result<TurbineId, String> {
+        if number == 0 || number > 40 {
+            return Err(format!("there is no turbine {number}"));
+        }
+        Ok(TurbineId(number))
+    }
+}
+
+impl FromStr for TurbineId {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<TurbineId, String> {
+        let Some(digits) = text.strip_prefix('T') else {
+            return Err(format!("{text} does not start with T"));
+        };
+        let Ok(number) = digits.parse::<u32>() else {
+            return Err(format!("{digits} is not a number"));
+        };
+        TurbineId::try_from(number)
+    }
+}
+
+impl From<TurbineId> for String {
+    fn from(id: TurbineId) -> String {
+        format!("T{:02}", id.0)
+    }
+}
+```
+
+`type Error` and `type Err` are associated types again: here you choose the type of the error. `strip_prefix('T')` takes the
+`T` off the front, or gives `None` when there is none. And `from_str` ends with a call of `try_from`, so the rule about the
+40 turbines stands in one place only.
+
+`main` tries four texts, one of them with the letter O for a zero, and then goes back from an id to a text:
+
+```rust
+for text in ["T07", "12", "T1O", "T99"] {
+    println!("{text:?} is {:?}", text.parse::<TurbineId>());
+}
+
+let id = TurbineId(31);
+let first = String::from(id);
+let second: String = id.into();
+println!("from gives {first}, into gives {second}");
+
+println!("a turbine? {} {}", is_turbine("north"), is_turbine(second));
+```
+
+```bash run
+cd /workspace/18-traits && cargo run -q --example turbine_id
+```
+
+```text
+"T07" is Ok(TurbineId(7))
+"12" is Err("12 does not start with T")
+"T1O" is Err("1O is not a number")
+"T99" is Err("there is no turbine 99")
+from gives T31, into gives T31
+a turbine? false true
+```
+
+- **`into()`** is the other half of `From`. You write `from`, and Rust gives you `into` as a present. It has to know where to
+  go, so the type is written out: `let second: String`. Without it, the compiler answers "type annotations needed".
+- **The `?` of chapter 15 uses `From` as well.** When the error is of another type than the one your function promises, `?`
+  calls `from` on its way out. That is how `anyhow` could take in every error in chapter 16.
+- **`is_turbine`** is called with a `&str` and then with a `String`. Its parameter is `text: impl AsRef<str>`: "anything that
+  can be looked at as a `&str`". Inside, `text.as_ref()` is that `&str`. `fs::read_to_string` takes its path in the same
+  way, and so it accepts a literal and a `String` alike.
+
+In this small file, `main` can still write `TurbineId(99)`. Put the type into a module of its own (chapter 12), and the
+field is private. Then `try_from` and `parse` are the only doors.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -323,11 +525,28 @@ The standard library implements `ToString` for every type that implements `Displ
 **Derive.** `#[derive(Debug, Clone, PartialEq)]` writes trait implementations for you; `Display` is never derived, on
 purpose.
 
-**From and into.** `impl From<A> for B` says how to make a `B` out of an `A`. `String::from("T07")` is one you know. The
-same line gives you the opposite call for free, `a.into()`, and `?` uses it to turn one error type into another
-(chapter 16).
+**Supertraits.** `Ord` asked for `PartialOrd` and `Eq`. In the standard library that stands in its first line:
+`trait Ord: Eq + PartialOrd`. Traits after the colon are called **supertraits**: a type must have them before it may have
+this one. Your own traits can ask for some too, and then use what they bring. This one is only for types that can be printed
+with `{}`, so its default method may print `self`:
 
-**Operator traits.** `impl Add for Kw` makes `a + b` work for your own type: operators are traits too.
+```rust
+trait Notice: fmt::Display {
+    fn notice(&self) -> String {
+        format!("*** {self} ***")
+    }
+}
+```
+
+`examples/supertrait.rs` gives it to a boat, with an empty block, `impl Notice for Boat {}`:
+
+```bash run
+cd /workspace/18-traits && cargo run -q --example supertrait
+```
+
+```text
+*** the boat with 12 seats ***
+```
 
 **The orphan rule.** You can implement your trait for any type, or any trait for your type, but not someone else's
 trait for someone else's type, so two crates can never clash.
@@ -338,7 +557,9 @@ You can now:
 
 - implement `Display` so your types print for people;
 - define a trait with required and default methods, and implement it for several types;
-- choose between generics (`S: Sensor`) and trait objects (`Box<dyn Sensor>`);
+- choose between generics (`S: Sensor`, `impl Sensor`) and trait objects (`Box<dyn Sensor>`);
+- say what `==`, `<`, `sort()` and `+` mean for your own type, and when `derive` is enough;
+- turn one type into another with `From`, `TryFrom` and `FromStr`, and say what `into()` and `parse()` call;
 - explain why Rust shares behaviour through traits instead of inheritance.
 
 Next, chapter 19: lifetimes, for functions and structs that return or keep references.

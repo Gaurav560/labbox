@@ -13,7 +13,7 @@ the log to change it, in place.
 :::
 :::
 
-:::step{type=concept title="References: & and &mut" file="07-borrowing/examples/lend.rs" line="2-19"}
+:::step{type=concept title="References: & and &mut" file="07-borrowing/examples/lend.rs" line="2-18"}
 A **reference** points at a value without owning it. You make one by writing `&` in front of a value. Here a function
 borrows a list of wind speeds, to read it:
 

@@ -124,7 +124,7 @@ where it might return early.
 :::
 :::
 
-:::step{type=concept title="The ? operator" file="15-errors/examples/clock.rs" line="12-21"}
+:::step{type=concept title="The ? operator" file="15-errors/examples/clock.rs" line="12-20"}
 A bigger function calls smaller ones that can fail. What should it do with their errors? Mostly: stop, and pass the error
 on to its own caller. With `match`, that takes four lines each time:
 
@@ -268,6 +268,87 @@ it returned an `Err` with the operating system's reason (error 2, "No such file 
 print it and to go on.
 :::
 
+:::step{type=example title="Ask the person at the keyboard" file="15-errors/examples/ask.rs" line="3-28"}
+So far Windwatch has read files. Many programs ask a person instead, and people mistype even more often than sensors do. You
+now have everything that a good question needs. The answer is always a text, and a `Result` says whether it is a number.
+
+This function asks one question:
+
+```rust
+use std::io::{self, Write};
+
+fn ask(question: &str) -> Result<String, io::Error> {
+    print!("{question} ");
+    io::stdout().flush()?; // the line is not finished yet, so send it to the screen now
+
+    let mut answer = String::new();
+    let bytes = io::stdin().read_line(&mut answer)?;
+    if bytes == 0 {
+        return Err(io::Error::other("nobody answered")); // the input has ended
+    }
+    Ok(answer.trim().to_string())
+}
+```
+
+- `print!` is `println!` without the new line at the end, so the answer will stand next to the question. Rust sends a line to
+  the screen when it is finished. This one is not, so `flush()` sends what is there. (`flush` belongs to `Write`. That is
+  why the first line brings in both, the module `io` itself and `Write`.)
+- `io::stdin()` is the **standard input**: what somebody types. `read_line` waits until the person presses Enter, and then
+  adds the line to the `String` that you lend it with `&mut` (chapter 7). It *adds*. So every question starts with a new, empty
+  `String`.
+- The line comes with its line end. `trim()` takes that off, and spaces too.
+- `read_line` also says how many bytes it has read. **0** means that the input has ended, and that no answer will ever come.
+- All these calls fail with the same type, `io::Error`, the error of everything that reads or writes. So `?` can pass it on. And
+  `io::Error::other(...)` makes such an error with words of your own.
+
+`main` asks until the answer is a number. `break wind` ends the loop and gives its value (chapter 5):
+
+```rust
+let wind = loop {
+    let answer = ask("Wind speed in m/s?")?;
+    match answer.parse::<f64>() {
+        Ok(wind) => break wind,
+        Err(_) => println!("That is not a number: {answer:?}. Once more, please."),
+    }
+};
+println!("{wind} m/s is {:.0} km/h", wind * 3.6);
+```
+
+Run it. The program stops after its question. It is not stuck, it is waiting for **you**. Type `windy` and press Enter, and
+then `12.4`:
+
+```bash run
+cd /workspace/15-errors && cargo run -q --example ask
+```
+
+```text
+Wind speed in m/s? windy
+That is not a number: "windy". Once more, please.
+Wind speed in m/s? 12.4
+12.4 m/s is 45 km/h
+```
+
+There are two kinds of trouble here, and the program treats them differently. A wrong answer is no reason to stop, so the
+`match` explains it and the loop asks again. The end of the input is a reason, because asking again cannot help, so `?`
+passes it on. Try that as well: run the program again and press **Ctrl+D** instead of an answer. That ends the input, and
+the program says `Error: Custom { kind: Other, error: "nobody answered" }`.
+
+The standard input does not have to be a person. With `|` in front of it, a program reads what another program prints:
+
+```bash run
+cd /workspace/15-errors && printf 'windy\n12.4\n' | cargo run -q --example ask
+```
+
+```text
+Wind speed in m/s? That is not a number: "windy". Once more, please.
+Wind speed in m/s? 12.4 m/s is 45 km/h
+```
+
+The two answers are missing on the screen, because nobody typed them. And this is where the check for 0 bytes matters most.
+We took it out and sent only `windy`. After that line the input was over, and the program asked the same question again and
+again, several hundred thousand times in one second, until we stopped it.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 In a function returning `Result<Reading, String>`, `number(parts[2], "wind speed")?` meets `"windy"`. What happens to the
@@ -322,7 +403,8 @@ You can now:
 - tell bugs (panic) from expected trouble (`Result`);
 - return `Ok` or `Err` with a message a person can act on;
 - pass errors up with `?`, and let `main` return a `Result`;
-- read a file without crashing when it is missing.
+- read a file without crashing when it is missing;
+- ask a person for a number, and ask again until the answer is one.
 
 Next, chapter 16: error types of your own, with thiserror and anyhow.
 

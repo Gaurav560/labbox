@@ -13,7 +13,7 @@ tags:
 - rust
 - beginner
 level: beginner
-estimated_minutes: 1300
+estimated_minutes: 1365
 cover_scene: "Wind turbines on a flat coast at dusk, a laptop showing a terminal on a crate in the foreground."
 cover: cover.svg
 cover_credit: { by: "Logo: Rust", source: "Simple Icons (CC0)" }
@@ -97,7 +97,7 @@ chapters:
 - id: types
   title: Types
   file: chapters/03-types.md
-  minutes: 45
+  minutes: 50
   folder: 03-types
   tasks:
   - id: energy_kwh
@@ -254,7 +254,7 @@ chapters:
 - id: structs
   title: Structs and methods
   file: chapters/09-structs.md
-  minutes: 50
+  minutes: 55
   folder: 09-structs
   part: Shaping data
   tasks:
@@ -333,16 +333,16 @@ chapters:
 - id: modules
   title: Modules and crates
   file: chapters/12-modules.md
-  minutes: 40
+  minutes: 50
   folder: 12-modules
   tasks:
   - id: make_public
-    title: open the summary
+    title: a file for the readings
     xp: 15
     hints:
-    - This chapter does not compile yet; the compiler says a function is private, and in which file it is.
-    - Everything in a module is private unless marked pub.
-    - Mark farm_summary in report.rs as pub.
+    - main.rs asks for a module that the library does not have yet, or one of the four moves is not finished. The compiler names the file and the line.
+    - Do what the boat did in examples/harbour, one move after the other. The file reading.rs is there already; lib.rs has to name it, and report.rs has to look for parse_line in its new place.
+    - The struct with the two lines above it and the function go into reading.rs. Six words pub are missing there, one for the struct, four for its fields, one for the function. lib.rs gets a second line like the one for report. In the first use line of report.rs the path goes through reading.
     examples:
     - call: cargo run
       gives: 3 turbines, 4 readings (1 skipped), 0.72 MWh
@@ -412,7 +412,7 @@ chapters:
 - id: errors
   title: Result and the ? operator
   file: chapters/15-errors.md
-  minutes: 50
+  minutes: 55
   folder: 15-errors
   tasks:
   - id: number
@@ -491,7 +491,7 @@ chapters:
 - id: traits
   title: Traits
   file: chapters/18-traits.md
-  minutes: 45
+  minutes: 60
   folder: 18-traits
   tasks:
   - id: impl_display
@@ -569,7 +569,7 @@ chapters:
 - id: iterators
   title: Iterators
   file: chapters/21-iterators.md
-  minutes: 45
+  minutes: 50
   folder: 21-iterators
   tasks:
   - id: total_energy
@@ -648,7 +648,7 @@ chapters:
 - id: smart-pointers
   title: Smart pointers
   file: chapters/24-smart-pointers.md
-  minutes: 45
+  minutes: 50
   folder: 24-smart-pointers
   tasks:
   - id: build_chain
@@ -674,7 +674,7 @@ chapters:
 - id: threads
   title: Threads
   file: chapters/25-threads.md
-  minutes: 45
+  minutes: 50
   folder: 25-threads
   tasks:
   - id: scoped_threads
@@ -700,7 +700,7 @@ chapters:
 - id: async
   title: Async with Tokio
   file: chapters/26-async.md
-  minutes: 45
+  minutes: 55
   folder: 26-async
   tasks:
   - id: concurrent_poll

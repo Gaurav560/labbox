@@ -12,7 +12,7 @@ Write a function for a blade's tip speed, then a capacity factor that calls anot
 :::
 :::
 
-:::step{type=concept title="A function, from top to bottom" file="04-functions/examples/area.rs" line="3-13"}
+:::step{type=concept title="A function, from top to bottom" file="04-functions/examples/area.rs" line="4-12"}
 A turbine catches the wind that blows through the circle its blades draw. The bigger the circle, the more power. Its
 area is π times the radius, times the radius again. As a Rust function:
 
@@ -256,7 +256,7 @@ code uses a struct (chapter 9), where every value has a name.
 **Several values back.** Return a tuple: `fn min_max(...) -> (f64, f64)`, then `let (low, high) = min_max(...);`.
 
 **Documentation.** `///` comments above a function become its documentation; `cargo doc --open` turns them into a
-website, as for every crate on crates.io.
+website, as for every crate on crates.io. Chapter 22 puts an example into such a comment, and `cargo test` runs it.
 :::
 
 :::step{type=recap}

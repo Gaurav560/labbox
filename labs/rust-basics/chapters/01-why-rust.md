@@ -364,8 +364,50 @@ each time you save a file.
 **rustup** installs and updates Rust itself (here, Rust 1.100.1). A new Rust comes out every six weeks, and code keeps
 compiling.
 
-**rustfmt** formats your code the standard way: `cargo fmt`. **Clippy** reads your code and suggests better ways to
-write it: `cargo clippy`. Both are installed in this lab.
+**rustfmt and Clippy.** Two helpers come with Rust, and both read your code. The program `examples/untidy.rs` is right, but it
+looks like this:
+
+```rust
+fn main(){
+let turbines=40;
+    let all_running   = true;
+  if all_running==true{ println!("All {turbines} turbines are running"); }
+}
+```
+
+**rustfmt** puts it into the form that Rust programmers everywhere use. (`cargo fmt` does it for all files of a package.)
+
+```bash run
+cd /workspace/01-why-rust && rustfmt examples/untidy.rs && cat examples/untidy.rs
+```
+
+```text
+// Chapter 1: this program is right, but untidy. rustfmt and Clippy will help.
+fn main() {
+    let turbines = 40;
+    let all_running = true;
+    if all_running == true {
+        println!("All {turbines} turbines are running");
+    }
+}
+```
+
+**Clippy** knows hundreds of habits that make code slower or harder to read, and says what to write instead:
+
+```bash run
+cd /workspace/01-why-rust && cargo clippy -q --example untidy
+```
+
+```text
+warning: equality checks against true are unnecessary
+ --> 01-why-rust/examples/untidy.rs:5:8
+  |
+5 |     if all_running == true {
+  |        ^^^^^^^^^^^^^^^^^^^ help: try: `all_running`
+...
+```
+
+(Shortened with "...".) `if all_running` asks the question already. Try both on your own code, now and then, in any chapter.
 
 **crates.io** is the registry of Rust libraries (crates). This lab has no internet, so the crates the course uses are
 already downloaded for you.

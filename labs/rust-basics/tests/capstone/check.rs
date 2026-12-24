@@ -98,6 +98,7 @@ fn labbox_checks() {
             ("T12", 7.5, 300.0), // less than expected, but more than 80% of it
             ("T12", 7.9, 330.0), // the same: 80% of 403.4 is 322.8
             ("T12", 2.0, 0.0),   // too little wind: 0 kW expected
+            ("T12", 10.0, 0.0),  // weak: it stands still in a good wind
             ("T07", 12.4, 2100.0),
             ("T07", 12.6, 2105.0),
         ] {
@@ -105,7 +106,7 @@ fn labbox_checks() {
             store.lock().unwrap().entry(turbine.to_string()).or_default().push(reading);
         }
         let app = app(store);
-        for (id, readings, average, weak) in [("T12", 4, 192.5, 1), ("T07", 2, 2102.5, 0)] {
+        for (id, readings, average, weak) in [("T12", 5, 154.0, 2), ("T07", 2, 2102.5, 0)] {
             let (status, body) = get_summary(&app, id)?;
             if status == StatusCode::NOT_IMPLEMENTED {
                 return Err(fail("summary still answers 501 Not Implemented. Write your code in place of the two lines below the TODO."));
@@ -124,8 +125,9 @@ fn labbox_checks() {
             }
             if number("underperforming") != weak as f64 {
                 let msg = if id == "T12" {
-                    "One of T12's four readings is weak: 140 kW at 7.5 m/s, where the curve expects 312.5 kW and 80% of that is 250. The 300 kW at \
-                     7.5 m/s and the 330 kW at 7.9 m/s are above their 80%. At 2 m/s the curve expects 0 kW, so 0 kW is not less than that."
+                    "Two of T12's five readings are weak. 140 kW at 7.5 m/s is one: the curve expects 312.5 kW, and 80% of that is 250. The other is \
+                     0 kW at 10 m/s, where 1,176 kW are expected. The 300 kW at 7.5 m/s and the 330 kW at 7.9 m/s are above their 80%. At 2 m/s \
+                     the curve expects 0 kW, so 0 kW is not less than that."
                 } else {
                     "None of T07's readings is weak: it made 2,100 and 2,105 kW where the curve expects 2,500, and 80% of that is 2,000."
                 };

@@ -275,12 +275,16 @@ error[E0277]: `Rc<Vec<&str>>` cannot be sent between threads safely
 error: could not compile `ch25-threads` (example "rc_thread") due to 1 previous error
 ```
 
-(Shortened with "...".) Read the last `help` line: the trait `Send` is missing. `Send` means "this value may move to another
+(Shortened with "...".) Read the last `help` line: the trait `Send` is missing. **`Send`** means "this value may move to another
 thread", and the compiler knows for every type whether it holds. `Vec` and `String` are `Send`, `Rc` is not. So the program
 with the race never runs.
+
+Its sister is **`Sync`**: "several threads may use this value at the same time, through references". Your scoped threads could
+borrow the logs because a `Vec` is `Sync`. A `RefCell` is not, because it counts its loans with a plain number, too. We tried
+to borrow one in a scoped thread, and the compiler said "`RefCell<i32>` cannot be shared between threads safely".
 :::
 
-:::step{type=example title="One value for all threads: Arc and Mutex" file="25-threads/examples/tally.rs" line="2-20"}
+:::step{type=example title="One value for all threads: Arc, Mutex and RwLock" file="25-threads/examples/tally.rs" line="2-20"}
 Channels are the calm way. But sometimes several threads have to change **one** value. For that there are two types, and
 together they look much like chapter 24's `Rc<RefCell<T>>`:
 
@@ -323,13 +327,51 @@ cracks found: 8
 
 - `tally.lock()` asks for the value. If another thread has it just now, `lock` **waits** until it is free. A `RefCell` would
   panic there.
-- What you get back is a guard. It works like a mutable reference, so `*` reaches the number. When the guard is dropped, here
-  at the end of the line, the value is free for the next thread.
+- What you get back is a **guard**, as with the `RefCell` in chapter 24. It works like a mutable reference, so `*` reaches the
+  number. When the guard is dropped, here at the end of the line, the value is free for the next thread.
 - `unwrap()` is there because `lock` gives a `Result`. It is an `Err` only when another thread panicked while it held the
   value, so that the value may be half changed.
 
 Without `lock`, Rust gives you no way to the number, so nobody can forget it. The web service in chapter 28 keeps all its
 readings behind such a `Mutex`.
+
+**When nearly everybody only reads.** A `Mutex` lets one thread in at a time, even when nobody wants to change anything. An
+**`RwLock`** has two doors: `read()` lets in any number of readers together, and `write()` waits until it is alone. Here eight
+threads look at the storm limit, and each of them holds it for 50 ms:
+
+```rust
+let limit = RwLock::new(25.0);
+let start = Instant::now();
+thread::scope(|s| {
+    for _ in 0..8 {
+        s.spawn(|| {
+            let seen = limit.read().unwrap();
+            thread::sleep(Duration::from_millis(50));
+            assert_eq!(*seen, 25.0);
+        });
+    }
+});
+println!("RwLock: {} ms", start.elapsed().as_millis());
+
+*limit.write().unwrap() = 24.0;
+println!("the new limit is {} m/s", limit.read().unwrap());
+```
+
+(There is no `Arc` here. The threads run in a scope, so they may borrow the lock.) The program `examples/readers.rs` does the
+same with a `Mutex` first:
+
+```bash run
+cd /workspace/25-threads && cargo run -q --example readers
+```
+
+```text
+Mutex:  400 ms
+RwLock: 50 ms
+the new limit is 24 m/s
+```
+
+Behind the `Mutex` the eight had to queue: 8 times 50 ms. Behind the `RwLock` they read together. For work this slow the
+choice matters. When a thread only needs the value for a moment, a `Mutex` is simpler and just as good, so begin with that one.
 :::
 
 :::step{type=try title="One thread against forty" file="25-threads/examples/speedup.rs" line="5-30"}
@@ -416,7 +458,8 @@ The receiver waits as long as anyone could still send. Only when the last sender
 **Two locks, one trap.** If one thread holds lock A and waits for B, while another holds B and waits for A, both wait for
 ever. That is a **deadlock**, and Rust does not prevent it. The usual cure: hold one lock at a time, and only for a moment.
 
-**Many readers.** `RwLock` is a `Mutex` that lets many threads read at the same time and one write.
+**A number without a lock.** For a single counter there is a smaller tool: `AtomicU32` and its relatives. Its
+`fetch_add(1, Ordering::Relaxed)` adds in one step that no other thread can interrupt. An `Arc` counts its owners in this way.
 
 **rayon.** For "do this to every item, on every CPU", the `rayon` crate's `.par_iter()` replaces `.iter()`, splits
 the work and joins it for you.
@@ -430,7 +473,7 @@ You can now:
 
 - start threads in a scope, let them borrow, and join them in order;
 - send results from many threads to one receiver over a channel, and end it by dropping senders;
-- share one value between threads with `Arc` and `Mutex`;
+- share one value between threads with `Arc` and `Mutex`, and let many read it together with `RwLock`;
 - measure the speed-up, and know that threads cannot give you more CPUs than you have;
 - read E0277 for `Rc`, and know that data races do not compile.
 

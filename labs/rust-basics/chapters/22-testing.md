@@ -15,7 +15,7 @@ bug is planted.
 :::
 :::
 
-:::step{type=concept title="Tests in Rust" file="22-testing/src/lib.rs" line="25-33"}
+:::step{type=concept title="Tests in Rust" file="22-testing/src/lib.rs" line="32-40"}
 Two places for tests:
 
 | Where | Looks like | Tests |
@@ -33,7 +33,7 @@ fn full_power_from_12_ms() {
 }
 ```
 
-Read it in the file (lines 25 to 33), line by line:
+Read it in the file (lines 32 to 40), line by line:
 
 - `#[cfg(test)]`: the module below exists only when you run `cargo test`, so tests add nothing to the real program.
 - `mod tests {`: a small module named `tests` inside the library. The name is a habit, not a rule.
@@ -310,12 +310,32 @@ running 2 tests
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
 
-running 0 tests
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+all doctests ran in 0.32s; merged doctests compilation took 0.31s
 ```
 
-Three groups: the unit test inside `lib.rs` (1 passed), your integration tests (2 passed), and the doc tests (none here).
+Three groups: the unit test inside `lib.rs`, your two integration tests, and one that you have not met yet, a **doc test**. It
+stands in the comment above `parse`:
+
+```rust
+/// "T07,time,wind,kW" as (turbine, wind, power), or an error message.
+///
+/// ```
+/// let (turbine, wind, power) = ch22_testing::parse("T07,10:10,12.4,2100").unwrap();
+/// assert_eq!(turbine, "T07");
+/// assert_eq!(wind, 12.4);
+/// assert_eq!(power, 2100.0);
+/// ```
+pub fn parse(line: &str) -> Result<(String, f64, f64), String> {
+```
+
+A comment with three slashes is the documentation of the function. The code between the two lines with three backticks is an
+example for the reader. And `cargo test` takes it out, makes a small program of it, and runs it. So the example cannot become
+wrong without anybody noticing. (`cargo doc` makes web pages from these comments. The documentation of every crate on
+crates.io is made in this way.)
 
 Now plant the one-character bug from the story in your own `src/lib.rs`: `wind_ms >= 25.0` becomes `wind_ms > 25.0`. You can
 change it in the editor, or let `sed` do it. `sed -i 's/old/new/' file` replaces a text inside a file:
@@ -358,7 +378,7 @@ cd /workspace/22-testing && sed -i 's/wind_ms > 25.0/wind_ms >= 25.0/' src/lib.r
 ```text
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 :::
 
@@ -404,8 +424,6 @@ assert would fail. For the text, compare with the full `Err(...)`.
 :::
 
 :::step{type=deep-dive title="Go deeper: testing in practice"}
-**Doc tests.** A code block in a `///` comment is compiled and run by `cargo test`: examples that are always true.
-
 **Expected panics.** `#[should_panic(expected = "overflow")]` above a test means: this test passes only if it panics, with a
 message that contains "overflow".
 
@@ -419,7 +437,7 @@ one that still fails, which is the easiest to read.
 :::step{type=recap}
 You can now:
 
-- write unit tests in `#[cfg(test)]` modules and integration tests in `tests/`;
+- write unit tests in `#[cfg(test)]` modules, integration tests in `tests/`, and an example in a `///` comment that is tested too;
 - use `assert!`, `assert_eq!` and `assert_ne!`, and read a failure;
 - test edges and error messages, not just happy paths;
 - judge a test by whether it catches a planted bug.

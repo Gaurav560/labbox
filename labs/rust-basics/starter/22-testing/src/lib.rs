@@ -12,6 +12,13 @@ pub fn power_curve(wind_ms: f64) -> f64 {
 }
 
 /// "T07,time,wind,kW" as (turbine, wind, power), or an error message.
+///
+/// ```
+/// let (turbine, wind, power) = ch22_testing::parse("T07,10:10,12.4,2100").unwrap();
+/// assert_eq!(turbine, "T07");
+/// assert_eq!(wind, 12.4);
+/// assert_eq!(power, 2100.0);
+/// ```
 pub fn parse(line: &str) -> Result<(String, f64, f64), String> {
     let parts: Vec<&str> = line.split(',').collect();
     if parts.len() != 4 {

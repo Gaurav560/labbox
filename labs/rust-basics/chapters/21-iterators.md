@@ -180,6 +180,7 @@ storm). Little power means less than 2,000 kW.
 | T07, 2100 kW at 12.4 m/s | no: enough power |
 | T19, 900 kW at 11.9 m/s | no: the wind is not strong |
 | T31, 0 kW at 26 m/s | no: a storm |
+| T44, 0 kW at 13 m/s | yes: nothing at all is little power, too |
 | exactly 12 m/s | counts as strong wind |
 | exactly 25 m/s, or exactly 2,000 kW | not in the answer |
 
@@ -236,6 +237,78 @@ every step as a real function call, so that a debugger can stop in it. "Zero cos
 Measure in release, always.
 :::
 
+:::step{type=concept title="An iterator of your own" file="21-iterators/examples/waits.rs" line="2-22"}
+A list is not the only thing that can hand out items. Say the radio of T31 does not answer, and Windwatch has to try again.
+Asking every second would only keep a weak radio busier. So it waits 1 second, then 2, then 4, then 8, always twice as long,
+but never longer than a minute. This plan is called **exponential backoff**, and many programs use it.
+
+There is no list of these waits. Each one follows from the one before. That is what an iterator can be: a value that knows
+where it stands, and a method that gives the next item.
+
+```rust
+struct Waits {
+    next: u32,
+    longest: u32,
+}
+
+impl Iterator for Waits {
+    type Item = u32;
+
+    fn next(&mut self) -> Option<u32> {
+        let wait = self.next;
+        self.next = (wait * 2).min(self.longest);
+        Some(wait)
+    }
+}
+```
+
+- `Iterator` is a trait (chapter 18), and it asks for one method only, `next`. It takes `&mut self`, because after each item
+  the iterator stands somewhere else.
+- `type Item = u32;` says what comes out. It is an **associated type**, like `type Output` of `Add` in chapter 18.
+- `next` returns an `Option`: `Some(item)`, or `None` when there is nothing left. A `for` loop does nothing else than call
+  `next` until it gets `None`. `Waits` never gives `None`. It has no end.
+- `.min(self.longest)` takes the smaller of the two numbers, so after 32 comes 60, and not 64.
+
+`map`, `take`, `sum` and all the other methods are default methods of the trait. Your type has them now. And a function can
+ask for "any iterator that hands out `u32` values, whoever wrote it":
+
+```rust
+fn as_text(seconds: impl Iterator<Item = u32>) -> String {
+    let parts: Vec<String> = seconds.map(|s| format!("{s} s")).collect();
+    parts.join(", ")
+}
+```
+
+`main` calls `next` three times by hand, and then lets the chain do it. `as_text` takes the two numbers of an array just as
+well. (`.into_iter()` hands out the numbers themselves, where `.iter()` would hand out references to them.)
+
+```rust
+let mut waits = Waits { next: 1, longest: 60 };
+println!("{:?} {:?} {:?}", waits.next(), waits.next(), waits.next());
+
+let nine = Waits { next: 1, longest: 60 }.take(9);
+println!("{}", as_text(nine));
+println!("{}", as_text([30, 60].into_iter()));
+
+let together: u32 = Waits { next: 1, longest: 60 }.take(9).sum();
+println!("nine waits together: {together} s");
+```
+
+```bash run
+cd /workspace/21-iterators && cargo run -q --example waits
+```
+
+```text
+Some(1) Some(2) Some(4)
+1 s, 2 s, 4 s, 8 s, 16 s, 32 s, 60 s, 60 s, 60 s
+30 s, 60 s
+nine waits together: 243 s
+```
+
+An iterator without an end is no problem, because adapters are lazy. `take(9)` asks nine times and then says `None` itself.
+Only a consumer without a limit, such as `Waits { .. }.count()`, would never come back.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 `readings.iter().map(|r| { println!("seen"); r.power_kw });` The chain ends there. How many times is "seen" printed?
@@ -278,7 +351,8 @@ Debug builds trade speed for easy debugging; they can be several times slower, a
 **Ownership.** `.iter()` borrows items, `.iter_mut()` borrows them mutably, `.into_iter()` takes them (the `Vec` is used
 up).
 
-**Your own iterator.** Implement the `Iterator` trait (one method, `next`) and every adapter works on your type.
+**`for` on your own collection.** `for x in farm` works when `farm` has the trait `IntoIterator`. Its one method,
+`into_iter`, hands out an iterator. `Vec`, arrays and `HashMap` have it, and every iterator has it too.
 
 **Parallel.** The `rayon` crate turns `.iter()` into `.par_iter()` and runs the same chain on all cores; chapter 25
 does the threads by hand.
@@ -290,6 +364,7 @@ You can now:
 - build iterator chains from a start, adapters and a consumer;
 - explain laziness, and why no temporary lists are made;
 - total, filter, map and collect without counters;
+- write an iterator of your own, with `type Item` and `next`, and use every adapter on it;
 - measure in release, and show that the chain costs what the loop costs.
 
 Next, chapter 22: tests you write yourself.

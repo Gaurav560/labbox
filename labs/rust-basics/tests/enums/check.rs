@@ -6,7 +6,8 @@ fn labbox_checks() {
         let cases = [((12.4, 2100.0, None), Status::Generating { kw: 2100.0 }), ((2.1, 0.0, None), Status::Calm),
                      ((25.0, 0.0, None), Status::StormStop), ((14.0, 0.0, Some(512)), Status::Fault(512)),
                      ((1.0, 0.0, Some(7)), Status::Fault(7)), ((3.0, 10.0, None), Status::Generating { kw: 10.0 }),
-                     ((24.9, 2500.0, None), Status::Generating { kw: 2500.0 }), ((31.0, 0.0, Some(90)), Status::Fault(90))];
+                     ((24.9, 2500.0, None), Status::Generating { kw: 2500.0 }), ((31.0, 0.0, Some(90)), Status::Fault(90)),
+                     ((14.0, 0.0, None), Status::Generating { kw: 0.0 })];
         for ((wind, kw, fault), want) in cases {
             trying(format!("classify({wind}, {kw}, {fault:?})"));
             let got = classify(wind, kw, fault);
@@ -15,6 +16,8 @@ fn labbox_checks() {
                     "A turbine with a fault code is in fault, whatever the wind."
                 } else if wind == 3.0 || wind == 25.0 {
                     "Mind the edge: it generates from exactly 3 m/s, and stops from exactly 25 m/s."
+                } else if kw == 0.0 && wind == 14.0 {
+                    "Without a fault only the wind decides, and never the power. (A turbine that makes nothing in a good wind still has a power: 0 kW.)"
                 } else {
                     "Without a fault, the wind decides."
                 };

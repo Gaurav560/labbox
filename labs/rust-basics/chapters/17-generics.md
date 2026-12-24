@@ -12,7 +12,7 @@ Write one `largest` function for any comparable type, then give a generic `Serie
 :::
 :::
 
-:::step{type=concept title="A type parameter and its bounds" file="17-generics/examples/bounds.rs" line="2-19"}
+:::step{type=concept title="A type parameter and its bounds" file="17-generics/examples/bounds.rs" line="2-18"}
 Here are two small generic functions. Each needs a different ability from its items:
 
 ```rust
