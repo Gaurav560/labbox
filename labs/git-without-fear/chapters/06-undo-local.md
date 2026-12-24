@@ -242,6 +242,8 @@ The usual slips:
 - **`git rm` without `--cached`** deletes the file from your disk, too. Check says `secrets.env is gone from your folder`.
 - **A new commit "Remove secrets"** instead of an amended one. Check shows both commits: the old one still holds the file.
 - **Forgetting to stage `.gitignore`** before you amend. Then it is only in your folder. Stage it and amend again.
+- **`git add .` before you amend.** The dot stages everything, so the half-deleted `trails.md` goes into the commit, too.
+  Check notices, and gives you the two commands that take it out again.
 
 To begin the chapter again, run `bash /lab/setup/06.sh`, then `cd /workspace/06-undo-local/trails`.
 

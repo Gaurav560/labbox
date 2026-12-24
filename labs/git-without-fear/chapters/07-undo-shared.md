@@ -140,8 +140,12 @@ grep -A 3 Kalsubai trails.md
 
 Do not use `reset` or `--amend` here: others already have the commit.
 
-The usual slip: **forgetting to push.** The correction is then only on your machine, `git status` says `Your branch is
-ahead of 'origin/main' by 1 commit`, and Check asks you to push it.
+The usual slips:
+
+- **Copying the hash from the example.** `4c1184b` exists in this repository, too, and it is the tips commit, which was no
+  mistake. `git log --oneline` shows the hash that you need.
+- **Forgetting to push.** The correction is then only on your machine, `git status` says `Your branch is ahead of
+  'origin/main' by 1 commit`, and Check asks you to push it.
 
 Press **Check**.
 :::

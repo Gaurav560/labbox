@@ -738,6 +738,118 @@
    "now": "50, 45, 50, 55, 50, 45, 45, 45, 60, 60, 60, 55, 55, 50 minutes; together 725. (validate allows at most 60 for one chapter.) The description names forks and cherry-pick.",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-branches.md, Quick check (1 of 2)",
+   "was": "The files come from that commit and the commits before it.",
+   "now": "they come from that one commit, because a commit is a complete picture of the folder, as chapters 1 and 6 say",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, push_branch and merge_reviewed",
+   "was": "a single > left trails.md with Torna only; Rajmachi and Kalsubai were gone from the branch, and later from the server's main, and Check passed both tasks",
+   "now": "both tasks look for the other trails, name the missing ones, explain > and >>, and give the command that brings the file back",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/10-pull-request.md, Your turn: push Torna for review",
+   "was": "the slip was not named",
+   "now": "named, with git diff that shows it and git restore that repairs it",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, push_branch",
+   "was": "Torna pushed to the server's main first, and the branch afterwards: passed, although main has to stay as it is and nobody could review it",
+   "now": "the server's own list of pushes tells the order; refused, with the way to begin again. A main that was put right before the branch came counts as right",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, merge_reviewed",
+   "was": "git commit --amend and a forced push passed without a word, although the task asks for a new commit",
+   "now": "still passes, because the result is right, with a remark: a reviewer cannot see what is new, a new commit shows it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, undo_secret; chapters/06-undo-local.md",
+   "was": "git add . before the amend put the half-deleted trails.md and notes.md into the commit; Check passed, and git restore trails.md, the answer of the next task, then did nothing",
+   "now": "refused, with the two commands that take the files out of the commit and leave them on the disk; the slip is named in the lesson",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, discard_changes",
+   "was": "the accident staged first, then git restore trails.md: only 'still different from the last commit'",
+   "now": "the message says that the file is staged, and gives the two commands in their order",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, revert_bad; chapters/07-undo-shared.md",
+   "was": "the hash of the worked example (4c1184b) exists in the task's repository too: a learner who copied it took the tips page away for everyone, reverted the right commit afterwards, and passed",
+   "now": "Check names the wrongly reverted commit and gives the revert of the revert with its hash, before and after the right revert; the slip is named in the lesson",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, revert_bad",
+   "was": "a rebase without the bad commit and a forced push: 'your own commit is already pushed, so revert that one first'",
+   "now": "'the commits that were already pushed are gone from the server's main: a forced push replaced them'",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, gitignore_files; chapters/13-good-habits.md",
+   "was": "git rm -r without --cached deleted .env, build.log and node_modules from the disk, and Check passed, although the three should stay on the disk",
+   "now": "refused, with the command that brings them back from the commit that still has them; the lesson says what happens without --cached",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, gitignore_files",
+   "was": "a .gitignore with a single * passed",
+   "now": "refused: a new page such as visapur.md would be ignored too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, gitignore_files",
+   "was": "all patterns on one line, or a comment behind a pattern: only 'is not ignored'",
+   "now": "says that every line is one pattern, and that a comment needs a line of its own",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, tag_release",
+   "was": "the tags 1.0 and V1.0, a branch v1.0, a tag in the practice repository: always 'There is no tag called v1.0.'",
+   "now": "names what is there and the commands that put it right",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, combo_branch, revert_bad, push_branch, tag_release",
+   "was": "the whole task done in the practice repository: a message that does not say where Check looks",
+   "now": "says that the work is in the practice repository, and gives the cd to the right one",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, merge_combo",
+   "was": "merged, and monsoon.md then deleted on main: passed",
+   "now": "refused, with the command that brings the page back",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/10-pull-request.md, Go deeper: merge styles, and tests on every pull request",
+   "was": "uses: actions/checkout@v6",
+   "now": "v7, as the action's own README shows it (newest release 7.0.1, July 2026); the other courses had it already",
+   "kind": "version"
   }
  ],
  "not_fixed": [
@@ -760,6 +872,16 @@
    "where": "chapters/09-remotes.md, 10-pull-request.md",
    "what": "A real repository on GitHub, and a pull request on its page.",
    "why": "The machine has no internet. An exact how-to for the own computer is there; a chapter for it waits for the owner (COURSE_GAPS.md)."
+  },
+  {
+   "where": "Check of push_branch",
+   "what": "The Torna section without an empty line before its heading passes, although the task mentions the empty line.",
+   "why": "The page shows the same with and without it; a refusal would be petty."
+  },
+  {
+   "where": "Check of merge_reviewed",
+   "what": "The best season already in the first commit passes, so that no second Torna commit exists.",
+   "why": "Then the review has nothing left to ask, and the learner did nothing wrong."
   }
  ],
  "report_was_wrong": [
@@ -814,5 +936,13 @@
   "Two pictures (git-push-pull, git-objects) are no longer used in this lab: a step-by-step table and a text drawing say more. Their code in the frontend is untouched.",
   "The club's project in chapter 10 refuses a push with a hook on the server, so the learner meets a real 'remote rejected'. Its words are the lab's own; the lesson quotes GitHub's words next to them.",
   "A vague commit message passes, with a wish: the message is a habit and not what the task tests."
- ]
+ ],
+ "tests_round_3": {
+  "git-sql": {
+   "validate": "git-without-fear: 1 of 1 labs valid (strict)",
+   "test_lab": "all 14 chapters: starter fails every task, solution passes every task (28 of 28)",
+   "cmds": "80 commands of my five chapters: none fails or misleads. What differs are hashes, times and tabs, and the ^M of git diff, which only a real terminal shows (looked at in one: it shows it as the lesson does)",
+   "answers_tried_by_hand": "Part 1: 10 of 10 tasks passed at the first try from the lesson alone; then for every task 5 or 6 different right answers and 6 to 14 wrong ones. After the repairs, against the changed checks: 22 right ways accepted, 25 wrong ones refused. Every way out that a new message gives was followed with exactly its commands and ends in a PASS. The new looks also fit machines that older versions of the setups made (compared in the history of setup/06, 07, 10 and 13)"
+  }
+ }
 }

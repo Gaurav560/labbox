@@ -229,6 +229,8 @@ The usual slips:
   the command to use instead, with `--set-upstream`, the long form of `-u`. Nothing went wrong; run that one.
 - **Committing before you are on the new branch.** The first line of `git status` tells you where you are. If the commit is on
   `main`, make the branch now (it takes the commit with it) and push the branch, not main.
+- **A single `>` with `printf` or `echo`.** It replaces the whole file, and Rajmachi and Kalsubai are gone. `git diff` shows it
+  before you commit, and `git restore trails.md` brings the file back.
 
 To begin the chapter again, run `bash /lab/setup/10.sh`, then `cd /workspace/10-pull-request/trails`.
 
@@ -495,7 +497,7 @@ jobs:
   trails:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - run: sh check.sh
 ```
 

@@ -144,7 +144,7 @@ rule at work, ask `git check-ignore -v` about `build.log`, about `.env`, and abo
 
 The usual slip: **`git add .` before the rules are there.** Then all three are committed, and the rules come too late. Check says
 `.env is already committed. Ignoring does not untrack`. Take them out of Git again, but not off the disk, and commit that. (For a folder,
-`git rm --cached` needs `-r`, "with everything inside".)
+`git rm --cached` needs `-r`, "with everything inside". And without `--cached`, all three are deleted from your disk as well.)
 
 To begin the chapter again, run `bash /lab/setup/13.sh`, then `cd /workspace/13-good-habits/trails`.
 

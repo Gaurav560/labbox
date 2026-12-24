@@ -389,8 +389,9 @@ What does a branch contain?
 - [x] Only the hash of one commit
 - [ ] The list of changes that were made since main
 :::explain
-The files come from that commit and the commits before it. That is why making a branch is instant, even in a huge
-repository. You can see the hash yourself: `git rev-parse main` prints 40 characters and nothing else.
+The files come from that one commit, because a commit is a complete picture of the folder (chapter 1). Nothing is copied,
+so making a branch is instant, even in a huge repository. You can see the hash yourself: `git rev-parse main` prints 40
+characters and nothing else.
 :::
 :::
 
