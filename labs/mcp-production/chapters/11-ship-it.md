@@ -56,7 +56,8 @@ a server runs by itself when the code changes: build it, check it, publish it. (
 
 The official registry **does not take private servers**, which only a small group can reach, such as servers inside a company's network.
 Opsdesk is one. The registry's documentation says what to do then: run a registry of your own. Its API is published, so that private
-registries can offer the same one and assistants can read them all the same way. The file is the same too. (The official registry is still a
+registries can offer the same one and assistants can read them all the same way. The official registry's own code is not made for that,
+and nobody helps you with it, so look for a registry product that offers the same API. The file is the same too. (The official registry is still a
 preview: its documentation warns that things may change.)
 
 **Versions.** Every publication needs a new version, and a published one cannot be changed any more. Opsdesk says its version in four places:
@@ -527,7 +528,7 @@ Opsdesk requests such as this proxy sends them, to see what has to change:
 | What happens there | What Opsdesk needs |
 |---|---|
 | requests come for `opsdesk.kaveri.cloud` | this name in `opsdesk.allowed-hosts`, and the new address as the `resource` in `SecurityConfig` and in `audiences` |
-| the proxy says in the header `X-Forwarded-Proto` that the outside is HTTPS | `server.forward-headers-strategy=framework`. Without it, the link in the 401 begins with `http://` |
+| the proxy says in the header `X-Forwarded-Proto` that the outside is HTTPS | `server.request.header.forwarded.strategy=framework`. (Up to Spring Boot 4.1 it was called `server.forward-headers-strategy`.) Without it, the link in the 401 begins with `http://` |
 | every few seconds, the platform asks whether Opsdesk is well | `/actuator/health/**` open without a token (`permitAll()`). Otherwise the answer is 401. The platform takes Opsdesk for dead, and starts it again and again |
 | more than one copy runs | the same `OPSDESK_STATE_SECRET` for all of them, and a place that they share for the rest |
 

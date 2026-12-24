@@ -458,7 +458,9 @@ confirmed. The seal proves that Opsdesk wrote the state, not that production sti
 - **When the answer is missing.** A retry may bring the state without the form's answer. The specification says to ask again,
   not to fail. The worked example does that by itself: no answer means "ask".
 - **Other input requests.** `InputRequiredResult.builder()` can also send the person to a web page (`elicitUrl`), or ask the
-  client's model for a completion (`createMessage`). The approval page could become such a URL request instead of an error.
+  client's model for a completion (`createMessage`). The approval page could become such a URL request instead of an error. Leave the
+  second one alone in new code: the specification of 2026-07-28 marks it (**sampling**) as deprecated, and tells a server that needs a
+  model to call the model's own API.
 - **Clients that cannot answer.** Without `requiredCapabilities`, Spring AI refuses a client without forms only **after** your
   method has run. For a frozen service that would be too late: the approval request would be open already. Also, a client may
   never retry. So never leave anything half done after the first call.

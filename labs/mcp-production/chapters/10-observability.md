@@ -47,6 +47,9 @@ ask of a server, for a call of `search_incidents`:
 | `mcp.protocol.version` | `2026-07-28` |
 | `error.type` | `tool_error`, and only when the tool answered `isError` |
 
+They also ask for `jsonrpc.request.id`, the number of the request. It is missing on Opsdesk's spans: the layer that you are going to write
+is given the tool's name and its arguments, and not the request around them.
+
 Where should the code for it go? Neither Spring AI's MCP modules (2.1.1) nor the MCP Java SDK (2.2.1) record spans for tools: we looked
 into their jars. You could write it into each of the 18 tool methods, and forget it in the nineteenth. Instead, Opsdesk wraps **every tool
 once, when it has started**, in the same `InMemorySyncToolRepository` that you know from chapter 4.
@@ -434,7 +437,7 @@ more than 20% of them failed". Each part has its reason:
 - **A share, and not a number.** Ten failed calls out of five thousand are an ordinary day. Ten out of ten are a broken tool.
 - **At least 5 calls.** One failed call out of one is 100% too. Nobody should be woken up for one wrong id.
 - **Average and slowest, side by side.** (For a rule about time.) If only the slowest grows, a few calls are in trouble, and a trace shows
-  you why. If the average grows, the whole tool is slow. `ToolNumbers` forgets the slowest call after ten minutes, so that one bad moment in
+  you why. If the average grows, the whole tool is slow. `ToolNumbers` forgets the slowest call after 20 to 30 minutes, so that one bad moment in
   the morning does not stand on the dashboard all day.
 
 An alert says "look here". It does not say "Opsdesk is broken". In our case the tool did its work, and the assistant asked for incidents that

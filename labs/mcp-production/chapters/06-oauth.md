@@ -245,7 +245,8 @@ tokens come from http://localhost:9090/oauth2/token
 ```
 
 The first answer is a token (we cut it short), with its scope and its lifetime in seconds. The second is the reason for your short
-list of scopes. A client that asks for more than it may have gets **no token at all**, not a smaller one. With `incidents:write` on
+list of scopes. From this sign-in service, a client that asks for more than it may have gets **no token at all**, not a smaller one. (Another
+service may give the smaller one. The rules allow both.) With `incidents:write` on
 the list, every client without another hint would ask for both, and the assistant would stand outside.
 
 `token.sh` is the first of these two requests as a script. `modern.sh` sends the token that it finds in the variable
@@ -352,8 +353,8 @@ What differs is how such a service fills `aud`:
 
 | Service | `aud` in a token for Opsdesk |
 |---|---|
-| Keycloak | it does not look at `resource`, unless you start it with `--features=resource-indicators` (still experimental there). Without that, give the scope an **Audience** mapper with Opsdesk's address |
-| Auth0 | it has a parameter of its own, `audience`. It takes `resource` too, once you switch on the "Resource Parameter Compatibility Profile" in its settings |
+| Keycloak | it does not look at `resource`, unless you start it with `--features=resource-indicators` (still experimental there) and write Opsdesk's address into the attribute `resource_url` of Opsdesk's client. Without that, give the scope an **Audience** mapper with Opsdesk's address |
+| Auth0 | it has a parameter of its own, `audience`. It takes `resource` too, once you switch on the "Resource Parameter Compatibility Profile" in its settings, when a **person** signs in. For a program's token (client credentials) use `audience` |
 | Amazon Cognito | the address from `resource`, as here, but only when a **person** signs in on Cognito's own page. A program's token (client credentials) cannot be made for a resource |
 | Microsoft Entra ID | in its v2.0 tokens always the client ID of Opsdesk's registration there, not Opsdesk's address. So this ID goes into `audiences`. The scopes stand in the claim `scp`, which Spring reads as well |
 

@@ -322,7 +322,8 @@ it can write them down. This is an **audit record**: who did what, when, and how
 things that people ask for.
 
 `AuditLog` is in your folder already, and it was at work in the last step. It puts a layer around every tool that does not call itself
-read-only. So nobody can add a tool that changes something and forget the record. (In chapter 10 you write such a layer yourself.)
+read-only. So a new tool is in the record without anybody thinking of it, unless its own mark says read-only by mistake. (In chapter 10 you write such
+a layer yourself.)
 Every call becomes one line of JSON in the file that the setting `opsdesk.audit-file` names. Let growth roll back its own service, with
 the script from chapter 3, and look into the file:
 

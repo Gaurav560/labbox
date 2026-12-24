@@ -65,7 +65,7 @@ public class ToolNumbers {
         };
     }
 
-    /** One more call in the numbers: which tool, which error, and how long it took. The slowest one is forgotten after ten minutes. */
+    /** One more call in the numbers: which tool, which error, and how long it took. The slowest one is forgotten after 20 to 30 minutes. */
     private void stop(Timer.Sample clock, String tool, String error) {
         clock.stop(Timer.builder("mcp.server.operation.duration")
                 .tag("mcp.method.name", "tools/call").tag("gen_ai.tool.name", tool).tag("error.type", error)

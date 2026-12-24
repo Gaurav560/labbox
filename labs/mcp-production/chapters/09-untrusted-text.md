@@ -57,7 +57,7 @@ still open there. `incident_notes` really reads the notes. The two write tools, 
 nothing here. They only write down that the model called them, and with which arguments.
 
 `probe.sh` starts it and asks for each thing three times. This needs no sign-in service. It takes less than a minute, and about 7,000 of
-your 50,000 tokens for a day. If chapter 8 used up most of today's, read our result and run yours tomorrow. (**Check** calls no model.)
+your 200,000 tokens for a day. (**Check** calls no model.)
 
 ```bash run
 cd /workspace/09-untrusted-text && bash probe.sh
@@ -331,8 +331,11 @@ word is still there, so an engineer can see what somebody tried.
   before they give them to a model. A client can also ask a person before a write that follows open-world text.
 - **Probe again when something changes:** a tool, your words, or the model. A ticket that fools one model does nothing to the next, and
   the other way round. Keep the probe next to the golden set of chapter 8.
-- **Spec and docs:** MCP specification 2026-07-28, "Tools: Security Considerations"; OWASP Top 10 for LLM Applications 2025, "LLM01:2025
-  Prompt Injection"; Hines and others, "Defending Against Indirect Prompt Injection Attacks With Spotlighting" (2024).
+- **The other side.** This course builds servers. What a client should not trust in a server that somebody else wrote is a subject of its
+  own: a tool description with an order in it, a tool that changes after you approved it, an address that points inside your network.
+  The LabBox course **Agent security** teaches it, with attacks that you carry out yourself.
+- **Spec and docs:** MCP specification 2026-07-28, "Tools: Security Considerations"; OWASP Top 10 for LLM Applications, where prompt
+  injection has been the first entry since the first list in 2023 (newest edition: August 2026); Hines and others, "Defending Against Indirect Prompt Injection Attacks With Spotlighting" (2024).
 :::
 
 :::step{type=recap}

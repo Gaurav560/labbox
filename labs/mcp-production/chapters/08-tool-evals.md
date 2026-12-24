@@ -70,7 +70,7 @@ right, and whether the model also asks for a severity does not count. Write a da
 Four things to know before you run it:
 
 - **It uses your tokens.** All 17 tools go along with each question. A run with 12 questions costs about 18,000 tokens, and you have
-  50,000 a day, for all labs and the tutor together. So plan two full runs for this chapter. To ask only some questions,
+  200,000 a day, for all labs and the tutor together. That is enough for about ten full runs. To ask only some questions,
   give a word from them: `bash eval.sh coupon` costs about 1,700 tokens for one question.
 - **The day is fixed.** The system prompt says that today is 3 December 2026. "This morning" must mean the same in every run, or this
   month's score cannot be compared with last month's. (In production, the prompt gives the real day.)

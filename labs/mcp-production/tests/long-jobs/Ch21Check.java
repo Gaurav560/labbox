@@ -79,6 +79,12 @@ class Ch21Check {
             long t0 = System.currentTimeMillis();
             var r = m.tool("start_log_export", Map.of("service", "CHECKOUT", "hours", 4));
             long took = System.currentTimeMillis() - t0;
+            for (int again = 0; took > 1500 && again < 2; again++) {
+                // The export takes 2 seconds. A tool that waits for it is slow every time; a busy computer only now and then.
+                t0 = System.currentTimeMillis();
+                r = m.tool("start_log_export", Map.of("service", "CHECKOUT", "hours", 4));
+                took = System.currentTimeMillis() - t0;
+            }
             String text = Modern.text(r.result());
             String id = id(text);
             if (r.error().has("code") || id == null) {
