@@ -58,9 +58,10 @@ export async function saveSolution(page: Page, me: Learner, lab: string, folder:
       execFileSync("docker", ["cp", "-q", join(LABS, lab, "solution", own, rel), `${me.machine()}:/workspace/${own}${rel}`]);
     }
   }
-  // "Delete RollbackConfirmation.java": a file that the task tells the learner to remove.
+  // "Delete RollbackConfirmation.java", "Delete ApiKeyFilter": a file that the task tells the learner to remove.
   const told = readFileSync(join(LABS, lab, "lab.yaml"), "utf8").match(/^.*\b[Dd]elete\b.*$/gm)?.join("\n") ?? "";
-  for (const rel of own ? filesIn(join(LABS, lab, "starter", own)).filter((f) => !files.includes(f) && told.includes(f.split("/").at(-1)!)) : []) {
+  const named = (file: string) => told.includes(file) || (file.split(".")[0].length > 8 && new RegExp(`\\b${file.split(".")[0]}\\b`).test(told));
+  for (const rel of own ? filesIn(join(LABS, lab, "starter", own)).filter((f) => !files.includes(f) && named(f.split("/").at(-1)!)) : []) {
     await page.request.delete(`/api/labs/${lab}/files?path=${encodeURIComponent(own + rel)}`, { headers: me.headers });
   }
 }
