@@ -1,0 +1,515 @@
+{
+ "lab": "redis-in-practice",
+ "image": "labbox/redis-in-practice:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "Redis servers of the lab (services redis and replica)",
+   "from": "redis:7.4",
+   "to": "redis:8.12.2"
+  },
+  {
+   "what": "redis-cli and redis-benchmark in the learner's machine",
+   "from": "Ubuntu package redis-tools 7.0.15",
+   "to": "8.12.2, copied from the official image redis:8.12.2 (redis-server too, for chapters 15 to 17)"
+  },
+  {
+   "what": "redis-py",
+   "from": "5.2.1",
+   "to": "8.2.1"
+  },
+  {
+   "what": "FastAPI",
+   "from": "0.115.6",
+   "to": "0.168.4"
+  },
+  {
+   "what": "uvicorn",
+   "from": "0.32.1",
+   "to": "0.58.0"
+  },
+  {
+   "what": "base image and lab image",
+   "from": "labbox/python:v1, labbox/redis-in-practice:v1",
+   "to": "labbox/python:v2, labbox/redis-in-practice:v2"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "chapters/13-measuring-redis.md:96",
+   "was": "The fourth benchmark (20,000 writes of 100 KB) put 2 GB into the append-only file within seconds. The operating system killed the lab's Redis, and the slow log that task 1 needs was gone.",
+   "now": "The command switches the log off, runs the test and switches the log on again: 10 of 10 runs survived on 8.12.2. The lesson says why, and tells the learner never to benchmark a server that customers use.",
+   "kind": "stuck"
+  },
+  {
+   "where": "setup/basket-data:1, Dockerfile:15, chapters/02-first-keys.md:244, chapters/17-capstone.md:69",
+   "was": "After a wrong DEL, a FLUSHALL or a slip there was one way back: Reset lab, which deletes the learner's files of the whole course. After ten idle minutes the servers restart: the slow log, every CONFIG SET and the replica's link are lost, and no lesson said so.",
+   "now": "New command `basket-data <chapter>` (2, 3, 5, 12 to 17) loads a chapter's data again and never touches files. The setups run the same script. Lessons and Check name it where it is needed, and say what a pause of ten minutes does.",
+   "kind": "stuck"
+  },
+  {
+   "where": "setup/02.sh:1, setup/13.sh:1, setup/14.sh:1, setup/17.sh:1",
+   "was": "Opened first (or after Reset lab), some chapters missed what an earlier one had stored: chapter 16 showed (nil) for the shop's name. In the normal order, chapter 14's 36,000 cached pages stayed in the 64 MB that the later chapters need.",
+   "now": "Every chapter works when it is opened first or after Reset lab: each was walked from the first to the last command on a fresh machine with only its own setup. Setups of 13 to 17 clear chapter 14's cached pages first.",
+   "kind": "stuck"
+  },
+  {
+   "where": "setup/basket-data:111, chapters/14-memory-and-eviction.md:134",
+   "was": "Chapter 14's incident was not certain: on some machines Redis stayed just under its budget, `SET lab:test ok` answered OK, and there was nothing to repair.",
+   "now": "The setup measures the memory the way Redis does and fills until it is surely over the budget. The lesson shows the way back when the cached pages have expired after two hours.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-why-redis.md:33, chapters/06-redis-from-python.md:52, chapters/10-atomic-operations.md:78, chapters/11-locks.md:57",
+   "was": "`cd 01-why-redis && ...` failed the second time Run was pressed. The race scripts of chapters 10 and 11 were called without their folder, so they failed in a new terminal.",
+   "now": "Full paths everywhere: every first command works pasted into a new terminal, and a second time.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/07-caching.md:33, chapters/08-cache-savings.md:46, chapters/09-stampede.md:34, chapters/10-atomic-operations.md:53, chapters/11-locks.md:33, chapters/17-capstone.md:30",
+   "was": "Most app chapters did not say that the app of the chapter before still holds port 8000, nor that the running app keeps its terminal busy and the rest belongs in a second one.",
+   "now": "Each app chapter says it: stop the old app with Ctrl+C, start this one (the command works from any folder), do the rest in a second terminal, and what to do when a command waits without an answer.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/06-redis-from-python.md:145, tests/check.py:1004, tests/check.py:1034, lab.yaml:58",
+   "was": "With a mistake in app.py, uvicorn --reload keeps the port open and nothing answers: curl hung without a word, and Check said that the app is not running. The same happened when a learner left a last line such as print(customer(42)) that fails.",
+   "now": "A new step in chapter 6 shows both cases with their real endings in the terminal and how to read them; chapters 7 to 11 and 17 point back to it. Check now reads app.py (it never runs it) and names the line: a syntax error with Python's own text, or the line outside every function that runs at each start and can stop the app. 14 broken and right files tried through the real Check.",
+   "kind": "stuck"
+  },
+  {
+   "where": "starter/09-stampede/stampede.py:19, starter/10-atomic-operations/race.py:17, starter/11-locks/book_race.py:17",
+   "was": "The three race programs ended in a long traceback when the app was not running or broken, and counted answers of 500 as normal ones.",
+   "now": "They ask the app first, say in one sentence what to look at, and count errors separately. Same in the solution copies.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/06-redis-from-python.md:233, chapters/07-caching.md:40, chapters/17-capstone.md:36",
+   "was": "`curl -s` hid its errors: with a stopped app the lesson's commands printed nothing.",
+   "now": "`curl -sS` everywhere, explained where it first appears.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-measuring-redis.md:65, chapters/13-measuring-redis.md:79",
+   "was": "Three of the four benchmarks existed only as bits in brackets.",
+   "now": "Four complete commands, each with a Run button and its real output.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-measuring-redis.md:188",
+   "was": "The commandstats example had a Run button, but not the commands that produce the shown lines; the learner saw other lines or none.",
+   "now": "The preparation is runnable (reset, 200 GETs, two ZRANGEs), so every sentence of the explanation can be followed.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-measuring-redis.md:292",
+   "was": "SLOWLOG GET shows 10 entries only, and the lesson never said it. With 41 entries the slowest one was out of view.",
+   "now": "Said, with `SLOWLOG GET 50`, `-1` and `SLOWLOG LEN`.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/17-capstone.md:48",
+   "was": "`SLOWLOG GET 5` showed only the dashboard's own entries after a few requests; the second culprit was out of view.",
+   "now": "`SLOWLOG GET 50`, and what to do when the log is empty.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/15-persistence.md:355",
+   "was": "CONFIG REWRITE was recommended three times and was a right quiz answer, but in the lab it answers `ERR The server is running without a config file`, without a warning.",
+   "now": "The learner uses it on an own small Redis that has a file, sees the file change, then sees the error on Basket's Redis and why.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/02-first-keys.md:161",
+   "was": "The lesson's own INCR example worked on the key of the next task (orders:today). It showed 129 where a new lab answers 1, and then the task counted 4 instead of 3.",
+   "now": "The example uses a key of its own, orders:demo.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/16-replication-and-clusters.md:58, chapters/16-replication-and-clusters.md:87",
+   "was": "Opened first, chapter 16 showed `(nil)` where the lesson promised \"Basket\". And its worked example ran the exact command of the task, so the starter already passed.",
+   "now": "The chapter stores the name itself, and the example connects two other servers. The outputs of the finished replica come after the task.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/12-streams.md:281",
+   "was": "The try step before the last task already rescued the task's payments, so half of the task was done and its answer shown.",
+   "now": "The rescue is shown on the deliveries stream; the payments wait for the learner.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/04-hashes-and-lists.md:71, chapters/04-hashes-and-lists.md:200, chapters/04-hashes-and-lists.md:267",
+   "was": "Three examples could not be repeated: atta was counted but never added, the list recent:42 did not exist, and BRPOP needed a second terminal that was not mentioned.",
+   "now": "All commands are there, and BRPOP plays both sides in one line.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-why-redis.md:208, chapters/05-sets-and-sorted-sets.md:212, chapters/06-redis-from-python.md:202, chapters/07-caching.md:198, chapters/09-stampede.md:158",
+   "was": "Words and functions a task needs were explained later or never: cache, O(log N), f-strings, r.delete, try/finally, uuid, time.sleep, -o /dev/null -w.",
+   "now": "Each is explained in one or two sentences where it is first needed, on another example than the task.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-why-redis.md:425",
+   "was": "\"Its default settings can lose the last second or so of writes in a crash.\"",
+   "now": "By default Redis only takes snapshots: a crash can cost minutes of writes, up to an hour on a quiet server. About a second is true only with the append-only file, which this lab has switched on. Chapter 15 has a table of the defaults and says how to read `save`.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-measuring-redis.md:168",
+   "was": "`ZRANGE report:2025 0 99` \"for the top 100\" returns the 100 lowest.",
+   "now": "`ZRANGE report:2025 0 99 REV`, with a sentence on what REV does; the same in the commandstats example.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-redis.md:63, chapters/01-why-redis.md:375",
+   "was": "\"Each rung is roughly a thousand times slower than the one above it\" (twice, also as a quiz explanation).",
+   "now": "What the table shows: from 3 to 1,500 times. The quiz compares memory with a disk read only.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-redis.md:113",
+   "was": "\"memcached could not count.\"",
+   "now": "memcached could add to a number (incr and decr are in the protocol of version 1.2.0, 2006). What it could not do: queues, ranking, sorting.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-redis.md:272",
+   "was": "\"Most of those 80 microseconds are the trip\", although compare.py had measured 17 microseconds for a whole GET in the same chapter.",
+   "now": "redis-cli rests 10 ms between two pings, and waking up again is most of the number. New capture: redis-cli 8.12 prints min and max with decimals.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-redis.md:111, chapters/01-why-redis.md:337",
+   "was": "\"A database can never be as quick as something in memory\", and no word on why a Redis across the network beats a local disk.",
+   "now": "A database that has to go to disk is slower; it also keeps busy pages in memory. It pays the same trip as Redis and then more work for each question.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-redis.md:185",
+   "was": "Google 2006 was told as a pure test of half a second of delay.",
+   "now": "The lesson says that the slow page also had 30 results instead of 10, and adds Google's controlled test of 2009 (0.1 and 0.4 s of delay: 0.2% and 0.6% fewer searches). Source: Google's own paper.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-redis.md:72, chapters/01-why-redis.md:128, chapters/01-why-redis.md:65",
+   "was": "5 milliseconds \"a blink\"; Redis released \"on 26 February 2009\"; all the numbers of the table as Jeff Dean's list of 2009.",
+   "now": "\"Too short to notice\" (a blink takes 100 ms and more); February 2009 (the first public post is dated the 25th, UTC); the SSD line was added to the list a few years later, and the lesson says so.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-measuring-redis.md:90",
+   "was": "\"It depends on how fast the machine copies memory\" as the reason for the slow 100 KB writes.",
+   "now": "The reason is the append-only file on disk, and the learner measures without it.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-measuring-redis.md:113",
+   "was": "A table of \"GETs per second\" ended in a SET number, which made big values look six times worse than they are.",
+   "now": "GETs in all four rows, all measured in one go.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-capstone.md:315",
+   "was": "Advice to use `rename-command`, which redis.conf itself marks as deprecated.",
+   "now": "An ACL rule takes KEYS away from the app's user; ACL is explained.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-capstone.md:6",
+   "was": "\"The first people to do this for a living were NASA's flight controllers.\"",
+   "now": "They made this way of working famous.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-memory-and-eviction.md:323, chapters/17-capstone.md:203",
+   "was": "\"A key this big takes a while to free\" about chapter 14's log, and a capstone built on a big sorted set. On 8.12.2 that log (a list of 260,000 lines) goes in under 1 ms, and a sorted set of 150,000 in 0.3 ms.",
+   "now": "Measured by type. The capstone's key is now a hash with 150,000 fields, where DEL really blocks for 8 to 20 ms (31 ms in the captured run) and UNLINK does not. EXPIRE frees in the same blocking way, and the lesson says so.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/08-cache-savings.md:186",
+   "was": "\"About 124 bytes\" for a cached price, and a hits-and-misses example whose numbers could not be produced.",
+   "now": "78 bytes, measured by a program the learner runs. The example starts from zero counters, so 9 hits and 1 miss come out for everybody.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-redis-from-python.md:371",
+   "was": "The pool of connections in redis-py was described as \"by default growing as needed\".",
+   "now": "In redis-py 8 it stops at 100 connections by default, with the name of the error and of the setting.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-redis-from-python.md:23, starter/06-redis-from-python/hello_redis.py:9",
+   "was": "\"Line 10 opens the connection\": redis-py connects at the first command.",
+   "now": "Line 10 creates the client; the first command opens the connection.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/09-stampede.md:13, chapters/07-caching.md:9, chapters/10-atomic-operations.md:29",
+   "was": "\"More than a million wildebeest\" cross every year; Redis \"the most common cache in the world\"; check-then-act \"the most common concurrency bug\".",
+   "now": "Hundreds of thousands (a satellite count of 2025, Oxford and PNAS Nexus, found fewer than 600,000), and two claims without the superlative that nobody can prove.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-atomic-operations.md:334",
+   "was": "\"No single built-in command does exactly that\" (spend only if there is enough).",
+   "now": "INCREX does it since 8.8: shown with real output, next to the script that works on every version.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-redis.md:147, chapters/01-why-redis.md:146, chapters/01-why-redis.md:150",
+   "was": "\"This lab runs Redis 7.4\", and Valkey \"speaks the same commands for everything this course uses\", which the newer commands make untrue.",
+   "now": "Redis 8.12 is in the timeline and named as this lab's version. The licence history (2024, the AGPL option of Redis 8, Valkey) was checked against primary sources. Where a command needs a newer Redis, the lesson says so.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/05-sets-and-sorted-sets.md:188, chapters/05-sets-and-sorted-sets.md:220, chapters/05-sets-and-sorted-sets.md:297",
+   "was": "ZREVRANGE and ZRANGEBYSCORE (deprecated since 6.2), and skip lists as the inside of a sorted set.",
+   "now": "`ZRANGE ... REV` and `BYSCORE`, with a sentence on the old names; the B+ tree of 8.12, with the skip list as the older way.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/13-measuring-redis.md:265, chapters/13-measuring-redis.md:414, chapters/13-measuring-redis.md:147",
+   "was": "Slow log entries with six parts; a report key of 10.8 MB.",
+   "now": "Eight parts on 8.12, each explained; 2.4 MB, and why; HOTKEYS in the deep dive. Four slow log settings instead of two.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/11-locks.md:267, chapters/12-streams.md:382, chapters/14-memory-and-eviction.md:43, chapters/04-hashes-and-lists.md:297, chapters/17-capstone.md:399",
+   "was": "New commands were missing: DELEX, XREADGROUP CLAIM, XNACK, XACKDEL, the LRM policies, timers on single hash fields. Redis Stack was described as a separate product.",
+   "now": "Each has its place with the version it came with, and output from the lab where it is shown. The older way stays, because learners will meet older servers.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/09-stampede.md:227",
+   "was": "The error text of redis-py 5 for a lifetime with decimals.",
+   "now": "The text redis-py 8.2.1 really gives. All code was run on redis-py 8 (it answers in the same shapes here).",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/01-why-redis.md to chapters/17-capstone.md",
+   "was": "Outputs, times and numbers from Redis 7.4.",
+   "now": "Every shown output was captured again on 8.12.2 in the lab's machine. 23 diary remarks (\"tonight we ran it again\") are gone.",
+   "kind": "version"
+  },
+  {
+   "where": "tests/check.py:33",
+   "was": "The lesson's own printed numbers passed both tasks of chapter 1; so did any latency from 0.005 to 50.",
+   "now": "Check measures the trip itself and compares (within 30 times). It refuses exactly the numbers the lesson prints, and says what to do if a learner's own run really gave them.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:734",
+   "was": "Chapter 7: writing the new price with a plain SET passed, and that copy then lived for ever.",
+   "now": "Refused with the reason; a SET with a lifetime of 60 seconds passes, as the task text allows.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:597, tests/check.py:809, tests/check.py:907",
+   "was": "Races were judged by one lucky run: GET then SET as a lock, a lock kept in Python, a lock without a lifetime, GET then DECRBY without the sleep, GET then DEL as a release all could pass.",
+   "now": "Check also reads with MONITOR which commands the app sends, and refuses two-step answers and endless locks with a message that names the gap. Scripts, WATCH, INCREX, DELEX and redis-py's own lock pass.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:859",
+   "was": "Chapter 10: EXPIRE after every INCR passed.",
+   "now": "Check waits 1.5 seconds between two codes and sees whether the clock went on.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:411",
+   "was": "Chapter 13: a threshold of 10 (microseconds, the typical slip) or 1 passed.",
+   "now": "Below 1,000 is refused, with what the learner's number means.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:471",
+   "was": "Chapter 15: the blocking SAVE passed, and the server was left without a schedule for snapshots.",
+   "now": "SAVE is refused with the reason. The schedule the report asked for is part of the same task (no new task id).",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:937, tests/check.py:545",
+   "was": "Chapter 17: count=1000000 passed as \"small steps\"; EXPIRE 1 and DEL followed by SLOWLOG RESET passed.",
+   "now": "A step of more than 10,000 keys is refused. The removal is judged by Redis's statistics too, so an emptied slow log hides nothing.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:828",
+   "was": "Chapter 9: a right answer that uses one lock for all items needs 9 seconds for six prices; by then the first timers had run on and Check refused them.",
+   "now": "The time the requests took is allowed for.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:700",
+   "was": "Chapter 7: a cached answer had to come within 0.3 seconds, which a busy computer can miss.",
+   "now": "0.7 seconds, still far from the 1.5 seconds of a miss.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:549",
+   "was": "Messages that led nowhere: \"Open chapter 17 first\" to a learner in chapter 17, \"Press Reset lab\" for one deleted key, \"out of memory\" when the main Redis had been made a replica of itself.",
+   "now": "Each message says what was found and gives the command that repairs it (`basket-data N`, `REPLICAOF NO ONE`, the command that starts this chapter's app).",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:977",
+   "was": "A crash of the learner's code, another chapter's app on port 8000 and a stopped app looked alike.",
+   "now": "Three different messages; for a crash (500) the learner is sent to the app's terminal, which names the line.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/17-capstone.md:52, chapters/17-capstone.md:134",
+   "was": "The capstone named both culprits and printed the call to type (scan_iter with match and count, and the sum around it).",
+   "now": "Only the symptoms. The learner finds both commands in the slow log with a table of questions to ask; scan_iter is shown on other keys with a loop. After the repair: proof, a post-mortem, and a look at timers, policy and persistence from chapters 3, 14 and 15.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/15-persistence.md:84, chapters/15-persistence.md:132, starter/15-persistence/redis.conf:1",
+   "was": "\"You cannot restart the lab's Redis, so this restart was run once, by us\": the main event of the chapter was only told.",
+   "now": "The learner starts a small Redis of their own (port 7000, only inside their machine), loses a cart in a crash, switches the log on, crashes it again and finds the cart. New starter file 15-persistence/redis.conf.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/10-atomic-operations.md:185, chapters/10-atomic-operations.md:239",
+   "was": "The finished spending script stood in the step before the task.",
+   "now": "The technique is shown on a coupon that may be used three times (EVAL and register_script); the task states the rule and the answers.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/11-locks.md:181, chapters/11-locks.md:211",
+   "was": "The finished release script stood in the lesson.",
+   "now": "The example extends a lock only for its owner; the release script is the learner's work. DELEX comes after the task.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/14-memory-and-eviction.md:181, chapters/14-memory-and-eviction.md:239",
+   "was": "The sample output contained the culprit's name and size, and the task named the policy to type.",
+   "now": "The sample comes from a healthy server; the learner finds the key, looks inside, and picks the policy from the table. A new try step lets a full Redis make room.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/13-measuring-redis.md:258",
+   "was": "The sample of a slow log entry was the answer of the task.",
+   "now": "An entry of another key, with every part explained.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/04-hashes-and-lists.md:123, chapters/04-hashes-and-lists.md:139, chapters/04-hashes-and-lists.md:216, chapters/05-sets-and-sorted-sets.md:143, chapters/06-redis-from-python.md:311, chapters/08-cache-savings.md:211, chapters/09-stampede.md:218, chapters/02-first-keys.md:283, chapters/03-expiring-keys.md:218, chapters/16-replication-and-clusters.md:300, chapters/12-streams.md:311",
+   "was": "Task steps printed the command or the lines to type.",
+   "now": "Goal, names, what the learner will see, the usual slip; the technique is on another example before it. What the tasks check is unchanged.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/05-sets-and-sorted-sets.md:111, chapters/06-redis-from-python.md:319, chapters/09-stampede.md:125",
+   "was": "Pieces a task needs were missing before it: a STORE command with its destination first, a way to see the import's effect, a loop that waits for another worker's answer.",
+   "now": "Each is shown on another example before the task, and each task says how to see the own code work before Check is pressed.",
+   "kind": "task"
+  },
+  {
+   "where": "lab.yaml:176",
+   "was": "Hints and examples of the tasks fitted the old lesson (ZREVRANGE, full commands, the lesson's numbers).",
+   "now": "The hints climb and match the new text (none of them holds a whole answer); minutes adjusted to the longer chapters.",
+   "kind": "other"
+  },
+  {
+   "where": "solution/01-why-redis/apply.sh:1",
+   "was": "One solution script for the whole lab: a chapter's state could not be tested alone.",
+   "now": "One small script per chapter, so the platform's test checks each chapter on its own data (starter fails, solution passes).",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/01-why-redis.md to chapters/17-capstone.md",
+   "was": "50 questions: the right option was the longest in 38 and stood second in 44. Some wrong options were silly.",
+   "now": "Longest in 17 (34%), places 17/16/17. Wrong options are mistakes people really make, and the explanation says why each is wrong. No explanation names an option by its place.",
+   "kind": "quiz"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "17-capstone, the learner report's suggestion to store the two culprits as an answer first",
+   "what": "There is no task for it.",
+   "why": "No new tasks are allowed (progress hangs on the task ids). The lesson now gives only the symptoms, so nobody can do the two tasks without finding both."
+  },
+  {
+   "where": "tests/check.py:1004",
+   "what": "When a last line of the learner's file ends in an error, Check names the line and says that it can stop the app, but not the error's own text.",
+   "why": "Live checks never run a learner's code (platform design), and the text exists only in the app's terminal. Check says exactly where to read it. For a syntax error it gives Python's own text."
+  },
+  {
+   "where": "chapters/02-first-keys.md:251",
+   "what": "Check cannot tell DECRBY from a SET with the right number.",
+   "why": "Both leave the same data. The task says so honestly and explains why the one-step command matters."
+  },
+  {
+   "where": "notes pages of chapters 5 and 8 (images)",
+   "what": "They show ZREVRANGE and \"about 124 bytes\".",
+   "why": "No new images allowed. A sentence under each page says what is different today."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "Learner report, 13-measuring-redis.md: `-n 1000` as a safe way to run the 100 KB benchmark (\"8 of 8 survived\").",
+   "evidence": "On 8.12.2, with the append-only file on, 1 of 12 runs with -n 1000 was killed too (OOMKilled). Only switching the log off was safe (10 of 10), so that is what the lesson does."
+  },
+  {
+   "what": "Task message: hash field expiry named among the new things of Redis 8.",
+   "evidence": "HEXPIRE came with Redis 7.4 (official command page); HGETEX and its relatives came with 8.0. The lesson says \"since Redis 7.4\"."
+  },
+  {
+   "what": "Learner report, chapter 1: min and max of --latency in whole milliseconds.",
+   "evidence": "True for the old redis-cli. The 8.12 one prints decimals (min: 0.087, max: 1.720), so the text was written anew instead of corrected."
+  }
+ ],
+ "decisions": [
+  "The image was built again under the same new tag v2 (the owner's copy still has v1): official redis-server, redis-cli and redis-benchmark 8.12.2 instead of Ubuntu's 7.0.15, and the command basket-data. labbox/rate-limiter builds on it.",
+  "The capstone's big key changed from a sorted set to a hash, because Redis 8.12 frees and reads big sorted sets so fast that the incident would no longer have been true.",
+  "The snapshot schedule is part of the existing task fresh_snapshot. No new chapters and no new tasks; new steps only explain or let the learner try.",
+  "check.mount_workspace: ro in lab.yaml lets the live check read app.py when the app does not answer. It never runs the file.",
+  "Timings of chapters 1 and 13 were measured on a very busy computer (load 25 on 16 cores) with a higher CPU weight for my own test containers. The lessons say that the learner's numbers will differ; no text depends on them.",
+  "In the quizzes the right option is balanced both ways: longest in 17 of 50 and shortest in 16, so \"take the shortest\" does not work either."
+ ],
+ "outside": [
+  {
+   "file": "image labbox/rate-limiter:v3",
+   "change": "Rebuild it. It was built at 01:49 on an earlier build of labbox/redis-in-practice:v2 and still holds redis-cli 7.0.15; the base was built again at 03:13 (redis-cli and redis-benchmark 8.12.2, redis-server added; Python packages unchanged). Its lessons use redis-cli in chapters 5 to 10, so run its test and cmds once after the rebuild."
+  },
+  {
+   "file": "platform (machines of learners who already opened this lab)",
+   "change": "They keep the old image and Redis 7.4 until their machine is made again, so they have no basket-data and no redis-server. Rebuild a learner's machine and services when the lab's image or a service image changes (Reset lab does it, but deletes the files)."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (LatencyLadder)",
+   "change": "The text says that the CPU cache \"would take a blink\". On the scale of this ladder it is 5 milliseconds; a blink takes 100 to 400."
+  },
+  {
+   "file": "platform, live checks (idea)",
+   "change": "Hand the last lines of the app's terminal to the check. Then Check could quote the error of a failing last line in app.py, not only name the line."
+  }
+ ],
+ "tests": {
+  "validate": "✓ redis-in-practice / 1 of 1 labs valid (strict, 04:36, on the final files)",
+  "test_lab": "✓ redis-in-practice: starter fails every task, solution passes every task (04:37, on the final files; 17 chapters: every starter 0/N, every solution N/N)",
+  "cmds": "redis-in-practice: 128 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 237/279 = 85% (whole lab, 04:14 to 04:32). Chapter 6 again after its last edit (04:38): redis-in-practice: 7 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 18/19 = 95%. 111 lesson commands and the Check of all 17 chapters. No command ends with an error code. The only error texts are the ones the lessons mean: OOM (14), CONFIG REWRITE without a file (15), READONLY and CROSSSLOT (16). The other lines that differ are times, ids, random numbers, order, or the finished state where the lesson shows the state between two tasks. Every command and every shown line of that run is word for word in the final chapters. Before the repair: 53 commands, 91/109 = 83%.",
+  "answers_tried_by_hand": "97 answers (right, wrong and half right) through the real Check, all judged as wanted: chapter 1 (9), 6 (7), 8 (6), 9 (10), 10 (10), 11 (8), 13 (16), 17 (17), and 14 broken or right app.py files (missing colon, wrong indentation, last lines that work or fail, two lines, a line under __main__). More variants in 7, 14, 15 and 16.",
+  "first_visit_and_reset": "Each of the 17 chapters was walked from its first to its last command on a fresh machine with only its own setup, as after Reset lab.",
+  "backend_tests": "Tests of the platform that use this lab, on a private SQLite file: test_focus, test_tutor, test_image_tags, test_labs without Docker: 38 passed; test_content_v2, test_lab_networks: 36 passed."
+ },
+ "quiz": {
+  "questions": 50,
+  "longest_right_before": 38,
+  "longest_right_after": 17,
+  "places_before": [
+   1,
+   44,
+   5
+  ],
+  "places_after": [
+   17,
+   16,
+   17
+  ]
+ },
+ "model_spend_note": "Not an AI lab: no model was called, no money spent."
+}

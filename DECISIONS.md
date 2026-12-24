@@ -64,6 +64,43 @@ image does not have, and Postgres 19 refuses the files of Postgres 16. Now, the 
   overwriting every starter file (it would take a learner's work).
 - Check never rebuilds a machine that runs: it judges what is there.
 
+**10. Check judges what the program does, one task at a time.** In several courses a learner's right program was refused:
+Go's `vet` remarks counted as "does not compile", Java's file name had to match its class, and one crash or endless loop
+in task 1 also failed task 2. Now a file is built the way the lesson runs it (`go run`, `java File.java`), each task runs
+alone with its own time limit, remarks are shown as notes, and a line that stops the program is named with the program's
+own error.
+
+- Considered: stricter rules with better messages (a learner whose program works should not be told no at all), and
+  comparing the text of the code (there are always more right ways than we can list).
+- The other side was tightened: every repaired check was tried with wrong answers too (constants, off by one, no
+  rounding), and those that slipped through are refused with the reason.
+
+**11. A learner's break is part of every test.** A lab machine stops ten minutes after the page closes, so "come back
+tomorrow" happens to everybody. A chapter whose setup keeps programs running says `setup_every_start: true` and gets them
+again at every start; Docker and Kubernetes machines start their Docker again by themselves.
+
+- Considered: keeping machines running overnight (memory for every learner, all night) and saving the machine's memory
+  to disk (CRIU does not work with every container we use).
+
+**12. The Lite editor looks at the disk every five seconds, and a save carries the version it was based on.** Commands
+change files too (`git merge`, a formatter, `sed -i`). When the disk changed and the learner did not, the tab follows;
+when both did, the learner chooses. Considered: a live file watcher over a websocket (one more connection per learner,
+for the same result).
+
+**13. An open terminal holds no thread; checks have a few threads of their own.** A terminal waited for its shell in a
+thread of its worker, for as long as it was open. Python gives a worker processors + 4 threads for all waiting work, so on
+a server with 4 processors the ninth terminal froze the worker for good: no typing, no Check, no lab start. It never
+showed in tests, because our computers have many processors and tests open a few terminals. The terminal's socket is read
+by the event loop now, which is made for thousands of quiet connections (100 terminals on 2 workers: 0.03 s an answer).
+
+- Checks are different: they need the processor. They run in their own small pool, one per processor and worker, and the
+  others wait in line. All at once would be worse for everybody: each check has a time limit, and 30 of them sharing 4
+  processors would all run into it and call right code an endless loop.
+- Considered: only a bigger pool (the fault comes back with the next full classroom), and a line in Redis over all workers
+  (one more moving part; a line per worker is fair enough, since connections spread over the workers).
+- `backend/tests/test_many_at_once.py` keeps it so. `tools/loadtest/` opens many terminals and presses Check for many
+  learners at once, against a server that believes it has 4 processors.
+
 ## 10 December 2026: Caddy, not nginx, carries the VS Code and Preview websockets
 
 Decided by the owner ("go with caddy"), on this recommendation. Pre-launch item 3 (`ROADMAP.md`).

@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -55,6 +56,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     custom_labs.recover()  # custom-lab builds cut short by a restart are marked failed (after the migrations)
     settings.VOLUMES_DIR.mkdir(parents=True, exist_ok=True)
     settings.CHECKS_DIR.mkdir(parents=True, exist_ok=True)
+    # Opening a lab waits for Docker in a thread. Python's own pool has six on a server with two processors: too few when a
+    # class opens its labs together. Checks have a pool of their own (checker.py), so a long one never keeps a lab waiting.
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(settings.BLOCKING_THREADS, thread_name_prefix="blocking"))
     reaper = asyncio.create_task(reaper_loop())
     gateway = asyncio.create_task(llm_gateway.serve()) if settings.LLM_GATEWAY_ENABLED else None
     yield

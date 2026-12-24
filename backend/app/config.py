@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     LOGIN_FAILS_PER_IP_MINUTE: int = 30
     LOGIN_FAILS_PER_USER_MINUTE: int = 10
     CHECKS_PER_IP_MINUTE: int = 120
+    # Work that waits in threads, per worker (24 December). Python alone would allow processors + 4 of them.
+    BLOCKING_THREADS: int = 64  # short calls: Docker, files
+    CHECKS_AT_ONCE: int = 0  # checks have their own threads; more than this wait in line. 0: one per processor, at least 2
     # Operations (Phase H6). LOG_FORMAT: "text" (people) or "json" (one JSON object a line, for log tools).
     LOG_FORMAT: str = "text"
     METRICS_TOKEN: str = ""  # /metrics answers the machine itself, or a request with "Authorization: Bearer <this>"

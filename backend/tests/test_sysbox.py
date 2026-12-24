@@ -104,6 +104,7 @@ def machine(check_root) -> Iterator[str]:
         name = ws.container_name
     _STATE.update(lab=lab, ws=ws)
     try:
+        assert containers.wait_machine_ready(name)  # as a learner's terminal does: its own Docker starts first
         yield name
     finally:
         with Session(engine) as s:

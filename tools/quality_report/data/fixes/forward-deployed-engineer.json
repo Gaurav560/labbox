@@ -1,0 +1,352 @@
+{
+ "lab": "forward-deployed-engineer",
+ "image": "labbox/forward-deployed-engineer:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "image (built by the coordinator; not changed by me)",
+   "from": "v1 on ai-python:v1",
+   "to": "v2 on ai-python:v2"
+  },
+  {
+   "what": "openai",
+   "from": "1.57.4",
+   "to": "3.76.1"
+  },
+  {
+   "what": "httpx",
+   "from": "0.28.1",
+   "to": "0.29.0"
+  },
+  {
+   "what": "mcp",
+   "from": "2.3.0",
+   "to": "2.4.1"
+  },
+  {
+   "what": "fastapi",
+   "from": "0.165.0",
+   "to": "0.168.4"
+  },
+  {
+   "what": "starlette",
+   "from": "1.10.0",
+   "to": "1.11.2"
+  },
+  {
+   "what": "uvicorn",
+   "from": "0.54.0",
+   "to": "0.58.0"
+  },
+  {
+   "what": "model behind ai-chat",
+   "from": "gpt-4o-mini",
+   "to": "gpt-6-luna"
+  },
+  {
+   "what": "actions/checkout (chapter 21)",
+   "from": "v4",
+   "to": "v7"
+  },
+  {
+   "what": "actions/setup-python (chapter 21)",
+   "from": "v5",
+   "to": "v7"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "chapters/01-the-role.md:227 and the first command of all 22 chapters",
+   "was": "`$ python baseline.py` in a plain block: the terminal opens in /workspace, so the first command of every chapter failed (can't open file '/workspace/baseline.py')",
+   "now": "every command stands in a ```bash run block with `cd /workspace/<folder> && ...`; its real output stands in a block of its own",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/22-second-customer.md:185; starter and solution 22-second-customer/product.py; tests/second-customer/test_ch22.py",
+   "was": "rules written from the text crashed on Deccan Shield's claims E-12 and E-24 (no incident date), and Check passed them",
+   "now": "text, table, docstring and TODO say: a date or a registration that is not known is not compared; Check calls rules() without a date, without a registration and with all 30 golden claims",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/06-legacy-system.md:25",
+   "was": "the old policy system on port 8081 was never started by the text",
+   "now": "first terminal: python policy_service.py, second terminal: the commands; what a ConnectError means; how to stop it at the end",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-day-five-demo.md:94",
+   "was": "the service was assumed to run, and it kept the old code after a change",
+   "now": "own terminal for uvicorn, second terminal for curl, stop and start again after a change",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-day-five-demo.md:270; starter and solution 13-day-five-demo/data/",
+   "was": "curl used data/e24.json, data/e26.json and data/short.json, which no learner had",
+   "now": "the three files are in starter and solution, with outputs captured from the real service",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/17-privacy.md:229; starter and solution 17-privacy/",
+   "was": "python inject.py: there was no such file (and no extract.py for it)",
+   "now": "inject.py and extract.py are there; the injection results are measured on gpt-6-luna, ten runs each",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/21-handover.md:113",
+   "was": "the runbook and the outputs named the gateway as 172.17.0.1, which a learner's machine cannot reach",
+   "now": "http://gateway:9000/llm/v1, as in the learner's machine; all runbook commands can be copied",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/18-reliability.md:69; chapters/14-golden-set.md:214; chapters/09-extraction.md:339",
+   "was": "the texts said 20 calls a minute, and the batch was built for that",
+   "now": "60 calls a minute; chapter 18's batch uses less than half of it (28), shows progress dots and takes about 64 seconds; the lesson tells what happened when we started two batches at once (34 of 60 calls refused)",
+   "kind": "stuck"
+  },
+  {
+   "where": "all 44 task steps, for example chapters/22-second-customer.md:130",
+   "was": "in most tasks nobody could see their own function work before pressing Check",
+   "now": "every task step has one or two Run blocks that call the learner's own function, with the real output",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/05-customer-database.md:234; chapters 1, 7, 8 and 10",
+   "was": "small pieces that a task needs were never shown (fetchall and tuple(row), a compiled pattern, the passed client, the form of `clauses`, python -c)",
+   "now": "each piece is shown before the task, on another example",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/05-customer-database.md:138",
+   "was": "the SQL injection was only described",
+   "now": "vendor_bug.py can be run: the learner sees the attack work on the bad query and fail on the good one",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-the-role.md:38",
+   "was": "words without an explanation (MCP server, sub-agent, agent skill, CI gate, RC book, PAN, FIR, runbook, exit code, environment variable, config)",
+   "now": "one or two plain sentences at the first use, in chapters 1, 2, 9, 12, 21 and 22",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/common/r.py",
+   "was": "a line left at the bottom of the file that fails made Check blame the task (or print an error of a library's file)",
+   "now": "Check names the line, its text and the error: 'line 87 of product.py stops the file, so nothing in it can be checked: ... Fix this line. If it only tries your code, remove it, or move it under if __name__'. The same for a file that Python cannot read, a loop without an end (30 seconds), a wrong number of returned values",
+   "kind": "other"
+  },
+  {
+   "where": "tests/common/r.py (`after`); tests of chapters 2, 4, 6, 7, 9, 10, 11",
+   "was": "whoever did the second task before the first got a message that blamed the second one's code",
+   "now": "'this task uses your classify, from the first task, and something is not right there yet. Finish the first task ...'",
+   "kind": "other"
+  },
+  {
+   "where": "tests/the-role/test_ch01.py; tests/discovery/test_ch02.py; tests/handover/test_ch21.py; tests/first-call/test_ch08.py; tests/monitoring/test_ch20.py",
+   "was": "refused: 1.3 for the tie 1.25, a list as the pair, and what the older starter files give (prompt version v1, the old prices, the November log)",
+   "now": "all accepted; expected costs are computed from the learner's own constants and data",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/policy-lookup/test_ch10.py",
+   "was": "passed: searching only the text of a clause, ignoring k, ok=True for one known and one unknown citation, the whole response object as answer",
+   "now": "a small wording made for the check decides each rule; a fourth model answer; the answer's text is compared",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/data-contract/test_ch07.py",
+   "was": "passed: any error text for a registration, rows instead of Claim objects, err['type'] instead of pydantic's message",
+   "now": "all three are checked; a good but untidy registration that is refused now gets its own message",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/first-call/test_ch08.py, tests/extraction/test_ch09.py, tests/policy-lookup/test_ch10.py, tests/tools/test_ch11.py",
+   "was": "a client passed as `openai` could be ignored",
+   "now": "the passed client must be used",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/day-five-demo/test_ch13.py, tests/second-customer/test_ch22.py, tests/monitoring/test_ch20.py, tests/human-review/test_ch19.py",
+   "was": "passed: < for <=, a wrong last day of the policy, re.match for re.fullmatch, a reason in other words",
+   "now": "cases just inside and just outside every limit, each named in the message",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests of chapters 2, 3, 4, 6, 7, 9 and 11 to 22",
+   "was": "one general sentence for almost every mistake",
+   "now": "the message names the case that failed and the likely reason (capital letters, `if \"a\" or \"b\" in text`, texts compared as texts, a retry that never stops, a client that is not handed on, except clauses in the wrong order, ...)",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/02-discovery.md:312; starter and solution data/inbox_sample.csv",
+   "was": "'Meera's guess was the most common kind' while the table showed the opposite; the kind with the most emails was also the costliest, so the lesson's one idea was never seen",
+   "now": "new sample of 40 emails: status is first by count (13), photos are first by minutes (44.6%)",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-the-role.md:370",
+   "was": "89 families; 'a quarter of them could be halved is a budget line'; 'chapter 22 writes the report' and it did not",
+   "now": "89 customers; the hours alone do not pay for the work, the waiting days do; chapter 22 measures the live weeks with chapter 1's rule",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-monitoring.md:78",
+   "was": "'19 take 1.3 seconds and one takes 30: the p95 is the slow one' (by the lesson's own function it is 1.3)",
+   "now": "example corrected and run",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-policy-lookup.md:70",
+   "was": "find_clauses 'uses her idea' (rare words count more)",
+   "now": "every shared word counts one point, rare or not",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-privacy.md:45",
+   "was": "the Indian data protection act 'makes this a legal duty too', as if already in force",
+   "now": "the duties start in May 2027, eighteen months after the rules of November 2025",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-second-customer.md:293",
+   "was": "standard sizes and corner fittings both in 1968",
+   "now": "sizes February 1968, corner fittings January 1970; McLean's costs per ton as his company gave them",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-scoping.md:52",
+   "was": "discovery found photos as the biggest pile, and the product never touched them",
+   "now": "chapter 3 says honestly why the pilot starts elsewhere, chapter 22 lists photos as what the product is missing",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-second-customer.md:322; starter and solution 22-second-customer/result.py, data/live_weeks.csv",
+   "was": "the goal of 5 days was never measured",
+   "now": "38 live claims (invented, and the lesson says so), measured with chapter 1's rule: 12.2 to 4.2 days, one still open; the field report uses the number",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/09-extraction.md:60",
+   "was": "'guaranteed' shape in one step, 'very likely, not certain' in the quiz",
+   "now": "one statement: a promise for a finished answer; a refusal or a cut-off answer is the exception",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/08-first-call.md:233; gateway.py, monitor.py (starter and solution), tests, lab.yaml",
+   "was": "gpt-4o-mini, 0.15 and 0.60 dollars",
+   "now": "gpt-6-luna, 0.10 and 0.50; the lesson tells the true story of the change behind the name ai-chat; learners with the older file read what to change",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/11-tools.md:257; 11-tools/totals.py (new)",
+   "was": "'It looked it up. Then it got it wrong': the new model answers that question correctly",
+   "now": "a real mistake of gpt-6-luna: 14 amounts, asked for the sum, wrong in 14 of 14 runs (Rs 11,06,850 or 11,08,850 for 12,06,850); the old answer stays as dated history",
+   "kind": "model"
+  },
+  {
+   "where": "starter and solution 15-evals, 16-failure-analysis, 17-privacy, 18-reliability, 19-human-review, 20-monitoring: recorded runs and logs",
+   "was": "recorded with gpt-4o-mini",
+   "now": "recorded again with gpt-6-luna; chapter 15's gate now stops version 2 because of photos_attached (100.0 to 96.7), chapter 16 compares three real runs, chapter 20's log is built from 120 real calls (eleven calls of one day slowed on purpose, and the lesson says so)",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/15-evals.md:258",
+   "was": "one run was taken as proof",
+   "now": "five runs of the same version: how far the numbers move by themselves, and a tolerance for the gate",
+   "kind": "model"
+  },
+  {
+   "where": "chapters 8 to 21",
+   "was": "model answers, token counts, prices and rates of the old model",
+   "now": "all captured again; where answers vary, the lesson says how often the shown one came",
+   "kind": "model"
+  },
+  {
+   "where": "lab.yaml: examples and hints",
+   "was": "examples with old prices and rates (0.0396, 95.04, 73.3), a hint that spoke of 'the order the TODO lists them'",
+   "now": "computed again (0.0308, 73.92, 86.7); hints point at the task's table",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/21-handover.md:284",
+   "was": "actions/checkout@v4, actions/setup-python@v5 (made for Node 20, which GitHub's runners no longer have)",
+   "now": "@v7 and @v7",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/12-mcp-server.md",
+   "was": "outputs of mcp 2.3.0",
+   "now": "captured again with mcp 2.4.1",
+   "kind": "version"
+  },
+  {
+   "where": "all 44 task steps and their TODOs",
+   "was": "many tasks printed the answer line by line",
+   "now": "each task gives the goal, the names, a table of cases and what the learner will see; the technique is shown before it on another example (a library, a garage, a printer, a lamp); no step holds the full answer",
+   "kind": "task"
+  },
+  {
+   "where": "all 22 chapters",
+   "was": "the right option was the longest in 58 of 63 questions and stood second in 47",
+   "now": "longest in 22 of 63, places 21/21/21; no explanation names an option by its place",
+   "kind": "quiz"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "chapters 13, 21, 22: rules",
+   "what": "no rule 'no photos: ask for them', although discovery finds photos as the biggest pile",
+   "why": "it would change what existing tasks check; chapter 3 now says why the pilot starts elsewhere and chapter 22 names it as missing in the product. A new task is the owner's decision"
+  },
+  {
+   "where": "chapters/22-second-customer.md:185",
+   "what": "a claim without an incident date can still be drafted 'pay' (the report suggested a reason of its own, 'no incident date')",
+   "why": "chapter 13's results and the golden counts (17 pay, 13 refer) rest on 'not compared'; the lesson says it openly instead"
+  },
+  {
+   "where": "notes pages and diagrams of chapters 9, 11, 15, 16, 17, 18",
+   "what": "pictures from November 2026 show numbers of the old model",
+   "why": "no new pictures allowed; each has an honest caption with the date, or a :::trace in its place (chapter 15)"
+  },
+  {
+   "where": "learners who already have the starter files",
+   "what": "their gateway.py, monitor.py and recorded runs keep the old prices and data",
+   "why": "top_up never overwrites a file; Check accepts both, and the lessons say what an older file shows"
+  },
+  {
+   "where": "syllabus gaps_to_fix",
+   "what": "new chapters",
+   "why": "the owner's decision, as the brief says"
+  }
+ ],
+ "report_was_wrong": [],
+ "outside": [
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx, about lines 4950 to 5107 (also on the Ukiyo branch)",
+   "change": "FdeEvalGate shows the old numbers (the lab no longer uses it); FdeInjection says 'records 100000' (November 2026); FdeCachedCall says 3.16 seconds (now 2.14, Pacer(28)); FdeToolLoop's answer says 'not in force' (the old model's answer). The lab's captions date them until then"
+  },
+  {
+   "file": "labs/evals-and-observability/chapters/05-sessions-and-pii.md:160",
+   "change": "the same gap about the Indian data protection act: its duties start in May 2027"
+  },
+  {
+   "file": "backend: containers.top_up",
+   "change": "starter files that a learner never touched could be refreshed when the course changes; today they keep the old prices and recordings"
+  }
+ ],
+ "tests": {
+  "validate": "✓ forward-deployed-engineer / 1 of 1 labs valid (strict)",
+  "test_lab": "✓ forward-deployed-engineer: starter fails every task, solution passes every task (22 chapters, 44 tasks, about 2 minutes 20 seconds)",
+  "cmds": "136 commands; need the real model 6; to look at 0; lost folder 0; shown output lines matched 421/424 = 99%. What differs: the Date header of curl, words of model answers (chapters 8 to 11), and the test gateway's port 9002 where a learner sees 9000",
+  "answers_tried_by_hand": "394 changed answers in all 22 chapters (right ones in other styles, and wrong ones a beginner could write): the right ones pass, the wrong ones are refused with a message that names the case. Also: every chapter with only one of its two tasks done, and with a line at the bottom of the file that fails (unknown name, None as argument, sys.exit, half a line)"
+ },
+ "quiz": {
+  "questions": 63,
+  "longest_right_before": 58,
+  "longest_right_after": 22,
+  "places_after": [
+   21,
+   21,
+   21
+  ]
+ },
+ "model_spend_note": "about 720,000 tokens of the 1.5 million, about 12 cents of the 40 (gpt-6-luna; most of it for recording the runs of chapters 15 to 20 and for repeating each answer that varies)"
+}

@@ -602,6 +602,7 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
                     if r.passed != want:
                         ok = False
                         print(f"    ✗ {r.task}: should {'PASS' if want else 'FAIL'} on {label}: {r.message}")
+                ok &= _every_task_answers(res.results)
         return ok
     finally:
         for c in containers.client().containers.list(ignore_removed=True, all=True, filters={"name": ws.container_name}):
@@ -613,6 +614,17 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
             pass
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(f"{vol}.services", ignore_errors=True)
+
+
+def _every_task_answers(results) -> bool:
+    """Even untouched starter code must get an answer from the check, not "Check could not finish this task": that text
+    means the check itself stopped, and the learner learns nothing from it."""
+    from app import checker
+
+    silent = [r.task for r in results if r.message == checker.NO_RESULT]
+    for task in silent:
+        print(f"    ✗ {task}: the check sent no result for it (it stopped, or its result line cannot be read)")
+    return not silent
 
 
 def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
@@ -637,6 +649,7 @@ def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
             if r.passed:
                 ok = False
                 print(f"    ✗ {r.task}: should FAIL on starter: {r.message}")
+        ok &= _every_task_answers(res.results)
         src = folder / "solution" / sub
         if src.is_dir():
             shutil.copytree(src, vol / sub, dirs_exist_ok=True)
@@ -694,6 +707,7 @@ def cmd_test_lab(args: argparse.Namespace) -> int:
                 if not good:
                     expect = "PASS" if want else "FAIL"
                     print(f"    ✗ {r.task}: should {expect} on {label}, got {'PASS' if r.passed else 'FAIL'}: {r.message}")
+            ok &= _every_task_answers(res.results)
             if res.timed_out:
                 ok = False
                 print(f"    ✗ timed out on {label}")
@@ -1390,7 +1404,10 @@ def cmd_test_accounts(args: argparse.Namespace) -> int:
     if limited:
         print(f"✓ cleared the own lab limit of {len(limited)} test accounts")
     for c in machines:
-        c.remove(force=True)
+        try:
+            c.remove(force=True)
+        except docker.errors.NotFound:  # gone by itself since the list was made
+            pass
     for n in networks:
         try:
             n.remove()

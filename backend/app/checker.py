@@ -1,18 +1,22 @@
 """Runs hidden tests in a throwaway container and tracks task progress."""
 import asyncio
+import contextvars
+import functools
 import json
 import logging
 import os
 import shutil
 import time
 import uuid
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TypeVar
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, field_validator
 from sqlmodel import Session, col, select
 
 from . import containers, engagement, progress, services, shared, workspace_files
@@ -63,12 +67,39 @@ class CheckResponse(BaseModel):
     certificate: CheckCertificate | None = None
 
 
+def _as_text(value: object) -> str | None:
+    """What a check sent as message, expected or actual, as one line for the learner: a list with commas, a table of
+    names and values as "name: value". (Only text and numbers were accepted until 24 December: a check that sent a
+    list lost its whole result, and the learner read "Check could not finish this task".)"""
+    if value is None or isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, dict):
+        return ", ".join(f"{k}: {_as_text(v) if not isinstance(v, (dict, list)) else json.dumps(v, ensure_ascii=False)}"
+                         for k, v in value.items()) or "nothing"
+    if isinstance(value, list):
+        return ", ".join(json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else str(_as_text(v))
+                         for v in value) or "nothing"
+    return str(value)
+
+
 class _RawResult(BaseModel):
     task: str
     passed: bool
     message: str = ""
-    expected: str | int | float | None = None
-    actual: str | int | float | None = None
+    expected: str | None = None
+    actual: str | None = None
+
+    @field_validator("expected", "actual", mode="before")
+    @classmethod
+    def _any_value(cls, value: object) -> str | None:
+        return _as_text(value)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def _any_message(cls, value: object) -> str:
+        return _as_text(value) or ""
 
 
 # ---------- one check per user at a time ----------
@@ -89,6 +120,24 @@ async def check_slot(user_id: int) -> AsyncIterator[None]:
         yield
     finally:
         await asyncio.to_thread(shared.release, key, token)
+
+
+# ---------- a few checks at a time, the others in line ----------
+
+T = TypeVar("T")
+
+
+@lru_cache
+def _pool() -> ThreadPoolExecutor:
+    return ThreadPoolExecutor(get_settings().CHECKS_AT_ONCE or max(2, os.cpu_count() or 2), thread_name_prefix="check")
+
+
+async def in_line(work: Callable[..., T], *args: object) -> T:
+    """Run a check in this worker's own few threads. When a whole class presses Check together, the later ones wait here
+    for their turn: started all at once, they would share the processors until every one of them ran out of time, and the
+    learner would read "Timed out (infinite loop?)" about code that is right."""
+    context = contextvars.copy_context()  # the log lines keep the request's id
+    return await asyncio.get_running_loop().run_in_executor(_pool(), functools.partial(context.run, work, *args))
 
 
 # ---------- preparing the throwaway copy ----------
@@ -159,7 +208,8 @@ def parse_results(logs: str, lab: LabConfig, chapter_id: str) -> list[TaskResult
     for text in _marked(logs, RESULT_PREFIX):
         try:
             r = _RawResult.model_validate_json(text)
-        except ValidationError:
+        except ValidationError as e:
+            log.warning("%s/%s: a result line that cannot be read: %s", lab.id, chapter_id, str(e).splitlines()[0])
             continue
         prev = reported.get(r.task)
         # Any failure wins, so user code printing a fake "passed" line cannot hide a real failure.

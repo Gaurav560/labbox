@@ -11,6 +11,14 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 
 - Many learners at once: with 30 learners opening a lab at the same moment, 23 got an error, because every request tried
   the same free subnet first. The search starts at a random subnet now; 60 at once all start (slowest 3.1 s).
+- **Open terminals froze the site** (the live version too): an open terminal held one thread of its worker for as long as it
+  was open, and Python gives a worker only processors + 4 of them. On a server with 4 processors the ninth terminal of a
+  worker stopped every terminal, Check and lab start of that worker, for good, also after everybody had left (measured;
+  the live server has 2 workers). Terminals use the event loop now and hold no thread and no database connection: 100 open
+  terminals on 2 workers, each answering in 0.03 s. `tests/test_many_at_once.py`.
+- Checks wait in line (`CHECKS_AT_ONCE`, one per processor and worker): 30 learners pressing Check in the same moment all
+  got their result, on a very busy computer, and other pages answered in half a second meanwhile. Short waiting work has 64
+  threads per worker (`BLOCKING_THREADS`).
 - Check after `mvn package`: the jar in `target/` made every later Check fail with "workspace is larger than 20 MB".
   Build folders stay out of the copy now, and the limit is 50 MB with a message that names the largest files.
 - The terminal no longer traps a learner in `less`: `PAGER=cat` in every lab machine.
@@ -31,6 +39,10 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - The Node base image could not start Node 26 (a library was missing); its build starts node once now, so such a fault
   stops the build.
 - Check results: the disabled "Ask the tutor" button is gone (the working tutor is in the task card).
+- Check results: a check that sent a list or a table as its expected or actual value lost its whole result, and the
+  learner read "Check could not finish this task" instead of the helpful sentence (Linux, Docker, Kubernetes; also on the
+  live site until the next release). Every kind of value is shown now, a result line that cannot be read is logged, and
+  `test-lab` fails when a task gets no result at all.
 - Tests read image tags from where they are set, so a raised tag no longer makes Docker tests skip themselves.
 - `labbox test-lab <lab> --chapters a,b` tests only the named chapters.
 - `npm run test:labs` (frontend) does every chapter of every lab in a real browser, as a learner: opens it, walks through

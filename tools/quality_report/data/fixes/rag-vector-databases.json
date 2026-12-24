@@ -1,0 +1,503 @@
+{
+ "lab": "rag-vector-databases",
+ "image": "labbox/rag-vector-databases:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "labbox/ai-python (base image)",
+   "from": "v1",
+   "to": "v2"
+  },
+  {
+   "what": "openai",
+   "from": "1.57.4",
+   "to": "3.76.1"
+  },
+  {
+   "what": "fastembed",
+   "from": "0.9.1",
+   "to": "0.10.0"
+  },
+  {
+   "what": "faiss-cpu",
+   "from": "1.16.0",
+   "to": "1.16.1"
+  },
+  {
+   "what": "qdrant-client",
+   "from": "1.20.0",
+   "to": "1.21.0"
+  },
+  {
+   "what": "fastapi",
+   "from": "0.165.0",
+   "to": "0.168.4"
+  },
+  {
+   "what": "starlette",
+   "from": "1.10.0",
+   "to": "1.11.2"
+  },
+  {
+   "what": "uvicorn",
+   "from": "0.54.0",
+   "to": "0.58.0"
+  },
+  {
+   "what": "httpx",
+   "from": "0.28.1",
+   "to": "0.29.0"
+  },
+  {
+   "what": "huggingface_hub (indirect)",
+   "from": "1.33.0",
+   "to": "2.8.0"
+  },
+  {
+   "what": "unchanged: numpy 2.5.5, onnxruntime 1.32.0, pydantic 2.14.4, pytest 9.2.0, Python 3.12.3",
+   "from": "same",
+   "to": "same"
+  },
+  {
+   "what": "chat model behind lab-chat, as the lessons describe it",
+   "from": "gpt-4o-mini",
+   "to": "gpt-6-luna"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "tests/capstone/test_ch13.py:64",
+   "was": "HIGH. Check passed `answer(body, find(body), client())`, the slip the lesson names. The real service then answered 500 to every question.",
+   "now": "The check compares what find() and answer() receive with the text that was sent (body or a dict in place of the text is refused, for each of the two calls, with its own message), and it sends the entry fee question, which must be answered without a call to the model. Also checked now: the client is called with its brackets, no filters, exact answer.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/capstone/test_ch13.py:9",
+   "was": "The check for /search sent one request, always with kind=report, so a function with a fixed filter (`kind or \"report\"`) passed. All mistakes shared one message.",
+   "now": "A second request without filters and one with no results. One exact message for each mistake: a parameter that does not reach find(), the score not rounded, the full text sent out, other keys.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "solution/13-capstone/app.py:25 (starter too)",
+   "was": "MEDIUM. find() took the 20 best of all chunks and filtered afterwards; the lesson called that harmless. Measured: with kind=report&zone=core the report about the wire snares (R-0304) never came back for any k, and `fire` with zone=tourism gave an empty list although three reports match.",
+   "now": "find() filters both rankings first and cuts to 20 afterwards. Without filters it gives the same results as before for all 26 test questions (compared).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-capstone.md:45",
+   "was": "`13-capstone.md:47`: \"With 55 chunks that is harmless\"",
+   "now": "The step shows both ways side by side with real results (R-0304 and the empty list), says why, and points back to chapter 8. The deep dive explains the same filter inside a database.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-capstone.md:102 and 13-capstone.md:142",
+   "was": "MEDIUM. Both capstone tasks were printed line by line (\"It is one line: `return answer(...)`\").",
+   "now": "Both state the goal, the exact answer to expect and the cases that count. The technique is shown on another example first (a small service about the sanctuary's gates).",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/13-capstone.md:319",
+   "was": "MEDIUM. The capstone used nothing of chapter 12.",
+   "now": "New step with a new ready file measure.py (starter and solution): it sends the 26 test questions to the running service and measures hit@1, hit@5 and MRR with the learner's own chapter 12 functions: 88%, 100%, 0.94, the same as inside Python. No new task. The lesson also says what was measured about the time: the same questions in turns in Python and over HTTP take equally long.",
+   "kind": "other"
+  },
+  {
+   "where": "tests/why-rag/test_ch01.py:31",
+   "was": "MEDIUM. Right sections in the wrong order (ties turned round, worst first) got a message about counting words.",
+   "now": "Own messages for: ties in the wrong order, worst first, right sections in the wrong order, title not searched, sections with score 0, None returned. All other chapters' checks were searched for the same fault and got exact messages for the usual slips.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/04-chunking.md:265",
+   "was": "MEDIUM. The conclusion said big windows are clearly worse and 40 to 60 words are best for documents without sections.",
+   "now": "The lesson says how small the numbers are (4 questions between worst and best row), lets the learner run five more window sizes (86, 86, 77, 77, 91%, no pattern) and concludes: 22 questions cannot tell you which size is best. What stays: words read is certain, very small pieces are a risk, sections cost nothing here, measure on your own questions. The claim about sizes for long texts now comes from a 2025 study.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/why-rag/test_ch01.py:6",
+   "was": "Searching only the text, without the title, passed.",
+   "now": "A section whose words are only in its title is in the check.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/01-why-rag.md:170",
+   "was": "The score 3 for FM-3.2 looked wrong (it says \"trap\", the question \"traps\").",
+   "now": "Two sentences explain it and name the word stemming. Chapter 9 says it again for BM25.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/01-why-rag.md:532",
+   "was": "\"chapter 11 shows it\"",
+   "now": "\"chapter 11 comes back to this\"",
+   "kind": "untrue"
+  },
+  {
+   "where": "starter/04-chunking/fieldbook.py:16 (starter and solution of chapters 4 to 13)",
+   "was": "The finished load_sections() stood in the learner's file and was the answer of the task section_chunks.",
+   "now": "load_sections() calls the learner's own section_chunks(); the answer is in no starter.",
+   "kind": "task"
+  },
+  {
+   "where": "starter/04-chunking/compare_chunks.py:27 (solution too)",
+   "was": "The comparison script had no stopping rule, so its windows contained a last piece that only repeats the end (41 and 9 chunks).",
+   "now": "It stops as word_chunks does; the table was captured again (40 and 8 chunks, 877 words read). The script also takes sizes as arguments.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/grounded-answers/test_ch11.py:64",
+   "was": "A gate of 0 in place of MIN_RERANK passed.",
+   "now": "A best score of -7.6 must reach the model.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/11-grounded-answers.md:48",
+   "was": "\"the app can show 'from FM-5.3 and R-0409'\", although five ids come back.",
+   "now": "The lesson says that `sources` is everything the model was given and that the app should show only the ones the answer cites.",
+   "kind": "untrue"
+  },
+  {
+   "where": "lab.yaml:385",
+   "was": "The task card of /search showed R-0410 first.",
+   "now": "R-0302 with 5.03, as the service returns.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-capstone.md:180",
+   "was": "uvicorn, app:app, 0.0.0.0 and the options of curl came without a word.",
+   "now": "Two small tables explain every part; how to stop, how to restart after a change, and what \"address already in use\" means.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-capstone.md:307",
+   "was": "The log showed GET /health, which the learner never sends.",
+   "now": "The real log lines of the learner's own requests.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-capstone.md:237",
+   "was": "0.6 s beside 1.4 s in the picture, unexplained.",
+   "now": "All times measured again (2.1 s for the first request, 0.36 s for the second).",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/hnsw/test_ch06.py:25",
+   "was": "Check refused a right answer. The target 0.97 is exactly 582 of 600, and an average made with a plain `total += ...` loop gives 0.9699999999999996 (sum() gives 0.9700000000000001). recall_at_k also refused a np.float32 number.",
+   "now": "Targets between two possible values: 0.9008, 0.9708, 0.9892. Every kind of number is accepted.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/quantization/test_ch07.py:4",
+   "was": "Check refused int8 codes that round an exact half up (np.floor(x + 0.5)); it wanted NumPy's rounding to the even number.",
+   "now": "An exact half may go either way. The lesson says what np.round does with it.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/vector-search/test_ch03.py:57",
+   "was": "An unsorted argpartition result passed by luck for small k.",
+   "now": "k=300 is checked, with its own message.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/hybrid/test_ch09.py:59",
+   "was": "rrf with ranks counted from 0, or with k ignored, passed.",
+   "now": "Both are refused, with a message that says which.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/*/test_ch01.py to test_ch13.py",
+   "was": "I tried 268 answers by hand (94 right, 174 wrong ones that a learner could really write) against the old checks too: 24 wrong ones passed. keyword_search: only the text searched. build_prompt: pieces joined with one line break; stops with an error for an empty list. cosine: a NumPy number returned. normalize: float64 for a list. top_k: not in order. build_lists: empty lists left out. ivf_search: scores every vector; not in order; stops with an error when there are fewer candidates than k. binary_search: not in order; exact search over all; scores everything. rrf: rank from 0; k ignored. answer: a gate at 0; any weak source refuses. grounded_messages: no empty lines; scores in the prompt. hit_rate: every right id counted. ask: find(body); answer(body); asks the model itself without the gate. search: a fixed filter.",
+   "now": "All 174 are refused, nearly all with a message that names the mistake, and all 94 right ones pass (the last run was after the last change to the checks).",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters 2 to 13, every task step",
+   "was": "The task steps listed the solution as numbered steps with the code in them. Whole solution lines stood in the text: 8 of 9 in chapter 7, 5 of 13 in chapter 9, 3 of 7 in chapter 3, 2 of 6 in chapter 6, 2 of 7 in chapters 5 and 11, 2 of 10 in chapter 8, 1 of 4 in chapter 10, 1 of 3 in chapter 13.",
+   "now": "All 26 tasks state the goal, the cases that must work in a table and what to watch. The technique is shown before on other data (rain gauges, camps, radio log, gates, camera photos), with real Python output. Starter TODOs state the goal. All 78 hints are new and climb.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/02-embeddings.md:398",
+   "was": "The lesson said that chapter 10's reranker handles \"not\" better. It does not.",
+   "now": "Measured: 0.941, and the reranker gives both sentences 10.36 and 10.34. The lesson says so.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/05-ivf.md:322",
+   "was": "\"16 lists now cover about half as much of the space\" was a wrong picture of what 632 lists do.",
+   "now": "Counted: 2,500 candidates a question in place of 5,100, recall 90% in place of 92%.",
+   "kind": "untrue"
+  },
+  {
+   "where": "lab.yaml:130",
+   "was": "The example said that \"a big cat on the trail\" gives FM-4.2 first. It gives FM-7.3.",
+   "now": "An example with small vectors, and the question of search.py (FM-4.2, 0.595). All task cards were run.",
+   "kind": "untrue"
+  },
+  {
+   "where": "lab.yaml:185",
+   "was": "\"about five times faster\"",
+   "now": "\"about four times faster than brute force\", as measured with the current packages.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-vector-search.md:323",
+   "was": "Times from the old packages. Batching without numbers. A claim about GPUs without a source (\"millions of vectors in a few milliseconds\").",
+   "now": "Measured again with their spread. Batching measured (20 ms against 55 ms). The GPU sentence comes from FAISS's documentation: 5 to 10 times faster.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-hnsw.md:148",
+   "was": "\"a stranger in Boston\"",
+   "now": "\"a stranger near Boston\": in Travers and Milgram (1969) he works in Boston and lives in Sharon, Massachusetts.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters 1 to 13, output blocks",
+   "was": "`$ python ...` stood inside the shown output, and some commands had no Run button.",
+   "now": "Commands are in `bash run` blocks with the full path; the output stands alone.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/run_checks.sh:44",
+   "was": "A zero byte in what the learner's file printed, for example print(chr(0)), made grep call the log a binary file. Right answers were then refused with \"the check could not run\".",
+   "now": "The zero bytes are taken out first. Tried with a zero byte, with all 256 raw bytes, and with a debugging print without a line break.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/common/r.py:140",
+   "was": "An error inside the learner's function was told as \"the check stopped with KeyError ...\", with only a line number, which could be one inside a library. A returned None was not explained in most chapters. In the capstone, a JSON text in place of the dict got the message \"the phone gets only the text of the answer\".",
+   "now": "The message names the learner's own line and shows it (\"line 48 of app.py stopped with KeyError: 'score'   The line: ...\"). It says what None means. JSON as text has its own message. Tried for every task: nothing returned, a text returned, an input missing, a wrong name inside.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/09-hybrid.md:304",
+   "was": "The shown result for the snake question holds an exact tie: FM-4.6 and R-0309 have 1/61 + 1/62 each. A right rrf() may print them the other way round, and one that uses a set changes from run to run. Nothing said so.",
+   "now": "The task says that either may come first, and the next step explains this tie. The check itself has no ties (a right answer with sets passed five times out of five).",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters 1 to 9 and 11 to 13, lab.yaml:9, and the messages after a passed task in chapters 2, 4, 7, 9 and 10",
+   "was": "31 sentences in the lessons and on the course page, and 6 messages after a passed task, claimed more than is known, or were wrong. Examples: BM25 as the formula behind \"most search boxes since the 1990s\" (the chapter's own timeline says 2016), \"Every vector database you will ever use\", \"Most failures are retrieval failures\", \"real teams use 100 to 1,000\" questions, \"the default in most libraries\". The course page said \"Every claim is measured\".",
+   "now": "Each sentence says only what is known or measured here. The course page says \"Speed and quality are measured, not assumed\".",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/common/r.py:82",
+   "was": "QUESTION 2. When a line at the bottom of the file stopped it, both tasks failed with the error's text and a line inside the function, never the line that called it. exit() gave \"the check could not run\".",
+   "now": "Check reads the file first. Both tasks then say exactly: \"line 77 of fieldbook.py stops the whole file ... The line: print(cosine([1, 2], [1, 2, 3])) Its error: ValueError: ... (it happens in cosine, line 74: ...). Fix this line or remove it, then press Check again.\" Tried in all 13 chapters with a good line, a failing case and a call of the function that is not written yet, and with 21 other cases (syntax error, missing module, exit(), renamed function, result under the function's name, uvicorn.run in app.py ...).",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/common/r.py:44",
+   "was": "QUESTION 2. A loop that never ends stopped the whole check after 200 seconds. If it also filled a list (the typical `while` slip in word_chunks), the check was killed for lack of memory. Both tasks got the blame.",
+   "now": "Reading the file and each task have 60 seconds and three quarters of the memory. The message names the line that was running; the other task is still checked.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/run_checks.sh:42",
+   "was": "QUESTION 2. A line with input() at the bottom read the check's own list of chapters, and the task passed.",
+   "now": "pytest gets no input. The message says that nobody can type during Check.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/01-why-rag.md:343",
+   "was": "QUESTION 1. build_prompt needs an f-string with values from a dict, never shown.",
+   "now": "Shown just before, with a patrol.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/03-vector-search.md:160",
+   "was": "QUESTION 1. top_k needs a minus sign in front of a whole array, never shown.",
+   "now": "Shown with three numbers, and that len() of a matrix is its number of rows.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/04-chunking.md:72",
+   "was": "QUESTION 1. word_chunks needs `break`, first taught in chapter 12.",
+   "now": "Taught before the task, with the days of a week. Chapter 12 points back.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/08-qdrant.md:74",
+   "was": "QUESTION 1. make_store needs the position of every chunk; enumerate was first taught in chapter 9.",
+   "now": "Taught before the task. Chapter 9 adds start=1.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/09-hybrid.md:108",
+   "was": "QUESTION 1. bm25_scores needs an array of zeros and += on one of its places, never shown.",
+   "now": "Shown just before.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/11-grounded-answers.md:167",
+   "was": "QUESTION 1. That `or` stops at the first true side stood only in a hint, and answer() needs it for an empty list.",
+   "now": "Shown before the task with an empty list of photos.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters 1 to 13, 17 of the 26 task steps",
+   "was": "QUESTION 3. In 15 tasks no command came before Check, and two more ran a script that never calls the learner's function (hnsw_bench.py: smallest_ef, rerank_demo.py: two_stage).",
+   "now": "Every task has one now, with its real output next to it (or, for grounded_messages and three scripts, what to look for). hnsw_bench.py ends with smallest_ef for 95% and 99%; rerank_demo.py calls two_stage and shows both times (starter and solution).",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-why-rag.md:92",
+   "was": "gpt-4o-mini named as the model behind lab-chat.",
+   "now": "gpt-6-luna. No other place names a model, a price or a context window of the old one.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/01-why-rag.md:45",
+   "was": "The answers without the manual were the old model's (\"every 1-3 months\").",
+   "now": "All answers captured again. This model says that it does not know, or answers in general; the lesson shows that honestly and explains what is still wrong for a guard.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/01-why-rag.md:525",
+   "was": "General text about long prompts.",
+   "now": "Measured with the whole manual in one prompt: 2,908 tokens, about 0.03 cents, and it finds FM-4.2. The lesson says when that stops being enough.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/11-grounded-answers.md:110",
+   "was": "How well the model says \"not found\" was described for the old model.",
+   "now": "Measured: 8 questions, 3 times each, the exact sentence 24 of 24 times. What the rule still adds is shown with a real answer without it.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/11-grounded-answers.md:301",
+   "was": "Dates and answers of runs on 25 November.",
+   "now": "Captured again; the dates are gone, and it is a step of its own after the guess.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/10-rerank.md:225",
+   "was": "about 70 ms a candidate, 1.4 s for 20 (1.7 to 2.5 s in the printed run)",
+   "now": "about 25 ms and about half a second: fastembed 0.10.0 starts only as many threads as the machine may use and sorts texts by length (release notes #844, #909). All scores are the same.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/12-evaluation.md:251",
+   "was": "4, 20, 23 and 1,696 ms a question, \"about 80 times slower\"",
+   "now": "1, 5, 6 and 385 ms, captured with the current packages. The percentages did not change.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/08-qdrant.md:72",
+   "was": "\"This version of the client (1.20)\"",
+   "now": "1.21, checked with NumPy rows.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/07-quantization.md:342",
+   "was": "AWS price checked 25 November 2026.",
+   "now": "Checked again on 24 December 2026: the same price.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/07-quantization.md:414",
+   "was": "Qdrant's current recommendation was missing.",
+   "now": "One paragraph on TurboQuant (Qdrant 1.18), from Qdrant's documentation.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/05-ivf.md:354, 06-hnsw.md:349",
+   "was": "Chapter 6 told the state of pgvector 0.8; chapter 5 did not say how many lists are opened without a setting.",
+   "now": "pgvector 1.0 (8 December 2026): default probes and iterative scans, from its changelog.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters 3, 5, 6, 7, 10, 12, 13",
+   "was": "Times measured with the old packages.",
+   "now": "Every time, recall and score captured again with the new image and the lab machine's limits (2 CPUs).",
+   "kind": "version"
+  },
+  {
+   "where": "chapters 1 to 13, quick checks",
+   "was": "In all 39 questions the right option was the longest; it stood at place 1, 2, 3 in 14, 24 and 1.",
+   "now": "Longest in 2 of 39; places 13, 13, 13. No explanation refers to a place.",
+   "kind": "quiz"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "whole lab",
+   "what": "Extra list: waits or texts that exist because of the old limit of 20 calls a minute.",
+   "why": "There were none to repair: I searched chapters, code, hints and checks, as they are and as they were. The one long wait (chapter 12, \"give it about a minute\") was the reranker's own time. It says about 20 seconds now (measured: 19.8)."
+  },
+  {
+   "where": "chapters/13-capstone.md",
+   "what": "The learner report's suggestion to make the repair of find() the main task of the capstone.",
+   "why": "Tasks may not be added or changed. find() is given, explained with real results, and the finished service is measured with chapter 12's numbers."
+  },
+  {
+   "where": "chapters/10-rerank.md, last photo (rag-10-notes.webp)",
+   "what": "The notes page says \"about 70 ms on two CPUs\".",
+   "why": "No new pictures. The line under it says that this was the older library and that it is about 25 ms now."
+  },
+  {
+   "where": "diagrams rag-flow, rag-hnsw, rag-two-stage, rag-eval, rag-service",
+   "what": "They show old times and one old model answer.",
+   "why": "Website code, see outside. The lessons carry the new numbers, and a sentence near each picture says why they can differ. These sentences stay true after the pictures are corrected."
+  },
+  {
+   "where": "workspaces of learners who already opened chapters 4 to 13",
+   "what": "They keep their old files (find(), load_sections(), compare_chunks.py, hnsw_bench.py and rerank_demo.py), so a few lines they see differ from the lesson.",
+   "why": "The platform never overwrites a learner's file. The new measure.py reaches them. Their own solutions still pass the new checks if they were right."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "\"find(body) alone and answer(body, ...) alone pass too\", and both break the service.",
+   "evidence": "Tried on the running service: find(body) gives the 500. answer(body, find(body.question), client()) works, but the model reads \"question='...'\" in place of the question. The check refuses both now."
+  }
+ ],
+ "outside": [
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (RagIvf, about line 4678)",
+   "change": "The cut label \"nprobe 1: 52%\" comes from the website. In both quality copies (labs_poc_quality and labs_poc_ukiyo_quality) it is already repaired (commit 08e03515, \"1: 52%\"). The owner's copies get it with the merge."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (RagFlow, about lines 4543 to 4544)",
+   "change": "Answer of the old model: \"You should change the batteries of every camera trap every 21 days. [FM-3.2]\". The lab's model writes: \"Change the batteries every 21 days. [FM-3.2]\"."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (RagHnsw, about line 4717)",
+   "change": "\"0.19 ms a question (brute force: 6.57 ms)\" to \"0.18 ms a question (brute force: 6.76 ms)\". Recall 98.9% stays."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (RagTwoStage, about lines 4838 and 4841)",
+   "change": "\"under 0.1 s\" to \"about 6 ms\"; \"about 1.4 s\" to \"about 0.5 s\"."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (RagEval, about lines 4893 to 4896)",
+   "change": "4 ms, 20 ms, 23 ms, 1,696 ms to 1 ms, 5 ms, 6 ms, 385 ms. Percentages stay."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (RagService, about lines 4927 to 4929)",
+   "change": "\"first request only: 6 to 9 s\" to \"about 2 s\"; \"at most 40, then filters\" to \"filters first, then the best 20\"; \"70 ms each, about 1.4 s\" to \"25 ms each, about 0.5 s\"."
+  },
+  {
+   "file": "both designs",
+   "change": "All of these are needed in the frontend of the current design and of the other design. After that the sentences about older times in chapters 6, 10, 12 and 13 may go; they stay true if they are left."
+  }
+ ],
+ "tests": {
+  "validate": "✓ rag-vector-databases / 1 of 1 labs valid",
+  "test_lab": "✓ rag-vector-databases: starter fails every task, solution passes every task",
+  "cmds": "64 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 116/121 = 96% / 8 of 64 commands shown (the 8 are: the first ask.py, which stops with the traceback the lesson means; the model's own wording; times; a process id; the date in an HTTP header. After this run only sentences, messages and checks changed: the 51 commands with a Run button are the same as in the run, and no starter or solution file changed)",
+  "answers_tried_by_hand": "134 files with 268 task answers for all 26 tasks against the real checks: 94 right ones, all accepted; 174 wrong ones, all refused. Run again after the last change to the checks: the same results. The old checks passed 24 of the 174 and refused 2 of the 94. Also 62 files with a line at the bottom or code that never ends (39: a good line, a failing case and a call of the unwritten function in each chapter; 23 special ones), 10 with odd prints, sets or equal distances (the one with sets five times), 14 more ways to write the tasks of chapters 6, 11 and 13, and 48 in which the tasks give back nothing or a text, lose an input or use a wrong name. Every chapter opened first, without the ones before it: 13 of 13 work."
+ },
+ "quiz": {
+  "questions": 39,
+  "longest_right_before": 39,
+  "longest_right_after": 2,
+  "places_after": [
+   13,
+   13,
+   13
+  ]
+ },
+ "model_spend_note": "About 2 cents by my own count of the tokens: roughly 50,000 in and 8,000 out by hand (answers for chapters 1, 11 and 13, the 24 'not found' questions, the whole manual in one prompt, the examples without the rule), plus five runs of cmds over the whole lab. Checks never call a real model."
+}

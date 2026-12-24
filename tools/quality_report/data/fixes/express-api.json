@@ -1,0 +1,395 @@
+{
+ "lab": "express-api",
+ "image": "labbox/express-api:v3",
+ "built": true,
+ "versions": [
+  {
+   "what": "Node",
+   "from": "22.23.5",
+   "to": "26.15.1"
+  },
+  {
+   "what": "npm",
+   "from": "10.9.9",
+   "to": "11.21.3"
+  },
+  {
+   "what": "helmet",
+   "from": "8.3.0",
+   "to": "9.0.0"
+  },
+  {
+   "what": "express-rate-limit",
+   "from": "8.7.5",
+   "to": "8.7.6"
+  },
+  {
+   "what": "node image in chapter 20's Dockerfile",
+   "from": "node:22-slim",
+   "to": "node:26-slim"
+  },
+  {
+   "what": "unchanged, already current",
+   "from": "",
+   "to": "express 5.3.0, pg 8.23.1, zod 4.6.7, pino 10.4.0, supertest 7.3.2, cors 2.8.6, compression 1.8.2, autocannon 9.0.0, postgres 19"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "starter/15-auth/routes/apiaries.js:15, solution/21-capstone/routes/apiaries.js:17, chapters/15-auth.md:16, tests/check.js:1158",
+   "was": "POST /apiaries without a token answered 201 in the starters and solutions of chapters 15 to 21, also in the finished capstone, and no lesson said so.",
+   "now": "requireAuth stands on the route in all 14 folders and in tests/ref17 and tests/ref21. Chapter 15 names the route in its rules and lets the learner see the 401 for a stranger; Check sends the request without a token (and tells learners with an older workspace which two lines to add); chapter 17 ships a given test for it; the closing table of chapter 21 is true now.",
+   "kind": "other"
+  },
+  {
+   "where": "starter/15-auth/auth/passwords.js:9, chapters/15-auth.md:133, tests/check.js:1128",
+   "was": "Login gave the same words for an unknown email and a wrong password, but not the same time (3 to 6 ms against 45 to 79 ms), so a stopwatch told which emails are real.",
+   "now": "The password is always verified, with a fixed DUMMY_HASH when there is no keeper. The chapter shows the times of twelve logins, six before and six after, measured in the lab, and Check counts the scrypt calls (no clock).",
+   "kind": "other"
+  },
+  {
+   "where": "starter/20-deploy/db.js:12, chapters/20-deploy.md:99",
+   "was": "In chapters 20 and 21 Hivelog crashed when Postgres closed an idle connection (a restart of the database, the lesson's own subject), because the pool had no error listener.",
+   "now": "db.js of starter and solution 20 and 21 and of tests/ref21 has pool.on(\"error\", ...), which logs a warning; the lesson shows the line in the log.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/14-static-files.md:26, starter/14-static-files/public/index.html:26",
+   "was": "The dashboard put hive names into the page with innerHTML: a hive called <img onerror=...> would run in every keeper's browser (stored XSS), in 18 files of chapters 14 to 21.",
+   "now": "The page builds its cells with textContent, and the lesson says why in two sentences.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/04-routes.md to chapters/21-capstone.md, chapters/05-request-and-response.md:20, chapters/21-capstone.md:200",
+   "was": "13 chapters called the API without a command that starts it; 05, 08, 09, 10, 12, 14, 15, 16 and 21 did not even say it in words.",
+   "now": "Every chapter starts its own Hivelog before the first request: which terminal, stop the chapter before's with Ctrl + C, and a run block with the full path. Chapters 1 and 3 explain the two terminals and that npm run dev restarts by itself after a save. Commands stand in run blocks, output in its own block, cuts are marked with ... .",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/15-auth.md:348, chapters/16-security.md, chapters/21-capstone.md:207",
+   "was": "The learner had to paste a token by hand (chapter 15), and chapter 21 used $TOKEN without saying where it comes from.",
+   "now": "Each block that needs a token fetches it itself. The lesson says that the login limit of chapter 16 (five in 15 minutes) counts these logins too, and that a restart empties the counter.",
+   "kind": "stuck"
+  },
+  {
+   "where": "setup/hivelog.sh:8, setup/migrations.sh:7, chapters/20-deploy.md:182",
+   "was": "(Found in my own repair of chapter 20.) A learner who stops the maintenance commands halfway leaves the database closed, and the setup of chapter 21 then fails.",
+   "now": "The setup scripts open the database again, and the lesson says which line does it by hand. The image v3 was built again for this.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/12-data-layer.md:68, chapters/13-migrations.md:171",
+   "was": "\"Reset lab first\" was the only way to put the records back, and it takes the learner's code away too.",
+   "now": "The lessons give the setup command that puts back only the records, and say what Reset lab does.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/07-routers.md:115, chapters/12-data-layer.md:159, chapters/18-config-logging.md:110",
+   "was": "Three tasks (hives_router, repository, config_env) had no command that calls the learner's own code before Check.",
+   "now": "New practice file try-router.js (the router alone, at another path); commands for list, create and remove; the settings printed with node -p.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.js:1462, chapters/19-performance.md:114",
+   "was": "unblock_loop had a fixed limit of 120 ms: right code was refused 6 times in 36 on a busy computer, and so was a file that only named scryptSync(...) in a comment.",
+   "now": "No clock: Check counts calls of scryptSync and looks whether setImmediate gets its turn while verifyPassword works. With 0.2 CPU 3 of 3 right and 3 of 3 wrong answers were judged correctly, with 0.25 CPU 15 of 15 and 15 of 15.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.js:1784",
+   "was": "A middleware that forgets next() got \"Every path through the code must end the response: res.end(...), res.send(...)\", which sends the learner the wrong way.",
+   "now": "The message ends with \"or, in a middleware, call next()\" (all chapters).",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.js:121, tests/check.js:52, tests/exit-probe.js:1",
+   "was": "A line left at the bottom of a file that fails (a throw, a promise nobody awaits, process.exit, an await outside a function, a second app.listen, pool.end) was blamed on something else: \"the request never got an answer\", or an innocent line.",
+   "now": "Check names the learner's own line, the error in its own words, and says: repair that line, or remove it if it was only there to try something. 202 generic and 63 realistic leftover lines tried in all 21 chapters. An unexpected 500 now carries the error and line that the app printed in its terminal.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.js:1150",
+   "was": "require_role accepted only the exact header WWW-Authenticate: Bearer, and the lesson's code refused \"bearer\" in small letters.",
+   "now": "Every value that begins with Bearer is accepted (RFC 6750 writes realm=... behind it). The solution compares the word in one case, the lesson says so, and Check tries it.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.js:1063",
+   "was": "csv_export compared the text of each line, so a file with every value in quotes, or 6.50 for 6.5, was refused although both are right CSV.",
+   "now": "Check reads each line as a spreadsheet does and compares the values.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.js:251",
+   "was": "Checks that read the code (pool.query in routes, app.get(\"/hives\"), BEGIN) also counted lines that were commented out.",
+   "now": "Comments are taken out first.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.js:1578, tests/stop-probe.js:1",
+   "was": "graceful_shutdown used fixed waits, so a slow computer could refuse right code.",
+   "now": "It waits for what happens (the port refuses, the login is answered, the process ends), and tells apart: no handler, process.once, process.exit outside the callback, the pool left open, SIGINT forgotten, no time limit.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.js:474, tests/check.js:1725, tests/check.js:1743",
+   "was": "Refusals without the cause: else if between the filters (read_query); a column without AS and a sum without coalesce in the season report, which said that Bhilar Orchard is missing.",
+   "now": "Each message names its cause.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.js:318 (task first_run)",
+   "was": "A typed 7 passed.",
+   "now": "Check adds an eighth hive and asks again.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:352 (task status_codes)",
+   "was": "405 for POST only passed.",
+   "now": "DELETE /hives must get it too.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:445 (task create_order)",
+   "was": "hives.length + 1 as the new id passed (two hives share an id after a delete).",
+   "now": "Check removes a hive and adds one more.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:531 (task log_middleware)",
+   "was": "req.path (the query is lost) passed.",
+   "now": "A request with a query is checked.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:544 (task middleware_order)",
+   "was": "Only POST was tried.",
+   "now": "PUT and PATCH must be stopped, DELETE must get through.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:615 (task validate_hive)",
+   "was": "No upper length, no whole numbers, no lower limit passed.",
+   "now": "A name of 27 characters, apiary 1.5, -1 and 7.5 frames are tried.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:699 (task error_handler)",
+   "was": "A handler that sends the message of a thrown 503 to the client passed.",
+   "now": "Such an error must get the 500 with the fixed message.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:730 (task paginate)",
+   "was": "Sorting by id, or changing the stored list, passed.",
+   "now": "An inspection with an old date and a high id is added; the stored list must keep its order.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:818 (task pool_query, no_injection)",
+   "was": "Values glued into the SQL and escaped by hand passed.",
+   "now": "The values must travel as parameters: Check reads the queries that were sent.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:880 (task repository)",
+   "was": "Routes that lost their 404, 409 or 400 passed.",
+   "now": "All codes are tried again after the move.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:907 (task harvest_tx)",
+   "was": "Nothing looked for a transaction that stays open: a missing ROLLBACK before the 404 passed.",
+   "now": "Check asks Postgres for connections that are idle in a transaction.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:988 (task first_migration)",
+   "was": "A runner without a transaction, or one that swallows the error, passed.",
+   "now": "Check adds a migration that fails and looks at what is left.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:1205 (task helmet_cors)",
+   "was": "helmet() below express.static passed: the dashboard itself had no headers.",
+   "now": "GET / is checked too.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:1234 (task rate_limit)",
+   "was": "Only the presence of the RateLimit headers was looked at: a window of 15 seconds passed.",
+   "now": "The window must be 900 seconds.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:1254 (task test_routes, test_errors, report_tests)",
+   "was": "A test of GET /hives/3 that never looks at the body passed, and so did one of POST /hives that never asks for 201.",
+   "now": "One more planted bug in both tasks of chapter 17 (three now), and every message names the bug and the kind of test that would catch it.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:1390 (task config_env)",
+   "was": "PORT=70000, NODE_ENV=staging, a short secret, and two wrong settings at once were not tried.",
+   "now": "Each wrong value of the table is tried, and two at once must both be named.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:1413 (task request_id)",
+   "was": "A pattern without ^ and $ passed, and so did an id that never reached the log.",
+   "now": "Both are checked; the log is read from a run of its own.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:1497 (task etag)",
+   "was": "The header set with router.use (so GET /apiaries/1/hives carries it too), or before the query (so errors are cached), passed.",
+   "now": "The other routes and the 500 must not carry it.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.js:1759 (task season_report)",
+   "was": "Years 2150 and 2026.5, and a missing second order, passed.",
+   "now": "All are tried.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/01-welcome.md:348",
+   "was": "\"Paths must match exactly\", with /Apiaries as the slip.",
+   "now": "Only /apiary is the slip. Express ignores capitals and a slash at the end unless two settings say otherwise (tried: /APIARIES and /apiaries/ answer 200).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-welcome.md:79, chapters/01-welcome.md:93",
+   "was": "Express 1.0 on 29 December 2010.",
+   "now": "1.0.0 is dated 16 November 2010 in its own changelog; the npm date belongs to a bulk upload of ten versions.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-deploy.md:350",
+   "was": "\"kill sends SIGTERM by default from the start\".",
+   "now": "Early Unix (Sixth Edition, 1975) sent signal 9; 15 became the default with the Seventh Edition, 1979 (both read in the original source and manual).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-welcome.md:381",
+   "was": "node --watch prints \"Completed running\" after an error.",
+   "now": "Both words, each where it is right.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/19-performance.md:317, chapters/19-performance.md:311",
+   "was": "\"A healthy server stays at a few milliseconds\" (an idle one shows about 10 ms with the default resolution, in nanoseconds); --cpu-prof \"records where the time goes\" (nothing is written after Ctrl + C); clinic is no longer maintained.",
+   "now": "All three corrected with values measured in the lab.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/11-postgres.md:23",
+   "was": "\"four tables\" (there are five), dates described without the time zone they depend on.",
+   "now": "Five, and the date row says what pg really does.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/16-security.md:1, chapters/16-security.md:11",
+   "was": "\"Ten thousand guesses a minute\" was never measured, and the story said that any website can use Hivelog's API through a visitor's browser (the same-origin policy forbids exactly that).",
+   "now": "Measured in the lab: 357 guesses in ten seconds, about two thousand a minute. The story now says that the office's site is shut out until Hivelog allows it by name.",
+   "kind": "untrue"
+  },
+  {
+   "where": "starter/12-data-layer/routes/harvests.js:24, chapters/12-data-layer.md:249",
+   "was": "Error code 22007 was handled in chapters 12 to 21 although zod's pattern never lets such a date through.",
+   "now": "Only 22008, the one that happens (30 February).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-how-the-web-works.md, chapters/06-middleware.md, chapters/07-routers.md, chapters/10-rest-design.md, chapters/21-capstone.md",
+   "was": "Wrong references: query strings in chapter 4 (it is 5), eight routes (seven), two apiary routes (one), pg types in chapter 12 (it is 11), \"the step before\", \"two steps back\".",
+   "now": "Corrected; steps are named by their titles.",
+   "kind": "untrue"
+  },
+  {
+   "where": "Dockerfile:1, lab.yaml:44, chapters/20-deploy.md:398, solution/08-validation/package.json to solution/21-capstone/package.json",
+   "was": "Node 22.23.5, helmet 8.3.0, express-rate-limit 8.7.5; package.json files listed only some of the packages the code requires.",
+   "now": "Node 26.15.1 (npm 11.21.3), helmet 9.0.0, express-rate-limit 8.7.6. Every package.json lists what the code requires. Every output that changed was captured again: npm's new wording, helmet 9's headers, RateLimit headers, autocannon, npm run. The Dockerfile of chapter 20 (node:26-slim) was really built and run once.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/03-npm-and-packages.md:170, solution/03-npm-and-packages/package-lock.json",
+   "was": "npm 10 output, and a lock file with qs 6.17.1.",
+   "now": "npm 11.21 output (npm init now writes \"type\": \"commonjs\"), the lock file that npm writes today, and npm's own default for npm start.",
+   "kind": "version"
+  },
+  {
+   "where": "all 42 task steps, chapters/01-welcome.md to chapters/21-capstone.md, all TODO comments in starter/",
+   "was": "Every task printed its answer line by line (\"Step by step: 1. Delete the TODO, 2. Write app.get(...)\"), and the TODOs in the starters held the code.",
+   "now": "Each task says the goal, the names it must use, the cases that must work and what the learner will see; the technique stands before it on another example (/about, /season, /villages/:name, /notes, a smoke log, scales, ...), which we ran. TODOs state goals. What Check asks for did not change, except for the loose cases above.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/08-validation.md:86, chapters/19-performance.md:32, chapters/19-performance.md:66, chapters/20-deploy.md:204, chapters/20-deploy.md:223",
+   "was": "The freeze of chapter 19, the cut-off login of chapter 20, the wrong honey total of chapter 12 and zod's messages in chapter 8 were only told, with numbers the learner could not repeat before the repair.",
+   "now": "Small practice files that the learner runs: try-zod.js, ticks.js, morning.js (20 keepers sign in while a visitor asks for /health: 615 ms blocked, 11 ms repaired), scales.js, tuesday.js (a login cut off by SIGTERM). In chapter 12 the learner causes Friday's accident first, with two curl commands.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/01-welcome.md:318, chapters/21-capstone.md:102, chapters/15-auth.md:415, starter/01-welcome/data.js:10",
+   "was": "Not explained: the three colons in :::3000, why a.name may stand beside GROUP BY a.id, the cost of scrypt against OWASP's advice, why MR-03 is weak with nine frames.",
+   "now": "One or two plain sentences each, where the word first appears.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/01-welcome.md to chapters/21-capstone.md, 63 questions",
+   "was": "The right option was the longest in 61 of 63 questions and stood second in 54.",
+   "now": "Every option rewritten: places 21, 21, 21; the longest in 19 (30%), the shortest in 23. No explanation names an option by its place.",
+   "kind": "quiz"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "chapters/19-performance.md, unblock_loop",
+   "what": "The learner report found the story dull because it names the file and the wrong call.",
+   "why": "Partly repaired: the learner now measures the freeze first (morning.js). The file is still named, because the starter's TODO stands there and a search through the whole app is not what the task checks."
+  },
+  {
+   "where": "chapters/21-capstone.md:70",
+   "what": "The lesson still gives the whole SQL query of the season report before the task.",
+   "why": "My decision: this is a course about Express, and LEFT JOIN with the year in ON, count(DISTINCT ...) and coalesce are new here. The learner runs the query in psql and reads it word by word; the task is the route around it (login, the rules of the year, the parameter, the total), and the task step shows no code."
+  },
+  {
+   "where": "learners' existing workspaces",
+   "what": "A workspace is topped up, never overwritten, so a learner who already opened chapters 15 to 21 keeps the open POST /apiaries, no DUMMY_HASH and no pool.on(\"error\") line.",
+   "why": "By design of the platform. Check's messages (and the lesson) say exactly which lines to add."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "before_you_start: chapter numbers of javascript-basics and sql-from-zero, and several cross references between chapters",
+   "evidence": "Compared with the chapter lists of those labs: they are right."
+  },
+  {
+   "what": "\"413 Payload Too Large\" as an old name",
+   "evidence": "Node 26 and Express 5.3 still send 'HTTP/1.1 413 Payload Too Large' (captured)."
+  }
+ ],
+ "outside": [
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (ex-event-loop)",
+   "change": "None needed: its numbers (five logins, /health after about 160 ms or 25 ms) are still in the measured range. Only if somebody redraws it: the chapter now also has 20 keepers, 615 ms and 11 ms."
+  }
+ ],
+ "tests": {
+  "validate": "✓ express-api / 1 of 1 labs valid (strict)",
+  "test_lab": "✓ express-api: starter fails every task, solution passes every task (21 chapters: every starter 0/2, every solution 2/2, at a load average of 34 to 40)",
+  "cmds": "express-api: 157 commands; need the real model 0; to look at 4; lost folder 0; shown output lines matched 326/379 = 86%. The 4 are meant to fail: curl -m 5 at a handler that never answers (chapter 2), a migration with a wrong type (chapter 13), two wrong settings (chapter 18). I read every other difference: dates, times, tokens, ids, load test numbers, places marked with ..., steps that the lesson shows before the repair or with a planted bug (the tool has the finished code by then), and chapter 13, where the tool already has migration 002.",
+  "answers_tried_by_hand": "277 answers written by hand, in all 21 chapters, with the final check.js: 60 right ones (other ways to write it) accepted, 217 wrong ones refused, each with its cause. 265 lines left at the bottom of a file that stop it or fail later (202 generic, 63 realistic): Check names that line and the error's own text. unblock_loop with 0.25 CPU: 15 of 15 right and 15 of 15 wrong answers judged correctly; with 0.2 CPU 3 of 3 and 3 of 3."
+ },
+ "quiz": {
+  "questions": 63,
+  "longest_right_before": 61,
+  "longest_right_after": 19,
+  "places_after": [
+   21,
+   21,
+   21
+  ]
+ },
+ "model_spend_note": "none: not an AI lab"
+}

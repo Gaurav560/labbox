@@ -1,0 +1,334 @@
+{
+ "lab": "rate-limiter",
+ "image": "labbox/rate-limiter:v3",
+ "built": true,
+ "versions": [
+  {
+   "what": "image",
+   "from": "labbox/rate-limiter:v2 (on labbox/redis-in-practice:v1)",
+   "to": "labbox/rate-limiter:v3 (on labbox/redis-in-practice:v2)"
+  },
+  {
+   "what": "fastapi",
+   "from": "0.115.6",
+   "to": "0.168.4"
+  },
+  {
+   "what": "starlette",
+   "from": "0.41.3",
+   "to": "1.11.2"
+  },
+  {
+   "what": "uvicorn",
+   "from": "0.32.1",
+   "to": "0.58.0"
+  },
+  {
+   "what": "redis (Python client)",
+   "from": "5.2.1",
+   "to": "8.2.1"
+  },
+  {
+   "what": "k6",
+   "from": "0.55.0",
+   "to": "2.4.0"
+  },
+  {
+   "what": "service redis",
+   "from": "7.4",
+   "to": "8.12.2"
+  },
+  {
+   "what": "service nginx-unprivileged",
+   "from": "1.27.4-alpine",
+   "to": "1.30-alpine"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "chapters/10-redis-down.md:75; starter/10-redis-down/limiter.py:7; solution/10-redis-down/limiter.py; lab.yaml (hints of fail_open); tests/check.py:1243",
+   "was": "\"It makes them fail, after 0.2 seconds\" was true only for redis-py 5.2.1. redis-py 8 tries a failed call 10 more times, so the lesson's two timeouts cost 5.1 to 6.6 seconds a call, and with no settings at all 58.7 seconds (both measured).",
+   "now": "Three settings are taught: the two timeouts and retry=Retry(NoBackoff(), 0), with the reason (tries multiply the timeout), shown first on another client (a game's high scores: 3 tries, 1.70 s measured). Starter TODO, solution, hints and task text agree. Check tells a learner who set only the timeouts that the retries are what still waits. A lookup during a pause: 200 in 0.24 s.",
+   "kind": "untrue"
+  },
+  {
+   "where": "starter/*/run.sh and solution/*/run.sh (all 20)",
+   "was": "With a mistake in the code run.sh waited 13 seconds and then said \"Pinpoint is running\". Learner, Check and run.sh went round in a circle.",
+   "now": "It notices when the app ends, prints only the lines about the learner's own files and Python's error, says what to do, and stops with exit code 1. An app that never gets ready (a loop without an end) is stopped after half a minute with a sentence about it. Tried with more than a dozen kinds of mistakes.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py:241; tests/check.py:230; app.py in all 20 folders (/health); lab.yaml check.mount_workspace",
+   "was": "Right code, app not restarted (or another chapter's app still running): Check blamed the code (\"allow() lets everything pass\").",
+   "now": "/health tells the folder and the start time, and Check compares them with the files (mounted read-only; learner code is never run there). It says which file is newer than the running app, that another chapter's app is running, that only one of the two copies answers, or that nothing runs, each time with the full command to paste.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py:196; tests/check.py:135; chapters/01-why-limits.md:346",
+   "was": "A line at the bottom of the file that only tried the function and ended in an error stopped the app; Check said \"Nothing answers on port 8001\".",
+   "now": "Check reads the app's log (run.sh now keeps it in the chapter's __pycache__ folder) and names the line, its code and the error's own text: The app does not start. Line 18 of limiter.py stops it: \"print(allow())\". Python says: \"TypeError: allow() missing 1 required positional argument: 'key'\". Correct the mistake, or remove the line if it only tried something. Chapter 1 shows it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py:315; tests/check.py:285",
+   "was": "A lookup that ended in 500 was counted like a refusal (chapters 1 to 4) or reported as \"failed with something other than 200 or 429\", at best with the name of the log.",
+   "now": "Check names the error, the file, the line and the code from the app's log, and explains the errors a learner may not know: a forgotten await, a header value that is a number, a script's answer used as a number, a mistake in the Lua.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py:453; tests/check.py:581; tests/check.py:621; tests/check.py:806",
+   "was": "Refusals that named another cause than the real one: a wrong window_number() was blamed on the formula in retry_after(); a bucket from which refused requests take tokens got \"Tokens come back at RATE = 2 a second: work out the time ...\"; \"Only 0 of 40 went through\" gave no cause.",
+   "now": "When Check refuses such an answer, it makes one more small test (the same burst without a refusal, a look at the tokens in Redis) and names the cause: refused requests that take tokens, a comparison that is one off, numbers sent to the script in another order, two requests that read the same tokens, a bucket without a cap.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py:214; chapters/05-shared-limit.md:189",
+   "was": "In chapters 5 to 10 a line like print(asyncio.run(allow('me'))) at the bottom of limiter.py leaves the app with a dead Redis connection: the first request on each copy answers 500, \"Event loop is closed\". Nothing explained it.",
+   "now": "Chapter 5 shows how to try allow() alone in the terminal and warns about such a line; Check finds the line and explains the error.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py:34",
+   "was": "A while loop without an end made every request time out; Check reported only a failed request.",
+   "now": "Check says that a request is stuck, usually in a loop that never ends, and to look at every while loop.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py:327; chapters/01-why-limits.md:365",
+   "was": "A limiter that never starts a new count and blocks a key for ever passed.",
+   "now": "More than a second later the first key sends one more lookup and must get through; the message says to put the second into the count's key.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:1243; tests/check.py:1278; chapters/10-redis-down.md:214",
+   "was": "except Exception passed. It swallows the app's own 429, so nobody is limited any more, also with a healthy Redis.",
+   "now": "After the pause, with Redis healthy, two bulk lookups of 10 must give 200 and 429, and 4 codes for one number 200, 200, 200, 429. The lesson says why catching everything switches the limits off.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:716; tests/check.py:1028; tests/check.py:1106; tests/check.py:90",
+   "was": "Read the count, then write it back (get, then set) passed in chapters 5, 8 and 9, and so did a count and its lifetime sent as two commands, which the lessons call a trap.",
+   "now": "40, 10 and 12 requests at one moment must not pass the limit, and Redis's MONITOR shows whether count and lifetime arrive in one step. INCREX, a transaction and a Lua script are all accepted.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:547; tests/check.py:809; tests/check.py:889; tests/check.py:461; tests/check.py:499; tests/check.py:1166",
+   "was": "Other wrong answers that passed: buckets that grow past their capacity while a key rests, a bucket that never fills up again, refused requests written into the log or the counter, a refused lookup that still pays one of the two buckets, the first instead of the last entry of X-Forwarded-For, a crash without that header.",
+   "now": "Each has its own case and message. Limits that refill with time are judged by the time the requests really took, and a test that a busy computer made too slow is repeated, so a right answer does not fail.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/10-redis-down.md:35",
+   "was": "\"The outbox count stays 0\": the list was never emptied, so a learner saw 1, 2, 3 and had to think that a code had been sent.",
+   "now": "The command deletes the outbox and the code counters first, so its last line counts the messages of this test only.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-atomic-limits.md:214",
+   "was": "\"The first time each process calls it, Redis does not know the hash yet\".",
+   "now": "Redis keeps the scripts, and all servers share them: NOSCRIPT comes once, and again only when Redis has forgotten its scripts (a restart). Measured: failed_calls=1 for two copies.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-limits.md:53",
+   "was": "Stripe and Cloudflare, \"both with Redis-style shared counters\".",
+   "now": "Stripe in Redis, Cloudflare in memcached (Cloudflare's own post of 2017).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/08-quotas-and-headers.md:176",
+   "was": "\"Recent ones (draft 11, May 2026)\" was no longer the newest draft of the RateLimit header fields.",
+   "now": "Draft 12 of November 2026, with its third field RateLimit-Partition; still a draft, not a standard.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-atomic-limits.md:381 (quiz)",
+   "was": "A clock 2 seconds ahead \"would refill buckets with 20\": a bucket holds at most 10.",
+   "now": "It would fill an empty bucket at once.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-atomic-limits.md:390",
+   "was": "A script that runs too long can be stopped with SCRIPT KILL.",
+   "now": "Only as long as it has not written anything; after that only SHUTDOWN NOSAVE helps. With the reason.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-atomic-limits.md:101",
+   "was": "\"Two classic ways\", and a table with three.",
+   "now": "Three.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-atomic-limits.md:126 and every other redis-cli output in chapters 5 to 10",
+   "was": "Outputs were shown without types and quotes (1, 0.5, tokens).",
+   "now": "As the lab's terminal prints them: (integer) 1, \"0.5\", 1) \"tokens\". The quotes help to explain \"returned as text\".",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-fixed-window.md:301",
+   "was": "\"The most common limiter in the world\", without a source.",
+   "now": "\"Very common because they are the cheapest\".",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/04-token-bucket.md:10; chapters/04-token-bucket.md:32",
+   "was": "The token bucket \"is what most large APIs use\" (no source), and \"Delhi Metro gives every passenger a round plastic token\".",
+   "now": "Users named, each checked at its own source: Stripe's payments API, Amazon's EC2 API and API Gateway. Delhi Metro sold tokens in its first twenty years; tickets with a QR code took their place in 2023.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/09-one-time-codes.md:152",
+   "was": "Not said: Lua's tostring cuts a Unix time after 14 digits, so two requests in one tenth of a millisecond would be one entry of the log.",
+   "now": "Explained, with the way out that the script uses (string.format).",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/02-fixed-window.md:258; chapters/03-sliding-window.md:185; chapters/05-shared-limit.md:301; chapters/06-atomic-limits.md:408",
+   "was": "Memory and time measured with the old versions.",
+   "now": "Measured again. The times come from a busy computer, and the lesson says so.",
+   "kind": "version"
+  },
+  {
+   "where": "all chapters, every shown output",
+   "was": "Captured with FastAPI 0.115, redis-py 5.2, Redis 7.4 and k6 0.55 (k6 2 prints another summary).",
+   "now": "Captured again in the lab's machine with the new versions, all of them. k6 commands, the lines the lessons explain and the checks follow the new summary.",
+   "kind": "version"
+  },
+  {
+   "where": "solution and starter 10-redis-down/app.py; chapters/10-redis-down.md",
+   "was": "Log lines with %r: redis-py 8 then prints only network:TimeoutError.",
+   "now": "%s prints the error's text, and the lesson's captures show it.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/05-shared-limit.md:273",
+   "was": "INCR plus EXPIRE in a transaction was the only way shown.",
+   "now": "INCREX (Redis 8.8 and newer, one command for both) is shown beside it, tried in the lab, measured, and accepted by Check.",
+   "kind": "version"
+  },
+  {
+   "where": "the task steps of all 10 chapters (20 tasks); TODOs in all starters; hints in lab.yaml",
+   "was": "Numbered steps and TODOs spelled out the answer line by line; chapter 6 printed the finished call, and chapter 5 the very pipeline that its second task asks for.",
+   "now": "Each step says what must be true when it is done, the names to use, the slips and what Check does. The technique stands before it on another example (a visitor counter, a bus's battery, bytes a day, tickets, high scores). Hints climb.",
+   "kind": "task"
+  },
+  {
+   "where": "starter/06-atomic-limits/limiter.py:23; chapters/06-atomic-limits.md:196",
+   "was": "The learner read the best script of the course and never wrote a line of Lua.",
+   "now": "The refill line is missing from the starter's script and the learner writes it; Check tells a missing refill from a missing cap.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/02-fixed-window.md:209; starter/02-fixed-window/app.py",
+   "was": "app.py rounded the wait up as well, so leaving out math.ceil passed.",
+   "now": "app.py sends the number it gets. A fraction or a number rounded down is refused, with the reason.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "lab.yaml (tasks of quotas-and-headers); tests/check.py",
+   "was": "Check listed chapter 8's tasks in another order than the lesson.",
+   "now": "Same order: quota, then headers.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/10-redis-down.md:211",
+   "was": "\"You need import logging and a logger\": both were already there.",
+   "now": "The lesson says what is there and shows how a log line is written.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/10-redis-down.md:265",
+   "was": "\"Exactly as before\", while the described steps counted a refused request on the second limit as well.",
+   "now": "The task text says that the address is asked about only when the number was fine.",
+   "kind": "untrue"
+  },
+  {
+   "where": "every try and task step of all chapters",
+   "was": "Start and restart commands stood in the text, some without their folder; several commands had no Run button.",
+   "now": "Every one has a run block with the full path, also after each task, with the command that shows the learner's code at work and its captured output.",
+   "kind": "stuck"
+  },
+  {
+   "where": "starter k6 scripts (flood.js, at_once.js, partners.js, one_key.js), edge.py, client.py",
+   "was": "With no app running their output did not say that the app was missing.",
+   "now": "They say \"Pinpoint does not answer. Start it first: bash run.sh\" and stop.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/08-quotas-and-headers.md:49",
+   "was": "A \"$ date\" line in an output block that nobody could run.",
+   "now": "A run block with its output.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/02-fixed-window.md:206; chapters/05-shared-limit.md:175; chapters/06-atomic-limits.md:196; chapters/06-atomic-limits.md:233; chapters/07-global-limit.md:166; chapters/08-quotas-and-headers.md:63; chapters/10-redis-down.md:163",
+   "was": "Small pieces a task needs were never shown before it: how to run an async function by hand, comments in Lua, that plan_of() must be awaited, what a try with except redis.RedisError looks like.",
+   "now": "Each is shown before the task, on another example.",
+   "kind": "task"
+  },
+  {
+   "where": "lab.yaml before_you_start",
+   "was": "FastAPI chapters 1 to 8, Redis in practice 2, 3, 4 and 6: two chapters whose subjects the tasks use were missing.",
+   "now": "FastAPI 1 to 8 and 10, Redis in practice 2 to 6 (the other lines were right).",
+   "kind": "other"
+  },
+  {
+   "where": "quiz questions of all chapters",
+   "was": "The right option was the longest in 15 of 29 questions and stood second in 18.",
+   "now": "Longest in 7 of 29, places 10, 10 and 9. Explanations carry the detail; none refers to a place.",
+   "kind": "quiz"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "syllabus/rate-limiter.json, gaps_to_fix",
+   "what": "The subjects that the syllabus review misses.",
+   "why": "The brief leaves new chapters to the owner."
+  },
+  {
+   "where": "workspaces of learners who opened a chapter before this repair",
+   "what": "They keep their old run.sh, app.py and scripts, because starter files are never overwritten.",
+   "why": "Platform rule. The checks work with them (tried): without /health's new fields and without the log they fall back to the general messages and add \"Already written? Then restart the app\". Reset lab gives the new files."
+  },
+  {
+   "where": "chapters/05-shared-limit.md; chapters/06-atomic-limits.md (measured times)",
+   "what": "The times were measured on a busy computer (load 17 to 35 on 16 cores), so they are longer than on a quiet one.",
+   "why": "Thirteen runs in the night found no quiet moment. The lesson says so; the proportions were the same in all of them."
+  },
+  {
+   "where": "answers with 404 (unknown PIN code)",
+   "what": "They carry no X-RateLimit headers.",
+   "why": "FastAPI does not put the headers of the response object on an exception's answer. The lesson says so; adding them needs an exception handler, another subject."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "\"No start command in words or as a button for fixed-window and token-bucket (port 8001)\".",
+   "evidence": "Both chapters had it as a run block before the first request: 02-fixed-window.md:95-97 and 04-token-bucket.md:104-106 of the old version. The finding came from app_start.py, which does not know `bash run.sh` as a start command. Restart buttons were added after every task anyway."
+  }
+ ],
+ "outside": [
+  {
+   "file": "deploy (images on the server)",
+   "change": "The release needs three images there: labbox/rate-limiter:v3 (base labbox/redis-in-practice:v2), redis:8.12.2 and nginxinc/nginx-unprivileged:1.30-alpine. No code outside the lab has to change."
+  }
+ ],
+ "tests": {
+  "validate": "✓ rate-limiter\n\n1 of 1 labs valid",
+  "test_lab": "starter 0/2 and solution 2/2 in each of the 10 chapters; \"✓ rate-limiter: starter fails every task, solution passes every task\" (whole lab, after the last change to code and checks)",
+  "cmds": "whole lab: \"110 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 155/188 = 82%\". Every command ended with exit code 0, and Check at the end of each of the 10 chapters said \"all 2 tasks pass\". The 28 commands that differ: times, ids, addresses, random numbers, and captures \"before this task\" (the tool runs them with the finished code). After that run only two sentences of lesson text and the reasons that Check gives for eight kinds of wrong answers changed, no command and no solution; the whole-lab test ran again after that. Each chapter opened first, in a fresh machine: \"rate-limiter: 10 of 10 chapters work when opened first\".",
+  "answers_tried_by_hand": "173 right and wrong answers in the ten chapters, in learner machines with the platform's own Check (346 task results): each passed or was refused in the right task, and every message was read and names the real cause. 37 of them are the cases from the coordinator's second list: a line at the bottom of the file that tries the function and fails, an error inside a request, a loop without an end, asyncio.run at the bottom, an old run.sh. Longest message 485 characters (the platform cuts at 500)."
+ },
+ "quiz": {
+  "questions": 29,
+  "longest_right_before": 15,
+  "longest_right_after": 7,
+  "places_after": [
+   10,
+   10,
+   9
+  ]
+ },
+ "model_spend_note": "not an AI lab: no model used, no images made"
+}
