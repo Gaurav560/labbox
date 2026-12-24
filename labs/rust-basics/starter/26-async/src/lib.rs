@@ -1,8 +1,7 @@
-//! Chapter 26: async with Tokio. Waiting for 40 radios at once, on one thread.
+//! Chapter 26: async with Tokio. Waiting for 40 radios at once, without a thread for each.
 use std::time::Duration;
 
-use tokio::task::JoinSet;
-use tokio::time::{sleep, timeout};
+use tokio::time::sleep;
 
 /// How long a turbine's radio link takes to answer, in ms (made up: T31 is at the far end with a weak signal).
 pub fn delay_ms(id: &str) -> u64 {
@@ -18,21 +17,18 @@ pub async fn poll(id: String) -> (String, f64) {
 
 /// Asks every turbine at once and returns the answers sorted by id.
 pub async fn poll_all(ids: &[&str]) -> Vec<(String, f64)> {
-    // TODO (task concurrent_poll): this asks one turbine after another. Ask them all at once instead: make a
-    //   JoinSet::new(), set.spawn(poll(id.to_string())) for each id, then
-    //   while let Some(answer) = set.join_next().await { answers.push(answer.unwrap()); }  and sort by id.
+    // TODO (task concurrent_poll): this asks one turbine after another, so all the waits add up. Ask them all at the same
+    //   time, and give the answers back sorted by id.
     let mut answers = Vec::new();
     for id in ids {
         answers.push(poll(id.to_string()).await);
     }
-    let _ = JoinSet::<()>::new;
     answers
 }
 
 /// One turbine, but give up after `limit`.
 pub async fn poll_with_timeout(id: &str, limit: Duration) -> Result<(String, f64), String> {
-    // TODO (task with_timeout): wrap the poll in timeout(limit, poll(id.to_string())).await. Ok(answer) gives
-    //   Ok(answer); Err(_) gives Err(format!("{id} did not answer in {} ms", limit.as_millis())).
-    let _ = timeout::<std::future::Ready<()>>;
-    Ok(poll(id.to_string()).await).map(|a| { let _ = limit; a })
+    // TODO (task with_timeout): this waits as long as the turbine takes. Give up after `limit`, and say so in the error.
+    let _ = limit;
+    Ok(poll(id.to_string()).await)
 }

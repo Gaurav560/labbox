@@ -18,7 +18,7 @@ pub fn total_energy_mwh(readings: &[Reading]) -> f64 {
     readings.iter().map(|r| r.power_kw * 10.0 / 60.0).sum::<f64>() / 1_000.0
 }
 
-/// The ids of readings that make less than 80% of the power curve's 2500 kW in winds of 12 m/s or more, in order.
+/// The ids of the readings that make less than 2,000 kW (80% of full power) in winds from 12 to below 25 m/s, in order.
 pub fn weak_in_strong_wind(readings: &[Reading]) -> Vec<&str> {
     readings
         .iter()

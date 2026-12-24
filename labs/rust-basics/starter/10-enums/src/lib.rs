@@ -11,14 +11,13 @@ pub enum Status {
 
 /// The status of a turbine from its wind, its power, and its fault code if it reported one.
 pub fn classify(wind_ms: f64, power_kw: f64, fault: Option<u16>) -> Status {
-    // TODO (task classify): match fault { Some(code) => Status::Fault(code), None => ... }. With no fault: below
-    //   3.0 m/s Status::Calm, from 25.0 Status::StormStop, otherwise Status::Generating { kw: power_kw }.
-    todo!()
+    // TODO (task classify): a turbine that reported a fault is in fault, whatever the wind. Without a fault, the wind
+    //   decides which of the other three it is.
+    todo!("the status at {wind_ms} m/s and {power_kw} kW with fault {fault:?}")
 }
 
 /// The highest reading in a log, or None for an empty log (there is no peak of nothing).
 pub fn peak_power(log: &[f64]) -> Option<f64> {
-    // TODO (task peak_power): return None for an empty log. Otherwise start with let mut peak = log[0];, keep the
-    //   largest in a loop (for &kw in log), and return Some(peak).
-    todo!()
+    // TODO (task peak_power): find the largest reading. An empty log has none, and the caller must be able to see that.
+    todo!("the peak of {log:?}")
 }

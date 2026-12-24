@@ -9,10 +9,8 @@ pub fn energy_by_turbine(lines: &[&str]) -> HashMap<String, f64> {
         let parts: Vec<&str> = line.split(',').collect();
         let [turbine, _, _, kw] = parts[..] else { continue };
         let Ok(kw) = kw.trim().parse::<f64>() else { continue };
-        // TODO (task energy_by_turbine): add kw * 10.0 / 60.0 to this turbine's total. entry() finds the
-        //   turbine's place in the map, or_insert(0.0) creates it at 0.0 the first time, and * reaches the number:
-        //   *energy.entry(turbine.to_string()).or_insert(0.0) += kw * 10.0 / 60.0;
-        let _ = (turbine, kw);
+        // TODO (task energy_by_turbine): add the energy of these ten minutes to this turbine's total in the map.
+        todo!("add ten minutes at {kw} kW for {turbine} to the map {:?}", &mut energy)
     }
     energy
 }
@@ -20,8 +18,6 @@ pub fn energy_by_turbine(lines: &[&str]) -> HashMap<String, f64> {
 /// The turbines of the farm that sent no reading at all, sorted: they may have lost power or their radio.
 pub fn silent_turbines(farm: &[&str], reported: &[&str]) -> Vec<String> {
     let heard: HashSet<&str> = reported.iter().copied().collect();
-    // TODO (task silent_turbines): for each id in farm that heard does not contain (!heard.contains(id)), push
-    //   id.to_string() onto a Vec; sort it and return it.
-    let _ = heard;
-    todo!()
+    // TODO (task silent_turbines): return the turbines of the farm that are not in the set, sorted.
+    todo!("the ids of {farm:?} that are not in {heard:?}")
 }

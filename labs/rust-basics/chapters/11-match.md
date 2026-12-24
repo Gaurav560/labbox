@@ -13,54 +13,124 @@ Describe every turbine status in words, with a guard and a range of urgent fault
 :::
 :::
 
-:::step{type=concept title="Patterns, guards and ranges" file="11-match/src/lib.rs" line="21-33"}
+:::step{type=concept title="Patterns, guards and ranges" file="11-match/examples/alarm.rs" line="2-17"}
+A turbine can raise three kinds of alarm: a door is open, there is ice on the blades (so many centimetres), or there is
+smoke on one of the floors of its tower. This function says what to do:
+
 ```rust
-match status {
-    Status::Calm => "waiting for wind".to_string(),
-    Status::Generating { kw } if *kw >= 2_500.0 => "full power".to_string(),   // a guard: an extra condition
-    Status::Generating { kw } => format!("generating {kw:.0} kW"),              // kw is taken out of the variant
-    Status::StormStop => "stopped for the storm".to_string(),
-    Status::Fault(code @ 500..=599) => format!("fault {code}: send the crew now"),   // a range, bound to code
-    Status::Fault(code) => format!("fault {code}: check at the next visit"),
+enum Alarm {
+    DoorOpen,
+    Ice { cm: f64 },
+    Smoke(u8),      // the floor
+}
+
+fn action(alarm: &Alarm) -> String {
+    match alarm {
+        Alarm::DoorOpen => "close the door at the next visit".to_string(),
+        Alarm::Ice { cm } if *cm < 1.0 => "thin ice, keep watching".to_string(),
+        Alarm::Ice { cm } => format!("{cm} cm of ice, stop the turbine"),
+        Alarm::Smoke(floor @ 0..=2) => format!("smoke on floor {floor}, leave by the door"),
+        Alarm::Smoke(floor) => format!("smoke on floor {floor}, leave by the rope"),
+    }
 }
 ```
 
 | Pattern | Matches |
 |---|---|
-| `Status::Calm` | exactly that variant |
-| `Status::Generating { kw }` | that variant, and names its field `kw` |
-| `... if *kw >= 2_500.0` | only when the guard is also true |
-| `Status::Fault(500..=599)` | a fault whose code is 500 to 599 |
-| `code @ 500..=599` | the same, and names the code |
-| `_` | anything (a wildcard) |
+| `Alarm::DoorOpen` | exactly that variant |
+| `Alarm::Ice { cm }` | that variant, and takes out its field `cm` |
+| `Alarm::Ice { cm } if *cm < 1.0` | the same, but only when the condition is true too. The `if` part is called a **guard** |
+| `Alarm::Smoke(0..=2)` | smoke on floor 0, 1 or 2: a **range**, with both ends inside |
+| `Alarm::Smoke(floor @ 0..=2)` | the same, and calls the number `floor`. Read `@` as "which is one of" |
+| `Alarm::Smoke(floor)` | smoke on any floor |
+| `_` | anything at all |
 
-Arms are tried **in order**: the guarded `Generating` must come before the plain one, or it would never be reached.
-And every possible value must be covered, or the program does not compile:
+Three things to know:
 
-```text
-error[E0004]: non-exhaustive patterns: `Status::Fault(_)` not covered
-  --> 11-match/src/bin/missing_arm.rs:4:11
-   |
- 4 |     match status {
-   |           ^^^^^^ pattern `Status::Fault(_)` not covered
-...
-help: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown
-   |
- 7 ~         Status::StormStop => "storm",
- 8 ~         Status::Fault(_) => todo!(),
+- **The arms are tried in order**, from top to bottom, and the first one that fits wins. So the special case (thin ice)
+  stands above the general one (ice).
+- **Why the star in `*cm`?** `alarm` is a `&Alarm`, a borrowed value. What you take out of a borrowed value is borrowed
+  too, so `cm` is a `&f64`, and the star reaches the number (chapter 7). `format!` needs no star: it follows the reference
+  by itself.
+- **All arms return the same type**, here `String`. That is why the fixed texts end with `.to_string()`.
+
+```bash run
+cd /workspace/11-match && cargo run -q --example alarm
 ```
 
-(Shortened with "...": the part left out points at the `Fault(u16)` line in the enum, labelled `not covered`. Re-run
-tonight on Rust 1.100.) Add a variant to `Status` next year, and every `match` in the program that forgot it stops
+```text
+close the door at the next visit
+thin ice, keep watching
+3.5 cm of ice, stop the turbine
+smoke on floor 2, leave by the door
+smoke on floor 3, leave by the rope
+```
+:::
+
+:::step{type=example title="Forget a case, on purpose" file="11-match/examples/missing_arm.rs" line="8-13"}
+Every possible value must be covered. This second program is broken on purpose: it has the same three alarms, and its
+`match` says nothing about smoke.
+
+```bash run
+cd /workspace/11-match && cargo run -q --example missing_arm
+```
+
+```text
+error[E0004]: non-exhaustive patterns: `&Alarm::Smoke(_)` not covered
+  --> 11-match/examples/missing_arm.rs:9:11
+   |
+ 9 |     match alarm {
+   |           ^^^^^ pattern `&Alarm::Smoke(_)` not covered
+   |
+note: `Alarm` defined here
+  --> 11-match/examples/missing_arm.rs:2:6
+   |
+ 2 | enum Alarm {
+   |      ^^^^^
+...
+ 5 |     Smoke(u8),
+   |     ----- not covered
+   = note: the matched value is of type `&Alarm`
+help: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown
+   |
+11 ~         Alarm::Ice { cm } => format!("{cm} cm of ice"),
+12 ~         &Alarm::Smoke(_) => todo!(),
+   |
+
+For more information about this error, try `rustc --explain E0004`.
+error: could not compile `ch11-match` (example "missing_arm") due to 1 previous error
+```
+
+"Non-exhaustive" means "not complete". The compiler names the missing case, shows where it is defined, and even writes the
+arm you could add.
+
+Now think of next year. Somebody adds a fourth alarm to the enum. Every `match` in the program that forgot it stops
 compiling, with the exact line. That is a large part of why Rust code stays correct as it grows.
 :::
 
-:::step{type=task task=describe_status title="Your turn: a status in words" file="11-match/src/lib.rs" line="21-33"}
-Replace `_ => todo!()` in `describe` with the four arms from the TODO, in that order: full power (with the guard),
-generating, urgent fault (`code @ 500..=599`), other fault.
+:::step{type=task task=describe_status title="Your turn: a status in words" file="11-match/src/lib.rs" line="21-30"}
+Finish `describe(status)`. It gets one of chapter 10's statuses and returns a sentence for the control room. The arms for
+calm and for a storm are written. Replace the last arm with your own arms for the rest:
 
-Each arm ends with a comma. Why `*kw` in the guard? `status` is a `&Status` (borrowed), so `kw` inside it is a
-`&f64`, a reference; the `*` reaches the number (chapter 7). The check tries the edges: 2,500 kW, faults 599 and 600.
+| The status | The sentence |
+|---|---|
+| generating 2,500 kW or more | `full power` |
+| generating less | `generating 1312 kW`, with its own power, without decimals |
+| a fault with a code from 500 to 599 | `fault 512: send the crew now`, with its own code |
+| any other fault | `fault 204: check at the next visit`, with its own code |
+
+You need four arms. Think about their order, and about the edges: 2,500 kW is full power already, and 500 and 599 are
+both urgent. For "without decimals", chapter 3's format takes any number of digits after the point, zero too: `{x:.0}` prints
+7.8 as `8`.
+
+```bash run
+cd /workspace/11-match && cargo run -q
+```
+
+The first six lines should show a sentence for every status. Then the program stops at the next task's `todo!`.
+
+The usual slip, tried on this lab's machine: comparing the borrowed power with a number, without the star. The compiler
+says "expected `&f64`, found floating-point number", and its help line shows where the star belongs.
 
 Press **Check**.
 :::
@@ -86,48 +156,97 @@ in **2021**, Java 21 pattern matching for `switch` in **2023**. In Rust, a missi
 :::
 :::
 
-:::step{type=concept title="if let and let else" file="11-match/src/lib.rs" line="35-45"}
-When you care about **one** pattern, a full `match` is long. Two shorter forms:
+:::step{type=concept title="if let and let else" file="11-match/examples/rotor.rs" line="2-22"}
+When you care about **one** pattern only, a full `match` is long. There are two shorter forms. This example reads a rotor
+speed from a text like `14.5 rpm`:
 
 ```rust
-if let Some(r) = parse_line(line) {        // run this block only when it fits
-    println!("{} m/s", r.wind_ms);
+fn rotor_speed(text: &str) -> Option<f64> {
+    let parts: Vec<&str> = text.split(' ').collect();
+    let [number, "rpm"] = parts[..] else {
+        return None;
+    };
+    let Ok(speed) = number.parse::<f64>() else {
+        return None;
+    };
+    Some(speed)
 }
-
-let Ok(wind_ms) = wind.trim().parse::<f64>() else {   // it must fit; otherwise leave now
-    return None;
-};
-// from here on, wind_ms is a plain f64
 ```
 
-`parse` returns a `Result`: `Ok(number)` or `Err(why)`, chapter 15's type. `let else` keeps the happy path flat:
-each check is one line, and the `else` block must leave (with `return`, `break` or `continue`).
+**`let else`** means: the value on the right must fit the pattern on the left. If it fits, the names in the pattern are
+yours from here on. If it does not fit, the `else` block runs, and that block must leave: with `return`, `break` or
+`continue`.
 
-`let [turbine, time, wind, power] = parts[..] else { return None; };` is a **slice pattern**: it fits only a list of
-exactly four parts, and names them in one go.
+- The first one uses a **slice pattern**. `parts[..]` is the whole list, and `[number, "rpm"]` fits only a list of exactly
+  two parts, whose second part is the text `rpm`. The first part gets the name `number`.
+- The second one tries to read the number. `.parse::<f64>()` means "read this text as an `f64`"; the type stands between
+  `::<` and `>`. The answer is a `Result`, an enum with two variants: `Ok(number)` when it worked, `Err(why)` when not
+  (chapter 15 is about it). The pattern `Ok(speed)` fits only the first.
+
+After the two gates, `speed` is a plain `f64`. There is no nesting, and no `unwrap`.
+
+**`if let`** means: run this block only when the value fits.
+
+```rust
+if let Some(speed) = rotor_speed("12 rpm") {
+    println!("one turn takes {} seconds", 60.0 / speed);
+}
+```
+
+```bash run
+cd /workspace/11-match && cargo run -q --example rotor
+```
+
+```text
+"14.5 rpm" -> Some(14.5)
+"fast rpm" -> None
+"14.5 kmh" -> None
+"14.5" -> None
+one turn takes 5 seconds
+```
+
+The second text stops at the second gate: `fast` is not a number. The last two stop at the first: a wrong unit, and one
+part instead of two.
 
 :::diagram{name="rs-let-else"}
 Each let else is a gate: a line that does not fit any gate leaves with None, and only good lines reach Some(Reading).
 :::
 :::
 
-:::step{type=task task=parse_line title="Your turn: broken lines become None" file="11-match/src/lib.rs" line="35-45"}
-Finish `parse_line`: `let Ok(wind_ms) = wind.trim().parse::<f64>() else { return None; };`, the same for `power_kw`,
-then `Some(Reading { turbine: turbine.to_string(), time: time.to_string(), wind_ms, power_kw })`.
+:::step{type=task task=parse_line title="Your turn: broken lines become None" file="11-match/src/lib.rs" line="32-41"}
+Finish `parse_line(line)`. A good line gives `Some` with the whole `Reading`; a broken line gives `None`. The function must
+never panic.
+
+| The line | Return |
+|---|---|
+| `T07,2026-11-24 10:10,12.4,2100` | `Some(...)` with turbine, time, wind and power |
+| `T07,2026-11-24 10:20,12.9` | `None`: three fields |
+| `T07,x,windy,2180` | `None`: the wind is not a number |
+| `T07,x,13.4,22O0` | `None`: the power has a letter O in it |
+| an empty line, or five fields | `None` |
+
+The first gate is there: it lets only lines with four fields through, and gives you `turbine`, `time`, `wind` and `power`,
+all four of them texts. Write the gates for the two numbers, then build the `Reading` as in chapter 9. A `Reading` owns
+its texts, so `turbine` and `time` have to become `String`s.
 
 ```bash run
-cd /workspace/11-match && cargo run --bin ch11-match
+cd /workspace/11-match && cargo run -q
 ```
 
-Press **Check**. The check feeds it five broken lines, among them an empty line and one with five fields.
+You should see six log lines: three with a power, three skipped.
 
-The usual slip: `.parse::<f64>().unwrap()` instead of `let else`. Good lines still work, but the first broken one
-stops the whole program with a panic, which is exactly what this chapter removes.
+The usual slip, tried on this lab's machine: calling `.unwrap()` on the parsed number. Good lines still work, but at line 3
+the whole program stops with "called `Result::unwrap()` on an `Err` value". That is exactly what this chapter removes.
+
+Press **Check**.
 :::
 
 :::step{type=try title="Six lines, three broken"}
+```bash run
+cd /workspace/11-match && cargo run -q
+```
+
 ```text
-$ cargo run -q --bin ch11-match
 Calm -> waiting for wind
 Generating { kw: 2500.0 } -> full power
 Generating { kw: 1312.4 } -> generating 1312 kW
@@ -146,21 +265,21 @@ T12 is at 3.1 m/s
 
 The guard sent exactly 2,500 kW to "full power"; the range sent 512 to the crew today and 204 to the next visit.
 
-The log: line 2 has three fields (the slice pattern did not fit), line 3 has `windy` (the first `let else`), line 5
-has `22O0` with a letter O (the second). Each became `None`, and Windwatch went on to the next line. Look closely at
-line 5 in the output: `22O0` and `2200` are hard to tell apart for a person, and trivial for the parser.
+Now the log. Line 2 has three fields, so it stopped at the first gate. Line 3 has `windy`, line 5 has `22O0` with a letter
+O. Each became `None`, and Windwatch went on to the next line. Look closely at line 5 in the output: `22O0` and `2200` are
+hard to tell apart for a person, and easy for the parser.
 
-Skipping is right for a monitor, and it is also how data quietly goes missing. Half of this log was skipped: a real
-Windwatch would count skipped lines per turbine and raise an alarm when the count grows (chapter 12's summary does).
+Skipping is right for a monitor, and it is also how data quietly goes missing. Half of this log was skipped. So a monitor
+should count what it skips, and someone should look when that number grows. Chapter 12's summary counts it.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 In `describe`, the plain `Status::Generating { kw }` arm is moved above the guarded one. What happens at 2,500 kW?
 :::
-- [ ] "full power"
-- [x] "generating 2500 kW": arms are tried in order, and the first one that fits wins
-- [ ] It does not compile
+- [x] "generating 2500 kW": the first arm that fits wins
+- [ ] "full power": the arm with a guard is more exact, so it wins
+- [ ] It does not compile: two arms fit the same value
 :::explain
 We tried it. The compiler printed `warning: unreachable pattern`, pointing at the guarded arm with "no value can reach
 this", and the program printed `Generating { kw: 2500.0 } -> generating 2500 kW`. A warning, not an error: it is still
@@ -172,23 +291,25 @@ valid code, so read your warnings.
 :::question
 What must the `else` block of a `let else` do?
 :::
-- [ ] Return a default value
-- [x] Leave: `return`, `break`, `continue` or panic
-- [ ] Nothing
+- [ ] Give the names in the pattern a default value
+- [ ] Print a message about what did not fit
+- [x] Leave: `return`, `break`, `continue` or a panic
 :::explain
-After the `let else`, the names are guaranteed to exist, so the else path cannot carry on.
+After the `let else`, the names are guaranteed to exist, so the `else` path cannot carry on. It may print something first,
+but then it must go.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why is a non-exhaustive `match` an error, not a warning?
+Why is a `match` with a missing case an error, and not only a warning?
 :::
-- [x] A forgotten case is a bug waiting for that value; refusing to compile finds it now
-- [ ] For speed
-- [ ] Rust has no warnings
+- [ ] A match with a missing case would run more slowly than a full one
+- [x] The missing case is a bug that waits for its value
+- [ ] The compiler has only errors, it never prints warnings
 :::explain
-Adding a new variant then shows you every place in the program that must decide what to do with it.
+Refusing to compile finds the bug now, not on the day that value arrives. And when you add a variant, the errors show you
+every place in the program that must decide what to do with it.
 :::
 :::
 

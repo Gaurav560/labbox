@@ -23,12 +23,9 @@ pub fn describe(status: &Status) -> String {
     match status {
         Status::Calm => "waiting for wind".to_string(),
         Status::StormStop => "stopped for the storm".to_string(),
-        // TODO (task describe_status): add the missing arms, in this order:
-        //   Status::Generating { kw } if *kw >= 2_500.0  =>  "full power"
-        //   Status::Generating { kw }                    =>  format!("generating {kw:.0} kW")
-        //   Status::Fault(code @ 500..=599)              =>  format!("fault {code}: send the crew now")
-        //   Status::Fault(code)                          =>  format!("fault {code}: check at the next visit")
-        _ => todo!(),
+        // TODO (task describe_status): replace the last arm with four: full power (from 2,500 kW), generating, an
+        //   urgent fault (500 to 599), any other fault. The lesson has the exact sentences.
+        other => todo!("a sentence for {other:?}"),
     }
 }
 
@@ -38,8 +35,7 @@ pub fn parse_line(line: &str) -> Option<Reading> {
     let [turbine, time, wind, power] = parts[..] else {
         return None;
     };
-    // TODO (task parse_line): the line has four fields now. Parse wind and power with let else:
-    //   let Ok(wind_ms) = wind.trim().parse::<f64>() else { return None; };   (and the same for power_kw), then
-    //   return Some(Reading { turbine: turbine.to_string(), time: time.to_string(), wind_ms, power_kw }).
-    todo!()
+    // TODO (task parse_line): the line has four fields now, all of them text. Leave with None when wind or power is not
+    //   a number; otherwise return the whole Reading.
+    todo!("a Reading for {turbine} at {time} from wind {wind:?} and power {power:?}")
 }

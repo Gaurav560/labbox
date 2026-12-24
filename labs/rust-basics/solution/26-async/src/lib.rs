@@ -1,4 +1,4 @@
-//! Chapter 26: async with Tokio. Waiting for 40 radios at once, on one thread.
+//! Chapter 26: async with Tokio. Waiting for 40 radios at once, without a thread for each.
 use std::time::Duration;
 
 use tokio::task::JoinSet;

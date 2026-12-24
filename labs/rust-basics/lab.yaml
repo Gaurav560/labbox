@@ -1,4 +1,4 @@
-# Rust from zero. Every chapter is its own crate in one Cargo workspace (Cargo.toml at the top of the workspace).
+# Rust from zero. Every chapter is its own package in one Cargo workspace (Cargo.toml at the top of the workspace).
 id: rust-basics
 version: 2
 title: Rust from zero
@@ -30,7 +30,7 @@ before_you_start:
     why: You build and run every program with cargo in the terminal. The first chapter shows the exact commands.
     lab: linux-on-call
     where: chapters 1 and 2
-image: labbox/rust-basics:v1
+image: labbox/rust-basics:v2
 resources: m
 workspace:
   mount_path: /workspace
@@ -183,7 +183,7 @@ chapters:
     title: a backup that is really a copy
     xp: 15
     hints:
-    - The crate does not compile; the compiler says a value was used after it moved.
+    - This chapter does not compile yet; the compiler says that a value was used after it moved.
     - Assigning a Vec to a new name moves it; clone makes a second, separate copy.
     - Make the backup with clone, so both names own their own vector.
     examples:
@@ -314,7 +314,7 @@ chapters:
     title: a status in words
     xp: 20
     hints:
-    - Generating and fault statuses still reach the todo!() arm.
+    - Statuses that generate or have a fault still reach the last arm, and that one says todo!().
     - Arms are tried in order; a guard adds a condition, and a range with @ names the matched code.
     - Add the full-power arm with its guard first, then generating, then the urgent fault range, then any other fault.
     examples:
@@ -324,7 +324,7 @@ chapters:
     title: broken lines become None
     xp: 20
     hints:
-    - parse_line still says todo!() once the line has four fields.
+    - A line with four fields gets through the first gate, and then parse_line says todo!().
     - let else binds the value when the pattern fits, and must leave when it does not.
     - Parse wind and power with let else returning None on failure, then return Some of a new Reading.
     examples:
@@ -340,7 +340,7 @@ chapters:
     title: open the summary
     xp: 15
     hints:
-    - The crate does not compile; the compiler says a function is private.
+    - This chapter does not compile yet; the compiler says a function is private, and in which file it is.
     - Everything in a module is private unless marked pub.
     - Mark farm_summary in report.rs as pub.
     examples:
@@ -377,7 +377,7 @@ chapters:
     title: ids as a sentence
     xp: 20
     hints:
-    - Three or more ids still reach todo!().
+    - A list of two or more ids reaches the third arm, and that one still says todo!().
     - enumerate gives each item with its position; push_str adds text to a String.
     - Push the ids of rest with a comma before every one but the first, then " and " and the last id.
     examples:
@@ -393,7 +393,7 @@ chapters:
     title: energy per turbine
     xp: 20
     hints:
-    - Every turbine's total stays at zero.
+    - The loop reads each line's turbine and power, and then says todo!(); nothing gets into the map yet.
     - entry finds a key's place, or_insert creates it the first time, and gives a mutable reference to the value.
     - Add each reading's ten minutes of energy to its turbine's entry, starting from zero.
     examples:
@@ -524,7 +524,7 @@ chapters:
     title: connect the inputs and the output
     xp: 15
     hints:
-    - The crate does not compile; the compiler asks for a lifetime.
+    - This chapter does not compile yet; the compiler asks how the answer is connected to the two inputs.
     - One named lifetime on both inputs and the output says the answer lives as long as both.
     - Add a lifetime parameter to the function and use it on all three references.
     examples:
@@ -602,9 +602,9 @@ chapters:
     title: the edges of the power curve
     xp: 25
     hints:
-    - The test is empty, so it passes even when the storm stop moves.
-    - Bugs hide at edges; assert_eq! compares two values and shows both when they differ.
-    - Assert the curve just below and at 3 m/s, near 7.5, just below and at 25 m/s.
+    - Your test still says todo!(), or it does not look at every place in the task's table. Check names the bug it missed.
+    - Read the comment above power_curve in src/lib.rs. Each wind speed it names is an edge; assert_eq! compares what the function gives with what the comment promises.
+    - One assert_eq! each for a value like 2.99, for one like 24.9 and for 25.0, and one assert! with a small distance for 7.5, where the cube gives an eighth of 2,500.
     examples:
     - call: cargo test
       gives: power_curve_edges ok
@@ -612,9 +612,9 @@ chapters:
     title: broken lines, tested
     xp: 20
     hints:
-    - The test is empty, so a parser that blames the wrong field would pass.
-    - Results can be compared with Ok and Err values directly.
-    - Assert a good line, a short line that is an error, and the exact message for a bad power field.
+    - Your test still says todo!(), or one of the three lines of the table has no assert that would notice a wrong answer.
+    - A whole Result can be compared with assert_eq!, a good one with Ok and a tuple inside, a bad one with Err and its text.
+    - The turbine and the message are Strings, so both need .to_string(); the quotes inside the message are written with a backslash in front. For the short line is_err() is enough.
     examples:
     - call: cargo test
       gives: parse_rejects_broken_lines ok
@@ -629,9 +629,9 @@ chapters:
     title: options, not positions
     xp: 20
     hints:
-    - Without long, clap reads turbine and low_kw as more positional arguments.
-    - An arg attribute with long makes a field a --name option; keep the default for low_kw.
-    - Give turbine the attribute on its own, and add long next to low_kw's default.
+    - Without anything above them that says otherwise, clap reads turbine and low_kw as the second and third position.
+    - The table in "Arguments as a struct" shows which attribute turns a field into an option with a name. low_kw has an attribute already.
+    - turbine needs an arg attribute with long in it. low_kw needs the same word inside the attribute that it has, in front of the default.
     examples:
     - call: windwatch data/farm.csv --turbine T12 --low-kw 300
       gives: 2 readings
@@ -639,9 +639,9 @@ chapters:
     title: read the log
     xp: 20
     hints:
-    - read_readings still says todo!().
-    - csv::Reader opens the file and reads the header; deserialize gives one Result per row.
-    - Add a context to the open and to each row that names the file, push each Reading, return them in Ok.
+    - read_readings still says todo!(), or one of its two errors does not name the file. Check says which case went wrong.
+    - csv::Reader opens the file and deserialize gives one Result for every row, as in examples/crew_list.rs. Both can fail, and each needs its own words.
+    - Bring in anyhow::Context; make a mut reader; loop over reader.deserialize(), give each row the type Reading and push it; both contexts use path.display(). At the end, the vector goes into Ok.
     examples:
     - call: windwatch data/broken.csv
       gives: "Error: bad row in data/broken.csv"
@@ -655,9 +655,9 @@ chapters:
     title: build the chain
     xp: 20
     hints:
-    - chain still says todo!().
-    - Match the slice three ways - empty, one contact, and a first contact with the rest.
-    - The last arm calls chain on the rest, and puts what it gives in a Box.
+    - chain still says todo!(), or one of the cases in the task's table comes out differently. Check names the case.
+    - Compare with route in examples/route.rs. It has two arms; a chain that ends with a person needs one more, and the order of the arms counts.
+    - Three arms, for no contact, for exactly one, and for a first contact with the rest. The third calls chain for the rest, opens what comes back with a question mark, and puts it in a Box.
     examples:
     - call: chain(&["shift engineer", "site manager"])
       gives: Some(CallThen("shift engineer", Call("site manager")))
@@ -665,9 +665,9 @@ chapters:
     title: report a fault to the shared crew
     xp: 15
     hints:
-    - report_fault still says todo!().
-    - The crew is behind an Rc, so it is shared; RefCell lets you borrow it mutably while running.
-    - Borrow it mutably for one statement and push "id - fault" (written with a colon) to its jobs.
+    - report_fault still says todo!(), or the job did not reach the crew that both turbines share.
+    - The crew sits inside a RefCell inside an Rc. In examples/store.rs, van A changes the shared store in one line.
+    - Ask self.crew for a mutable borrow, go on to its jobs, and push the text that format! builds from the id and the fault. All of it is one statement.
     examples:
     - call: t12.report_fault("blade inspection")
       gives: "crew jobs [\"T12: blade inspection\"]"
@@ -681,9 +681,9 @@ chapters:
     title: a thread per log
     xp: 20
     hints:
-    - parallel_totals still says todo!().
-    - Inside thread::scope, s.spawn starts a thread that may borrow the logs.
-    - Collect every handle first, then join them in order; joining inside the same map runs one at a time.
+    - parallel_totals still says todo!(), or its threads do not work side by side. Check says how many threads it saw.
+    - Look at together in examples/inspect.rs. It has two halves, one that starts threads and one that waits for them. Yours adds up a log where that one inspects a blade.
+    - Inside thread::scope, spawn one move closure per log that gives back the log's sum, and keep the handles in a vector. When all are started, join them in the same order and collect the sums.
     examples:
     - call: parallel_totals(&[vec![2100.0, 2180.0], vec![305.0]])
       gives: '[4280.0, 305.0]'
@@ -691,9 +691,9 @@ chapters:
     title: alerts over a channel
     xp: 20
     hints:
-    - No thread is started yet, so nothing is ever sent.
-    - Each thread owns its own clone of tx and sends a message only when it found low readings.
-    - Spawn a move closure that counts the readings below the limit and sends the formatted line when the count is not 0.
+    - No thread is started for the turbines yet, or a turbine without low readings sends a line, too.
+    - In examples/reports.rs each thread owns a sender of its own and sends one text. Here a thread first counts, and sends only if there is something to say.
+    - Spawn a move closure in the scope. It counts the readings below low_kw with a filter, and when the count is more than 0 it sends the line that format! builds from the id and the count.
     examples:
     - call: collect_alerts for T12 with 140, 165, 90 and a limit of 200
       gives: '["T12: 3 low readings"]'
@@ -707,9 +707,9 @@ chapters:
     title: ask them all at once
     xp: 20
     hints:
-    - The loop awaits each poll before starting the next, so the waits add up.
-    - A JoinSet runs every future it is given at the same time; join_next gives them back as they finish.
-    - Spawn a poll for each id, gather the answers in a while let loop, then sort them by id.
+    - The loop waits for each answer before it asks the next turbine, so all the waits add up. Or the answers are not sorted by id yet.
+    - examples/prices.rs asks one after another first and then all at once. The second half has the four parts you need, a JoinSet, a loop that starts, a loop that gathers, and a sort.
+    - Bring in JoinSet; spawn one poll for every id; gather with while let and join_next until nothing is left; then sort_by the first part of each pair with cmp.
     examples:
     - call: poll_all for 39 turbines
       gives: about 0.14 s, not 5 s
@@ -717,9 +717,9 @@ chapters:
     title: a time limit for T31
     xp: 20
     hints:
-    - The poll has no limit, so T31 takes 3 seconds.
-    - tokio::time::timeout gives Ok with the answer in time, or Err when the limit passed.
-    - Match on the timeout's result and turn Err into the message that names the id and the milliseconds.
+    - The function still waits as long as the turbine takes, or its message differs from the one in the task.
+    - timeout wraps a future and gives a Result, as in examples/patience.rs. There, both arms print; here, both arms give something back.
+    - Match on timeout with the limit and the poll, awaited. In time, the pair goes back in Ok; otherwise format! builds the text from the id and limit.as_millis(), and it goes back in Err.
     examples:
     - call: poll_with_timeout("T31", 500 ms)
       gives: Err("T31 did not answer in 500 ms")
@@ -733,9 +733,9 @@ chapters:
     title: parse by slicing
     xp: 20
     hints:
-    - turbine_and_power still says todo!().
-    - split_once finds the first comma and rsplit_once the last; both give slices, not copies.
-    - The turbine is before the first comma, the power after the last; parse the power, with a question mark for each step.
+    - turbine_and_power still says todo!(), or a good line comes out as None.
+    - examples/settings.rs shows two ways to cut a text in two, one from the left and one from the right. You need each of them once.
+    - Cut the line at its first comma and keep the left part. Cut the rest at its last comma and keep the right part. Trim and parse that, use ok, and put a question mark behind every step that can fail.
     examples:
     - call: turbine_and_power("T07,2026-11-24 10:10,12.4,2100")
       gives: Some(("T07", 2100.0))
@@ -743,9 +743,9 @@ chapters:
     title: total by turbine
     xp: 20
     hints:
-    - The map stays empty; nothing is added to it.
-    - The entry API gives the total for a turbine, starting at 0.0 the first time.
-    - For each line the parser accepts, add the power times ten minutes (in hours) to that turbine's total.
+    - energy_by_turbine still says todo!(), or its totals are not the energy of ten minutes for each reading.
+    - It is count_words from examples/parts.rs with lines instead of words, and with your first function to read each line. Lines that give None are skipped.
+    - Start with an empty mut map. For each line, if let Some with the turbine and its power, add the power times 10 divided by 60 to that turbine's entry, which starts at 0.0. Give the map back.
     examples:
     - call: energy_by_turbine of two T07 lines of 2100 and 2400 kW
       gives: 'T07: 750.0 kWh'
@@ -759,19 +759,21 @@ chapters:
     title: accept a reading
     xp: 25
     hints:
-    - add_reading still answers 501 Not Implemented.
-    - A power below 0 or above 2,500 kW is impossible for these turbines; StatusCode has a constant for 422.
-    - Refuse impossible power first; otherwise lock the store, push the reading under its turbine's entry, and answer 201.
+    - add_reading takes the reading and answers 501 Not Implemented to everybody. Nothing is kept, and nothing is refused.
+    - Start as deliver does in examples/parts.rs. First an if that refuses with a return, here for power on both sides of the allowed range. Then the lock, kept in a variable.
+    - Ask the locked store for the entry of the turbine, with a clone of its id as the key. or_default gives you the list, new or old. Push the whole reading into it, and end with the status for 201.
     examples:
+    - call: POST /readings with power_kw 140
+      gives: 201 Created
     - call: POST /readings with power_kw 9999
       gives: 422 Unprocessable Entity
   - id: summary_route
     title: the summary route
     xp: 25
     hints:
-    - summary still answers 501 Not Implemented.
-    - ok_or turns the Option from get into a Result, and a question mark returns the 404.
-    - Count the readings, average their power, count those under 80 percent of the curve where it expects power, and wrap the Summary in Json.
+    - summary still answers 501 Not Implemented for every turbine.
+    - Begin as look_up does in examples/parts.rs, with the lock, then get, ok_or and a question mark. After that you have the list of readings, or the 404 is already on its way.
+    - For the average, map each reading to its power and take the sum, then divide by the length as an f64. For the weak ones, filter by power below 0.8 times expected_kw of the wind, and count. Put the four values into a Summary, inside Json, inside Ok.
     examples:
     - call: GET /turbines/T12/summary after 140 kW at 7.5 and 305 kW at 7.9 m/s
       gives: '{"turbine":"T12","readings":2,"average_kw":222.5,"underperforming":2}'

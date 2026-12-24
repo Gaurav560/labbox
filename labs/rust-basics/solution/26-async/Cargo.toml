@@ -4,4 +4,4 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
-tokio = { version = "=1.54.1", features = ["full"] }
+tokio = { version = "=1.55.0", features = ["full"] }

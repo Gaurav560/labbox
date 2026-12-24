@@ -39,12 +39,13 @@ pub fn app(store: Store) -> Router {
         .with_state(store)
 }
 
-/// POST /readings with a JSON Reading. 201 when stored, 422 when the power is impossible.
+/// POST /readings with a JSON Reading. 201 when it is stored, 422 when its power is below 0 or above 2,500 kW.
 pub async fn add_reading(State(store): State<Store>, Json(reading): Json<Reading>) -> StatusCode {
     if reading.power_kw < 0.0 || reading.power_kw > 2_500.0 {
         return StatusCode::UNPROCESSABLE_ENTITY;
     }
-    store.lock().unwrap().entry(reading.turbine.clone()).or_default().push(reading);
+    let mut store = store.lock().unwrap();
+    store.entry(reading.turbine.clone()).or_default().push(reading);
     StatusCode::CREATED
 }
 
@@ -53,6 +54,11 @@ pub async fn summary(State(store): State<Store>, Path(id): Path<String>) -> Resu
     let store = store.lock().unwrap();
     let readings = store.get(&id).ok_or(StatusCode::NOT_FOUND)?;
     let total: f64 = readings.iter().map(|r| r.power_kw).sum();
-    let weak = readings.iter().filter(|r| expected_kw(r.wind_ms) > 0.0 && r.power_kw < 0.8 * expected_kw(r.wind_ms)).count();
-    Ok(Json(Summary { turbine: id, readings: readings.len(), average_kw: total / readings.len() as f64, underperforming: weak }))
+    let weak = readings.iter().filter(|r| r.power_kw < 0.8 * expected_kw(r.wind_ms)).count();
+    Ok(Json(Summary {
+        turbine: id,
+        readings: readings.len(),
+        average_kw: total / readings.len() as f64,
+        underperforming: weak,
+    }))
 }

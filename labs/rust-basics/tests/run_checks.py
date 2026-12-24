@@ -1,13 +1,15 @@
-"""Hidden checks for Rust from zero. Every chapter is its own crate. A check copies the workspace's Cargo.toml and
-that one chapter into a scratch folder (so another chapter's unfinished code never matters), then either runs the
-chapter's programs and compares their output ("run"), or adds a hidden integration test and runs it ("test").
-Every task always gets one @@RESULT line. The compiler's own messages are shown in Output when the code does not
-compile: they are the best help Rust gives."""
+"""Hidden checks for Rust from zero. Every chapter is its own package. A check copies that one chapter into a scratch
+workspace of its own (so another chapter's unfinished code, or a project the learner made with `cargo new`, never
+matters), then either runs the chapter's programs and compares their output ("run"), or adds a hidden integration test
+and runs it ("test"). Every task always gets one @@RESULT line. The compiler's own messages are shown in Output when
+the code does not compile: they are the best help Rust gives."""
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
+import time
 
 W, T = "/check/workspace", "/check/tests"
 
@@ -51,14 +53,47 @@ def result(task, passed, message, expected=None, actual=None):
     print("@@RESULT " + json.dumps(line), flush=True)
 
 
-def first_error(log: str) -> str:
-    """The compiler's first error, with where it is: 'expected `;`, found `println` (src/bin/x.rs:4)'."""
-    m = re.search(r"^error(\[E\d+\])?: (.+)$\n\s*--> ([^\n]+)", log, re.M)
-    if m:
-        where = m.group(3).split("/", 1)[-1] if "/" in m.group(3) else m.group(3)
-        return f"{m.group(2)} ({where})"
-    m = re.search(r"^error(\[E\d+\])?: (.+)$", log, re.M)
-    return m.group(2) if m else "see Output"
+def first_error(log: str) -> tuple[str, str, int]:
+    """The compiler's first error: its text, the file it is in (from the chapter's folder) and the line."""
+    m = re.search(r"^error(?:\[E\d+\])?: (.+)$((?:\n(?!error|warning).*)*)", log, re.M)
+    if not m:
+        return "see Output", "", 0
+    # An error inside a macro names the macro's own file first (/rustc/...), and the learner's line after ":::".
+    at = re.search(r"^\s*(?:-->|:::) [^/\s][^/\s]*/([^\n]+?):(\d+):\d+$", m.group(2), re.M)
+    return (m.group(1), at.group(1), int(at.group(2))) if at else (m.group(1), "", 0)
+
+
+# The compiler's words for "this code stands outside every function".
+OUTSIDE = ("macro expansion ignores", "missing `fn`", "expected item", "non-item in item position")
+
+
+def stopped_by(log: str, blocked: str = "") -> str:
+    """Which line stops the build, and what to do about it. Often it is a line that the learner added to try something."""
+    text, file, line = first_error(log)
+    if not file:
+        return f"Cargo could not build your code: {text}. The full message is in Output."
+    if text.startswith(OUTSIDE):
+        inside = "one of your test functions" if file.startswith("tests/") else "`main`" if "main" in file or "bin" in file \
+            else "`main` in src/main.rs"
+        what = (f"{file}, line {line}, stands outside every function ({text}). Move that line into {inside}, or remove it.")
+    elif text.endswith("is private"):
+        what = f"{file}, line {line}, may not use this: {text}, in the file where it is defined."
+        if file != "src/lib.rs":
+            what += " Write `pub` in front of it there."
+    elif "Handler<" in text:  # axum's message points at the route, and the mistake is in the function
+        what = (f"{file}, line {line}, uses a function that cannot be a handler ({text}). Look at the function itself: are its "
+                "parameters and its return type as in the starter, and does it let go of the lock before any `.await`?")
+    elif text.startswith("unresolved import"):
+        what = f"{file}, line {line}, asks for a name that is not there: {text}. Does it still have the name from the task?"
+    else:
+        what = f"{file}, line {line}, does not compile: {text}. Fix that line, or remove it if it was only a try of yours."
+    return f"{what}{blocked if file != 'src/lib.rs' else ''} The compiler's full message is in Output."
+
+
+def panic_line(log: str) -> str:
+    """Where a program stopped, and with which words: "line 9: attempt to subtract with overflow"."""
+    m = re.search(r"panicked at (?:[^\n]*?)([^\s/]+/[^\s/]+\.rs|[^\s]+\.rs):(\d+):\d+:\n([^\n]*)", log)
+    return f"line {m.group(2)}: {m.group(3)}" if m else ""
 
 
 def show_errors(folder: str, log: str) -> None:
@@ -67,12 +102,26 @@ def show_errors(folder: str, log: str) -> None:
     print("\n\n".join(errors[:3])[:3000])
 
 
+# The scratch workspace has its own Cargo.toml, not the learner's: `cargo new` inside /workspace adds a member to that
+# one, and Cargo stops when a member's folder is missing.
+WORKSPACE = """[workspace]
+resolver = "3"
+members = ["{folder}"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+"""
+
+
 def scratch(folder: str) -> str:
     work = "/tmp/check/ws"
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
-    shutil.copy(f"{W}/Cargo.toml", work)
-    shutil.copytree(f"{W}/{folder}", f"{work}/{folder}", ignore=shutil.ignore_patterns("target"))
+    with open(f"{work}/Cargo.toml", "w") as f:
+        f.write(WORKSPACE.format(folder=folder))
+    # shutil.copy makes files with the time of now. With their old times Cargo could take an earlier build for a fresh one.
+    shutil.copytree(f"{W}/{folder}", f"{work}/{folder}", ignore=shutil.ignore_patterns("target"), copy_function=shutil.copy)
     return work
 
 
@@ -80,60 +129,126 @@ def package(folder: str) -> str:
     return re.search(r'^name\s*=\s*"([^"]+)"', open(f"{W}/{folder}/Cargo.toml").read(), re.M).group(1)
 
 
+def trimmed(text: str) -> list[str]:
+    return [line.rstrip() for line in text.rstrip().splitlines()]
+
+
+# A program that only prints the finished text is not the repaired one: run it once more with another number.
+# task: (the number in the learner's program, the new number, what it must print then, why)
+AGAIN = {
+    "fix_first_errors": (r"(\blet\s+(?:mut\s+)?turbines\s*(?::\s*\w+\s*)?=\s*)40\b", r"\g<1>20",
+                         "Turbines: 20\nCapacity: 50 MW\n",
+                         "your program prints the right text for 40 turbines, but not for 20. Keep 40 in `turbines` and "
+                         "2.5 in `rated_mw`, and let the program calculate the capacity from them."),
+}
+
+
 def run_mode(cid, folder, tasks, work, pkg):
     messages = json.load(open(f"{T}/{cid}/messages.json"))
+
+    def run(task):
+        return subprocess.run(["cargo", "run", "-q", "-p", pkg, "--bin", task], cwd=work, capture_output=True,
+                              text=True, timeout=120)
+
     for task in tasks:
+        src = f"{work}/{folder}/src/bin/{task}.rs"
+        if not os.path.isfile(src):
+            result(task, False, f"could not find src/bin/{task}.rs in {folder}/. Keep the file and its name.")
+            continue
         want = open(f"{T}/{cid}/{task}.out").read()
-        p = subprocess.run(["cargo", "run", "-q", "-p", pkg, "--bin", task], cwd=work, capture_output=True, text=True,
-                           timeout=120)
-        if p.returncode != 0 and "error" in p.stderr and "could not compile" in p.stderr:
+        p = run(task)
+        got, lines = trimmed(p.stdout), trimmed(want)
+        more = [line for line in got if line not in lines]
+        if p.returncode != 0 and "could not compile" in p.stderr:
             show_errors(folder, p.stderr)
-            result(task, False, f"src/bin/{task}.rs does not compile yet: {first_error(p.stderr)}. Read the compiler's "
-                                "message in Output, fix that line, and check again.")
+            result(task, False, stopped_by(p.stderr))
+        elif p.returncode != 0:
+            print(p.stderr[-2000:])
+            at = panic_line(p.stderr)
+            result(task, False, f"src/bin/{task}.rs stops at {at}. Fix that line, or remove it if it was only a try of "
+                                "yours." if at else f"src/bin/{task}.rs did not run to its end. The message is in Output.")
+        elif p.stdout != want and trimmed(p.stdout) == trimmed(want):
+            result(task, False, "the text is right, but there is a space too many or an empty line at the end of what "
+                                "the program prints. Look inside the quotes.", want.strip(), p.stdout.strip())
+        elif more and [line for line in got if line in lines] == lines:
+            result(task, False, f"the right lines are there, but your program also prints: {more[0]!r}. Remove what prints "
+                                "it.", want.strip(), p.stdout.strip())
         elif p.stdout != want:
             result(task, False, messages["wrong"], want.strip(), p.stdout.strip())
+        elif task in AGAIN:
+            find, put, want2, why = AGAIN[task]
+            code, n = re.subn(find, put, open(src).read(), count=1)
+            with open(src, "w") as f:
+                f.write(code)
+            p = run(task)
+            passed = n == 1 and p.stdout == want2
+            result(task, passed, messages["passed"] if passed else why, want2.strip() if not passed else None,
+                   p.stdout.strip() if not passed else None)
         else:
             result(task, True, messages["passed"])
 
 
-# For "own" chapters: the learner's test function for each task, and the bug it must catch in the reference library.
+# For "own" chapters: the learner's test function for each task, and the bugs it must catch. Each bug is one small change
+# in the reference library: (what goes wrong, the right code, the wrong code).
 OWN = {
-    "test_curve": ("power_curve_edges", "the storm stop starts above 25 m/s instead of at 25",
-                   ("wind_ms >= 25.0", "wind_ms > 25.0")),
-    "test_parse": ("parse_rejects_broken_lines", "the power error names the wind field instead",
-                   ('format!("bad power {:?}", parts[3])', 'format!("bad power {:?}", parts[2])')),
+    "test_curve": ("power_curve_edges", [
+        ("the storm stop starts above 25 m/s instead of at 25", "wind_ms >= 25.0", "wind_ms > 25.0"),
+        ("the storm stop starts at 24 m/s already", "wind_ms >= 25.0", "wind_ms >= 24.0"),
+        ("the turbine starts at 2 m/s instead of at 3", "wind_ms < 3.0", "wind_ms < 2.0"),
+        ("the power between 3 and 12 m/s is wrong", ".powi(3)", ".powi(2)"),
+    ]),
+    "test_parse": ("parse_rejects_broken_lines", [
+        ("the error for a bad power shows the text of the wind instead", 'format!("bad power {:?}", parts[3])',
+         'format!("bad power {:?}", parts[2])'),
+        ("a line with three fields is not refused with an error", "parts.len() != 4", "parts.len() > 4"),
+        ("wind and power are mixed up in the answer for a good line", "to_string(), wind, power)", "to_string(), power, wind)"),
+    ]),
 }
 
 
 def own_mode(cid, folder, tasks, work, pkg):
     """The learner wrote the tests (tests/windwatch.rs). Each test must pass on the reference library and fail when
-    the bug is planted in it."""
+    a bug is planted in it."""
     reference = open(f"{T}/{cid}/lib_reference.rs").read()
-    mine = open(f"{work}/{folder}/tests/windwatch.rs").read()
+    path = f"{work}/{folder}/tests/windwatch.rs"
+    if not os.path.isfile(path):
+        for t in tasks:
+            result(t, False, f"could not find tests/windwatch.rs in {folder}/. Keep the file and its name.")
+        return
+    mine = open(path).read()
+
+    def passes(name, lib):
+        with open(f"{work}/{folder}/src/lib.rs", "w") as f:
+            f.write(lib)
+        p = subprocess.run(["cargo", "test", "-q", "-p", pkg, "--test", "windwatch", "--", "--exact", name],
+                           cwd=work, capture_output=True, text=True, timeout=60)
+        return p.returncode == 0, p.stdout + p.stderr
+
     for t in tasks:
-        name, bug, (good, bad) = OWN[t]
+        name, bugs = OWN[t]
         if f"fn {name}(" not in mine:
             result(t, False, f"keep the test function {name} in tests/windwatch.rs.")
             continue
-        outcomes = []
-        for lib in (reference, reference.replace(good, bad)):
-            with open(f"{work}/{folder}/src/lib.rs", "w") as f:
-                f.write(lib)
-            p = subprocess.run(["cargo", "test", "-q", "-p", pkg, "--test", "windwatch", "--", "--exact", name],
-                               cwd=work, capture_output=True, text=True, timeout=200)
-            outcomes.append((p.returncode == 0, p.stdout + p.stderr))
-        (ok, log), (caught_fail, _) = outcomes[0], outcomes[1]
+        ok, log = passes(name, reference)
         if "could not compile" in log:
             show_errors(folder, log)
-            result(t, False, f"tests/windwatch.rs does not compile yet: {first_error(log)}.")
+            result(t, False, stopped_by(log, " Until then, none of your tests can run."))
+        elif not ok and "not yet implemented" in log:
+            result(t, False, f"{name} still says todo!(). Replace the todo!() with your asserts.")
         elif not ok:
-            result(t, False, f"{name} fails on the correct code. Read its assertion message in Output.")
             print(log[-1500:])
-        elif caught_fail:
-            result(t, False, f"{name} still passes when {bug}. Add asserts this bug would break (an empty test always "
-                             "passes).", "fails with the bug", "passed")
+            result(t, False, f"{name} fails on the correct code, so it expects something wrong. Its message in Output shows "
+                             "both values: left and right.")
+        elif "1 passed" not in log:
+            result(t, False, f"Cargo did not find a test called {name}. Keep #[test] above the function, and do not put it "
+                             "inside another module.")
         else:
-            result(t, True, f"Your test passes on the correct code and catches the bug where {bug}.")
+            missed = next((bug for bug, good, bad in bugs if passes(name, reference.replace(good, bad))[0]), None)
+            if missed:
+                result(t, False, f"{name} passes on the correct code, and it still passes when {missed}. Add an assert that "
+                                 "notices this.", "the test fails with this bug", "it passed")
+            else:
+                result(t, True, f"Your test passes on the correct code and catches all {len(bugs)} planted bugs.")
 
 
 def test_mode(cid, folder, tasks, work, pkg):
@@ -146,6 +261,44 @@ def test_mode(cid, folder, tasks, work, pkg):
             run_tests(folder, [t], work, pkg, {f"labbox_{t}": f"{T}/{cid}/check_{t}.rs"})
 
 
+FLOOD = 5_000_000  # bytes: a program that prints more than this prints in a loop without an end
+
+
+def limited(args: list[str], work: str, only: str = "") -> tuple[str, str, bool]:
+    """Runs the hidden test: what it printed, its errors, and whether it was stopped because it printed without an end
+    (that much text would fill the memory). An endless loop without a print is stopped by the test itself (check.rs)."""
+    env = {**os.environ, "LABBOX_ONLY": only} if only else None
+    names, end, flood = ["/tmp/check/out", "/tmp/check/err"], time.monotonic() + 200, False
+    with open(names[0], "wb") as out, open(names[1], "wb") as err:
+        p = subprocess.Popen(args, cwd=work, stdout=out, stderr=err, env=env, start_new_session=True)
+        while p.poll() is None:
+            flood = sum(map(os.path.getsize, names)) > FLOOD
+            if flood or time.monotonic() > end:
+                os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+                if not flood:
+                    raise subprocess.TimeoutExpired(args, 200)
+                break
+            time.sleep(0.05)
+    return (*(open(name, errors="replace").read() for name in names), flood)
+
+
+def why_stopped(out: str, flood: bool) -> str:
+    """The test program ended before it could judge a task. What did the learner's code do?"""
+    if flood:
+        return "your code prints without an end, so Check stopped it. Is there a loop that never ends?"
+    if "has overflowed its stack" in out:
+        return ("your function calls itself again and again, until the memory for calls (the stack) is full. Does each call get "
+                "a smaller piece than the one before, and is there a case without another call?")
+    if "signal: 9" in out:
+        return "your code used up all the memory, so it was stopped. Is there a loop that adds to a list and never ends?"
+    m = re.search(r"\(exit (?:status|code): (\d+)\)", out)
+    if m:
+        return (f"your code ended the whole program (exit code {m.group(1)}) before Check was done. Is there a "
+                "`std::process::exit` in it?")
+    return "the checks could not finish; see Output."
+
+
 def run_tests(folder, tasks, work, pkg, targets):
     os.makedirs(f"{work}/{folder}/tests", exist_ok=True)
     for name, src in targets.items():
@@ -154,30 +307,36 @@ def run_tests(folder, tasks, work, pkg, targets):
     args = ["cargo", "test", "-q", "-p", pkg]
     for name in targets:
         args += ["--test", name]
-    p = subprocess.run(args + ["--", "--nocapture", "--test-threads=1"], cwd=work, capture_output=True, text=True,
-                       timeout=200)
+    args += ["--", "--nocapture", "--test-threads=1"]
+
+    def results(out: str) -> set[str]:
+        # The mark may stand behind something that the learner's code printed without a line break, like print!("x").
+        lines = [line[line.index("@@RESULT "):] for line in out.splitlines() if "@@RESULT " in line]
+        for line in lines:
+            print(line, flush=True)
+        return {json.loads(line[9:])["task"] for line in lines}
+
+    out, err, flood = limited(args, work)
+    done = results(out)
+    missing = [t for t in tasks if t not in done]
+    if missing and "could not compile" in err:
+        show_errors(folder, err)
+        text, file, _ = first_error(err)
+        for t in missing:
+            if file.startswith("tests/labbox_"):  # the learner's crate compiled; the check cannot reach what it needs
+                result(t, False, f"your code compiles, but what the check needs is not there yet: {text}. "
+                                 "Compare the names and types with the task, and see that they are `pub`.")
+            else:
+                result(t, False, stopped_by(err, " Until then, your functions cannot be tested."))
+    else:
+        for t in missing:  # one task stopped the whole test: judge each of the others alone
+            if len(tasks) > 1:
+                out, err, flood = limited(args, work, only=t)
+            if len(tasks) == 1 or t not in results(out):
+                print(out[:500] if flood else (out + err)[-2000:])
+                result(t, False, why_stopped(out + err, flood))
     for name in targets:
         os.remove(f"{work}/{folder}/tests/{name}.rs")
-    out = p.stdout + p.stderr
-    lines = [l for l in out.splitlines() if l.startswith("@@RESULT ")]
-    for l in lines:
-        print(l, flush=True)
-    reported = {json.loads(l[9:])["task"] for l in lines}
-    missing = [t for t in tasks if t not in reported]
-    if missing and "could not compile" in out:
-        show_errors(folder, p.stderr)
-        err = first_error(p.stderr)
-        for t in missing:
-            if "(tests/labbox_" in err:  # the learner's crate compiled; the check cannot reach what it needs
-                result(t, False, f"your code compiles, but the check cannot use it: {err.split(' (tests/')[0]}. "
-                                 "Check that the name exists, is `pub`, and is where the task says.")
-            else:
-                result(t, False, f"your code in {folder}/ does not compile yet: {err}. Read the compiler's message in "
-                                 "Output: it says which line, and usually how to fix it.")
-    elif missing:
-        print(out[-2000:])
-        for t in missing:
-            result(t, False, "the checks could not finish; see Output.")
 
 
 for cid, folder, mode, tasks in CHAPTERS:

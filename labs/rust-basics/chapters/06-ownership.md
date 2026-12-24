@@ -23,57 +23,93 @@ A running program keeps its data in two places:
 | speed | very fast: push on, pop off | slower: the program asks for a block of memory |
 | cleaned up | automatically, when the function ends | by whoever owns it |
 
-A `Vec<f64>` (a growable list of `f64`, chapter 13 covers it fully; `vec![...]` makes one) is two things: a small part
-on the stack (where the numbers are, how many, how much room) and the numbers themselves on the heap.
+Two types from the right column appear all over this chapter:
+
+- A **`Vec<f64>`** (say "vector") is a list of `f64` numbers that can grow. `vec![2100.0, 2250.0]` makes one. Chapter 13
+  covers it fully.
+- A **`String`** is a text that can grow. `String::from("Kutch Coast")` makes one. Chapter 8 covers it.
+
+Both are two things: a small part on the stack (where the data is, how much there is, how much room there is) and the
+data itself on the heap.
 
 :::diagram{name="rs-move"}
 A move copies the small stack part and makes the old name unusable; the heap data is never copied and never freed twice.
 :::
 :::
 
-:::step{type=concept title="Three rules, and the move" file="06-ownership/src/lib.rs" line="3-9"}
+:::step{type=concept title="Three rules, and the move" file="06-ownership/examples/moved.rs" line="3-7"}
 Rust's ownership rules are short:
 
 1. Every value has one **owner** (a variable).
 2. There is only ever **one** owner at a time.
 3. When the owner goes out of scope (its `{ }` block ends), the value is **dropped**: its memory is given back.
 
-So what does `let backup = log;` do with a vector? It cannot make two owners. It **moves** the vector: `backup` now
-owns it, and `log` can no longer be used. Try, and the compiler explains:
+So what does the second line here do?
 
-```text
-error[E0382]: borrow of moved value: `log`
- --> 06-ownership/src/bin/moved.rs:4:16
+```rust
+let site = String::from("Kutch Coast");
+let label = site;
+println!("{site}: {label}");
+```
+
+It cannot make two owners. It **moves** the text: `label` now owns it, and `site` can no longer be used. The third line
+uses it anyway, and the compiler explains:
+
+```
+error[E0382]: borrow of moved value: `site`
+ --> 06-ownership/examples/moved.rs:6:16
   |
-2 |     let log = vec![2100.0, 2250.0];
-  |         --- move occurs because `log` has type `Vec<f64>`, which does not implement the `Copy` trait
-3 |     let backup = log;
-  |                  --- value moved here
-4 |     println!("{log:?} {backup:?}");
-  |                ^^^ value borrowed here after move
+4 |     let site = String::from("Kutch Coast");
+  |         ---- move occurs because `site` has type `String`, which does not implement the `Copy` trait
+5 |     let label = site;
+  |                 ---- value moved here
+6 |     println!("{site}: {label}");
+  |                ^^^^ value borrowed here after move
   |
 help: consider cloning the value if the performance cost is acceptable
   |
-3 |     let backup = log.clone();
+5 |     let label = site.clone();
   |                     ++++++++
 ```
 
-Without that rule both names would point at one heap block, and at the end both would free it: a "double free", one of
-C's classic crashes. `.clone()` makes a real second copy of the heap data, when you really want two.
+Read it from the top. Line 4: a `String` moves when you assign it. Line 5: here it moved. Line 6: here you used the old
+name. The help offers a way out: **`.clone()`** makes a real second copy of the heap data. Then there are two texts, each
+with its own owner, and both names work.
 
-Small fixed-size values (numbers, `bool`, `char`) are **Copy**: assigning them copies them, and nothing moves. That is
-why `let also_rated = rated;` leaves `rated` usable.
+Without the rule, both names would point at one heap block, and at the end both would free it: a "double free", one of
+C's classic crashes.
+
+Small values of a fixed size (numbers, `bool`, `char`) are **Copy**: assigning them copies them, and nothing moves. After
+`let also_rated = rated;` with a number, both names work.
+
+(This program is `examples/moved.rs`. You can run it after the next task. Until then nothing in this chapter builds, and
+you are about to see why.)
 :::
 
-:::step{type=task task=fix_moved_value title="Your turn: a backup that is really a copy" file="06-ownership/src/lib.rs" line="3-9"}
-`with_backup` does not compile: it uses `log` after moving it into `backup`. Change `let backup = log;` to
-`let backup = log.clone();`.
+:::step{type=task task=fix_moved_value title="Your turn: a backup that is really a copy" file="06-ownership/src/lib.rs" line="3-8"}
+`with_backup` gets a log and should return it twice, as a tuple: one log to work with, and one as a backup. But the file
+does not compile. Ask the compiler why:
 
-Press **Check**. (This crate does not compile until this is fixed, so do this task first.)
+```bash run
+cd /workspace/06-ownership && cargo check
+```
 
-Before you fix it, run `cargo check` in this folder and read what the compiler says about your own file: we got
-`error[E0382]: use of moved value: log`, pointing at `src/lib.rs:8:6`, the `log` in `(log, backup)`. Same error as
-above, in your code. Add `.clone()` and run `cargo check` again: the error is gone.
+You get the same kind of error as in the last step, this time about your own code: "use of moved value: `log`". Find the
+three places it points at: where `log` comes in, where it moved, and where it was used afterwards.
+
+Repair the function so that it returns **two separate** logs with the same readings. Someone who changes the first one
+must not change the backup. Check tries exactly that.
+
+Run `cargo check` again until it reports no error. Then see your function at work:
+
+```bash run
+cd /workspace/06-ownership && cargo run -q
+```
+
+The first line should be `working: [], backup: [2100.0, 2250.0, 1980.0]`. The program empties the working log, and the backup
+keeps its three readings. After that line it stops at the `todo!` of the next task.
+
+Press **Check**. Do this task first: as long as this file does not compile, nothing else in the chapter runs.
 :::
 
 :::step{type=history title="malloc, garbage collectors, and a third way"}
@@ -110,61 +146,94 @@ John McCarthy at Stanford.
 :::
 :::
 
-:::step{type=concept title="Ownership into and out of functions" file="06-ownership/src/lib.rs" line="11-15"}
-Passing a value to a function moves it into the function, exactly like `let`. Returning a value moves it out again:
+:::step{type=concept title="Ownership into and out of functions" file="06-ownership/examples/give_back.rs" line="3-12"}
+Passing a value to a function moves it into the function, exactly like `let`. Returning a value moves it out again. Here
+a text goes in, gets a unit, and comes back:
 
 ```rust
-pub fn add_reading(mut log: Vec<f64>, kw: f64) -> Vec<f64> {
-    log.push(kw);   // the function owns log now, and may change it (mut)
-    log             // ...and gives it back to the caller
+fn with_unit(mut text: String) -> String {
+    text.push_str(" kW");
+    text
 }
 
-let log = add_reading(log, 2400.0);   // log moves in, a log comes back, shadowing the old name
+let power = String::from("2400");
+let power = with_unit(power);
 ```
 
-This works, but moving everything in and out is clumsy. Chapter 7 shows the everyday way: lend the value instead.
-:::
-
-:::step{type=task task=add_reading title="Your turn: take, change, give back" file="06-ownership/src/lib.rs" line="11-15"}
-Finish `add_reading`: `log.push(kw);` then return `log` as the last expression.
+- `with_unit(power)` moves the text into the function. Its owner is now the parameter `text`.
+- `text.push_str(" kW")` adds text at the end. A function that owns a value may change it, but its own variable has to
+  say so, like any variable: that is the `mut` in front of `text`.
+- The last line gives the text back. The caller shadows the old name with what comes back.
 
 ```bash run
-cd /workspace/06-ownership && cargo run --bin ch06-ownership
+cd /workspace/06-ownership && cargo run -q --example give_back
 ```
 
-Press **Check**.
+```text
+2400 kW
+```
 
-Why `mut log` in the parameter list? Owning a value does not yet allow changing it: the function's own variable
-`log` must be `mut`, like any `let mut`. We tried it without the `mut`: `error[E0596]: cannot borrow log as mutable,
-as it is not declared as mutable`, with a `help:` that adds it back. The starter already has the `mut`; keep it.
+A `String` grows with `push_str`. A `Vec` grows with **`push`**, which puts one value at the end of the list:
+`speeds.push(12.4);`.
+
+Moving everything in and out is clumsy, though. Chapter 7 shows the everyday way: lend the value instead.
+:::
+
+:::step{type=task task=add_reading title="Your turn: take, change, give back" file="06-ownership/src/lib.rs" line="10-14"}
+Finish `add_reading(log, kw)`. It takes over a log, puts the new reading `kw` at its end, and gives the log back.
+
+| The log | The new reading | What comes back |
+|---|---|---|
+| `[2100.0]` | 2400.0 | `[2100.0, 2400.0]` |
+| empty | 5.0 | `[5.0]` |
+
+One thing is missing in the first line of the function, and you will find it when you compile. This is what we got on
+this lab's machine:
+
+```
+error[E0596]: cannot borrow `log` as mutable, as it is not declared as mutable
+```
+
+Look at the first line of `with_unit` again. Owning a value does not yet allow changing it.
+
+```bash run
+cd /workspace/06-ownership && cargo run -q
+```
+
+The line `T07 log:` should end with the new reading, 2400.0. Press **Check**.
 :::
 
 :::step{type=try title="Moves, a clone, and a copy"}
+```bash run
+cd /workspace/06-ownership && cargo run -q
+```
+
 ```text
-$ cargo run -q --bin ch06-ownership
+working: [], backup: [2100.0, 2250.0, 1980.0]
 T07 log: [2100.0, 2250.0, 1980.0, 2400.0]
-working: [], backup: [2100.0, 2250.0, 1980.0, 2400.0]
 rated 2500, also 2500
 site: Kutch Coast
 ```
 
-- The log moved into `add_reading` and came back with 2400 added.
-- `with_backup` cloned it: emptying the working copy left the backup untouched, so they really are two vectors.
+Read it next to `main.rs`:
+
+- `with_backup` copied the log: emptying the working copy left the backup untouched, so they really are two vectors.
+- The backup moved into `add_reading` and came back with 2400 added.
 - `rated` is a number, so `also_rated = rated` copied it, and both are still usable.
 - `site` is a `String`, which lives on the heap like a `Vec`, so `name = site` moved it; `site` cannot be printed
   after that line.
 
-None of this costs anything when the program runs. Every check happened when it was compiled. (Re-run tonight: the
-same four lines.)
+The rules cost nothing when the program runs: every one of them was checked when it was compiled. Only the copy you asked
+for, the clone, takes time.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 `let a = String::from("T07"); let b = a; println!("{a}");` What happens?
 :::
-- [ ] It prints T07
-- [x] It does not compile: `a` was moved into `b`
-- [ ] It prints an empty line
+- [ ] It prints `T07`: `a` and `b` are two names for one text
+- [x] It does not compile: the text has moved to `b`
+- [ ] It prints an empty line: `a` is empty after the move
 :::explain
 A `String` owns heap memory, so assigning it moves it. `let b = a.clone();` keeps both.
 :::
@@ -174,11 +243,11 @@ A `String` owns heap memory, so assigning it moves it. `let b = a.clone();` keep
 :::question
 When is a `Vec`'s memory given back?
 :::
-- [ ] When a garbage collector notices
+- [ ] When the garbage collector finds it
+- [ ] When the whole program ends
 - [x] When its owner goes out of scope
-- [ ] When the program ends
 :::explain
-Rust inserts the clean-up at the end of the owner's block, when compiling.
+The compiler puts the clean-up at the end of the owner's block. There is no garbage collector.
 :::
 :::
 
@@ -186,9 +255,9 @@ Rust inserts the clean-up at the end of the owner's block, when compiling.
 :::question
 Why can `let y = x;` with `x: u32` leave `x` usable?
 :::
-- [x] `u32` is Copy: small, fixed-size values are copied, not moved
-- [ ] Numbers cannot be moved by accident
-- [ ] Because of `mut`
+- [x] A `u32` is Copy: it is small and has a fixed size, so it is copied
+- [ ] Numbers have no owner, so the rules skip them
+- [ ] The compiler quietly adds a `mut` to `x`
 :::explain
 Copying four bytes is cheap and safe; copying a heap block silently would be neither, so `Vec` and `String` move.
 :::

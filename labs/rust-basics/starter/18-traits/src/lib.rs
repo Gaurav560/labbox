@@ -1,5 +1,4 @@
 //! Chapter 18: traits. Shared behaviour that many types can have.
-use std::fmt;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reading {
@@ -14,12 +13,7 @@ impl Reading {
     }
 }
 
-// TODO (task impl_display): implement fmt::Display for Reading, so println!("{r}") prints "T07: 12.4 m/s, 2100 kW":
-//   impl fmt::Display for Reading {
-//       fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-//           write!(f, "{}: {:.1} m/s, {:.0} kW", self.turbine, self.wind_ms, self.power_kw)
-//       }
-//   }
+// TODO (task impl_display): make Reading printable with {}, like this: "T07: 12.4 m/s, 2100 kW".
 
 /// Anything on a turbine that Windwatch can read.
 pub trait Sensor {
@@ -55,8 +49,7 @@ pub struct PowerMeter {
     pub kw: f64,
 }
 
-// TODO (task impl_sensor): implement Sensor for PowerMeter, like Anemometer above: id gives
-//   format!("{} power meter", self.turbine), value gives self.kw, unit gives "kW".
+// TODO (task impl_sensor): a PowerMeter is a Sensor too. T07's says "T07 power meter reads 2100.0 kW".
 
 /// One line per sensor, whatever kind each one is.
 pub fn report(sensors: &[Box<dyn Sensor>]) -> Vec<String> {

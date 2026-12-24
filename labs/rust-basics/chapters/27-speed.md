@@ -13,43 +13,83 @@ borrow from the text.
 :::
 :::
 
-:::step{type=concept title="Slicing, not splitting" file="27-speed/src/lib.rs" line="4-11"}
+:::step{type=concept title="Slicing, not splitting" file="27-speed/examples/settings.rs" line="2-17"}
 The usual way to read a line is to split it into a list of fields:
 
 ```rust
-let fields: Vec<String> = line.split(',').map(|f| f.to_string()).collect();   // a Vec and 4 Strings per line
+let line = "T07,2026-11-24 10:10,12.4,2100";
+let fields: Vec<String> = line.split(',').map(|field| field.to_string()).collect();
 ```
 
-That is five memory allocations for every line, half a million times over, only to read two fields. The fast way
-looks only for the commas it needs:
+For this one line, the program asks for five new pieces of memory on the heap (chapter 6): one for the `Vec` and one for each of
+the four `String`s. (We counted them.) Each such request is an **allocation**. One is cheap. Half a million lines make more than
+two and a half million of them, only to read two fields of each line.
+
+There is a way without any. Two methods cut a text in two, and both give back slices (chapter 8), so nothing is copied. A slice
+is only a start and a length. Here is the first one, on a line of a settings file:
 
 ```rust
-let (turbine, rest) = line.split_once(',')?;     // "T07" and "2026-11-24 10:10,12.4,2100"
-let (_, power) = rest.rsplit_once(',')?;         // the last field: "2100"
-Some((turbine, power.trim().parse().ok()?))
+/// A line of a settings file: "low_kw = 200" gives Some(("low_kw", 200)). The name is a slice of the line.
+fn setting(line: &str) -> Option<(&str, u32)> {
+    let (name, value) = line.split_once('=')?;
+    let value = value.trim().parse().ok()?;
+    Some((name.trim(), value))
+}
 ```
 
-`split_once` and `rsplit_once` return **slices** of the line (chapter 8): two numbers each, a start and a length, and
-nothing is copied. The function's type, `fn turbine_and_power(line: &str) -> Option<(&str, f64)>`, says so: the
-turbine it returns borrows from the line (chapter 19's elision connects them).
+- `line.split_once('=')` looks for the **first** `=`. It gives `Some` with the text before it and the text after it, or `None`
+  if there is none. The `?` hands the `None` on (chapter 17).
+- `value.trim().parse()` gives a `Result`. `.ok()` turns a `Result` into an `Option`: the number stays, an error becomes `None`.
+  So the same `?` works again. The compiler knows from the return type that a `u32` is wanted.
+- The return type says `Option<(&str, u32)>`: the name points into the line. Its lifetime is connected to the line by itself
+  (chapter 19).
+
+The second method, `rsplit_once`, comes from the **right** and cuts at the **last** place. With a path you see the difference:
+
+```rust
+let path = "data/2026/t07.log";
+println!("from the left:  {:?}", path.split_once('/'));
+println!("from the right: {:?}", path.rsplit_once('/'));
+```
+
+```bash run
+cd /workspace/27-speed && cargo run -q --example settings
+```
+
+```text
+Some(("low_kw", 200))
+None
+None
+from the left:  Some(("data", "2026/t07.log"))
+from the right: Some(("data/2026", "t07.log"))
+```
+
+The two `None` lines are the settings `low_kw = many`, whose value is no number, and `low_kw`, which has no `=`.
 :::
 
-:::step{type=task task=fast_parse title="Your turn: parse by slicing" file="27-speed/src/lib.rs" line="4-11"}
-Finish `turbine_and_power(line)` with the three lines above: `split_once(',')`, then `rsplit_once(',')` on the rest,
-then parse the power. Each `?` turns a line without enough commas, or with a bad number, into `None`.
+:::step{type=task task=fast_parse title="Your turn: parse by slicing" file="27-speed/src/lib.rs" line="4-9"}
+Finish `turbine_and_power(line)`. A log line has four fields, but the total needs only the first and the last: the turbine, and
+the power as a number.
 
-Step by step:
+| The line | Return |
+|---|---|
+| `T07,2026-11-24 10:10,12.4,2100` | `Some(("T07", 2100.0))` |
+| `T07,2026-11-24 10:10,12.4, 2100 ` with spaces around the power | the same |
+| `T07,x,1,22O0`: the power has a letter O in it | `None` |
+| `T07`: no comma | `None` |
 
-1. In `27-speed/src/lib.rs`, delete the TODO and the placeholder lines in `turbine_and_power`.
-2. `let (turbine, rest) = line.split_once(',')?;` splits at the **first** comma: `turbine` is `"T07"`, `rest` the
-   other three fields.
-3. `let (_, power) = rest.rsplit_once(',')?;` splits `rest` at its **last** comma (the `r` is for "from the right").
-   `_` throws away the middle part: the time and the wind.
-4. `Some((turbine, power.trim().parse().ok()?))`. `trim()` removes spaces, `parse()` gives a `Result`, and `.ok()?`
-   turns a bad number into `None` for the whole function. Rust knows to parse an `f64` from the return type.
+The turbine has to be a slice of the line, not a copy. Think about the commas: one of the two fields ends at the first comma, and
+the other one begins after the last. You do not need what is in between; `_` is the name for something you throw away.
 
-The usual slip: **`split_once` twice.** The second split then stops at the first comma of `rest`, so `power` is
-`"12.4,2100"`, which is not a number: every line gives `None`, and Check asks whether you split from the right.
+```bash run
+cd /workspace/27-speed && cargo run -q --release
+```
+
+The first line should be `one line: Some(("T07", 2100.0))`. Then the program writes its test file, which takes a moment, and
+stops at the next task's `todo!`.
+
+The usual slip, tried on this lab's machine: `split_once` for both cuts. The second one then stops at the first comma that is
+left, so the "power" still has commas in it and is no number. Every line gives `None`, and Check asks from which side you cut.
 
 Press **Check**.
 :::
@@ -68,8 +108,8 @@ for the same traffic, across a network that handles a large share of the web's r
 **Ruff** are written in Rust and called from Python, which is how a lot of Rust reaches people who never write it.
 
 :::solved
-**Speed you can bill.** On rented servers, CPU time and memory are money; a program that needs a sixth of the CPU
-needs a sixth of the servers.
+**Speed you can bill.** On rented servers, CPU time and memory are money. A program that needs a sixth of the CPU gets by
+with about a sixth of the servers.
 :::
 
 :::timeline
@@ -85,139 +125,180 @@ Server racks in a data centre in Amaravati, India.
 :::
 :::
 
-:::step{type=concept title="Keys that borrow" file="27-speed/src/lib.rs" line="13-20"}
+:::step{type=concept title="Keys that borrow" file="27-speed/examples/parts.rs" line="2-18"}
+The energy has to be added up for each turbine, so you need a `HashMap` (chapter 14). There, the keys were `String`s. They do not
+have to be. This function counts the words of a text, and its keys are slices of that text:
+
 ```rust
-pub fn energy_by_turbine(text: &str) -> HashMap<&str, f64> {
-    let mut totals = HashMap::new();
-    for line in text.lines() {
-        if let Some((turbine, kw)) = turbine_and_power(line) {
-            *totals.entry(turbine).or_insert(0.0) += kw * 10.0 / 60.0;   // ten minutes a reading: kWh
-        }
+use std::collections::HashMap;
+
+/// How often each word stands in a text. The keys are slices of the text, so no word is copied.
+fn count_words(text: &str) -> HashMap<&str, u32> {
+    let mut counts = HashMap::new();
+    for word in text.split_whitespace() {
+        *counts.entry(word).or_insert(0) += 1;
     }
-    totals
+    counts
 }
 ```
 
-The map's keys are `&str`: slices of `text`. 518,400 lines, 40 turbines, and not one `String` is made for a key; the
-map stores 40 slices that point into the file's text. The return type, `HashMap<&str, f64>`, tells every caller the
-map may not outlive `text`, and the compiler holds them to it. In Python every line becomes a new string object, and
-every field another.
+`split_whitespace` hands out the words, each one a `&str`. The first time a word comes, `entry(word).or_insert(0)` puts it into the
+map, with a count of 0. Every later time it finds the same key again, because `&str` keys are compared by their text.
+
+```bash run
+cd /workspace/27-speed && cargo run -q --example parts
+```
+
+```text
+3 kinds of parts
+bolt: 3, fuse: 2, cable: 1
+```
+
+Six words, three keys, and no `String` anywhere. The return type, `HashMap<&str, u32>`, tells every caller what this costs: the map
+points into `text`, so it may not live longer than `text`. The compiler sees to it.
+
+For the log it is the same picture, only bigger: 518,400 lines, 40 turbines, and 40 keys that point into the text of the file.
 
 :::diagram{name="rs-speed"}
 One 16 MB string; every key in the map is a slice pointing into it, so totalling half a million lines copies nothing.
 :::
 :::
 
-:::step{type=task task=borrowed_keys title="Your turn: total by turbine" file="27-speed/src/lib.rs" line="13-20"}
-Finish `energy_by_turbine(text)` as above: make the map `mut`, and for each line that `turbine_and_power` accepts, add
-`kw * 10.0 / 60.0` to `*totals.entry(turbine).or_insert(0.0)`.
+:::step{type=task task=borrowed_keys title="Your turn: total by turbine" file="27-speed/src/lib.rs" line="11-16"}
+Finish `energy_by_turbine(text)`. `text` is a whole log file, with one reading on each line. Return a map from each turbine to its
+energy in kWh.
 
-Step by step:
+| The text | The map |
+|---|---|
+| two lines of T07 with 2100 and 2400 kW | T07: 750.0 |
+| T07 with 2100, T12 with 140, T07 with 2180 | T07: 713.3, T12: 23.3 |
+| a line that `turbine_and_power` cannot read | nothing is added |
 
-1. Change `let totals` to `let mut totals` and delete the TODO and `let _ = text;`.
-2. `for line in text.lines() {`: `lines()` gives each line as a slice of `text`, without the newline.
-3. `if let Some((turbine, kw)) = turbine_and_power(line) {`: lines the parser rejects are skipped.
-4. `*totals.entry(turbine).or_insert(0.0) += kw * 10.0 / 60.0;`. `entry(turbine)` finds the turbine's place in the
-   map, `or_insert(0.0)` creates it at zero the first time, and the `*` reaches the number to add to. A reading is the
-   power over ten minutes, a sixth of an hour, so `kw * 10.0 / 60.0` is the energy in kWh (2,100 kW for ten minutes is
-   350 kWh).
-
-The usual slip: **`entry(turbine.to_string())`.** That makes a `String` per line again, and the map then has `String`
-keys, which no longer matches the return type:
-
-```text
-16 |             *totals.entry(turbine.to_string()).or_insert(0.0) += kw * 10.0 / 60.0;
-   |              ------       ------------------- this argument has type `String`...
-   |              |
-   |              ... which causes `totals` to have type `HashMap<String, f64>`
-...
-19 |     totals
-   |     ^^^^^^ expected `HashMap<&str, f64>`, found `HashMap<String, f64>`
-```
+A reading stands for ten minutes, a sixth of an hour. So 2,100 kW is 350 kWh, as in chapter 14. Your function from the first task
+reads the lines for you, and `text.lines()` hands them out, each one a slice of `text`. The keys of the map are the slices that you
+get, without a copy.
 
 ```bash run
 cd /workspace/27-speed && cargo run -q --release
 ```
 
+You should see 518,400 lines, 40 turbines, and `T07: 2696858 kWh`.
+
+The usual slip, tried on this lab's machine: turning the key into a `String` first, as chapter 14 did. That is a copy for every
+line, and it does not fit the return type. The compiler says "expected `HashMap<&str, f64>`, found `HashMap<String, f64>`".
+
+Press **Check**. It also looks whether the keys point into the text.
+:::
+
+:::step{type=try title="The race" file="27-speed/examples/copying.rs" line="7-25"}
+Four versions do the same job on the same file: read 16 MB, and add up the energy of each turbine. (The first run of your program
+wrote the file, `data/quarter.log`. Writing it is not part of the measured time.)
+
+Yours, with slices:
+
+```bash run
+cd /workspace/27-speed && cargo run -q --release
+```
+
+```text
+one line: Some(("T07", 2100.0))
+518400 lines, 16 MB, 40 turbines
+T07: 2696858 kWh
+read and totalled in 26.5 ms
+```
+
+The same in Rust, but with a `Vec<String>` for every line and a `String` for every key. Open the file and compare it with yours:
+
+```bash run
+cd /workspace/27-speed && cargo run -q --release --example copying
+```
+
+```text
+T07: 2696858 kWh
+read and totalled in 72.3 ms
+```
+
+The old script in Python:
+
 ```bash run
 cd /workspace/27-speed && python3 compare.py
 ```
 
-Press **Check**.
-:::
-
-:::step{type=try title="The race"}
-The first run writes `data/quarter.log` (16,174,088 bytes); then each program reads the 16 MB file and totals it. We
-ran each one several times on a lab machine; the times here are typical:
-
 ```text
-$ cargo run -q --release
-518400 lines, 16 MB, 40 turbines
 T07: 2696858 kWh
-read and totalled in 27.3 ms
-$ cargo run -q --release
-518400 lines, 16 MB, 40 turbines
-T07: 2696858 kWh
-read and totalled in 27.0 ms
-$ python3 compare.py
-T07: 2696858 kWh
-read and totalled in 182.0 ms
-$ cargo run -q
-518400 lines, 16 MB, 40 turbines
-T07: 2696858 kWh
-read and totalled in 176.5 ms
+read and totalled in 186.0 ms
 ```
 
-| Version | Time | Against Rust release |
-|---|---|---|
-| Rust, `--release`, slices and borrowed keys | 26 to 28 ms | 1 × |
-| Rust, `--release`, a `Vec<String>` and a `String` key per line | 76 to 77 ms | about 2.9 × slower |
-| Rust, debug build | 177 to 179 ms | about 6.5 × slower |
-| Python 3.12, the same job | 179 to 186 ms | about 6.7 × slower |
+And yours again, but as a debug build, without `--release`:
 
-The same answer every time, 2,696,858 kWh for T07. Rust in release is **6.7 times** faster than Python here, which is
-typical for simple text work; arithmetic in plain Python loops often shows 20 to 100 times. The second row is the same Rust
-program written the copying way (each line split into a `Vec<String>`, and a `String` key cloned for the map), timed
-in the same session: almost three times as slow. Copying alone cost about 50 ms here, a third of the gap to Python. And a debug build is as slow as Python: always measure with
-`--release` (chapter 21).
+```bash run
+cd /workspace/27-speed && cargo run -q
+```
+
+```text
+one line: Some(("T07", 2100.0))
+518400 lines, 16 MB, 40 turbines
+T07: 2696858 kWh
+read and totalled in 187.2 ms
+```
+
+Your times will differ, because the server also works for others. So we ran each version 24 times in a lab machine and took the
+**fastest** run of each, the one that was disturbed least:
+
+| Version | Fastest of 24 runs | Against your version |
+|---|---|---|
+| Rust, `--release`, slices | 25 ms | 1 × |
+| Rust, `--release`, copying every field | 68 ms | 2.7 × |
+| Python 3.12 | 176 ms | 7 × |
+| Rust, debug build, slices | 187 ms | 7.4 × |
+
+The answer is the same every time: 2,696,858 kWh for T07. Three things to take away:
+
+- Rust is about **seven times** as fast as Python here. For simple work on text that is a usual result. Calculations in plain Python
+  loops often show a bigger gap.
+- Copying alone cost 43 ms, although both Rust programs do the same work. That is more than half of the slower program's time.
+- A debug build is as slow as Python. Always measure with `--release` (chapter 21).
 
 For one file, the difference is a fraction of a second. For a server that does this work all day, it is the difference
-between one machine and six or seven.
+between one machine and seven.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-Could `energy_by_turbine` return its map after the text it was given has been dropped?
+Could `energy_by_turbine` return its map, and the caller drop the text and keep the map?
 :::
-- [ ] Yes, the keys were copied
-- [x] No: the keys are slices of the text, so the compiler stops the map from outliving it
-- [ ] Only in release builds
+- [ ] Yes, because the map owns its keys and its values
+- [x] No, because the keys are slices of the text
+- [ ] Yes, but only in a release build, where the text stays in memory
 :::explain
-`HashMap<&str, f64>` borrows from `text`. If the map must live longer, make `String` keys once per turbine, not per line.
+`HashMap<&str, f64>` borrows from `text`, and the compiler refuses to drop the text first. If the map must live longer, make a
+`String` once for each of the 40 turbines at the end, and not for each line.
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Where did the slower Rust version lose its time?
+Where does the copying version lose its time?
 :::
-- [ ] Parsing the numbers
-- [x] Allocating a `Vec` and four `String`s for each of half a million lines
-- [ ] Reading the file
+- [ ] It reads the file twice, once for each kind of field
+- [ ] It turns all four fields of a line into numbers
+- [x] It asks for new memory several times for every line
 :::explain
-Allocation is cheap once and expensive half a million times. Slices avoid it.
+Six allocations for each of half a million lines: a `Vec`, four `String`s, and one more `String` for the key. Each of them also has
+to be given back.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why compare in release, never in debug?
+Why should you never judge the speed of a program by its debug build?
 :::
-- [x] Debug builds skip optimisation, and can be slower than Python, as the table shows
-- [ ] Debug builds give wrong answers
-- [ ] Python runs in release mode too
+- [x] It is built to be debugged, without the compiler's optimisations
+- [ ] It rounds the measured times to whole milliseconds
+- [ ] It leaves out the checks for overflow, so it looks too fast
 :::explain
-Release is what users run. A debug timing measures something nobody uses.
+The table shows it: the same code took 25 ms and 187 ms. (The last answer has it the wrong way round: overflow is checked in the
+debug build, chapter 3.) What your users run is the release build, so measure that one.
 :::
 :::
 
@@ -245,6 +326,6 @@ You can now:
 Next, chapter 28, the last: Windwatch as a web service.
 
 :::photo{src="/lesson-images/rust/rs-27-notes.webp" alt="Handwritten notes about speed: split_once: a slice, no copy; HashMap of &str keys borrows; 27 ms Rust, 182 ms Python; Copying cost 2x; Measure with --release" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. The times on it come from an earlier run; the table in "The race" is newer.
 :::
 :::

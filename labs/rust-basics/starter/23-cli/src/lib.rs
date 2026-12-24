@@ -1,7 +1,6 @@
 //! Chapter 23: Windwatch as a command-line tool. Arguments with clap, a CSV log with csv and serde.
 use std::path::{Path, PathBuf};
 
-use anyhow::Context;
 use clap::Parser;
 use serde::Deserialize;
 
@@ -12,9 +11,8 @@ pub struct Args {
     /// The log file: CSV with the header turbine,time,wind_ms,power_kw
     pub file: PathBuf,
 
-    // TODO (task cli_args): these two are meant to be options, written --turbine T07 and --low-kw 150. Without
-    //   `long`, clap reads them as more positional arguments (windwatch farm.csv T07 150). Add  #[arg(long)]  above
-    //   turbine, and change low_kw's line to  #[arg(long, default_value_t = 200.0)]. Doc comments become --help.
+    // TODO (task cli_args): these two are positions now (windwatch farm.csv T07 150). Make them options with names:
+    //   windwatch farm.csv --turbine T07 --low-kw 150. Both can be left out; then low_kw is still 200.
     /// Only this turbine, like T07
     pub turbine: Option<String>,
 
@@ -34,12 +32,9 @@ pub struct Reading {
 
 /// Every row of a CSV log, or an error that names the file and the row.
 pub fn read_readings(path: &Path) -> anyhow::Result<Vec<Reading>> {
-    // TODO (task read_csv): open the file with csv::Reader::from_path(path), adding
-    //   .with_context(|| format!("cannot open {}", path.display()))?. Then for row in reader.deserialize(), turn
-    //   each row into a Reading with  let reading: Reading = row.with_context(|| format!("bad row in {}",
-    //   path.display()))?;  and push it. Return Ok(readings).
-    let _ = path;
-    todo!()
+    // TODO (task read_csv): give every row of the file as a Reading, in the order of the file. A file that cannot be
+    //   opened says "cannot open <path>", a broken row says "bad row in <path>", each with the cause kept behind it.
+    todo!("read {}", path.display())
 }
 
 /// The report the program prints.

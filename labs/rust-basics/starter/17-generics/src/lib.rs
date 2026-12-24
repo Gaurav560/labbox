@@ -2,9 +2,8 @@
 
 /// The largest item of any list whose items can be compared and copied: power readings, fault codes, hours.
 pub fn largest<T: PartialOrd + Copy>(items: &[T]) -> Option<T> {
-    // TODO (task largest): start with  let mut best = *items.first()?;  (the ? returns None for an empty list),
-    //   keep the largest in  for &item in items { ... }, and return Some(best). Works for any T the bounds allow.
-    todo!()
+    // TODO (task largest): the largest item, or None for an empty list. Use only what the two bounds allow.
+    todo!("the largest of {} items", items.len())
 }
 
 /// A named series of values of any one type: kW readings (f64), fault codes (u16), ...
@@ -25,8 +24,7 @@ impl<T: PartialOrd + Copy> Series<T> {
 
     /// The series' largest value, if it has any.
     pub fn peak(&self) -> Option<T> {
-        // TODO (task series_peak): the generic function above already does this for any T: call it on
-        //   &self.values and return its answer.
-        todo!()
+        // TODO (task series_peak): the largest value of this series. The work is done elsewhere in this file already.
+        todo!("the peak of {}", self.name)
     }
 }

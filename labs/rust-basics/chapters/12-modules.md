@@ -14,26 +14,50 @@ Open the farm summary to code outside its module with `pub`, then give it a shor
 :::
 
 :::step{type=concept title="mod, files and paths" file="12-modules/src/lib.rs" line="1-12"}
+This is the chapter's folder:
+
 ```text
 12-modules/
-  Cargo.toml          the crate: name "ch12-modules", so the library is ch12_modules
+  Cargo.toml          the package: its name is "ch12-modules"
   src/
-    lib.rs            the crate's root:  pub mod reading;  pub mod report;
+    lib.rs            the library's first file:  pub mod reading;  pub mod report;
     reading.rs        the module reading
     report.rs         the module report
     main.rs           a program that uses the library
 ```
 
-- `pub mod report;` in `lib.rs` tells the compiler "the module `report` is in `src/report.rs`". A file that no `mod`
-  line names is simply not part of the crate.
-- Inside the crate, a path starts at `crate`: `crate::reading::parse_line`. `use` brings a name in so you can write
-  just `parse_line` (`report.rs` does this).
-- From outside (`main.rs`, tests, other crates), the path starts with the crate's name: `ch12_modules::reading::Reading`.
+- `pub mod report;` in `lib.rs` tells the compiler "there is a module `report`, and its code is in `src/report.rs`". A
+  file that no `mod` line names is simply not part of the library.
+- **Inside** the library, a path starts at `crate`, which means "the top of this library": `crate::reading::parse_line`.
+  `use` brings a name in, so that you can write just `parse_line`. The top of `report.rs` does this.
+- **From outside**, the path starts with the library's name: `ch12_modules::reading::Reading`. `main.rs` counts as
+  outside: it is a program of its own that uses the library.
+
+Why the underscore? In Rust code a hyphen is a minus, so the package `ch12-modules` is called `ch12_modules` there. You
+have used such a line since chapter 2: `use ch02_variables::...`.
 :::
 
-:::step{type=concept title="Private until pub" file="12-modules/src/report.rs" line="13-16"}
-Every function, struct, field and module is **private** by default: visible only inside its own module (and the
-modules inside it). `pub` opens it. The unfinished `report.rs` forgot to:
+:::step{type=concept title="Private until pub" file="12-modules/src/reading.rs" line="3-13"}
+Every function, struct, field and module is **private** by default: visible only inside its own module, and in the
+modules inside that one. The word `pub` (for "public") opens it. Look at the top of `reading.rs`:
+
+```rust
+pub struct Reading {
+    pub turbine: String,
+    pub time: String,
+    pub wind_ms: f64,
+    pub power_kw: f64,
+}
+```
+
+The struct is open, and each of its fields is open too: every border has its own `pub`. The function below it is open in
+the same way, `pub fn parse_line`. That is why `main.rs` can call it.
+
+The other file, `report.rs`, is not finished: a `pub` is missing there. Build the library and read what the compiler says:
+
+```bash run
+cd /workspace/12-modules && cargo build -q
+```
 
 ```text
 error[E0603]: function `farm_summary` is private
@@ -43,25 +67,37 @@ error[E0603]: function `farm_summary` is private
    |                     ^^^^^^^^^^^^ private function
    |
 note: the function `farm_summary` is defined here
-  --> 12-modules/src/report.rs:16:1
+  --> 12-modules/src/report.rs:15:1
    |
-16 | fn farm_summary(lines: &[&str]) -> Summary {
+15 | fn farm_summary(lines: &[&str]) -> Summary {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0603`.
+error: could not compile `ch12-modules` (lib) due to 1 previous error
 ```
 
-Even `lib.rs`, the parent, cannot call a private function of its child module. Private is the default because it is
-the safe one: you can change a private function freely, knowing nothing outside depends on it. Every `pub` is a
-promise to the code that uses it.
+The first arrow shows who wanted to cross the border: `lib.rs`, line 10. The second shows the closed door: `report.rs`,
+line 15. Even `lib.rs`, the parent of the module, may not call a private function inside it.
+
+Private is the default because it is the safe one. You can change a private function freely, and you know that nothing
+outside depends on it. Every `pub` is a promise to the code that uses it.
 :::
 
-:::step{type=task task=make_public title="Your turn: open the summary" file="12-modules/src/report.rs" line="13-16"}
-In `report.rs`, add `pub` in front of `fn farm_summary`.
+:::step{type=task task=make_public title="Your turn: open the summary" file="12-modules/src/report.rs" line="13-15"}
+Make `farm_summary` in `report.rs` callable from outside its module: from `lib.rs`, and from other programs by its full
+path, `ch12_modules::report::farm_summary`. The function's body is finished; only the border is closed.
 
-Run `cargo build` before and after: before, it stops with exactly the E0603 above (we ran it on your starter tonight);
-after, the crate builds. The check calls `ch12_modules::report::farm_summary` from outside, with four lines it
-chose (two turbines, three good readings, one skipped).
+```bash run
+cd /workspace/12-modules && cargo run -q
+```
 
-Press **Check**.
+Before your change, this stops with the error above. After it, the program prints two lines, and the first is
+`3 turbines, 4 readings (1 skipped), 0.72 MWh`.
+
+The usual slip, tried on this lab's machine, comes from people who know Java or C#: they write `public`. The compiler
+knows them too, and answers "write `pub` instead of `public` to make the item public".
+
+Press **Check**. It calls the function from outside, with four lines of its own.
 :::
 
 :::step{type=history title="Information hiding"}
@@ -93,40 +129,78 @@ Niklaus Wirth at a programming languages panel, 2012.
 :::
 :::
 
-:::step{type=concept title="pub use: a short public path" file="12-modules/src/lib.rs" line="4-7"}
-Users of the library should not need to know which file a function lives in. `pub use` **re-exports** a name: it makes
-`ch12_modules::farm_summary` another path to `ch12_modules::report::farm_summary`.
+:::step{type=concept title="pub use: a short public path" file="12-modules/examples/paths.rs" line="2-16"}
+Users of a library should not need to know which file a function lives in. For that, a module can offer a name from
+another module as its own. This is called a **re-export**, and it is written `pub use`. Here is an example that is small
+enough for one file. A module can also be written in place, with its code between curly brackets:
 
 ```rust
-pub use report::farm_summary;
+mod crew {
+    pub mod phone {
+        /// The phone extension of the person on duty.
+        pub fn extension(weekend: bool) -> u32 {
+            if weekend { 207 } else { 204 }
+        }
+    }
+
+    pub use phone::extension;
+}
+
+fn main() {
+    println!("the long path: {}", crew::phone::extension(true));
+    println!("the short path: {}", crew::extension(true));
+}
 ```
 
-Libraries use this all the time: you write `std::collections::HashMap`, while the type is defined deep inside the
-standard library's own modules. The re-export is the library's front door; the module layout behind it can change.
+The function lives in `phone`, a module inside `crew`. The line `pub use phone::extension;` gives it a second path:
+`crew::extension`. It is not a copy. Both paths lead to the same function.
+
+```bash run
+cd /workspace/12-modules && cargo run -q --example paths
+```
+
+```text
+the long path: 207
+the short path: 207
+```
+
+The two words do two jobs. `use` brings the name into `crew`, as always. `pub` lets others use it from there.
+
+Libraries do this all the time. You write `std::collections::HashMap`, while the type is defined deeper inside the
+standard library, in modules you never see. The re-export is the library's front door; the rooms behind it can change.
 
 :::diagram{name="rs-modules"}
 The crate root names its modules; pub opens items at the border, and pub use gives them a short path from outside.
 :::
 :::
 
-:::step{type=task task=re_export title="Your turn: a short path" file="12-modules/src/lib.rs" line="4-7"}
-In `lib.rs`, replace the TODO with `pub use report::farm_summary;`.
+:::step{type=task task=re_export title="Your turn: a short path" file="12-modules/src/lib.rs" line="1-6"}
+Give `farm_summary` a second, shorter path. Users of the library should be able to write `ch12_modules::farm_summary`,
+without knowing about `report.rs`. The function stays in its file, and the long path keeps working. The place for your
+line is `lib.rs`, the front door of this library.
+
+There is a small program that uses the short path:
 
 ```bash run
-cd /workspace/12-modules && cargo run
+cd /workspace/12-modules && cargo run -q --example short_path
 ```
 
-Press **Check**.
+Before your change it does not compile: "no `farm_summary` in the root". After it, it prints
+`Summary { turbines: 1, readings: 2, skipped: 0, energy_mwh: 0.3983333333333333 }`.
 
-The usual slip, tried on this lab's machine: `use report::farm_summary;` without `pub`. Inside `lib.rs` that brings
-the name in, and the compiler even warns `unused import`; from outside, `ch12_modules::farm_summary` is refused with
-E0603 again, because a plain `use` is private like everything else. The `pub` makes the new path part of the front
-door.
+The usual slip, tried on this lab's machine: bringing the name into `lib.rs` with a plain `use`. The compiler warns
+"unused import", and the small program is refused with E0603 again: "function `farm_summary` is private". A plain `use` is
+private, like everything else.
+
+Press **Check**.
 :::
 
 :::step{type=try title="A summary from three files"}
+```bash run
+cd /workspace/12-modules && cargo run -q
+```
+
 ```text
-$ cargo run -q
 3 turbines, 4 readings (1 skipped), 0.72 MWh
 first line: Some(Reading { turbine: "T07", time: "2026-11-24 10:10", wind_ms: 12.4, power_kw: 2100.0 })
 ```
@@ -143,9 +217,9 @@ minutes, so 4,340 × 10 / 60 = 723 kWh, or **0.72 MWh**.
 :::question
 `pub struct Summary { turbines: usize }` (the field without `pub`). Can `main.rs` read `s.turbines`?
 :::
-- [ ] Yes, the struct is pub
-- [x] No: fields are private too, unless each one is marked pub
-- [ ] Only with `use`
+- [ ] Yes: the struct is `pub`, and that opens its fields too
+- [x] No: every field is private until it gets its own `pub`
+- [ ] Only when `main.rs` brings the field in with `use`
 :::explain
 That is how a type can hide its inside and offer methods instead: `s.turbines()`.
 :::
@@ -155,21 +229,22 @@ That is how a type can hide its inside and offer methods instead: `s.turbines()`
 :::question
 You add `src/alarms.rs` but no `mod alarms;` line. What does the compiler do with the file?
 :::
-- [ ] Compiles it as a module
-- [x] Ignores it: only files named by a `mod` line are part of the crate
-- [ ] Reports an error
+- [x] It ignores the file
+- [ ] It compiles the file as a module named `alarms`
+- [ ] It stops: every file in `src` needs a `mod` line
 :::explain
-The module tree starts at `lib.rs` (or `main.rs`) and follows `mod` lines.
+The compiler starts at `lib.rs` (or `main.rs`) and follows the `mod` lines. A file that no line names is never read, so
+even a mistake in it goes unnoticed.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-What does `pub use report::farm_summary;` add?
+What does `pub use report::farm_summary;` in `lib.rs` add?
 :::
-- [ ] A copy of the function
+- [ ] A copy of the function at the top of the library
+- [ ] A shorter name that only `lib.rs` itself can use
 - [x] A second public path to the same function
-- [ ] Nothing outside the crate
 :::explain
 Re-exports shape a library's public face without moving code.
 :::
@@ -180,8 +255,10 @@ Re-exports shape a library's public face without moving code.
 
 **Modules in folders.** `src/report/mod.rs` or `src/report.rs` plus `src/report/charts.rs` make nested modules.
 
-**Crates.** A package can have a library (`lib.rs`) and several programs (`main.rs`, `src/bin/*.rs`), like chapter 1.
-Other packages depend on it in their `Cargo.toml`; the next chapters use crates from crates.io that way.
+**Packages and crates.** A **crate** is what the compiler builds in one go: a library or a program. A package can have one
+library (`lib.rs`) and several programs (`main.rs`, `src/bin/*.rs`), so this chapter's package has two crates. Other
+packages can use a library by naming it in their `Cargo.toml`. Later chapters use libraries from crates.io, Rust's public
+collection, in exactly that way.
 :::
 
 :::step{type=recap}

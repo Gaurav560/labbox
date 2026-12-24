@@ -16,15 +16,13 @@ impl Reading {
 /// A rule that is true for a reading below `limit_kw` while the wind is strong enough to generate well.
 /// The closure keeps its own copy of limit_kw (move), so it can outlive this function.
 pub fn below(limit_kw: f64) -> impl Fn(&Reading) -> bool {
-    // TODO (task below): return a closure that captures limit_kw:
-    //   move |r: &Reading| r.wind_ms >= 6.0 && r.power_kw < limit_kw
-    move |_r: &Reading| todo!()
+    // TODO (task below): return the rule. The closure below has the right shape, and does not use the limit yet.
+    let _ = limit_kw;
+    |_: &Reading| todo!("this rule")
 }
 
 /// One alert line per (rule, reading) that matches, like "T12: low power". Rules are named closures in boxes.
 pub fn alerts(readings: &[Reading], rules: &[(&str, Box<dyn Fn(&Reading) -> bool>)]) -> Vec<String> {
-    // TODO (task alerts): for each reading r, and each (name, rule) in rules, call rule(r); when it is true,
-    //   push format!("{}: {}", r.turbine, name). Return the lines.
-    let _ = (readings, rules);
-    todo!()
+    // TODO (task alerts): try every rule on every reading, and collect a line for each rule that is true.
+    todo!("the alerts for {} readings and {} rules", readings.len(), rules.len())
 }

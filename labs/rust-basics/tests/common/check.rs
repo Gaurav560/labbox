@@ -3,8 +3,33 @@
 use std::fmt::Debug;
 use std::panic::{self, AssertUnwindSafe};
 
+/// The panics of the running task: where, when that is in the learner's own code ("02-variables/src/lib.rs, line 10"), and
+/// the text.
+static PANICS: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+/// The call that the check makes next, so that a panic can say which input it was: `trying(format!("half({n})"))`.
+static CALL: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+pub fn trying(call: impl Into<String>) {
+    *CALL.lock().unwrap() = call.into();
+}
+
+/// " The check had called half(3).", or nothing when the test did not say.
+fn called() -> String {
+    let call = CALL.lock().unwrap();
+    if call.is_empty() { String::new() } else { format!(" The check had called {call}.") }
+}
+
 fn esc(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")
+    let mut out = String::new();
+    for c in s.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            c if (c as u32) < 0x20 => out += &format!("\\u{:04x}", c as u32), // a tab or a new line, as JSON writes it
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 fn emit_result(task: &str, passed: bool, message: &str, expected: Option<String>, actual: Option<String>) {
@@ -12,7 +37,7 @@ fn emit_result(task: &str, passed: bool, message: &str, expected: Option<String>
     if let (Some(e), Some(a)) = (expected, actual) {
         line += &format!(", \"expected\": \"{}\", \"actual\": \"{}\"", esc(&e), esc(&a));
     }
-    println!("@@RESULT {line}}}");
+    println!("\n@@RESULT {line}}}"); // on a line of its own, even after a print! in the learner's code
 }
 
 pub struct Fail {
@@ -36,24 +61,51 @@ pub fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-3
 }
 
-/// Runs one task's check; your code's panics are caught and explained.
+/// A right answer needs far less than this, so whatever still runs then never ends.
+const LIMIT_SECONDS: u64 = 20;
+
+/// Runs one task's check; your code's panics are caught and explained, and a loop without an end is stopped.
 pub fn task(name: &str, check: impl FnOnce() -> Result<String, Fail>) {
-    panic::set_hook(Box::new(|_| {}));
+    // When one task stops the whole test, run_checks.py runs the others again, each one alone.
+    if std::env::var("LABBOX_ONLY").is_ok_and(|only| only != name) {
+        return;
+    }
+    trying("");
+    let (finished, wait) = std::sync::mpsc::channel::<()>();
+    let hung = name.to_string();
+    std::thread::spawn(move || {
+        let limit = std::time::Duration::from_secs(LIMIT_SECONDS);
+        if wait.recv_timeout(limit) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+            let msg = format!("Not yet: your code was still running after {LIMIT_SECONDS} seconds, so Check stopped it. \
+                Something in it never ends. Is there a loop whose condition stays true, or a wait for something that never comes?{}", called());
+            emit_result(&hung, false, &msg, None, None);
+            std::process::exit(1);
+        }
+    });
+    PANICS.lock().unwrap().clear();
+    panic::set_hook(Box::new(|info| {
+        let own = info.location().filter(|l| l.file().contains("/src/") && !l.file().starts_with('/'));
+        let at = own.map(|l| format!("{}, line {}", l.file(), l.line())).unwrap_or_default();
+        PANICS.lock().unwrap().push((at, info.payload_as_str().unwrap_or_default().to_string()));
+    }));
     let outcome = panic::catch_unwind(AssertUnwindSafe(check));
+    drop(finished);
     let _ = panic::take_hook();
     match outcome {
         Ok(Ok(msg)) => emit_result(name, true, &msg, None, None),
         Ok(Err(f)) => emit_result(name, false, &format!("Not yet: {}", f.msg), f.expected, f.actual),
-        Err(payload) => {
-            let text = payload
-                .downcast_ref::<&str>()
-                .map(|s| s.to_string())
-                .or_else(|| payload.downcast_ref::<String>().cloned())
-                .unwrap_or_default();
+        Err(_) => {
+            // A panic in a thread comes back at its join() or at the end of the scope, in words that hide the reason. Show the
+            // one that caused it.
+            let passed_on = |text: &str| ["Any { .. }", "a scoped thread panicked", "JoinError::Panic"].iter().any(|w| text.contains(w));
+            let panics = PANICS.lock().unwrap();
+            let (at, text) = panics.iter().rev().find(|(_, text)| !passed_on(text)).cloned().unwrap_or_default();
             let msg = if text.contains("not yet implemented") {
-                "Not yet: this function still says todo!(). Replace the todo!() with your code.".to_string()
+                let at = if at.is_empty() { "the function".to_string() } else { at };
+                format!("Not yet: {at} still says todo!(). Replace the todo!() with your code.")
             } else {
-                format!("Not yet: your code panicked: {text}")
+                let at = if at.is_empty() { at } else { format!(" in {at}") };
+                format!("Not yet: your code stopped with a panic{at}: {text}.{}", called())
             };
             emit_result(name, false, &msg, None, None);
         }

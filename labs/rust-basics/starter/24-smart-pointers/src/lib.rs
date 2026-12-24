@@ -26,11 +26,9 @@ impl Escalation {
 
 /// A chain from a list of contacts (the first is called first), or None for an empty list.
 pub fn chain(contacts: &[&str]) -> Option<Escalation> {
-    // TODO (task build_chain): match contacts. [] gives None; [last] gives Some(Escalation::Call(last.to_string()));
-    //   [first, rest @ ..] gives Some(Escalation::CallThen(first.to_string(), Box::new(chain(rest)?))): the rest of
-    //   the chain, built the same way, in a Box.
-    let _ = contacts;
-    todo!()
+    // TODO (task build_chain): the chain ends with a person, and everyone before that person is followed by the rest of
+    //   the chain, in a box. No contacts, no chain.
+    todo!("a chain of {contacts:?}")
 }
 
 /// A repair crew and its list of jobs.
@@ -49,9 +47,7 @@ pub struct Turbine {
 impl Turbine {
     /// Adds a job to the shared crew's list, like "T12: blade inspection".
     pub fn report_fault(&self, fault: &str) {
-        // TODO (task shared_crew): the crew is shared, so it is behind Rc<RefCell<..>>. Borrow it mutably for this
-        //   one line and push the job:  self.crew.borrow_mut().jobs.push(format!("{}: {}", self.id, fault));
-        let _ = fault;
-        todo!()
+        // TODO (task shared_crew): put this turbine's fault at the end of the jobs of the crew that it shares.
+        todo!("{} reports {fault:?} to the {}", self.id, self.crew.borrow().name)
     }
 }

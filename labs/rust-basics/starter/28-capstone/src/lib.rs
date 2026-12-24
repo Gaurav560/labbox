@@ -39,20 +39,18 @@ pub fn app(store: Store) -> Router {
         .with_state(store)
 }
 
-/// POST /readings with a JSON Reading. 201 when stored, 422 when the power is impossible.
+/// POST /readings with a JSON Reading. 201 when it is stored, 422 when its power is below 0 or above 2,500 kW.
 pub async fn add_reading(State(store): State<Store>, Json(reading): Json<Reading>) -> StatusCode {
-    // TODO (task post_reading): refuse impossible power (below 0.0 or above 2_500.0) with
-    //   StatusCode::UNPROCESSABLE_ENTITY. Otherwise lock the store and push the reading under its turbine:
-    //   store.lock().unwrap().entry(reading.turbine.clone()).or_default().push(reading);  then StatusCode::CREATED.
+    // TODO (task post_reading): put a good reading at the end of its turbine's list, and refuse one with an impossible power.
+    //   The two lines below only let the service run until this is written. Replace both.
     let _ = (store, reading);
     StatusCode::NOT_IMPLEMENTED
 }
 
 /// GET /turbines/{id}/summary. 404 for a turbine with no readings.
 pub async fn summary(State(store): State<Store>, Path(id): Path<String>) -> Result<Json<Summary>, StatusCode> {
-    // TODO (task summary_route): lock the store; store.get(&id).ok_or(StatusCode::NOT_FOUND)? gives the readings or a
-    //   404. Then build the Summary: readings.len(), the average power, and how many readings are below 80% of
-    //   expected_kw(r.wind_ms) (only where something is expected), and return Ok(Json(Summary { ... })).
+    // TODO (task summary_route): the Summary of this turbine's readings, or a 404 if it has sent none.
+    //   The two lines below only let the service run until this is written. Replace both.
     let _ = (store, id);
     Err(StatusCode::NOT_IMPLEMENTED)
 }

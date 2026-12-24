@@ -2,9 +2,12 @@
 use std::error::Error;
 use std::fs;
 
-use ch15_errors::parse_reading;
+use ch15_errors::{number, parse_reading};
 
 fn main() -> Result<(), Box<dyn Error>> {
+    println!("{:?}", number("12.4", "wind speed"));
+    println!("{:?}", number("windy", "wind speed"));
+
     let text = fs::read_to_string("data/t07.log")?; // a missing file ends main with an error, not a panic
     let mut good = 0;
     for (n, line) in text.lines().enumerate() {

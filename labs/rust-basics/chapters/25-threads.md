@@ -2,13 +2,13 @@
 Every night Windwatch checks a year of wind for each of the 40 turbines: what power the curve expected, reading by
 reading. It does them one after another, on one CPU, while the other CPUs of the server sit idle.
 
-The work for T07 has nothing to do with the work for T12. They could run at the same time, on separate **threads**.
-In most languages that is where the trouble starts: two threads touch the same data, and once in a few thousand runs
-the answer is wrong. These **data races** are among the hardest bugs to find, because they rarely happen twice the
-same way.
+The work for T07 has nothing to do with the work for T12. They could run at the same time, on separate **threads**: lines of
+work inside one program that the operating system can run side by side. In most languages that is where the trouble starts:
+two threads touch the same data, and once in a few thousand runs the answer is wrong. These **data races** are among the
+hardest bugs to find, because they rarely happen twice the same way.
 
-Rust makes a strong promise here: if a program has a data race, it **does not compile**. This chapter shows the
-promise at work.
+Rust makes a strong promise here: a program with a data race **does not compile**. (The promise holds for all code without
+the word `unsafe`, and this course never needs it.) This chapter shows the promise at work.
 
 :::mission
 Total each turbine's log on its own thread and join the results in order, then have each thread send its alerts back
@@ -16,48 +16,95 @@ over a channel.
 :::
 :::
 
-:::step{type=concept title="Scoped threads" file="25-threads/src/lib.rs" line="5-14"}
+:::step{type=concept title="Scoped threads" file="25-threads/examples/inspect.rs" line="5-36"}
+Three pictures of turbine blades wait for an inspection, and each one takes a while. This function plays the inspector. It
+waits 300 milliseconds and then counts the cracks, which are marked `x`:
+
 ```rust
-thread::scope(|s| {
-    let handles: Vec<_> = logs.iter()
-        .map(|log| s.spawn(move || log.iter().sum::<f64>()))   // one thread per log, started now
-        .collect();                                            // collect first: every thread is running
-    handles.into_iter().map(|h| h.join().unwrap()).collect()   // then wait for each, in order
-})
+use std::thread;
+use std::time::Duration;
+
+fn inspect(blade: &str) -> usize {
+    thread::sleep(Duration::from_millis(300));
+    blade.matches('x').count()
+}
+```
+
+One after the other, three pictures take 900 ms. With one thread for each picture, they take only as long as the slowest:
+
+```rust
+fn together(blades: &[&str]) -> Vec<usize> {
+    thread::scope(|s| {
+        let mut handles = Vec::new();
+        for blade in blades {
+            handles.push(s.spawn(move || inspect(blade)));
+        }
+        let mut cracks = Vec::new();
+        for handle in handles {
+            cracks.push(handle.join().unwrap());
+        }
+        cracks
+    })
+}
 ```
 
 | Piece | Does |
 |---|---|
-| `thread::scope(\|s\| ...)` | opens a scope; every thread started in it has finished when the scope ends |
-| `s.spawn(move \|\| ...)` | starts a thread running the closure, and returns a handle |
-| `h.join()` | waits for that thread and gives its result (an `Err` if it panicked) |
+| `thread::scope(\|s\| ...)` | opens a scope, a space for threads. It ends only when every thread started in it has finished |
+| `s.spawn(move \|\| ...)` | starts a thread that runs the closure, and gives back a **handle** at once, without waiting |
+| `handle.join()` | waits for that thread and gives its answer. It is a `Result`: an `Err` means that the thread panicked |
 
-Because the scope waits for its threads, they may **borrow** `logs`: the compiler knows `logs` outlives every
-thread. The `collect()` in the middle matters. Without it, the iterator would start one thread and join it before
-starting the next, one at a time again.
+Read the function in two halves:
+
+- The first loop starts all the threads and keeps their handles. After it, all inspections are running.
+- The second loop waits for them, in the order in which they were started. So the answers stand in the order of the pictures,
+  whichever thread was ready first.
+- `cracks`, the last expression of the closure, is what the scope gives back, and so it is the answer of the function.
+
+`blades` is only borrowed. That is safe because the scope waits: the compiler knows that `blades` lives longer than every
+thread in it. `move` gives the closure its own copy of `blade`, and `blade` is only a reference.
+
+The file has a second version, `one_by_one`, with one small difference: it joins each thread inside the first loop, right
+after starting it. Run both:
+
+```bash run
+cd /workspace/25-threads && cargo run -q --example inspect
+```
+
+```text
+together:   [1, 0, 3] after 300 ms
+one by one: [1, 0, 3] after 904 ms
+```
+
+The answers are the same. But the second version waits for each thread before it starts the next one, so three threads are
+as slow as none.
 
 :::diagram{name="rs-threads"}
 Forty threads start at once on the logs they borrow, run on every CPU, and are joined in order before the scope ends.
 :::
 :::
 
-:::step{type=task task=scoped_threads title="Your turn: a thread per log" file="25-threads/src/lib.rs" line="5-14"}
-Finish `parallel_totals(logs)`: inside `thread::scope(|s| { ... })`, start one thread per log with
-`s.spawn(move || log.iter().sum::<f64>())`, keep the handles in a `Vec`, then join each one in order and collect the
-sums.
+:::step{type=task task=scoped_threads title="Your turn: a thread per log" file="25-threads/src/lib.rs" line="5-10"}
+Finish `parallel_totals(logs)`. It adds up each log and returns the sums in the order of the logs.
 
-Step by step:
+| `logs` | Return |
+|---|---|
+| `[2100.0, 2180.0]`, `[140.0, 165.0]` and `[305.0]` | `[4280.0, 305.0, 305.0]` |
+| no logs at all | an empty list |
 
-1. In `25-threads/src/lib.rs`, delete the TODO and the placeholder lines in `parallel_totals`.
-2. Write `thread::scope(|s| { ... })` as the function's last expression, so its result is what the function returns.
-3. Inside: `let handles: Vec<_> = logs.iter().map(|log| s.spawn(move || log.iter().sum::<f64>())).collect();`.
-   `Vec<_>` means "a Vec, you work out of what": here, of thread handles. `sum::<f64>()` says the sum is an `f64`.
-4. Then, as the scope's last line: `handles.into_iter().map(|h| h.join().unwrap()).collect()`.
+Every log is added up on a thread of its own, and all threads run at the same time. Nothing is copied: the threads borrow
+the logs. For the sum itself you can write a loop, or `log.iter().sum::<f64>()` (chapter 21).
 
-`move` is optional in this task: each `log` is already a reference, and Rust copies the reference into the thread
-either way. In the next task it is not optional.
+```bash run
+cd /workspace/25-threads && cargo run -q
+```
 
-Press **Check**.
+The first line should be `totals: [4280.0, 305.0, 305.0]`. Then the program stops at the next task's `todo!`.
+
+The usual slip, tried on this lab's machine: start and join in the same step, in a loop or in one chain. The sums are right,
+so nothing looks wrong. But only one thread works at a time.
+
+Press **Check**. It counts the threads that your code starts, and looks whether they work together.
 :::
 
 :::step{type=history title="From semaphores to fearless concurrency"}
@@ -68,8 +115,9 @@ programmers' heads; the compiler could not check them, so one missed lock meant 
 
 Edsger Dijkstra described **semaphores** in **1965**, the first standard tool for taking turns. Tony Hoare's
 **monitors** (**1974**) bundled data with its lock, and his **Communicating Sequential Processes** (**1978**)
-proposed something different: threads that share nothing and **send messages** to each other over channels. Go
-built its concurrency on that idea (**2009**). Rust's contribution (**2015**) is to check the rules when compiling,
+proposed something different: processes that share nothing and **send messages** to each other. In that paper a process
+names its partner directly. Later versions of the idea put **channels** between them, and Go built its concurrency on
+those (**2009**). Rust's contribution (**2015**) is to check the rules when compiling,
 with two marker traits: `Send` (this value may move to another thread) and `Sync` (it may be shared between threads).
 The Rust team called it **fearless concurrency**. Scoped threads were in Rust before 1.0, were taken out in **2015**
 when a soundness hole was found in their design, and came back, done safely, in Rust 1.63 (**2022**).
@@ -80,7 +128,7 @@ when a soundness hole was found in their design, and came back, done safely, in 
 
 :::timeline
 - **1965** Semaphores (Dijkstra).
-- **1978** CSP: processes and channels (Hoare).
+- **1978** CSP: processes that send messages (Hoare).
 - **2015** Rust: Send, Sync, fearless concurrency.
 - **2022** Scoped threads in the standard library.
 :::
@@ -92,146 +140,283 @@ Rob Pike at OSCON, 2010.
 :::
 :::
 
-:::step{type=concept title="Channels: threads send, one place receives" file="25-threads/src/lib.rs" line="16-33"}
-A **channel** has two ends. `mpsc::channel()` gives `(tx, rx)`: many senders, one receiver (**m**ulti-**p**roducer,
-**s**ingle-**c**onsumer). Each thread gets its own clone of `tx` and sends what it found; `rx` receives everything,
-in whatever order it arrives.
+:::step{type=concept title="Channels: threads send, one place receives" file="25-threads/examples/reports.rs" line="2-21"}
+A thread can give back one answer through `join`. Often you want something else: many threads that report whenever they have
+something to say, and one place that listens. That is a **channel**. It has two ends, a sender and a receiver. Here three
+crews report that they are ready:
 
 ```rust
-let tx = tx.clone();                                      // this thread's own sender
-s.spawn(move || {                                         // move: the thread owns tx, id and log references
-    let low = log.iter().filter(|&&kw| kw < low_kw).count();
-    if low > 0 {
-        tx.send(format!("{id}: {low} low readings")).unwrap();
+use std::sync::mpsc;
+use std::thread;
+
+fn main() {
+    let (tx, rx) = mpsc::channel();
+    thread::scope(|s| {
+        for crew in ["North", "South", "East"] {
+            let tx = tx.clone(); // this thread's own sender
+            s.spawn(move || {
+                let report = format!("{crew} crew is ready");
+                tx.send(report).unwrap();
+            });
+        }
+    });
+    drop(tx); // the first sender is not needed any more
+    for report in rx {
+        println!("{report}");
     }
-});
+    println!("nobody can send any more");
+}
 ```
-
-`rx.iter()` gives messages until every sender has been dropped. That is why the function drops the original `tx`
-after the scope: if one sender stayed alive, `rx.iter()` would wait for it forever. Threads that only send messages
-share nothing, so there is nothing to lock.
-:::
-
-:::step{type=task task=channel_alerts title="Your turn: alerts over a channel" file="25-threads/src/lib.rs" line="18-28"}
-In `collect_alerts`, replace the `let _ = ...` line with a thread: `s.spawn(move || { ... })` that counts the log's
-readings below `low_kw` and, when there are any, sends `format!("{id}: {low} low readings")` with
-`tx.send(...).unwrap()`.
-
-Step by step:
-
-1. Delete the TODO and the line `let _ = (tx, id, log, s);`.
-2. `s.spawn(move || {`, then inside it `let low = log.iter().filter(|&&kw| kw < low_kw).count();`. `log.iter()` gives
-   `&f64` items and `filter` passes each one as a reference again (`&&f64`), so the pattern `|&&kw|` takes off both
-   `&` and `kw` is a plain `f64`.
-3. `if low > 0 { tx.send(format!("{id}: {low} low readings")).unwrap(); }`, then close the closure with `});`.
-
-The usual slip: **`s.spawn(|| {` without `move`.** The `tx` clone belongs to one turn of the `for` loop and is gone
-at the end of it, but the thread may still be running, so it must own `tx` instead of borrowing it:
-
-```text
-error[E0373]: closure may outlive the current function, but it borrows `tx`, which is owned by the current function
-  --> 25-threads/src/lib.rs:20:21
-   |
-20 |             s.spawn(|| {
-   |                     ^^ may outlive borrowed value `tx`
-...
-23 |                     tx.send(format!("{id}: {low} low readings")).unwrap();
-   |                     -- `tx` is borrowed here
-```
-
-(Shortened with "...".) The same error follows for `id`. `move` fixes both.
 
 ```bash run
-cd /workspace/25-threads && cargo run -q --release
+cd /workspace/25-threads && cargo run -q --example reports
 ```
+
+```text
+North crew is ready
+East crew is ready
+South crew is ready
+nobody can send any more
+```
+
+Run it a few times: the order can change, because nobody decides which thread is first.
+
+- `mpsc::channel()` gives a tuple: `tx`, the sender, and `rx`, the receiver. The name means **m**ulti-**p**roducer,
+  **s**ingle-**c**onsumer: many may send, one receives.
+- `tx.clone()` makes another sender for the same channel. Every thread gets its own.
+- `move` is needed here. The new sender belongs to one turn of the loop and is gone at the end of it, but the thread may still
+  be running. So the thread has to own it.
+- `tx.send(report)` hands the text over. It moves into the channel, so afterwards no two threads share it. `send` gives an
+  `Err` only when the receiver is gone.
+- `for report in rx` takes the messages out, one after the other. The loop ends when **every** sender is gone. The thread's
+  senders go with their threads, and `drop(tx)` removes the first one. Without that line the loop would wait for ever.
+
+Threads that only send messages share nothing, so there is nothing to protect.
+
+**Counting in a list of numbers.** The next task counts readings, so here is one detail of `filter` (chapter 21) with plain
+numbers:
+
+```rust
+let hours = [7, 10, 8, 12];
+let long = hours.iter().filter(|&&h| h > 8).count();
+println!("{long} shifts of more than 8 hours");
+```
+
+`iter()` hands out references to the numbers, `&i32`. `filter` only lends each item to the closure, so the closure gets a
+reference to a reference, `&&i32`. The pattern `|&&h|` takes both signs off, and `h` is a plain number. (`|h| **h > 8` does
+the same with stars.) The answer here is 2.
+:::
+
+:::step{type=task task=channel_alerts title="Your turn: alerts over a channel" file="25-threads/src/lib.rs" line="12-29"}
+Finish `collect_alerts(logs, low_kw)`. Each turbine's thread counts the readings **below** `low_kw`. If there are any, it
+sends one line with the turbine and the number. A turbine without a low reading sends nothing.
+
+With a limit of 200 kW:
+
+| Turbine | Its readings | It sends |
+|---|---|---|
+| T07 | 2100, 2180 | nothing |
+| T12 | 140, 165, 90 | `T12: 3 low readings` |
+| T19 | 305, 150 | `T19: 1 low readings` |
+| any turbine | exactly 200 | nothing: 200 is not below 200 |
+
+The channel, the scope and the loop are written, and so is the end: it drops the first sender, collects the messages and
+sorts them. In the loop, `id`, `log` and this turbine's own `tx` are ready for you. Start the thread there, and remove the
+line `let _ = ...`. That line only tells the compiler that these names are not used yet.
+
+```bash run
+cd /workspace/25-threads && cargo run -q
+```
+
+The second line should be `alerts: ["T12: 3 low readings", "T19: 1 low readings"]`.
+
+The usual slip, tried on this lab's machine: a closure without `move`. The compiler says "closure may outlive the current
+function, but it borrows `tx`", and its help line shows where the word belongs.
 
 Press **Check**.
 :::
 
-:::step{type=try title="One thread against forty"}
-On a laptop with 16 CPU threads (`--release` builds the fast, optimised program, chapter 27):
+:::step{type=example title="Only what is safe may cross" file="25-threads/examples/rc_thread.rs" line="2-9"}
+Now the promise from the beginning. Chapter 24's `Rc` counts its owners with a plain number. If two threads changed that
+number at the same moment, the count could go wrong, and the value could be freed too early. This program tries to move an
+`Rc` into a thread:
 
-```text
-$ cargo run -q --release
-this machine has 16 CPU threads
-one thread:  2852760917 kW expected in total, 16.0 ms
-40 threads:  2852760917 kW expected in total, 3.5 ms
-totals: [4280.0, 305.0, 305.0]
-alerts: ["T12: 3 low readings", "T19: 1 low readings"]
+```rust
+use std::rc::Rc;
+use std::thread;
+
+fn main() {
+    let parts = Rc::new(vec!["fuse", "blade bolt"]);
+    let handle = thread::spawn(move || parts.len());
+    println!("{} parts", handle.join().unwrap());
+}
 ```
 
-The same total both ways, about 4.6 times faster with threads (we ran it three times: 3.4 to 3.7 ms). Not 16 times:
-starting 40 threads costs time, and 16 ms of work is very little.
+(`thread::spawn` starts a thread without a scope. Such a thread may live longer than the function that started it, so it can
+only take values it owns.)
 
-On your lab machine the first line says **2**. That number is a **quota**, not two fixed CPUs: the lab may use two CPUs'
-worth of time in every tenth of a second, spread over any of the server's CPUs. A job as short as this one fits
-inside the quota, so it still ran on many CPUs at once: we measured 16.0 ms against 3.0 to 5.4 ms in a lab machine on
-this laptop. A job 30 times longer (half a second) used up the quota and was slowed down to fit it: 474 ms on one
-thread against 326 to 405 ms on 40. On the same laptop without a quota, that long job took 63 ms on 40 threads. More
-threads than CPUs never makes work faster; they only take turns.
-
-The channel's alerts came back from three threads in an unknown order and were sorted at the end; T07 sent nothing.
-
-Now the promise. A thread given an `Rc` (chapter 24, whose counter is not safe to change from two threads at once):
+```bash run
+cd /workspace/25-threads && cargo run -q --example rc_thread
+```
 
 ```text
-error[E0277]: `Rc<Vec<f64>>` cannot be sent between threads safely
- --> 25-threads/src/bin/rc_thread.rs:6:32
+error[E0277]: `Rc<Vec<&str>>` cannot be sent between threads safely
+ --> 25-threads/examples/rc_thread.rs:7:32
   |
-6 |     let handle = thread::spawn(move || log.iter().sum::<f64>());
-  |                  ------------- -------^^^^^^^^^^^^^^^^^^^^^^^^
+7 |     let handle = thread::spawn(move || parts.len());
+  |                  ------------- -------^^^^^^^^^^^^
   |                  |             |
-  |                  |             `Rc<Vec<f64>>` cannot be sent between threads safely
+  |                  |             `Rc<Vec<&str>>` cannot be sent between threads safely
+  |                  |             within this `{closure@25-threads/examples/rc_thread.rs:7:32: 7:39}`
+  |                  required by a bound introduced by this call
+  |
+  = help: within `{closure@25-threads/examples/rc_thread.rs:7:32: 7:39}`, the trait `Send` is not implemented for `Rc<Vec<&str>>`
 ...
-  = help: within `{closure@25-threads/src/bin/rc_thread.rs:6:32: 6:39}`, the trait `Send` is not implemented for `Rc<Vec<f64>>`
+error: could not compile `ch25-threads` (example "rc_thread") due to 1 previous error
 ```
 
-(Shortened with "...". The program is short: an `Rc::new(vec![2100.0, 2180.0])` moved into `thread::spawn`.)
-`Rc` is not `Send`, so this program never runs. The thread-safe version is `Arc` (**a**tomic
-reference count), used in chapter 28.
+(Shortened with "...".) Read the last `help` line: the trait `Send` is missing. `Send` means "this value may move to another
+thread", and the compiler knows for every type whether it holds. `Vec` and `String` are `Send`, `Rc` is not. So the program
+with the race never runs.
+:::
+
+:::step{type=example title="One value for all threads: Arc and Mutex" file="25-threads/examples/tally.rs" line="2-20"}
+Channels are the calm way. But sometimes several threads have to change **one** value. For that there are two types, and
+together they look much like chapter 24's `Rc<RefCell<T>>`:
+
+| In one thread | Between threads | Does |
+|---|---|---|
+| `Rc` | `Arc` (**a**tomically **r**eference **c**ounted) | many owners; the counter of an `Arc` is safe to change from several threads |
+| `RefCell` | `Mutex` (from "mutual exclusion") | lets one at a time change the value |
+
+Three inspectors add the cracks they find to one tally:
+
+```rust
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let tally = Arc::new(Mutex::new(0));
+    let mut handles = Vec::new();
+    for found in [3, 0, 5] {
+        let tally = Arc::clone(&tally); // this thread's own pointer to the one tally
+        handles.push(thread::spawn(move || {
+            for _ in 0..found {
+                *tally.lock().unwrap() += 1;
+            }
+        }));
+    }
+    for handle in handles {
+        handle.join().unwrap();
+    }
+    println!("cracks found: {}", *tally.lock().unwrap());
+}
+```
+
+```bash run
+cd /workspace/25-threads && cargo run -q --example tally
+```
+
+```text
+cracks found: 8
+```
+
+- `tally.lock()` asks for the value. If another thread has it just now, `lock` **waits** until it is free. A `RefCell` would
+  panic there.
+- What you get back is a guard. It works like a mutable reference, so `*` reaches the number. When the guard is dropped, here
+  at the end of the line, the value is free for the next thread.
+- `unwrap()` is there because `lock` gives a `Result`. It is an `Err` only when another thread panicked while it held the
+  value, so that the value may be half changed.
+
+Without `lock`, Rust gives you no way to the number, so nobody can forget it. The web service in chapter 28 keeps all its
+readings behind such a `Mutex`.
+:::
+
+:::step{type=try title="One thread against forty" file="25-threads/examples/speedup.rs" line="5-30"}
+How much time do threads save? The program `examples/speedup.rs` takes 40 turbines with a year of wind each, and works out
+the expected power of every reading. It does all of it on one thread, and then again with a thread for each turbine.
+`--release` builds the fast, optimised program (chapter 27):
+
+```bash run
+cd /workspace/25-threads && cargo run -q --release --example speedup
+```
+
+```text
+this machine has 2 CPU threads
+one thread: 2852760917 kW expected in total, 17.1 ms
+40 threads: 2852760917 kW expected in total, 9.3 ms
+```
+
+And with 30 times the work:
+
+```bash run
+cd /workspace/25-threads && cargo run -q --release --example speedup -- 30
+```
+
+```text
+this machine has 2 CPU threads
+one thread: 2852760917 kW expected in total, 594.2 ms
+40 threads: 2852760917 kW expected in total, 371.9 ms
+```
+
+The totals agree, and your times will differ. We ran both several times, on a server that had other work to do as well:
+
+| Work | One thread | 40 threads |
+|---|---|---|
+| once | 17 to 25 ms | 7 to 20 ms |
+| 30 times | 594 to 797 ms | 331 to 406 ms |
+
+About twice as fast, then, and not 40 times. The first line says why: this machine has **2** CPU threads. In your lab that
+number is a **quota**: your programs may use two CPUs' worth of time. 40 threads share it and take turns. More threads than
+CPUs do not make a calculation faster, and starting a thread costs a little time, too.
+
+It was different with the blades at the beginning. Those threads only **waited**, and waiting needs no CPU. That is the
+subject of the next chapter.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`logs.iter().map(|log| s.spawn(...).join().unwrap()).collect()`: spawn and join in one `map`. How fast is it?
+`logs.iter().map(|log| s.spawn(...).join().unwrap()).collect()`: spawn and join stand in one `map`. How do the threads run?
 :::
-- [ ] As fast as the version with two steps
-- [x] No faster than one thread: each thread is joined before the next one starts
-- [ ] It does not compile
+- [ ] All at the same time, because every one of them is a thread
+- [ ] It does not compile, because the handles are not kept
+- [x] One after the other, because each is joined before the next one starts
 :::explain
-Iterators are lazy (chapter 21): each item goes through spawn and join before the next. We measured it: 34 to 37 ms,
-slower than one thread's 16 ms, because it pays for starting 40 threads and still does one log at a time. Collect the
-handles first.
+An iterator works on one item from start to end before it takes the next (chapter 21). So the first log goes through `spawn`
+and `join` before the second one starts. Collect the handles first, then join.
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why may a scoped thread borrow `logs`, when `thread::spawn` would need it moved or copied?
+Why may a scoped thread borrow `logs`, when a thread from `thread::spawn` may not?
 :::
-- [x] The scope waits for all its threads, so `logs` is guaranteed to outlive them
-- [ ] Scoped threads copy their data
-- [ ] Borrowing is always allowed in threads
+- [x] The scope waits for its threads, so `logs` lives longer than they do
+- [ ] A scoped thread gets its own copy of everything that it uses
+- [ ] A scoped thread only reads, and reading is allowed everywhere
 :::explain
-A plain `thread::spawn` thread may outlive the function, so it may only hold data it owns.
+A thread from `thread::spawn` may still run when the function has ended and its values are gone. So it may only use what it
+owns.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-`rx.iter()` never ends. What was forgotten?
+A loop `for report in rx` prints every message and then never ends. What was forgotten?
 :::
-- [ ] A `join`
-- [x] A sender is still alive (the original `tx` was not dropped), so the receiver keeps waiting for it
-- [ ] The channel is full
+- [ ] A `join` for every thread that sends
+- [x] `drop(tx)`: a sender is still there
+- [ ] An empty message, as the sign for the end
 :::explain
-The receiver ends when every sender is gone. `drop(tx)` after the scope is what lets it finish.
+The receiver waits as long as anyone could still send. Only when the last sender is gone does the loop end.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: threads in practice"}
-**Shared state.** When threads must change one value, `Arc<Mutex<T>>`: `Arc` for shared ownership across threads,
-`Mutex` so one thread at a time can `.lock()` it. Chapter 28's web service keeps its readings that way.
+**Two locks, one trap.** If one thread holds lock A and waits for B, while another holds B and waits for A, both wait for
+ever. That is a **deadlock**, and Rust does not prevent it. The usual cure: hold one lock at a time, and only for a moment.
+
+**Many readers.** `RwLock` is a `Mutex` that lets many threads read at the same time and one write.
 
 **rayon.** For "do this to every item, on every CPU", the `rayon` crate's `.par_iter()` replaces `.iter()`, splits
 the work and joins it for you.
@@ -245,7 +430,8 @@ You can now:
 
 - start threads in a scope, let them borrow, and join them in order;
 - send results from many threads to one receiver over a channel, and end it by dropping senders;
-- measure the speed-up, and know why it is less than the number of CPUs;
+- share one value between threads with `Arc` and `Mutex`;
+- measure the speed-up, and know that threads cannot give you more CPUs than you have;
 - read E0277 for `Rc`, and know that data races do not compile.
 
 Next, chapter 26: waiting for 40 radios at once, with async.

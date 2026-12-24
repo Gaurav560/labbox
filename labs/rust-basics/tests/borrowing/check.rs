@@ -6,10 +6,13 @@ fn labbox_checks() {
         let log = vec![2100.0, 2250.0, 1950.0];
         let got = average_power(&log);
         if !close(got, 2100.0) {
-            return Err(differs("Add up the readings and divide by log.len() as f64.", 2100.0, got));
+            let hint = if close(got, 6300.0) { " Yours is the sum: divide it by the number of readings." } else { "" };
+            return Err(differs(&format!("the average of 2100, 2250 and 1950 kW is 2100.{hint}"), 2100.0, got));
         }
-        if log.len() != 3 || average_power(&Vec::new()) != 0.0 {
-            return Err(fail("An empty log should give 0.0, and the caller must keep its log."));
+        trying("average_power(&Vec::new())");
+        let got = average_power(&Vec::new());
+        if got != 0.0 {
+            return Err(differs("an empty log should give 0.0. Look at that case before you divide: 0.0 / 0.0 is NaN, \"not a number\".", 0.0, got));
         }
         Ok("The function read the log through a reference; the caller still owns it.".into())
     });
@@ -17,7 +20,14 @@ fn labbox_checks() {
         let mut log = vec![2100.0, 9999.0, 2500.0, 3100.5];
         cap_readings(&mut log, 2500.0);
         if log != vec![2100.0, 2500.0, 2500.0, 2500.0] {
-            return Err(differs("Every reading above max_kw becomes max_kw, in the same vector (*kw = max_kw).", "[2100.0, 2500.0, 2500.0, 2500.0]", format!("{log:?}")));
+            return Err(differs("after cap_readings(&mut log, 2500.0), every reading above 2500 in the caller's log should \
+                                be 2500, and the others should be as they were.", vec![2100.0, 2500.0, 2500.0, 2500.0], log));
+        }
+        let mut log = vec![1500.0, 2100.0];
+        cap_readings(&mut log, 2000.0);
+        if log != vec![1500.0, 2000.0] {
+            return Err(differs("after cap_readings(&mut log, 2000.0), nothing in the log should be above 2000: the limit is the one \
+                                that the caller gives.", vec![1500.0, 2000.0], log));
         }
         Ok("A mutable borrow changed the caller's vector in place, without moving it.".into())
     });

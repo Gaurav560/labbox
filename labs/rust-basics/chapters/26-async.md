@@ -1,11 +1,12 @@
 :::step{type=story title="Forty radios, mostly waiting"}
 Every ten minutes Windwatch asks each turbine for its power over the farm's radio link. Each answer takes about 130 to
-140 ms to arrive (in this lab the radio is pretend: `delay_ms` in `src/lib.rs` makes up each turbine's wait), and T31, at the far end of the farm with a weak signal, takes three seconds or never answers at all.
+140 ms to arrive (in this lab the radio is pretend: `delay_ms` in `src/lib.rs` makes up each turbine's wait), and T31, at the
+far end of the farm with a weak signal, takes three seconds or never answers at all.
 
-Asking one turbine after another, 40 answers take 8.3 seconds (we added up all 40 waits: 8,310 ms), three of them
-spent waiting for T31. Almost all of that time
-the program is doing **nothing**: it is waiting. Chapter 25's threads would help, but a thread is a lot of machinery
-(its own **stack**, the memory for its function calls: two megabytes by default for a Rust thread) to spend on waiting.
+Asking one turbine after another, 40 answers take 8.3 seconds (all 40 waits together are 8,310 ms), three of them
+spent waiting for T31. Almost all of that time the program is doing **nothing**: it is waiting. Chapter 25's threads would
+help, but a thread is a lot of machinery to spend on waiting. Each one needs its own **stack**, the memory for its function
+calls, and Rust sets two megabytes aside for it.
 
 **async** Rust is built for exactly this: thousands of things in progress at once, on a handful of threads, each one
 put aside while it waits and picked up when its answer arrives. The library that runs it is **Tokio**.
@@ -15,83 +16,169 @@ Ask every turbine at once and gather the answers, then give up on a turbine that
 :::
 :::
 
-:::step{type=concept title="async, await, and a runtime" file="26-async/src/lib.rs" line="12-17"}
+:::step{type=concept title="async, await, and a runtime" file="26-async/examples/prices.rs" line="7-32"}
+The farm needs new blade bolts, and three suppliers are asked for a price. An answer takes a while. Here is the function that
+asks one of them (the waits and the prices are made up):
+
 ```rust
-pub async fn poll(id: String) -> (String, f64) {
-    sleep(Duration::from_millis(delay_ms(&id))).await;   // wait here, without blocking the thread
-    ...
+use std::time::Duration;
+
+use tokio::time::sleep;
+
+#[derive(Debug)]
+struct Offer {
+    supplier: String,
+    price: u32,
+}
+
+async fn ask(supplier: String) -> Offer {
+    let (wait_ms, price) = match supplier.as_str() {
+        "Bolt House" => (300, 45),
+        "Steel Yard" => (200, 52),
+        _ => (100, 48),
+    };
+    sleep(Duration::from_millis(wait_ms)).await;
+    Offer { supplier, price }
 }
 ```
 
 | Piece | Means |
 |---|---|
-| `async fn` | calling it does not run it: it returns a **future**, a task that can be run later |
-| `.await` | run this future until it is done; while it waits, let the thread do other work |
-| `#[tokio::main]` | starts the Tokio **runtime**, which runs futures and wakes them when their wait is over |
-| `tokio::time::sleep` | a wait that gives the thread back (`std::thread::sleep` would block it) |
+| `async fn` | calling it does not run it. It gives back a **future**: work that can be run later |
+| `.await` | run this future until it is done. While it waits, the thread is free for other work |
+| `tokio::time::sleep` | a wait that gives the thread back. (`std::thread::sleep` from chapter 25 would keep it) |
+| `#[tokio::main]` above `async fn main` | starts the Tokio **runtime**, which runs the futures and wakes them when their wait is over |
 
-Read `poll` in `src/lib.rs` (lines 13 to 17): it waits `delay_ms(&id)` milliseconds with Tokio's `sleep`, then makes
-up a power from the same number (`1_800.0 + (delay % 7) * 100.0`), and returns the id with it.
+`main` first asks one supplier after another:
 
-Futures are lazy, like iterators (chapter 21): `poll(id)` without `.await` does nothing at all, and the compiler
-warns about it:
+```rust
+for supplier in suppliers {
+    ask(supplier.to_string()).await;
+}
+```
+
+Every `.await` waits until that answer is there, and only then does the loop go on. So the waits add up: 300, 200 and 100
+milliseconds. You will see the measured time in the next step.
+
+Futures are lazy, like iterators (chapter 21). What happens when somebody forgets the `.await`? The program
+`examples/forgotten.rs` asks two suppliers, the second one without it:
+
+```bash run
+cd /workspace/26-async && cargo run -q --example forgotten
+```
 
 ```text
 warning: unused implementer of `Future` that must be used
-  --> 26-async/src/lib.rs:42:5
-   |
-42 |     poll("T07".to_string());
-   |     ^^^^^^^^^^^^^^^^^^^^^^^
-   |
-   = note: futures do nothing unless you `.await` or poll them
+ --> 26-async/examples/forgotten.rs:9:5
+  |
+9 |     ask("Steel Yard");
+  |     ^^^^^^^^^^^^^^^^^
+  |
+  = note: futures do nothing unless you `.await` or poll them
+  = note: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+
+asking Bolt House
+done
 ```
- `.await` one after another still means one after another, which is what the starter's `poll_all` does.
+
+The second supplier was never asked. The program does not stop, but the compiler warns, and the first `note` line says it
+exactly. (**Poll** is the runtime's word for asking a future "are you done?".)
 :::
 
-:::step{type=concept title="Many at once: JoinSet" file="26-async/src/lib.rs" line="19-30"}
-To have them all waiting at the same time, hand each future to the runtime as its own **task**:
+:::step{type=concept title="Many at once: JoinSet" file="26-async/examples/prices.rs" line="34-48"}
+To let all three wait at the same time, hand each future to the runtime as its own **task**. A `JoinSet` keeps the tasks
+together:
 
 ```rust
 let mut set = JoinSet::new();
-for id in ids {
-    set.spawn(poll(id.to_string()));         // starts now; does not wait
+for supplier in suppliers {
+    set.spawn(ask(supplier.to_string()));
 }
+let mut offers = Vec::new();
 while let Some(answer) = set.join_next().await {
-    answers.push(answer.unwrap());           // in the order they finish
+    let offer = answer.unwrap();
+    println!("{} answers after {} ms", offer.supplier, start.elapsed().as_millis());
+    offers.push(offer);
 }
+
+offers.sort_by(|a, b| a.price.cmp(&b.price));
+println!("cheapest: {:?}", offers[0]);
 ```
 
-All 40 requests are now in flight together, so the whole round takes about as long as the slowest one. Answers
-arrive in the order they finish, not the order they were asked, so sort them afterwards. `answer` is a `Result`,
-`Err` only if the task panicked.
+```bash run
+cd /workspace/26-async && cargo run -q --example prices
+```
+
+```text
+one after another: 603 ms
+Fast Parts answers after 101 ms
+Steel Yard answers after 201 ms
+Bolt House answers after 301 ms
+cheapest: Offer { supplier: "Bolt House", price: 45 }
+```
+
+One after another it took 603 ms. All at once it took 301 ms, as long as the slowest supplier. (Your times may differ by a
+few milliseconds.) Piece by piece:
+
+- `set.spawn(...)` starts the task and does not wait for it. After the loop, all three are on their way.
+- `set.join_next().await` waits for the next task that is **done**, whichever that is. It gives `Some`, and `None` when no
+  task is left, which ends the `while let` loop (chapter 11's `if let`, repeated).
+- `answer` is a `Result`. It is an `Err` only if the task panicked.
+- The answers arrive in the order in which they finish, and not in the order in which you asked. If the order matters, sort at the
+  end. `sort_by` asks a closure about two items at a time. `a.price.cmp(&b.price)` compares two values and says which one comes
+  first. `cmp` works for whole numbers and for texts. (Decimal numbers need `total_cmp`, chapter 13.)
+
+Why does `ask` take a `String` and not a `&str`? A task may live longer than the function that started it, like a thread from
+`thread::spawn`. So it has to own everything it uses, and `to_string()` makes it a text of its own.
 
 :::diagram{name="rs-async"}
-One thread starts every poll, parks each while it waits, and wakes each when its answer arrives.
+Every poll is started and put aside while it waits. A timer wakes each one when its answer arrives.
 :::
 :::
 
-:::step{type=task task=concurrent_poll title="Your turn: ask them all at once" file="26-async/src/lib.rs" line="19-30"}
-Rewrite `poll_all(ids)`: make a `JoinSet::new()`, `set.spawn(poll(id.to_string()))` for each id, then
-`while let Some(answer) = set.join_next().await` push `answer.unwrap()`, and sort the answers by id
-(`answers.sort_by(|a, b| a.0.cmp(&b.0))`). Remove the line with `JoinSet::<()>::new`.
+:::step{type=example title="Windwatch, one after another" file="26-async/src/lib.rs" line="6-34"}
+Windwatch can already ask its turbines, only slowly. In `src/lib.rs`, `poll` asks one turbine: it waits as long as `delay_ms`
+says, makes up a power from the same number, and gives back the id and the power. `poll_all` calls it for one turbine after the
+other. Run the program as it is:
 
-Before you start, run `cargo run -q` once: the starter asks the 39 turbines one after another and the second line
-says `39 turbines at once: 5.36 s`.
+```bash run
+cd /workspace/26-async && cargo run -q
+```
 
-Step by step:
+```text
+10 turbines one after another: 1.36 s
+39 turbines at once: 5.36 s, first ("T01", 2300.0)
+T07: Ok(("T07", 2200.0)) after 0.14 s
+T31: Ok(("T31", 2200.0)) after 3.00 s
+```
 
-1. In `poll_all`, delete the TODO, the `for` loop that awaits each poll, and the line `let _ = JoinSet::<()>::new;`.
-2. `let mut set = JoinSet::new();`, then `for id in ids { set.spawn(poll(id.to_string())); }`. Each `spawn` hands the
-   future to Tokio, which starts it at once.
-3. `let mut answers = Vec::new();`, then the `while let` loop. `join_next()` gives `None` once every task has been
-   collected, and that ends the loop.
-4. `answers.sort_by(|a, b| a.0.cmp(&b.0));`, then `answers`. `a.0` is the id in each `(id, kw)` pair, and `cmp`
-   compares two ids.
+The second line promises "at once", and it is not true yet: 39 turbines take 5.36 s. (`main` leaves T31 out of this round.) The
+last line shows the other problem. One weak radio keeps everybody waiting for three seconds. You repair the first now, and the
+second in the next task.
+:::
 
-The usual slip: **forgetting the sort.** The answers come back in the order they finished (shortest wait first, not by id),
-and Check says "All 20 answered, but in the order they finished".
+:::step{type=task task=concurrent_poll title="Your turn: ask them all at once" file="26-async/src/lib.rs" line="18-27"}
+Rewrite `poll_all(ids)` so that all turbines are asked at the same time. It returns one `(id, power)` pair for each turbine,
+**sorted by id**.
 
-Press **Check**.
+| `ids` | Return | Time |
+|---|---|---|
+| `["T12", "T07"]` | T07's pair, then T12's | about 0.14 s |
+| 39 turbines | 39 pairs, from T01 to T40 | about 0.14 s, not 5.36 s |
+
+`poll` stays as it is. It takes a `String`, for the reason you have just read. The answers are pairs here, not structs, so the
+id is the field `.0` (chapter 3). At the top of the file you need `tokio::task::JoinSet`, as in the example.
+
+```bash run
+cd /workspace/26-async && cargo run -q
+```
+
+The second line should now say `39 turbines at once: 0.14 s, first ("T01", 2300.0)`.
+
+The usual slip, tried on this lab's machine: forgetting the sort. The answers then come in the order in which they finished, and
+Check says so.
+
+Press **Check**. It asks 20 turbines, with T20 first in the list.
 :::
 
 :::step{type=history title="The C10K problem"}
@@ -128,73 +215,109 @@ Ryan Dahl at YUIConf, 2010.
 :::
 :::
 
-:::step{type=concept title="Giving up in time" file="26-async/src/lib.rs" line="32-38"}
-`tokio::time::timeout(limit, future)` runs the future, but for at most `limit`:
+:::step{type=concept title="Giving up in time" file="26-async/examples/patience.rs" line="2-22"}
+How long do you wait for a supplier who does not answer? `tokio::time::timeout(limit, future)` runs a future, but not longer
+than `limit`:
 
 ```rust
-match timeout(limit, poll(id.to_string())).await {
-    Ok(answer) => Ok(answer),              // finished in time
-    Err(_) => Err(format!("{id} did not answer in {} ms", limit.as_millis())),
+use std::time::{Duration, Instant};
+
+use tokio::time::{sleep, timeout};
+
+async fn price(wait_ms: u64) -> u32 {
+    sleep(Duration::from_millis(wait_ms)).await;
+    45
+}
+
+#[tokio::main]
+async fn main() {
+    let limit = Duration::from_millis(250);
+    for wait_ms in [100, 5_000] {
+        let start = Instant::now();
+        match timeout(limit, price(wait_ms)).await {
+            Ok(rupees) => println!("{rupees} rupees, after {} ms", start.elapsed().as_millis()),
+            Err(_) => println!("no price within {} ms, so we move on after {} ms", limit.as_millis(), start.elapsed().as_millis()),
+        }
+    }
 }
 ```
 
-When the time is up, the future is simply **dropped**: it stops where it was waiting, and nothing of it keeps running.
-That is the advantage of lazy futures. A thread cannot be stopped from outside like that.
+```bash run
+cd /workspace/26-async && cargo run -q --example patience
+```
+
+```text
+45 rupees, after 101 ms
+no price within 250 ms, so we move on after 251 ms
+```
+
+- `timeout(...)` gives a new future, so it needs `.await`, too.
+- Its answer is a `Result`. `Ok` holds what your future gave, and `Err` means that the time was up. The error itself says
+  nothing more, so `_` is enough for it.
+- `as_millis()` turns a `Duration` into a whole number of milliseconds.
+
+The second price would have taken five seconds. After 250 milliseconds its future was **dropped**: it stops where it was
+waiting, and nothing of it keeps running. That is an advantage of futures. A thread cannot be stopped from outside like that.
 :::
 
-:::step{type=task task=with_timeout title="Your turn: a time limit for T31" file="26-async/src/lib.rs" line="32-38"}
-Rewrite `poll_with_timeout(id, limit)` with the `match` above: `Ok(answer)` gives `Ok(answer)`, `Err(_)` gives
-`Err(format!("{id} did not answer in {} ms", limit.as_millis()))`. Remove the two old lines.
+:::step{type=task task=with_timeout title="Your turn: a time limit for T31" file="26-async/src/lib.rs" line="29-34"}
+Rewrite `poll_with_timeout(id, limit)`. It asks one turbine, but waits no longer than `limit`.
 
-Step by step:
+| The call | Return |
+|---|---|
+| T07 with a limit of 500 ms | `Ok` with T07's pair, as soon as it answers |
+| T31 with a limit of 500 ms | `Err` with the text `T31 did not answer in 500 ms`, after 500 ms |
+| any turbine, any limit | the message names that turbine and that limit, in milliseconds |
 
-1. Delete the TODO and the two lines starting `let _ = timeout` and `Ok(poll(`.
-2. Write the `match` from the step above. `timeout(...)` gives a `Result`: `Ok` with the poll's answer if it finished
-   within `limit`, or `Err` (an "elapsed" error) if not.
-3. `limit.as_millis()` turns the `Duration` into a whole number of milliseconds for the message.
-
-Before the change, the run's last line shows the starter waiting the full three seconds for T31:
-`T31: Ok(("T31", 2200.0)) after 3.00 s`.
+The error is a `String` that a person will read, so the message has to be exactly as in the table. The line `let _ = limit;` only
+tells the compiler that the limit is not used yet. Remove it. You also need `timeout` at the top of the file.
 
 ```bash run
 cd /workspace/26-async && cargo run -q
 ```
 
-Press **Check**.
+The last line should be `T31: Err("T31 did not answer in 500 ms") after 0.50 s`.
+
+Press **Check**. It tries two turbines and three limits.
 :::
 
-:::step{type=try title="Five seconds become a seventh of one"}
+:::step{type=try title="Five seconds become a seventh of one" file="26-async/src/main.rs" line="6-26"}
+Read `main.rs` and run the finished program once more:
+
+```bash run
+cd /workspace/26-async && cargo run -q
+```
+
 ```text
-$ cargo run -q
 10 turbines one after another: 1.36 s
 39 turbines at once: 0.14 s, first ("T01", 2300.0)
 T07: Ok(("T07", 2200.0)) after 0.14 s
 T31: Err("T31 did not answer in 500 ms") after 0.50 s
 ```
 
-Ten turbines one after another took 1.36 s, the sum of their waits (1,346 ms). **Thirty-nine** at once took 0.14 s: the longest
-single wait (142 ms), and no more. Polled one by one, those 39 would take 5.3 s. All of it ran on the
-runtime's threads, with no thread per turbine.
+Ten turbines one after another took 1.36 s, a little more than the sum of their waits (1,346 ms). **Thirty-nine** at once took
+0.14 s. That is the longest single wait, 142 ms, and no more. There was no thread for each turbine: Tokio starts as many
+threads as it sees CPUs, two in this lab, and all the tasks share them.
 
-T07 answered in 0.14 s, well inside its 500 ms. T31 would have taken 3 s; after 0.50 s the timeout dropped the request
-and returned the error, so one weak radio can no longer hold up the round. (`main` leaves T31 out of the big round for
-the same reason.)
+T07 answered in 0.14 s, well inside its 500 ms. T31 would have taken 3 s. After 0.50 s the timeout dropped the request and gave
+back the error, so one weak radio can no longer hold up the round.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-Inside an `async fn`, someone writes `std::thread::sleep(Duration::from_secs(1))` instead of Tokio's `sleep(...).await`.
-What happens to the other turbines' polls?
+Inside `poll`, somebody writes `std::thread::sleep(...)` instead of Tokio's `sleep(...).await`. What happens to the other
+turbines' tasks?
 :::
-- [ ] Nothing changes
-- [x] They stall: the thread is blocked for a second and cannot run other tasks while it sleeps
-- [ ] It does not compile
+- [ ] Nothing changes for them, because each task has a thread of its own
+- [ ] The program does not compile, so there are no tasks
+- [x] They have to wait, because the thread itself sleeps
 :::explain
-It compiles, which is why it is a classic mistake. We tried it in `poll`: the 39 turbines took 2.70 s instead of
-0.14 s on the lab machine, where Tokio starts two threads (one per CPU it sees), so only two polls could wait at a
-time. Worse, the time limit stopped working: T31 answered `Ok` after 3.00 s, because `timeout` can drop a future only
-when it is waiting at an `.await`, never in the middle of a blocked thread. Inside async code, wait only with things
-you can `.await`.
+We tried it on this lab's machine. With only that line changed, 39 turbines took 2.72 s instead of 0.14 s. A thread that sleeps
+can do nothing else. Tokio has two threads here, so two turbines wait at a time, and the other tasks stand in line behind them.
+
+The time limit stopped working, too: T31 answered `Ok` after 3.00 s. `timeout` can only drop a future while it waits at an
+`.await`, and this `poll` has none any more. The compiler does not complain about any of this, so remember it: inside async code,
+use Tokio's `sleep`.
 :::
 :::
 
@@ -202,23 +325,24 @@ you can `.await`.
 :::question
 `let f = poll("T07".to_string());` and nothing else. Has T07 been asked?
 :::
-- [ ] Yes
 - [x] No: a future does nothing until it is awaited or spawned
-- [ ] Only half
+- [ ] Yes, but nobody waits for the answer
+- [ ] Yes, and `f` holds the answer when it arrives
 :::explain
-The compiler warns: "futures do nothing unless you `.await` or poll them".
+Calling an `async fn` only makes the future. The first line of `poll` runs when somebody awaits it, or when a task runs it.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-When should you pick async over threads?
+When should you pick async, and not threads?
 :::
-- [x] When most of the time is spent waiting (network, disk, timers), for many things at once
-- [ ] For heavy computing on every CPU
-- [ ] Always: it is faster
+- [ ] For a long calculation that should use every CPU of the machine
+- [x] For many things that mostly wait: network, disks, timers
+- [ ] For every new program, because async code runs faster
 :::explain
-Computing needs CPUs (threads, chapter 25). Waiting needs only a way to be woken (async).
+A calculation needs CPUs, and threads give it several (chapter 25). Waiting needs no CPU, only somebody who wakes the task at the
+right moment.
 :::
 :::
 

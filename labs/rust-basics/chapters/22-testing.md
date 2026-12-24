@@ -5,12 +5,12 @@ power at exactly 25 m/s, the wind speed where a real turbine has just shut itsel
 numbers would simply be wrong, every stormy night.
 
 **Tests** are small programs that run your code on known inputs and check the answers, every time anything changes.
-Rust builds them in: `cargo test` finds every function marked `#[test]`, runs them all in parallel, and reports which
-failed and why. In this chapter you write the tests, and the checks judge them by doing what the story describes:
+Rust builds them in: `cargo test` finds every function marked `#[test]`, runs them, several at the same time, and reports
+which failed and why. In this chapter you write the tests, and the checks judge them by doing what the story describes:
 they plant exactly that kind of bug and see whether your tests notice.
 
 :::mission
-Write a test for the power curve's edges, and a test for the parser's broken lines, both strong enough to fail when a
+Write a test for the edges of the power curve and a test for the answers of the parser, both strong enough to fail when a
 bug is planted.
 :::
 :::
@@ -23,6 +23,9 @@ Two places for tests:
 | inside `src/lib.rs` | `#[cfg(test)] mod tests { use super::*; #[test] fn ...() }` | private functions too: **unit tests** |
 | in `tests/*.rs` | each file a separate crate, using the library like any user | the public API: **integration tests** |
 
+This chapter's library, `src/lib.rs`, has two functions you know: the power curve and a parser for log lines. It has one
+unit test already:
+
 ```rust
 #[test]
 fn full_power_from_12_ms() {
@@ -30,56 +33,162 @@ fn full_power_from_12_ms() {
 }
 ```
 
-| Macro | Checks |
-|---|---|
-| `assert!(cond)` | the condition is true |
-| `assert_eq!(left, right)` | they are equal, and prints both if not |
-| `assert_ne!(a, b)` | they differ |
+Read it in the file (lines 25 to 33), line by line:
 
-A failing assert **panics**, and the test runner reports that test as failed. `#[cfg(test)]` means "compile this only
-for `cargo test`", so tests add nothing to the real program.
-
-Read the unit test in `src/lib.rs` (lines 25 to 33) line by line:
-
-- `#[cfg(test)]`: the module below exists only when you run `cargo test`.
+- `#[cfg(test)]`: the module below exists only when you run `cargo test`, so tests add nothing to the real program.
 - `mod tests {`: a small module named `tests` inside the library. The name is a habit, not a rule.
 - `use super::*;`: `super` is the module one level up (the library itself), and `*` brings in everything from it,
   so `power_curve` can be called by its short name, private or not.
 - `#[test]`: marks the next function as a test. It takes no arguments and returns nothing.
 - `assert_eq!(power_curve(12.0), 2_500.0);`: at 12 m/s the turbine must give its full 2,500 kW.
 
+`assert_eq!` is one of three macros you use all the time:
+
+| Macro | Checks |
+|---|---|
+| `assert!(cond)` | the condition is true |
+| `assert_eq!(left, right)` | they are equal, and prints both if not |
+| `assert_ne!(left, right)` | they differ, and prints both if not |
+
+An assert that does not hold **panics**, and the test runner reports that test as failed. Run the unit test alone. `--lib`
+means "only the tests inside `src/lib.rs`", and `-q` (quiet) prints one dot for each test that passed:
+
+```bash run
+cd /workspace/22-testing && cargo test -q --lib
+```
+
+```text
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
 A file in `tests/` is different: Cargo builds it as its own small program that uses the library from outside, so it
 starts with `use ch22_testing::{parse, power_curve};` (the package `ch22-testing`, with `-` written as `_` in code)
-and can call only what is `pub`.
+and can call only what is `pub`. Your tests go there.
+:::
+
+:::step{type=example title="Test where the answer changes" file="22-testing/examples/duration.rs" line="3-33"}
+Here is another small function. It turns minutes into a text, and it refuses more than a day:
+
+```rust
+fn duration(minutes: u32) -> Result<String, String> {
+    if minutes > 1_440 {
+        return Err(format!("{minutes} minutes are more than a day"));
+    }
+    Ok(format!("{} h {:02} min", minutes / 60, minutes % 60))
+}
+```
+
+`{:02}` prints a number with at least two digits, so 5 minutes become `05`. And this is its first test:
+
+```rust
+#[test]
+fn duration_edges() {
+    assert_eq!(duration(0), Ok("0 h 00 min".to_string()));
+    assert_eq!(duration(59), Ok("0 h 59 min".to_string())); // just below an hour
+    assert_eq!(duration(60), Ok("1 h 00 min".to_string())); // exactly an hour
+    assert_eq!(duration(1_440), Ok("24 h 00 min".to_string())); // exactly a day is allowed
+}
+```
+
+These four inputs were not picked at random. The answer changes its form at certain inputs: at 60 minutes the hours go
+up, at 1,440 the answer is still a time, and one minute later it is an error. Such inputs are called **edges**, and
+most mistakes sit there: a `<` where `<=` belongs, or a limit that is one too small. An input far from every edge, such as
+125 minutes, gives the right answer even with those mistakes in the code. So test the edge itself, and a value just
+beside it.
+
+**Decimals need one more tool.** A decimal result can be off by a tiny amount, because the computer stores decimals in
+binary. `0.1 + 0.2` is the famous case:
+
+```rust
+let sum = 0.1 + 0.2;
+assert!(sum != 0.3); // it is 0.30000000000000004
+assert!((sum - 0.3_f64).abs() < 0.001); // but it is closer than a thousandth
+```
+
+`(sum - 0.3_f64).abs()` is the distance between the two numbers: `abs`, the absolute value, drops a minus sign. The
+assert asks for a small distance instead of an exact match. (`0.3_f64` says "this number is an `f64`". Two bare numbers do
+not tell the compiler which decimal type you mean. The result of a function has its type already, so there you leave
+`_f64` out.)
+
+An example file can hold tests too, and `--example` runs them:
+
+```bash run
+cd /workspace/22-testing && cargo test -q --example duration
+```
+
+```text
+running 3 tests
+...
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+Three dots, three tests. Your own two tests in `tests/windwatch.rs` are not written yet. This is what a failing test looks
+like:
+
+```bash run
+cd /workspace/22-testing && cargo test -q --test windwatch
+```
+
+```text
+...
+---- power_curve_edges stdout ----
+
+thread 'power_curve_edges' (10584) panicked at 22-testing/tests/windwatch.rs:7:5:
+not yet implemented: check values like 0
+...
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test windwatch`
+```
+
+(Shortened with "...".) For each failed test you get its name, the file and line where it stopped, and the message. The
+number after the name belongs to the thread that ran the test and changes every time.
 :::
 
 :::step{type=task task=test_curve title="Your turn: the edges of the power curve" file="22-testing/tests/windwatch.rs" line="4-8"}
-In `tests/windwatch.rs`, fill `power_curve_edges`: `assert_eq!(power_curve(2.99), 0.0);`, the same for 3.0 (0.0), 24.9
-(2_500.0) and 25.0 (0.0), and `assert!((power_curve(7.5) - 312.5).abs() < 0.01);`.
+Fill `power_curve_edges` in `tests/windwatch.rs`. The function under test is `power_curve`, and the comment above it in
+`src/lib.rs` is its promise: nothing below 3 m/s, a cube from there up to 12 m/s, 2,500 kW from 12 m/s, and nothing again
+from 25 m/s. Write asserts for these four places:
 
-Step by step:
+| Place | What must be true there |
+|---|---|
+| just below 3 m/s | still no power |
+| between 3 and 12 m/s | the cube, worked out by hand |
+| just below 25 m/s | still full power |
+| exactly 25 m/s | no power: the storm stop |
 
-1. Open `22-testing/tests/windwatch.rs` and find `power_curve_edges`. Delete the TODO comment.
-2. Write one `assert_eq!` per edge: just below the start (2.99 gives 0.0), at the start (3.0 gives 0.0, because the
-   cube `((3.0 - 3.0) / 9.0)` is zero), just below the storm stop (24.9 gives 2_500.0) and at it (25.0 gives 0.0).
-3. Add the middle of the cube: at 7.5 m/s, `(7.5 - 3.0) / 9.0` is 0.5, cubed 0.125, and 2,500 times that is 312.5.
-   Compare it with `.abs() < 0.01` ("closer than a hundredth"), the safe way to compare decimal results. (For 7.5 an
-   exact `assert_eq!` happens to pass too, because 0.5 cubed has an exact binary value, but most decimal sums do not.)
-4. Run `cargo test` and see `2 passed` in the windwatch group. The empty parser test passes too, for now: a test with
-   no asserts can never fail.
+12 m/s is covered already, by the unit test in `src/lib.rs`.
 
-The usual slips:
+For the place in the middle, take a wind speed that is easy on paper: 7.5 m/s is halfway from 3 to 12, so the cube is 0.5 ×
+0.5 × 0.5, and the turbine gives that share of 2,500 kW. Work the number out yourself. A number copied from the output of
+the function would only prove that the function does what it does. Then compare with a small distance, as the example
+does; closer than 0.01 kW is plenty here.
 
-- **Only the easy values.** A test of 7.5 and 12 alone passes on the correct code and still passes with the bug, and
-  Check says "still passes when the storm stop starts above 25 m/s".
-- **A wrong expected value**, such as 2_500.0 at 25.0: the test fails on the correct code, and Check says so.
+Delete the `todo!()` when your asserts are in, and run this one test. A word after the command is a filter: only tests with
+that text in their name run.
 
 ```bash run
-cd /workspace/22-testing && cargo test
+cd /workspace/22-testing && cargo test -q --test windwatch power_curve
 ```
 
-Press **Check**: your test runs on the correct code (it must pass), then on code where the storm stop starts above
-25 m/s (it must fail). Check uses its own copy of `src/lib.rs` both times, so editing the library cannot help.
+```text
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+```
+
+The usual slips, tried on this lab's machine:
+
+- **Only the easy values.** With asserts at 7.5 and 12 m/s alone the test passes, and Check answers: "it still passes when
+  the storm stop starts above 25 m/s instead of at 25".
+- **A wrong expected value**, such as full power at exactly 25 m/s. Then your test fails on correct code. The message says
+  `left: 0.0` (what the function gave) and `right: 2500.0` (what you wrote).
+
+Press **Check**. It runs your test on the correct library, where it must pass. Then it plants four bugs, one at a time:
+the storm stop a little too late, the storm stop too early, a start at 2 m/s, and a wrong cube. Your test must fail each
+time. Check uses its own copy of `src/lib.rs`, so a change in yours neither helps nor harms.
 :::
 
 :::step{type=history title="Testing built into the language"}
@@ -90,7 +199,7 @@ For a long time testing meant a separate framework to install, configure and lea
 Kent Beck's **SUnit** (**1994**) and **JUnit** (**1997**) made automated tests ordinary in Smalltalk and Java. Python
 put `unittest` in its standard library (**2001**) and Go shipped `go test` with the language (**2012**). Rust went
 further: `#[test]` is part of the language, `cargo test` comes with every installation, and examples in documentation
-comments (`///`) are compiled and run as **doc tests**, so documentation cannot quietly go out of date. In **1971**
+comments (`///`) are compiled and run as **doc tests**, so an example in the documentation cannot quietly stop working. In **1971**
 Richard Lipton proposed **mutation testing**: change the program slightly, and a good test suite must notice. This
 chapter's checks do exactly that to your tests.
 
@@ -101,7 +210,7 @@ chapter's checks do exactly that to your tests.
 :::timeline
 - **1971** Mutation testing proposed.
 - **1997** JUnit.
-- **2015** Rust: #[test] and cargo test built in.
+- **2015** Rust 1.0, with `#[test]` and `cargo test` built in.
 :::
 
 Kent Beck, who wrote SUnit and, with Erich Gamma, JUnit, and made tests that run in a second an everyday habit.
@@ -111,62 +220,88 @@ Kent Beck in 2005.
 :::
 :::
 
-:::step{type=concept title="Testing errors" file="22-testing/tests/windwatch.rs" line="10-14"}
-`parse` returns a `Result`, so tests compare it with `Ok(...)` or `Err(...)` values directly:
+:::step{type=concept title="Testing a Result" file="22-testing/examples/duration.rs" line="22-26"}
+`duration` returns a `Result`, and its second test looks at the errors:
 
 ```rust
-assert_eq!(parse("T07,10:10,12.4,2100"), Ok(("T07".to_string(), 12.4, 2100.0)));
-assert!(parse("T07,10:20,12.9").is_err());
-assert_eq!(parse("T07,10:50,13.4,22O0"), Err("bad power \"22O0\"".to_string()));
+#[test]
+fn duration_refuses_more_than_a_day() {
+    assert!(duration(5_000).is_err());
+    assert_eq!(duration(1_441), Err("1441 minutes are more than a day".to_string()));
+}
 ```
 
-The last assert checks the **message**, not just that it failed: a parser that blames the wrong field would still
-return an error, and only this assert notices.
+- **`is_err()`** is true for every `Err`, whatever its message says. It is enough when only the refusal matters.
+- **Comparing with `Err(...)`** checks the message as well. The function gives a `String` and text in quotes is a `&str`, so
+  the expected text needs `.to_string()`.
+
+When does the message matter? When a person will act on it. A parser that says "bad wind" although the power is broken still
+returns an error, so `is_err()` is content, and somebody searches in the wrong field.
+
+Two details of writing expected values:
+
+```rust
+let best: Result<(String, u32), String> = Ok(("North".to_string(), 3));
+assert_eq!(best, Ok(("North".to_string(), 3)));
+
+let missing: Result<u32, String> = Err(format!("no crew called {:?}", "West"));
+assert_eq!(missing, Err("no crew called \"West\"".to_string()));
+```
+
+- When the value inside `Ok` is a tuple, the tuple's own brackets stand inside those of `Ok`.
+- `{:?}` prints a text with quotes around it, so the message contains quotes. Inside a string you write a quote as `\"`.
 
 :::diagram{name="rs-test-mutation"}
-Your test runs twice: on the correct code it must pass, and with one planted mistake it must fail.
+How Check judges a test: on the correct code it must pass, and with one planted mistake it must fail.
 :::
 :::
 
 :::step{type=task task=test_parse title="Your turn: broken lines, tested" file="22-testing/tests/windwatch.rs" line="10-14"}
-Fill `parse_rejects_broken_lines` with the three asserts above.
+Fill `parse_rejects_broken_lines`. `parse` takes one log line and gives the turbine, the wind and the power as a tuple,
+`Ok((turbine, wind, power))`, or an error message. Write one assert for each of these lines:
 
-Step by step:
+| Line | What `parse` must give |
+|---|---|
+| `T07,10:10,12.4,2100` | the good answer: `T07`, 12.4 and 2100.0 |
+| `T07,10:20,12.9` | an error, because a field is missing |
+| `T07,10:50,13.4,22O0` | an error with exactly the message `bad power "22O0"` |
 
-1. Find `parse_rejects_broken_lines` in `tests/windwatch.rs` and delete its TODO.
-2. A good line: `T07,10:10,12.4,2100` has four fields, so it must give `Ok(("T07".to_string(), 12.4, 2100.0))`.
-3. A short line: `T07,10:20,12.9` has three fields, so `is_err()` must be true.
-4. A bad number: `22O0` has a capital letter O where a zero should be. The error must be exactly
-   `bad power "22O0"`, written in Rust as `"bad power \"22O0\"".to_string()` (`\"` is a quote inside a string).
+Look closely at the last line: the power is `22O0`, with a capital letter O where a zero should be.
 
-The usual slips:
-
-- **`Ok(("T07", 12.4, 2100.0))`** without `.to_string()`. `parse` returns a `String`, and a `&str` is a different
-  type, so the test does not even compile:
-
-```text
-error[E0308]: mismatched types
-  --> 22-testing/tests/windwatch.rs:12:46
-   |
-12 |     assert_eq!(parse("T07,10:10,12.4,2100"), Ok(("T07", 12.4, 2100.0)));
-   |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<(String, f64, f64), String>`, found `Result<(&str, {float}, {float}), _>`
-```
-
-- **`is_err()` for the bad number too.** The buggy parser still returns an error (naming the wind field), so the
-  test passes on both and Check says "still passes when the power error names the wind field instead".
+For the good line an exact comparison is right, although wind and power are decimals. Nothing is calculated here: the text
+`12.4` in the line and the number `12.4` in your test become the same `f64`.
 
 ```bash run
-cd /workspace/22-testing && cargo test
+cd /workspace/22-testing && cargo test -q --test windwatch parse
 ```
 
-Press **Check**: this time the planted bug makes the power error name the wind field.
+```text
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+```
+
+The usual slips, tried on this lab's machine:
+
+- **The turbine as plain text in quotes.** The test does not compile: ``expected `Result<(String, f64, f64), String>`, found
+  `Result<(&str, {float}, {float}), _>` ``. Compare the first type inside the brackets: `parse` gives a `String`.
+- **`is_err()` for the last line too.** The test passes, and Check answers: "it still passes when the error for a bad power
+  shows the text of the wind instead". Only the full message notices that.
+
+Press **Check**. This time it plants three bugs: the error for the power shows the text of the wind, a short line is not
+refused, and wind and power are mixed up in a good answer.
 :::
 
-:::step{type=try title="Three green tests, then one red"}
-With both tests written:
+:::step{type=try title="Plant the bug yourself" file="22-testing/src/lib.rs" line="3-12"}
+With both tests written, run everything:
+
+```bash run
+cd /workspace/22-testing && cargo test -q
+```
 
 ```text
-$ cargo test -q 2>&1 | tail -12
+running 1 test
+.
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
 
@@ -180,10 +315,17 @@ running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 
-Three groups ran: the unit test inside `lib.rs` (1 passed), your integration tests (2 passed), and the doc tests (none
-yet). Now the one-character bug from the story, `wind_ms >= 25.0` changed to `wind_ms > 25.0`:
+Three groups: the unit test inside `lib.rs` (1 passed), your integration tests (2 passed), and the doc tests (none here).
+
+Now plant the one-character bug from the story in your own `src/lib.rs`: `wind_ms >= 25.0` becomes `wind_ms > 25.0`. You can
+change it in the editor, or let `sed` do it. `sed -i 's/old/new/' file` replaces a text inside a file:
+
+```bash run
+cd /workspace/22-testing && sed -i 's/wind_ms >= 25.0/wind_ms > 25.0/' src/lib.rs && cargo test -q
+```
 
 ```text
+...
 running 2 tests
 . 1/2
 power_curve_edges --- FAILED
@@ -192,29 +334,45 @@ failures:
 
 ---- power_curve_edges stdout ----
 
-thread 'power_curve_edges' (3339) panicked at 22-testing/tests/windwatch.rs:10:5:
+thread 'power_curve_edges' (11135) panicked at 22-testing/tests/windwatch.rs:10:5:
 assertion `left == right` failed
   left: 2500.0
  right: 0.0
 ...
 test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test windwatch`
 ```
 
-(Shortened with "...". The number after the test name is the thread's id and changes every run; line 10 is the
-25.0 assert in a file written like the steps above.) The edge test caught it at once, naming the line and both values:
-`left` is what the code gave (2,500 kW at exactly 25 m/s) and `right` is what you wrote it should be (0). The unit test inside `lib.rs` (12 m/s) and the parser test still passed: they test
-other things. That is why edges get their own asserts.
+(Shortened with "...". The line number is the line of the assert in our file, so yours may differ.) The edge test caught the
+bug at once and shows both values: `left` is what the function gave, 2,500 kW at exactly 25 m/s, and `right` is what you
+wrote, 0. The unit test for 12 m/s and the parser test still pass, because they look at other places. That is why edges get
+their own asserts.
+
+Put the code right again, and everything is green:
+
+```bash run
+cd /workspace/22-testing && sed -i 's/wind_ms > 25.0/wind_ms >= 25.0/' src/lib.rs && cargo test -q 2>&1 | grep "test result"
+```
+
+```text
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-Your curve test only checks 7.5 m/s and 12 m/s. The bug moves the storm stop from 25 to above 25. Does your test fail?
+Your curve test only checks 7.5 m/s and 12 m/s. A change moves the start of the turbine from 3 m/s to 2 m/s. Does your
+test fail?
 :::
-- [ ] Yes
-- [x] No: neither 7.5 nor 12 is near the edge the bug moved
-- [ ] It does not compile
+- [ ] Yes: the function has changed, so its tests fail
+- [x] No: both values are far from the edge that moved
+- [ ] Yes, but only when `cargo test` runs without `-q`
 :::explain
-Bugs live at edges: 3.0, 12.0, 25.0. Test them, and one value just either side.
+A test sees only the inputs that you give it. Bugs sit at the edges, here 3, 12 and 25 m/s, so test each edge and a value
+just beside it.
 :::
 :::
 
@@ -222,30 +380,36 @@ Bugs live at edges: 3.0, 12.0, 25.0. Test them, and one value just either side.
 :::question
 What is the difference between a test in `src/lib.rs` and one in `tests/`?
 :::
-- [x] Unit tests inside the crate can test private functions; files in `tests/` use only the public API
-- [ ] None
-- [ ] Only `tests/` runs with `cargo test`
+- [ ] Tests in `src/lib.rs` run at every start of the program, tests in `tests/` only on demand
+- [ ] Tests in `src/lib.rs` run one after another, tests in `tests/` at the same time
+- [x] Tests in `src/lib.rs` can call private functions, tests in `tests/` only `pub` ones
 :::explain
-Both run with `cargo test`; integration tests see the crate exactly as a user would.
+Both run with `cargo test` and never in the finished program. A file in `tests/` is a crate of its own, so it sees the library
+exactly as any other user does.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why does assert_eq! print `left` and `right`?
+Your parser test has one assert for a line with a broken power: `assert!(parse(line).is_err())`. It passes. What can still
+be wrong?
 :::
-- [ ] For decoration
-- [x] So a failing test shows both values, and you see the mistake without a debugger
-- [ ] Because tests run in parallel
+- [x] The message can blame the wrong field
+- [ ] The parser can accept the line with a power of 0
+- [ ] Nothing: a refused line is all that a test can see
 :::explain
-A failure message is the first thing you read; make it informative.
+`is_err()` looks at the kind of answer, not at its text. If the parser accepted the line, the answer would be `Ok` and the
+assert would fail. For the text, compare with the full `Err(...)`.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: testing in practice"}
 **Doc tests.** A code block in a `///` comment is compiled and run by `cargo test`: examples that are always true.
 
-**Expected panics.** `#[should_panic(expected = "overflow")]` tests that something panics with a message.
+**Expected panics.** `#[should_panic(expected = "overflow")]` above a test means: this test passes only if it panics, with a
+message that contains "overflow".
+
+**Printing in a test.** What a passing test prints is hidden. `cargo test -- --nocapture` shows it.
 
 **Property tests.** The `proptest` crate (an add-on library) generates hundreds of random inputs for a rule such as
 "any wind from 12 up to 25 gives 2,500", and when one fails it keeps trying simpler inputs until it finds the smallest

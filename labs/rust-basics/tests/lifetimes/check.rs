@@ -1,28 +1,62 @@
 use ch19_lifetimes::*;
 
+/// What stronger may give back: a reference, or (too much work) a copy.
+trait Answer {
+    const COPY: bool;
+    fn turbine(&self) -> String;
+}
+impl Answer for &Reading {
+    const COPY: bool = false;
+    fn turbine(&self) -> String {
+        self.turbine.clone()
+    }
+}
+impl Answer for Reading {
+    const COPY: bool = true;
+    fn turbine(&self) -> String {
+        self.turbine.clone()
+    }
+}
+fn look<A: Answer>(answer: A) -> (String, bool) {
+    (answer.turbine(), A::COPY)
+}
+
 #[test]
 fn labbox_checks() {
     task("stronger", || {
         let a = Reading::new("T07", 12.4, 2100.0);
         let b = Reading::new("T12", 7.5, 140.0);
         let c = Reading::new("T19", 14.0, 2500.0);
-        if stronger(&a, &b).turbine != "T07" || stronger(&a, &c).turbine != "T19" || stronger(&a, &a.clone()).turbine != "T07" {
-            return Err(fail("Return the reading with more power (the first one on a tie)."));
+        let same = Reading::new("T31", 12.5, 2100.0);
+        for (first, second, want, why) in [(&a, &b, "T07", "2100 kW is more than 140 kW"), (&a, &c, "T19", "2500 kW is more than 2100 kW"),
+                                           (&a, &same, "T07", "both make 2100 kW, and on a tie the first one wins")] {
+            let (got, copied) = look(stronger(first, second));
+            if copied {
+                return Err(fail("stronger returns a copy of a reading. It should return a reference to one of its inputs, so nothing is copied."));
+            }
+            if got != want {
+                return Err(differs(&format!("stronger of {} and {}: {why}.", first.turbine, second.turbine), want, got));
+            }
         }
         Ok("The signature now says: the answer lives as long as both inputs. It compiles.".into())
     });
     task("zero_copy", || {
         let line = String::from("T07,2026-11-24 10:10,12.4,2100");
-        let got = LogLine::parse(&line);
         let want = LogLine { turbine: "T07", time: "2026-11-24 10:10", wind: "12.4", power: "2100" };
-        if got.as_ref() != Some(&want) {
-            return Err(differs("Four fields taken with fields.next()?", Some(&want), got.as_ref()));
+        let Some(got) = LogLine::parse(&line) else {
+            return Err(differs("A line with four fields gives Some(...) with the LogLine.", Some(&want), None::<LogLine>));
+        };
+        if got != want {
+            return Err(differs("The four fields should come in the order of the line: turbine, time, wind, power.", &want, &got));
         }
-        if got.unwrap().turbine.as_ptr() != line.as_ptr() {
-            return Err(fail("Fields must borrow from the line, not copy it."));
+        if got.turbine.as_ptr() != line.as_ptr() {
+            return Err(fail("The turbine does not point into the line. Do not copy the fields: use the pieces of the line as they are."));
         }
-        if LogLine::parse("T07,a,b").is_some() || LogLine::parse("a,b,c,d,e").is_some() {
-            return Err(fail("Three fields, or five, give None."));
+        for (bad, why) in [("T07,2026-11-24 10:20,12.9", "it has three fields"), ("a,b,c,d,e", "it has five fields"), ("broken line", "it has one field")] {
+            trying(format!("LogLine::parse({bad:?})"));
+            if let Some(got) = LogLine::parse(bad) {
+                return Err(differs(&format!("LogLine::parse({bad:?}) should be None: {why}."), None::<LogLine>, Some(got)));
+            }
         }
         Ok("Four views into one line: no String was made for any field.".into())
     });

@@ -12,34 +12,86 @@ time an iterator against a hand-written loop over a year of readings.
 :::
 :::
 
-:::step{type=concept title="Iterators: lazy steps, one consumer" file="21-iterators/src/lib.rs" line="16-29"}
+:::step{type=concept title="A chain: start, steps, end" file="21-iterators/examples/hours.rs" line="2-29"}
+An **iterator** is something that hands out items one after another. You start it on a list, add steps that change what
+comes through, and end with something that uses the items up. Take three shifts of the crew:
+
 ```rust
-readings.iter()                                   // each &Reading in turn
-    .filter(|r| r.wind_ms >= 12.0)               // keep some
-    .map(|r| r.turbine.as_str())                 // turn each into something else
-    .collect::<Vec<&str>>()                      // run it all, and gather the results
+struct Shift {
+    name: String,
+    hours: u32,
+    night: bool,
+}
+
+let shifts = [
+    Shift { name: "Asha".to_string(), hours: 8, night: false },
+    Shift { name: "Ravi".to_string(), hours: 10, night: true },
+    Shift { name: "Nila".to_string(), hours: 7, night: true },
+];
+
+let total: u32 = shifts.iter().map(|s| s.hours).sum();
+println!("{total} hours together");
 ```
+
+Read the chain from left to right:
+
+- `shifts.iter()` hands out each shift, as a reference.
+- `.map(|s| s.hours)` turns each shift into something else, here its hours. The closure says how.
+- `.sum()` adds up everything that arrives.
+
+`sum` has to know which type of number to make. In the first line the variable says it: `total: u32`. In the middle of a
+longer calculation there is no variable, so you write the type on `sum` itself:
+
+```rust
+let average = shifts.iter().map(|s| s.hours as f64).sum::<f64>() / shifts.len() as f64;
+println!("{average:.1} hours on average");
+
+let nights = shifts.iter().filter(|s| s.night).count();
+println!("{nights} night shifts");
+```
+
+```bash run
+cd /workspace/21-iterators && cargo run -q --example hours
+```
+
+```text
+25 hours together
+8.3 hours on average
+2 night shifts
+the first one is Ravi's
+```
+
+(The last line comes from `find`, which gives the first item that fits, as an `Option`.)
+
+There are many such methods, and they come in three kinds:
 
 | Kind | Examples | What it does |
 |---|---|---|
 | start | `.iter()`, `.iter_mut()`, `.into_iter()`, `0..24`, `.lines()`, `.chars()` | gives items one at a time |
 | adapter | `.map()`, `.filter()`, `.enumerate()`, `.zip()`, `.take(n)`, `.skip(n)` | makes a new step; does **nothing yet** |
-| consumer | `.sum()`, `.count()`, `.max_by()`, `.collect()`, `.any()`, `.for_each()` | runs the chain |
-
-Adapters are **lazy**: until a consumer asks for items, no work happens. Then each item flows through all the steps
-before the next item starts, so no temporary lists are made. `sum::<f64>()` names the type to add up into.
-
-:::diagram{name="rs-iterator-chain"}
-Items flow one at a time through every step; nothing happens until collect asks, and no list is made in between.
-:::
+| consumer | `.sum()`, `.count()`, `.find()`, `.max_by()`, `.collect()`, `.any()`, `.for_each()` | runs the chain |
 :::
 
-:::step{type=task task=total_energy title="Your turn: total energy in one chain" file="21-iterators/src/lib.rs" line="16-21"}
-Finish `total_energy_mwh(readings)`: `readings.iter().map(|r| r.power_kw * 10.0 / 60.0).sum::<f64>() / 1_000.0`.
+:::step{type=task task=total_energy title="Your turn: total energy in one chain" file="21-iterators/src/lib.rs" line="16-20"}
+Finish `total_energy_mwh(readings)`. It returns the energy of all readings together, in **MWh**. Each reading held for ten
+minutes, so a reading of 2,100 kW is 2,100 × 10 / 60 = 350 kWh (chapter 14), and 1,000 kWh are one MWh.
 
-Read the chain left to right: `.iter()` hands out each reading, `.map(...)` turns each one into its kWh for ten
-minutes, `.sum::<f64>()` adds them all up, and the last division turns kWh into MWh. The `::<f64>` is needed because
-`sum` can add into several types. An empty log sums to 0.0, which the check also tries.
+| The readings | Return |
+|---|---|
+| 2100 kW and 1450 kW | about 0.5917 |
+| 2100 kW | 0.35 |
+| none | 0.0 |
+
+Write it as one chain, without a counter variable. The last function in the same file does the same with a loop. It is
+there for the speed test later; look at it to compare.
+
+```bash run
+cd /workspace/21-iterators && cargo run -q
+```
+
+The first line should be `energy: 1.008 MWh`. Then the program stops at the next task's `todo!`.
+
+The usual slip: forgetting the step from kWh to MWh. The answer is then a thousand times too big, 591.7 instead of 0.5917.
 
 Press **Check**.
 :::
@@ -73,86 +125,152 @@ Barbara Liskov at MIT, 2010.
 :::
 :::
 
-:::step{type=task task=weak_turbines title="Your turn: weak in strong wind" file="21-iterators/src/lib.rs" line="23-29"}
-Finish `weak_in_strong_wind(readings)`: `readings.iter()`, `.filter(|r| r.wind_ms >= 12.0 && r.wind_ms < 25.0)`,
-`.filter(|r| r.power_kw < 2_000.0)`, `.map(|r| r.turbine.as_str())`, `.collect()`.
+:::step{type=concept title="filter, map, collect" file="21-iterators/examples/urgent.rs" line="2-24"}
+The most common chain in Rust programs answers the question "give me these parts of those items". Here: which turbines
+have an urgent fault, with a code from 500 to 599?
 
-```bash run
-cd /workspace/21-iterators && cargo run --release
+```rust
+struct Fault {
+    turbine: String,
+    code: u16,
+}
+
+/// The turbines with an urgent fault, in the order of the list.
+fn urgent(faults: &[Fault]) -> Vec<&str> {
+    faults
+        .iter()
+        .filter(|f| f.code >= 500 && f.code < 600)
+        .map(|f| f.turbine.as_str())
+        .collect()
+}
 ```
 
+- `.filter(...)` lets only those items through for which the closure says true.
+- `.map(|f| f.turbine.as_str())` turns each fault into its turbine's name. `as_str()` looks at a `String` as a `&str`, so no
+  text is copied.
+- `.collect()` gathers what arrives into a collection. Which one? The one that the function promises: `Vec<&str>`.
+- The whole chain is one expression without a semicolon, so it is the function's answer. A chain may stand on several
+  lines, one step on each.
+
 ```bash run
-cd /workspace/21-iterators && cargo run
+cd /workspace/21-iterators && cargo run -q --example urgent
 ```
 
-Press **Check**. Its list has a reading at exactly 24.0 m/s with 1,999 kW (it counts) and one at 11.9 m/s (it does
-not): the ids must come out as `["T12", "T33"]`, in order.
+```text
+["T07", "T31"]
+```
 
-Delete the starter's `let _ = readings;` line; the chain is the function's last expression, with no semicolon.
-`collect()` knows to build a `Vec<&str>` from the function's return type.
+**Adapters are lazy.** `filter` and `map` do not work through the list. They only make a new step. The work begins when a
+consumer asks for items. Then each item goes through all the steps before the next one starts, so no list is made in
+between.
+
+:::diagram{name="rs-iterator-chain"}
+Items flow one at a time through every step; nothing happens until collect asks, and no list is made in between.
+:::
+:::
+
+:::step{type=task task=weak_turbines title="Your turn: weak in strong wind" file="21-iterators/src/lib.rs" line="22-26"}
+Finish `weak_in_strong_wind(readings)`. It returns the turbine ids of all readings that show little power in strong wind, in
+the order of the list. Strong wind means from 12 m/s up to, but not including, 25 m/s (from there on a turbine stops for the
+storm). Little power means less than 2,000 kW.
+
+| The reading | In the answer? |
+|---|---|
+| T12, 1450 kW at 13 m/s | yes |
+| T07, 2100 kW at 12.4 m/s | no: enough power |
+| T19, 900 kW at 11.9 m/s | no: the wind is not strong |
+| T31, 0 kW at 26 m/s | no: a storm |
+| exactly 12 m/s | counts as strong wind |
+| exactly 25 m/s, or exactly 2,000 kW | not in the answer |
+
+Two conditions about the wind and one about the power: you can put them into one `filter`, or into two that stand one after
+the other. Both are fine.
+
+```bash run
+cd /workspace/21-iterators && cargo run -q
+```
+
+The second line should be `weak in strong wind: ["T12"]`. The two lines after it come from the speed test of the next step.
+
+Press **Check**. It tries all the edges of the table.
 :::
 
 :::step{type=try title="Iterator against loop, release against debug"}
-`main.rs` builds a year of made-up readings (2,102,400 of them) and totals them 20 times with each version:
+`main.rs` builds a year of made-up readings (2,102,400 of them) and totals them 20 times with each version: your chain, and
+the hand-written loop. (`black_box` in that file hides from the compiler that the 20 passes are all the same, so that it
+cannot skip any.) First the optimised build:
 
-```text
-$ cargo run -q --release
-energy: 1.008 MWh
-weak in strong wind: ["T12"]
-iterator: 595648.6 MWh, 4.05 ms a pass
-    loop: 595648.6 MWh, 4.21 ms a pass
-$ cargo run -q
-energy: 1.008 MWh
-weak in strong wind: ["T12"]
-iterator: 595648.6 MWh, 12.99 ms a pass
-    loop: 595648.6 MWh, 9.59 ms a pass
+```bash run
+cd /workspace/21-iterators && cargo run -q --release
 ```
 
-In the **release** build (optimised), the iterator and the loop take the same time, about 4 ms to total two million
-readings: about half a billion readings a second. The small difference is noise between runs; neither is faster. We
-ran it twice more tonight on this lab's image: 3.57 against 3.67 ms, then 4.03 against 3.97 ms. Once the iterator
-won, once the loop: that is what "the same" looks like when you measure. (Your numbers depend on the machine your lab
-runs on.)
+```text
+energy: 1.008 MWh
+weak in strong wind: ["T12"]
+iterator: 595648.6 MWh, 3.91 ms a pass
+    loop: 595648.6 MWh, 3.91 ms a pass
+```
 
-In the **debug** build (`cargo run` without `--release`), the iterator is slower than the loop (13.0 against 9.6 ms;
-tonight 13.00 against 10.35), and both are about three times slower than release. Debug builds keep every step as a real function call so a debugger
-can stop in it. "Zero cost" is a promise about optimised code. Measure in release, always.
+Then the debug build, the one you get without `--release`:
+
+```bash run
+cd /workspace/21-iterators && cargo run -q
+```
+
+```text
+energy: 1.008 MWh
+weak in strong wind: ["T12"]
+iterator: 595648.6 MWh, 13.16 ms a pass
+    loop: 595648.6 MWh, 11.66 ms a pass
+```
+
+Your times will be others: they depend on the machine and on what else it is doing.
+
+In the **release** build, the iterator and the loop took the same time, about 4 ms to total two million readings: about
+half a billion readings a second. We ran it again while the computer was busy with other work, and got 6.90 against 4.84 ms,
+then 4.87 against 5.13, then 5.79 against 5.52. Sometimes the loop won, sometimes the iterator: that is what "the same" looks
+like when you measure.
+
+In the **debug** build, both are about three times slower, and the iterator is a little behind the loop. Debug builds keep
+every step as a real function call, so that a debugger can stop in it. "Zero cost" is a promise about optimised code.
+Measure in release, always.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`readings.iter().map(|r| { println!("seen"); r.power_kw });` with no consumer. How many times is "seen" printed?
+`readings.iter().map(|r| { println!("seen"); r.power_kw });` The chain ends there. How many times is "seen" printed?
 :::
-- [ ] Once per reading
-- [x] Never: adapters are lazy, and nothing consumed the chain
-- [ ] Once
+- [x] Never: nobody asked the chain for an item
+- [ ] Once for every reading, as in a `for` loop
+- [ ] Once, so that the type of the items is known
 :::explain
-We tried it: nothing was printed, and the compiler warned `unused Map that must be used`, adding the note
+We tried it: nothing was printed, and the compiler warned about an "unused `Map` that must be used", with the note
 "iterators are lazy and do nothing unless consumed".
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why was the iterator as fast as the loop in release?
+Why was the iterator as fast as the loop in the release build?
 :::
-- [x] The optimiser merged the chain into one loop, like the hand-written one
-- [ ] Iterators run on several threads
-- [ ] The loop was slow
+- [ ] The iterator ran on several CPU cores at the same time
+- [x] The compiler merged the chain into one simple loop
+- [ ] The answer of the first pass was kept and used again
 :::explain
-Generics and inlining let the compiler see the whole chain at once.
+The compiler knows the type of every step (generics, chapter 17), so it sees the whole chain at once and can build one loop
+from it, like the hand-written one.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Where should you measure Rust's speed?
+Where should you measure the speed of a Rust program?
 :::
-- [ ] In debug builds
-- [x] In release builds (`--release`)
-- [ ] It does not matter
+- [ ] In a debug build, because it runs each step as you wrote it
+- [ ] In either build: both do the same work in the same time
+- [x] In a release build, with `--release`
 :::explain
-Debug builds trade speed for debuggability; they can be several times slower.
+Debug builds trade speed for easy debugging; they can be several times slower, and not evenly for every kind of code.
 :::
 :::
 

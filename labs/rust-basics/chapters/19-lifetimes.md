@@ -16,74 +16,115 @@ line.
 :::
 :::
 
-:::step{type=concept title="Naming a lifetime" file="19-lifetimes/src/lib.rs" line="17-24"}
-Without lifetimes, the function does not compile. This is what the compiler said about your starter tonight:
+:::step{type=concept title="A question the compiler cannot answer" file="19-lifetimes/src/lib.rs" line="16-21"}
+The body of `stronger` is written. Try to build this chapter's library:
+
+```bash run
+cd /workspace/19-lifetimes && cargo build -q
+```
 
 ```text
 error[E0106]: missing lifetime specifier
-  --> 19-lifetimes/src/lib.rs:21:46
+  --> 19-lifetimes/src/lib.rs:19:46
    |
-21 | pub fn stronger(a: &Reading, b: &Reading) -> &Reading {
+19 | pub fn stronger(a: &Reading, b: &Reading) -> &Reading {
    |                    --------     --------     ^ expected named lifetime parameter
    |
    = help: this function's return type contains a borrowed value, but the signature does not say whether it is borrowed from `a` or `b`
+...
+error: could not compile `ch19-lifetimes` (lib) due to 1 previous error
 ```
 
-Then it adds a helpful sketch, the same one this TODO shows:
+(Where the "..." stands, your terminal shows a few more lines: the compiler proposes a repaired signature. The next step
+explains it, so that you do not have to copy something you cannot read.)
+
+The help line says what the problem is. The function returns a reference. A reference always points into something that
+somebody else owns. Here that is `a` or `b`, and which one is decided when the program runs. But the compiler has to check
+every caller **now**: may this answer still be used here, or is its reading already gone?
+:::
+
+:::step{type=concept title="Naming a lifetime" file="19-lifetimes/examples/longer.rs" line="2-12"}
+Here is the same problem with two texts, already solved:
 
 ```rust
-pub fn stronger<'a>(a: &'a Reading, b: &'a Reading) -> &'a Reading {
-    if b.power_kw > a.power_kw { b } else { a }
+/// The longer of two names, or the first one when they are equally long.
+fn longer<'a>(a: &'a str, b: &'a str) -> &'a str {
+    if b.len() > a.len() { b } else { a }
 }
 ```
 
-Read `'a` as "some stretch of the program". The signature says: both inputs are valid for at least `'a`, and the
-result is valid for `'a` too. The compiler then checks each call: the result may be used only while **both** readings
-are still alive.
+New is `'a`, a **lifetime**. Read it as "some stretch of the program".
 
-Most functions need no lifetimes at all: with a single reference input (`fn turbine_id(line: &str) -> &str`, chapter
-8), the compiler connects input and output on its own (the **elision** rules). Only when it cannot guess, you write
-them.
-:::
+- `<'a>` after the function's name introduces it, in the same place as a type parameter (chapter 17). The name is free, but
+  it starts with an apostrophe, and everybody begins with `'a`.
+- `a: &'a str` says: the first input is valid for at least `'a`. The second one says the same.
+- `-> &'a str` says: the answer is valid for `'a` too.
 
-:::step{type=task task=stronger title="Your turn: connect the inputs and the output" file="19-lifetimes/src/lib.rs" line="17-24"}
-Change the signature to `pub fn stronger<'a>(a: &'a Reading, b: &'a Reading) -> &'a Reading`, and remove the TODO.
+Together: **the answer may be used only as long as both inputs are there.** That is enough for the compiler to check each
+caller, without looking into the function.
 
-Press **Check**. (This crate does not compile until this is done, so do this task first.)
-:::
+This chapter's library does not compile yet, so Cargo cannot run an example beside it. But the example is a single file
+that needs no library. `rustc`, the compiler itself, can build it (`-o` names the program that comes out):
 
-:::step{type=concept title="A struct that borrows" file="19-lifetimes/src/lib.rs" line="26-43"}
-```rust
-pub struct LogLine<'a> {
-    pub turbine: &'a str,   // a view into the line, not a copy
-    pub time: &'a str,
-    pub wind: &'a str,
-    pub power: &'a str,
-}
+```bash run
+cd /workspace/19-lifetimes && rustc --edition 2024 -o ~/longer examples/longer.rs && ~/longer
 ```
-
-`LogLine<'a>` says: a `LogLine` may not outlive the text its fields point into. In return, parsing costs nothing but
-finding the commas. Keep the `LogLine` longer than its line, and the compiler shows exactly where:
 
 ```text
-error[E0597]: `line` does not live long enough
- --> 19-lifetimes/src/bin/too_short.rs:7:32
-  |
-6 |         let line = String::from("T07,2026-11-24 10:10,12.4,2100");
-  |             ---- binding `line` declared here
-7 |         first = LogLine::parse(&line);
-  |                                ^^^^^ borrowed value does not live long enough
-8 |     }
-  |     - `line` dropped here while still borrowed
-9 |     println!("{first:?}");
-  |                ----- borrow later used here
+the longer name is anemometer
 ```
 
-In C, this program would compile, and print whatever happened to be in that memory, or crash.
-
-:::diagram{name="rs-lifetime"}
-The LogLine's four fields point into the line; when the line is dropped, using the LogLine would read freed memory.
+**Most functions need no lifetimes at all.** `fn turbine_id(line: &str) -> &str` in chapter 8 had one reference going in and
+one coming out, so the compiler connected them by itself. These rules are called **elision** ("leaving out"). You write
+lifetimes only when there is more than one possible source.
 :::
+
+:::step{type=task task=stronger title="Your turn: connect the inputs and the output" file="19-lifetimes/src/lib.rs" line="16-21"}
+Make `stronger` compile. Its body is right: it gives back the reading with more power, and the first one when both make the
+same. What is missing is in the first line, the signature. Say there that the answer lives no longer than both readings.
+
+```bash run
+cd /workspace/19-lifetimes && cargo run -q
+```
+
+The first line should be `stronger: T07`. Then the program stops at the next task's `todo!`.
+
+You could also return a copy and avoid the question: `Reading` instead of `&Reading`. But then every call copies a reading
+with its text, only to look at it. The check expects the reference.
+
+Press **Check**. (Nothing in this chapter compiles before this task is done, so do it first.)
+:::
+
+:::step{type=example title="What the lifetime protects" file="19-lifetimes/examples/too_late.rs" line="7-14"}
+This program is broken on purpose. It calls `longer` with two names, and one of them is gone before the answer is used:
+
+```bash run
+cd /workspace/19-lifetimes && cargo run -q --example too_late
+```
+
+```text
+error[E0597]: `second` does not live long enough
+  --> 19-lifetimes/examples/too_late.rs:11:33
+   |
+10 |         let second = String::from("vane");
+   |             ------ binding `second` declared here
+11 |         answer = longer(&first, &second);
+   |                                 ^^^^^^^ borrowed value does not live long enough
+12 |     }
+   |     - `second` dropped here while still borrowed
+13 |     println!("the longer name is {answer}");
+   |                                   ------ borrow later used here
+
+For more information about this error, try `rustc --explain E0597`.
+error: could not compile `ch19-lifetimes` (example "too_late") due to 1 previous error
+```
+
+The message tells the whole story: where `second` was made, where it was borrowed, where it was dropped (at the end of its
+block, chapter 6), and where the answer is used too late.
+
+You may object: the longer name is `anemometer`, that is `first`, and `first` is still there. True, but the compiler looks
+only at the signature. It says "as long as both inputs", and one of them is gone. That is the price for a check that needs
+no knowledge of the function's inside.
 :::
 
 :::step{type=history title="Regions, from research to everyday code"}
@@ -108,26 +149,116 @@ far more of them (non-lexical lifetimes), so most code never writes one.
 :::
 :::
 
-:::step{type=task task=zero_copy title="Your turn: parse without copying" file="19-lifetimes/src/lib.rs" line="34-43"}
-Finish `LogLine::parse`: take `let turbine = fields.next()?;`, then `time`, `wind` and `power` the same way; if
-`fields.next().is_some()` (a fifth field), return `None`; otherwise return `Some(LogLine { turbine, time, wind,
-power })`.
+:::step{type=concept title="A struct that borrows" file="19-lifetimes/examples/message.rs" line="2-27"}
+A struct can hold references too. Then it needs a lifetime, because it must not outlive the thing it points into. This
+example takes a crew message like `Asha: T07 needs oil` apart, without copying a single letter:
 
-`line.split(',')` gives an **iterator** (chapter 21): each `fields.next()` hands out the next piece as an
-`Option<&str>`, `Some(piece)` or `None` when there are no more. `?` turns a missing piece into `None` for the whole
-function. Delete the starter's `let _ = &mut fields;` line, which only kept the compiler quiet. The check tries three
-fields and five fields: both must give `None`.
+```rust
+struct Message<'a> {
+    from: &'a str,
+    text: &'a str,
+}
+
+impl<'a> Message<'a> {
+    fn read(line: &'a str) -> Option<Message<'a>> {
+        let mut parts = line.split(": ");
+        let from = parts.next()?;
+        let text = parts.next()?;
+        Some(Message { from, text })
+    }
+}
+```
+
+- `Message<'a>` says: a `Message` is valid only as long as the text behind its fields.
+- `impl<'a> Message<'a>` introduces the name first and then uses it, as `impl<T> Series<T>` did in chapter 17.
+- `read` connects both: from a line that is valid for `'a` comes a `Message` that is valid for `'a`.
+
+`line.split(": ")` gives an **iterator** (chapter 21): something that hands out one piece at a time. Each `parts.next()` gives
+you `Some(piece)`, or `None` when nothing is left. So `parts` has to be `mut`: every call changes what comes next. And `?`
+turns "nothing left" into `None` for the whole function.
+
+The example's `main` reads one good message and one bad one, and then shows `next()` by itself:
+
+```rust
+let mut pieces = "T07 T12".split(' ');
+println!("{:?}, {:?}, {:?}", pieces.next(), pieces.next(), pieces.next());
+```
 
 ```bash run
-cd /workspace/19-lifetimes && cargo run --bin ch19-lifetimes
+cd /workspace/19-lifetimes && cargo run -q --example message
 ```
+
+```text
+Asha says: T07 needs oil
+None
+Some("T07"), Some("T12"), None
+```
+:::
+
+:::step{type=example title="Longer than its line" file="19-lifetimes/examples/too_short.rs" line="2-11"}
+Windwatch's own struct is called `LogLine<'a>`, with four fields. This program is broken on purpose: it keeps a `LogLine`
+longer than the line it came from.
+
+```bash run
+cd /workspace/19-lifetimes && cargo run -q --example too_short
+```
+
+```text
+error[E0597]: `line` does not live long enough
+  --> 19-lifetimes/examples/too_short.rs:8:32
+   |
+ 7 |         let line = String::from("T07,2026-11-24 10:10,12.4,2100");
+   |             ---- binding `line` declared here
+ 8 |         first = LogLine::parse(&line);
+   |                                ^^^^^ borrowed value does not live long enough
+ 9 |     }
+   |     - `line` dropped here while still borrowed
+10 |     println!("{first:?}");
+   |                ----- borrow later used here
+
+For more information about this error, try `rustc --explain E0597`.
+error: could not compile `ch19-lifetimes` (example "too_short") due to 1 previous error
+```
+
+In C, this program would compile, and print whatever happened to be in that memory, or crash.
+
+:::diagram{name="rs-lifetime"}
+The LogLine's four fields point into the line; when the line is dropped, using the LogLine would read freed memory.
+:::
+:::
+
+:::step{type=task task=zero_copy title="Your turn: parse without copying" file="19-lifetimes/src/lib.rs" line="23-39"}
+Finish `LogLine::parse(line)`. It takes a log line apart into its four fields. All of them stay texts here, and none is
+copied: each points into the line.
+
+| The line | Return |
+|---|---|
+| `T07,2026-11-24 10:10,12.4,2100` | `Some(...)` with turbine, time, wind and power |
+| `T07,2026-11-24 10:20,12.9` | `None`: three fields |
+| `a,b,c,d,e` | `None`: five fields |
+| `broken line` | `None`: one field |
+
+The first line of the method is written: `fields` hands out the pieces between the commas, one after the other. Take the
+four you need. Then make sure that nothing is left: what does the iterator say after the last piece?
+
+```bash run
+cd /workspace/19-lifetimes && cargo run -q
+```
+
+You should see two `LogLine`s and one `not a log line`.
+
+The usual slip, tried on this lab's machine: taking four fields and forgetting to look for a fifth. Everything in this
+program works, and a line with five fields quietly loses its last one. The check tries such a line.
 
 Press **Check**.
 :::
 
 :::step{type=try title="Views into one string"}
+```bash run
+cd /workspace/19-lifetimes && cargo run -q
+```
+
 ```text
-$ cargo run -q --bin ch19-lifetimes
 stronger: T07
 LogLine { turbine: "T07", time: "2026-11-24 10:10", wind: "12.4", power: "2100" }
 LogLine { turbine: "T12", time: "2026-11-24 10:10", wind: "7.5", power: "140" }
@@ -137,7 +268,7 @@ not a log line: "broken line"
 `stronger` returned a reference to T07's reading (2,100 against 140 kW). The two `LogLine`s are eight views into one
 `String`, `log`: no field was copied. The broken line has no comma at all, so `split` gives it just one field: the
 first `fields.next()` returned the whole text as the turbine, and the second one, for `time`, found nothing, so its
-`?` returned `None`. (Re-run tonight: the same four lines.)
+`?` returned `None`.
 
 The check also confirms the "no copy" part: it compares the address of `turbine` with the address of the line, and they
 are the same.
@@ -147,11 +278,12 @@ are the same.
 :::question
 `fn first_field(line: &str) -> &str` (one reference in, one out). Does it need a lifetime annotation?
 :::
-- [ ] Yes, always
-- [x] No: with one reference input, the compiler connects it to the output by itself
-- [ ] Only if it is public
+- [x] No: the answer can only come from that one input
+- [ ] Yes: every function that returns a reference needs one
+- [ ] Only when it is `pub`, because then others call it
 :::explain
-That is the elision rule. Two reference inputs and a reference output is when you must say which.
+That is the elision rule: the compiler connects the two by itself. Two reference inputs and a reference output is when you
+must say which.
 :::
 :::
 
@@ -159,11 +291,11 @@ That is the elision rule. Two reference inputs and a reference output is when yo
 :::question
 Does `'a` make a value live longer?
 :::
-- [ ] Yes, as long as `'a`
-- [x] No: it only describes how references are connected, so the compiler can check them
-- [ ] Only for structs
+- [ ] Yes: the value stays in memory until the last `'a` has ended
+- [ ] Yes, but only for values in the fields of a struct
+- [x] No: it only describes how references are connected
 :::explain
-Lifetimes are checked, never enforced at run time. They cost nothing.
+The compiler uses that description to check your code. At run time nothing of it is left, so lifetimes cost nothing.
 :::
 :::
 
@@ -171,11 +303,11 @@ Lifetimes are checked, never enforced at run time. They cost nothing.
 :::question
 Why is `LogLine<'a>` faster than a struct with four `String` fields?
 :::
+- [ ] A `&str` holds a shortened copy of the text
 - [x] It allocates nothing: its fields point into the line
-- [ ] `&str` is a smaller number
-- [ ] It is not faster
+- [ ] The compiler checks a `LogLine` only once, and a `String` at each use
 :::explain
-For millions of lines, skipping four allocations per line is most of the work saved.
+For millions of lines, skipping four allocations per line is most of the work saved. Chapter 27 measures it.
 :::
 :::
 

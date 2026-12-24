@@ -23,75 +23,178 @@ to it.
 :::
 :::
 
-:::step{type=concept title="Box: a value on the heap" file="24-smart-pointers/src/lib.rs" line="6-25"}
-Rust must know every type's size when compiling. An `Escalation` that holds another `Escalation` directly would hold
-another, which holds another, with no end:
-
-```text
-error[E0072]: recursive type `Escalation` has infinite size
-  --> 24-smart-pointers/src/lib.rs:8:1
-   |
- 8 | pub enum Escalation {
-   | ^^^^^^^^^^^^^^^^^^^
- 9 |     Call(String),
-10 |     CallThen(String, Escalation),
-   |                      ---------- recursive without indirection
-   |
-help: insert some indirection (e.g., a `Box`, `Rc`, or `&`) to break the cycle
-```
-
-The **heap** (chapter 6) is the memory a program asks for while it runs. `Box<T>` puts a `T` there and holds only the
-address, a **pointer**, which always has the same size whatever it points to: 8 bytes on a 64-bit machine like this
-lab's. We measured with `std::mem::size_of`: a `Box<Escalation>` is 8 bytes and a whole `Escalation` is 32 (24 for the
-`String`, 8 for the box), however long the chain. So:
+:::step{type=concept title="Box: a value on the heap" file="24-smart-pointers/examples/route.rs" line="2-29"}
+Take a smaller problem first. A technician drives from turbine to turbine, and then back to the office. A route is a stop,
+followed by the rest of the route, and the rest is a route again. Written down directly, it looks like this:
 
 ```rust
-pub enum Escalation {
-    Call(String),                          // the last person
-    CallThen(String, Box<Escalation>),     // a person, then the rest of the chain, on the heap
+enum Route {
+    End,
+    Stop(u32, Route),
 }
 ```
 
-A `Box` is the simplest smart pointer: one owner, like any value, and when the box is dropped, so is what it points
-to. `people()` walks the chain by calling itself on `rest`; a `Box` is used just like the value inside it.
+The file `examples/no_box.rs` holds exactly this. The compiler refuses it:
+
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q --example no_box
+```
+
+```text
+error[E0072]: recursive type `Route` has infinite size
+ --> 24-smart-pointers/examples/no_box.rs:2:1
+  |
+2 | enum Route {
+  | ^^^^^^^^^^
+3 |     End,
+4 |     Stop(u32, Route),
+  |               ----- recursive without indirection
+  |
+help: insert some indirection (e.g., a `Box`, `Rc`, or `&`) to break the cycle
+  |
+4 |     Stop(u32, Box<Route>),
+  |               ++++     +
+
+For more information about this error, try `rustc --explain E0072`.
+error: could not compile `ch24-smart-pointers` (example "no_box") due to 1 previous error
+```
+
+Rust must know the size of every type when it compiles. A `Route` with a `Route` inside, which has a `Route` inside, has no
+end, so it has no size. ("Recursive" means: it contains itself.)
+
+The help line names the way out. The **heap** (chapter 6) is the memory that a program asks for while it runs. `Box<T>` puts
+a `T` there and keeps only its address, a **pointer**. A pointer always has the same size, whatever it points to. Now the
+type has an end:
+
+```rust
+#[derive(Debug)]
+enum Route {
+    End,
+    Stop(u32, Box<Route>),
+}
+
+/// The route that visits these turbines, in this order.
+fn route(turbines: &[u32]) -> Route {
+    match turbines {
+        [] => Route::End,
+        [first, rest @ ..] => Route::Stop(*first, Box::new(route(rest))),
+    }
+}
+```
+
+The function builds a route from a list of turbine numbers:
+
+- A `match` can look into a slice. `[]` fits an empty list.
+- `[first, rest @ ..]` fits a list with one item or more. `first` is the first item, and `rest` is a slice of everything
+  after it. With one item, `rest` is empty.
+- For the rest, `route` calls **itself**. Each call gets a list that is one shorter, so in the end the list is empty, and
+  the first arm stops it.
+- `Box::new(...)` puts the finished rest on the heap and gives back the box.
+
+A second function in the file turns a route into words. It also calls itself for the rest: `in_words(next)`. The `next` it
+gets is a box, and Rust lets you use it like the value inside.
+
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q --example route
+```
+
+```text
+Stop(7, Stop(12, Stop(31, End)))
+T07, then T12, then T31, then back to the office
+a Route takes 16 bytes, a Box 8
+```
+
+Look at the last line. However long the route is, one `Route` takes 16 bytes and the box in it 8, an address on a 64-bit
+machine like this one. (`size_of::<Route>()` asks for the size of a type.)
+
+A `Box` is the simplest smart pointer. It has one owner, like any value. When the box is dropped, the value on the heap is
+dropped with it, and so is the rest of the route.
 :::
 
-:::step{type=task task=build_chain title="Your turn: build the chain" file="24-smart-pointers/src/lib.rs" line="27-34"}
-Finish `chain(contacts)` with a `match` on the slice:
+:::step{type=task task=build_chain title="Your turn: build the chain" file="24-smart-pointers/src/lib.rs" line="6-32"}
+Finish `chain(contacts)`. It turns a list of contacts into an `Escalation`, the enum at the top of the file. Its two
+variants are `Call`, with one person, and `CallThen`, with a person and a box with the rest of the chain.
 
-- `[]` gives `None`;
-- `[last]` gives `Some(Escalation::Call(last.to_string()))`;
-- `[first, rest @ ..]` gives `Some(Escalation::CallThen(first.to_string(), Box::new(chain(rest)?)))`.
+| `contacts` | Return |
+|---|---|
+| `["duty phone"]` | `Some` with `Call("duty phone")` |
+| `["shift engineer", "site manager"]` | `Some` with `CallThen("shift engineer", ...)`, and in the box `Call("site manager")` |
+| three contacts | the first two are each followed by the rest, the last one is a `Call` |
+| `[]` | `None`: there is nobody to call |
 
-The last arm builds the rest of the chain the same way, and puts it in a box.
+It is the route again, with two differences. A route ended with `End`, but a chain ends with a **person**, so think about
+which lists need an arm of their own. And `chain` gives an `Option`, while the box needs an `Escalation`. The `?` of
+chapter 17 takes the value out of a `Some`.
 
-Step by step:
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q
+```
 
-1. In `24-smart-pointers/src/lib.rs`, delete the TODO and the two placeholder lines in `chain`.
-2. Write `match contacts {` with the three arms in this order: `[]`, then `[last]`, then `[first, rest @ ..]`.
-   `rest @ ..` means "everything after the first, as a slice, named `rest`".
-3. In the last arm, `chain(rest)` returns an `Option`. The `?` takes the `Escalation` out of it. It can never meet a
-   `None` there: one contact was handled by the arm above, so `rest` always has at least one.
+The first two lines should be the chain of three people as nested values, and then `call in order: ["shift engineer", "site
+manager", "turbine maker's hotline"]`. After a line about the owners of the crew, the program stops at the next task's
+`todo!`.
 
-The usual slips:
+The usual slips, tried on this lab's machine:
 
-- **`[first, rest @ ..]` above `[last]`.** The longer pattern also matches a single contact (with an empty `rest`),
-  so `[last]` is never reached (the compiler warns `unreachable pattern`), `chain(&[])` gives `None`, and the `?`
-  passes that `None` all the way up: three contacts give `None`. Check says so and asks you to swap the arms.
-- **Forgetting the `?`:** `expected 'Escalation', found 'Option<Escalation>'`, and the compiler's help suggests the
-  `?` itself.
+- **The arms in the wrong order.** A pattern for "the first and the rest" also fits a list with one contact, with an empty
+  `rest`. When it stands first, your arm for one contact is never reached. The compiler warns "unreachable pattern", and
+  every chain comes out as `None`.
+- **The `Option` put into the box.** The compiler says "mismatched types", expected `Escalation`, found
+  `Option<Escalation>`, and its help line shows the one character that is missing.
+- **The same list again.** When `chain` calls itself with all of `contacts` and not with the rest, the list never gets
+  shorter, and the calls never end. Each waiting call takes a piece of the stack (chapter 6), until the program stops: "thread
+  'main' has overflowed its stack". The compiler had given a clue: "unused variable: `rest`".
 
 Press **Check**.
 :::
 
-:::step{type=concept title="Rc and RefCell: shared, and changeable" file="24-smart-pointers/src/lib.rs" line="36-57"}
-`Rc<T>` (**reference counted**) lets several owners hold one value. `Rc::clone(&north)` does not copy the crew: it
-adds one to a counter and gives back another pointer to the same crew. Each owner dropped takes one off; at zero, the
-crew is dropped.
+:::step{type=concept title="Rc and RefCell: shared, and changeable" file="24-smart-pointers/examples/store.rs" line="2-18"}
+Now the crew that two turbines share. The small version: two vans take spare parts from **one** store. Here is all of
+`examples/store.rs`:
 
-An `Rc` only gives shared access (`&T`), so the crew cannot be changed through it. `RefCell<T>` moves the borrow rules
-from compile time to **run time**: `.borrow()` gives a shared borrow, `.borrow_mut()` a mutable one, and the
-`RefCell` counts them as the program runs.
+```rust
+use std::cell::RefCell;
+use std::rc::Rc;
+
+fn main() {
+    let store = Rc::new(RefCell::new(vec!["fuse", "blade bolt"]));
+    let van_a = Rc::clone(&store);
+    let van_b = Rc::clone(&store);
+    println!("owners: {}", Rc::strong_count(&store));
+
+    van_a.borrow_mut().push("bearing"); // van A brings a part
+    let taken = van_b.borrow_mut().remove(0); // van B takes the first one
+    println!("van B took the {taken}");
+    println!("in the store: {:?}", store.borrow());
+
+    drop(van_b); // van B is sold
+    println!("owners: {}, parts: {}", Rc::strong_count(&store), van_a.borrow().len());
+}
+```
+
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q --example store
+```
+
+```text
+owners: 3
+van B took the fuse
+in the store: ["blade bolt", "bearing"]
+owners: 2, parts: 2
+```
+
+**`Rc<T>`** (reference counted) lets several owners hold one value. `Rc::clone(&store)` does not copy the store. It adds one
+to a counter and gives back another pointer to the same store. Every owner that is dropped takes one off, and at zero the
+store itself is dropped. `Rc::strong_count` reads the counter: `store`, `van_a` and `van_b` are three owners.
+
+An `Rc` alone gives only shared access, like `&T`: everyone may look and nobody may change. **`RefCell<T>`** adds the
+changing. It keeps chapter 7's rule, "many readers or one writer", but it checks the rule while the program runs:
+
+- `.borrow()` lends the value for reading;
+- `.borrow_mut()` lends it for changing;
+- the loan ends when it is no longer used, here at the end of each line, and the `RefCell` keeps count.
+
+Van A pushes a part and van B sees it, because there is only one store.
 
 | Type | Owners | Change it? | Rules checked |
 |---|---|---|---|
@@ -100,11 +203,40 @@ from compile time to **run time**: `.borrow()` gives a shared borrow, `.borrow_m
 | `Rc<T>` | many | no | when compiling |
 | `Rc<RefCell<T>>` | many | yes, with `.borrow_mut()` | **while running** |
 
-Break the rule (two `borrow_mut` at once) and it is not undefined behaviour: the program stops with a clear panic.
-
 :::diagram{name="rs-rc-refcell"}
 Two turbines hold Rc pointers to one RefCell; each borrow_mut is counted, and the count drops when a turbine goes.
 :::
+:::
+
+:::step{type=example title="The rule, broken while running" file="24-smart-pointers/examples/double_borrow.rs" line="2-9"}
+What happens when somebody breaks the rule of the `RefCell`? This small program keeps a list borrowed for reading and asks
+for a change at the same time:
+
+```rust
+use std::cell::RefCell;
+
+fn main() {
+    let parts = RefCell::new(vec!["fuse", "blade bolt"]);
+    let list = parts.borrow(); // a shared borrow, still in use two lines further down
+    parts.borrow_mut().push("bearing");
+    println!("{list:?}");
+}
+```
+
+It compiles without a word. Then it stops:
+
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q --example double_borrow
+```
+
+```text
+thread 'main' (12361) panicked at 24-smart-pointers/examples/double_borrow.rs:7:11:
+RefCell already borrowed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+```
+
+It is the mistake of chapter 7, found a moment later: not by the compiler, but by a panic with the exact line. That is the
+price of `RefCell`. So keep each borrow short. In `store.rs` every one of them was over at the end of its line.
 :::
 
 :::step{type=history title="Who frees shared memory?"}
@@ -133,27 +265,42 @@ each visible in the type.
 :::
 :::
 
-:::step{type=task task=shared_crew title="Your turn: report a fault to the shared crew" file="24-smart-pointers/src/lib.rs" line="49-57"}
-Finish `report_fault(fault)`: borrow the crew mutably for one line and push the job:
-`self.crew.borrow_mut().jobs.push(format!("{}: {}", self.id, fault));`
+:::step{type=task task=shared_crew title="Your turn: report a fault to the shared crew" file="24-smart-pointers/src/lib.rs" line="34-53"}
+Two turbines share the North crew. Read the two structs first: a `Crew` has a name and a list of `jobs`, and every `Turbine`
+has an id and holds the crew as an `Rc<RefCell<Crew>>`, like a van and the store.
 
-Read it from left to right: `self.crew` is the `Rc<RefCell<Crew>>`; `.borrow_mut()` (reached through the `Rc`) asks
-the `RefCell` for a mutable borrow of the `Crew`; `.jobs.push(...)` adds the job; at the `;` the borrow ends and the
-`RefCell` counts it as returned.
+Finish `report_fault(&self, fault)`. It puts one line at the end of the crew's jobs: the turbine's id, a colon, a space, and
+the fault.
 
-The usual slip: **`self.crew.jobs.push(...)`** without `borrow_mut()`. The compiler answers
-`no field 'jobs' on type 'Rc<RefCell<Crew>>'`: the crew is inside two wrappers, and you must ask for it.
+| The call | The jobs of the crew afterwards |
+|---|---|
+| `t12.report_fault("blade inspection")` | `["T12: blade inspection"]` |
+| then `t19.report_fault("yaw motor noise")` | `["T12: blade inspection", "T19: yaw motor noise"]` |
+
+Notice `&self` in the first line: the turbine itself is only lent for reading. The change happens inside the `RefCell`, and
+that is allowed.
 
 ```bash run
 cd /workspace/24-smart-pointers && cargo run -q
 ```
 
+Look for the line `North crew: ["T12: blade inspection", "T19: yaw motor noise"]`.
+
+The usual slip, tried on this lab's machine: going straight from the turbine to the jobs. The compiler says
+"no field `jobs` on type `Rc<RefCell<Crew>>`". The crew is inside two wrappers, and you have to ask the `RefCell` for it
+first.
+
 Press **Check**.
 :::
 
-:::step{type=try title="One chain, one crew, three owners"}
+:::step{type=try title="One chain, one crew, three owners" file="24-smart-pointers/src/main.rs" line="7-23"}
+Run the whole program once more and read `main.rs` next to it:
+
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q
+```
+
 ```text
-$ cargo run -q
 CallThen("shift engineer", CallThen("site manager", Call("turbine maker's hotline")))
 call in order: ["shift engineer", "site manager", "turbine maker's hotline"]
 owners of the North crew: 3
@@ -161,43 +308,21 @@ North crew: ["T12: blade inspection", "T19: yaw motor noise"]
 owners after T19 is removed: 2
 ```
 
-The chain prints as nested boxes, three people deep. The North crew has **3** owners: the variable `north` in `main`,
-T12 and T19. Each turbine added a job through its own `Rc`, and both jobs are in the one list. When T19 is dropped
-(taken out for repairs), the count falls to 2; the crew lives on while anyone still holds it.
-
-Now the rule broken on purpose. A small program keeps a shared `borrow()` alive while asking for a mutable one:
-
-```rust
-use std::cell::RefCell;
-
-fn main() {
-    let jobs = RefCell::new(vec!["T12: blade inspection".to_string()]);
-    let reading = jobs.borrow();                                // a shared borrow, still in use below
-    jobs.borrow_mut().push("T19: yaw motor noise".to_string()); // line 6
-    println!("{reading:?}");
-}
-```
-
-```text
-thread 'main' (110) panicked at 24-smart-pointers/src/bin/double_borrow.rs:6:10:
-RefCell already borrowed
-```
-
-The same rule as chapter 7, "shared or mutable, not both", checked a moment later: while running, with the exact
-line. (To try it yourself, save it as `src/bin/double_borrow.rs` and run `cargo run -q --bin double_borrow`. Delete it
-afterwards: with two programs in the crate, a plain `cargo run` stops with `could not determine which binary to run`.)
-Keep borrows short, as your task does: its `borrow_mut()` lasts one statement, so it is over before anyone else asks.
+- The chain prints as nested values, three people deep. `people()` walked through it by calling itself, as `in_words` did.
+- The North crew has **3** owners: the variable `north` in `main`, T12 and T19.
+- Each turbine added a job through its own `Rc`, and both jobs are in the one list.
+- `drop(t19)` takes T19 out of service. The count falls to 2, and the crew lives on while anyone still holds it.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`let t20 = Turbine { id: "T20".into(), crew: Rc::clone(&north) };` How many crews exist now?
+`let t20 = Turbine { id: "T20".to_string(), crew: Rc::clone(&north) };` How many North crews exist now?
 :::
-- [ ] Two: T20 got a copy
-- [x] One: `Rc::clone` copies the pointer and adds one to the count
-- [ ] None until T20 reports a fault
+- [x] One, and its counter went up by one
+- [ ] Two: T20 has a crew of its own, with the same jobs
+- [ ] None, until T20 reports its first fault
 :::explain
-Cloning an `Rc` is cheap (one addition) precisely because the data is not copied.
+`Rc::clone` copies only the pointer. That is why it is cheap, however long the list of jobs is.
 :::
 :::
 
@@ -205,23 +330,24 @@ Cloning an `Rc` is cheap (one addition) precisely because the data is not copied
 :::question
 Why does `CallThen` hold a `Box<Escalation>` and not an `Escalation`?
 :::
-- [ ] Boxes are faster
-- [x] An Escalation inside an Escalation would have no fixed size; a Box is always one pointer
-- [ ] Enums cannot hold enums
+- [ ] With a box, the next person is found faster
+- [ ] An enum may not hold a value of an enum
+- [x] Without the box, the type would have no fixed size
 :::explain
-E0072 says exactly this, and its help suggests the `Box`.
+E0072 says exactly this: "recursive type has infinite size". A box is only an address, 8 bytes, whatever it points to.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-What does `RefCell` do that `&mut` cannot?
+What does a `RefCell` do with the rule "many readers or one writer"?
 :::
-- [ ] It turns off the borrow rules
-- [x] It checks the same borrow rules while the program runs, so shared data can still be changed
-- [ ] It makes the value thread-safe
+- [ ] It switches the rule off for the value inside
+- [x] It checks the rule while the program runs, and stops the program when it is broken
+- [ ] It lets several threads write at the same time
 :::explain
-The rules are the same; only the time of checking moves. `RefCell` is for one thread; chapter 25 has `Mutex` for many.
+The rule stays the same, only the moment of the check moves. `RefCell` works in one thread; for several threads, chapter 25
+shows `Mutex`.
 :::
 :::
 
@@ -232,7 +358,9 @@ The rules are the same; only the time of checking moves. `RefCell` is for one th
 **Reach for them last.** Most Rust code needs none of these: one owner and borrows cover it. `Rc<RefCell<T>>`
 everywhere is usually a sign that the data wants a different shape, such as a `HashMap` of crews looked up by name.
 
-**Deref.** A smart pointer implements the `Deref` trait, which is why `rest.people()` works on a `Box` directly.
+**Two traits make a pointer smart.** `Deref` lets you use the pointer like the value behind it, which is why `rest.people()`
+works on a `Box` directly. `Drop` holds the code that runs when an owner goes away: a `Box` gives its memory back, an `Rc`
+takes one off its counter.
 :::
 
 :::step{type=recap}

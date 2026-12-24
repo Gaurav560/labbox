@@ -4,15 +4,19 @@ use ch20_closures::*;
 fn labbox_checks() {
     task("below", || {
         let rule = below(200.0);
-        let cases = [(7.5, 140.0, true), (7.5, 250.0, false), (5.0, 50.0, false), (12.0, 199.9, true)];
-        for (wind, kw, want) in cases {
-            if rule(&Reading::new("T", wind, kw)) != want {
-                return Err(differs(&format!("below(200.0) for {kw} kW at {wind} m/s: wind >= 6.0 and power below the limit."), want, !want));
+        let cases = [(7.5, 140.0, true, "good wind and too little power"), (7.5, 250.0, false, "250 kW is not below the limit"),
+                     (5.0, 50.0, false, "at 5 m/s the wind is too weak to complain"), (12.0, 199.9, true, "199.9 kW is below the limit"),
+                     (6.0, 140.0, true, "exactly 6 m/s counts as good wind"), (7.5, 200.0, false, "exactly the limit is not below it")];
+        for (wind, kw, want, why) in cases {
+            let got = rule(&Reading::new("T", wind, kw));
+            if got != want {
+                return Err(differs(&format!("The rule below(200.0), for {kw} kW at {wind} m/s: {why}."), want, got));
             }
         }
         let tight = below(100.0);
-        if tight(&Reading::new("T", 7.5, 140.0)) {
-            return Err(fail("Each rule must keep its own limit: capture limit_kw with move."));
+        let got = (tight(&Reading::new("T", 7.5, 140.0)), tight(&Reading::new("T", 7.5, 90.0)));
+        if got != (false, true) {
+            return Err(differs("The rule below(100.0), for 140 kW and for 90 kW at 7.5 m/s: each rule remembers its own limit.", (false, true), got));
         }
         Ok("A function that returns a function: each rule remembers its own limit.".into())
     });
@@ -25,7 +29,12 @@ fn labbox_checks() {
         let got = alerts(&readings, &rules);
         let want = vec!["T07: windy".to_string(), "T12: low power".to_string(), "T12: windy".to_string()];
         if got != want {
-            return Err(differs("For each reading, each rule in order: push \"turbine: rule name\" when it is true.", &want, &got));
+            let (mut a, mut b) = (got.clone(), want.clone());
+            a.sort();
+            b.sort();
+            let why = if a == b { "The lines are right, but in another order: all the alerts of one reading come together, then those of the next reading." }
+                      else { "T07 is windy; T12 has low power and is windy. There is one line for each rule that is true, like \"T12: low power\"." };
+            return Err(differs(why, &want, &got));
         }
         Ok("Rules as data: a list of boxed closures, called like functions.".into())
     });

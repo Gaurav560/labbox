@@ -8,7 +8,8 @@ A **struct** gives a group of values one name and names for each field: a `Readi
 **methods**: `reading.underperforming()` reads like a question you would ask an engineer.
 
 That question is the reason Windwatch exists. A turbine at 7.5 m/s should make about 312 kW, according to its **power
-curve**. If it makes 140, a blade may be iced, dirty or damaged, and someone should go and look.
+curve**, the maker's promise of how much power each wind speed gives. If it makes 140, a blade may be iced, dirty or
+damaged, and someone should go and look.
 
 :::mission
 Build a Reading from a log line, then give it a method that says whether the turbine makes much less than its power
@@ -32,38 +33,88 @@ println!("{} makes {} kW", r.turbine, r.power_kw);
 
 - Each field has a name and a type; `pub` lets code outside this file read it.
 - A value is made by naming **every** field: Rust has no half-made structs.
+- `"T07".to_string()` makes a `String` out of the borrowed text, because the field wants a text it can own.
 - `#[derive(Debug, Clone, PartialEq)]` asks the compiler to write three abilities for you: print it with `{:?}`
   (`{:#?}` prints it across lines), `.clone()` it, and compare two with `==`.
 - The struct owns its fields: its two `String`s are dropped when the reading is.
 :::
 
-:::step{type=concept title="impl: methods and associated functions" file="09-structs/src/lib.rs" line="15-41"}
-Functions that belong to a type go in an `impl` block:
+:::step{type=concept title="impl: functions that belong to a type" file="09-structs/examples/crew.rs" line="2-28"}
+Functions that belong to a type go into an `impl` block, short for "implementation". Here is a repair crew. Its data
+comes as a line of text, `"North, 4"`: the name, and the number of people.
 
 ```rust
-impl Reading {
-    pub fn from_line(line: &str) -> Reading { ... }   // no self: called as Reading::from_line(...)
-    pub fn expected_kw(&self) -> f64 { ... }           // &self: called as r.expected_kw()
+#[derive(Debug, Clone, PartialEq)]
+struct Crew {
+    name: String,
+    people: u32,
+}
+
+impl Crew {
+    fn from_line(line: &str) -> Crew {
+        let parts: Vec<&str> = line.split(',').collect();
+        Crew {
+            name: parts[0].to_string(),
+            people: parts[1].trim().parse().unwrap(),
+        }
+    }
+
+    fn turbines_a_day(&self) -> u32 {
+        self.people / 2 * 3
+    }
+
+    fn too_small_for(&self, turbines: u32) -> bool {
+        self.people > 0 && turbines > self.turbines_a_day()
+    }
 }
 ```
 
-A function with no `self` is an **associated function**, usually a constructor: `Reading::from_line(line)`, like
-`String::from` and `Vec::new`. A function whose first parameter is `&self` is a **method**: it borrows the value it is
-called on, and reads its fields as `self.wind_ms`. (`&mut self` borrows it to change it; plain `self` takes it.)
+There are two kinds of functions in it.
+
+**An associated function has no `self`.** `from_line` builds a new `Crew`. You call it on the type, with two colons:
+`Crew::from_line("North, 4")`, just like `String::from`. Inside it, `split(',')` cuts the line at its commas and
+`collect()` gathers the pieces into a vector, so `parts[0]` is the first piece. The two fields then need two different
+things: `name` must own its text, so `.to_string()`; `people` is a number, so `.trim().parse().unwrap()`, as in chapter
+2. `parse()` knows which number type to make, because the field says `u32`.
+
+**A method starts with `&self`.** `&self` is the crew it is called on, borrowed. You call it on a value, with a dot:
+`north.turbines_a_day()`. Inside, the fields are `self.people` and `self.name`, and one method can call another through
+`self`, as `too_small_for` does. (`&mut self` borrows the value to change it; plain `self` takes it.)
+
+`&&` means "and": the result is true only when both sides are true. `self.people > 0 && ...` makes sure that a crew with
+nobody in it is not called "too small": there is nobody to judge.
+
+```bash run
+cd /workspace/09-structs && cargo run -q --example crew
+```
+
+```text
+Crew { name: "North", people: 4 }
+North checks 6 turbines a day
+too small for 10 turbines? true
+too small for 5 turbines? false
+```
 :::
 
-:::step{type=task task=from_line title="Your turn: a Reading from a log line" file="09-structs/src/lib.rs" line="16-23"}
-Finish `from_line`: after `parts` is made, return `Reading { turbine: parts[0].to_string(), time: parts[1].to_string(),
-wind_ms: parts[2].trim().parse().unwrap(), power_kw: parts[3].trim().parse().unwrap() }`.
+:::step{type=task task=from_line title="Your turn: a Reading from a log line" file="09-structs/src/lib.rs" line="15-22"}
+Finish `Reading::from_line(line)`. It gets one line of the log and returns a `Reading` with all four fields filled in.
 
-`.to_string()` turns a borrowed `&str` part into an owned `String`, because the Reading must own its text (the line may
-be gone long before the reading is). `parse()` knows to make an `f64` because that is the field's type.
+| The line | turbine | time | wind_ms | power_kw |
+|---|---|---|---|---|
+| `T07,2026-11-24 10:10,12.4,2100` | `T07` | `2026-11-24 10:10` | 12.4 | 2100.0 |
+| `T31,2026-11-24 10:10, 25.6 , 0` | `T31` | `2026-11-24 10:10` | 25.6 | 0.0 |
 
-`parts` is a `Vec<&str>`: `split(',')` cuts the line at each comma (chapter 8) and `collect()` gathers the pieces into
-a vector, so `parts[0]` is `"T07"` and `parts[2]` is `"12.4"`.
+The first line of the function is written already: `parts` holds the pieces between the commas, as `&str`. Your part is
+the `Reading` itself. Look at the types of its fields, at the top of the file, to see what each piece has to become.
 
-The usual slip, tried against the check: leaving out `.trim()`. The check's second line has spaces around its numbers,
-`" 25.6 "`, and `parse()` cannot read a space: the code panicked with `ParseFloatError { kind: Invalid }`.
+Look at the second row, too. Some turbines put spaces around their numbers, and `parse()` cannot read a space. Without
+cleaning, the program stops there with `ParseFloatError { kind: Invalid }`.
+
+```bash run
+cd /workspace/09-structs && cargo run -q
+```
+
+You should see your first reading, printed field by field. Then the program stops at the `todo!` of the next task.
 
 Press **Check**.
 :::
@@ -75,9 +126,10 @@ position. Insert one value in the wrong place and every later record was wrong.
 :::
 
 **COBOL** (**1959**), designed by a committee that built on Grace Hopper's FLOW-MATIC, grouped fields into **records**,
-the way a business form groups them. C's `struct` (**1972**) did the same for systems code. **Simula 67** attached
-functions to records, which became the classes of object-oriented languages. Rust keeps the data (`struct`) and the
-behaviour (`impl`) side by side, without class inheritance: shared behaviour comes from traits (chapter 18).
+the way a business form groups them. C got its `struct` by early **1973**, just before the Unix kernel was rewritten in
+C. **Simula 67** attached functions to records, which became the classes of object-oriented languages. Rust keeps the
+data (`struct`) and the behaviour (`impl`) side by side, without class inheritance: shared behaviour comes from traits
+(chapter 18).
 
 :::solved
 **One value, named parts.** The compiler checks every field's name and type, and methods sit next to the data they
@@ -87,7 +139,7 @@ work on.
 :::timeline
 - **1959** COBOL records.
 - **1967** Simula 67: records with functions.
-- **1972** C structs.
+- **1973** C structs.
 - **2015** Rust: struct plus impl, no inheritance.
 :::
 
@@ -98,7 +150,7 @@ Commodore Grace M. Hopper, 1984.
 :::
 :::
 
-:::step{type=concept title="The power curve" file="09-structs/src/lib.rs" line="25-35"}
+:::step{type=concept title="The power curve" file="09-structs/src/lib.rs" line="24-33"}
 `expected_kw` is already written. It is the turbine's **power curve**, simplified: nothing below 3 m/s or from 25 m/s,
 full power (2,500 kW) from 12 m/s, and in between it grows with the **cube** of the wind:
 
@@ -110,23 +162,40 @@ full power (2,500 kW) from 12 m/s, and in between it grows with the **cube** of 
 
 The cube is real physics: the power the wind carries through the blades (the energy it brings each second) grows with
 the cube of its speed, so twice the wind carries eight times the power. Real turbines catch only part of that (no
-turbine can catch more than about 59%, a limit worked out by Albert Betz in 1919), but the shape of the curve holds. `.powi(3)` raises a number to the power 3.
+turbine can catch more than about 59%, a limit worked out by Albert Betz in 1919), but the shape of the curve holds.
+In the code, `.powi(3)` raises a number to the power 3, and `||` means "or": true when at least one side is true.
 :::
 
-:::step{type=task task=underperforming title="Your turn: is this turbine underperforming?" file="09-structs/src/lib.rs" line="36-41"}
-Finish `underperforming(&self)`: `let expected = self.expected_kw();` and return
-`expected > 0.0 && self.power_kw < 0.8 * expected`.
+:::step{type=task task=underperforming title="Your turn: is this turbine underperforming?" file="09-structs/src/lib.rs" line="35-40"}
+Finish the method `underperforming(&self)`. It returns `true` when the turbine makes **less than 80 percent** of what its
+power curve expects at this wind speed, and `false` otherwise.
+
+| Wind | Power | Expected | Return | Why |
+|---|---|---|---|---|
+| 7.5 m/s | 140 kW | 312.5 kW | `true` | far too little |
+| 7.5 m/s | 305 kW | 312.5 kW | `false` | close to the curve |
+| 7.5 m/s | 250 kW | 312.5 kW | `false` | exactly 80 percent is still fine |
+| 2 m/s | -5 kW | 0 kW | `false` | nothing is expected in a calm |
+
+The last row is real: a turbine that stands still takes a little power from the grid for its own electronics, so its
+meter can show a number below zero. Only judge a turbine when something is expected of it.
+
+`expected_kw`, just above, tells you what is expected. Call it on the same reading, the way `too_small_for` called
+`turbines_a_day`.
 
 ```bash run
-cd /workspace/09-structs && cargo run
+cd /workspace/09-structs && cargo run -q
 ```
 
-Press **Check**.
+One of the four turbines should be marked "check this turbine". Press **Check**.
 :::
 
 :::step{type=try title="Two turbines, the same wind, half the power"}
+```bash run
+cd /workspace/09-structs && cargo run -q
+```
+
 ```text
-$ cargo run -q
 Reading {
     turbine: "T07",
     time: "2026-11-24 10:10",
@@ -143,21 +212,20 @@ T31 at 25.6 m/s:      0 kW of      0 expected
 
 T12 and T19 feel the same wind, 7.5 m/s. T19 makes 305 kW, close to its curve. T12 makes **140**, less than half of
 what it should: Windwatch flags it. T07 at 2,100 of 2,500 is fine (84%, above the 80% line). T31 makes nothing, but
-nothing is expected in a storm, and 0 kW is not less than 80% of 0, so it is not flagged.
+nothing is expected in a storm.
 
-Is `expected > 0.0` then needed at all? We tried the method without it, and the check still passed: with nothing
-expected, nothing can be "less than 80%" of it, unless the meter reports a negative number. Idle turbines can do just
-that, because their own electronics draw a little power from the grid. The test says clearly "only judge a turbine
-when it should be making power", and protects against that case.
+Is the test for "something is expected" really needed? For 0 kW of 0 expected it changes nothing: 0 is not less than 80
+percent of 0. It matters for the idle turbine whose meter shows -5 kW. -5 is less than 0, so without the test Windwatch
+would send a crew to a healthy turbine on every calm night.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`let r = Reading { turbine: "T07".into(), wind_ms: 12.4, power_kw: 2100.0 };` (no `time`). What happens?
+`let r = Reading { turbine: "T07".to_string(), wind_ms: 12.4, power_kw: 2100.0 };` There is no `time`. What happens?
 :::
-- [ ] `time` is an empty string
-- [x] It does not compile: every field must be given
-- [ ] `time` is null
+- [ ] `time` becomes an empty text
+- [ ] `time` is null until somebody sets it
+- [x] It does not compile: a field is missing
 :::explain
 Rust has no half-built values and no null. Every field always has a real value.
 :::
@@ -167,11 +235,12 @@ Rust has no half-built values and no null. Every field always has a real value.
 :::question
 What is the difference between `Reading::from_line(...)` and `r.expected_kw()`?
 :::
-- [x] The first is an associated function (no self); the second is a method that borrows `r`
-- [ ] None
-- [ ] The first is private
+- [x] The first makes a new reading; the second asks a question of the reading `r`
+- [ ] The first can be called only once, the second as often as you like
+- [ ] There is none: `::` and `.` are two ways to write the same call
 :::explain
-Constructors are usually associated functions; questions about a value are methods.
+`from_line` has no `self`: it is an associated function, here a constructor. `expected_kw` starts with `&self`: it is a
+method and borrows `r`.
 :::
 :::
 
@@ -179,11 +248,12 @@ Constructors are usually associated functions; questions about a value are metho
 :::question
 Why do the struct's text fields use `String`, not `&str`?
 :::
-- [ ] `&str` is slower
-- [x] The reading must own its text: the line it came from may be gone long before it
-- [ ] Structs cannot hold references
+- [ ] Only a `String` can be compared with `==`
+- [x] The reading may live longer than the line it came from
+- [ ] A struct can never hold a reference
 :::explain
-Structs can hold references, but then they need lifetimes (chapter 19). Owning is simpler.
+With `String`, the reading owns its text. Structs can hold references too, but then they need lifetimes (chapter 19).
+Owning is simpler.
 :::
 :::
 
@@ -191,8 +261,8 @@ Structs can hold references, but then they need lifetimes (chapter 19). Owning i
 **Tuple structs.** `struct Kw(f64);` gives a plain number its own type, so a `Kw` can never be passed where an `Ms` (wind
 speed) is expected: a cheap guard against swapped arguments.
 
-**Shorthand.** `Reading { wind_ms, power_kw, .. }` uses variables named like the fields; `..other` copies the rest
-from another value.
+**Shorthand.** When a variable has the name of the field, you write it once: `Reading { turbine, time, wind_ms,
+power_kw }`. And `Reading { wind_ms: 13.0, ..old }` takes every field you did not name from another reading, `old`.
 
 **Default.** `#[derive(Default)]` gives a value with every field zero or empty: `Reading::default()`.
 :::

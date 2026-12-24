@@ -1,22 +1,107 @@
 use ch25_threads::*;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+/// Runs something and counts the threads it started. Every new thread gets the next free number, so a thread of our own
+/// before and one after show how many numbers were taken in between.
+fn threads_started<T>(run: impl FnOnce() -> T) -> (T, usize) {
+    let number = || {
+        let id = std::thread::spawn(|| std::thread::current().id()).join().unwrap();
+        format!("{id:?}").chars().filter(char::is_ascii_digit).collect::<String>().parse::<usize>().unwrap()
+    };
+    let before = number();
+    let answer = run();
+    (answer, number() - before - 1)
+}
+
+/// The threads of this program, by the names of their folders in /proc.
+fn threads() -> Vec<String> {
+    let list = std::fs::read_dir("/proc/self/task").into_iter().flatten().flatten();
+    list.map(|e| e.file_name().to_string_lossy().into_owned()).collect()
+}
+
+/// Is this thread still at work? One that has finished can stay in the list for a moment, above all on a busy machine. The
+/// kernel has marked it as leaving by then: PF_EXITING, the bit 4 in the flags, field 9 of its stat file.
+fn at_work(thread: &str) -> bool {
+    let stat = std::fs::read_to_string(format!("/proc/self/task/{thread}/stat")).unwrap_or_default();
+    let flags = stat.rsplit(')').next().and_then(|rest| rest.split_whitespace().nth(6)).and_then(|f| f.parse::<u32>().ok());
+    flags.is_some_and(|f| f & 4 == 0)
+}
+
+/// Did threads of something work side by side? A watcher looks again and again: first who is there, then who of them is at
+/// work. When each thread starts only after the one before was joined, a look never finds two.
+fn side_by_side<T>(run: impl FnOnce() -> T) -> bool {
+    let (before, done) = (OnceLock::new(), AtomicBool::new(false));
+    std::thread::scope(|s| {
+        let watcher = s.spawn(|| {
+            let old: &Vec<String> = before.wait();
+            let mut looks_with_two = 0;
+            while !done.load(Ordering::Relaxed) {
+                let new: Vec<String> = threads().into_iter().filter(|t| !old.contains(t)).collect();
+                if new.iter().filter(|t| at_work(t)).count() >= 2 {
+                    looks_with_two += 1;
+                }
+                std::thread::sleep(Duration::from_micros(50));
+            }
+            looks_with_two
+        });
+        before.set(threads()).unwrap();
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+        done.store(true, Ordering::Relaxed); // after a panic, too, or the watcher would never stop
+        if let Err(panic) = outcome {
+            std::panic::resume_unwind(panic);
+        }
+        watcher.join().unwrap() >= 3
+    })
+}
 
 #[test]
 fn labbox_checks() {
     task("scoped_threads", || {
-        let logs: Vec<Vec<f64>> = (0..12).map(|t| (0..1000).map(|i| (i + t) as f64).collect()).collect();
-        let want: Vec<f64> = logs.iter().map(|l| l.iter().sum()).collect();
-        let got = parallel_totals(&logs);
+        let logs = |size: usize| -> Vec<Vec<f64>> { (0..12).map(|t| (0..size).map(|i| (i % 997 + t) as f64).collect()).collect() };
+        let small = logs(1000);
+        let want: Vec<f64> = small.iter().map(|l| l.iter().sum()).collect();
+        let (got, started) = threads_started(|| parallel_totals(&small));
         if got != want {
-            return Err(differs("One sum per log, in the logs' order (join the handles in order).", &want[..3], got.get(..3)));
+            return Err(differs("Twelve logs should give twelve sums, in the order of the logs. The first three:", &want[..3], got.iter().take(3).collect::<Vec<_>>()));
         }
-        Ok("Twelve threads, borrowed logs, and the answers in order.".into())
+        if started == 0 {
+            return Err(fail("the sums are right, but your code started no thread. Each log should be added up on a thread of its own."));
+        }
+        if started < 12 {
+            return Err(differs("Each of the twelve logs should get a thread of its own.", "12 threads", format!("{started} threads")));
+        }
+        // Twelve threads at work together, or one after the other? Longer logs make it visible, the first one above all: the
+        // others have to start while its thread is still busy. A slow machine gets three tries.
+        let together = [300_000, 600_000, 1_200_000].into_iter().any(|size| {
+            let mut big = logs(size);
+            big[0] = big[0].repeat(4);
+            side_by_side(|| parallel_totals(&big))
+        });
+        if !together {
+            return Err(fail("your threads run one after the other: the next one starts only when the one before has finished. Start all \
+                of them first and keep their handles, then join them."));
+        }
+        if !parallel_totals(&[]).is_empty() {
+            return Err(fail("Without any log there are no sums: an empty list."));
+        }
+        Ok("Twelve threads at work together, borrowed logs, and the answers in order.".into())
     });
     task("channel_alerts", || {
-        let logs = vec![("T07".to_string(), vec![2100.0, 2180.0]), ("T12".to_string(), vec![140.0, 165.0, 90.0]),
+        let logs = vec![("T07".to_string(), vec![2100.0, 200.0]), ("T12".to_string(), vec![140.0, 165.0, 90.0]),
                         ("T19".to_string(), vec![305.0, 150.0])];
-        let got = collect_alerts(&logs, 200.0);
-        if got != vec!["T12: 3 low readings".to_string(), "T19: 1 low readings".to_string()] {
-            return Err(differs("Each turbine's thread sends an alert when it has low readings.", ["T12: 3 low readings", "T19: 1 low readings"], got));
+        let (got, started) = threads_started(|| collect_alerts(&logs, 200.0));
+        let want = ["T12: 3 low readings", "T19: 1 low readings"];
+        if got != want {
+            return Err(differs("T07 has 2100 and exactly 200 kW, T12 has 140, 165 and 90, T19 has 305 and 150, and the limit is 200. A turbine without a low reading sends nothing.", want, got));
+        }
+        let got = collect_alerts(&logs, 150.0);
+        if got != ["T12: 2 low readings"] {
+            return Err(differs("The same logs with a limit of 150 kW: only two readings of T12 are below it.", ["T12: 2 low readings"], got));
+        }
+        if started < 3 {
+            return Err(differs("The alerts are right, but each turbine's readings should be counted on a thread of its own.", "3 threads", format!("{started} threads")));
         }
         Ok("Many senders, one receiver: the threads talked over a channel.".into())
     });

@@ -15,17 +15,14 @@ impl Reading {
 
 /// Energy in MWh, if each reading held for ten minutes.
 pub fn total_energy_mwh(readings: &[Reading]) -> f64 {
-    // TODO (task total_energy): one chain: readings.iter().map(|r| r.power_kw * 10.0 / 60.0).sum::<f64>(),
-    //   then divide by 1_000.0 (kWh to MWh).
-    todo!()
+    // TODO (task total_energy): the energy of all readings together, as one chain without a counter.
+    todo!("the energy of {} readings", readings.len())
 }
 
-/// The ids of readings that make less than 80% of the power curve's 2500 kW in winds of 12 m/s or more, in order.
+/// The ids of the readings that make less than 2,000 kW (80% of full power) in winds from 12 to below 25 m/s, in order.
 pub fn weak_in_strong_wind(readings: &[Reading]) -> Vec<&str> {
-    // TODO (task weak_turbines): readings.iter(), keep (filter) winds from 12.0 to below 25.0, keep power below
-    //   2_000.0, map each to r.turbine.as_str(), and collect() into the Vec.
-    let _ = readings;
-    todo!()
+    // TODO (task weak_turbines): keep the readings with strong wind and little power, and collect their ids.
+    todo!("the weak ones of {} readings", readings.len())
 }
 
 /// The same total, with a plain loop: for the speed comparison in main.rs.

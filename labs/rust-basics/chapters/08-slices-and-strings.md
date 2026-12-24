@@ -19,7 +19,7 @@ the day.
 :::
 :::
 
-:::step{type=concept title="String and &str" file="08-slices-and-strings/src/main.rs" line="17-23"}
+:::step{type=concept title="String and &str" file="08-slices-and-strings/src/main.rs" line="18-23"}
 | | `String` | `&str` |
 |---|---|---|
 | what | owns its text, on the heap | borrows some text that lives somewhere else |
@@ -32,52 +32,101 @@ A function that only reads text should take `&str`: it then accepts both a liter
 (`turbine_id(&line)` works when `line` is a `String`).
 :::
 
-:::step{type=concept title="Slicing with ranges" file="08-slices-and-strings/src/lib.rs" line="3-10"}
-`&value[start..end]` borrows the part from `start` up to, not including, `end`; either side may be left out:
+:::step{type=concept title="Slicing with ranges" file="08-slices-and-strings/examples/parts.rs" line="2-14"}
+`&value[start..end]` borrows the part from `start` up to, not including, `end`. Either side may be left out. Positions
+start at 0:
 
 ```rust
-let line = "T07,2026-11-24 10:10,12.4,2100";
-let comma = line.find(',').unwrap();   // 3: the position of the first comma
-let id = &line[..comma];               // "T07": positions 0, 1 and 2
-let rest = &line[comma + 1..];         // everything after the comma
+let wind = "12.4 m/s";
+let space = wind.find(' ').unwrap();   // 4: the position of the first space
+let number = &wind[..space];           // "12.4": positions 0 to 3
+let unit = &wind[space + 1..];         // "m/s": everything after the space
 ```
 
-`id` is a view into `line`, not a copy. The compiler makes sure it cannot outlive `line`.
+`number` and `unit` are views into `wind`, not copies. The compiler makes sure they cannot outlive `wind`.
 
-`line.find(',')` returns `Some(position)` or `None` when there is no comma, so the real function uses `match` to handle
-both (chapter 11 is all about `match`).
+`find` cannot promise to find something. It returns `Some(position)`, or `None` when the text has no such character. A
+real function has to answer for both cases. That is what `match` is for:
+
+```rust
+fn unit(text: &str) -> &str {
+    match text.find(' ') {
+        Some(space) => &text[space + 1..],
+        None => "",
+    }
+}
+```
+
+Read it as: look at what `find` gives. If it is `Some`, call the position inside it `space`, and return the part after
+it. If it is `None`, return an empty text. Each case ends with a comma. Chapter 11 is all about `match`.
+
+A list has slices too. This function leaves out the first hour of a day, which is six readings:
+
+```rust
+fn after_first_hour(readings: &[f64]) -> &[f64] {
+    let start = readings.len().min(6);
+    &readings[start..]
+}
+```
+
+`&[f64]` is the type of a slice of `f64` values. `.min(6)` gives the smaller of two numbers: 6, or the length of the
+list when it has fewer than six readings. Then `start` is never past the end.
+
+```bash run
+cd /workspace/08-slices-and-strings && cargo run -q --example parts
+```
+
+```text
+"m/s" "kW" ""
+[175.0, 200.0]
+[]
+```
+
+The last line is a day with only four readings: nothing is left after the first hour, and nothing breaks.
 :::
 
-:::step{type=task task=turbine_id title="Your turn: the turbine id, without copying" file="08-slices-and-strings/src/lib.rs" line="3-10"}
-Finish `turbine_id(line)`: `match line.find(',') { Some(comma) => &line[..comma], None => line }`.
+:::step{type=task task=turbine_id title="Your turn: the turbine id, without copying" file="08-slices-and-strings/src/lib.rs" line="3-9"}
+Finish `turbine_id(line)`. It returns the part of a log line **before** its first comma.
 
-Press **Check**. (The check also makes sure you return a slice of the line, not a new `String`.)
+| The line | Return |
+|---|---|
+| `"T07,2026-11-24 10:10,12.4,2100"` | `"T07"` |
+| `"T12"` (no comma) | `"T12"`, the whole line |
+| `",empty"` (starts with a comma) | `""` |
 
-Your steps, in words: replace `todo!()` with the `match` from the task line, written over four lines like the
-solution of any `match`: `Some(comma) => ...,` and `None => line,`, each ending with a comma. The check also tries a
-line with no comma (`"T12"`, the whole line comes back) and one that starts with a comma (`""`).
+Return a slice of the line itself, not a new `String`. Check looks at that, too.
+
+```bash run
+cd /workspace/08-slices-and-strings && cargo run -q
+```
+
+The first three lines should start with T07, T12 and T31. Then the program stops at the `todo!` of the next task.
 
 The function's type, `fn turbine_id(line: &str) -> &str`, already promises that it returns a view into `line`: the
 compiler links the two, so the id can never outlive the line. That is chapter 19's lifetimes, done for you.
+
+Press **Check**.
 :::
 
-:::step{type=concept title="Slices of lists, and bytes of text" file="08-slices-and-strings/src/lib.rs" line="12-22"}
-Lists slice the same way. `&[f64]` is a slice of `f64` values: it accepts a borrowed `Vec<f64>`, an array, or part of
-either, which is why functions that read a list take `&[f64]`, not `&Vec<f64>`.
+:::step{type=concept title="Slices of lists, and bytes of text" file="08-slices-and-strings/examples/boundary.rs" line="2-5"}
+A slice `&[f64]` accepts a borrowed `Vec<f64>`, an array, or part of either. That is why functions that read a list
+take `&[f64]`, not `&Vec<f64>`.
 
 Asking for a position past the end does not read some other memory, as C would: it stops the program. For text there
-is one more rule. Rust strings are **UTF-8**: an English letter is one byte, `₹` is three bytes, a Hindi letter is three.
-Positions in a slice are **byte** positions, and a slice must not cut a character in half:
+is one more rule. Rust strings are **UTF-8**, a code in which an English letter is one byte, `₹` is three bytes, and a
+Hindi letter is three. Positions in a slice are **byte** positions, and a slice must not cut a character in half.
 
-```text
-$ cargo run -q --bin boundary
+`examples/boundary.rs` takes `&price[..1]` of `"₹4.20"`: one byte, a third of the rupee sign.
 
-thread 'main' (335) panicked at 08-slices-and-strings/src/bin/boundary.rs:3:26:
-end byte index 1 is not a char boundary; it is inside '₹' (bytes 0..3 of string)
+```bash run
+cd /workspace/08-slices-and-strings && cargo run -q --example boundary
 ```
 
-(`boundary.rs` is a three-line program we wrote for the lesson: it takes `&price[..1]` of `"₹4.20"`, one byte, which
-is a third of the rupee sign.)
+```text
+thread 'main' (2490) panicked at 08-slices-and-strings/examples/boundary.rs:4:26:
+end byte index 1 is not a char boundary; it is inside '₹' (bytes 0..3 of string)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+```
 
 Find positions with `find`, `split` or `char_indices`, never by counting letters yourself.
 
@@ -117,24 +166,38 @@ The Heartbleed logo, 2014.
 :::
 :::
 
-:::step{type=task task=last_hour title="Your turn: the last hour of readings" file="08-slices-and-strings/src/lib.rs" line="12-17"}
-Finish `last_hour(readings)`: `let start = readings.len().saturating_sub(6);` (which stops at 0 instead of going below
-it), then return `&readings[start..]`.
+:::step{type=task task=last_hour title="Your turn: the last hour of readings" file="08-slices-and-strings/src/lib.rs" line="11-16"}
+Finish `last_hour(readings)`. A turbine sends a reading every ten minutes, so the last hour is the **last six** readings.
+Return them as a slice. If there are fewer than six, return all of them.
+
+| The readings | Return |
+|---|---|
+| ten: 1.0 to 10.0 | the six from 5.0 to 10.0 |
+| three: 1.0, 2.0, 3.0 | all three |
+| none | an empty slice |
+
+You need the position where the last six start. Think about both cases: with ten readings it is 4, with three it is 0.
+
+One tool helps here. `a.saturating_sub(b)` subtracts, but stops at 0 instead of going below it: `10_usize.saturating_sub(4)`
+is 6, and `4_usize.saturating_sub(10)` is 0.
 
 ```bash run
-cd /workspace/08-slices-and-strings && cargo run --bin ch08-slices-and-strings
+cd /workspace/08-slices-and-strings && cargo run -q
 ```
 
-Press **Check**.
+Now the program runs to its end. It shows the last hour of ten readings, and of three. Press **Check**.
 
-The usual slip, tried on this lab's machine: `readings.len() - 6`. With ten readings it works; with three, `3 - 6` is
-below zero, which a `usize` cannot hold, and the program stops: `attempt to subtract with overflow` (chapter 3's
-overflow, in a debug build). `saturating_sub` stops at 0 instead.
+The usual slip, tried on this lab's machine: a plain minus. With ten readings it works. With three, the result would be
+below zero, which a `usize` cannot hold, and the program stops: "attempt to subtract with overflow". That is chapter 3's
+overflow, in a debug build.
 :::
 
 :::step{type=try title="Ids, the last hour, and a rupee of three bytes"}
+```bash run
+cd /workspace/08-slices-and-strings && cargo run -q
+```
+
 ```text
-$ cargo run -q --bin ch08-slices-and-strings
 T07 at 12.4 m/s
 T12 at 3.1 m/s
 T31 at 25.6 m/s
@@ -145,7 +208,7 @@ Kutch Coast (11 bytes of 21)
 ```
 
 The ids and wind speeds came straight out of the lines: `turbine_id` copied nothing. `last_hour` returned the last six
-of ten readings, and with only three it returned all three instead of panicking, thanks to `saturating_sub`.
+of ten readings, and with only three it returned all three instead of stopping the program.
 
 The last line is worth a second look: `"₹4.20 per unit"` has **14** characters but takes **16** bytes, because `₹` is
 three bytes. `.len()` counts bytes; `.chars().count()` counts characters. For Windwatch's log (plain letters and
@@ -156,9 +219,9 @@ digits) they agree; for a citizen's name in Gujarati, they would not.
 :::question
 `let v = vec![1.0, 2.0]; let s = &v[5..];` What happens?
 :::
-- [ ] `s` is empty
-- [x] The program panics: 5 is past the end
-- [ ] It reads whatever is in memory after the vector
+- [x] The program stops with a panic, because 5 is past the end
+- [ ] `s` is an empty slice, because there is nothing at 5
+- [ ] `s` shows whatever lies in memory after the vector
 :::explain
 Rust checks the range. Use `v.get(5..)` to get `None` instead of a panic.
 :::
@@ -169,8 +232,8 @@ Rust checks the range. Use `v.get(5..)` to get `None` instead of a panic.
 Which parameter type should a function that only reads text take?
 :::
 - [ ] `String`
-- [x] `&str`
 - [ ] `&String`
+- [x] `&str`
 :::explain
 `&str` accepts literals and borrowed `String`s alike, and takes nothing away from the caller.
 :::
@@ -180,17 +243,17 @@ Which parameter type should a function that only reads text take?
 :::question
 What does `"₹5".len()` return?
 :::
-- [ ] 2
-- [x] 4: `₹` is three bytes in UTF-8, `5` is one
-- [ ] 1
+- [ ] 2, because it is two characters long
+- [x] 4, because `₹` alone takes three bytes
+- [ ] 8, because every character takes four bytes
 :::explain
-`len` counts bytes. `"₹5".chars().count()` is 2.
+`len` counts bytes, and in UTF-8 `5` is one byte. `"₹5".chars().count()` is 2.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: text in practice"}
-**Splitting.** `line.split(',')` gives each field as a `&str` slice of the line, without copying; `wind_of` uses
-`.split(',').nth(2)`.
+**Splitting.** `line.split(',')` gives each field as a `&str` slice of the line, without copying. The function `wind_of`
+in `lib.rs` uses `.split(',').nth(2)`, the third field: counting starts at 0.
 
 **Building text.** `let mut s = String::new(); s.push_str("T07"); s += ",12.4";` or simply `format!`.
 

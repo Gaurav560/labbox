@@ -13,86 +13,153 @@ Decide a turbine's status from the wind with an if expression, then count a day'
 :::
 :::
 
-:::step{type=concept title="if is an expression" file="05-control-flow/src/lib.rs" line="3-9"}
+:::step{type=concept title="if is an expression" file="05-control-flow/examples/shifts.rs" line="2-12"}
+The wind farm has three crews. Which one is on duty at a given hour of the day?
+
 ```rust
-pub fn status(wind_ms: f64) -> &'static str {
-    if wind_ms < 3.0 {
-        "too calm"
-    } else if wind_ms < 25.0 {
-        "generating"
+fn crew_at(hour: u32) -> &'static str {
+    if hour < 6 {
+        "night crew"
+    } else if hour < 14 {
+        "morning crew"
+    } else if hour < 22 {
+        "evening crew"
     } else {
-        "storm stop"
+        "night crew"
     }
 }
 ```
 
-The whole `if` is the function's last expression, so its value is returned, the value of whichever branch ran. Each
-branch must give the same type, and there are no brackets around the condition.
+Rust tries the conditions from top to bottom and takes the first one that is true. The whole `if` is the function's
+last expression, so the function returns the value of the branch that ran. Three things to notice:
 
-`&'static str` is the type of a fixed piece of text written in the program, like `"storm stop"`. Chapter 8 explains
+- There are no brackets around the condition.
+- There is no semicolon after the texts. Each one is a value, not a statement.
+- Every branch must give the same type.
+
+`&'static str` is the type of a fixed piece of text written in the program, like `"night crew"`. Chapter 8 explains
 text types properly; for now, read it as "some fixed text".
 
-The same works in a `let`: `let state = if running { "on" } else { "off" };`.
+```bash run
+cd /workspace/05-control-flow && cargo run -q --example shifts
+```
+
+```text
+ 5:00  night crew
+ 6:00  morning crew
+13:00  morning crew
+14:00  evening crew
+22:00  night crew
+```
+
+Look at the **edges**, the hours where the answer changes. `hour < 6` is no longer true for exactly 6, so 6 o'clock
+belongs to the next branch. Most mistakes with `if` sit at an edge like that.
+
+An `if` also works in a `let`: `let state = if running { "on" } else { "off" };`.
 :::
 
-:::step{type=task task=status title="Your turn: what the turbine does" file="05-control-flow/src/lib.rs" line="3-9"}
-Finish `status(wind_ms)`: below `3.0` return `"too calm"`, below `25.0` return `"generating"`, otherwise
-`"storm stop"`.
+:::step{type=task task=status title="Your turn: what the turbine does" file="05-control-flow/src/lib.rs" line="3-8"}
+Finish `status(wind_ms)`. It gets a wind speed in m/s and returns one of three texts, spelled exactly like this:
 
-Your steps, in words: replace `todo!()` with the `if` / `else if` / `else` from the concept step. Each branch's text
-has no semicolon after it, because each one is the value of the whole `if`.
+| Wind | The turbine | Return |
+|---|---|---|
+| below 3 m/s | waits | `"too calm"` |
+| from 3 m/s, below 25 m/s | makes power | `"generating"` |
+| from 25 m/s | stops, to protect itself | `"storm stop"` |
 
-The usual slips, each one tried against the check:
+Mind the two edges: exactly 3.0 is `"generating"`, and exactly 25.0 is `"storm stop"`. `wind_ms` is an `f64`, so
+compare it with decimal numbers.
 
-- `<= 3.0` instead of `< 3.0`: then exactly 3 m/s counts as too calm, and Check says `status(3)` should be
-  "generating". The rule is "below 3".
-- A semicolon after a branch's text, `"too calm";`: that branch then gives `()`, and the compiler answers
-  `mismatched types`, as in chapter 4.
+```bash run
+cd /workspace/05-control-flow && cargo run -q
+```
 
-Press **Check**.
+The first six lines show six wind speeds with their status. Then the program stops at the `todo!` of the next task.
+
+The usual slip, tried on this lab's machine: a semicolon after one of the texts. That branch then gives back `()`, and
+the compiler answers "mismatched types", with "help: remove this semicolon to return this value". It is the mistake
+from chapter 4, one level deeper.
+
+Press **Check**. It tries both edges.
 :::
 
-:::step{type=concept title="Three loops" file="05-control-flow/src/lib.rs" line="10-27"}
+:::step{type=concept title="Three loops" file="05-control-flow/examples/loops.rs" line="2-31"}
 | Loop | Runs | Use it for |
 |---|---|---|
 | `for x in things { }` | once for each value | arrays, ranges like `0..24`, lists |
 | `while condition { }` | while the condition is true | when you don't know how many times |
 | `loop { }` | for ever, until `break` | retrying; `break value` gives the loop a value |
 
+`0..24` is a **range**: 0, 1, ... 23 (the end is left out). `0..=24` includes the end.
+
+Counting is a job for `for`. These are the repairs of one week, in minutes. How many took more than an hour?
+
 ```rust
-let mut hours = 0;
-for wind in winds {                 // wind takes each of the 24 values in turn
-    if status(wind) == "generating" {
-        hours += 1;
+fn long_repairs(repairs: [u32; 5]) -> u32 {
+    let mut long = 0;
+    for minutes in repairs {
+        if minutes > 60 {
+            long += 1;
+        }
     }
+    long
 }
 ```
 
-`0..24` is a **range**: 0, 1, ... 23 (the end is left out). `0..=24` includes the end.
+- The counter `long` starts at 0. It has to change, so it is `mut`.
+- `for minutes in repairs` runs the block once for each value. `minutes` is the next value each time.
+- `long += 1` is short for `long = long + 1`.
+- After the loop, the counter is the last expression, so it is what the function returns.
 
-:::trace{title="for wind in [2.1, 5.6, 26.1]"}
-| Step | wind | status(wind) | hours |
+:::trace{title="for minutes in [12, 95, 40, 180, 75]"}
+| Step | minutes | more than 60? | long |
 |---|---|---|---|
 | start | - | - | 0 |
-| 1 | 2.1 | too calm | 0 |
-| 2 | 5.6 | generating | 1 |
-| 3 | 26.1 | storm stop | 1 |
-:::
+| 1 | 12 | no | 0 |
+| 2 | 95 | yes | 1 |
+| 3 | 40 | no | 1 |
+| 4 | 180 | yes | 2 |
+| 5 | 75 | yes | 3 |
 :::
 
-:::step{type=task task=hours_generating title="Your turn: hours of power in a day" file="05-control-flow/src/lib.rs" line="10-16"}
-Finish `hours_generating(winds)`: start with `let mut hours = 0;`, loop with `for wind in winds`, add 1 when
-`status(wind) == "generating"`, and return `hours`.
+The other two loops are in the same file: a `while` that drains a gearbox, and a `loop` that asks a turbine until it
+answers.
 
 ```bash run
-cd /workspace/05-control-flow && cargo run
+cd /workspace/05-control-flow && cargo run -q --example loops
 ```
 
-Press **Check**. It tries a day of steady 10 m/s wind (all 24 hours generate), then the same day with one calm hour,
-one hour at 2.9 m/s and one storm hour (21).
+```text
+repairs of more than an hour: 3
+less than 40 litres after 5 days
+the turbine answered on try 3
+```
 
-`winds: [f64; 24]` is an array of exactly 24 decimal numbers (chapter 3), so the loop runs 24 times. `hours += 1` is
-short for `hours = hours + 1`, which is why `hours` must be `mut`.
+To ask whether two values are equal, write `==`, with two equals signs. It works for numbers and for texts:
+`crew_at(7) == "morning crew"` is true.
+:::
+
+:::step{type=task task=hours_generating title="Your turn: hours of power in a day" file="05-control-flow/src/lib.rs" line="10-14"}
+Finish `hours_generating(winds)`. It gets one day of wind, 24 hourly speeds, and returns in how many of those hours the
+turbine made power.
+
+You already have a function that knows what the turbine does at a wind speed. Ask it about each hour, and count the hours
+with the right answer.
+
+`winds: [f64; 24]` is an array of exactly 24 decimal numbers (chapter 3), so a `for` loop over it runs 24 times.
+
+| The day | Return |
+|---|---|
+| a steady 10 m/s | 24 |
+| the same, but with hours of 1.0, 2.9 and 26.0 m/s | 21 |
+| that day, and two more hours of exactly 3.0 m/s and one of exactly 25.0 m/s | 20 |
+| Monday at T12, in `main.rs` | 18 |
+
+```bash run
+cd /workspace/05-control-flow && cargo run -q
+```
+
+Look for the line `Hours generating: 18`. Press **Check**.
 :::
 
 :::step{type=history title="Branches and loops, and the end of GOTO"}
@@ -102,8 +169,10 @@ Early programs looped and branched with jumps to line numbers. Programs became t
 
 In **1966** Corrado Böhm and Giuseppe Jacopini proved that any program can be written with just three shapes:
 **sequence**, **choice** and **loop**. In **1968** Edsger Dijkstra's letter "Go To Statement Considered Harmful" made
-the case that programmers should. Rust has no `goto` at all. Its `loop` with `break value` comes from the same idea:
-a loop is a block, and a block can give back a value.
+the case that programmers should. Rust has no `goto` at all.
+
+Rust's `loop` can do one thing most loops cannot: `break value` leaves it and hands a value out. A loop is a block, and
+a block can give back a value. That came a little later than Rust itself, with Rust 1.19 in July 2017.
 
 :::solved
 **Programs you can read from top to bottom.** Every choice and every loop has a clear start and end.
@@ -112,7 +181,8 @@ a loop is a block, and a block can give back a value.
 :::timeline
 - **1966** Böhm and Jacopini: three shapes are enough.
 - **1968** "Go To Statement Considered Harmful".
-- **2015** Rust 1.0: no goto, loops with values.
+- **2015** Rust 1.0: no goto.
+- **2017** Rust 1.19: a `loop` can give back a value.
 :::
 
 Edsger Dijkstra, whose 1968 letter asked programmers to build programs only from sequence, choice and loop. Rust has no goto at all.
@@ -123,8 +193,11 @@ Edsger W. Dijkstra in 2002.
 :::
 
 :::step{type=try title="Monday at T12: a calm night, a windy day, a storm"}
+```bash run
+cd /workspace/05-control-flow && cargo run -q
+```
+
 ```text
-$ cargo run -q
  1.8 m/s: too calm
    3 m/s: generating
 12.4 m/s: generating
@@ -136,12 +209,12 @@ First storm stop at 18:00
 T12 answered after 3 tries
 ```
 
-The edges are right: exactly 3 m/s generates, exactly 25 m/s stops (`{wind:>4}` lined the numbers up to the right,
-in 4 characters). We re-ran it tonight: the same nine lines.
+The edges are right: exactly 3 m/s generates, exactly 25 m/s stops. (`{wind:>4}` lined the numbers up to the right,
+in 4 characters.)
 
 Monday had **18** generating hours: four calm hours in the night (1.5 to 2.4 m/s) and two storm hours in the evening (26.1
-and 28.4 m/s) made nothing. `first_storm_hour` used a `while` loop to find the first storm at 18:00, and the last line
-came from a `loop` that broke out with a value on its third try.
+and 28.4 m/s) made nothing. `first_storm_hour`, the last function in `lib.rs`, used a `while` loop to find the first
+storm at 18:00, and the last line came from a `loop` that broke out with a value on its third try.
 
 `first_storm_hour` returns `Some(18)` or `None`: there may be no storm at all, and Rust has no "null" to stand for
 "nothing". That type, `Option`, is chapter 10; `main.rs` already reads it with a `match`.
@@ -155,9 +228,9 @@ The for loop walks the 24 hours; each hour's status decides whether the counter 
 :::question
 `let n = if wind > 25.0 { "stop" } else { 0 };` Does it compile?
 :::
-- [ ] Yes, `n` is text or a number
-- [x] No: both branches of an if expression must have the same type
-- [ ] Only if wind is above 25
+- [ ] Yes: `n` is a text in one case and a number in the other
+- [ ] Yes, as long as `wind` really is above 25
+- [x] No: both branches must have the same type
 :::explain
 `n` needs one type, known when compiling. Both branches must agree.
 :::
@@ -167,11 +240,11 @@ The for loop walks the 24 hours; each hour's status decides whether the counter 
 :::question
 How many times does `for h in 0..24 { }` run?
 :::
-- [ ] 25
-- [x] 24: 0 to 23, the end is left out
 - [ ] 23
+- [x] 24
+- [ ] 25
 :::explain
-`0..=23` says the same thing with the end included.
+It runs for 0 to 23, because the end of `0..24` is left out. `0..=23` says the same thing with the end included.
 :::
 :::
 
@@ -179,19 +252,19 @@ How many times does `for h in 0..24 { }` run?
 :::question
 Which loop fits "try to reach the turbine until it answers"?
 :::
-- [x] `loop` with `break`
-- [ ] `for` over a range
-- [ ] None, use recursion
+- [x] A `loop` that a `break` leaves when the answer comes
+- [ ] A `for` over the range `0..10`
+- [ ] A `for` over the list of turbines
 :::explain
-You do not know how many tries it takes; `break` leaves when it answers, and can carry a value out.
+You do not know how many tries it takes. `break` leaves when it answers, and can carry a value out.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: control flow in practice"}
 **Labels.** `'outer: for t in turbines { for h in hours { break 'outer; } }` leaves both loops at once.
 
-**Iterators instead of counters.** `winds.iter().filter(|w| status(**w) == "generating").count()` does what your loop
-does, in one line. Chapter 21 shows why it is just as fast.
+**Iterators instead of counters.** Rust can also filter and count in one line, without a counter variable. Chapter 21
+shows how, and why it is just as fast as your loop.
 
 **Floats and edges.** Comparing `wind < 3.0` is fine; comparing computed floats with `==` is not (chapter 3).
 :::

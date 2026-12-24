@@ -2,9 +2,11 @@
 use std::fs;
 use std::time::Instant;
 
-use ch27_speed::energy_by_turbine;
+use ch27_speed::{energy_by_turbine, turbine_and_power};
 
 fn main() -> std::io::Result<()> {
+    println!("one line: {:?}", turbine_and_power("T07,2026-11-24 10:10,12.4,2100"));
+
     let path = "data/quarter.log";
     if fs::metadata(path).is_err() {
         // 40 turbines, 90 days, a reading every ten minutes: 518,400 lines

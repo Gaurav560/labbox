@@ -11,8 +11,7 @@ pub struct Summary {
 }
 
 /// Summarises log lines (one reading every ten minutes per turbine). Broken lines are counted, not used.
-// TODO (task make_public): this function is private to the report module. Code outside the crate (main.rs's
-//   callers, your tests) cannot call it. Add `pub` in front of `fn`.
+// TODO (task make_public): lib.rs and programs outside must be able to call this function. Now they cannot.
 fn farm_summary(lines: &[&str]) -> Summary {
     let mut turbines: Vec<String> = Vec::new();
     let mut readings = 0;

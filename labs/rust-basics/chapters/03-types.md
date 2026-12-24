@@ -1,18 +1,19 @@
 :::step{type=story title="250 faults, plus 10, makes 4"}
 At the end of chapter 2 Windwatch said one turbine was 2 MW, not 2.5, because it divided whole numbers. That was a
 small lie. Here is a bigger one. A counter of faults that can hold numbers up to 255 is at 250, and ten more faults
-arrive. In a debug build, Rust stops the program. In a release build, the counter quietly becomes **4**.
+arrive. While you develop, Rust stops the program. In the version built for speed, the counter quietly becomes **4**.
 
 Every value in Rust has a **type** that says what it is and how much space it takes: a whole number of 8 bits, a
 decimal number of 64 bits, a single character, true or false. The compiler knows every type before the program runs,
 which is how it can refuse `40 * 2.5`, and why choosing the type is part of writing the program.
 
 :::mission
-Turn power and minutes into energy with the right number types, and build one reading's text from a tuple.
+Turn power and minutes into energy with the right number types, and build one reading's text from a tuple, a small
+group of values.
 :::
 :::
 
-:::step{type=concept title="Numbers come in sizes" file="03-types/src/main.rs" line="12-13"}
+:::step{type=concept title="Numbers come in sizes" file="03-types/examples/online.rs" line="2-11"}
 | Type | Holds | Use it for |
 |---|---|---|
 | `u8` | 0 to 255 | small counts, bytes |
@@ -28,21 +29,58 @@ Turn power and minutes into energy with the right number types, and build one re
 `u` is unsigned (never negative), `i` is signed, the number is the bits. Without a type, a whole number is `i32` and a
 decimal number is `f64`.
 
-Rust never converts between number types on its own. To mix them, convert with `as`: `power_kw as f64` turns a
-`u32` into an `f64`.
+Rust never converts between number types on its own. To mix them, convert with `as`. Which share of the turbines is
+online, in percent? Both counts are whole numbers, and the answer has a fraction:
+
+```rust
+fn online_percent(online: u32, all: u32) -> f64 {
+    online as f64 / all as f64 * 100.0
+}
+```
+
+`online as f64` makes an `f64` out of a `u32`. Three details:
+
+- `as` works before `*` and `/`, so each number is converted first, and then Rust divides decimal numbers.
+- It says `100.0`, not `100`. An `f64` can only be multiplied by or divided by another `f64`.
+- **When** you convert decides the answer. The example also tries it later, and not at all:
+
+```bash run
+cd /workspace/03-types && cargo run -q --example online
+```
+
+```text
+converted first: 92.5 %
+converted last:  92 %
+never converted: 0 %
+```
+
+"Converted last" is `(online * 100 / all) as f64`. The division already happened in whole numbers, so the half was
+gone before `as f64` came. "Never converted" is `online / all * 100`: in whole numbers 37 divided by 40 is 0.
 :::
 
-:::step{type=task task=energy_kwh title="Your turn: energy from power and time" file="03-types/src/lib.rs" line="3-6"}
-Finish `energy_kwh(power_kw, minutes)`: `power_kw as f64 * minutes as f64 / 60.0`.
+:::step{type=task task=energy_kwh title="Your turn: energy from power and time" file="03-types/src/lib.rs" line="3-8"}
+Finish `energy_kwh(power_kw, minutes)`. A turbine makes a steady `power_kw` kilowatts for some `minutes`. Return the
+energy in kilowatt-hours (kWh), with its fraction, as an `f64`.
 
-Why that formula? Energy is power times time. A kilowatt for one hour is one kilowatt-hour (kWh), and an hour is 60
-minutes, so kW times minutes, divided by 60, gives kWh. Note `60.0`, not `60`: an `f64` can only be divided by
-another `f64`.
+Energy is power times time. One kilowatt for one hour is one kilowatt-hour. The time comes in minutes here, and an
+hour has 60 of them.
 
-The usual slip, tried on this lab's machine: converting at the end, `(power_kw * minutes / 60) as f64`. It compiles,
-but the division already happened in whole numbers: 40 kW for 20 minutes gave `13.0` instead of 13.33. Check tries
-that case and says the fraction was lost. `as` binds more tightly than `*` and `/`, so `power_kw as f64 * ...`
-converts first, which is what you want.
+| Power | Time | Energy |
+|---|---|---|
+| 2100 kW | 10 minutes | 350.0 kWh |
+| 2500 kW | 1440 minutes (a day) | 60000.0 kWh |
+| 40 kW | 20 minutes | 13.33 kWh |
+
+Both inputs are `u32`, so convert them, as the example did. Then run the program. Its first two lines are the first two
+rows of the table. After them it stops at the `todo!` of the next task, which is fine for now.
+
+```bash run
+cd /workspace/03-types && cargo run -q
+```
+
+The usual slip, tried on this lab's machine: doing the whole calculation in whole numbers and converting the result. It
+compiles, and most answers even look right, but 40 kW for 20 minutes gave `13.0` instead of 13.33. Check tries that
+case.
 
 Press **Check**.
 :::
@@ -79,71 +117,117 @@ An Ariane 5 with the James Webb Space Telescope, December 2021.
 :::
 :::
 
-:::step{type=concept title="Tuples and arrays" file="03-types/src/lib.rs" line="8-14"}
-A **tuple** groups a few values of different types; an **array** holds a fixed number of values of one type:
+:::step{type=concept title="Tuples, arrays, and text with a format" file="03-types/examples/shift.rs" line="2-10"}
+A **tuple** groups a few values of different types. An **array** holds a fixed number of values of one type:
 
 ```rust
-let reading: (u8, f64, u32) = (7, 12.43, 2100);   // turbine, wind m/s, power kW
-let (turbine, wind, power) = reading;              // take it apart into three names
-let first = reading.0;                             // or reach in by position
+let shift: (u8, f64, char) = (4, 7.5, 'B');   // crew number, hours, section
+let (crew, hours, section) = shift;           // take it apart into three names
+let first = shift.0;                          // or reach in by position: 4
 
-let hours: [f64; 3] = [12.4, 13.0, 11.8];          // three f64 values
-let second = hours[1];                             // 13.0
+let winds: [f64; 3] = [12.4, 13.0, 11.8];     // three f64 values
+let second = winds[1];                        // 13.0: counting starts at 0
 ```
 
-`format!` builds text the way `println!` prints it. Inside the braces, a format can follow a colon: `{turbine:02}`
-pads to two digits (`07`), `{wind:.1}` rounds to one decimal.
-:::
+The second line is the useful one. The round brackets on the left have the same shape as the tuple, so each part gets
+its own name.
 
-:::step{type=task task=describe title="Your turn: a reading as text" file="03-types/src/lib.rs" line="8-15"}
-Finish `describe(reading)`: take the tuple apart with `let (turbine, wind, power) = reading;` and return
-`format!("T{turbine:02}: {wind:.1} m/s, {power} kW")`.
+`format!` builds a text the way `println!` prints one, and gives it to you as a **`String`**, Rust's type for text you
+own (chapter 8). Inside the curly brackets, a **format** can follow a colon:
+
+| You write | You get | Meaning |
+|---|---|---|
+| `{crew:03}` | `004` | at least three digits, filled up with zeros |
+| `{hours:.2}` | `7.50` | exactly two digits after the point, rounded |
+
+Here are both ideas in one function, from `examples/shift.rs`:
+
+```rust
+fn shift_text(shift: (u8, f64, char)) -> String {
+    let (crew, hours, section) = shift;
+    format!("crew {crew:03}, {hours:.2} hours, section {section}")
+}
+```
 
 ```bash run
-cd /workspace/03-types && cargo run --bin ch03-types
+cd /workspace/03-types && cargo run -q --example shift
 ```
 
-Press **Check**.
+```text
+crew 004, 7.50 hours, section B
+crew 012, 6.46 hours, section A
+```
 
-Your steps, in words: two lines in place of `todo!()`: the `let` that takes the tuple apart, then the `format!`, with
-no semicolon after it (it is the value the function returns). The check also tries `(31, 24.96, 2500)`, which must
-round up to `25.0`.
+The second shift was 6.458 hours long. The format rounded it.
+:::
+
+:::step{type=task task=describe title="Your turn: a reading as text" file="03-types/src/lib.rs" line="10-16"}
+Finish `describe(reading)`. The reading is a tuple of three values: the turbine's number, the wind speed in m/s, and the
+power in kW. Return one line of text in exactly this form:
+
+| The tuple | The text |
+|---|---|
+| `(7, 12.43, 2100)` | `T07: 12.4 m/s, 2100 kW` |
+| `(31, 24.96, 2500)` | `T31: 25.0 m/s, 2500 kW` |
+
+So: a `T`, the turbine number with two digits, a colon and a space, the wind with one decimal, and the power as it is.
+
+Give the three parts names first, then build the text with `format!`. The text is what the function returns, so there
+is no semicolon after it.
+
+```bash run
+cd /workspace/03-types && cargo run -q
+```
+
+Now the program runs to its end, and you see three readings as text. Press **Check**.
 :::
 
 :::step{type=try title="Three readings, and a counter that overflows"}
+```bash run
+cd /workspace/03-types && cargo run -q
+```
+
 ```text
-$ cargo run -q --bin ch03-types
+2100 kW for 10 minutes: 350.0 kWh
+2500 kW for a day: 60000 kWh
 T07: 12.4 m/s, 2100 kW
 T12: 3.0 m/s, 40 kW
 T31: 25.0 m/s, 2500 kW
-2100 kW for 10 minutes: 350.0 kWh
-2500 kW for a day: 60000 kWh
 u8 holds 0 to 255, so 250 + 10 does not fit: None
 is 25 m/s a storm? true
 the farm's code letter: K
 ```
 
-The energy is a decimal number now: 350.0 kWh. Look at the second reading: the turbine sent **3.05** m/s, and `.1`
-rounded it to **3.0**, not 3.1. 3.05 cannot be stored exactly in binary; the nearest `f64` is 3.04999..., which rounds
-down. Decimal numbers are approximations, so never compare two `f64` values with `==` after arithmetic, and never use
-them for money.
+The energy is a decimal number now: 350.0 kWh. Look at the second reading. In `main.rs` you can see that the turbine
+sent **3.05** m/s, and `.1` rounded it to **3.0**, not 3.1. A computer stores an `f64` in binary, and 3.05 has no exact
+binary form. The nearest `f64` is 3.04999..., which rounds down. Decimal numbers are approximations, so never compare
+two `f64` values with `==` after arithmetic, and never use them for money.
 
-Here is the faults counter from the story, in a small program we wrote for this lesson (it is not in your project):
-it reads 250 from a file while it runs, so the compiler cannot see the number in advance, then adds 10:
+Now the faults counter from the story. It holds 250 in a `u8`, and then adds 10:
+
+```bash run
+cd /workspace/03-types && cargo run -q --example overflow
+```
 
 ```text
-$ cargo run -q --bin overflow
-
-thread 'main' (222) panicked at 03-types/src/bin/overflow.rs:3:17:
+thread 'main' (1217) panicked at 03-types/examples/overflow.rs:5:18:
 attempt to add with overflow
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-$ cargo run -q --release --bin overflow
+```
+
+The same program, built for speed:
+
+```bash run
+cd /workspace/03-types && cargo run -q --release --example overflow
+```
+
+```text
 faults: 4
 ```
 
 A **debug** build (the normal `cargo run`) checks every sum and stops at the overflow, with the file and line. A
-**release** build (`--release`, optimised, what you ship) skips the check for speed and wraps around: 250 + 10 = 260,
-minus 256, is 4. Test in debug, and use `checked_add` where a number might not fit.
+**release** build (`--release`, optimised, what you give to users) skips the check for speed and wraps around:
+250 + 10 = 260, minus 256, is 4. Test in debug, and use `checked_add` where a number might not fit.
 
 :::diagram{name="rs-overflow"}
 A u8 has eight bits: 250 + 10 needs a ninth, so a debug build stops and a release build keeps the low eight bits.
@@ -154,11 +238,11 @@ A u8 has eight bits: 250 + 10 needs a ninth, so a debug build stops and a releas
 :::question
 `let total: u32 = 7 / 2;` What is `total`?
 :::
-- [ ] 3.5
-- [x] 3: whole-number division drops the remainder
-- [ ] It does not compile
+- [ ] 3.5, because 7 divided by 2 is three and a half
+- [x] 3, because the rest is dropped
+- [ ] 4, because Rust rounds to the nearest whole number
 :::explain
-`7.0 / 2.0` is 3.5. `7 % 2` gives the remainder, 1.
+Two whole numbers give a whole number. `7.0 / 2.0` is 3.5, and `7 % 2` gives the rest, 1.
 :::
 :::
 
@@ -166,8 +250,8 @@ A u8 has eight bits: 250 + 10 needs a ninth, so a debug build stops and a releas
 :::question
 Which type fits a wind speed of 12.43 m/s?
 :::
-- [ ] `u32`
 - [x] `f64`
+- [ ] `u32`
 - [ ] `char`
 :::explain
 Whole-number types cannot hold fractions; `f64` holds about 15 significant digits.
@@ -178,9 +262,9 @@ Whole-number types cannot hold fractions; `f64` holds about 15 significant digit
 :::question
 Why did 3.05 become 3.0 with `{:.1}`?
 :::
-- [ ] Rust rounds down always
-- [x] 3.05 is stored as the nearest binary value, 3.0499999..., which rounds to 3.0
-- [ ] `.1` cuts off digits
+- [ ] Rust always rounds down, never up
+- [ ] `.1` cuts off everything after the first digit
+- [x] The number stored for it is 3.04999..., just below 3.05
 :::explain
 Most decimal fractions have no exact binary form. That is true in every language that uses `f64`.
 :::
@@ -188,7 +272,7 @@ Most decimal fractions have no exact binary form. That is true in every language
 
 :::step{type=deep-dive title="Go deeper: types in practice"}
 **Type inference.** Rust works out most types itself (`let x = 2.5;` is `f64`); you write types where they matter,
-like function signatures.
+like function signatures (the first line of a function, with its inputs and what it returns).
 
 **Money.** Store money in the smallest unit as a whole number (paise in a `u64`), or use a decimal crate, never `f64`.
 

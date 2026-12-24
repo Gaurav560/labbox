@@ -16,10 +16,9 @@ impl Reading {
     /// Builds a Reading from a log line like "T07,2026-11-24 10:10,12.4,2100".
     pub fn from_line(line: &str) -> Reading {
         let parts: Vec<&str> = line.split(',').collect();
-        // TODO (task from_line): return a Reading { ... } with each field set from parts: turbine and time with
-        //   parts[0].to_string() and parts[1].to_string(), wind_ms and power_kw with parts[2].trim().parse().unwrap()
-        //   and parts[3].trim().parse().unwrap().
-        todo!()
+        // TODO (task from_line): build a Reading out of the four parts, in the order of the line. Two of its fields are
+        //   texts, two are numbers.
+        todo!("a Reading from {parts:?}")
     }
 
     /// The power a healthy turbine makes at this wind speed (its power curve), in kW.
@@ -35,8 +34,8 @@ impl Reading {
 
     /// True when the turbine makes less than 80% of what it should at this wind speed.
     pub fn underperforming(&self) -> bool {
-        // TODO (task underperforming): let expected = self.expected_kw(); then return true when expected > 0.0
-        //   and self.power_kw < 0.8 * expected.
-        todo!()
+        // TODO (task underperforming): compare the power with what the power curve expects. While nothing is expected
+        //   (calm or storm), no turbine is underperforming.
+        todo!("a verdict on {} kW at {} m/s", self.power_kw, self.wind_ms)
     }
 }

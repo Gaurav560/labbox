@@ -9,6 +9,11 @@ fn main() {
         Reading::new("T31", 2.0, 0.0),
     ];
 
+    let low = below(200.0);
+    for r in &readings {
+        println!("{} at {} m/s and {} kW is low: {}", r.turbine, r.wind_ms, r.power_kw, low(r));
+    }
+
     let storm_limit = 25.0;
     let rules: Vec<(&str, Box<dyn Fn(&Reading) -> bool>)> = vec![
         ("low power", Box::new(below(200.0))),

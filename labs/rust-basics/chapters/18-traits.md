@@ -14,68 +14,192 @@ one report can describe every kind of sensor.
 :::
 :::
 
-:::step{type=concept title="Display: printing for people" file="18-traits/src/lib.rs" line="16-23"}
-`{:?}` uses the `Debug` trait (derived, for programmers). `{}` uses `Display`, which you write yourself, because only
-you know how a reading should read:
+:::step{type=concept title="Display: printing for people" file="18-traits/examples/shift.rs" line="2-23"}
+You have printed your own types with `{:?}`. That uses the trait `Debug`, which you get with `derive` and which is meant
+for programmers. Plain `{}` uses another trait, **`Display`**, and that one you write yourself. Only you know how your type
+should read for people.
+
+This example makes a person's shift printable:
 
 ```rust
-impl fmt::Display for Reading {
+use std::fmt;
+
+struct Shift {
+    name: String,
+    from: u32,
+    to: u32,
+}
+
+impl fmt::Display for Shift {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}: {:.1} m/s, {:.0} kW", self.turbine, self.wind_ms, self.power_kw)
+        write!(f, "{}, {:02}:00 to {:02}:00", self.name, self.from, self.to)
     }
 }
 ```
 
-Without it, `println!("{r}")` does not compile, and the compiler suggests the other trait:
+- `impl fmt::Display for Shift` reads "here is how a `Shift` does what `Display` asks for". This is the form for every
+  trait: `impl Trait for Type`.
+- `Display` asks for one method, `fmt`. Its first line is always the same, so copy it as it is.
+- `f` is the place where the text goes. `write!` works like `format!`, but writes into `f`. (`{:02}` means "at least two
+  digits, filled up with zeros".)
+- There is no semicolon after `write!(...)`: its answer, "writing worked" or an error, is the answer of `fmt`. That is what
+  `fmt::Result` says.
+- `use std::fmt;` at the top brings in the module with all these names.
 
-```text
-error[E0277]: `Reading` doesn't implement `std::fmt::Display`
- --> 18-traits/src/bin/no_display.rs:7:15
-  |
-7 |     println!("{r}");
-  |               ^^^ `Reading` cannot be formatted with the default formatter
-...
-  = note: in format strings you may be able to use `{:?}` (or `{:#?}` for pretty-print) instead
+```rust
+let early = Shift { name: "Asha".to_string(), from: 6, to: 14 };
+println!("{early}");
+
+let label = early.to_string();
+println!("as a String it has {} characters", label.len());
 ```
 
-(Shortened with "...".) Implementing `Display` also gives you `.to_string()` for free.
+```bash run
+cd /workspace/18-traits && cargo run -q --example shift
+```
+
+```text
+Asha, 06:00 to 14:00
+as a String it has 20 characters
+```
+
+The second line shows a gift: every type with `Display` also gets the method `.to_string()`.
 :::
 
-:::step{type=task task=impl_display title="Your turn: Reading for people" file="18-traits/src/lib.rs" line="16-23"}
-Replace the TODO with the `impl fmt::Display for Reading` block shown in it.
+:::step{type=example title="Without Display" file="18-traits/examples/no_display.rs" line="2-13"}
+This program is broken on purpose. It has the same `Shift`, with `Debug` but without `Display`, and prints it with both:
 
-Read the block once: `fmt` is the one method `Display` requires; `f` is where the text goes; `write!` works like
-`format!`, but writes into `f`; and `fmt::Result` says whether writing worked (it almost always does). The comment
-lines start with `//`: remove those two slashes and the spaces after them, so the code is real code. The check prints
-`Reading::new("T07", 12.43, 2100.0)` and wants `T07: 12.4 m/s, 2100 kW`.
+```bash run
+cd /workspace/18-traits && cargo run -q --example no_display
+```
+
+```text
+error[E0277]: `Shift` doesn't implement `std::fmt::Display`
+  --> 18-traits/examples/no_display.rs:12:15
+   |
+12 |     println!("{early}");
+   |               ^^^^^^^ `Shift` cannot be formatted with the default formatter
+   |
+help: the trait `std::fmt::Display` is not implemented for `Shift`
+  --> 18-traits/examples/no_display.rs:3:1
+   |
+ 3 | struct Shift {
+   | ^^^^^^^^^^^^
+   = note: in format strings you may be able to use `{:?}` (or `{:#?}` for pretty-print) instead
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `ch18-traits` (example "no_display") due to 1 previous error
+```
+
+Line 11, with `{early:?}`, is fine. Line 12 is not, and the note offers the way out: use `{:?}`, or write a `Display`.
+:::
+
+:::step{type=task task=impl_display title="Your turn: Reading for people" file="18-traits/src/lib.rs" line="1-16"}
+Make `Reading` printable with `{}`:
+
+| The reading | Printed |
+|---|---|
+| `Reading::new("T07", 12.43, 2100.0)` | `T07: 12.4 m/s, 2100 kW` |
+| `Reading::new("T31", 3.06, 2499.6)` | `T31: 3.1 m/s, 2500 kW` |
+
+The wind has one decimal, the power has none, both rounded (chapter 3 has the signs for that). `Reading` has no such block
+yet, so you write the whole of it, where the TODO stands. `std::fmt` is not brought in yet either: do that at the top of
+the file, as the example does.
+
+This chapter has no `main.rs`. Its programs are examples, and this one prints a single reading:
+
+```bash run
+cd /workspace/18-traits && cargo run -q --example reading
+```
+
+Before your change it does not compile, with the error you have just read. After it, it prints `T07: 12.4 m/s, 2100 kW`.
+
+The usual slip, tried on this lab's machine: a semicolon at the end of the `write!` line. The compiler says that it
+"expected `Result<(), Error>`, found `()`", and its help line is exact: "remove this semicolon to return this value".
 
 Press **Check**.
 :::
 
-:::step{type=concept title="A trait of your own" file="18-traits/src/lib.rs" line="24-60"}
-```rust
-pub trait Sensor {
-    fn id(&self) -> String;              // required: every sensor must say how
-    fn value(&self) -> f64;
-    fn unit(&self) -> &'static str;
+:::step{type=concept title="A trait of your own" file="18-traits/examples/service.rs" line="2-47"}
+A trait is a list of methods. Here is one for everything on the wind farm that needs a regular check-up:
 
-    fn describe(&self) -> String {       // provided: a default every sensor gets
-        format!("{} reads {:.1} {}", self.id(), self.value(), self.unit())
+```rust
+trait Service {
+    fn name(&self) -> String;       // required: every type must say how
+    fn days(&self) -> u32;
+
+    fn plan(&self) -> String {      // a default: every type gets it, and may replace it
+        format!("{}: every {} days", self.name(), self.days())
+    }
+}
+```
+
+The first two methods end with a semicolon and have no body. They are **required**: each type writes its own. `plan` has a
+body. It is a **default method**, and it uses the required ones, whatever the type.
+
+Two very different types take part, each in its own block:
+
+```rust
+struct Turbine {
+    id: String,
+}
+
+struct Boat {
+    seats: u32,
+}
+
+impl Service for Turbine {
+    fn name(&self) -> String {
+        format!("turbine {}", self.id)
+    }
+    fn days(&self) -> u32 {
+        180
     }
 }
 
-impl Sensor for Anemometer { fn id(&self) -> String { ... } ... }
+impl Service for Boat {
+    fn name(&self) -> String {
+        format!("boat with {} seats", self.seats)
+    }
+    fn days(&self) -> u32 {
+        30
+    }
+    fn plan(&self) -> String {
+        format!("{}: every {} days, and after every storm", self.name(), self.days())
+    }
+}
 ```
 
-A type implements a trait in its own `impl Trait for Type` block. Two ways to use "any sensor":
+`Turbine` takes the default `plan`. `Boat` replaces it with its own.
+
+```rust
+let list: Vec<Box<dyn Service>> = vec![Box::new(Turbine { id: "T07".to_string() }), Box::new(Boat { seats: 12 })];
+for item in &list {
+    println!("{}", item.plan());
+}
+```
+
+```bash run
+cd /workspace/18-traits && cargo run -q --example service
+```
+
+```text
+turbine T07: every 180 days
+boat with 12 seats: every 30 days, and after every storm
+```
+
+What is `Vec<Box<dyn Service>>`? A `Vec` holds values of **one** type, and here are a turbine and a boat. `dyn Service`
+means "some type that has the trait `Service`, decided when the program runs". Such values can have different sizes, so each
+one is put on the heap with `Box::new(...)`, and the vector holds the boxes (chapter 24 is about them).
+
+So there are two ways to say "any type with this trait":
 
 | Write | Means | Cost |
 |---|---|---|
-| `fn show<S: Sensor>(s: &S)` | a generic: one copy per sensor type (chapter 17) | none at run time |
-| `&dyn Sensor`, `Box<dyn Sensor>` | a **trait object**: any sensor, chosen at run time | one pointer look-up per call |
+| `fn show<S: Service>(s: &S)` | a generic: one copy per type (chapter 17) | none at run time |
+| `&dyn Service`, `Box<dyn Service>` | a **trait object**: any of the types, chosen at run time | one pointer look-up per call |
 
-`report(&[Box<dyn Sensor>])` takes a list of **different** types together, which a generic cannot do: a `Vec` holds one
-type, and `Box<dyn Sensor>` is that one type.
+Windwatch's `report` uses the second way, because one turbine has several kinds of sensors in one list:
 
 :::diagram{name="rs-trait-object"}
 Each Box<dyn Sensor> holds the data and a pointer to its type's methods; describe() finds the right id() at run time.
@@ -112,22 +236,38 @@ Philip Wadler at the University of Edinburgh.
 :::
 :::
 
-:::step{type=task task=impl_sensor title="Your turn: a power meter is a sensor" file="18-traits/src/lib.rs" line="52-60"}
-Replace the TODO with `impl Sensor for PowerMeter`: `id` returns `format!("{} power meter", self.turbine)`, `value`
-returns `self.kw`, `unit` returns `"kW"`. Do not write `describe`: the default does it.
+:::step{type=task task=impl_sensor title="Your turn: a power meter is a sensor" file="18-traits/src/lib.rs" line="18-61"}
+The trait `Sensor` and one sensor, the `Anemometer`, are written. Read both in `lib.rs`. Then make `PowerMeter` a sensor
+too. For a power meter on turbine T07 at 2,100 kW:
+
+| Method | Answer |
+|---|---|
+| `id()` | `T07 power meter` |
+| `value()` | 2100.0 |
+| `unit()` | `kW` |
+| `describe()` | `T07 power meter reads 2100.0 kW` |
+
+You do not need to write all four. Look at the trait: which methods have no body there?
 
 ```bash run
-cd /workspace/18-traits && cargo run --example sensors
+cd /workspace/18-traits && cargo run -q --example sensors
 ```
 
-(This chapter's program is an **example**, in `examples/sensors.rs`, run with `--example`.)
+This is the chapter's big example. It compiles only when both tasks are done, and then prints five lines, with
+`T07 power meter reads 2100.0 kW` among them.
+
+The usual slip, tried on this lab's machine: one method forgotten. The compiler says "not all trait items implemented,
+missing: `unit`", and shows the line in the trait that asks for it.
 
 Press **Check**.
 :::
 
 :::step{type=try title="Three sensors, one report"}
+```bash run
+cd /workspace/18-traits && cargo run -q --example sensors
+```
+
 ```text
-$ cargo run -q --example sensors
 T07: 12.4 m/s, 2100 kW
 Reading { turbine: "T07", wind_ms: 12.43, power_kw: 2100.0 }
 T07 anemometer reads 12.4 m/s
@@ -135,7 +275,7 @@ T07 power meter reads 2100.0 kW
 T12 anemometer reads 7.5 m/s
 ```
 
-(Re-run tonight: the same five lines.) The first two lines are the same reading through two traits: `Display` for people (rounded, with units) and `Debug`
+The first two lines are the same reading through two traits: `Display` for people (rounded, with units) and `Debug`
 for programmers (every digit, every field name).
 
 The report held two kinds of sensor in one `Vec<Box<dyn Sensor>>`, and called the same `describe` on each. Neither
@@ -145,15 +285,13 @@ The report held two kinds of sensor in one `Vec<Box<dyn Sensor>>`, and called th
 
 :::step{type=predict title="Guess first"}
 :::question
-`PowerMeter` implements `id` and `value` but forgets `unit`. What happens?
+A new sensor type implements `id` and `value`, but nobody wrote its `unit`. What happens?
 :::
-- [ ] `unit` returns an empty string
-- [x] It does not compile: every required method must be implemented
-- [ ] Only `describe` fails at run time
+- [ ] `unit` gives an empty text until somebody writes it
+- [ ] It compiles, and `describe` panics when it needs the unit
+- [x] It does not compile: a required method is missing
 :::explain
-We tried it: `error[E0046]: not all trait items implemented, missing: unit`, pointing at both the trait's `unit` and
-your `impl` block. Required methods are a promise checked by the compiler; only methods with a default may be left
-out.
+Required methods are a promise that the compiler checks. Only a method with a default body may be left out.
 :::
 :::
 
@@ -161,9 +299,9 @@ out.
 :::question
 When do you need `Box<dyn Sensor>` rather than a generic `S: Sensor`?
 :::
-- [x] When one collection must hold different sensor types together
-- [ ] Always
-- [ ] When the sensor is large
+- [x] When one list holds different types of sensors
+- [ ] When the sensor is too big to be copied
+- [ ] When the trait has a default method such as `describe`
 :::explain
 A generic picks one type per use; a trait object can be a different type for each item.
 :::
@@ -173,9 +311,9 @@ A generic picks one type per use; a trait object can be a different type for eac
 :::question
 What does implementing `Display` give you besides `{}`?
 :::
-- [ ] Nothing
-- [x] `.to_string()`
-- [ ] `Debug`
+- [ ] `{:?}` as well, because `Debug` is built on top of it
+- [x] The method `.to_string()`
+- [ ] The operator `==`, to compare two values
 :::explain
 The standard library implements `ToString` for every type that implements `Display`.
 :::
@@ -184,6 +322,10 @@ The standard library implements `ToString` for every type that implements `Displ
 :::step{type=deep-dive title="Go deeper: traits in practice"}
 **Derive.** `#[derive(Debug, Clone, PartialEq)]` writes trait implementations for you; `Display` is never derived, on
 purpose.
+
+**From and into.** `impl From<A> for B` says how to make a `B` out of an `A`. `String::from("T07")` is one you know. The
+same line gives you the opposite call for free, `a.into()`, and `?` uses it to turn one error type into another
+(chapter 16).
 
 **Operator traits.** `impl Add for Kw` makes `a + b` work for your own type: operators are traits too.
 

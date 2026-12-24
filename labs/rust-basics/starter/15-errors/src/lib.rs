@@ -9,9 +9,8 @@ pub struct Reading {
 
 /// One field as a number, or an error message that says which field and what it contained.
 pub fn number(field: &str, what: &str) -> Result<f64, String> {
-    // TODO (task number): match field.trim().parse::<f64>(): Ok(value) gives Ok(value); Err(_) gives
-    //   Err(format!("{what} is not a number: {field:?}")).
-    todo!()
+    // TODO (task number): the number in the field, or a message that names the field and shows its text.
+    todo!("the {what} in {field:?}")
 }
 
 /// A log line "T07,time,wind,kW" as a Reading, or an error message that says exactly what is wrong.
@@ -20,8 +19,7 @@ pub fn parse_reading(line: &str) -> Result<Reading, String> {
     if parts.len() != 4 {
         return Err(format!("expected 4 fields, found {}", parts.len()));
     }
-    // TODO (task parse_reading): let wind_ms = number(parts[2], "wind speed")?;  and the same for power_kw
-    //   ("power"). The ? returns the error to the caller at once. Then Ok(Reading { turbine: parts[0].to_string(),
-    //   wind_ms, power_kw }).
-    todo!()
+    // TODO (task parse_reading): there are four fields now. Return the Reading, or pass on the first error that
+    //   `number` gives for the wind or the power.
+    todo!("a Reading from {parts:?}")
 }
