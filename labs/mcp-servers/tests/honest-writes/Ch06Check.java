@@ -54,8 +54,8 @@ class Ch06Check {
                     var t = tool(c, name);
                     if (t == null || t.annotations() == null || !Boolean.TRUE.equals(t.annotations().readOnlyHint())
                             || !Boolean.FALSE.equals(t.annotations().openWorldHint())) {
-                        R.fail("idempotent_ack", name + " only reads Opsdesk's own data, but its annotations do not say so. Add annotations = "
-                                + "@McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false).",
+                        R.fail("idempotent_ack", name + " only reads Opsdesk's own data, but its annotations do not say so. Set the hints with "
+                                + "annotations = @McpTool.McpAnnotations(...) on its @McpTool.",
                                 "readOnly=true, openWorld=false", t == null ? "(no tool)" : hints(t));
                         return;
                     }
@@ -82,6 +82,13 @@ class Ch06Check {
                 if (Boolean.TRUE.equals(second.isError()) || !text(second).contains("meera") || text(second).contains("acknowledged by kabir")) {
                     R.fail("idempotent_ack", "a second acknowledge must change nothing and say who acknowledged it first: that is what "
                             + "idempotent promises.", "already acknowledged by meera", text(second));
+                    return;
+                }
+                var growth = call(c, "acknowledge_incident", Map.of("id", "INC-2043", "engineer", "kabir"));
+                if (Boolean.TRUE.equals(growth.isError()) || !text(growth).toLowerCase().contains("growth") || text(growth).contains("by kabir")) {
+                    R.fail("idempotent_ack", "INC-2043 was acknowledged before Opsdesk kept names, so acknowledgedBy is empty for it, but its status is "
+                            + "ACKNOWLEDGED. Nothing may change: answer that its own team, the growth team, already has it.",
+                            "already acknowledged by the growth team", text(growth));
                     return;
                 }
                 var resolved = call(c, "acknowledge_incident", Map.of("id", "INC-2030", "engineer", "meera"));

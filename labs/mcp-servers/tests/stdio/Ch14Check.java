@@ -113,12 +113,14 @@ class Ch14Check {
             var cmd = List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx256m",
                     "-cp", System.getProperty("java.class.path"), "com.opsdesk.OpsdeskApplication",
                     "--spring.profiles.active=stdio", "--opsdesk.runbook-dir=" + WORK.resolve("runbooks"));
+            Path logFile = Path.of("/tmp/opsdesk-stdio.log");
+            Files.deleteIfExists(logFile);
             try (var s = new Server(cmd, WORK.toFile())) {
                 var text = new StringBuilder();
                 String problem = talk(s, "export_logs", "{\"service\":\"CHECKOUT\",\"hours\":1}", text);
                 if (problem != null && problem.startsWith("NOTJSON ")) {
                     R.fail("clean_stdout", "a line on stdout was not a JSON-RPC message, so a host stops reading. In application-stdio.properties, keep "
-                            + "logs off the console (logging.threshold.console=OFF) and send them to a file (logging.file.name).",
+                            + "every log line off the console: the lesson's table names the setting that decides what the console shows.",
                             "only JSON-RPC lines", cut(problem.substring(8)));
                     return;
                 }
@@ -131,8 +133,14 @@ class Ch14Check {
                     return;
                 }
                 if (portOpen(8080)) {
-                    R.fail("clean_stdout", "the stdio server also started a web server on port 8080. A stdio server listens on no port: "
-                            + "spring.main.web-application-type=none.");
+                    R.fail("clean_stdout", "stdout is clean, but the stdio server also started a web server on port 8080. A stdio server listens on no port: "
+                            + "tell Spring Boot in application-stdio.properties to start none.");
+                    return;
+                }
+                if (!Files.exists(logFile) || !Files.readString(logFile).contains("ExportTools")) {
+                    R.fail("clean_stdout", "stdout is clean, but the log lines are lost: export_logs writes one line for each export, and " + logFile
+                            + (Files.exists(logFile) ? " does not hold it." : " was not written.") + " Send the log to that file in application-stdio.properties.",
+                            "the log line of export_logs in " + logFile, Files.exists(logFile) ? "a log file without it" : "no such file");
                     return;
                 }
                 R.pass("clean_stdout", "Started with the stdio profile, Opsdesk wrote only JSON-RPC on stdout: the hello, then export_logs's "
@@ -149,7 +157,11 @@ class Ch14Check {
             try {
                 server = JSON.readTree(Files.readString(config)).path("mcpServers").path("opsdesk");
             } catch (Exception e) {
-                R.fail("host_config", "mcp.json is not valid JSON: " + cut(String.valueOf(e.getMessage())));
+                String where = "";
+                if (e instanceof tools.jackson.core.JacksonException j && j.getLocation() != null) {
+                    where = " (line " + j.getLocation().getLineNr() + ", column " + j.getLocation().getColumnNr() + ": " + cut(j.getOriginalMessage()) + ")";
+                }
+                R.fail("host_config", "mcp.json is not valid JSON" + where + ". Look for a missing comma or quote just before that place.");
                 return;
             }
             if (!server.isObject() || server.path("command").asString("").isEmpty()) {
@@ -165,7 +177,7 @@ class Ch14Check {
                 return;
             }
             if (!Files.exists(WORK.resolve("target/opsdesk-1.0.0.jar"))) {
-                R.fail("host_config", "the jar could not be built for the check: run mvn -q -o package -DskipTests in 14-stdio to see why.");
+                R.fail("host_config", "the jar could not be built for the check: run mvn -q -o package -DskipTests in 09-stdio to see why.");
                 return;
             }
             try (var s = new Server(cmd, new File("/tmp"))) {

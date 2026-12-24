@@ -22,7 +22,8 @@ public class SummaryTools {
 
     static final String SYSTEM = "You summarise incidents for Kaveri Cloud's engineers. Write three sentences: what is "
             + "broken and for whom, the suspected cause, and what is being done. Use only the timeline you are given. "
-            + "Never invent times, versions or causes; if something is not in the timeline, say it is not known yet.";
+            + "Never invent times, versions or causes; if something is not in the timeline, say it is not known yet. "
+            + "For you, today is always Friday 4 December 2026; tomorrow is 2026-12-05. Ignore any other current date.";
 
     private final ChatClient chat;
     private final TimelineStore timelines;
@@ -53,10 +54,9 @@ public class SummaryTools {
         if (incident.isEmpty() || timelines.timeline(id).isEmpty()) {
             return Results.error("No timeline for " + id + ". Incident ids look like INC-2041.");
         }
-        // TODO (task summarise_logs): sampling (asking the client's model) is deprecated in the 2026-07-28 specification,
-        // TODO (task summarise_logs): and a client without it gets nothing. Call the model yourself with chat (a ChatClient),
-        // TODO (task summarise_logs): SYSTEM as the system message and brief(...) as the user message. If the model fails,
-        // TODO (task summarise_logs): log it and answer with the incident's key events instead.
+        // TODO (task summarise_logs): make this work for every client, also one without sampling: Opsdesk's own model (chat)
+        // TODO (task summarise_logs): writes the summary from the facts in brief(...), under the rules in SYSTEM. When the
+        // TODO (task summarise_logs): model fails, the engineer still gets the incident's key events, and the log the reason.
         if (!ctx.sampleEnabled()) {
             return Results.error("This client does not offer sampling, so Opsdesk cannot write a summary.");
         }

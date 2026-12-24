@@ -167,7 +167,7 @@ public class IncidentTools {
             description = "Rolls a service back to the version it ran before, in production. Each call goes back one more "
                     + "version, so call it once. Give the reason, for the deploy log.")
     public CallToolResult rollbackDeploy(
-            // TODO (task confirm_rollback): add McpSyncRequestContext ctx, then ask the engineer to confirm (below)
+            // TODO (task confirm_rollback): this method needs the request context too, to ask the engineer (see below)
             @McpToolParam(description = "The service to roll back") Service service,
                                          @McpToolParam(description = "Why, for the deploy log, like INC-2041 card timeouts") String reason) {
         if (reason == null || reason.isBlank()) {
@@ -177,10 +177,10 @@ public class IncidentTools {
         if (deploys.previous(service.id()).isEmpty()) {
             return Results.error(service.id() + " runs " + from + ", its only version. There is nothing to roll back to.");
         }
-        // TODO (task url_approval): during a change freeze (deploys.frozen), the change manager approves first: open a request
-        // TODO (task url_approval): (approvals.request) and send its page as a URL elicitation; go on only once approved
-        // TODO (task confirm_rollback): ask with ctx.elicit(..., RollbackConfirmation.class); roll back only on accept with
-        // TODO (task confirm_rollback): confirm ticked; say clearly that nothing changed on decline, cancel, or no elicitation
+        // TODO (task url_approval): during a change freeze the change manager approves first: open an approval request, send
+        // TODO (task url_approval): the engineer to its page, and go on only with an approval, which is good for one rollback
+        // TODO (task confirm_rollback): ask the engineer, with the service, both versions and the reason. Roll back only when
+        // TODO (task confirm_rollback): they accept with confirm ticked; in every other case say that nothing changed
         String now = deploys.rollBack(service.id(), reason);
         return Results.ok(service.id() + " rolled back from " + from + " to " + now + ".");
     }

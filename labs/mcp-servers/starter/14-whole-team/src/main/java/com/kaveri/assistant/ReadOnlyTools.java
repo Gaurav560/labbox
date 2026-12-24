@@ -8,10 +8,10 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class ReadOnlyTools {
 
-    // TODO (task secure_client): this filter is for stdio and session connections; Spring AI refuses to start with it on
-    // TODO (task secure_client): a 2026 (MODERN) connection. Make it an org.springframework.ai.mcp.modern.client.McpModernToolFilter
-    // TODO (task secure_client): with the same rule. Its tool is io.modelcontextprotocol.modern.McpSchema.Tool, with the same
-    // TODO (task secure_client): annotations().readOnlyHint().
+    // TODO (task secure_client): the rule is right, but this type of filter is made for the older protocol: it does not see
+    // TODO (task secure_client): the tools of a MODERN connection, and Spring AI refuses to start with it there. Keep the rule
+    // TODO (task secure_client): and give it to the filter type that is made for the new connection (it is in the package
+    // TODO (task secure_client): org.springframework.ai.mcp.modern.client).
     @Bean
     McpToolFilter readOnlyOnly() {
         return (connection, tool) -> tool.annotations() != null && Boolean.TRUE.equals(tool.annotations().readOnlyHint());

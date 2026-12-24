@@ -14,4 +14,13 @@ META=$(jq -cn --argjson caps "$CAPS" '{"io.modelcontextprotocol/protocolVersion"
 BODY=$(jq -cn --arg m "$M" --argjson p "$P" --argjson meta "$META" '{jsonrpc:"2.0",id:1,method:$m,params:($p + {_meta:(($p._meta // {}) + $meta)})}')
 H=(-H "Authorization: Bearer ${OPSDESK_API_KEY:-}" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -H "MCP-Protocol-Version: 2026-07-28" -H "Mcp-Method: $M")
 [ -n "$N" ] && H+=(-H "Mcp-Name: $N")
-curl -s "$URL" "${H[@]}" -d "$BODY" | sed -n 's/^data: //p; /^{/p' | jq -c .
+# The answer is plain JSON, or an event stream with one message on each line that starts with "data: ". curl adds the HTTP
+# status at the end; it is shown when it is not 200.
+curl -sSN -w '\nHTTP %{http_code}\n' "$URL" "${H[@]}" -d "$BODY" | while IFS= read -r LINE; do
+  case $LINE in
+    'data: '*) jq -c . <<< "${LINE#data: }" ;;
+    '{'*) jq -c 'if .jsonRpcError then {jsonRpcError} else . end' <<< "$LINE" ;;
+    'HTTP 200' | 'HTTP 000') ;;
+    'HTTP '*) echo "$LINE" ;;
+  esac
+done

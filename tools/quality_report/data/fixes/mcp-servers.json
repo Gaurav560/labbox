@@ -1,0 +1,390 @@
+{
+ "lab": "mcp-servers",
+ "image": "labbox/mcp-servers:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "Spring Boot",
+   "from": "4.2.0",
+   "to": "4.2.1"
+  },
+  {
+   "what": "Spring AI",
+   "from": "2.1.0",
+   "to": "2.1.1"
+  },
+  {
+   "what": "MCP Java SDK",
+   "from": "2.2.0",
+   "to": "2.2.1"
+  },
+  {
+   "what": "Java",
+   "from": "21",
+   "to": "25"
+  },
+  {
+   "what": "model in the lessons",
+   "from": "gpt-4o-mini",
+   "to": "gpt-6-luna (aliases lab-chat, ai-chat)"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "labs/mcp-servers/chapters/03-tool-errors.md:42",
+   "was": "\"Restart Opsdesk, then:\" with no command for this chapter's folder. Arrow up started the app of the chapter before, and correct code answered \"Unknown tool: invalid_tool_name\". The same in chapters 2 to 8, 12 and 13.",
+   "now": "Every chapter says which program to stop, in which tab, and gives the full start command of its own folder; it also says what a learner sees who forgets (\"Port 8080 was already in use\"). Every restart inside a task has its command too.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/01-on-the-wire.md:85",
+   "was": "Start command without -o (\"mvn -q spring-boot:run\") on a machine without the open internet, and later without the folder.",
+   "now": "Full command with folder and -o, first and second tab named at each step.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/solution/07-elicitation/src/main/java/com/opsdesk/ApprovalController.java:49",
+   "was": "Pressing Approve gave the change manager an HTTP 500 when the client that had asked was gone (every curl client is).",
+   "now": "The message to the client is best effort: the approval is saved, the page answers 200, one log line says that nobody was listening. All 16 copies of the class.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/07-elicitation.md:200",
+   "was": "The learner could not try an elicitation at all: \"Captured in this lab ...\" without any command, because curl cannot answer a question.",
+   "now": "New helper answer.sh (a client that can be asked): accept, decline, cancel, unticked, approve. Both tasks have commands with real output; the freeze can be played to its end, web page included.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/05-prompts.md:181",
+   "was": "No command for prompts/list, prompts/get and completion/complete, only captured answers.",
+   "now": "New helper rpc.sh (any MCP method, prints the raw answer) in chapters 2 and 4 to 8, with the commands that make every shown output.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/12-stateless.md:27",
+   "was": "The lost session, the reason for the whole chapter, was only told.",
+   "now": "The learner makes it happen with two copies (8080, 8081) and the new sessions.sh, and sends both copies the same 2026 request after the first task.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/solution/12-stateless/modern.sh:17",
+   "was": "modern.sh printed nothing when Opsdesk refused a request or did not run, and printed each line of a stream twice.",
+   "now": "It prints the error text and the HTTP status, curl's own error when nobody listens, and each line once (also in chapters 13 and 14). wire.sh says that a modern Opsdesk needs modern.sh.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/13-lock-the-door.md:61",
+   "was": "Captured statuses without the commands that made them.",
+   "now": "New helper door.sh knocks with any header; before the task it shows the door as it is (dashboard refused, evil.example let in), after it all cases of the task's table.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/14-whole-team.md:339",
+   "was": "Three programs without saying which tab; four questions shown as \"$ q=...\", which is no command.",
+   "now": "Three named tabs, start and restart commands, every question a complete curl command, and GET /tools shows which tools the assistant really has.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/solution/09-stdio/host.sh:33",
+   "was": "When the server did not start, host.sh only pointed to a file in /tmp, or ended in the middle without a word.",
+   "now": "It prints the last lines of the server's stderr (\"Unable to access jarfile ...\") and the first line that is not JSON-RPC.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/09-stdio.md:92",
+   "was": "The command that plays the host closed stdin at once, so Opsdesk stopped before it had answered in 3 of 14 tries: an empty line instead of the JSON.",
+   "now": "It keeps stdin open for 15 seconds; the lesson says why, and what a wait of 25 seconds or no answer means.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/solution/10-client/src/main/java/com/kaveri/assistant/ToolsController.java:12",
+   "was": "Nobody could see which tools the assistant offers its model; the lesson printed a list that no command made.",
+   "now": "New small class in chapters 10 and 14: GET /tools. The learner sees 12 tools before the filter and 10 after it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/lab.yaml:313",
+   "was": "Hint for mcp.json named /workspace/14-stdio, a folder that does not exist (so did a message of the check).",
+   "now": "/workspace/09-stdio",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/08-deprecated.md:178",
+   "was": "The second-best answer was captured on a day when the gateway refused; the learner had no way to see it.",
+   "now": "One command starts Opsdesk with a model address that does not answer; the output and the log line are captured again.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/11-testing.md:80",
+   "was": "\"Silence means success\": a learner sees two screens of log and no result.",
+   "now": "The lesson prints the test report, says which warnings mean nothing, and gives the three lines that plant the colleague's change and put the file back.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/solution/08-deprecated/src/main/resources/application.properties:16",
+   "was": "\"limits Spring AI to two attempts\" with spring.ai.retry.*: these settings do nothing any more in Spring AI 2.1 (measured: four requests), so a slow model outlasts the 20 seconds that an MCP client waits.",
+   "now": "spring.ai.openai.chat.max-retries=1 and timeout=8s in chapters 8 to 14 (measured: two requests, under 18 seconds). Chapter 8 tells learners how to notice such a dead setting.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/mcp-servers/tests/client/Ch15Check.java:113",
+   "was": "A filter with the two forbidden names passed, and one that fails on missing annotations passed too.",
+   "now": "The check shows the filter four tools that Opsdesk does not have: a new writing one, a new reading one, one without annotations, one without readOnlyHint. It also says when there are two filter beans (Spring AI then uses none).",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/whole-team/WholeTeamCheck.java:124",
+   "was": "One cause gave wrong or second-hand messages: old stdio lines left, url with /mcp, no protocol, key written in the code (then the second task said \"/ask should return the model's answer\"), name lists as filter, one shared set of sources.",
+   "now": "Each has its own message; the second task points to the first one when the connection is the cause; the filter meets four made-up tools; two questions at the same time must not mix their sources.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/lock-the-door/Ch22Check.java:148",
+   "was": "One wrong key was tried. A key with a default value, a filter that fails on \"abc\" or \"Basic ...\", and a refusal without return (the request still changed data) passed.",
+   "now": "Five wrong headers, a write that must not get through, no default value, the variable's right name, an origin that only begins like the dashboard's; HTTP 500 and 421 are explained.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/testing/own.env:8",
+   "was": "Only the label test was tested. A rollback test that believed the answer, and a path test without a real assertion, passed.",
+   "now": "Check plants two more faults (a rollback that happens although Opsdesk says no; runbook_file that reads outside its folder) and names the test that did not notice. Check takes about a minute; the lesson says so.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/elicitation/Ch12Check.java:182",
+   "was": "An approval could be used for any number of rollbacks, the reason could be missing in the question, and a client that declared nothing was not tried.",
+   "now": "All three are checked, with their own messages.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/stateless/Ch17Check.java:39",
+   "was": "A rollback that changes production without a question, progress that counts wrongly, and timelines cached for an hour passed.",
+   "now": "All three are refused with a reason.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/deprecated/Ch13Check.java:35",
+   "was": "startsWith on two strings passed (../runbooks-private), the note that a model wrote the text was not asked for, the whole timeline passed as second-best answer.",
+   "now": "Checked, each with its own message; the trap with the similar folder name is taught in the lesson first.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/stdio/Ch14Check.java:141",
+   "was": "Logs could disappear without anybody noticing.",
+   "now": "The check looks for the export's log line in /tmp/opsdesk-stdio.log, and says line and column when mcp.json is not valid JSON.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/pagination/Ch10Check.java:128",
+   "was": "A readable cursor, a missing read-only label, a concise answer without its note and an empty answer for an unknown incident passed.",
+   "now": "All four are refused.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/tool-errors/Ch05Check.java:46",
+   "was": "One message for four possible gaps (\"all four\"); the to date was hardly looked at; doubled errors passed in two places.",
+   "now": "The message names exactly what is missing. The lesson says that the day comes from TODAY.get(), so the form of the date is no guess any more.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "labs/mcp-servers/tests/prompts/Ch08Check.java:136",
+   "was": "An exception inside the learner's completion was reported as \"no completions yet\"; errors that name nothing passed.",
+   "now": "Null context, missing id, unknown id, small letters, service names and an empty start each have a message.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/on-the-wire/Ch01Check.java:35",
+   "was": "The tool could leave out title, team or time, although the task asks for them.",
+   "now": "The message names what the line leaves out.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/mcp-servers/tests/run_checks.sh:159",
+   "was": "The learner read Spring AI's own message, whose example (acceptAll) would let every tool through.",
+   "now": "Own words: which type to use and why.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/14-whole-team.md:75",
+   "was": "Two engineers acknowledge an incident through the chapter 10 assistant: impossible, its filter removed that tool.",
+   "now": "One engineer's Opsdesk has a new incident that the other never sees; Meera acknowledges with modern.sh on the shared server.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/01-on-the-wire.md:44",
+   "was": "\"Today's protocol\" and \"the current protocol\" for the version that was replaced on 28 July 2026, \"three ways of travelling over HTTP\" with two named, and nothing said that chapters 1 to 11 show the version before the newest.",
+   "now": "Chapter 1 says which version its messages show, that both work with this SDK, what changed on 28 July 2026 and that chapter 12 covers it. \"Today\", \"current\" and \"latest\" are gone from chapters 7, 8 and 12 too.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/05-prompts.md:78",
+   "was": "\"Spring AI wraps every exception from a resource method with -32602; -32002 does not survive\".",
+   "now": "Measured: an address that fits no resource gets -32002 on 2025-11-25; an exception inside the method gets -32602. The lesson shows both.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/05-prompts.md:214",
+   "was": "Completions \"since the 2025-03-26 specification\".",
+   "now": "They exist since the first one, 2024-11-05; 2025-03-26 added the entry in the capabilities.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/12-stateless.md:346",
+   "was": "\"elicitation, chapter 12\" (it is chapter 7), and nothing said what the random key of the warning is for.",
+   "now": "Chapter 7; the key seals the state of multi round-trip requests, and the setting that gives all copies the same key is named.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/06-pagination.md:75",
+   "was": "\"Nine tools in about 6,600 bytes\", before the learner has built the last two.",
+   "now": "Seven tools, 5,119 bytes, with the command that counts them.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/07-elicitation.md:372",
+   "was": "The error -32042, elicitationId and notifications/elicitation/complete were shown as part of MCP without a version.",
+   "now": "The lesson says that the 2026-07-28 specification removed them.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/10-client.md:80",
+   "was": "\"Spring AI asks every McpToolFilter bean\".",
+   "now": "Measured: with two beans it uses neither and lets all twelve tools through. Lesson, hint and check say so.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/11-testing.md:239",
+   "was": "\"JUnit does not promise an order.\"",
+   "now": "The order is always the same, but it is not the order in the file.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/11-testing.md:10",
+   "was": "The colleague's change was only told, with a claim about what the assistant would do.",
+   "now": "We made the change and captured what the assistant did: 11 tools, the model called rollback_deploy, Opsdesk's question stopped it.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/09-stdio.md:243",
+   "was": "Times measured on Java 21 (1.4 and 1.7 seconds).",
+   "now": "Measured again: about 2 seconds to start, about 3 to the runbook.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/08-deprecated.md:241",
+   "was": "Answers of gpt-4o-mini, one of them with an old model's mistake.",
+   "now": "Real answers of gpt-6-luna. Its real slip (\"shop owners see\" instead of \"reported by a shop owner\") was counted: eight of ten.",
+   "kind": "model"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/10-client.md:227",
+   "was": "Answers of gpt-4o-mini.",
+   "now": "Real answers and a real, repeatable gap: no tool tells the time, so the hours an incident is open are made up. The lesson says how to repair it.",
+   "kind": "model"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/14-whole-team.md:210",
+   "was": "gpt-4o-mini miscounted a list; gpt-6-luna does not.",
+   "now": "What the new model really does wrong (6 of 16 runs), four captured answers with their Sources line, and what that line does not promise.",
+   "kind": "model"
+  },
+  {
+   "where": "labs/mcp-servers/solution/14-whole-team/src/main/java/com/kaveri/assistant/Assistant.java:21",
+   "was": "With \"use the tools for every fact\" the new model opened a runbook for a general question in six of six tries, so the Sources line named a tool that had nothing to do with the answer.",
+   "now": "Decided: the rule is about facts of Kaveri Cloud, and a general question needs no tool. The solution notes a tool before it runs, because an error of Opsdesk is an answer too; the check accepts both orders.",
+   "kind": "model"
+  },
+  {
+   "where": "labs/mcp-servers/solution/08-deprecated/src/main/java/com/opsdesk/SummaryTools.java:26",
+   "was": "The model used the real date and contradicted the story.",
+   "now": "The date sentence stands in SummaryTools.SYSTEM and Assistant.SYSTEM (chapters 8 to 14), and the lesson says why.",
+   "kind": "model"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/13-lock-the-door.md:80",
+   "was": "The first task printed the whole solution; the others listed calls, names and values step by step (all chapters).",
+   "now": "Every task states goals, mostly as a table of cases. The technique is shown before on another example that we ran (deploy console, weather desk, pager, shop notice, invoices, holidays, search index). TODO lines and hints follow.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/09-stdio.md:194",
+   "was": "The shown output held the complete arguments that the task asks for.",
+   "now": "That line is left out and described.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/mcp-servers/chapters/*.md (28 questions)",
+   "was": "The right option was the longest in all 28 questions and stood in the second place in 24 of them.",
+   "now": "Places 9, 10 and 9; longest in 9 of 28, shortest in 9. No explanation names an option by its place.",
+   "kind": "quiz"
+  },
+  {
+   "where": "labs/mcp-servers/Dockerfile:12",
+   "was": "dependency:go-offline alone left out jars that the offline build needs.",
+   "now": "dependency:go-offline dependency:resolve (asked for by the coordinator); image v2 built again.",
+   "kind": "version"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "labs/mcp-servers (syllabus)",
+   "what": "Topics that other courses have and this one does not: an MCP server in front of an existing API or database, connecting a real host, a session with the MCP Inspector, one service for old and new clients, a client that answers elicitations or uses two servers, MCP Apps.",
+   "why": "They need new steps or chapters; new chapters wait for the owner."
+  },
+  {
+   "where": "labs/mcp-servers/chapters/03-tool-errors.md",
+   "what": "Spring AI repeats the message of a thrown exception twice in a tool error (issue 6948).",
+   "why": "Still open in Spring AI 2.1.1; the lesson shows it and returns errors itself."
+  },
+  {
+   "where": "labs/mcp-servers/chapters/01-on-the-wire.md",
+   "what": "Without spring.ai.mcp.server.protocol the server still starts the old SSE transport (issue 7207).",
+   "why": "Still so in Spring AI 2.1.1, measured; the first task is about it."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "\"Your workspace is larger than 20 MB\" after the lesson's own build in chapters 9, 10 and 14.",
+   "evidence": "True for the platform of that day. It now leaves target/ beside a pom.xml out of the copy, so nothing in the lab had to change: with the jar of 137 MB in place, Check graded chapters 9, 10 and 14 in my learner machines."
+  },
+  {
+   "what": "syllabus/mcp-servers.json on 05-prompts.md:49 (the code for a missing resource).",
+   "evidence": "Half right. Measured on 2025-11-25: an address that fits no resource and no template gets -32002; an exception inside a resource method gets -32602. The lesson now says both."
+  }
+ ],
+ "outside": [
+  {
+   "file": "backend/app/containers.py (top_up)",
+   "change": "Learners who started a Java lab before today keep its old pom.xml, because top_up never overwrites. The old pom.xml cannot build on the v2 image (tested: mvn -o compile stops at the missing Spring Boot 4.2.0 parent). Replace a starter file that is still identical to the old starter's, or keep the old versions in the image as well. Probably true for every Java lab."
+  },
+  {
+   "file": "backend/app/progress.py (predict_states)",
+   "change": "Wrong quiz choices are stored by the option's index. The options have a new order now, so a learner who once chose wrongly may see the right option marked as wrong. Clear the stored wrong choices of the changed quizzes."
+  },
+  {
+   "file": "labs/mcp-production/*/src/main/java/com/opsdesk/ApiKeyFilter.java",
+   "change": "With OPSDESK_API_KEY set but empty, a request without a key gets in (an empty array equals an empty key). Repaired here: an empty key opens for nobody. Its ApprovalController still has the call that ends in HTTP 500 when the asking client is gone; that shows only on a server with sessions."
+  },
+  {
+   "file": "labs/mcp-production",
+   "change": "It uses the same image, which I built again on 24 December at 02:30 (Dockerfile only: dependency:resolve added). Tests of that course from before 02:30 should be repeated once, chapters 10 and 11 above all."
+  }
+ ],
+ "tests": {
+  "validate": "✓ mcp-servers, 1 of 1 labs valid (strict), after the last change",
+  "test_lab": "All 14 chapters: starter 0/2, solution 2/2. ✓ mcp-servers: starter fails every task, solution passes every task (24 December, 05:21). After it only a command and its text in chapter 9 changed.",
+  "cmds": "Whole lab: 118 commands; need the real model 7; to look at 0; lost folder 0; shown output lines matched 172/198 = 87%. The rest is model wording, ids, times, and finished code in steps that show the starter. After its repair chapter 9 alone again: 5 commands; to look at 0.",
+  "answers_tried_by_hand": "About 150 runs of Check in my learner machines, other solutions and typical wrong answers, in every chapter. The largest sets: chapter 10 12, chapter 11 11, chapter 12 13, chapter 13 17, chapter 14 29. In the end all as intended: other correct solutions pass (own validator, both filter types, note after the call, key through a setting of one's own), wrong ones get a message that names the cause."
+ },
+ "quiz": {
+  "questions": 28,
+  "longest_right_before": 28,
+  "longest_right_after": 9,
+  "places_after": [
+   9,
+   10,
+   9
+  ]
+ },
+ "model_spend_note": "Estimate: about 1.6 million tokens of gpt-6-luna, roughly 16 cents, for captures, repeated questions (how often a slip happens) and two whole runs of the commands. Checks never call a real model."
+}

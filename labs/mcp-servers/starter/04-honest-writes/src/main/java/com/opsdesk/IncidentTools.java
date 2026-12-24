@@ -124,15 +124,15 @@ public class IncidentTools {
         return found.isEmpty() ? "No incidents opened between " + start + " and " + end + "." : String.join("\n", found);
     }
 
-    // TODO (task idempotent_ack): every read tool above should say it only reads (annotations = ...readOnlyHint = true
-    // TODO (task idempotent_ack): and openWorldHint = false). Then a tool acknowledge_incident(id, engineer): mark the
-    // TODO (task idempotent_ack): incident ACKNOWLEDGED (store.acknowledge); a second call must change nothing and say who
-    // TODO (task idempotent_ack): acknowledged it; resolved or unknown incidents are errors. Label it idempotent, not destructive.
+    // TODO (task idempotent_ack): label the four read tools above for what they are: they only read, and stay inside
+    // TODO (task idempotent_ack): Opsdesk. Then add a tool acknowledge_incident with an id and an engineer: an open incident
+    // TODO (task idempotent_ack): becomes acknowledged; a second call changes nothing and says who has it; a resolved or an
+    // TODO (task idempotent_ack): unknown incident is an error. Label it honestly too.
 
-    // TODO (task destructive_rollback): a tool rollback_deploy(Service service, String reason): roll the service back to
-    // TODO (task destructive_rollback): its previous version (deploys.previous / deploys.rollBack) and say from what to what;
-    // TODO (task destructive_rollback): an error when there is no previous version or no reason. Label it honestly:
-    // TODO (task destructive_rollback): destructive, and not idempotent (a second call rolls back again).
+    // TODO (task destructive_rollback): a tool rollback_deploy with a service and a reason: the service goes back to the
+    // TODO (task destructive_rollback): version before, and the answer says from which version to which. No reason, or no
+    // TODO (task destructive_rollback): version to go back to, is an error. Label it honestly: what can be lost, and what
+    // TODO (task destructive_rollback): does a second call do?
 
     private static String details(Incident i) {
         return i.id() + " (" + i.service() + ", " + i.severity() + ", " + i.status().toLowerCase() + ")\n"

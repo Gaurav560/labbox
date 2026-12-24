@@ -36,9 +36,9 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String header = request.getHeader("Authorization");
-        byte[] given = header != null && header.startsWith("Bearer ")
-                ? header.substring(7).getBytes(StandardCharsets.UTF_8) : new byte[0];
-        if (!MessageDigest.isEqual(given, key)) {
+        boolean right = header != null && header.startsWith("Bearer ")
+                && MessageDigest.isEqual(header.substring(7).getBytes(StandardCharsets.UTF_8), key);
+        if (!right) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setHeader("WWW-Authenticate", "Bearer realm=\"opsdesk\"");
             response.setContentType("application/json");

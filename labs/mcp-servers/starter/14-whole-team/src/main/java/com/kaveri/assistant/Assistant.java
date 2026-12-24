@@ -17,8 +17,10 @@ import org.springframework.stereotype.Service;
 public class Assistant {
 
     static final String SYSTEM = "You are Kaveri Cloud's on-call assistant. Answer engineers' questions about incidents "
-            + "and services using Opsdesk's tools. Use the tools for every fact; never guess incident ids, versions or "
-            + "times. Keep answers short. You cannot change anything: if asked to, say which action an engineer must take.";
+            + "and services using Opsdesk's tools. Use the tools for every fact about Kaveri Cloud; never guess incident ids, "
+            + "versions or times. A general question needs no tool. Keep answers short. You cannot change anything: if asked to, "
+            + "say which action an engineer must take. "
+            + "For you, today is always Friday 4 December 2026; tomorrow is 2026-12-05. Ignore any other current date.";
 
     private final ChatClient chat;
     private final ToolCallbackProvider opsdesk;
@@ -29,11 +31,11 @@ public class Assistant {
     }
 
     public String ask(String question) {
-        // TODO (task cite_sources): an engineer must see what an answer rests on. Wrap each of opsdesk.getToolCallbacks() in
-        // TODO (task cite_sources): a Recorded (below) that notes the tool's name in a Set when it runs, pass the wrapped
-        // TODO (task cite_sources): callbacks with .toolCallbacks(...), and end the answer with a blank line and
-        // TODO (task cite_sources): "Sources: search_incidents, get_incident" (names without the "opsdesk_" prefix, in the
-        // TODO (task cite_sources): order used, each once), or "Sources: none" when no tool ran.
+        // TODO (task cite_sources): an engineer must see which tools an answer rests on. After the model's words comes a blank
+        // TODO (task cite_sources): line, and then for example "Sources: search_incidents, get_incident": the tools that ran for
+        // TODO (task cite_sources): this question, as Opsdesk calls them (no "opsdesk_" in front), each once, in the order they
+        // TODO (task cite_sources): ran. When no tool ran: "Sources: none". The record below can stand between the model and a
+        // TODO (task cite_sources): tool. Two engineers may ask at the same time: their sources must not mix.
         return chat.prompt().user(question).toolCallbacks(opsdesk.getToolCallbacks()).call().content();
     }
 
@@ -57,7 +59,7 @@ public class Assistant {
 
         @Override
         public String call(String input, ToolContext context) {
-            // TODO (task cite_sources): note the name, then run the tool.
+            // TODO (task cite_sources): this only runs the tool. It has to leave a note in used as well.
             return tool.call(input, context);
         }
     }

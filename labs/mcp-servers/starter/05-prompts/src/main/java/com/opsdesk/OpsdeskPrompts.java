@@ -27,13 +27,13 @@ public class OpsdeskPrompts {
         this.runbooks = runbooks;
     }
 
-    // TODO (task postmortem_prompt): a prompt write_postmortem (title "Write a postmortem") with arguments service
-    // TODO (task postmortem_prompt): (optional), incident_id (required) and audience (optional, engineers by default).
-    // TODO (task postmortem_prompt): Return a GetPromptResult: one user message with the incident's facts and the sections to
-    // TODO (task postmortem_prompt): write (summary, impact, timeline, root cause, actions), then the service's runbook as an
-    // TODO (task postmortem_prompt): embedded resource when there is one. A missing or unknown incident_id is an error.
+    // TODO (task postmortem_prompt): a prompt write_postmortem, with a title and a description. Its arguments: incident_id
+    // TODO (task postmortem_prompt): (required), service and audience (optional). The first message is the brief: the facts
+    // TODO (task postmortem_prompt): of the incident, who reads it (engineers, if nobody is named), the sections to write
+    // TODO (task postmortem_prompt): (summary, impact, timeline, root cause, actions), and not to guess. A second message
+    // TODO (task postmortem_prompt): holds the service's runbook, when there is one. A missing or unknown id is an error.
 
-    // TODO (task completions): completions for write_postmortem: incident ids that start with what was typed (only that
-    // TODO (task completions): service's when the service argument is already chosen), and audiences; and for the runbook
-    // TODO (task completions): template opsdesk://runbooks/{service}, the services that have a runbook
+    // TODO (task completions): suggest values for the three arguments of write_postmortem while the engineer types (only the
+    // TODO (task completions): chosen service's incidents, when a service is chosen already), and for the runbook template
+    // TODO (task completions): opsdesk://runbooks/{service} only the services that have a runbook.
 }

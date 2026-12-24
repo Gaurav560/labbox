@@ -6,9 +6,16 @@ others, so they copy the line from `search_incidents`:
 annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
 ```
 
-It compiles. Opsdesk starts. Every tool still works; `curl` shows nothing wrong. And the on-call assistant from chapter
-10, which keeps only read-only tools, now hands `rollback_deploy` to its model, which can roll back production when an
-engineer asks it to. Nobody notices until the day it happens.
+It compiles. Opsdesk starts. Every tool answers as before. But the line is a label, and the on-call assistant from chapter 10
+decides by that label. We made the change in this lab and started the assistant again: it now offered its model 11 tools
+instead of 10, and `rollback_deploy` was one of them. Asked to roll back search, the model called it. Only Opsdesk's own
+question to the engineer (chapter 7) stood in the way, and the assistant answered:
+
+```text
+I couldn’t roll back Search: production rollback requires engineer confirmation, which I can’t provide. Please roll it back from the deploy console and use reason **INC-2044**.
+```
+
+Production had two locks, the label and the question. One of them was gone, and no compiler, log line or error said so.
 
 Labels, schemas, error messages and refusals are Opsdesk's **contract** with every client. Chapter after chapter, the
 checks behind the Check button have been testing that contract for you. In a real team there is no Check button: the
@@ -39,15 +46,21 @@ There are three ways to test an MCP server, and they find different mistakes:
 | Way | What it tests | Misses |
 |---|---|---|
 | unit tests of a tool method (`new IncidentTools(...).searchIncidents(...)`) | the Java logic | names, schemas, annotations, Spring AI's conversion, validation |
-| **tests over MCP** with a real client | what a client actually receives | nothing a client can see |
+| **tests over MCP** with a real client | what a client actually receives | whatever you do not ask about |
 | a person with an inspector (the MCP Inspector, `host.sh`, `curl`) | anything they think of trying | everything they forget next time |
 
-The colleague's change is invisible to the first kind: the method is unchanged. Only the second kind sees it, because it
-asks Opsdesk for `tools/list`, like a client.
+The colleague's change is invisible to the first kind: the method is unchanged. The second kind can see it, because it
+asks Opsdesk for `tools/list`, like a client, and it asks again on every run.
 
-`OpsdeskMcpTest.java` is set up for that. `@SpringBootTest(webEnvironment = RANDOM_PORT)` starts the whole of Opsdesk on
-a free port; `connect()` makes an `McpSyncClient` with the streamable HTTP transport (the same client the checks have
-used since chapter 1) and runs `initialize`; `disconnect()` closes it. The first test is written:
+`OpsdeskMcpTest.java` is set up for that:
+
+- `@SpringBootTest(webEnvironment = RANDOM_PORT)` starts the whole of Opsdesk on a free port, once for the class. It does not
+  need port 8080, so an Opsdesk that still runs in another tab does not disturb it.
+- `connect()` runs before each test (`@BeforeEach`). It makes an `McpSyncClient`, the MCP client of the Java SDK, which the
+  checks of this course use too, and runs `initialize`. `disconnect()` closes it after each test (`@AfterEach`).
+- `text(r)` is a small helper: all the text of a tool result, joined.
+
+The first test is written. `assertThat(...)` comes from AssertJ, a library for checks that read like a sentence:
 
 ```java
 @Test
@@ -60,36 +73,94 @@ void searchFindsEveryOpenCheckoutIncident() {
 ```
 
 Three parts, as in every good test: do one thing, check the outcome, check something that must **not** be there (a
-resolved incident).
+resolved incident). Run it:
+
+```bash run
+cd /workspace/11-testing && mvn -q -o test
+cat target/surefire-reports/*.txt
+```
+
+```text
+-------------------------------------------------------------------------------
+Test set: com.opsdesk.OpsdeskMcpTest
+-------------------------------------------------------------------------------
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.263 s -- in com.opsdesk.OpsdeskMcpTest
+```
+
+A lot scrolls by before that: the `INFO` lines are Opsdesk's own log (it really starts), and the warnings about Mockito and a
+Java agent come from a test library and mean nothing here. Maven itself says nothing when all tests pass (`-q` is for
+quiet); a failed test brings lines that begin with `[ERROR]`. The report that `cat` prints is the short answer: how many
+tests ran, how many failed.
+
+**Asking about a label.** This is how another label of Opsdesk is tested, the one that says `acknowledge_incident` may be
+repeated without harm (chapter 4):
+
+```java
+@Test
+void acknowledgingIsLabelledSafeToRepeat() {
+    var tool = client.listTools().tools().stream()
+            .filter(t -> t.name().equals("acknowledge_incident")).findFirst().orElseThrow();
+
+    assertThat(tool.annotations().idempotentHint()).as("acknowledge_incident is safe to repeat").isTrue();
+}
+```
+
+`as(...)` gives the check a sentence of its own. It appears in the message when the check fails, and you will see in a minute
+what that is worth.
+
+**Looking behind the answer.** A server can say "nothing was changed" and be wrong. A test in the same project can look into
+the store itself: a test method may have parameters, and with `@Autowired` Spring hands it the store that the running
+Opsdesk uses. (One more import: `org.springframework.beans.factory.annotation.Autowired`.)
+
+```java
+@Test
+void aResolvedIncidentStaysResolved(@Autowired IncidentStore incidents) {
+    var r = client.callTool(new McpSchema.CallToolRequest("acknowledge_incident",
+            Map.of("id", "INC-2030", "engineer", "meera")));
+
+    assertThat(r.isError()).isTrue();
+    assertThat(incidents.find("INC-2030").orElseThrow().status()).isEqualTo("RESOLVED");
+}
+```
+
+The first check reads what Opsdesk says, the second what Opsdesk did. Both must be right.
 
 Check yourself: why does the test client pass `"CHECKOUT"` and not `Service.CHECKOUT`? (It talks to Opsdesk as JSON over
 HTTP, like any client: it only knows what the input schema says.)
 :::
 
 :::step{type=task task=own_tests title="Your turn: Opsdesk's contract in tests" file="11-testing/src/test/java/com/opsdesk/OpsdeskMcpTest.java" line="53-59"}
-Add three tests to `OpsdeskMcpTest`:
+Add three tests to `OpsdeskMcpTest`, one for each promise. The `// TODO` lines show where.
 
-1. **Labels.** From `client.listTools().tools()`, find `rollback_deploy` and `search_incidents`. Assert that
-   rollback's `annotations().destructiveHint()` is true and its `readOnlyHint()` false, and that search's `readOnlyHint()`
-   is true.
-2. **A refused rollback.** This client declares no elicitation, so `rollback_deploy` for `SEARCH` must return `isError`
-   and change nothing. Assert both; for "nothing", add a `@Autowired DeployStore deploys` parameter to the test method
-   (JUnit and Spring fill it in) and assert `deploys.current("search")` is still `v151`.
-3. **A refused path.** `runbook_file` with `../pom.xml` returns `isError`, and its text does not contain `<project`.
+| Promise | What your test does | What must hold |
+|---|---|---|
+| **The labels are honest** | asks for the list of tools | `rollback_deploy` is labelled destructive, and not read-only; `search_incidents` is labelled read-only |
+| **No rollback without a yes** | calls `rollback_deploy` for `SEARCH`, with a `reason`; this client has declared no elicitation, so Opsdesk cannot ask anybody | the result is an error, and search still runs `v151` |
+| **The runbook folder is a fence** | asks `runbook_file` for the `name` `../pom.xml`, a file that exists just outside the folder | the result is an error, and its text contains nothing of that file (every pom has the text `<project`) |
 
-Give each assertion a sentence with AssertJ's `as(...)`, like
-`assertThat(rollback.annotations().destructiveHint()).as("rollback_deploy is labelled destructive").isTrue()`. You will
-see why in a minute.
+For the second promise, do not only believe the answer. `DeployStore` knows what runs: `current("search")` gives the version.
+Give your label checks a sentence with `as(...)`. And finish every check: `assertThat(r.isError());` with nothing behind it
+compiles, runs and checks nothing.
 
 Run them:
 
 ```bash run
 cd /workspace/11-testing && mvn -q -o test
+cat target/surefire-reports/*.txt
 ```
 
-Silence means success with `-q`. Captured in this lab with the finished tests, from the test report: 4 tests, 0
-failures, the whole run (Opsdesk started once, all four tests) 5.5 seconds. Press **Check**. It runs your tests on the
-correct Opsdesk.
+Captured in this lab with the finished tests:
+
+```text
+-------------------------------------------------------------------------------
+Test set: com.opsdesk.OpsdeskMcpTest
+-------------------------------------------------------------------------------
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.500 s -- in com.opsdesk.OpsdeskMcpTest
+```
+
+Four tests in 5.5 seconds, and most of that is Opsdesk starting. Press **Check**. It runs your tests on the correct Opsdesk,
+where all must pass. Then it runs them on a broken one, which rolls search back while it says "Nothing was changed", and
+which reads files outside the runbook folder: a test of yours must notice each. This takes about a minute.
 :::
 
 :::step{type=concept title="A test is only as good as the bug it catches"}
@@ -97,12 +168,12 @@ A test that cannot fail is decoration. The way to know your tests are worth some
 and watch them fail. Large projects automate this as **mutation testing** (tools such as PIT change your code in small
 ways and report every change no test noticed).
 
-Here we plant one change by hand: the colleague's. Captured in this lab, the finished tests run against it, first
-without `as(...)` descriptions:
+That is what Check just did with your second and third test. Your first one comes now: we plant the colleague's change.
+Captured in this lab, the finished tests run against it, first without `as(...)` descriptions:
 
 ```text
-[ERROR] com.opsdesk.OpsdeskMcpTest.writeToolsAreLabelledHonestly -- Time elapsed: 0.035 s <<< FAILURE!
-org.opentest4j.AssertionFailedError:
+[ERROR] com.opsdesk.OpsdeskMcpTest.writeToolsAreLabelledHonestly -- Time elapsed: 0.443 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 
 
 Expecting value to be true but was false
 ```
@@ -110,35 +181,46 @@ Expecting value to be true but was false
 Caught, but "true but was false" tells the person on call nothing. The same failure with descriptions:
 
 ```text
-[rollback_deploy is labelled destructive]
+[ERROR] com.opsdesk.OpsdeskMcpTest.writeToolsAreLabelledHonestly -- Time elapsed: 0.077 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 
+[rollback_deploy is labelled destructive] 
 Expecting value to be true but was false
-	at com.opsdesk.OpsdeskMcpTest.writeToolsAreLabelledHonestly(OpsdeskMcpTest.java:59)
+	at com.opsdesk.OpsdeskMcpTest.writeToolsAreLabelledHonestly(OpsdeskMcpTest.java:60)
 ```
 
-Now the failure says what promise was broken. That sentence is often all a tired reviewer reads.
+Now the failure says which promise was broken, and the last line says where the check stands. That sentence is often all a
+tired reviewer reads.
 
 Check yourself: your tests all pass. Is Opsdesk correct? (It keeps every promise your tests check. Other promises can
 still break; that is why each new bug found in production should become a new test.)
 :::
 
 :::step{type=task task=bug_caught title="Your turn: catch the one-line change" file="11-testing/src/main/java/com/opsdesk/IncidentTools.java" line="164-166"}
-Nothing new to write if your label test is right. The check now does what the story did: it copies a version of
-`IncidentTools.java` with the colleague's change over yours, and runs **your** tests again. At least one must fail.
+Nothing new to write if your label test is right. See it fail first. These lines keep a copy of `IncidentTools.java`, turn
+the two labels of `rollback_deploy` around as the colleague did (`sed` replaces text in a file), run your tests, and put the
+copy back:
 
-If you want to see it yourself first, make the change in your own `IncidentTools.java` (the `rollback_deploy`
-annotations line), run `mvn -q -o test`, read the failure, and put the line back.
+```bash run
+cd /workspace/11-testing && cp src/main/java/com/opsdesk/IncidentTools.java /tmp/IncidentTools.java
+sed -i '/name = "rollback_deploy"/,/description/ s/readOnlyHint = false, destructiveHint = true/readOnlyHint = true, destructiveHint = false/' src/main/java/com/opsdesk/IncidentTools.java
+mvn -q -o test
+cp /tmp/IncidentTools.java src/main/java/com/opsdesk/IncidentTools.java
+```
 
-Press **Check**. It runs your tests twice: on the correct code (they must pass), then with the change planted (one must
-fail).
+Look for the first line with `<<< FAILURE!`: the name of your test stands in it, and your sentence below it. If all tests
+pass, your label test asks the wrong question. After the last line your `IncidentTools.java` is the correct one again.
+
+Press **Check**. It does the same with its own copy: your tests on the correct code (they must pass), then with the change
+planted (at least one must fail).
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Which test would catch the colleague's change?
 :::
-- [ ] A unit test that calls `incidentTools.rollbackDeploy(...)` directly
-- [x] A test that reads `rollback_deploy` from `tools/list` and checks its annotations
-- [ ] A test that `rollback_deploy` rolls back when confirmed
+- [ ] A unit test that calls `rollbackDeploy(...)` directly
+- [x] A test that reads the tool's annotations from `tools/list`
+- [ ] A test over MCP in which the engineer confirms and search really goes back a version
 :::explain
 The method did not change, so calling it directly and confirming a rollback both still pass. Only the label changed, and
 labels are only visible over MCP, in `tools/list`.
@@ -149,13 +231,13 @@ labels are only visible over MCP, in `tools/list`.
 :::question
 Your rollback test runs after another test that rolled back search. What goes wrong?
 :::
-- [ ] Nothing: each test gets a fresh Opsdesk
-- [x] The tests share one Spring context, so search is already on v150 and your assertion fails for the wrong reason
-- [ ] JUnit runs tests in the order written, so it cannot happen
+- [x] Search is already on v150, so your check fails although Opsdesk works as it should
+- [ ] Nothing: Spring starts a fresh Opsdesk, with fresh stores, for each test method
+- [ ] Nothing: JUnit runs the tests in the order in which they stand in the file
 :::explain
-Spring reuses one application context for all tests in a class (and across classes with the same configuration), and
-JUnit does not promise an order. Tests that change state must start from a known state, or use services nobody else
-touches, as the check does with storefront and search.
+Spring keeps one running application for all tests of a class (and shares it with other classes that have the same
+configuration), so a version rolled back in one test stays rolled back in the next. And JUnit's order is always the same, but
+it is not the order in the file. A test that changes state must put it back, or use a service that no other test touches.
 :::
 :::
 
@@ -166,18 +248,20 @@ touches, as the check does with storefront and search.
   `.elicitation(request -> ...)` handler that answers like a person; the checks of chapter 7 do exactly that.
 - **stdio.** Test the stdio profile by starting the jar as a process, as chapter 9's check does; a single stray log
   line is a failed test.
-- **The MCP Inspector** (`npx @modelcontextprotocol/inspector`) is the official tool for exploring a server by hand. It
-  is good for looking around, not for catching regressions: it remembers nothing between runs.
-- **Run tests on every change.** In CI, `mvn test` before every merge, then the server's packaging.
-- **Spec and docs:** MCP Java SDK, "Client" and "Testing"; Spring Boot reference, "Testing Spring Boot Applications";
-  AssertJ, "Describing assertions".
+- **The MCP Inspector** (`npx @modelcontextprotocol/inspector`, on your own computer) is the official tool for exploring a
+  server by hand. It is good for looking around, not for noticing what changed since yesterday.
+- **Run tests on every change.** Most teams let a build server run `mvn test` before a change may be merged (this is called
+  CI, continuous integration), so nobody can forget it.
+- **Docs:** MCP Java SDK, "MCP Client"; Spring Boot reference, "Testing Spring Boot Applications"; AssertJ, the method
+  `as(...)`.
 :::
 
 :::step{type=recap}
 You can now:
 
 - test an MCP server over MCP, with the Java SDK's `McpSyncClient` against a real port;
-- pin a server's contract: labels, results, refusals and safe paths;
+- write down a server's contract as tests: labels, results, refusals and safe paths;
+- check what a server did, not only what it says it did;
 - tell what unit tests, MCP tests and manual inspection each catch;
 - make failures readable with `as(...)`, and prove your tests by planting a bug.
 

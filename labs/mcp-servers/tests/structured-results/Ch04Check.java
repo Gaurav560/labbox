@@ -65,6 +65,11 @@ class Ch04Check {
                 }
                 var sc = (Map<String, Object>) s;
                 var ids = ((List<Map<String, Object>>) sc.getOrDefault("incidents", List.of())).stream().map(m -> m.get("id")).toList();
+                if (!"checkout".equals(sc.get("service"))) {
+                    R.fail("output_schema", "the field service should hold the service's id, as in Opsdesk's data, not the name of the enum "
+                            + "constant. Service.id() gives the id.", "checkout", String.valueOf(sc.get("service")));
+                    return;
+                }
                 if (!Boolean.FALSE.equals(sc.get("healthy")) || !Integer.valueOf(2).equals(sc.get("openIncidents"))
                         || !"SEV2".equals(sc.get("worstSeverity")) || !ids.equals(List.of("INC-2041", "INC-2043"))) {
                     R.fail("output_schema", "for checkout: not healthy, 2 open, worst SEV2, and the incidents INC-2041 and INC-2043 in that order.",
@@ -97,7 +102,11 @@ class Ch04Check {
                     return;
                 }
                 var sc = (Map<String, Object>) r.structuredContent();
-                if (sc == null || !Boolean.TRUE.equals(sc.get("healthy")) || !Integer.valueOf(0).equals(sc.get("openIncidents"))
+                if (sc == null) {
+                    R.fail("optional_fields", "service_status returns no structured content yet: finish the first task (output_schema) first.");
+                    return;
+                }
+                if (!Boolean.TRUE.equals(sc.get("healthy")) || !Integer.valueOf(0).equals(sc.get("openIncidents"))
                         || sc.get("worstSeverity") != null || !((List<?>) sc.getOrDefault("incidents", List.of("x"))).isEmpty()) {
                     R.fail("optional_fields", "for notifications (its only incident is resolved): healthy, 0 open, no worst severity, no incidents.",
                             "healthy=true, openIncidents=0, worstSeverity=null, incidents=[]", String.valueOf(sc));

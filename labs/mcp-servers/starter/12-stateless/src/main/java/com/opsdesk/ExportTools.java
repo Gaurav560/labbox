@@ -29,9 +29,9 @@ public class ExportTools {
             description = "Collects one service's logs for the last few hours of 3 December (1 to 24) and returns how "
                     + "many lines there were and the last five. Slow: about a second for 24 hours.")
     public CallToolResult exportLogs(
-            // TODO (task modern_on): McpSyncRequestContext needs a session, which the 2026 protocol does not have, so a modern
-            // TODO (task modern_on): server skips this tool. Take McpModernSyncRequestContext ctx and McpSyncNotifier notifier,
-            // TODO (task modern_on): read ctx.progressToken(), and report with notifier.progress(done, hours, message).
+            // TODO (task modern_on): this type stands for a session, and the 2026 protocol has none, so a modern server skips
+            // TODO (task modern_on): this tool. Bring it back with the two modern types, and keep what it does: progress after
+            // TODO (task modern_on): every hour for a client that sent a progress token, and none for a client that did not.
             McpSyncRequestContext ctx,
             @McpToolParam(description = "The service") Service service,
             @McpToolParam(description = "How many hours back, 1 to 24") int hours) {

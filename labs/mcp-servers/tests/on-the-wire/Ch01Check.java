@@ -31,6 +31,22 @@ class Ch01Check {
         return b.toString();
     }
 
+    /** What is wrong with one incident's line in the answer, or null when the line has everything the task asks for. */
+    static String lineProblem(String answer, String id, String severity, String status, String title, String team, String time) {
+        String line = answer.lines().filter(l -> l.contains(id)).findFirst().orElse("");
+        if (answer.lines().anyMatch(l -> l.contains("INC-2041") && l.contains("INC-2043"))) {
+            return "write one line per incident; here INC-2041 and INC-2043 stand on the same line.";
+        }
+        var missing = new java.util.ArrayList<String>();
+        if (!line.contains(severity)) missing.add("its severity (" + severity + ")");
+        if (!line.toLowerCase().contains(status)) missing.add("its status (" + status + ")");
+        if (!line.contains(title)) missing.add("its title (" + title + ")");
+        if (!line.toLowerCase().contains(team)) missing.add("its team (" + team + ")");
+        if (!line.contains(time)) missing.add("when it was opened (" + time + ")");
+        return missing.isEmpty() ? null : "the line for " + id + " leaves out " + String.join(", ", missing)
+                + ". The model knows only what the answer says.";
+    }
+
     @Test
     void serverOn() {
         R.task("server_on", () -> {
@@ -91,6 +107,14 @@ class Ch01Check {
                 }
                 if (checkout.contains("INC-2038") || checkout.contains("INC-2036")) {
                     R.fail("first_tool", "for checkout, list only checkout's open incidents (not other services', not resolved ones).", "INC-2041 and INC-2043", checkout.strip());
+                    return;
+                }
+                String problem = lineProblem(checkout, "INC-2041", "SEV2", "open", "Card payments time out for some shops", "payments", "09:12");
+                if (problem == null) {
+                    problem = lineProblem(checkout, "INC-2043", "SEV3", "acknowledged", "Coupon codes rejected on the mobile app", "growth", "10:40");
+                }
+                if (problem != null) {
+                    R.fail("first_tool", problem, "one line per incident, each with id, severity, status, title, team and when it was opened", checkout.strip());
                     return;
                 }
                 String quiet = text(c.callTool(new McpSchema.CallToolRequest("search_incidents", Map.of("service", "notifications"))));

@@ -50,11 +50,11 @@ class OpsdeskMcpTest {
         assertThat(text(r)).contains("INC-2041", "INC-2043").doesNotContain("INC-2030");
     }
 
-    // TODO (task own_tests): a test that the write tools are labelled honestly: in client.listTools(), rollback_deploy's
-    // TODO (task own_tests): annotations say destructiveHint true and readOnlyHint false; search_incidents says readOnlyHint true.
+    // TODO (task own_tests): a test of the labels a client sees: rollback_deploy says that it changes production and can
+    // TODO (task own_tests): do damage; search_incidents says that it only reads.
 
-    // TODO (task own_tests): a test that rollback_deploy, called by this client (it cannot elicit), returns isError and changes
-    // TODO (task own_tests): nothing: search's version is still v151 afterwards (ask Opsdesk, or autowire DeployStore).
+    // TODO (task own_tests): a test of the refused rollback: this client cannot ask an engineer anything, so rolling back
+    // TODO (task own_tests): SEARCH is refused, and search still runs the version it ran before.
 
-    // TODO (task own_tests): a test that runbook_file refuses "../pom.xml" with isError, and does not return the pom's text.
+    // TODO (task own_tests): a test of the runbook folder: runbook_file refuses ../pom.xml, and nothing of that file comes back.
 }

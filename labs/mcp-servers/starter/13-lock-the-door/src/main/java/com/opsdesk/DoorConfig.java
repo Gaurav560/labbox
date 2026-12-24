@@ -19,7 +19,7 @@ public class DoorConfig {
     }
 
     // TODO (task origin_check): Spring AI refuses every request with an Origin header, so the operations dashboard
-    // TODO (task origin_check): (https://ops.kaveri.cloud) cannot use Opsdesk, and it accepts any Host. Add a @Bean of type
-    // TODO (task origin_check): io.modelcontextprotocol.server.transport.ServerHttpHeaderValidator built with
-    // TODO (task origin_check): DefaultServerTransportSecurityValidator.builder(), allowing allowedOrigins and allowedHosts.
+    // TODO (task origin_check): (https://ops.kaveri.cloud) cannot use Opsdesk, and it accepts any Host. Give Spring AI a
+    // TODO (task origin_check): header validator of our own instead: it lets in the web pages and the host names of the two
+    // TODO (task origin_check): lists above, and nobody else.
 }

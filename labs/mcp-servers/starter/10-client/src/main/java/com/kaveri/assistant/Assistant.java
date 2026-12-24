@@ -10,14 +10,15 @@ public class Assistant {
 
     static final String SYSTEM = "You are Kaveri Cloud's on-call assistant. Answer engineers' questions about incidents "
             + "and services using Opsdesk's tools. Use the tools for every fact; never guess incident ids, versions or "
-            + "times. Keep answers short. You cannot change anything: if asked to, say which action an engineer must take.";
+            + "times. Keep answers short. You cannot change anything: if asked to, say which action an engineer must take. "
+            + "For you, today is always Friday 4 December 2026; tomorrow is 2026-12-05. Ignore any other current date.";
 
     private final ChatClient chat;
 
     public Assistant(ChatClient.Builder builder) {
-        // TODO (task assistant_answer): give the model Opsdesk's tools and the SYSTEM prompt. Take a ToolCallbackProvider
-        // TODO (task assistant_answer): (Spring AI makes one from the MCP connection) and use defaultSystem(SYSTEM) and
-        // TODO (task assistant_answer): defaultToolCallbacks(...) on the builder.
+        // TODO (task assistant_answer): the model knows nothing yet. Give it, for every question, its rules (SYSTEM) and
+        // TODO (task assistant_answer): Opsdesk's tools. The MCP client starter has put the tools, already filtered, into a
+        // TODO (task assistant_answer): bean of type ToolCallbackProvider.
         this.chat = builder.build();
     }
 

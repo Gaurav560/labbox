@@ -6,8 +6,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpsdeskKey {
 
-    // TODO (task secure_client): Opsdesk answers 401 without its API key. Add a @Bean named apiKeyHeader, of type
-    // TODO (task secure_client): io.modelcontextprotocol.modern.client.transport.McpHttpRequestCustomizer, made with
-    // TODO (task secure_client): McpHttpRequestCustomizer.fromSync((request, headers, ctx) -> ...), that sets the header
-    // TODO (task secure_client): Authorization: Bearer <key>. Take the key from the environment: @Value("${OPSDESK_API_KEY}").
+    // TODO (task secure_client): the door of chapter 13 opens only for a request that carries Opsdesk's API key. Make every
+    // TODO (task secure_client): request that the assistant sends to Opsdesk carry it, with a bean named apiKeyHeader of the
+    // TODO (task secure_client): type McpHttpRequestCustomizer. The key stands in the environment variable OPSDESK_API_KEY, and
+    // TODO (task secure_client): in no file.
 }

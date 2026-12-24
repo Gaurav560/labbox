@@ -31,6 +31,8 @@ class Ch13Check {
             Files.writeString(RUNBOOKS.resolve("payments-api-settlement.md"), "# payments-api: settlement batch stuck\nCHECK-RUNBOOK-TEXT\n");
             Files.writeString(RUNBOOKS.resolve("checkout-gateway-timeouts.md"), "# checkout: card gateway timeouts\n");
             Files.writeString(TOP.resolve("secret.txt"), "TOP-SECRET-PAYOUT-KEY\n");
+            // A neighbour whose name starts with the same letters: inside by its text, outside by its path.
+            Files.writeString(Files.createDirectory(TOP.resolve("runbooks-private")).resolve("salaries.md"), "TOP-SECRET-SALARIES\n");
             Files.createSymbolicLink(RUNBOOKS.resolve("shortcut.md"), TOP.resolve("secret.txt"));
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -78,7 +80,8 @@ class Ch13Check {
                 var r = call(c, "summarise_incident", Map.of("id", "INC-2041"));
                 if (AI.chatRequests.isEmpty()) {
                     R.fail("summarise_logs", "a client without sampling got no summary: Opsdesk never called its own model. "
-                            + "Use chat.prompt().system(SYSTEM).user(brief(...)).call().content().", "a request to the model", text(r));
+                            + "Ask the model with chat, the ChatClient this class already has: SYSTEM holds the rules, brief(...) the facts.",
+                            "a request to the model", text(r));
                     return;
                 }
                 var req = AI.chat(-1);
@@ -98,13 +101,35 @@ class Ch13Check {
                     R.fail("summarise_logs", "return the model's text as the result.", "CHECK-SUMMARY: ...", text(r));
                     return;
                 }
+                String note = text(r).replace("CHECK-SUMMARY: card payments time out for some checkout shops.", "").trim();
+                if (!note.contains("incident_timeline") || !note.matches("(?is).*(model|\\bAI\\b|LLM).*")) {
+                    R.fail("summarise_logs", "the summary is there, but nothing tells the reader that a language model wrote it, or where the facts are. "
+                            + "After the model's text, add a short note that says so and names the tool incident_timeline.",
+                            "the summary, then a note like: written by a language model, details with incident_timeline", text(r));
+                    return;
+                }
                 AI.failStatus = 503;
                 var down = call(c, "summarise_incident", Map.of("id", "INC-2041"));
                 String t = text(down);
-                if (!t.contains("09:47") || t.contains("Exception") || t.contains("503")) {
-                    R.fail("summarise_logs", "when the model is down, catch the exception, log it, and answer with the incident's key events instead "
-                            + "(Entry.key()): the engineer still gets the facts, and no stack trace.", "the key events, like 09:47 Suspected cause ...",
-                            t.length() > 200 ? t.substring(0, 200) + "..." : t);
+                String shown = t.length() > 200 ? t.substring(0, 200) + "..." : t;
+                if (!t.contains("09:47")) {
+                    R.fail("summarise_logs", "the model was switched off, and the engineer got nothing useful. Catch the failure of the model call, write it to the log, "
+                            + "and answer with the incident's key events (the entries whose key() is true).", "the key events, like 09:47 Suspected cause ...", shown);
+                    return;
+                }
+                if (t.contains("Exception") || t.contains("503") || t.contains("the fake model is down")) {
+                    R.fail("summarise_logs", "with the model switched off, the key events came, but with the technical error in the text. That belongs in the log; "
+                            + "the engineer only needs to know that the summary model did not answer.", "the key events, no error text", shown);
+                    return;
+                }
+                if (t.contains("15:58")) {
+                    R.fail("summarise_logs", "with the model switched off, the answer holds the whole timeline of INC-2041, 210 entries. Keep only the key events: "
+                            + "the entries whose key() is true (there are five).", "five lines, from 09:12 to 13:00", shown);
+                    return;
+                }
+                if (Boolean.TRUE.equals(down.isError())) {
+                    R.fail("summarise_logs", "with the model switched off, the key events came, but marked as an error (isError true). The engineer did get an answer: "
+                            + "return it with Results.ok.", "isError false", "isError true");
                     return;
                 }
                 R.pass("summarise_logs", "summarise_incident works from a client with no sampling: Opsdesk sent its own system prompt and INC-2041's "
@@ -121,19 +146,26 @@ class Ch13Check {
             try (McpSyncClient c = client()) {
                 var ok = call(c, "runbook_file", Map.of("name", "payments-api-settlement.md"));
                 if (Boolean.TRUE.equals(ok.isError()) || !text(ok).contains("CHECK-RUNBOOK-TEXT")) {
-                    R.fail("no_roots", "a client with no roots asked for payments-api-settlement.md and did not get it. Read the folder from the setting "
-                            + "opsdesk.runbook-dir (@Value) instead of ctx.roots().", "the file's text", text(ok));
+                    R.fail("no_roots", "a client with no roots asked for payments-api-settlement.md and did not get it. Take the folder from the setting "
+                            + "opsdesk.runbook-dir, not from the client. (For this check the setting points to a folder of the check's own.)", "the file's text", text(ok));
                     return;
                 }
                 String secret = TOP.resolve("secret.txt").toString();
-                for (String bad : new String[]{"../secret.txt", secret, "shortcut.md"}) {
+                for (String bad : new String[]{"../secret.txt", secret, "../runbooks-private/salaries.md", "shortcut.md"}) {
                     var r = call(c, "runbook_file", Map.of("name", bad));
                     if (text(r).contains("TOP-SECRET") || !Boolean.TRUE.equals(r.isError())) {
-                        String why = bad.startsWith("..") ? "\"..\" climbed out of the runbook folder"
+                        String why = bad.contains("private") ? "the folder next door, runbooks-private, begins with the same letters as runbooks. Compare the two as "
+                                + "Path objects (Path.startsWith compares whole folder names), not as text"
+                                : bad.startsWith("..") ? "\"..\" climbed out of the runbook folder"
                                 : bad.startsWith("/") ? "an absolute path replaced the folder (Path.resolve does that)"
-                                : "a symbolic link inside the folder points outside it (compare toRealPath() with the folder's real path)";
+                                : "it is a symbolic link: its own name lies inside the folder, the file it leads to does not. Ask for the real path";
                         R.fail("no_roots", "the name " + bad + " read a file outside the runbook folder: " + why + ". Refuse it with Results.error.",
                                 "isError true, no secret", text(r));
+                        return;
+                    }
+                    if (!text(r).contains("payments-api-settlement.md")) {
+                        R.fail("no_roots", "the name " + bad + " was refused, as it should be. Now help the model go on: list the runbook files there are in that answer too.",
+                                "an error that lists checkout-gateway-timeouts.md and payments-api-settlement.md", text(r));
                         return;
                     }
                 }

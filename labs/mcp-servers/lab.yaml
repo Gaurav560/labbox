@@ -36,7 +36,7 @@ before_you_start:
     where: chapters 7 and 10
 cover: cover.svg
 cover_credit: { by: "Logos: Spring AI and Java", source: "Spring AI reference documentation; devicon (MIT)" }
-image: labbox/mcp-servers:v1
+image: labbox/mcp-servers:v2
 resources: m
 workspace:
   mount_path: /workspace
@@ -310,7 +310,7 @@ chapters:
     hints:
     - A host starts Opsdesk from its own folder, so the relative jar path in mcp.json is not found.
     - Every path in the args must be absolute, including the runbook folder Opsdesk reads.
-    - Pass the stdio profile and --opsdesk.runbook-dir with absolute paths under /workspace/14-stdio.
+    - Pass the stdio profile and --opsdesk.runbook-dir with absolute paths under /workspace/09-stdio.
     examples:
     - call: bash host.sh runbook_file payments-api-settlement.md
       gives: the settlement runbook, from a server started in /tmp
@@ -325,7 +325,8 @@ chapters:
     xp: 20
     hints:
     - The assistant offers the model all twelve of Opsdesk's tools, rollback_deploy included.
-    - Spring AI asks every McpToolFilter bean whether to keep each tool, given the connection and the tool.
+    - A bean of the type McpToolFilter decides about every tool; it gets the connection and the tool, and answers true or false.
+      Make only one.
     - Keep a tool only when its annotations are present and say readOnlyHint is true.
     examples:
     - call: the assistant's tool list
@@ -417,8 +418,9 @@ chapters:
     title: the key
     xp: 20
     hints:
-    - Anyone who reaches the port can use /mcp and the change-stop switch.
-    - Read the key from the environment, and in the filter take the part after "Bearer " from the Authorization header.
+    - Anyone who reaches the port can use Opsdesk, because nobody has to show a key.
+    - Read the key from the environment, and in the filter take the part after "Bearer " from the Authorization header. A request
+      may have no such header, or a different one.
     - Compare with MessageDigest.isEqual; on a mismatch set 401 and WWW-Authenticate and return before the chain.
     examples:
     - call: server/discover with no key
@@ -437,7 +439,8 @@ chapters:
       a key.
     - 'Three changes: a streamable-http connection with protocol MODERN, a request customizer bean that adds the key, and
       a filter made for modern connections.'
-    - The key comes from @Value of OPSDESK_API_KEY; the filter keeps the same readOnlyHint rule as before, as an McpModernToolFilter.
+    - Set the header Authorization to Bearer, one space and the key, which comes in through @Value of OPSDESK_API_KEY. The filter keeps
+      its rule and only changes its type, to McpModernToolFilter.
     examples:
     - call: the assistant starts, Opsdesk on 8080
       gives: 10 read-only tools, named opsdesk_search_incidents and so on
@@ -445,8 +448,10 @@ chapters:
     title: answers that show their sources
     xp: 25
     hints:
-    - The answer comes back with nothing to say which facts came from Opsdesk and which the model made up.
-    - Wrap every tool callback in Recorded, give the wrapped ones to this one prompt, and note each name as it runs.
+    - The answer says nothing about the tools that ran for it. The assistant can know them, because every tool call passes through
+      a ToolCallback.
+    - Wrap every tool callback in Recorded with one new set per question, give the wrapped ones to this one prompt, and let Recorded
+      put the name into the set before it runs the tool.
     - 'After the call, add a blank line and Sources: followed by the names joined with a comma, or none when the set is empty.'
     examples:
     - call: GET /ask?q=Is checkout broken?

@@ -44,8 +44,8 @@ public class IncidentTools {
             description = "Everything about one incident, open or resolved, by its id (like INC-2041): service, "
                     + "severity, status, title, team and when it was opened. Use it after search_incidents, or when "
                     + "the user names an incident.")
-    // TODO (task close_matches): an unknown id is an error the model can fix: return Results.error(...) that names the id
-    // TODO (task close_matches): and suggests the closest real ids (closest(id)); for a found incident, Results.ok(...)
+    // TODO (task close_matches): an unknown id must be an error that the model can fix: name the id that was sent, show
+    // TODO (task close_matches): what an id looks like, and suggest the closest real ids. A real id stays a success.
     public String getIncident(@McpToolParam(description = "The incident id, like INC-2041") String id) {
         return store.find(id).map(IncidentTools::details).orElse("No incident " + id + ".");
     }
@@ -76,8 +76,8 @@ public class IncidentTools {
     }
 
     // TODO (task helpful_errors): a bad date ("yesterday", "03/12/2026") makes LocalDate.parse throw, and the model gets
-    // TODO (task helpful_errors): Java's message, twice. Return Results.error(...) instead: say which argument, the format
-    // TODO (task helpful_errors): with an example, what was sent, and today's date (TODAY); and when from is after to, say so
+    // TODO (task helpful_errors): Java's message, twice. Answer with one clear error instead: which argument, what was sent,
+    // TODO (task helpful_errors): the format with an example, and today's date. And one more error: from is after to.
     @McpTool(name = "incidents_between", title = "Incidents between two dates",
             description = "All incidents opened between two dates (inclusive), open or resolved, oldest first.")
     public CallToolResult incidentsBetween(@McpToolParam(description = "The first day, like 2026-12-01") String from,

@@ -33,12 +33,26 @@ class Ch17Check {
                         + "(see the WARN at start-up). Take McpModernSyncRequestContext and McpSyncNotifier instead.", "export_logs", names.toString());
                 return;
             }
+            if (names.contains("rollback_deploy")) {
+                var back = m.tool("rollback_deploy", Map.of("service", "SEARCH", "reason", "the check of chapter 12"));
+                if (!back.result().path("isError").asBoolean(false) && "complete".equals(back.result().path("resultType").asString())) {
+                    R.fail("modern_on", "rollback_deploy is back on the list, and it changes production without asking an engineer. Leave that tool "
+                            + "with its McpSyncRequestContext, so that a modern server skips it.", "no rollback_deploy in tools/list", Modern.text(back.result()));
+                    return;
+                }
+            }
             var r = m.call("tools/call", Map.of("name", "export_logs", "arguments", Map.of("service", "CHECKOUT", "hours", 3),
                     "_meta", Map.of("progressToken", "check-17")), "export_logs");
             var progress = r.notifications("notifications/progress");
             if (progress.size() < 3 || !Modern.text(r.result()).contains("Exported")) {
                 R.fail("modern_on", "a 3-hour export with a progress token should send progress after each hour (notifier.progress(done, hours, "
                         + "message)) and then the result.", "3 progress notifications", progress.size() + " notifications; " + r.last());
+                return;
+            }
+            var last = progress.get(progress.size() - 1).path("params");
+            if (progress.get(0).path("params").path("progress").asDouble() != 1 || last.path("progress").asDouble() != 3 || last.path("total").asDouble() != 3) {
+                R.fail("modern_on", "the progress of a 3-hour export should count the hours that are read: 1 of 3, 2 of 3, 3 of 3.",
+                        "progress 1, total 3 ... progress 3, total 3", progress.get(0).path("params") + " ... " + last);
                 return;
             }
             var quiet = m.call("tools/call", Map.of("name", "export_logs", "arguments", Map.of("service", "CHECKOUT", "hours", 2)), "export_logs");
@@ -79,6 +93,13 @@ class Ch17Check {
                     return;
                 }
             }
+            String timeline = "opsdesk://incidents/INC-2041/timeline";
+            var story = m.call("resources/read", Map.of("uri", timeline), timeline).result();
+            if (story.path("ttlMs").asLong() > 60_000) {
+                R.fail("discovery_cache", "an incident's timeline grows while people work on the incident, so a copy that is kept for long hides the "
+                        + "newest entries. Leave the timeline's @McpResource without caching hints.", "ttlMs 0", "ttlMs " + story.path("ttlMs"));
+                return;
+            }
             var shot = m.call("resources/read", Map.of("uri", "opsdesk://incidents/INC-2041/screenshot"), "opsdesk://incidents/INC-2041/screenshot").result();
             if (!"private".equals(shot.path("cacheScope").asString())) {
                 R.fail("discovery_cache", "incident screenshots can show customers' details: they must stay private, never cached for other callers.",
@@ -86,7 +107,7 @@ class Ch17Check {
                 return;
             }
             R.pass("discovery_cache", "Discovery is public for an hour, lists for five minutes, the runbooks and the on-call policy for an hour; "
-                    + "screenshots stay private. A gateway may now share what is safe to share.");
+                    + "timelines stay fresh and screenshots stay private. A gateway may now share what is safe to share.");
         });
     }
 }

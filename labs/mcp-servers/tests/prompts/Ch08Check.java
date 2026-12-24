@@ -3,6 +3,7 @@ package com.opsdesk.check;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -86,13 +87,22 @@ class Ch08Check {
                     return;
                 }
                 for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of(), Map.of("incident_id", "INC-9999"))) {
+                    String error;
                     try {
                         c.getPrompt(new McpSchema.GetPromptRequest("write_postmortem", bad));
                         R.fail("postmortem_prompt", "a missing or unknown incident_id should be an error: Spring AI does not enforce required "
                                 + "arguments, so check it yourself and throw.", "an error", bad.toString());
                         return;
                     } catch (Exception expected) {
-                        // good
+                        error = String.valueOf(expected.getMessage());
+                    }
+                    String must = bad.isEmpty() ? "incident_id" : "INC-9999";
+                    if (!error.contains(must)) {
+                        R.fail("postmortem_prompt", bad.isEmpty() ? "without an incident_id you do answer with an error, but it does not say what is "
+                                + "missing. Check for null first, and name the argument incident_id in your sentence."
+                                : "for the unknown incident INC-9999 you do answer with an error, but it does not name the id.",
+                                "an error that names " + must, error);
+                        return;
                     }
                 }
                 R.pass("postmortem_prompt", "write_postmortem turns a menu click into a full brief: the incident's facts, the audience, the "
@@ -122,11 +132,23 @@ class Ch08Check {
                 try {
                     all = complete(c, prompt, "incident_id", "INC-204", null);
                 } catch (Exception e) {
-                    R.fail("completions", "no completions for write_postmortem yet: add a method with @McpComplete(prompt = \"write_postmortem\").");
+                    R.fail("completions", "your completion method threw an exception for incident_id \"INC-204\", with no other argument filled in "
+                            + "yet. request.context() is null then: test for that first.", "suggestions", String.valueOf(e.getMessage()));
+                    return;
+                }
+                if (all.isEmpty()) {
+                    R.fail("completions", "no suggestions came back for incident_id \"INC-204\". Add a method with "
+                            + "@McpComplete(prompt = \"write_postmortem\") that suggests values for its arguments.", "[INC-2041, INC-2043, INC-2044]", "[]");
                     return;
                 }
                 if (!all.equals(List.of("INC-2041", "INC-2043", "INC-2044"))) {
                     R.fail("completions", "for incident_id \"INC-204\", suggest every incident id that starts with it, sorted.", "[INC-2041, INC-2043, INC-2044]", all.toString());
+                    return;
+                }
+                var small = complete(c, prompt, "incident_id", "inc-204", null);
+                if (!small.equals(all)) {
+                    R.fail("completions", "an engineer who types inc-204 in small letters should get the same suggestions as for INC-204.",
+                            all.toString(), small.toString());
                     return;
                 }
                 var checkout = complete(c, prompt, "incident_id", "INC-20", Map.of("service", "checkout"));
@@ -140,16 +162,32 @@ class Ch08Check {
                     R.fail("completions", "for audience \"l\", suggest leadership.", "[leadership]", aud.toString());
                     return;
                 }
+                var svc = complete(c, prompt, "service", "s", null);
+                if (!Set.copyOf(svc).equals(Set.of("search", "storefront"))) {
+                    R.fail("completions", "for service \"s\", suggest the services that start with it (IncidentStore.SERVICES).", "[search, storefront]", svc.toString());
+                    return;
+                }
                 List<String> rb;
                 try {
                     rb = complete(c, new McpSchema.ResourceReference("opsdesk://runbooks/{service}"), "service", "s", null);
                 } catch (Exception e) {
-                    R.fail("completions", "no completions for the runbook template yet: add @McpComplete(uri = \"opsdesk://runbooks/{service}\").");
+                    R.fail("completions", "your completion method for the runbook template threw an exception for \"s\".", "[storefront]", String.valueOf(e.getMessage()));
+                    return;
+                }
+                if (rb.isEmpty()) {
+                    R.fail("completions", "no suggestions came back for the runbook template and \"s\". Add a method with "
+                            + "@McpComplete(uri = \"opsdesk://runbooks/{service}\").", "[storefront]", "[]");
                     return;
                 }
                 if (!rb.equals(List.of("storefront"))) {
                     R.fail("completions", "for the runbook template, suggest only services that have a runbook: \"s\" is storefront (search has none).",
                             "[storefront]", rb.toString());
+                    return;
+                }
+                var every = complete(c, new McpSchema.ResourceReference("opsdesk://runbooks/{service}"), "service", "", null);
+                if (!every.equals(List.of("checkout", "payments-api", "storefront"))) {
+                    R.fail("completions", "before anything is typed for the runbook template, suggest every service that has a runbook, sorted.",
+                            "[checkout, payments-api, storefront]", every.toString());
                     return;
                 }
                 R.pass("completions", "Typing INC-20 now suggests real incidents, only checkout's once checkout is chosen; audiences and runbook "

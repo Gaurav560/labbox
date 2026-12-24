@@ -53,10 +53,25 @@ counts() {
   echo "$t $f"
 }
 
-# Chapters whose task is to write tests: run the learner's own tests on the correct code, then again with
-# the planted bug from tests/<chapter>/bug copied over the matching source file.
+# Copies the sources of a planted fault (tests/<chapter>/<folder>) over the matching files of a project.
+plant() { # folder work
+  local f pkg
+  for f in "$1"/*.java; do
+    pkg=$(sed -n 's/^package \([a-zA-Z0-9_.]*\);.*/\1/p' "$f" | head -1)
+    cp "$f" "$2/src/main/java/$(echo "$pkg" | tr . /)/$(basename "$f")"
+  done
+}
+
+# "reached failed": how many tests of the last run reached the planted fault (they printed "PLANTED <name>"), and how many of them failed.
+reached() { # work name
+  awk -v RS='<testcase ' -v mark="PLANTED $2" 'FNR > 1 && index($0, mark) { n++; if ($0 ~ /<(failure|error)[ >]/) bad++ }
+    END { print n + 0, bad + 0 }' "$1"/target/surefire-reports/TEST-*.xml
+}
+
+# Chapters whose task is to write tests: run the learner's own tests on the correct code, then with the faults of
+# tests/<chapter>/bug2 (each must be noticed by a test that reaches it), then with the fault of tests/<chapter>/bug.
 own_tests() { # chapter work tasks
-  local chapter=$1 work=$2 tasks=$3 log=/tmp/check/$1.log MIN_TESTS TASK_TESTS TASK_BUG PASS_TESTS PASS_BUG MISS_BUG
+  local chapter=$1 work=$2 tasks=$3 log=/tmp/check/$1.log MIN_TESTS TASK_TESTS TASK_BUG PASS_TESTS PASS_BUG MISS_BUG PLANTED= LEFT_OVER=
   # shellcheck disable=SC1090
   . "$T/$chapter/own.env"
   (cd "$work" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$log" 2>&1)
@@ -69,18 +84,36 @@ own_tests() { # chapter work tasks
     fail_all "$tasks" "found $n test(s) in src/test/java; write at least $MIN_TESTS."; return
   fi
   if [ "$bad" -gt 0 ]; then
-    which=$(grep -m1 -oE "[A-Za-z0-9_]+\.[A-Za-z0-9_]+ -- Time elapsed.*<<< (FAILURE|ERROR)" "$log" | sed 's/ -- .*//')
-    result "$TASK_TESTS" false "Not yet: $bad of your $n tests fail on the correct code${which:+ (first: $which)}. A test must pass when the code is right; see the Output for what it expected."
+    which=$(grep -m1 -oE "[A-Za-z0-9_]+\.[A-Za-z0-9_]+(\([^)]*\))? -- Time elapsed.*<<< (FAILURE|ERROR)" "$log" | sed 's/ -- .*//')
+    if [ -n "$LEFT_OVER" ] && left_over "$work"; then
+      result "$TASK_TESTS" false "Not yet: $LEFT_OVER"
+    else
+      result "$TASK_TESTS" false "Not yet: on the correct code, $bad of your $n tests failed${which:+ (first: $which)}. A test must pass when the code is right; see the Output for what it expected."
+    fi
     result "$TASK_BUG" false "Not yet: first make your tests pass on the correct code."
     tail -40 "$log"; return
   fi
   [ "$n" = 1 ] && word=test || word=tests
-  result "$TASK_TESTS" true "$n $word. $PASS_TESTS"
-  local f pkg
-  for f in "$T/$chapter/bug"/*.java; do
-    pkg=$(sed -n 's/^package \([a-zA-Z0-9_.]*\);.*/\1/p' "$f" | head -1)
-    cp "$f" "$work/src/main/java/$(echo "$pkg" | tr . /)/$(basename "$f")"
-  done
+  local why= name ran failed note
+  if [ -n "$PLANTED" ]; then
+    rm -rf "$work.bug2"; cp -r "$work" "$work.bug2"; rm -rf "$work.bug2/target/surefire-reports"
+    plant "$T/$chapter/bug2" "$work.bug2"
+    (cd "$work.bug2" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$log.bug2" 2>&1)
+    # A project whose own code was changed so much that the planted files do not compile is not judged on them.
+    grep -q "COMPILATION ERROR" "$log.bug2" && PLANTED=""
+    for name in $PLANTED; do
+      read -r ran failed <<< "$(reached "$work.bug2" "$name")"
+      if [ "$ran" = 0 ]; then note=NONE_$name; why="$why ${!note}"
+      elif [ "$failed" = 0 ]; then note=BLIND_$name; why="$why ${!note}"; fi
+    done
+  fi
+  if [ -n "$why" ]; then
+    # Both faults went unnoticed: one message after the other, with "Also:" between them.
+    result "$TASK_TESTS" false "Not yet:$(printf '%s' "$why" | sed -E 's/([.)]) your/\1 Also: your/')"
+  else
+    result "$TASK_TESTS" true "$n $word. $PASS_TESTS"
+  fi
+  plant "$T/$chapter/bug" "$work"
   rm -rf "$work/target/surefire-reports"
   (cd "$work" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$log.bug" 2>&1)
   read -r n bad <<< "$(counts "$work")"
@@ -121,6 +154,10 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
       # The deepest "Caused by" is the real reason; drop its exception class name so it reads plainly.
       why=$(grep -E "^Caused by: " "$log" | tail -1 | sed -E 's/^Caused by: [A-Za-z0-9_.$]+: //' | cut -c1-220)
       [ -n "$why" ] || why=$(grep -m1 -E "Application run failed|APPLICATION FAILED TO START" -A2 "$log" | grep -m1 -vE "^\s*$" | cut -c1-220)
+      # Spring AI's own words end with an example that would let every tool through, so say it in ours.
+      case "$why" in
+        "A McpToolFilter bean is defined, but"*) why="ReadOnlyTools still makes an McpToolFilter, the filter type for connections of the older protocol. On a MODERN connection it would filter nothing, so Spring AI does not start. Keep your rule, and give it to the filter type for MODERN connections, McpModernToolFilter" ;;
+      esac
       fail_all "$missing" "the app did not start in the check: ${why:-see Output}."
     fi
     echo "---- $chapter: the last lines of the build ----"; tail -25 "$log"

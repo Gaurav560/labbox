@@ -38,9 +38,17 @@ Telephone operators at a newly installed switchboard in Salt Lake City, 6 Octobe
 It spread fast. Within a year most AI assistants and coding tools could connect to MCP servers, and companies such as
 GitHub, Stripe, Atlassian and Cloudflare published their own. An official registry of servers opened in preview on 8
 September 2025. On 9 December 2025 MCP moved to a neutral home, the Linux Foundation's Agentic AI Foundation. And on
-28 July 2026 a new revision of the specification made the protocol stateless; chapter 12 moves Opsdesk to it.
+28 July 2026 the current version of the specification came out.
 
-You will build in Java, with **Spring AI 2.1** and the **MCP Java SDK 2.2**, on Spring Boot 4.2.
+**Which version you will see.** MCP versions are named by their date. The messages in chapters 1 to 11 are version
+`2025-11-25`; the current version is `2026-07-28`. Tools, prompts and documents are written the same way in both. What
+changed is the conversation around them. In the older version a client first says hello and then works inside a
+**session**, which the server remembers. In the new one there is no hello and no session: every request says by itself
+which version it speaks and who is asking. Spring AI 2.1 speaks both, and one property chooses. This course starts with
+the older version, because you can follow its conversation step by step, and because clients still speak it: the one you
+build in chapter 10 does. Chapter 12 moves Opsdesk to the current version and shows what changes.
+
+You will build in Java 25, with **Spring AI 2.1** and the **MCP Java SDK 2.2**, on Spring Boot 4.2.
 :::
 
 :::step{type=concept title="Hosts, clients and servers" file="01-on-the-wire/src/main/resources/application.properties" line="1-5"}
@@ -65,58 +73,93 @@ by itself, configured with properties. Three of them matter now:
 | `spring.ai.mcp.server.name` and `.version` | how the server introduces itself to every client |
 | `spring.ai.mcp.server.instructions` | a short text the client may give its model: what this server is for |
 
-The transport needs a warning. MCP has had three ways of travelling over HTTP. The current one is **Streamable HTTP**:
-the client sends each message as an HTTP `POST` to one address, `/mcp`. The old one, HTTP with server-sent events
-(SSE, from the first 2024 specification), is deprecated. In Spring AI 2.1, if you do not set `protocol`, the server still
-starts the **old** SSE transport. Captured in this lab with the starter, which sets no protocol:
+The transport needs a warning. MCP has had two ways of travelling over HTTP. The first one, HTTP with server-sent events
+(SSE), kept one long answer open at `/sse` and wrote every message into it. It came with the first specification in 2024
+and has been deprecated since March 2025: it still works, but nobody should build on it. The one to use is **Streamable
+HTTP**: the client sends each message as an HTTP `POST` to one address, `/mcp`. In Spring AI 2.1, if you do not set
+`protocol`, the server still starts the **old** SSE transport.
+
+See it yourself, before you change anything. Start Opsdesk as it is, in the terminal:
+
+```bash run
+cd /workspace/01-on-the-wire && mvn -q -o spring-boot:run
+```
+
+`mvn spring-boot:run` compiles the project and starts it. `-q` (quiet) hides Maven's own messages. `-o` (offline) tells
+Maven to use the libraries that are already in this machine, which has no internet. Wait for the line that ends with
+`Started OpsdeskApplication in ... seconds`. The program keeps running, so this terminal tab now belongs to Opsdesk. Open
+a second tab with the **+** above the terminal, and knock on both addresses there:
+
+```bash run
+curl -s -o /dev/null -w "POST /mcp: %{http_code}\n" -X POST localhost:8080/mcp
+curl -s -o /dev/null -w "GET /sse: %{http_code}\n" --max-time 2 localhost:8080/sse
+```
+
+(`-w` prints the HTTP status code of the answer. `--max-time 2` hangs up after two seconds, because an SSE answer never
+ends by itself.)
 
 ```text
 POST /mcp: 404
 GET /sse: 200
 ```
 
-The server is running, on the old transport, and a modern client knocking on `/mcp` finds nothing. Spring AI users
-reported exactly this in 2026 (GitHub issue 7207). Set `protocol=STREAMABLE` and `/mcp` answers.
+The server is running, but on the old transport: a modern client that knocks on `/mcp` finds nothing (404). Spring AI
+users reported exactly this in October 2026 (GitHub issue 7207, still open in December). Now stop Opsdesk: go back to the
+first tab and press **Ctrl+C**.
 
 Check yourself: Opsdesk's starter is in the `pom.xml` and the app starts without errors. Why can a modern MCP client
 still not connect? (No protocol is set, so the server speaks the old SSE transport, and `/mcp` does not exist.)
 :::
 
 :::step{type=task task=server_on title="Your turn: switch on the server" file="01-on-the-wire/src/main/resources/application.properties" line="2-4"}
-In `application.properties`, replace the TODO lines with four properties:
+In `application.properties`, replace the TODO lines with four properties. Their names are in the table above. Opsdesk
+must:
 
-1. `spring.ai.mcp.server.protocol=STREAMABLE`
-2. `spring.ai.mcp.server.name=opsdesk`
-3. `spring.ai.mcp.server.version=1.0.0`
-4. `spring.ai.mcp.server.instructions=`, then one or two sentences that tell an AI assistant what Opsdesk is for (they
-   should mention incidents). A long value can continue on the next line after a `\`.
+1. use the **Streamable HTTP** transport (the value is one word in capitals, `STREAMABLE`);
+2. introduce itself as `opsdesk`;
+3. say that it is version `1.0.0`;
+4. give instructions: one or two sentences that tell an AI assistant what Opsdesk is for. They should mention incidents.
 
-Then start Opsdesk in the terminal:
+A property is one line, `name=value`. This is how another server, for the weather, would introduce itself. Its last value
+is long, so it continues on the next line after a `\`:
 
-```bash run
-cd /workspace/01-on-the-wire && mvn -q spring-boot:run
+```properties
+spring.ai.mcp.server.name=weather-desk
+spring.ai.mcp.server.version=2.3.0
+spring.ai.mcp.server.instructions=Weather Desk knows the rain forecast of every district. \
+  Use it before you answer a question about tomorrow's weather.
 ```
 
-It keeps running. Leave it, open a second terminal tab (the **+** above the terminal), and send the first MCP message,
-`initialize`, with `curl`:
+Then start Opsdesk again, in the first tab:
+
+```bash run
+cd /workspace/01-on-the-wire && mvn -q -o spring-boot:run
+```
+
+When it has started, send the first MCP message, `initialize`, with `curl` in the second tab:
 
 ```bash run
 curl -s -i localhost:8080/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' | tr -d "\r"
 ```
 
-Captured in this lab with the finished code (the JSON on one line, as it comes):
+Captured in this lab with the finished code (the JSON on one line, as it comes; your session id and date will differ):
 
 ```text
 HTTP/1.1 200
-Mcp-Session-Id: 583154f8-aa8e-4d81-9bcf-76e718854523
+Mcp-Session-Id: e84e90f2-15d4-4db4-816e-c32c3a2cf5fd
 Content-Type: application/json
+Content-Length: 479
+Date: Wed, 23 Dec 2026 20:42:04 GMT
 
 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"completions":{},"logging":{},"prompts":{"listChanged":true},"resources":{"subscribe":false,"listChanged":true},"tools":{"listChanged":true}},"serverInfo":{"name":"opsdesk","version":"1.0.0"},"instructions":"Opsdesk is Kaveri Cloud's incident desk. Use it to find open incidents for a service (checkout, payments-api, notifications, search, storefront) before you answer questions about outages."}}
 ```
 
 Opsdesk introduced itself: its name and version, the protocol version it speaks (`2025-11-25`), what it can do
 (`capabilities`), and your instructions. The `Mcp-Session-Id` header starts a **session**; later in this chapter you
-take this conversation apart line by line. Stop the app with **Ctrl+C** before you change code, and start it again after.
+take this conversation apart line by line.
+
+A running program does not notice that its files changed. So whenever you change code or properties in this course: press
+**Ctrl+C** in the first tab, and start Opsdesk again (the arrow-up key brings back the last command).
 
 Press **Check**. It connects with a real MCP client from the MCP Java SDK.
 :::
@@ -171,20 +214,31 @@ The platform team leads tonight's on-call shift.
 :::step{type=task task=first_tool title="Your turn: the first tool" file="01-on-the-wire/src/main/java/com/opsdesk/IncidentTools.java" line="15-17"}
 In `IncidentTools`, replace the TODO with a method:
 
-1. Annotate it `@McpTool(name = "search_incidents", description = "...")` (import
-   `org.springframework.ai.mcp.annotation.McpTool`), with a description that says what it returns.
-2. Take one parameter, `String service`.
-3. Return one line per incident from `store.open(service)`: its id, severity, status, title, team and when it was
-   opened. If there are none, return a sentence that says so: an empty answer leaves the model guessing.
+1. Its tool name is `search_incidents`, with a description that says what it returns (import
+   `org.springframework.ai.mcp.annotation.McpTool`).
+2. It takes one parameter, `String service`: a service's id, like `checkout`.
+3. It returns one line per incident from `store.open(service)`: its id, severity, status, title, team and when it was
+   opened. If there are none, it returns a sentence that says so: an empty answer leaves the model guessing.
 
-Restart the app (Ctrl+C, then `mvn -q spring-boot:run`), and in the second tab run the whole conversation:
-`initialize`, the `notifications/initialized` message that completes the handshake, `tools/list` and `tools/call`:
+Stop Opsdesk with **Ctrl+C** in the first tab and start it again with your tool:
 
 ```bash run
+cd /workspace/01-on-the-wire && mvn -q -o spring-boot:run
+```
+
+Then run the whole conversation in the second tab: `initialize`, the `notifications/initialized` message that completes
+the handshake, `tools/list` and `tools/call`. The lines that start with `#` are comments and say what each command does:
+
+```bash run
+# H holds the two headers every request needs, so they are typed only once
 H=(-H "Content-Type: application/json" -H "Accept: application/json, text/event-stream")
+# initialize: say hello, and keep the session id from the answer's headers in SID
 SID=$(curl -s -D - -o /dev/null localhost:8080/mcp "${H[@]}" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' | tr -d '\r' | sed -n 's/^Mcp-Session-Id: //p')
+# initialized: the hello is complete (this message gets no answer)
 curl -s localhost:8080/mcp "${H[@]}" -H "Mcp-Session-Id: $SID" -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+# tools/list: sed takes the JSON out of the answer, and jq prints each tool's name and description
 curl -s localhost:8080/mcp "${H[@]}" -H "Mcp-Session-Id: $SID" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | sed -n 's/^data: //p' | jq -c '.result.tools[] | {name, description}'
+# tools/call: run the tool for checkout and print the text of its result
 curl -s localhost:8080/mcp "${H[@]}" -H "Mcp-Session-Id: $SID" -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_incidents","arguments":{"service":"checkout"}}}' | sed -n 's/^data: //p' | jq -r '.result.content[0].text'
 ```
 
@@ -232,8 +286,8 @@ The `id` is how a response finds its request: the client picks it, and the serve
 | -32602 | invalid params | a client calls a tool the server does not have |
 | -32603 | internal error | the server failed (Opsdesk also sends it when it does not know your session) |
 
-Your project has a small tool for watching this: `wire.sh`, an MCP client written in about seventy lines of `curl` and
-`jq`, with nothing hidden. It is finished; you only read and run it. `post` (line 14) sends one message and prints the
+Your project has a small tool for watching this: `wire.sh`, an MCP client written in 77 lines of `curl` and `jq`,
+comments included, with nothing hidden. It is finished; you only read and run it. `post` (line 14) sends one message and prints the
 answer with the HTTP status on a last line. `json_of` (line 22) pulls the JSON out of the answer, which needs a word of
 explanation: **Streamable HTTP** lets the server answer a `POST` in two forms. Plain JSON (`Content-Type:
 application/json`), or a short **event stream** (`text/event-stream`), where the JSON sits on a `data:` line. The stream
@@ -243,7 +297,8 @@ plain JSON and everything after it as a stream; `json_of` handles both. That is 
 :::
 
 :::step{type=concept title="The lifecycle and the headers"}
-An MCP session has a fixed order, called the **lifecycle**:
+In version 2025-11-25 a client works inside a session, and a session has a fixed order, called the **lifecycle**. (The
+current version, 2026-07-28, has no sessions; chapter 12 shows what replaces these four steps.)
 
 1. The client sends `initialize`, with the protocol version it wants, its **capabilities** (what it can do for the
    server) and its name. The server answers with its own version, capabilities and name, and, on Streamable HTTP, a
@@ -300,7 +355,8 @@ session ended
 
 1. The second call made no handshake: it reused the session saved in `.session`.
 2. The unknown tool came back as HTTP 200 with a JSON-RPC error inside; `show` (line 42) reads the JSON and turns it
-   into an error and a failing exit code. Note that the SDK names it `invalid_tool_name`, not the name you sent.
+   into an error and a failing exit code. Note that the SDK writes `invalid_tool_name`, not the name you sent. Remember
+   this line: in later chapters it usually means that the Opsdesk of another chapter is still running.
 3. `--end` sends `DELETE` with the session id, so Opsdesk can forget it at once instead of waiting.
 
 You will use `wire.sh` whenever you want to see exactly what Opsdesk says. Restart Opsdesk and run the first command
@@ -312,9 +368,9 @@ again: the saved session is gone from the server, the 404 comes back, and `wire.
 An engineer's assistant is connected to Opsdesk and to two other servers. How does its model know that
 `search_incidents` is the tool to use for "is checkout broken?"
 :::
-- [ ] It reads Opsdesk's Java code
-- [x] It reads every tool's name, description and input schema, and chooses
-- [ ] Opsdesk tells the model which tool to call
+- [x] From the name, the description and the input schema of every tool
+- [ ] From the Java code behind the tools, which it reads first
+- [ ] From Opsdesk, which tells the model which tool to call
 :::explain
 The model only ever sees what the server advertises in `tools/list`. Clear names and precise descriptions are how a
 server gets chosen for the right questions, and not for the wrong ones.
@@ -325,12 +381,12 @@ server gets chosen for the right questions, and not for the wrong ones.
 :::question
 You remove `spring.ai.mcp.server.protocol=STREAMABLE` from the properties and restart. What happens?
 :::
-- [ ] The app fails to start
-- [x] The app starts on the old SSE transport, and `POST /mcp` answers 404
-- [ ] Nothing changes; STREAMABLE is the default
+- [ ] The app refuses to start, and names the missing property
+- [ ] Nothing changes, because `STREAMABLE` is the default value
+- [x] The app starts, but `POST /mcp` answers 404
 :::explain
-In Spring AI 2.1 an unset protocol still means the deprecated SSE transport. Always set the protocol; the lifecycle table in this chapter
-shows what each status code tells you when a client cannot connect.
+In Spring AI 2.1 an unset protocol still means the deprecated SSE transport, which has no `/mcp`. Always set the
+protocol. The lifecycle table in this chapter shows what each status code tells you when a client cannot connect.
 :::
 :::
 
@@ -344,8 +400,10 @@ shows what each status code tells you when a client cannot connect.
   the server relies on for safety.
 - **Other transports.** A server can also talk over **stdio**, the standard input and output of a process the host
   starts on the same machine (chapter 9). Remote servers, like Opsdesk, use Streamable HTTP.
-- **Protocol versions.** MCP versions are dates: `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` and the newest,
-  `2026-07-28`. The client asks for one in `initialize`; the server answers with the one it will speak.
+- **Protocol versions.** MCP versions are dates: `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` and the current
+  one, `2026-07-28`. Up to 2025-11-25 the client asks for a version in `initialize`, and the server answers with the one
+  it will speak: we asked this Opsdesk for `2026-07-28`, and it answered `2025-11-25`. In 2026-07-28 there is no
+  `initialize`; every request names its version (chapter 12).
 - **Stack traces in error bodies.** When Opsdesk rejects a session or a header, the SDK answers with its Java exception
   as JSON, stack trace included. Harmless in a lab, but a stack trace tells an attacker which libraries you run; put a
   proper error answer in front of it before a server faces the internet.

@@ -9,7 +9,7 @@ The easy server would answer both with everything. That is the wrong answer, for
 - **The model's context is limited.** INC-2041's whole timeline is 17,410 characters, about 4,350 tokens. A few answers
   like that and the conversation is full.
 - **Everything is sent again.** A tool result stays in the conversation, and the whole conversation is sent to the
-  model on every turn. Ten turns later, those 4,350 tokens have been paid for ten times.
+  model on every turn. Ten turns later, the model has read those 4,350 tokens ten times, and each time costs money.
 - **More text is not more understanding.** A model looking for the cause has to find five lines among 210. It may
   miss them.
 
@@ -35,7 +35,7 @@ printed at the top of each page, and read one page. A cursor in MCP is the same 
 here", so a client reads a long list one page at a time.
 :::
 
-:::step{type=concept title="Cursors, not page numbers" file="06-pagination/src/main/java/com/opsdesk/HistoryStore.java" line="12-45"}
+:::step{type=concept title="Cursors, not page numbers" file="06-pagination/src/main/java/com/opsdesk/HistoryStore.java" line="13-45"}
 MCP's own list methods (`tools/list`, `resources/list`, `resources/templates/list`, `prompts/list`) can return results in
 pages. The specification's rules, from its "Pagination" page:
 
@@ -51,19 +51,35 @@ Why a cursor and not "page 3"? Because the server decides what the cursor means.
 start at 10"; tomorrow it could be "after INC-2002", which keeps working even when new incidents arrive while a client is
 reading. Clients never notice, because they never looked inside.
 
-Does Spring AI page its own lists? We asked Opsdesk for `tools/list` in this lab. Captured:
+Does Spring AI page its own lists? Ask it. Stop the Opsdesk of chapter 5 with **Ctrl+C** in the first tab, and start this
+chapter's Opsdesk there:
 
-```text
-{"n":9,"nextCursor":null,"keys":["tools"]}
+```bash run
+cd /workspace/06-pagination && mvn -q -o spring-boot:run
 ```
 
-Nine tools in about 6,600 bytes, in one page, with no `nextCursor`. That is fine for nine tools. The lists that grow in real
-servers are not the tools but the **data**: incidents, files, orders. Those are your job, inside your tools, with the same
-idea. Open `HistoryStore.java`: 160 incidents resolved before December, `resolved(service)` newest first, and
-`PAGE_SIZE`, which is 10.
+(If the old one keeps running, the new one ends with `Port 8080 was already in use`.) In the second tab, count the tools in
+the answer to `tools/list`, look for a `nextCursor`, and count the bytes of the whole answer:
 
-Check yourself: a client receives `"nextCursor": ""` (an empty string). Is it the last page? (No. The specification says
-an empty string is a valid cursor; only a missing `nextCursor` means the end.)
+```bash run
+cd /workspace/06-pagination
+bash rpc.sh tools/list | jq -c '.result | {n: (.tools | length), nextCursor, keys: keys}'
+bash rpc.sh tools/list | wc -c
+```
+
+```text
+{"n":7,"nextCursor":null,"keys":["tools"]}
+5119
+```
+
+Seven tools in about 5,100 bytes, all in one page, with no `nextCursor`. That is fine for seven tools, and for the nine you
+have at the end of this chapter. (The MCP library also ignores a cursor it never made: ask for `tools/list` with
+`"cursor":"page-3"`, and you get all seven again, not the error of the last rule.) The lists that grow in real servers are
+not the tools but the **data**: incidents, files, orders. Those are your job, inside your tools, with the same idea. Open
+`HistoryStore.java`: 160 incidents resolved before December, `resolved(service)` newest first, and `PAGE_SIZE`, which is 10.
+
+Check yourself: a client receives `"nextCursor": ""` (an empty string). Is it the last page? (No. Only a missing `nextCursor`
+means the end. An empty string is a cursor like any other, as the 2026-07-28 specification says in so many words.)
 :::
 
 :::step{type=example title="Worked example: an opaque cursor in Java"}
@@ -85,29 +101,60 @@ String back = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets
 :::
 
 :::step{type=task task=cursor_pages title="Your turn: pages of past incidents" file="06-pagination/src/main/java/com/opsdesk/HistoryTools.java" line="27-30"}
-Open `HistoryTools.java`, a new class for looking back. Add a read-only tool `incident_history(Service service, String
-cursor)` returning `CallToolResult`:
+Open `HistoryTools.java`, a new class for looking back. Replace the first TODO with a read-only tool named
+`incident_history`. It takes a `service` (a `Service`) and a `cursor`, a text that may be left out, because the first page
+has none.
 
-1. `cursor` is optional (`required = false`): the first page has none.
-2. Take `history.resolved(service.id())` from the cursor's position, `HistoryStore.PAGE_SIZE` at a time. One line per
-   incident, starting with its id, like `INC-2029 SEV3 resolved 2026-11-30: UPI payments not confirmed`.
-3. When more remain, end with: `More: call incident_history again with cursor "<cursor>".` The cursor holds the service
-   and the next position, base64-encoded. On the last page, say that is all.
-4. A cursor that does not decode, or holds another service, gets `Results.error` saying how to start again.
-5. Write the description so a model knows to pass the cursor back unchanged.
+1. It answers with one page of the service's resolved incidents, newest first, `HistoryStore.PAGE_SIZE` of them. Each
+   incident is one line that starts with its id, like
+   `INC-2029 SEV3 resolved 2026-11-30: UPI payments not confirmed`.
+2. When more remain, the page ends with this sentence, with your cursor between the quotes:
+   `More: call incident_history again with cursor "<cursor>".` The last page says that this is all.
+3. The cursor belongs to its service and is opaque: it holds the service and the place where the next page starts,
+   base64-encoded as in the worked example.
+4. A cursor that Opsdesk never made, or one from another service's history, is an error that says how to start again.
+5. The description tells the model to pass the cursor back unchanged.
 
-Restart Opsdesk. Captured in this lab with the finished code, the first page of checkout:
+`history.resolved(...)` takes a service's id and gives all its resolved incidents, newest first.
+
+Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
+
+```bash run
+cd /workspace/06-pagination && mvn -q -o spring-boot:run
+```
+
+In the second tab, ask for the first page of checkout:
+
+```bash run
+cd /workspace/06-pagination && bash wire.sh incident_history '{"service":"CHECKOUT"}'
+```
+
+Captured in this lab with the finished code:
 
 ```text
 checkout: 64 resolved incidents, newest first. Showing 1 to 10.
 INC-2029 SEV3 resolved 2026-11-30: UPI payments not confirmed
 INC-2022 SEV4 resolved 2026-11-27: Cart totals wrong after a coupon
-...
+INC-2021 SEV4 resolved 2026-11-26: Cart totals wrong after a coupon
+INC-2020 SEV3 resolved 2026-11-25: Cart totals wrong after a coupon
+INC-2019 SEV4 resolved 2026-11-25: UPI payments not confirmed
+INC-2012 SEV4 resolved 2026-11-21: Checkout page blank on old phones
+INC-2011 SEV3 resolved 2026-11-20: Checkout page blank on old phones
+INC-2010 SEV2 resolved 2026-11-20: Cart totals wrong after a coupon
+INC-2009 SEV4 resolved 2026-11-19: Cart totals wrong after a coupon
 INC-2002 SEV3 resolved 2026-11-15: Card payments slow for some shops
 More: call incident_history again with cursor "Y2hlY2tvdXQ6MTA".
 ```
 
-(Eight lines left out, marked `...`.) The last page, and search's cursor `c2VhcmNoOjEw` used for checkout:
+Now the last page, and then a cursor from search's history, used for checkout. (These two cursors come from our finished
+Opsdesk: they hold `checkout:60` and `search:10`. If you write something else into your cursors, take one from your own
+pages.)
+
+```bash run
+cd /workspace/06-pagination
+bash wire.sh incident_history '{"service":"CHECKOUT","cursor":"Y2hlY2tvdXQ6NjA"}'
+bash wire.sh incident_history '{"service":"CHECKOUT","cursor":"c2VhcmNoOjEw"}'
+```
 
 ```text
 checkout: 64 resolved incidents, newest first. Showing 61 to 64.
@@ -116,7 +163,7 @@ INC-1872 SEV4 resolved 2026-09-03: Card payments slow for some shops
 INC-1871 SEV4 resolved 2026-09-03: Card payments slow for some shops
 INC-1870 SEV1 resolved 2026-09-02: Card payments slow for some shops
 That is all 64.
-{"content":[{"type":"text","text":"That cursor does not belong to checkout's history. Pass back the cursor from the previous page unchanged, or leave cursor out to start from the first page."}],"isError":true}
+That cursor does not belong to checkout's history. Pass back the cursor from the previous page unchanged, or leave cursor out to start from the first page.
 ```
 
 Press **Check**. It walks every page of checkout's history like a client, then tries a made-up cursor and search's.
@@ -152,17 +199,32 @@ rarely needed by a model. As a resource, a person or a host can open it, and the
 :::
 
 :::step{type=task task=token_budget title="Your turn: concise, detailed, and a budget" file="06-pagination/src/main/java/com/opsdesk/HistoryTools.java" line="32-35"}
-Add a read-only tool `incident_timeline(String id, Detail detail)`:
+Replace the second TODO with a read-only tool named `incident_timeline`. It takes an incident's `id`, and a `detail` (a
+`Detail`) that may be left out.
 
-1. `detail` is optional; left out, it means `CONCISE`.
-2. `CONCISE`: only the key entries, one `line()` each, then a short note: how many key events of how many entries, and
-   that `DETAILED` gives every one.
-3. `DETAILED`: entries oldest first, adding lines while they fit in `TimelineStore.BUDGET` characters (leave room for the
-   note). When some do not fit, end with how many were left out and the full timeline's resource, like
-   `(164 more entries not shown: ... The full timeline is the resource opsdesk://incidents/INC-2041/timeline.)`
-4. An unknown incident gets `Results.error`.
+1. `CONCISE`, or no `detail` at all: only the key entries, one line each. A short note after them says how many key events
+   of how many entries these are, and that `DETAILED` gives every one.
+2. `DETAILED`: every entry, from the oldest on, as long as the answer with its note stays within `TimelineStore.BUDGET`
+   characters. When entries are left out, the note says how many, in the words `N more entries not shown`, and names the
+   resource with the full timeline (`opsdesk://incidents/INC-2041/timeline` for INC-2041). When everything fits, there is no
+   note about left-out entries.
+3. An unknown incident is an error.
 
-Restart Opsdesk. Captured in this lab with the finished code, the concise answer for INC-2041:
+`timelines.timeline(id)` gives the entries of an incident, oldest first, and an empty list for an incident it does not know.
+
+Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
+
+```bash run
+cd /workspace/06-pagination && mvn -q -o spring-boot:run
+```
+
+Then, in the second tab, the concise answer for INC-2041:
+
+```bash run
+cd /workspace/06-pagination && bash wire.sh incident_timeline '{"id":"INC-2041"}'
+```
+
+Captured in this lab with the finished code:
 
 ```text
 09:12 Opened by an alert: card payment timeouts above 2% on checkout.
@@ -173,7 +235,11 @@ Restart Opsdesk. Captured in this lab with the finished code, the concise answer
 (5 key events of 210 entries. Ask with detail DETAILED for every one.)
 ```
 
-And the end of the detailed one (46 entries and the note, 3,920 characters in all):
+And the end of the detailed one (46 entries and the note, 3,920 characters in all; `tail -3` prints the last three lines):
+
+```bash run
+cd /workspace/06-pagination && bash wire.sh incident_timeline '{"id":"INC-2041","detail":"DETAILED"}' | tail -3
+```
 
 ```text
 10:32 Alert: 3.6% of card payments timed out in the last 2 minutes (threshold 2%).
@@ -181,14 +247,19 @@ And the end of the detailed one (46 entries and the note, 3,920 characters in al
 (164 more entries not shown: answers are limited to 4000 characters. The full timeline is the resource opsdesk://incidents/INC-2041/timeline.)
 ```
 
-The concise answer holds everything a postmortem needs, in an eighth of the detailed answer's size. And a value the enum does not have is
-refused before your code runs, as in chapter 2. Captured, with `"detail":"FULL"`:
+The concise answer holds everything a postmortem needs, in an eighth of the detailed answer's size. And a value the enum
+does not have is refused before your code runs, as in chapter 2:
+
+```bash run
+cd /workspace/06-pagination && bash wire.sh incident_timeline '{"id":"INC-2041","detail":"FULL"}'
+```
 
 ```text
 Tool (incident_timeline) input validation failed: Validation failed: JSON schema validation errors: [/detail: does not have a value in the enumeration ["CONCISE", "DETAILED"]]
 ```
 
-Press **Check**. It asks for INC-2041 concise and detailed, and INC-2044 detailed, whose whole timeline fits.
+Press **Check**. It asks for INC-2041 concise and detailed, for INC-2044 detailed, whose whole timeline fits, and for an
+incident that does not exist.
 :::
 
 :::step{type=history title="Sometimes a picture is the short answer"}
@@ -209,7 +280,7 @@ Florence Nightingale's diagram of the causes of death in the British army in the
 A chart is not decoration. For the right question it is the fastest way to the answer.
 :::
 
-:::step{type=concept title="Since chapter 5: pictures in a JSON protocol" file="06-pagination/src/main/java/com/opsdesk/Charts.java" line="20-50"}
+:::step{type=concept title="Since chapter 5: pictures in a JSON protocol" file="06-pagination/src/main/java/com/opsdesk/Charts.java" line="21-49"}
 MCP messages are JSON, and JSON holds text, not bytes. So binary data travels as **base64**: the bytes written with 64
 safe characters, four characters for every three bytes, about a third larger than the original
 (`Base64.getEncoder().encodeToString(bytes)` in Java). Two places carry it:
@@ -222,8 +293,19 @@ safe characters, four characters for every three bytes, about a third larger tha
 Open `Charts.java`: `lineChart(title, values)` draws a line chart with plain Java and returns PNG bytes.
 `error_rate_chart` in `IncidentTools.java` returns that image **and** a text alternative with the facts it shows
 (many models cannot see images, some hosts do not show them, and a screen reader only reads text). And the image is
-small, 480 by 200: a model pays for an image in context, as it does for text. Here is what it returns for checkout,
-decoded:
+small, 480 by 200: a model pays for an image in context, as it does for text. Ask for checkout's, and let `jq` print the
+length of the picture instead of its 7,976 characters of base64:
+
+```bash run
+cd /workspace/06-pagination && bash rpc.sh tools/call '{"name":"error_rate_chart","arguments":{"service":"CHECKOUT"}}' | jq -c '.result.content[] | if .type == "image" then {type, mimeType, data_length: (.data | length)} else . end'
+```
+
+```text
+{"type":"text","text":"checkout error rate, last 24 hours: now 3.8%, peak 4.6% at 09:00."}
+{"type":"image","mimeType":"image/png","data_length":7976}
+```
+
+This is the picture, decoded:
 
 :::photo{src="/lesson-images/mcp-servers/opsdesk-error-chart.png" alt="A line chart titled checkout error rate, 3 December, flat near zero until a sharp rise around 09:00 that stays high for the rest of the day" credit="Opsdesk, captured in this lab" license="Own work" source="this course"}
 The PNG returned by error_rate_chart for checkout, decoded from its base64. Under 6 KB: enough to read a trend, cheap in a model's context.
@@ -231,8 +313,14 @@ The PNG returned by error_rate_chart for checkout, decoded from its base64. Unde
 
 The screenshots engineers attach to incidents are binary too, but they are not answers to questions: they are documents
 that belong to an incident, so they are **resources**. `OpsdeskResources.screenshot` serves them through the template
-`opsdesk://incidents/{id}/screenshot`, returning a `ReadResourceResult` that holds `BlobResourceContents`. Captured in
-this lab, reading INC-2041's (the blob by its length), then INC-2030's, which has none:
+`opsdesk://incidents/{id}/screenshot`, returning a `ReadResourceResult` that holds `BlobResourceContents`. Read INC-2041's
+(again with the length instead of the blob), then INC-2030's, which has none:
+
+```bash run
+cd /workspace/06-pagination
+bash rpc.sh resources/read '{"uri":"opsdesk://incidents/INC-2041/screenshot"}' | jq -c '.result.contents[0] | {uri, mimeType, blob_length: (.blob | length)}'
+bash rpc.sh resources/read '{"uri":"opsdesk://incidents/INC-2030/screenshot"}' | jq -c .error.data
+```
 
 ```text
 {"uri":"opsdesk://incidents/INC-2041/screenshot","mimeType":"image/png","blob_length":6240}
@@ -248,9 +336,9 @@ that do not show them, and screen readers all get the same facts from the text.)
 A client reading `incident_history` notices the cursor `Y2hlY2tvdXQ6MTA` decodes to `checkout:10`. Should it build the
 cursor for page 4 itself, as `checkout:30`?
 :::
-- [ ] Yes, it saves a request
-- [x] No: cursors are opaque, and the server may change what they mean at any time
-- [ ] Only if the page size is 10
+- [ ] Yes: anybody can read and write base64
+- [ ] Yes, as long as it asks for the same service with the same page size
+- [x] No: the server may change what its cursors mean
 :::explain
 The specification says clients must not parse or build cursors. Opsdesk could switch to "after INC-2002" tomorrow; a
 client that built its own cursors would break, and a client that passed them back would not notice.
@@ -261,9 +349,9 @@ client that built its own cursors would break, and a client that passed them bac
 :::question
 A tool cuts its answer at a budget but adds no note. What goes wrong?
 :::
-- [ ] Nothing; shorter is always better
-- [x] The model believes it saw everything, and answers from a part as if it were the whole
-- [ ] The client refuses the result
+- [ ] The client refuses the result, because it is not complete
+- [x] The model takes the part for the whole
+- [ ] Nothing: the model can tell from the last line that something is missing
 :::explain
 An honest cut says what was left out and where the rest is. Then the model can say "the first 46 entries show..." or
 read more, instead of drawing conclusions from a fragment it thinks is complete.

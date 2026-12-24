@@ -24,9 +24,9 @@ public class OpsdeskResources {
         this.timelines = timelines;
     }
 
-    // TODO (task discovery_cache): the policy and the runbooks are the same for everyone and change rarely: add
-    // TODO (task discovery_cache): ttlMs = 3600000 and cacheScope = io.modelcontextprotocol.modern.McpSchema.CacheScope.PUBLIC
-    // TODO (task discovery_cache): to both @McpResource annotations. Leave the screenshots private: they can show customers.
+    // TODO (task discovery_cache): the on-call policy and the runbooks are the same for everyone and change rarely: any cache
+    // TODO (task discovery_cache): may keep them for an hour. Leave the other two as they are: a screenshot can show a customer,
+    // TODO (task discovery_cache): and a timeline grows while people work on the incident.
     @McpResource(uri = "opsdesk://oncall-policy", name = "oncall-policy", title = "On-call policy", mimeType = "text/markdown",
             description = "Kaveri Cloud's on-call rules: how fast to acknowledge, when to page, when to roll back.")
     public String oncallPolicy() {

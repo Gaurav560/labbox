@@ -4,7 +4,10 @@
 #   bash host.sh                                   start, initialize, list tools
 #   bash host.sh runbook_file '{"name":"payments-api-settlement.md"}'
 # Like a real host, it stops at the first line on stdout that is not a JSON-RPC message.
+# Exit code: 0 when every server answered, 1 when one did not.
 set -u
+trap '' PIPE  # a server that is already gone must not end this script too
+STATUS=0
 CONFIG="$(cd "$(dirname "$0")" && pwd)/mcp.json"
 TOOL=${1:-}
 ARGS=${2:-'{}'}
@@ -15,33 +18,46 @@ for name in $(jq -r '.mcpServers | keys[]' "$CONFIG"); do
   mapfile -t args < <(jq -r --arg n "$name" '.mcpServers[$n].args[]?' "$CONFIG")
   echo "host: starting $name: $cmd ${args[*]}  (in $(pwd))"
   coproc SERVER { "$cmd" "${args[@]}" 2>"/tmp/host-$name.stderr"; }
+  PID=$SERVER_PID
+  exec {FROM}<&"${SERVER[0]}" {TO}>&"${SERVER[1]}"  # the server's stdout and stdin
 
   # reply ID: reads stdout until the response with this id; prints it. Fails on a line that is not JSON.
   reply() {
     local line
-    while IFS= read -r -t 60 line <&"${SERVER[0]}"; do
+    while IFS= read -r -t 60 line <&"$FROM"; do
       if ! jq -e . >/dev/null 2>&1 <<<"$line"; then
         echo "host: stdout is not JSON-RPC, giving up on $name. The line was:"; echo "  $line"; return 1
       fi
       if [ "$(jq -r '.id // empty' <<<"$line")" = "$1" ]; then echo "$line"; return 0; fi
     done
-    echo "host: no answer from $name (see /tmp/host-$name.stderr)"; return 1
+    echo "host: no answer from $name. The last lines of its stderr (all of it is in /tmp/host-$name.stderr):"
+    tail -3 "/tmp/host-$name.stderr" | sed 's/^/  /'; return 1
   }
-  send() { printf '%s\n' "$1" >&"${SERVER[1]}"; }
+  send() { printf '%s\n' "$1" >&"$TO"; } 2>/dev/null
 
   send '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"host.sh","version":"1"}}}'
   if init=$(reply 1); then
     echo "host: $name is $(jq -r '.result.serverInfo.name + " " + .result.serverInfo.version' <<<"$init")"
     send '{"jsonrpc":"2.0","method":"notifications/initialized"}'
     send '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
-    tools=$(reply 2) && echo "host: tools: $(jq -r '[.result.tools[].name] | join(", ")' <<<"$tools")"
+    if tools=$(reply 2); then
+      echo "host: tools: $(jq -r '[.result.tools[].name] | join(", ")' <<<"$tools")"
+    else
+      echo "$tools"; STATUS=1
+    fi
     if [ -n "$TOOL" ]; then
       send "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"$TOOL\",\"arguments\":$ARGS}}"
-      out=$(reply 3) && jq -r '.result.content[]? | select(.type == "text") | .text' <<<"$out"
+      if out=$(reply 3); then
+        jq -r '.error.message // empty, (.result.content[]? | select(.type == "text") | .text)' <<<"$out"
+      else
+        echo "$out"; STATUS=1
+      fi
     fi
   else
-    echo "$init"
+    echo "$init"; STATUS=1
   fi
-  kill "$SERVER_PID" 2>/dev/null
-  wait "$SERVER_PID" 2>/dev/null
+  exec {FROM}<&- {TO}>&-
+  kill "$PID" 2>/dev/null
+  wait "$PID" 2>/dev/null
 done
+exit $STATUS

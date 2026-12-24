@@ -12,6 +12,7 @@ import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
@@ -62,7 +63,7 @@ class OpsdeskMcpTest {
     }
 
     @Test
-    void rollbackFromAClientThatCannotAskChangesNothing(@org.springframework.beans.factory.annotation.Autowired DeployStore deploys) {
+    void rollbackFromAClientThatCannotAskChangesNothing(@Autowired DeployStore deploys) {
         var r = client.callTool(new McpSchema.CallToolRequest("rollback_deploy",
                 Map.of("service", "SEARCH", "reason", "a test")));
 

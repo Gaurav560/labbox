@@ -35,10 +35,10 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        // TODO (task api_key): read the Authorization header; unless it is "Bearer " + the key, answer 401 with the header
-        // TODO (task api_key): WWW-Authenticate: Bearer realm="opsdesk" and a short JSON body, and stop. Compare with
-        // TODO (task api_key): MessageDigest.isEqual (constant time), never with equals. Also put the key in the environment:
-        // TODO (task api_key): opsdesk.api-key=${OPSDESK_API_KEY} in application.properties.
+        // TODO (task api_key): only a request that brings the right key may go on. Everybody else gets a 401 that says how to
+        // TODO (task api_key): sign in (header WWW-Authenticate) and why (a short JSON body), and never reaches Opsdesk.
+        // TODO (task api_key): Compare in constant time. The key itself comes from the environment: see opsdesk.api-key in
+        // TODO (task api_key): application.properties.
         chain.doFilter(request, response);
     }
 }

@@ -51,21 +51,34 @@ specification's "Progress" page):
    warning for every report nobody asked for.)
 
 On Streamable HTTP the notifications travel in the same response stream as the result, before it: the reason every
-request accepts `text/event-stream`. Captured in this lab, a 3-hour export with a progress token:
+request accepts `text/event-stream`. Watch it. Stop the Opsdesk of chapter 6 with **Ctrl+C** in the first tab, and start
+this chapter's Opsdesk there:
+
+```bash run
+cd /workspace/07-elicitation && mvn -q -o spring-boot:run
+```
+
+(If the old one keeps running, the new one ends with `Port 8080 was already in use`.) In the second tab, export the last 3
+hours with a progress token (`cut` shortens the long last line):
+
+```bash run
+cd /workspace/07-elicitation && bash rpc.sh tools/call '{"name":"export_logs","arguments":{"service":"CHECKOUT","hours":3},"_meta":{"progressToken":"export-1"}}' | cut -c1-205
+```
 
 ```text
 {"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"export-1","progress":1.0,"total":3.0,"message":"Read hour 1 of 3","_meta":{}}}
 {"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"export-1","progress":2.0,"total":3.0,"message":"Read hour 2 of 3","_meta":{}}}
 {"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"export-1","progress":3.0,"total":3.0,"message":"Read hour 3 of 3","_meta":{}}}
-{"content":[{"type":"text","text":"Exported 225 lines of checkout logs (the last 3 hours of 3 December); 45 card numbers masked. The last five:\n..."}],"isError":false}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Exported 225 lines of checkout logs (the last 3 hours of 3 December); 45 card numbers masked. The last five:\n23:56:32 INFO  order KC-8
 ```
 
 The same method shows the other audience a server has: the people who run it. They get **one** log line per export,
 from an SLF4J logger, with counts instead of the data (line 59), and every log line passes through `Redact.cards`
-before it goes anywhere, so a card number becomes `card **** 4444`. Captured from Opsdesk's log, 24 hours of checkout:
+before it goes anywhere, so a card number becomes `card **** 4444`. Look at the first tab, where Opsdesk writes its log.
+Captured in this lab for the same 3 hours:
 
 ```text
-2026-12-03T19:56:59.016Z  INFO 857 --- [opsdesk] [nio-8080-exec-3] com.opsdesk.ExportTools                  : export_logs service=checkout hours=24 lines=1719 warnings=135 cardNumbersMasked=279
+2026-12-23T21:27:25.931Z  INFO 448 --- [opsdesk] [nio-8080-exec-8] com.opsdesk.ExportTools                  : export_logs service=checkout hours=3 lines=225 warnings=27 cardNumbersMasked=45
 ```
 
 Three habits are behind that line: log a summary, not the data (log storage is paid for by the gigabyte); never log
@@ -121,45 +134,91 @@ Check yourself: why should the question name the versions ("from v413 to v412") 
 :::
 
 :::step{type=example title="Worked example: what the client receives"}
-Only to read. With the finished code, we sent a rollback for search from a client that declared elicitation, using
-`curl`, and answered the question by hand. Captured in this lab, the response stream:
+Only to read; it is not in your project. A tool that calls a team lead's phone, at any hour. Waking somebody up deserves a
+question first:
 
-```text
-{"jsonrpc":"2.0","method":"elicitation/create","id":"31d1901f-7dd9-4249-b1eb-9a0a9fef3d53-0","params":{"message":"Roll search back from v151 to v150 in production? Reason: INC-2041 card timeouts","requestedSchema":{"type":"object","properties":{"confirm":{"type":"boolean"}},"required":["confirm"]},"_meta":{},"mode":"form"}}
-{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"search rolled back from v151 to v150."}],"isError":false}}
+```java
+public record PageConfirmation(boolean confirm) {}
+
+@McpTool(name = "page_lead", title = "Page a team lead", description = "Calls a team lead's phone, at any hour.")
+public CallToolResult pageLead(McpSyncRequestContext ctx, @McpToolParam(description = "The team, like payments") String team) {
+    if (!ctx.elicitEnabled()) {
+        return Results.error("Nobody was paged: this client cannot ask the engineer first.");
+    }
+    var answer = ctx.elicit(e -> e.message("Page the " + team + " lead now? It is 02:10 at night."), PageConfirmation.class);
+    return switch (answer.action()) {
+        case DECLINE -> Results.ok("Nobody was paged: the engineer said no.");
+        case CANCEL -> Results.ok("Nobody was paged: the engineer closed the question.");
+        case ACCEPT -> answer.structuredContent().confirm()
+                ? Results.ok("The " + team + " lead was paged.")
+                : Results.ok("Nobody was paged: the engineer did not tick confirm.");
+    };
+}
 ```
 
-Between the two lines, our script posted the answer `{"action":"accept","content":{"confirm":true}}` with the
-request's id.
+We added it to a copy of Opsdesk, and called it with `answer.sh`, a script in this chapter's folder. It is a client that
+can be asked: it declares elicitation, calls a tool, and answers the question as you tell it to. `<-` is a message from
+Opsdesk, `->` is the answer that goes back. Captured in this lab, with the answers `accept` and `decline`:
+
+```text
+<- {"jsonrpc":"2.0","method":"elicitation/create","id":"632f5a01-b4d6-4e9b-b60e-23dfc9bda475-0","params":{"message":"Page the payments lead now? It is 02:10 at night.","requestedSchema":{"type":"object","properties":{"confirm":{"type":"boolean"}},"required":["confirm"]},"_meta":{},"mode":"form"}}
+-> {"jsonrpc":"2.0","id":"632f5a01-b4d6-4e9b-b60e-23dfc9bda475-0","result":{"action":"accept","content":{"confirm":true}}}
+<- {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"The payments lead was paged."}],"isError":false}}
+<- {"jsonrpc":"2.0","method":"elicitation/create","id":"33c14cf3-33ab-43d5-ac07-7717de083a1f-0","params":{"message":"Page the payments lead now? It is 02:10 at night.","requestedSchema":{"type":"object","properties":{"confirm":{"type":"boolean"}},"required":["confirm"]},"_meta":{},"mode":"form"}}
+-> {"jsonrpc":"2.0","id":"33c14cf3-33ab-43d5-ac07-7717de083a1f-0","result":{"action":"decline"}}
+<- {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Nobody was paged: the engineer said no."}],"isError":false}}
+```
 
 1. The server sent a **request** (it has an `id`) inside the response stream of the client's `tools/call`: MCP is
-   two-way.
-2. `requestedSchema` was built from `RollbackConfirmation`: one required boolean. A host draws it as a checkbox.
-3. Only after the answer did the tool finish and send its result.
+   two-way. The answer carries the same `id`.
+2. `requestedSchema` was built from the record `PageConfirmation`: one required boolean. A host draws it as a checkbox.
+3. Only after the answer did the tool finish and send its result, with the `id` 2 of the original call.
+4. "Accept" only means that the form was sent. Whether the box was ticked is in `structuredContent()`, the filled-in record.
 :::
 
 :::step{type=task task=confirm_rollback title="Your turn: confirm before production" file="07-elicitation/src/main/java/com/opsdesk/IncidentTools.java" line="169-185"}
-In `rollbackDeploy`:
+`rollback_deploy` still acts without asking. Make it ask first. For that, its method needs the request context as well.
 
-1. Add a first parameter `McpSyncRequestContext ctx`.
-2. If `ctx.elicitEnabled()` is false, return `Results.error` saying nothing changed and why. Never roll back
-   unconfirmed.
-3. Ask with `ctx.elicit(e -> e.message(...), RollbackConfirmation.class)`. The message names the service, both versions
-   (`deploys.previous(...)` is the one it goes back to) and the reason.
-4. Switch on `answer.action()`. Roll back only on `ACCEPT` with `confirm` ticked. For `DECLINE`, `CANCEL`, or accept
-   without the tick, return a result that says nothing changed and which version still runs.
+1. A client that cannot ask the engineer: nothing is rolled back, and an error says so, and why.
+2. Every other client is asked, with the form `RollbackConfirmation`. The question says exactly what will happen: the
+   service, the version that runs now, the version it goes back to, and the reason that was given.
+3. The rollback happens only when the engineer accepts **and** has ticked `confirm`. In the three other cases (decline,
+   cancel, accept without the tick) the tool returns a normal result: it says that nothing changed, and which version still
+   runs.
 
-Restart Opsdesk. Captured in this lab with the finished code: the engineer declines storefront's rollback, then a
-client without elicitation (our plain `curl`) asks for one:
+Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
 
-```text
-{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Not rolled back: the engineer declined. storefront still runs v302. Do not try again unless they ask."}],"isError":false}}
-{"content":[{"type":"text","text":"Nothing was changed: rolling back storefront in production needs the engineer's confirmation, and this client cannot ask for it. Ask the engineer to roll back from the deploy console instead."}],"isError":true}
+```bash run
+cd /workspace/07-elicitation && mvn -q -o spring-boot:run
 ```
 
-Both say clearly that nothing happened, so the model cannot report a rollback that never happened. Press **Check**. It
-plays the engineer: accepts for storefront, then declines, cancels and leaves the box unticked for search, and finally
-calls from a client that cannot ask.
+In the second tab, let the engineer decline, then accept. After that, `wire.sh` asks for a rollback: it is a client that
+declares nothing, so it cannot be asked:
+
+```bash run
+cd /workspace/07-elicitation
+bash answer.sh decline rollback_deploy '{"service":"STOREFRONT","reason":"INC-2036 slow shop pages"}'
+bash answer.sh accept rollback_deploy '{"service":"STOREFRONT","reason":"INC-2036 slow shop pages"}'
+bash wire.sh rollback_deploy '{"service":"SEARCH","reason":"INC-2044 stale prices"}'
+```
+
+Captured in this lab with the finished code (the long ids are new in every run):
+
+```text
+<- {"jsonrpc":"2.0","method":"elicitation/create","id":"0caa8a96-7e28-4530-8051-fa1e42f6bfba-0","params":{"message":"Roll storefront back from v302 to v301 in production? Reason: INC-2036 slow shop pages","requestedSchema":{"type":"object","properties":{"confirm":{"type":"boolean"}},"required":["confirm"]},"_meta":{},"mode":"form"}}
+-> {"jsonrpc":"2.0","id":"0caa8a96-7e28-4530-8051-fa1e42f6bfba-0","result":{"action":"decline"}}
+<- {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Not rolled back: the engineer declined. storefront still runs v302. Do not try again unless they ask."}],"isError":false}}
+<- {"jsonrpc":"2.0","method":"elicitation/create","id":"e3e0bebf-115a-4850-bf6f-f939d40b4ab5-0","params":{"message":"Roll storefront back from v302 to v301 in production? Reason: INC-2036 slow shop pages","requestedSchema":{"type":"object","properties":{"confirm":{"type":"boolean"}},"required":["confirm"]},"_meta":{},"mode":"form"}}
+-> {"jsonrpc":"2.0","id":"e3e0bebf-115a-4850-bf6f-f939d40b4ab5-0","result":{"action":"accept","content":{"confirm":true}}}
+<- {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"storefront rolled back from v302 to v301."}],"isError":false}}
+Nothing was changed: rolling back search in production needs the engineer's confirmation, and this client cannot ask for it. Ask the engineer to roll back from the deploy console instead.
+```
+
+`answer.sh` knows two more answers: `cancel`, and `unticked`, which sends the form without the tick. Try them with search.
+When nothing happened, your result says so clearly; otherwise the model could report a rollback that never took place.
+
+Press **Check**. It plays the engineer: accepts for storefront, then declines, cancels and leaves the box unticked for
+search, and finally calls from a client that cannot ask.
 :::
 
 :::step{type=concept title="URL mode: approval somewhere else" file="07-elicitation/src/main/java/com/opsdesk/ApprovalStore.java" line="12-66"}
@@ -172,65 +231,122 @@ change manager signs in and the decision is recorded. URL mode is made for this:
 4. When it is done, the server may send `notifications/elicitation/complete` with the same `elicitationId`, so the
    client can retry.
 
-Open `ApprovalStore.java` and `ApprovalController.java`. `approvals.request(service, change, sessionId)` opens a request
-(like CHG-5012) and remembers which MCP session asked; `approvals.url(a)` is its page; `approvals.approved(service)` finds
-an approved one that no change has used yet; `approvals.use(id)` uses it up. The controller is an ordinary web page with
-an Approve button; on approval it calls `sendElicitationComplete` on Spring AI's `McpSyncServer`, which sends the
-notification to the session that asked.
+(The `elicitationId` and this notification belong to version 2025-11-25. The 2026-07-28 specification removed both: there
+the client learns the outcome by calling again.)
 
-In Java, a URL elicitation is `new McpSchema.ElicitUrlRequest(message, url, elicitationId, null)`, passed to
-`ctx.elicit(...)`. Only send it if the client declared URL mode: `ctx.clientCapabilities().elicitation().url()` is not
-null. Otherwise, put the page's address in an error result, so the person can still open it.
+Follow one rollback of checkout through the whole freeze, with every message in its order:
+
+:::trace{title="One rollback during the freeze"}
+| from | to | message | checkout runs | note |
+|---|---|---|---|---|
+| client | Opsdesk | tools/call rollback_deploy | v413 | the model asks for the rollback |
+| Opsdesk | client | elicitation/create, mode url | v413 | here is the page of approval request CHG-5012 |
+| client | Opsdesk | accept | v413 | the engineer opened the page; nothing is approved yet |
+| Opsdesk | client | result: waiting for approval | v413 | the first tool call is over |
+| change manager | the web page | presses Approve | v413 | outside MCP: the client and the model see nothing of it |
+| Opsdesk | client | notifications/elicitation/complete | v413 | now the client knows that it can try again |
+| client | Opsdesk | tools/call rollback_deploy | v413 | a second call; CHG-5012 is approved, so Opsdesk goes on |
+| Opsdesk | client | elicitation/create, mode form | v413 | roll back from v413 to v412? |
+| client | Opsdesk | accept, confirm ticked | v413 | the engineer says yes |
+| Opsdesk | client | result: rolled back | v412 | and CHG-5012 is used up |
+:::
+
+Open `ApprovalStore.java` and `ApprovalController.java`. `approvals.request(service, change, sessionId)` opens a request
+(like CHG-5012) and remembers which MCP session asked (`ctx.sessionId()` is the session of the call); `approvals.url(a)` is
+its page; `approvals.approved(service)` finds an approved one that no change has used yet; `approvals.use(id)` uses it up.
+The controller is an ordinary web page with an Approve button; on approval it calls `sendElicitationComplete` on Spring AI's
+`McpSyncServer`, which sends the notification to the session that asked.
+
+In Java, a URL elicitation is an `ElicitUrlRequest`, passed to `ctx.elicit(...)`. If the pager of the worked example had a
+sign-in page of its own, the tool could send the engineer there first:
+
+```java
+var can = ctx.clientCapabilities() == null ? null : ctx.clientCapabilities().elicitation();
+if (can != null && can.url() != null) {
+    var opened = ctx.elicit(new McpSchema.ElicitUrlRequest("Sign in to the pager before you call the payments lead.",
+            "https://pager.kaveri.example/requests/PG-7", "PG-7", null));
+}
+```
+
+The four values are the message, the address, the `elicitationId`, and optional extra data (none here). The `if` around it
+matters: a server must not send a URL elicitation to a client that did not declare URL mode, and a client that declared
+nothing has no `elicitation()` at all. For such a client, put the page's address in an error result, so that the person can
+still open it.
 
 Check yourself: the engineer accepts the URL elicitation. Has the change been approved? (No. Accept means the engineer
 agreed to open the page. Approval comes later, on the page, and Opsdesk checks it on the next call.)
 :::
 
 :::step{type=task task=url_approval title="Your turn: the change freeze" file="07-elicitation/src/main/java/com/opsdesk/IncidentTools.java" line="180-181"}
-Before asking the engineer to confirm, handle the freeze:
+During the freeze, `rollback_deploy` needs the change manager's approval before it may ask the engineer to confirm.
+`deploys.frozen(...)` says whether a service is in the freeze.
 
-1. If `deploys.frozen(service.id())` and `approvals.approved(service.id())` is empty: open a request with
-   `approvals.request(service.id(), "roll ... back from ... to ... (reason)", ctx.sessionId())`.
-2. If the client declared URL mode, send `new McpSchema.ElicitUrlRequest(message, approvals.url(a), a.id(), null)` and
-   return a result saying the approval request is open and nothing changed yet. If it did not, return `Results.error`
-   with the page's address.
-3. With an approval, go on to the confirmation as before; after rolling back, `approvals.use(a.id())`, and name the
-   approval in the result.
+1. A frozen service without an approval: open an approval request, with a short text that tells the change manager what is
+   planned. Then send the engineer to its page with a URL elicitation; the request's id is the `elicitationId`. Nothing is
+   rolled back in this call, whatever the engineer does with the page. The answer says that the request is open, and that
+   nothing was changed yet.
+2. A client that did not declare URL mode must not get a URL elicitation. It gets an error that holds the page's address.
+3. A frozen service **with** an approval goes on to the confirmation, as before. After the rollback, the approval is used up
+   (one approval, one change), and the answer names it.
 
-Restart Opsdesk. Captured in this lab with the finished code, the rollback for checkout during the freeze:
+Services outside the freeze work as before.
 
-```text
-{"jsonrpc":"2.0","method":"elicitation/create","id":"827a37d3-e20b-494a-9a90-255786c95d2c-0","params":{"message":"The festival sale change freeze is on: the change manager must approve rolling checkout back from v413 to v412.","url":"http://localhost:8080/approvals/CHG-5012","elicitationId":"CHG-5012","mode":"url"}}
-{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Waiting for approval: CHG-5012 was opened for the change manager. Nothing was changed yet. Once it is approved, call rollback_deploy again."}],"isError":false}}
+Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
+
+```bash run
+cd /workspace/07-elicitation && mvn -q -o spring-boot:run
 ```
 
-Then we pressed Approve on the page. The client's session received, on its listening stream:
+`answer.sh approve` plays two people: the engineer opens the page, and then the change manager presses Approve on it. The
+second command is the call after that:
 
-```text
-{"jsonrpc":"2.0","method":"notifications/elicitation/complete","params":{"elicitationId":"CHG-5012"}}
+```bash run
+cd /workspace/07-elicitation
+bash answer.sh approve rollback_deploy '{"service":"CHECKOUT","reason":"INC-2041 card timeouts"}'
+bash answer.sh accept rollback_deploy '{"service":"CHECKOUT","reason":"INC-2041 card timeouts"}'
 ```
 
-And the next call asked the engineer to confirm, then:
+Captured in this lab with the finished code:
 
 ```text
-{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"checkout rolled back from v413 to v412. Change approval: CHG-5012."}],"isError":false}}
+<- {"jsonrpc":"2.0","method":"elicitation/create","id":"4cb5d0a6-bc5d-44dc-acc1-c124b4d5d825-0","params":{"message":"The festival sale change freeze is on: the change manager must approve rolling checkout back from v413 to v412.","url":"http://localhost:8080/approvals/CHG-5012","elicitationId":"CHG-5012","mode":"url"}}
+-> {"jsonrpc":"2.0","id":"4cb5d0a6-bc5d-44dc-acc1-c124b4d5d825-0","result":{"action":"accept"}}
+<- {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Waiting for approval: CHG-5012 was opened for the change manager. Nothing was changed yet. Once it is approved, call rollback_deploy again."}],"isError":false}}
+   (the change manager presses Approve on http://localhost:8080/approvals/CHG-5012)
+<- {"jsonrpc":"2.0","method":"notifications/elicitation/complete","params":{"elicitationId":"CHG-5012"}}
+<- {"jsonrpc":"2.0","method":"elicitation/create","id":"751deef8-0a9e-46ad-a40e-943fbe4c365e-0","params":{"message":"Roll checkout back from v413 to v412 in production? Reason: INC-2041 card timeouts","requestedSchema":{"type":"object","properties":{"confirm":{"type":"boolean"}},"required":["confirm"]},"_meta":{},"mode":"form"}}
+-> {"jsonrpc":"2.0","id":"751deef8-0a9e-46ad-a40e-943fbe4c365e-0","result":{"action":"accept","content":{"confirm":true}}}
+<- {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"checkout rolled back from v413 to v412. Change approval: CHG-5012."}],"isError":false}}
 ```
 
-You can read the page yourself after a request: `curl localhost:8080/approvals/CHG-5012`. Press
-**Check**. It plays the engineer and the change manager for checkout, then calls for payments-api from a client that
-cannot open URLs.
+Now read the page the change manager saw, and ask for payments-api from a client that cannot open pages:
+
+```bash run
+cd /workspace/07-elicitation
+curl -s -w "\n" localhost:8080/approvals/CHG-5012
+bash wire.sh rollback_deploy '{"service":"PAYMENTS_API","reason":"INC-2038 settlement stuck"}'
+```
+
+```text
+<!doctype html><title>CHG-5012</title><h1>Change approval CHG-5012</h1><p>Festival sale change freeze. Requested: roll checkout back from v413 to v412 (INC-2041 card timeouts)</p><p>Approved.</p>
+Nothing was changed: payments-api is in the festival sale change freeze, so the change manager must approve this rollback first. Approval request CHG-5013 is open at http://localhost:8080/approvals/CHG-5013. Once it is approved, call rollback_deploy again.
+```
+
+(The numbers go up with every request. A restart begins again at CHG-5012.) Press **Check**. It plays the engineer and the
+change manager for checkout, asks for a second rollback with the same approval, then calls for payments-api from clients
+that cannot open pages.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 The engineer presses Cancel on the confirmation form. What should `rollback_deploy` return?
 :::
-- [ ] An error, because the tool failed
-- [x] A result that says nothing was changed and which version still runs
-- [ ] The same question again, until they answer
+- [x] A result: nothing changed, v413 still runs
+- [ ] An error: the rollback did not happen
+- [ ] The same question once more, until the engineer accepts or declines
 :::explain
 Cancel is a valid answer: "not now". The tool worked; the outcome is "no rollback". Say so plainly, with the version
-still running, so the model reports the truth. Asking again in a loop would be harassment.
+still running, so the model reports the truth. A question that comes back at once only teaches people to click yes.
 :::
 :::
 
@@ -238,9 +354,9 @@ still running, so the model reports the truth. Asking again in a loop would be h
 :::question
 Opsdesk needs the engineer's password for the deploy system. Which mode should it use?
 :::
-- [ ] Form mode, with a string field called password
-- [x] URL mode: the person types it on the deploy system's own page
-- [ ] Neither: ask the model for it
+- [ ] Form mode, with a text field named password that the host shows as dots
+- [ ] Neither: the model asks for it in the chat, and sends it as an argument
+- [x] URL mode, with the deploy system's own page
 :::explain
 The specification forbids sensitive information in form mode: what is typed in a form passes through the client, and
 possibly its logs. URL mode keeps it on the page that needs it.
@@ -253,13 +369,14 @@ possibly its logs. URL mode keeps it on the page that needs it.
   ties each approval to the engineer who asked.
 - **URL safety.** The URL must not carry credentials or personal data, and must not be "pre-signed" so that opening it
   grants access: a malicious client could use it. Clients should show the full address before opening it.
-- **The URL-required error.** Instead of a result, a server may answer with error code -32042
-  (`URLElicitationRequiredError`) listing the URL elicitations needed before a retry. Opsdesk sends the elicitation
-  directly, because its clients can.
+- **The URL-required error.** In version 2025-11-25, a server may also answer with error code -32042
+  (`URLElicitationRequiredError`) and list the URL elicitations needed before a retry. Opsdesk sends the elicitation
+  directly, because its clients can. (The 2026-07-28 specification no longer has this error.)
 - **Defaults and enums.** Form fields may have defaults and titled enum options (since 2025-11-25), such as a rollback
   reason picked from a list.
 - **In the 2026 protocol** a server cannot send requests in the middle of a call any more; it returns "input required"
-  and the client calls again with the answer. Chapter 12 shows what that means for a tool written like this one.
+  and the client calls again with the answer. Chapter 12 shows what that means for a tool written like this one. The
+  questions, the three answers and the two modes stay the same.
 - **Spec and docs:** MCP specification 2025-11-25, "Client Features: Elicitation"; Spring AI reference, "MCP Annotations"
   (`McpSyncRequestContext`, `elicit`).
 :::

@@ -24,10 +24,9 @@ public class RunbookFiles {
             description = "Reads one of the teams' runbook files, like payments-api-settlement.md.")
     public CallToolResult runbookFile(McpSyncRequestContext ctx,
                                       @McpToolParam(description = "The file name, like payments-api-settlement.md") String name) {
-        // TODO (task no_roots): roots (the client's folders) are deprecated in the 2026-07-28 specification, and they
-        // TODO (task no_roots): describe the client's disk, not this server's. Read the folder from a setting instead
-        // TODO (task no_roots): (@Value("${opsdesk.runbook-dir}")), and refuse any name that leads outside it: "..",
-        // TODO (task no_roots): absolute paths, symbolic links. On a miss, list the files that exist.
+        // TODO (task no_roots): read the runbooks from the folder on this server that the setting opsdesk.runbook-dir
+        // TODO (task no_roots): names, for every client, without asking for roots. No name may lead outside that folder,
+        // TODO (task no_roots): by any road. When there is no such file, the answer names the runbook files there are.
         if (!ctx.rootsEnabled()) {
             return Results.error("This client shares no roots, so Opsdesk does not know where the runbooks are.");
         }

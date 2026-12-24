@@ -20,8 +20,29 @@ for healthy services too, where there is no worst incident to report.
 Before the new tool, look at what changed in `IncidentTools.java` since chapter 1. Picture an engineer's assistant on a
 busy morning, connected to Opsdesk, GitHub and a database server: perhaps forty tools in all. It reads forty names,
 descriptions and input schemas, and picks one tool and its arguments. It never sees a line of your Java, so what Opsdesk
-**advertises** is all that matters. Here is that list now, exactly as a client receives it from `tools/list` (captured in
-this lab, one tool per line):
+**advertises** is all that matters.
+
+Look at that list the way a client does. Every chapter has a folder of its own, with its own copy of Opsdesk. So first
+stop the Opsdesk of chapter 1, if it is still running: go to the first terminal tab and press **Ctrl+C**. Then start this
+chapter's Opsdesk there:
+
+```bash run
+cd /workspace/02-structured-results && mvn -q -o spring-boot:run
+```
+
+Only one program at a time can listen on port 8080. If the old Opsdesk is still there, the new one stops at once with
+`Web server failed to start. Port 8080 was already in use.` Then stop the old one, and start again.
+
+In the second tab, ask for the tool list. `rpc.sh` lies in this folder next to the `wire.sh` you know. It opens a session,
+sends one MCP message of any kind, and prints the answer as raw JSON. `jq` then keeps the parts that matter here, one tool
+per line:
+
+```bash run
+cd /workspace/02-structured-results
+bash rpc.sh tools/list | jq -c '.result.tools[] | {name, title, description} + (.inputSchema | {properties, required})'
+```
+
+Captured in this lab, before you change anything:
 
 ```text
 {"name":"get_incident","title":"Incident details","description":"Everything about one incident, open or resolved, by its id (like INC-2041): service, severity, status, title, team and when it was opened. Use it after search_incidents, or when the user names an incident.","properties":{"id":{"type":"string","description":"The incident id, like INC-2041"}},"required":["id"]}
@@ -63,7 +84,12 @@ severity is at least as bad as another.
 The parameter's Java **type** decides its schema. A `String` becomes `{"type": "string"}`, and a model may send
 `payments`, `Payments` or `the payments service`. A Java **enum** becomes `{"type": "string", "enum": [...]}`, a closed
 list it must choose from. And something useful happens next: Spring AI **checks every call's arguments against the
-schema** before it runs your method. Captured in this lab, a call with `service` set to `payments`:
+schema** before it runs your method. Be that model for a moment, and send `payments` (in the second tab, with Opsdesk
+running in the first):
+
+```bash run
+cd /workspace/02-structured-results && bash wire.sh search_incidents '{"service":"payments"}'
+```
 
 ```text
 Tool (search_incidents) input validation failed: Validation failed: JSON schema validation errors: [/service: does not have a value in the enumeration ["CHECKOUT", "PAYMENTS_API", "NOTIFICATIONS", "SEARCH", "STOREFRONT"]]
@@ -125,40 +151,70 @@ We added it to a copy of Opsdesk. Captured in this lab: the output schema a clie
 {"content":[{"type":"text","text":"{\"team\":\"platform\",\"until\":\"08:00\",\"engineers\":3}"}],"isError":false,"structuredContent":{"team":"platform","until":"08:00","engineers":3}}
 ```
 
-1. Each record component became a property with a JSON type: `int` is an integer, `String` a string.
+1. Each record component (each field in the brackets) became a property with a JSON type: `int` is an integer, `String` a
+   string.
 2. **Every** component is listed under `required`. Remember that; it matters in a minute.
 3. The result carries the same data twice: as `structuredContent`, and as JSON text in `content`.
+
+Your tool also has to find the *worst* of several severities. Java compares two enum constants by their place in the
+declaration: the one that is written first is the smallest. So the minimum of a stream of constants is the one declared
+first. With an enum of sizes:
+
+```java
+enum Size { SMALL, MEDIUM, LARGE }
+
+Stream.of(Size.LARGE, Size.SMALL).min(Enum::compareTo)                 // Optional[SMALL]
+Stream.of(Size.LARGE, Size.SMALL).min(Enum::compareTo).orElse(null)    // SMALL
+Stream.<Size>empty().min(Enum::compareTo).orElse(null)                 // null
+```
+
+A stream can be empty, and then there is no smallest one. That is why `min` returns an **`Optional`**: a box that holds
+one value, or nothing. `.orElse(null)` opens the box, and gives you `null` when it is empty.
 :::
 
 :::step{type=task task=output_schema title="Your turn: the service_status tool" file="02-structured-results/src/main/java/com/opsdesk/IncidentTools.java" line="43-45"}
-In `IncidentTools`, add a tool:
+In `IncidentTools`, replace the TODO with a tool for the status page:
 
-1. `@McpTool(name = "service_status", title = "Service status", generateOutputSchema = true, description = "...")`, taking
-   `@McpToolParam(...) Service service` and returning a `ServiceStatus`.
-2. Read `store.open(service.id())`. The service is `healthy` when nothing is open; `openIncidents` is the count;
-   the incidents are `IncidentSummary.of(i)` for each, in the store's order (worst first).
-3. `worstSeverity` is the lowest of their severities (`SEV1` is the worst). With a stream of summaries:
-   `.map(IncidentSummary::severity).min(Enum::compareTo)`, which gives an `Optional`.
+1. Its name is `service_status`, its title `Service status`, and its description says what it returns. It takes one
+   argument, a `Service`, and returns a `ServiceStatus`, with the output schema advertised.
+2. It reports the service's **open** incidents: `service` is the service's id (`checkout`), `healthy` is true when nothing
+   is open, `openIncidents` is how many are open, and `incidents` holds an `IncidentSummary` for each, worst first (the
+   order in which `store.open` gives them).
+3. `worstSeverity` is the worst severity among the open incidents; `SEV1` is worse than `SEV2`. When nothing is open, put
+   `null` there for now.
 
-Restart Opsdesk, and ask for checkout's status:
+Stop Opsdesk with **Ctrl+C** in the first tab, and start it again with your tool:
+
+```bash run
+cd /workspace/02-structured-results && mvn -q -o spring-boot:run
+```
+
+Then ask for checkout's status in the second tab:
 
 ```bash run
 cd /workspace/02-structured-results && bash wire.sh service_status '{"service":"CHECKOUT"}'
 ```
 
-`wire.sh` prints the text item, which is the JSON. Captured in this lab, the `structuredContent` a dashboard reads:
+`wire.sh` prints the text item of the result, and that is the JSON a dashboard reads in `structuredContent`. Captured in
+this lab with the finished code:
 
 ```text
 {"service":"checkout","healthy":false,"openIncidents":2,"worstSeverity":"SEV2","incidents":[{"id":"INC-2041","severity":"SEV2","status":"OPEN","title":"Card payments time out for some shops"},{"id":"INC-2043","severity":"SEV3","status":"ACKNOWLEDGED","title":"Coupon codes rejected on the mobile app"}]}
 ```
 
-Press **Check**. It reads the advertised output schema and checkout's structured result. Then try a healthy service,
-`{"service":"NOTIFICATIONS"}`, before you read on.
+Press **Check**. It reads the advertised output schema and checkout's structured result. Then ask for a healthy service,
+before you read on. Notifications has one incident, and that one is resolved:
+
+```bash run
+cd /workspace/02-structured-results && bash wire.sh service_status '{"service":"NOTIFICATIONS"}'
+```
+
+Is that the answer you expected? The next step is about it.
 :::
 
 :::step{type=concept title="Spring AI checks your output too" file="02-structured-results/src/main/java/com/opsdesk/ServiceStatus.java" line="9-13"}
-If you kept `Severity worstSeverity` as it was and passed `null` for a healthy service, notifications gave you this.
-Captured in this lab:
+You asked for a healthy service. The record says `Severity worstSeverity`, your tool passed `null` for it, and the client
+received this instead of a status. Captured in this lab:
 
 ```text
 Tool (service_status) output validation failed: Validation failed: JSON schema validation errors: [/worstSeverity: null found, string expected, /worstSeverity: does not have a value in the enumeration ["SEV1", "SEV2", "SEV3", "SEV4"]]
@@ -166,39 +222,65 @@ Tool (service_status) output validation failed: Validation failed: JSON schema v
 
 Earlier in this chapter you saw that Spring AI checks a call's **arguments** against the input schema. It checks your **result**
 against the output schema as well, and refuses to send a result that breaks its own promise. The schema said, as in the
-worked example, that `worstSeverity` is **required** and is one of the four severities. `null` is neither, so the
+worked example, that the field is **required** and is one of the four severities. `null` is not one of them, so the
 client received an error instead of "notifications is healthy". A status page would show notifications as broken
 because it is fine.
 
 That is the right behaviour: a schema is a contract, and a program that trusts it should never receive something else.
-So the fix belongs in the contract. We tried the obvious ways in this lab, against Spring AI 2.1:
+So the fix belongs in the contract: the type of the field must say that it may be empty. We tried three ways on the worked
+example, in this lab, with Spring AI 2.1. The shift got one more field, `deputy`, the engineer who steps in when the first
+one does not answer. Tonight there is none, so the tool returned an empty `deputy`:
 
-| Field written as | Schema says | Result for a healthy service |
+| Field written as | The schema says | The result without a deputy |
 |---|---|---|
-| `Severity worstSeverity` | required, a severity | error: null found |
-| `@Nullable Severity worstSeverity` | not required, a severity | error: null found (the JSON still has `null`) |
-| `Optional<Severity> worstSeverity` | required, **a severity or null** | valid: `"worstSeverity": null` |
+| `String deputy` | required, a string | error: `/deputy: null found, string expected` |
+| `@Nullable String deputy` | not required, a string | the same error, because the JSON still says `"deputy": null` |
+| `Optional<String> deputy` | required, **a string or null** | valid: `{"team":"platform","deputy":null}` |
 
-`Optional` says, in Java, "this may be empty", and Spring AI turns that into the schema `anyOf: [null, severity]`. The
-client then knows to expect `null`, and the result keeps its promise.
+(`@Nullable` is a label for people and tools: "this may be null". Spring AI reads it as "not required", which is not the
+same as "null is allowed".) `Optional` says "this may be empty" in the type itself, and Spring AI turns that into
+`"type": ["string", "null"]`. The client then knows that `null` can come, and the result keeps its promise. In Java, such
+a field holds `Optional.of("Meera")` or `Optional.empty()`.
 
 Check yourself: why is "refuse to send an invalid result" better than "send it anyway"? (A program that reads the
 result relies on the schema. Sending `null` where the schema promised a severity breaks it later, somewhere far from the
 cause.)
 :::
 
+:::step{type=history title="A form a machine can read, 1890"}
+Data that a machine can read without a person is older than computers. After its census of 1880, the United States Census
+Bureau had more forms than its clerks could count, so in 1888 it held a competition: three contestants processed the same
+old census forms from St. Louis. Herman Hollerith, who had worked there, put each person's answers on a card as punched
+holes, and a machine counted the holes. Once the data was captured, the other two needed 44.5 and 55.5 hours to prepare it
+for counting. Hollerith needed 5.5 hours, and his machines counted the census of 1890.
+
 :::photo{src="/lesson-images/mcp-servers/hollerith-card.webp" alt="A rectangular card printed with rows of numbers and letters, with round holes punched in some positions" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Hollerith_Punched_Card.jpg"}
 A punched card for Herman Hollerith's tabulating machine, built for the 1890 United States census. Every position on the card had one meaning, so a machine could read a person's record without anyone reading it. An output schema makes the same promise about a tool's result.
+:::
+
+It worked because everyone agreed first what each place on the card means. A hole in the wrong place is not "roughly
+right", it is a wrong answer. The same is true for a field in your result, and that is why Spring AI refuses to send one
+that does not fit the schema.
 :::
 
 :::step{type=task task=optional_fields title="Your turn: a valid result for healthy services" file="02-structured-results/src/main/java/com/opsdesk/ServiceStatus.java" line="9-13"}
 Make `ServiceStatus` honest about what may be empty:
 
-1. In `ServiceStatus.java`, change `Severity worstSeverity` to `Optional<Severity> worstSeverity` (import
-   `java.util.Optional`), and delete the TODO.
-2. In `service_status`, pass the `Optional` from `min(...)` directly; for a healthy service it is empty.
+1. In `ServiceStatus.java`, change the type of the one field that can be empty, so that its schema allows `null`, and
+   delete the TODO.
+2. The compiler then points at the line in `service_status` that no longer fits: give the field a value of its new type.
+   (Look again at what `min` returns.)
 
-Restart Opsdesk and ask for a healthy service:
+A healthy service must now get a valid result with `"worstSeverity": null`. A service with open incidents must still show
+its worst severity.
+
+Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
+
+```bash run
+cd /workspace/02-structured-results && mvn -q -o spring-boot:run
+```
+
+Ask for a healthy service in the second tab:
 
 ```bash run
 cd /workspace/02-structured-results && bash wire.sh service_status '{"service":"NOTIFICATIONS"}'
@@ -210,11 +292,18 @@ Captured in this lab with the finished code:
 {"service":"notifications","healthy":true,"openIncidents":0,"worstSeverity":null,"incidents":[]}
 ```
 
-And the schema now says, for that one field:
+And look at what the schema now says about that one field:
+
+```bash run
+cd /workspace/02-structured-results && bash rpc.sh tools/list | jq -c '.result.tools[] | select(.name == "service_status") | .outputSchema.properties.worstSeverity'
+```
 
 ```text
-"worstSeverity":{"anyOf":[{"type":"null"},{"$ref":"#/$defs/Severity"}]}
+{"anyOf":[{"type":"null"},{"$ref":"#/$defs/Severity"}]}
 ```
+
+`anyOf` means that one of the two must fit: `null`, or a `Severity`. (`$ref` points to the list of the four severities,
+which stands once in the same schema.)
 
 Press **Check**. It asks for notifications (healthy), then search (one SEV4) and payments-api (a SEV1), and expects the
 worst severity filled in whenever something is open.
@@ -225,9 +314,9 @@ worst severity filled in whenever something is open.
 A tool returns a record with `generateOutputSchema = true`. What does an old client that ignores `structuredContent`
 receive?
 :::
-- [ ] Nothing; it cannot use the tool
-- [x] The same data as JSON in a text content item
-- [ ] Only the output schema
+- [ ] Nothing: the call ends with an error that asks for a newer client
+- [x] The same data, as JSON in a text item
+- [ ] Only the output schema, so it has to make a second call for the data
 :::explain
 The specification asks servers to put the serialized JSON in a text item too, for backwards compatibility, and Spring
 AI does it for you.
@@ -239,12 +328,13 @@ AI does it for you.
 You add a field `String acknowledgedBy` to `ServiceStatus`, which is `null` until someone acknowledges an incident. What
 happens to `service_status` for checkout?
 :::
-- [ ] Nothing; extra fields are ignored
-- [x] It fails output validation whenever the field is null, until you make it `Optional<String>`
-- [ ] The schema leaves the field out
+- [x] While the field is `null`, the client gets an error instead of the status
+- [ ] The status arrives, and Spring AI leaves the new field out of the schema and the result
+- [ ] The status arrives, with an empty text in place of the `null`
 :::explain
-Every record component becomes a required, non-null property. A value that can be missing must say so in its type, so
-the schema can say so to clients.
+Every record component becomes a required, non-null property, and Spring AI refuses to send a result that breaks the
+schema. A value that can be missing must say so in its type, here `Optional<String>`, so that the schema can say so to
+clients.
 :::
 :::
 
@@ -255,9 +345,10 @@ the schema can say so to clients.
   facts buried in a sentence are easier to get wrong.
 - **Keep schemas stable.** Clients write code against your output schema. Adding an optional field is safe; renaming or
   removing one breaks them, just like renaming a tool.
-- **Other ways to say "may be missing".** Leaving a null field out of the JSON entirely (`@JsonInclude(NON_NULL)`) and
-  marking it not required also produced valid results in our tests; `Optional` keeps the field present and says so in
-  the schema, which most clients find simpler.
+- **Another way to say "may be missing".** You can also leave an empty field out of the JSON entirely: put
+  `@JsonInclude(JsonInclude.Include.NON_NULL)` on the record, and `@Nullable` on the field, so that the schema does not
+  require it. That gave a valid result in our tests, and the first annotation alone did not (`required property 'deputy'
+  not found`). `Optional` keeps the field in every result, so a client always finds it in the same place.
 - **Spec and docs:** MCP specification 2025-11-25, "Tools: Structured Content" and "Output Schema" (added in 2025-06-18);
   Spring AI reference, "MCP Annotations" (`generateOutputSchema`).
 :::

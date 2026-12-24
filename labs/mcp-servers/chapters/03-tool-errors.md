@@ -34,17 +34,29 @@ precisely so that the model can correct itself.
 Open `Results.java`. It builds the two endings of a call: `Results.ok(text)` and `Results.error(text)`, a
 `CallToolResult` with `isError` set. A tool method that returns `CallToolResult` decides for itself which one it is.
 
-Why not just throw an exception? Spring AI does turn an exception into a tool error, but we found a catch in this lab.
-Opsdesk's starter lets `LocalDate.parse` throw. Captured in this lab:
+Why not just throw an exception? Spring AI does turn an exception into a tool error, but with a catch. In this chapter's
+Opsdesk, `incidents_between` still lets `LocalDate.parse` throw, so you can see what a model gets then. Stop the Opsdesk
+of chapter 2 with **Ctrl+C** in the first tab, and start this chapter's Opsdesk there:
+
+```bash run
+cd /workspace/03-tool-errors && mvn -q -o spring-boot:run
+```
+
+(If the old one keeps running, the new one ends with `Port 8080 was already in use`, and your commands still reach the old
+one.) In the second tab, send the word the engineer used:
+
+```bash run
+cd /workspace/03-tool-errors && bash wire.sh incidents_between '{"from":"yesterday","to":"2026-12-03"}'
+```
 
 ```text
 Text 'yesterday' could not be parsed at index 0
 Text 'yesterday' could not be parsed at index 0
 ```
 
-The message arrives **twice**, and it is Java's message, written for a Java programmer. Spring AI 2.1 repeats a thrown
-exception's message in the error text (developers have reported it on GitHub). Returning `Results.error(...)` gives you
-one message, in your words.
+The message arrives **twice**, and it is Java's message, written for a Java programmer. Spring AI 2.1 repeats the message
+of a thrown exception. That was reported as a bug in September 2026 (GitHub issue 6948), and it is still open in December.
+Returning `Results.error(...)` gives you one message, in your words.
 
 Check yourself: a tool gets `"payments"` where only `PAYMENTS_API` is allowed. Is that a protocol error or a tool error?
 (A tool error: the input is wrong, and the model can fix it. Spring AI's schema check from chapter 2 already answers
@@ -91,27 +103,55 @@ We added it to a copy of Opsdesk. Captured in this lab, the full results of a wr
 1. Both are normal results; only `isError` differs. The model sees the first and tries again with a real team.
 2. The error names what was sent and lists what is valid, in one sentence.
 3. Nothing was thrown, so the message arrives once.
-:::
 
-:::step{type=task task=helpful_errors title="Your turn: dates a model can correct" file="03-tool-errors/src/main/java/com/opsdesk/IncidentTools.java" line="78-89"}
-`incidents_between` (line 83) lists every incident opened between two days. Make its failures helpful:
+Your tool has one more difficulty: the method that reads a date throws by itself when the text is not a date. Then a small
+helper is useful, which catches the exception and gives back `null` instead. This one does it for numbers:
 
-1. Parse each date without throwing: catch `DateTimeParseException` (in a small helper that returns `null` for a bad
-   date, for example).
-2. For a bad `from` or `to`, return `Results.error(...)` that names the argument, quotes what was sent, shows the format
-   with an example (`2026-12-03`), and gives today's date: `TODAY.get()`.
-3. If `from` is after `to`, return an error that says so, with both dates.
-
-Restart Opsdesk, then:
-
-```bash run
-cd /workspace/03-tool-errors && bash wire.sh incidents_between '{"from":"yesterday","to":"2026-12-03"}'; bash wire.sh incidents_between '{"from":"2026-12-03","to":"2026-12-01"}'; bash wire.sh incidents_between '{"from":"2026-12-01","to":"2026-12-03"}'
+```java
+private static Integer number(String text) {
+    try {
+        return Integer.parseInt(text);
+    } catch (NumberFormatException e) {
+        return null;
+    }
+}
 ```
 
-Captured in this lab with the finished code (the date in the first line is the day we ran it):
+`number("42")` gives 42, and `number("forty-two")` gives `null`. The caller sees the `null` and decides what to answer.
+:::
+
+:::step{type=task task=helpful_errors title="Your turn: dates a model can correct" file="03-tool-errors/src/main/java/com/opsdesk/IncidentTools.java" line="78-88"}
+`incidents_between` (line 83) lists every incident opened between two days. `LocalDate.parse(text)` reads a date like
+2026-12-03 and throws a `DateTimeParseException` for anything else. Make three failures helpful. Each of them comes back
+once, as an error in your own words:
+
+1. A `from` that is not a date. The error names the argument, quotes what was sent, shows the format with an example
+   (`2026-12-03`), and gives today's date (`TODAY.get()`).
+2. A `to` that is not a date. The same four things, and it names `to`, not `from`.
+3. A `from` that is later than `to`. The error says so, and shows both dates.
+
+A correct pair of dates must still give the list of incidents. Stop Opsdesk with **Ctrl+C** in the first tab, and start it
+again:
+
+```bash run
+cd /workspace/03-tool-errors && mvn -q -o spring-boot:run
+```
+
+Then try all four cases in the second tab:
+
+```bash run
+cd /workspace/03-tool-errors
+bash wire.sh incidents_between '{"from":"yesterday","to":"2026-12-03"}'
+bash wire.sh incidents_between '{"from":"2026-12-01","to":"03/12/2026"}'
+bash wire.sh incidents_between '{"from":"2026-12-03","to":"2026-12-01"}'
+bash wire.sh incidents_between '{"from":"2026-12-01","to":"2026-12-03"}'
+```
+
+Captured in this lab with the finished code ("Today" is the day we ran it):
 
 ```text
-from must be a date written like 2026-12-03 (year-month-day). You sent "yesterday". Today is 2026-12-04 in Bengaluru.
+from must be a date written like 2026-12-03 (year-month-day). You sent "yesterday". Today is 2026-12-24 in Bengaluru.
+to must be a date written like 2026-12-03 (year-month-day). You sent "03/12/2026". Today is 2026-12-24 in Bengaluru.
 from (2026-12-03) is after to (2026-12-01). Swap them: from is the first day.
 INC-2030 SEV3 resolved: Order SMS delayed by up to 20 minutes (team platform, since 2026-12-01T18:22)
 INC-2036 SEV2 resolved: Shop pages slow in the evening rush (team platform, since 2026-12-02T19:48)
@@ -121,13 +161,12 @@ INC-2043 SEV3 acknowledged: Coupon codes rejected on the mobile app (team growth
 INC-2044 SEV4 open: Search shows yesterday's prices for some products (team growth, since 2026-12-03T11:05)
 ```
 
-Press **Check**. It sends a word, a date in another format and a reversed range, and reads each error as a model would:
-once, with the argument, the value, the format and today's date.
+Press **Check**. It sends a word, a date in another format and a reversed range, and reads each error as a model would.
 :::
 
-:::step{type=concept title="Did you mean...?" file="03-tool-errors/src/main/java/com/opsdesk/IncidentTools.java" line="47-67"}
-`get_incident` has the other common failure: an id that does not exist. Today it answers `No incident INC-2042.`, as a
-normal result, not an error. The model is told nothing is wrong, and nothing about what to do next.
+:::step{type=concept title="Did you mean...?" file="03-tool-errors/src/main/java/com/opsdesk/IncidentTools.java" line="47-66"}
+`get_incident` has the other common failure: an id that does not exist. For now it answers `No incident INC-2042.`, as a
+normal result, not an error. The model is told that nothing is wrong, and nothing about what to do next.
 
 Incident ids are typed by people and copied by models; one digit off is the usual mistake. So the most useful thing an
 error can do is offer the nearest real ids, the way a search engine says "did you mean". `closest(id)` (line 54) is
@@ -141,17 +180,29 @@ The catalogue room of the National Library in Jerusalem, 1961. A reader who look
 :::
 :::
 
-:::step{type=task task=close_matches title="Your turn: close matches for an unknown id" file="03-tool-errors/src/main/java/com/opsdesk/IncidentTools.java" line="47-52"}
-Change `getIncident` to return `CallToolResult`:
+:::step{type=task task=close_matches title="Your turn: close matches for an unknown id" file="03-tool-errors/src/main/java/com/opsdesk/IncidentTools.java" line="47-51"}
+Let `get_incident` (line 49) tell a real id from an unknown one. So its method can no longer return a `String`: it must
+return a result that is either a success or an error.
 
-1. For a real id, `Results.ok(details(incident))`.
-2. For an unknown id, `Results.error(...)` that names the id, shows what ids look like (`INC-2041`), and lists
-   `closest(id)`.
+1. A real id is a success, with the same details as before.
+2. An unknown id is an error. It names the id that was sent, shows what an id looks like (`INC-2041`), and lists the
+   closest real ids.
 
-Restart Opsdesk, then:
+`store.find(id)` gives you an `Optional`, the box from chapter 2: `isPresent()` says whether an incident is in it, and
+`get()` takes it out.
+
+Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
 
 ```bash run
-cd /workspace/03-tool-errors && bash wire.sh get_incident '{"id":"INC-2042"}'; bash wire.sh get_incident '{"id":"2038"}'
+cd /workspace/03-tool-errors && mvn -q -o spring-boot:run
+```
+
+Then, in the second tab:
+
+```bash run
+cd /workspace/03-tool-errors
+bash wire.sh get_incident '{"id":"INC-2042"}'
+bash wire.sh get_incident '{"id":"2038"}'
 ```
 
 Captured in this lab with the finished code:
@@ -169,9 +220,9 @@ first in the list. Press **Check**. It asks for INC-2042, for a bare "2038", and
 :::question
 Why return a bad date as a tool error (`isError: true`) instead of a JSON-RPC protocol error?
 :::
-- [ ] Protocol errors are not allowed in MCP
-- [x] A tool error goes back to the model as a result, so the model can read it and correct the call
-- [ ] Tool errors are faster
+- [ ] A protocol error ends the session, so the client has to say hello again
+- [ ] A protocol error has a number but no text, so nobody could read it
+- [x] The model gets to read a tool error, so it can correct the date and call again
 :::explain
 Protocol errors are for the client program and may never reach the model. Input mistakes are the model's to fix, so the
 specification asks for them as tool errors.
@@ -182,12 +233,12 @@ specification asks for them as tool errors.
 :::question
 Which error helps a model most when it sends `from: "next friday"`?
 :::
-- [ ] `Invalid input`
-- [ ] `java.time.format.DateTimeParseException: Text 'next friday' could not be parsed`
-- [x] `from must be a date written like 2026-12-03. You sent "next friday". Today is 2026-12-04.`
+- [ ] `java.time.format.DateTimeParseException: Text 'next friday' could not be parsed at index 0`
+- [x] `from must be a date like 2026-12-03. You sent "next friday". Today is 2026-12-04.`
+- [ ] `The request could not be processed. Check your input and try again, or ask the Opsdesk team for help.`
 :::explain
-Only the last one says which argument, what was wrong, what is expected and what today is, so the model can work out the
-right date itself.
+It says which argument is wrong, what was sent, what is expected and what today is, so the model can work out the right
+date by itself. The exception repeats the bad text, but it names neither the argument nor the format nor the day.
 :::
 :::
 

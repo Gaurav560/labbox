@@ -27,17 +27,32 @@ and the person using it. Four of them matter:
 | `idempotentHint` | calling it again with the same arguments has no further effect | retry it safely after a timeout |
 | `openWorldHint` | it reaches outside the server's own world (the internet, other companies' systems) | treat its results with more care |
 
-Now look at what Opsdesk tells clients about its harmless search. Captured in this lab, from `tools/list`:
+Now look at what Opsdesk tells clients about its four harmless read tools. Stop the Opsdesk of chapter 3 with **Ctrl+C**
+in the first tab, and start this chapter's Opsdesk there:
+
+```bash run
+cd /workspace/04-honest-writes && mvn -q -o spring-boot:run
+```
+
+(If the old one keeps running, the new one ends with `Port 8080 was already in use`.) In the second tab, ask for every
+tool's name and annotations:
+
+```bash run
+cd /workspace/04-honest-writes && bash rpc.sh tools/list | jq -c '.result.tools[] | {name, annotations}'
+```
 
 ```text
+{"name":"get_incident","annotations":{"title":"","readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}}
+{"name":"incidents_between","annotations":{"title":"","readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}}
 {"name":"search_incidents","annotations":{"title":"","readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}}
+{"name":"service_status","annotations":{"title":"","readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}}
 ```
 
 When you do not set annotations, Spring AI uses the specification's defaults, and the defaults are chosen to be
 **cautious**: assume a tool may change things, may destroy them, cannot be retried and talks to the outside world. That
 is the safe assumption for a client that knows nothing, and the wrong description of a search. A careful host would ask
-the engineer "are you sure?" before every search: an assistant that cries wolf on every call teaches people to click
-"yes" without reading, which is worse than no question at all.
+the engineer "are you sure?" before every search. People who must answer that question all day learn to click "yes"
+without reading, and that is worse than no question at all.
 
 In Spring AI the hints go on `@McpTool`: `annotations = @McpTool.McpAnnotations(readOnlyHint = ..., destructiveHint = ...,
 idempotentHint = ..., openWorldHint = ...)`.
@@ -47,8 +62,8 @@ a second identical call changes nothing.)
 :::
 
 :::step{type=concept title="Hints, not guarantees"}
-One sentence in the specification matters more than the table: clients **should not rely on annotations** from a server
-they do not trust. A malicious server can label a tool that deletes everything as read-only.
+One sentence in the specification matters more than the table: clients "MUST consider tool annotations to be untrusted
+unless they come from trusted servers". A malicious server can label a tool that deletes everything as read-only.
 
 So annotations are a promise from an honest server to an honest client. They help a good host ask the right questions
 and skip the useless ones. They do not protect anything: when the stakes are real, the server itself must check, as you
@@ -90,20 +105,37 @@ We added it to a copy of Opsdesk. Captured in this lab, what a client sees:
 :::step{type=task task=idempotent_ack title="Your turn: read-only labels, and a safe acknowledge" file="04-honest-writes/src/main/java/com/opsdesk/IncidentTools.java" line="127-130"}
 Two changes in `IncidentTools`:
 
-1. Give the four read tools (`search_incidents`, `get_incident`, `service_status`, `incidents_between`) honest
-   annotations: `annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false)`.
-2. Add `acknowledge_incident(String id, String engineer)`, returning `CallToolResult`:
-   - unknown id: an error with close matches, as in chapter 3;
-   - already resolved: an error ("nothing to acknowledge");
-   - already acknowledged: `Results.ok` saying who acknowledged it (`store.acknowledgedBy(id)`, or "the <team> team" when
-     Opsdesk does not know) and that nothing changed;
-   - otherwise `store.acknowledge(id, engineer)` and say so.
-   Label it: not read-only, not destructive, idempotent, not open-world.
+1. Give the four read tools (`search_incidents`, `get_incident`, `service_status`, `incidents_between`) true
+   annotations: each of them only reads, destroys nothing, and stays inside Opsdesk's own data.
+2. Replace the TODO with a tool named `acknowledge_incident`. It takes the incident's `id` and the name of the `engineer`
+   who takes it, and it returns a success or an error, as the table below says. Its labels: it changes something, destroys
+   nothing, is safe to repeat, and stays inside Opsdesk.
 
-Restart Opsdesk, then:
+| The incident | What `acknowledge_incident` answers |
+|---|---|
+| is open | a success: it is now acknowledged by this engineer |
+| is already acknowledged | a success that says **who** has it, and that nothing changed |
+| is resolved | an error: there is nothing to acknowledge |
+| does not exist | an error with the closest ids, as in chapter 3 |
+
+`IncidentStore` has the two methods you need. `acknowledge(id, engineer)` marks the incident. `acknowledgedBy(id)` gives an
+`Optional` with the engineer's name. It is empty for INC-2043, which was acknowledged before Opsdesk kept names: then
+answer with the incident's own team, "the growth team". An incident's `status()` is a text: `OPEN`, `ACKNOWLEDGED` or
+`RESOLVED`.
+
+Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
 
 ```bash run
-cd /workspace/04-honest-writes && bash wire.sh acknowledge_incident '{"id":"INC-2041","engineer":"meera"}'; bash wire.sh acknowledge_incident '{"id":"INC-2041","engineer":"kabir"}'; bash wire.sh acknowledge_incident '{"id":"INC-2043","engineer":"kabir"}'
+cd /workspace/04-honest-writes && mvn -q -o spring-boot:run
+```
+
+Then, in the second tab, two engineers want the same incident:
+
+```bash run
+cd /workspace/04-honest-writes
+bash wire.sh acknowledge_incident '{"id":"INC-2041","engineer":"meera"}'
+bash wire.sh acknowledge_incident '{"id":"INC-2041","engineer":"kabir"}'
+bash wire.sh acknowledge_incident '{"id":"INC-2043","engineer":"kabir"}'
 ```
 
 Captured in this lab with the finished code:
@@ -114,8 +146,12 @@ INC-2041 was already acknowledged by meera. Nothing changed.
 INC-2043 was already acknowledged by the growth team. Nothing changed.
 ```
 
-Kabir's call did not take the incident from Meera: that is what idempotent means in practice. Press **Check**. It reads
-every tool's annotations, then acknowledges twice, a resolved incident and an unknown one.
+Kabir's call did not take the incident from Meera: that is what idempotent means in practice. Opsdesk keeps its incidents
+in memory only, so a restart brings back the first state. If your first line says "already acknowledged", you have run the
+commands before; restart Opsdesk to begin again.
+
+Press **Check**. It starts a fresh Opsdesk of its own, reads every tool's annotations, then acknowledges twice, and tries a
+resolved incident and an unknown one.
 :::
 
 :::step{type=concept title="A rollback, labelled for what it is" file="04-honest-writes/src/main/java/com/opsdesk/DeployStore.java" line="16-49"}
@@ -136,18 +172,29 @@ once."
 :::
 
 :::step{type=task task=destructive_rollback title="Your turn: rollback_deploy" file="04-honest-writes/src/main/java/com/opsdesk/IncidentTools.java" line="132-135"}
-Add `rollback_deploy(Service service, String reason)`, returning `CallToolResult`:
+Replace the second TODO with a tool named `rollback_deploy`. It takes a `service` (a `Service`) and a `reason` (a text),
+and returns a success or an error. `IncidentTools` already has the `DeployStore`, in its field `deploys`.
 
-1. A blank reason is an error: the reason goes in the deploy log (suggest an incident id).
-2. If `deploys.previous(service.id())` is empty, an error naming the only version: nothing to roll back to.
-3. Otherwise `deploys.rollBack(...)`, and say from which version to which.
-4. Label it: not read-only, **destructive**, **not idempotent**, not open-world; and say in the description that each
-   call goes back one more version.
+1. Without a reason (an empty text, or only spaces) nothing is rolled back: an error asks for one, because the reason goes
+   in the deploy log.
+2. A service with only one version is an error too. It names that version: there is nothing to roll back to.
+3. Otherwise the service goes back one version, and the answer says from which version to which. (`rollBack` returns the
+   version that runs *afterwards*.)
+4. Its labels are the four answers above, and its description says that each call goes back one more version.
 
-Restart Opsdesk, then:
+Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
 
 ```bash run
-cd /workspace/04-honest-writes && bash wire.sh rollback_deploy '{"service":"CHECKOUT","reason":"INC-2041 card timeouts"}'; bash wire.sh rollback_deploy '{"service":"CHECKOUT","reason":"still failing"}'; bash wire.sh rollback_deploy '{"service":"NOTIFICATIONS","reason":"test"}'
+cd /workspace/04-honest-writes && mvn -q -o spring-boot:run
+```
+
+Then, in the second tab, roll checkout back twice, and try notifications:
+
+```bash run
+cd /workspace/04-honest-writes
+bash wire.sh rollback_deploy '{"service":"CHECKOUT","reason":"INC-2041 card timeouts"}'
+bash wire.sh rollback_deploy '{"service":"CHECKOUT","reason":"still failing"}'
+bash wire.sh rollback_deploy '{"service":"NOTIFICATIONS","reason":"test"}'
 ```
 
 Captured in this lab with the finished code:
@@ -158,20 +205,21 @@ checkout rolled back from v412 to v411.
 notifications runs v20, its only version. There is nothing to roll back to.
 ```
 
-Two calls, two versions back: exactly why the label says not idempotent. Press **Check**. It reads the annotations, then
-calls the tool without a reason, twice for checkout, and for notifications.
+Two calls, two versions back: exactly why the label says not idempotent. (Run them once more, and checkout has only `v411`
+left. A restart brings `v413` back.) Press **Check**. It reads the annotations, then calls the tool without a reason,
+twice for checkout, and for notifications.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 A tool has no annotations at all. What does a client assume about it?
 :::
-- [ ] That it is read-only
-- [x] The cautious defaults: it may change and destroy things, cannot be retried, and reaches the outside world
-- [ ] Nothing; the tool cannot be called
+- [x] The worst: it may change and destroy things, and a repeat is not safe
+- [ ] The best: it only reads, so it can be called and repeated without asking anybody
+- [ ] Nothing: the client leaves a tool without annotations out of its list
 :::explain
-The specification's defaults assume the worst, which is safe for a client but makes a careful host ask about harmless
-tools. Set every hint on purpose.
+The specification's defaults are cautious: the tool may write, may destroy, cannot be repeated safely, and reaches the
+outside world. That is safe for a client, but it makes a careful host ask about harmless tools. Set every hint on purpose.
 :::
 :::
 
@@ -180,12 +228,13 @@ tools. Set every hint on purpose.
 A server you have never heard of offers `delete_all_backups` labelled `readOnlyHint: true`. What should a client do with
 that label?
 :::
-- [ ] Trust it; the server said so
-- [x] Not rely on it: annotations from an untrusted server are only hints
-- [ ] Refuse every tool from that server
+- [ ] Trust it: MCP checks that a tool's labels are true before the list is sent
+- [ ] Hide it, and call the tool without asking anybody, because it only reads
+- [x] Not rely on it: the label is the server's own word, and the server may not be honest
 :::explain
-Annotations describe an honest server's tools; they are not a security control. The specification tells clients not to
-rely on them from untrusted servers. Real protection is checks on the server and confirmations in the host.
+Annotations describe an honest server's tools. Nobody checks them, so they are not a security control, and the
+specification tells clients to treat them as untrusted unless they trust the server. Real protection is checks on the
+server and confirmations in the host.
 :::
 :::
 

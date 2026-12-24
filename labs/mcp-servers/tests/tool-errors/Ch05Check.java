@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -38,6 +39,22 @@ class Ch05Check {
         return lines.size() > 1 && lines.stream().distinct().count() < lines.size();
     }
 
+    static final String TWICE = "the error text says the same thing twice: that is what a thrown exception does in Spring AI 2.1. "
+            + "Return Results.error(...) instead of letting the exception out of your method.";
+
+    /** What a model would miss in an error about one bad date, or null when everything is there. */
+    static String missing(String error, String argument, String sent, String today) {
+        if (!error.matches("(?s).*(?<![A-Za-z])" + argument + "(?![A-Za-z]).*")) return "the name of the argument (" + argument + ")";
+        if (!error.contains(sent)) return "what was sent (" + sent + ")";
+        if (!error.contains(today)) return "today's date (" + today + ", from TODAY.get())";
+        String rest = error.replace(sent, "");
+        long dates = Pattern.compile("\\d{4}-\\d{2}-\\d{2}").matcher(rest).results().count();
+        boolean format = dates > 1
+                || rest.matches("(?is).*(year|y{2,4})\\W{0,3}(month|m{2})\\W{0,3}(day|d{2}).*")
+                || rest.matches("(?is).*(like|such as|e\\.g\\.|example|written|format)[^.]{0,20}\\d{4}-\\d{2}-\\d{2}.*");
+        return format ? null : "the format with an example (like 2026-12-03)";
+    }
+
     McpSchema.CallToolResult between(McpSyncClient c, String from, String to) {
         return c.callTool(new McpSchema.CallToolRequest("incidents_between", Map.of("from", from, "to", to)));
     }
@@ -60,24 +77,39 @@ class Ch05Check {
                     return;
                 }
                 if (doubled(b)) {
-                    R.fail("helpful_errors", "the error text says the same thing twice: that is what a thrown exception does in Spring AI 2.1. "
-                            + "Return Results.error(...) instead of letting LocalDate.parse throw.", "one clear message", b);
+                    R.fail("helpful_errors", TWICE, "one clear message", b);
                     return;
                 }
-                if (!b.contains("from") || !b.contains("yesterday") || !b.matches("(?s).*\\d{4}-\\d{2}-\\d{2}.*") || !b.contains(today)) {
-                    R.fail("helpful_errors", "the error should name the argument (from), quote what was sent, show the format with an example, "
-                            + "and give today's date (" + today + ") so the model can work out \"yesterday\" itself.", "all four", b);
+                String gap = missing(b, "from", "yesterday", today);
+                if (gap != null) {
+                    R.fail("helpful_errors", "the error about from \"yesterday\" leaves out " + gap + ". A model can only use what is written in the "
+                            + "error.", "the argument, what was sent, the format with an example, and today's date", b);
                     return;
                 }
                 var badTo = between(c, "2026-12-01", "03/12/2026");
-                if (!Boolean.TRUE.equals(badTo.isError()) || !text(badTo).contains("to") || !text(badTo).contains("03/12/2026")) {
-                    R.fail("helpful_errors", "a bad to date needs the same kind of error, naming to.", "an error about to", text(badTo));
+                String t = text(badTo);
+                if (!Boolean.TRUE.equals(badTo.isError())) {
+                    R.fail("helpful_errors", "to \"03/12/2026\" should come back as a tool error too, as from \"yesterday\" does.", "an error", t);
+                    return;
+                }
+                if (doubled(t)) {
+                    R.fail("helpful_errors", TWICE, "one clear message about to", t);
+                    return;
+                }
+                gap = missing(t, "to", "03/12/2026", today);
+                if (gap != null) {
+                    R.fail("helpful_errors", "the error about to \"03/12/2026\" leaves out " + gap + ".",
+                            "the argument, what was sent, the format with an example, and today's date", t);
                     return;
                 }
                 var backwards = between(c, "2026-12-03", "2026-12-01");
                 String w = text(backwards);
                 if (!Boolean.TRUE.equals(backwards.isError()) || !w.contains("2026-12-03") || !w.contains("2026-12-01")) {
                     R.fail("helpful_errors", "when from is after to, return an error that says so, with both dates.", "an error about the order", w);
+                    return;
+                }
+                if (doubled(w)) {
+                    R.fail("helpful_errors", TWICE, "one clear message about the order", w);
                     return;
                 }
                 R.pass("helpful_errors", "Bad dates now come back once, as tool errors that say which argument, what was sent, the format "
@@ -94,6 +126,10 @@ class Ch05Check {
                 String m = text(miss);
                 if (!Boolean.TRUE.equals(miss.isError())) {
                     R.fail("close_matches", "an unknown id should be a tool error (isError true), not a normal answer: return Results.error(...).", "isError true", m);
+                    return;
+                }
+                if (doubled(m)) {
+                    R.fail("close_matches", TWICE, "one clear message", m);
                     return;
                 }
                 if (!m.contains("INC-2042") || !m.contains("INC-2041") || !m.contains("INC-2043")) {

@@ -31,7 +31,7 @@ new_session() {
       params: {protocolVersion: $v, capabilities: {}, clientInfo: {name: "wire.sh", version: "1.0"}}}')
   id=$(curl -s -D - -o /dev/null "$URL" "${HEADERS[@]}" -d "$init" | tr -d '\r' | sed -n 's/^[Mm][Cc][Pp]-[Ss]ession-[Ii][Dd]: //p')
   if [ -z "$id" ]; then
-    echo "error: no MCP server answered at $URL" >&2
+    echo "error: $URL opened no session. Is Opsdesk running? From chapter 12 on it has no sessions: use modern.sh." >&2
     exit 1
   fi
   post '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$id" > /dev/null

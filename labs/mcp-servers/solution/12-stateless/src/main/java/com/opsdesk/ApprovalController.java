@@ -3,6 +3,8 @@ package com.opsdesk;
 import io.modelcontextprotocol.server.McpSyncServer;
 import io.modelcontextprotocol.spec.McpSchema;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class ApprovalController {
+
+    private static final Logger log = LoggerFactory.getLogger(ApprovalController.class);
 
     private final ApprovalStore approvals;
     private final ObjectProvider<McpSyncServer> mcp;
@@ -37,7 +41,16 @@ public class ApprovalController {
     @PostMapping(value = "/approvals/{id}/approve", produces = MediaType.TEXT_HTML_VALUE)
     public String approve(@PathVariable String id) {
         var a = approvals.approve(id);
-        mcp.ifAvailable(server -> server.sendElicitationComplete(a.sessionId(), new McpSchema.ElicitationCompleteNotification(a.id())));
+        mcp.ifAvailable(server -> tell(server, a));
         return "<!doctype html><p>" + a.id() + " approved. You can close this page.</p>";
+    }
+
+    /** Tells the client that asked. It may be gone, or not listening: the approval counts all the same. */
+    private static void tell(McpSyncServer server, ApprovalStore.Approval a) {
+        try {
+            server.sendElicitationComplete(a.sessionId(), new McpSchema.ElicitationCompleteNotification(a.id()));
+        } catch (RuntimeException e) {
+            log.info("approval id={} the client that asked is not listening: {}", a.id(), e.getMessage());
+        }
     }
 }

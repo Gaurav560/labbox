@@ -13,7 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Chapter 8: who may knock, and who may come in. */
+/** Chapter 13: who may knock, and who may come in. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch22Check {
 
@@ -41,6 +41,9 @@ class Ch22Check {
         return HTTP.send(b.POST(HttpRequest.BodyPublishers.ofString(DISCOVER)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    com.opsdesk.IncidentStore incidents;
+
     static HttpResponse<String> get(String path, String auth) throws Exception {
         var b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + path)).GET();
         if (auth != null) b.header("Authorization", auth);
@@ -54,6 +57,12 @@ class Ch22Check {
             int plain = discover(auth).statusCode();
             var dashboard = discover(Map.of("Authorization", "Bearer " + KEY, "Origin", "https://ops.kaveri.cloud"));
             var evil = discover(Map.of("Authorization", "Bearer " + KEY, "Origin", "http://evil.example"));
+            if (plain == 421) {
+                R.fail("origin_check", "a request addressed to an allowed host was refused. The check starts Opsdesk on port " + PORT + " and names that "
+                        + "host in opsdesk.allowed-hosts: give your validator the list from the configuration (the field allowedHosts), not a list "
+                        + "written in the code.", "200", "421");
+                return;
+            }
             if (plain != 200) {
                 R.fail("origin_check", "a request with no Origin from an allowed host should work.", "200", plain + "");
                 return;
@@ -65,6 +74,12 @@ class Ch22Check {
             }
             if (evil.statusCode() != 403) {
                 R.fail("origin_check", "a page on http://evil.example must be refused (403): allow only the configured origins.", "403", evil.statusCode() + "");
+                return;
+            }
+            var alike = discover(Map.of("Authorization", "Bearer " + KEY, "Origin", "https://ops.kaveri.cloud.evil.example"));
+            if (alike.statusCode() != 403) {
+                R.fail("origin_check", "https://ops.kaveri.cloud.evil.example only begins like the dashboard's address: it is a page of evil.example. "
+                        + "Compare the whole origin.", "403", alike.statusCode() + "");
                 return;
             }
             // HttpClient will not send a Host header of our choosing, so the Host test goes through a raw socket.
@@ -90,19 +105,66 @@ class Ch22Check {
             String props = Files.readString(Path.of("src/main/resources/application.properties"));
             var line = props.lines().filter(l -> l.startsWith("opsdesk.api-key")).findFirst().orElse("");
             if (!line.contains("${")) {
-                R.fail("api_key", "the API key must come from the environment: opsdesk.api-key=${OPSDESK_API_KEY}.", "${OPSDESK_API_KEY}", line);
+                R.fail("api_key", "the API key must come from the environment, not from this file: give opsdesk.api-key the value ${OPSDESK_API_KEY} in "
+                        + "application.properties.", "${OPSDESK_API_KEY}", line.isEmpty() ? "(no line opsdesk.api-key)" : line.contains("lab-only") ? "a key written in the file" : line);
+                return;
+            }
+            if (!line.contains("${OPSDESK_API_KEY")) {
+                R.fail("api_key", "opsdesk.api-key names another environment variable. This lab puts the key into OPSDESK_API_KEY: write exactly that name "
+                        + "between ${ and }.", "${OPSDESK_API_KEY}", line);
+                return;
+            }
+            if (line.matches(".*\\$\\{[^}:]*:.*")) {
+                R.fail("api_key", "opsdesk.api-key has a default value (what stands after the colon). Leave the colon and the default out: when the "
+                        + "variable is missing, Opsdesk must not start with a key that everyone can read, or with an empty one.", "${OPSDESK_API_KEY}", line);
                 return;
             }
             var none = discover(Map.of());
-            if (none.statusCode() != 401 || none.headers().firstValue("WWW-Authenticate").isEmpty()) {
-                R.fail("api_key", "a request with no key should get 401 with a WWW-Authenticate header, before MCP sees it.",
-                        "401, WWW-Authenticate: Bearer ...", none.statusCode() + " " + none.headers().firstValue("WWW-Authenticate").orElse("(no header)"));
+            String challenge = none.headers().firstValue("WWW-Authenticate").orElse("");
+            if (none.statusCode() != 401 || !challenge.toLowerCase().startsWith("bearer")) {
+                // HTTP 500 has two usual reasons: the missing header (null), or a refusal that is not the end of the method.
+                boolean always = none.statusCode() == 500 && discover(Map.of("Authorization", "Bearer " + KEY + "x")).statusCode() == 500;
+                R.fail("api_key", always ? "a request with a wrong key and one with no key both end with HTTP 500. After writing the refusal, leave the method with return: "
+                                + "without it, chain.doFilter runs too and tries to answer a second time."
+                                : none.statusCode() == 500 ? "a request with no Authorization header at all made your filter fail (HTTP 500): getHeader gives null then. Answer 401."
+                                : "a request with no key should get 401 with the header WWW-Authenticate: Bearer realm=\"opsdesk\", before MCP sees it.",
+                        "401, WWW-Authenticate: Bearer ...", none.statusCode() + ", " + (challenge.isEmpty() ? "no WWW-Authenticate header" : "WWW-Authenticate: " + challenge));
                 return;
             }
-            var wrong = discover(Map.of("Authorization", "Bearer " + KEY + "x"));
+            // The refused request must stop at the door: neither the answer nor a change may come through.
+            String write = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"acknowledge_incident\",\"arguments\":"
+                    + "{\"id\":\"INC-2044\",\"engineer\":\"stranger\"}," + DISCOVER.substring(DISCOVER.indexOf("\"_meta\""), DISCOVER.length() - 1) + "}";
+            var b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + "/mcp")).header("Content-Type", "application/json")
+                    .header("Accept", "application/json, text/event-stream").header("MCP-Protocol-Version", "2026-07-28")
+                    .header("Mcp-Method", "tools/call").header("Mcp-Name", "acknowledge_incident");
+            HTTP.send(b.POST(HttpRequest.BodyPublishers.ofString(write)).build(), HttpResponse.BodyHandlers.ofString());
+            if (none.body().contains("supportedVersions") || !incidents.find("INC-2044").orElseThrow().status().equals("OPEN")) {
+                R.fail("api_key", "a request with no key got its 401, but it went on to Opsdesk all the same, and a stranger could acknowledge INC-2044. After "
+                        + "writing the refusal, leave the method with return, so that chain.doFilter does not run.");
+                return;
+            }
+            var wrongs = new java.util.LinkedHashMap<String, String>();
+            wrongs.put("the key with one more character", "Bearer " + KEY + "x");
+            wrongs.put("the first half of the key", "Bearer " + KEY.substring(0, KEY.length() / 2));
+            wrongs.put("the key in capital letters", "Bearer " + KEY.toUpperCase());
+            wrongs.put("another kind of sign-in (Basic ...)", "Basic b3BzOm9wcw==");
+            wrongs.put("a header of three letters", "abc");
+            for (var w : wrongs.entrySet()) {
+                int got = discover(Map.of("Authorization", w.getValue())).statusCode();
+                if (got != 401) {
+                    R.fail("api_key", (got == 500 ? "this Authorization header made your filter fail: " : "this Authorization header must be refused: ") + w.getKey()
+                            + (got == 500 ? ". Look whether the header begins with \"Bearer \" before you cut it." : "."), "401", got + "");
+                    return;
+                }
+            }
             var right = discover(Map.of("Authorization", "Bearer " + KEY));
-            if (wrong.statusCode() != 401 || right.statusCode() != 200) {
-                R.fail("api_key", "a wrong key must get 401 and the right one 200.", "401 then 200", wrong.statusCode() + " then " + right.statusCode());
+            if (right.statusCode() == 421) {
+                R.fail("api_key", "the right key opens the filter, but the host check of the first task then refused the request (HTTP 421). Finish the first "
+                        + "task, \"the right pages and names\", before this one.", "200", "421");
+                return;
+            }
+            if (right.statusCode() != 200) {
+                R.fail("api_key", "a request with the right key must get in: Authorization: Bearer, one space, the key.", "200", right.statusCode() + " " + right.body());
                 return;
             }
             int other = get("/status", null).statusCode();
@@ -117,8 +179,9 @@ class Ch22Check {
                         + "leave them out of the filter (shouldNotFilter).", "not 401", "401");
                 return;
             }
-            String src = Files.readString(Path.of("src/main/java/com/opsdesk/ApiKeyFilter.java"));
-            if (!src.contains("MessageDigest.isEqual")) {
+            String src = Files.readString(Path.of("src/main/java/com/opsdesk/ApiKeyFilter.java"))
+                    .replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", ""); // the code without its comments
+            if (!src.contains("isEqual(")) {
                 R.fail("api_key", "compare keys with MessageDigest.isEqual: equals stops at the first different character, and the time it takes "
                         + "tells an attacker how much of a guess was right.");
                 return;

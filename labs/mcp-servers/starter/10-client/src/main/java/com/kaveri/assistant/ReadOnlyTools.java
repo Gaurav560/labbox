@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class ReadOnlyTools {
 
-    // TODO (task client_filter): the assistant must only read. Add a @Bean of type org.springframework.ai.mcp.McpToolFilter
-    // TODO (task client_filter): that keeps a tool only when its annotations say readOnlyHint is true. Every other tool
-    // TODO (task client_filter): (rollback_deploy, acknowledge_incident) then never reaches the model.
+    // TODO (task client_filter): the assistant must only read. Decide here which of Opsdesk's tools the model may be
+    // TODO (task client_filter): offered: those whose annotations say that they only read, and no other. A tool that
+    // TODO (task client_filter): says nothing about itself stays out too. The bean's type is McpToolFilter.
 }

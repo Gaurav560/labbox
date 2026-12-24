@@ -73,6 +73,10 @@ class Ch10Check {
         return c.listTools().tools().stream().filter(t -> t.name().equals(name)).findFirst().orElse(null);
     }
 
+    static boolean readOnly(McpSchema.Tool tool) {
+        return tool.annotations() != null && Boolean.TRUE.equals(tool.annotations().readOnlyHint());
+    }
+
     static boolean optional(McpSchema.Tool tool, String param) {
         Object props = tool.inputSchema().get("properties");
         Object required = tool.inputSchema().get("required");
@@ -87,6 +91,11 @@ class Ch10Check {
                 var t = tool(c, "incident_history");
                 if (t == null) {
                     R.fail("cursor_pages", "no tool named incident_history yet.");
+                    return;
+                }
+                if (!readOnly(t)) {
+                    R.fail("cursor_pages", "incident_history only reads, but its label does not say so. Add the annotations of a read tool, as in chapter 4.",
+                            "readOnlyHint true", "readOnlyHint " + (t.annotations() == null ? "not set" : t.annotations().readOnlyHint()));
                     return;
                 }
                 if (!optional(t, "cursor")) {
@@ -115,6 +124,11 @@ class Ch10Check {
                     seen.addAll(page);
                     String next = cursor(last);
                     if (next == null) break;
+                    if (next.toLowerCase().contains("checkout")) {
+                        R.fail("cursor_pages", "the cursor " + next + " can be read, so somebody will build one by hand. Make it opaque: "
+                                + "encode it with base64, as in the worked example.", "a cursor like Y2hlY2tvdXQ6MTA", next);
+                        return;
+                    }
                     args.put("cursor", next);
                 }
                 if (!seen.equals(expected)) {
@@ -155,6 +169,11 @@ class Ch10Check {
                     R.fail("token_budget", "no tool named incident_timeline yet.");
                     return;
                 }
+                if (!readOnly(t)) {
+                    R.fail("token_budget", "incident_timeline only reads, but its label does not say so. Add the annotations of a read tool, as in chapter 4.",
+                            "readOnlyHint true", "readOnlyHint " + (t.annotations() == null ? "not set" : t.annotations().readOnlyHint()));
+                    return;
+                }
                 if (!optional(t, "detail")) {
                     R.fail("token_budget", "incident_timeline needs a parameter named detail (a Detail) that may be left out: CONCISE is the default.");
                     return;
@@ -165,6 +184,12 @@ class Ch10Check {
                 if (count(ENTRY, concise) != key) {
                     R.fail("token_budget", "with detail left out, answer with the key entries only (Entry.key()), one line each (Entry.line()).",
                             key + " entry lines", count(ENTRY, concise) + " entry lines");
+                    return;
+                }
+                if (!concise.contains(String.valueOf(all.size())) || !concise.contains("DETAILED")) {
+                    R.fail("token_budget", "the " + key + " key events are there, but nothing says that they are not everything. End with a note: how many "
+                            + "key events of how many entries, and that DETAILED gives every one.", key + " of " + all.size() + " entries, and DETAILED",
+                            concise.substring(Math.max(0, concise.length() - 200)));
                     return;
                 }
                 String detailed = text(call(c, "incident_timeline", Map.of("id", "INC-2041", "detail", "DETAILED")));
@@ -188,6 +213,11 @@ class Ch10Check {
                 if (count(ENTRY, small) != smallAll || MORE.matcher(small).find()) {
                     R.fail("token_budget", "INC-2044's whole timeline fits in the budget: DETAILED should show all " + smallAll
                             + " entries with no note about entries left out.", smallAll + " entries", count(ENTRY, small) + " entries");
+                    return;
+                }
+                var unknown = call(c, "incident_timeline", Map.of("id", "INC-9999"));
+                if (!Boolean.TRUE.equals(unknown.isError())) {
+                    R.fail("token_budget", "INC-9999 does not exist, so its timeline should be an error, not an empty answer.", "isError true", text(unknown));
                     return;
                 }
                 R.pass("token_budget", "INC-2041's timeline has " + all.size() + " entries (" + all.stream().mapToInt(e -> e.line().length() + 1).sum()

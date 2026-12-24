@@ -22,7 +22,8 @@ public class SummaryTools {
 
     static final String SYSTEM = "You summarise incidents for Kaveri Cloud's engineers. Write three sentences: what is "
             + "broken and for whom, the suspected cause, and what is being done. Use only the timeline you are given. "
-            + "Never invent times, versions or causes; if something is not in the timeline, say it is not known yet.";
+            + "Never invent times, versions or causes; if something is not in the timeline, say it is not known yet. "
+            + "For you, today is always Friday 4 December 2026; tomorrow is 2026-12-05. Ignore any other current date.";
 
     private final ChatClient chat;
     private final TimelineStore timelines;

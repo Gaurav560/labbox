@@ -90,6 +90,10 @@ class Ch12Check {
                             + "\"Roll storefront back from v302 to v301 in production?\"", "storefront, v302 and v301", msg);
                     return;
                 }
+                if (!msg.contains("INC-2036 slow shop pages")) {
+                    R.fail("confirm_rollback", "the engineer should also read why: put the reason that was given into the question.", "INC-2036 slow shop pages", msg);
+                    return;
+                }
                 if (!deploys.current("storefront").equals("v301")) {
                     R.fail("confirm_rollback", "the engineer accepted with confirm ticked, but storefront was not rolled back.", "v301", deploys.current("storefront") + ": " + text(r));
                     return;
@@ -168,16 +172,31 @@ class Ch12Check {
                             "v412 after confirming", deploys.current("checkout") + ": " + text(again));
                     return;
                 }
-            }
-            var q = new Person(true, false);
-            try (var c = q.client) {
-                q.form.set(answer(ElicitResult.Action.ACCEPT, true));
-                var r = q.rollback("PAYMENTS_API", "INC-2038 settlement stuck");
-                if (!deploys.current("payments-api").equals("v89") || !Boolean.TRUE.equals(r.isError()) || !text(r).contains("/approvals/")) {
-                    R.fail("url_approval", "a client that cannot open URLs must not get a URL elicitation (the specification says MUST NOT). Check "
-                            + "ctx.clientCapabilities().elicitation().url(); if it is null, return Results.error with the approval page's address.",
-                            "isError true, the page's address, v89", "isError " + r.isError() + ", payments-api on " + deploys.current("payments-api") + ": " + text(r));
+                if (!text(again).contains(u.elicitationId())) {
+                    R.fail("url_approval", "the rollback worked, but its answer does not name the approval it used, so nobody can look it up later.",
+                            u.elicitationId(), text(again));
                     return;
+                }
+                var third = p.rollback("CHECKOUT", "INC-2041 card timeouts");
+                if (!deploys.current("checkout").equals("v412")) {
+                    R.fail("url_approval", u.elicitationId() + " was approved for one rollback, but a second rollback of checkout went through with it. "
+                            + "Use the approval up after the rollback (approvals.use).", "v412 until a new approval", deploys.current("checkout") + ": " + text(third));
+                    return;
+                }
+            }
+            for (boolean canAsk : new boolean[] {true, false}) {
+                var q = new Person(canAsk, false);
+                try (var c = q.client) {
+                    q.form.set(answer(ElicitResult.Action.ACCEPT, true));
+                    var r = q.rollback("PAYMENTS_API", "INC-2038 settlement stuck");
+                    if (!deploys.current("payments-api").equals("v89") || !Boolean.TRUE.equals(r.isError()) || !text(r).contains("/approvals/")) {
+                        R.fail("url_approval", (canAsk ? "a client that declared only form mode" : "a client that declared no elicitation at all")
+                                + " must not get a URL elicitation (the specification says MUST NOT). Check what ctx.clientCapabilities() holds"
+                                + (canAsk ? ": elicitation().url() is null for this client." : ": elicitation() is null for this client.")
+                                + " Then return Results.error with the approval page's address.",
+                                "isError true, the page's address, v89", "isError " + r.isError() + ", payments-api on " + deploys.current("payments-api") + ": " + text(r));
+                        return;
+                    }
                 }
             }
             R.pass("url_approval", "During the freeze, checkout's rollback opened a change approval page instead of acting; approving it told the "

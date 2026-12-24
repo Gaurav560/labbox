@@ -40,9 +40,9 @@ public class IncidentTools {
         return store.find(id).map(IncidentTools::details).orElse("No incident " + id + ".");
     }
 
-    // TODO (task output_schema): a tool service_status (title "Service status") that takes a Service and returns a
-    // TODO (task output_schema): ServiceStatus: healthy when nothing is open, the count, the worst severity and the
-    // TODO (task output_schema): open incidents as IncidentSummary (IncidentSummary.of). Set generateOutputSchema = true.
+    // TODO (task output_schema): a tool service_status (title "Service status") that takes a Service and returns its
+    // TODO (task output_schema): ServiceStatus, with the output schema advertised: healthy when nothing is open, how many
+    // TODO (task output_schema): incidents are open, the worst severity among them, and a summary of each, worst first.
 
     private static String details(Incident i) {
         return i.id() + " (" + i.service() + ", " + i.severity() + ", " + i.status().toLowerCase() + ")\n"
