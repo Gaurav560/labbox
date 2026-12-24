@@ -471,6 +471,174 @@
    "was": "Chapters 12, 13, 17, 20, 21: 55, 55, 50, 45, 60 minutes; 1050 for the course.",
    "now": "60 each, the most that validate allows; 1085 for the course.",
    "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "08-errors.md, task claim_conflict; tests/check.py, ch8_claim_conflict",
+   "was": "The step asks for a detail that names the item, in any words, but Check wanted exactly 'Item 1 is already claimed'.",
+   "now": "Every detail that names the item by its number or its title passes, and more keys are allowed. A detail without the item, with a wrong number, or always 'Item 1' is refused, and the message says which item is meant.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ch8_created_201",
+   "was": "With return item, 201 (a habit from Flask) beside status_code=201, the check itself crashed on the list and told the learner that their code had crashed.",
+   "now": "The message names the cause: a number behind the return is one more piece of data, the status stands in the decorator. The whole body is compared now, because the step says that it stays as it is.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, run(), for every chapter",
+   "was": "When an answer had an unexpected shape, the check stumbled over it and said 'your code crashed ... The Output tab shows the line'.",
+   "now": "It says that the answer has another shape than the lesson shows. If a name of the starter file, like FOUND, is gone, it says so.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "20-live.md, task sse_resume; tests/check.py, ch20_sse_resume",
+   "was": "since: int = 0 with 'if since == 0' passed, although the lesson warns of exactly this: 0 and 'not given' look the same.",
+   "now": "Check asks once with ?since=0 and Last-Event-ID: 2. The trap is refused with the reason. A feed in which the header always wins, as 'Go deeper' advises, still passes.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ch18_parallel_search",
+   "was": "asyncio.gather([a, b]) got the message that an await stands inside the brackets. There is none.",
+   "now": "The message says that gather got one list, and wants the calls themselves with a comma between them. A plain def route gets its own message too.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "12-database.md, Worked example: saving a report",
+   "was": "The last line on the learner's screen is ROLLBACK, right after the first saved row, and the lesson did not show or mention it.",
+   "now": "The line is shown and explained: the row was committed before, and the ROLLBACK only closes the reading. The lesson also says that the lines [no key ...] are left out.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "12-database.md, Creating the tables at start-up",
+   "was": "@asynccontextmanager stood there without a word about it.",
+   "now": "Two sentences say what it does, and that nobody writes these lines from memory.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, expect(), for every chapter",
+   "was": "return HTTPException(...) instead of raise only gave 'status 200, but it should be 404'; return row, 201 only gave 'status 200, but it should be 201'.",
+   "now": "Both messages name the cause. With a response model (a 500), the message does too.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ch11_pagination_dep and ch11_desk_dep",
+   "was": "page: Page without Depends, a header without a default, Header() forgotten, a wrong header name, and a guard that returns its 401 got only numbers, or the advice to add the guard that was already there.",
+   "now": "Each of the five gets a sentence with its own cause.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ch4_search_rules",
+   "was": "Every fault got the same sentence, with Path(ge=1), half of the finished answer, in it.",
+   "now": "One sentence for each rule, in words; a q without a default is told to keep None.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ch6_item_fields and ch6_nested_location",
+   "was": "line and station left beside location gave a piece of raw JSON, cut off in the middle.",
+   "now": "The message says that both stand inside location now and have to leave FoundItemIn.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ch8_claim_conflict",
+   "was": "return AlreadyClaimed(...) got 'item 1 was claimed twice', which had not happened.",
+   "now": "The message says that the exception was sent as data, and has to be raised.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ch9_patch_item and ch9_delete_item",
+   "was": "An item replaced by the sent fields was told to use exclude_unset, which it did; del item and a second DELETE with 204 got only numbers.",
+   "now": "Each case names its cause.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ch13_update_db",
+   "was": "A forgotten commit, find(item_id) without the session, item.update(...) and return changes got only Python's words.",
+   "now": "One more sentence each.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ch15, tests red on the correct app",
+   "was": "Tests that still use lostdesk.db, or one engine for all tests, only showed ['red scarf',..., 'red scarf'] == ['red scarf'].",
+   "now": "The message says whose items these are, and what the fixture needs.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ch18_notify_background",
+   "was": "add_task(send_text_message) without its arguments was told that a client would get 500. The client has its answer already.",
+   "now": "The message says that the contact and the message follow behind the name.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "20-live.md, step The screen itself",
+   "was": "grep \"<li\" also finds the line with <link, so four lines came and the lesson shows three.",
+   "now": "grep \"<li id\"",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "13-crud.md, slips of filter_db",
+   "was": "'The filter is added always ... the answer is an empty list' is true for station only; with q it is a 500.",
+   "now": "The lesson says so.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "13-crud.md, Worked example: a query grows",
+   "was": "|| in the SQL was not explained.",
+   "now": "Half a sentence.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "09-updates.md, task delete_item",
+   "was": "A function that gives back nothing sends one more header, content-type, than the output in the lesson.",
+   "now": "One sentence says so.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "15-testing.md, task write_tests",
+   "was": "'The last line should say 1 failed, 3 passed' is not true when more tests look at the 201.",
+   "now": "'or more failed, if more than one of your tests looks at the 201'",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "05-request-body.md, Guess first",
+   "was": "'An id is used once and never again', but max(FOUND) + 1 gives the number of the newest item out again when it leaves.",
+   "now": "The gap is named, with a pointer to chapter 13, which already explains it.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "04-validation.md, Go deeper",
+   "was": "'Chapter 3's surprise, /items?colour=red': nobody asked for a colour in chapter 3, and the app shown has the path /m.",
+   "now": "In chapter 3, an unknown question was simply dropped; here /m?colour=red gets the answer that is shown.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "06-models.md, task nested_location",
+   "was": "After the change of the model, item 1 still has its old, flat shape, and nothing says why.",
+   "now": "One sentence says why; the learner may change it by hand (Check accepts both).",
+   "kind": "other"
   }
  ],
  "lines": "Entries without a round are of round 1: their line numbers are those of commit 20538726. Entries of round 2 name the step or the function, because its texts moved the lines.",
@@ -489,6 +657,16 @@
    "where": "chapters/21-capstone.md, recap (notes page fa-21-sketch.webp)",
    "what": "The old drawing says 'Check first, then make every change', which is not the whole truth any more.",
    "why": "No new images. The sentence beside it asks the learner to add the missing line: change the row only if it is still held, and look at rowcount."
+  },
+  {
+   "where": "path-and-query",
+   "what": "nothing to repair in the lesson or in its checks",
+   "why": "both tasks accepted two right answers and refused eight wrong ones with a message that helps; only the shared messages of run() and expect() changed"
+  },
+  {
+   "where": "tests/check.py, ch8_created_201",
+   "what": "the message for an untouched starter prints status_code=status.HTTP_201_CREATED",
+   "why": "the lesson has just shown the same line with 202, and the last hint names it too; the task is one line long"
   }
  ],
  "report_was_wrong": [
@@ -553,5 +731,13 @@
    28
   ]
  },
- "model_spend_note": "none: not an AI lab"
+ "model_spend_note": "none: not an AI lab",
+ "tests_round_3": {
+  "fastapi-first-api": {
+   "validate": "1 of 1 labs valid (strict); no em dash in the lab",
+   "test_lab": "all 21 chapters, because tests/check.py is shared: 'fastapi-first-api: starter fails every task, solution passes every task'",
+   "cmds": "my 12 chapters, 94 commands: every one ended with exit 0, 'to look at 0'; what differs are times, dates, addresses in memory, and the order of keys that the lesson explains",
+   "answers_tried_by_hand": "part 1: 24 of 24 tasks passed at the first try; 34 more right answers, two of them wrongly refused for one reason (chapter 8), and about 100 wrong ones, one of them wrongly accepted (chapter 20). Part 2: 133 answers against the repaired checks, 0 not as they should be: 31 right ones pass both tasks, 102 have a planted beginner's mistake and are refused with the messages that I read one by one. Work finished on the old starters (before December's repairs) passes today's Check in all 12 chapters."
+  }
+ }
 }

@@ -67,6 +67,7 @@ class Crash(Fail):
         if type(error).__name__ == "ResponseValidationError":  # its own first line only counts the problems
             first = (error.errors() or [{}])[0]
             line = ("the function gave back None" if "input" in first and first["input"] is None and len(first.get("loc", ())) == 1 else
+                    "the function gave an HTTPException back with return, where raise is needed" if type(first.get("input")).__name__ == "HTTPException" else
                     f"{first.get('msg')}, at {show(list(first.get('loc', ())))}") + ", and that does not fit its response model"
         super().__init__(f"{what} crashed your code with {type(error).__name__}: {line.rstrip('.')}. A client would get 500 Internal Server "
                          f"Error.{where}{hint or ('' if where else ' The Output tab shows the line.')}", "an answer", "500 Internal Server Error")
@@ -305,6 +306,11 @@ def expect(r, status, what):
         b = body(r)
         if r.status_code == 404 and 404 not in ok and isinstance(b, dict) and b.get("detail") == "Not Found":
             hint = " That is FastAPI's own 404: no route matches this path and method yet."
+        elif r.status_code == 200 and isinstance(b, dict) and {"status_code", "detail"} <= set(b):
+            hint = " The answer is the HTTPException itself, as data: the function gave it back with return. An error has to be raised, with raise."
+        elif isinstance(b, list) and b and b[-1] in ok:
+            hint = (f" The body is a list with the number {b[-1]} at its end. In FastAPI, a number behind the return is one more piece of data. The status "
+                    "stands in the decorator, as status_code.")
         elif r.status_code == 405:
             hint = " 405 means the path exists, but not for this method."
         elif r.status_code == 422 and 422 not in ok:
@@ -315,6 +321,9 @@ def expect(r, status, what):
                 hint = f" 422 means FastAPI refused the input: {first.get('msg')}, at {show(first.get('loc'))}{more}."
             else:
                 hint = f" 422 means FastAPI refused the input: {show(detail)}."
+            if first.get("type") == "missing" and first.get("loc", [""])[0] == "body" and r.request.method in ("GET", "DELETE"):
+                hint += (" It looked into the body of the request, because a parameter whose type is a model comes from there. If a dependency should give "
+                         "the value, its type needs Depends(...), inside Annotated.")
             if first.get("type") == "missing" and first.get("loc", [""])[0] == "query":
                 name, form = first["loc"][-1], getattr(r, "form", {})
                 in_path = "a value from the path needs the same name in the function as in the curly braces."
@@ -340,6 +349,12 @@ def run(task, fn):
         traceback.print_exc()
         e = inner(e)
         where = own_line(e)
+        gone = re.fullmatch(r"module '[\w.]+' has no attribute '(\w+)'", str(e))
+        if not where and os.path.dirname(os.path.abspath(traceback.extract_tb(e.__traceback__)[-1].filename)) == HERE:  # not the learner's code
+            report(task, False, f"Not yet: {gone[1]} is missing in your file. Keep the names that the starter file gives: the check looks for them." if gone else
+                   "Not yet: an answer of your API has another shape than the lesson shows, so the check could not read it. It may be a list or null where an "
+                   f"object is asked for. Send the same request with curl, and compare. (Python said: {type(e).__name__}: {str(e).rstrip('.')})")
+            return
         report(task, False, f"Not yet: your code crashed with {type(e).__name__}: {str(e).rstrip('.')}."
                             f"{where}{_what_it_means(e) or ('' if where else ' The Output tab shows the line.')}")
 
@@ -507,13 +522,16 @@ def ch4_limits():
 def ch4_search_rules():
     mod = load("04-validation")
     c = client_for(mod)
-    for path, status in (("/items?q=ab", 422), ("/items?q=" + "x" * 41, 422), ("/items?q=bag", 200), ("/items", 200), ("/items?q=" + "x" * 40, 200),
-                         ("/items/0", 422), ("/items/-3", 422), ("/items/1", 200), ("/items/99", 404)):
+    length = "q is 3 to 40 characters long when it is given: one rule for the shortest and one for the longest, in its type."
+    number = "item_id is 1 or more. The rule belongs in its type, so that FastAPI refuses other ids before your function looks for them."
+    for path, status, why in (("/items?q=ab", 422, length), ("/items?q=" + "x" * 41, 422, length), ("/items?q=bag", 200, length),
+                              ("/items", 200, "A request without a search stays welcome: q keeps its default, None."), ("/items?q=" + "x" * 40, 200, length),
+                              ("/items/0", 422, number), ("/items/-3", 422, number), ("/items/1", 200, number),
+                              ("/items/99", 404, "99 is a good id that no item has, so your function answers as before.")):
         r = c.get(path)
         if r.status_code != status:
             short = path if len(path) < 30 else path[:24] + "..."
-            raise Fail(f"GET {short} gave {r.status_code}, but it should give {status}. q is 3 to 40 characters; "
-                       "item_id is 1 or more (Path(ge=1)).", str(status), f"{r.status_code} {show(body(r))}"[:200])
+            raise Fail(f"GET {short} gave {r.status_code}, but it should give {status}. {why}", str(status), f"{r.status_code} {show(body(r))}"[:200])
     return "Rules in the signature: FastAPI checks them, refuses with a clear 422, and lists them in /docs."
 
 
@@ -594,7 +612,8 @@ def ch6_nested_location():
         raise Fail("there is no model called Location yet. Write it as a class with line and station.")
     flat = {k: v for k, v in GOOD_ITEM.items() if k != "location"} | {"line": "blue", "station": "University"}
     r = c.post("/items", json=GOOD_ITEM)
-    if r.status_code == 422 and "location" not in r.text and ("line" in r.text or "station" in r.text):
+    loose = {"line", "station"} & set(getattr(getattr(mod, "FoundItemIn", None), "model_fields", {}))
+    if r.status_code == 422 and (loose or "location" not in r.text and ("line" in r.text or "station" in r.text)):
         raise Fail("POST /items with a nested location was refused: FoundItemIn still wants line and station at the top. "
                    "Replace them with location: Location.", "200", f"422 {show(body(r))}"[:300])
     expect(r, (200, 201), "POST /items with a nested location")
@@ -627,8 +646,9 @@ def ch6_item_fields():
     if "location" not in fields:  # this task can be done before nested_location: send line and station flat
         good = {k: v for k, v in GOOD_ITEM.items() if k != "location"} | {"line": "blue", "station": "University"}
     r = c.post("/items", json=good)
-    if r.status_code == 422:
-        raise Fail("a good item was refused: " f"{show(body(r).get('detail'))}"[:300], "200", "422")
+    if r.status_code == 422 and "location" in fields and {"line", "station"} & set(fields):
+        raise Fail("a good item was refused: FoundItemIn asks for line and station beside location. Both stand inside location now, so take them out "
+                   "of FoundItemIn.", "200", f"422 {show(body(r))}"[:300])
     expect(r, (200, 201), "POST /items with a good item")
     got = body(r)
     if "found_on" not in got and "tags" not in got:
@@ -787,13 +807,19 @@ def ch7_report_list_public():
 def ch8_created_201():
     mod = load("08-errors")
     c = client_for(mod)
-    r = c.post("/items", json={"title": "red scarf", "line": "blue", "station": "University"})
+    new = {"title": "red scarf", "line": "blue", "station": "University"}
+    r = c.post("/items", json=new)
+    want, got = {"id": 4, **new, "claimed_by": None}, body(r)
+    if isinstance(got, list) and 201 in got:
+        raise Fail(f"POST /items answered {r.status_code}, and its body is a list: the item, and the number 201. In FastAPI, a number behind the return "
+                   "is one more piece of data. The status stands in the decorator, and the function gives back only the item.", f"201 {show(want)}",
+                   f"{r.status_code} {show(got)}")
     if r.status_code == 200:
         raise Fail("POST /items worked, but answered 200. Something new was created: 201 Created says so. Add "
                    "status_code=status.HTTP_201_CREATED to the decorator.", "201", "200")
     expect(r, 201, "POST /items")
-    if body(r).get("id") != 4:
-        raise Fail("the new item should come back with its id, 4.", "4", show(body(r).get("id")))
+    if got != want:
+        raise Fail(f"POST /items answers 201 now, but the body of the answer should stay as it was. {differs(want, got)}", show(want), show(got))
     return "201 Created: the status code itself tells the client that something new now exists."
 
 
@@ -814,6 +840,20 @@ def ch8_claim_conflict():
                            "a JSONResponse", str(e.error))
             raise
 
+    def refused(r, item, report, about):
+        """The 409 names the item, in any words, and the report that has it."""
+        want, got = {"detail": f"Item {item} is already claimed", "claimed_by_report": report}, body(r)
+        if isinstance(got, dict) and set(want) <= set(got):  # its own words for detail, and more keys, are welcome
+            got = {k: got[k] for k in want}
+            if isinstance(got["detail"], str) and got["claimed_by_report"] == report:
+                if re.search(rf"\b{item}\b", got["detail"]) or mod.FOUND[item]["title"] in got["detail"].lower():
+                    return
+                raise Fail(f"{about} the detail of the 409 should name the item, so that the clerk knows which one is meant. It is item {item}, and "
+                           f"your detail says: {got['detail']}", show(want), show(body(r)))
+            if isinstance(got["detail"], str):
+                want["detail"] = got["detail"]
+        raise Fail(f"{about} the 409 should say which item, and which report already claimed it. {differs(want, got)}", show(want), show(body(r)))
+
     r = claim(1, 12)
     if r.status_code == 409:
         raise Fail("item 1 was free, but its first claim got 409. Refuse a claim only when claimed_by already has a report in it, and "
@@ -822,25 +862,25 @@ def ch8_claim_conflict():
     if body(r).get("claimed_by") != 12:
         raise Fail("the first claim should give back the item with its new claimed_by.", '"claimed_by": 12', show(body(r)))
     r = claim(1, 13)
+    if r.status_code == 200 and isinstance(body(r), dict) and "report_id" in body(r) and "claimed_by" not in body(r):
+        raise Fail("a second claim of item 1 got status 200, and the answer is your exception, as data: claim_item gave AlreadyClaimed back with return. "
+                   "An exception has to be raised, with raise. Then its handler answers.", "409", f"200 {show(body(r))}")
     if r.status_code == 200:
         raise Fail("item 1 was claimed twice, by report 12 and then by report 13. A second claim should be refused "
                    "with 409: raise AlreadyClaimed.", "409", f"200 {show(body(r))}")
     expect(r, 409, "a second claim of item 1")
-    want = {"detail": "Item 1 is already claimed", "claimed_by_report": 12}
-    if body(r) != want and isinstance(body(r), dict) and body(r).get("claimed_by_report") == 13:
+    if isinstance(body(r), dict) and body(r).get("claimed_by_report") == 13:
         raise Fail("the 409 names report 13, the one that came too late. claimed_by_report is the report that already has the item.",
-                   show(want), show(body(r)))
-    if body(r) != want:
-        raise Fail(f"the 409 should say which item, and which report already claimed it. {differs(want, body(r))}", show(want), show(body(r)))
+                   '"claimed_by_report": 12', show(body(r)))
+    refused(r, 1, 12, "after a second claim of item 1,")
     owner = body(c.get("/items/1")).get("claimed_by")
     if owner != 12:
         raise Fail("the second claim got its 409, but it changed the item all the same. Raise before you write claimed_by.",
                    '"claimed_by": 12', f'"claimed_by": {show(owner)}')
     r = claim(3, 1)
-    want = {"detail": "Item 3 is already claimed", "claimed_by_report": 7}
-    if r.status_code != 409 or body(r) != want:
-        raise Fail("item 3 was already claimed by report 7 when the app started; claiming it should give 409 and say so."
-                   + (f" {differs(want, body(r))}" if r.status_code == 409 else ""), f"409 {show(want)}", f"{r.status_code} {show(body(r))}")
+    if r.status_code != 409:
+        raise Fail("item 3 was already claimed by report 7 when the app started, so claiming it should give 409.", "409", f"{r.status_code} {show(body(r))}")
+    refused(r, 3, 7, "item 3 was already claimed by report 7 when the app started, and")
     if getattr(mod, "AlreadyClaimed", None) not in mod.app.exception_handlers:
         raise Fail("the answers are right, but AlreadyClaimed has no handler: they are made inside claim_item. Raise the exception there "
                    "and register a handler for it, so that every route that raises it answers the same way.",
@@ -862,6 +902,9 @@ def ch9_patch_item():
     if body(r) != want:
         lost = [k for k in before if k not in ("shelf",) and body(r).get(k) != before[k]] if isinstance(body(r), dict) else []
         hint = f" These fields changed too: {', '.join(lost)}. Use model_dump(exclude_unset=True)." if lost else ""
+        if lost and not set(lost) & set(body(r)):
+            hint = (" The stored item is right, but your answer holds only what was sent. Give back the whole item." if body(c.get("/items/2")) == want else
+                    f" The item has no {', '.join(lost)} any more: the few fields that were sent took its place. Merge them into the stored item.")
         raise Fail("PATCH /items/2 with only a shelf should change only the shelf." + (hint or f" {differs(want, body(r))}"), show(want),
                    show(body(r)))
     got = body(c.get("/items/2"))
@@ -895,12 +938,18 @@ def ch9_delete_item():
     expect(r, 204, "DELETE /items/1")
     if r.content:
         raise Fail("a 204 answer must have no body.", "an empty body", r.text[:100])
+    if c.get("/items/1").status_code == 200:
+        raise Fail("DELETE /items/1 answered 204, but GET /items/1 still finds the item. Its key has to go out of the dictionary FOUND. (del with the name of "
+                   "a variable removes only that name.)", "404", "200")
     expect(c.get("/items/1"), 404, "GET /items/1 after deleting it")
     try:
         r = c.delete("/items/1")
     except Crash as crash:
         raise Crash("a second DELETE /items/1, when the item is gone already,", crash.error,
                     " find(item_id) looks first, and answers 404 when there is no such item.")
+    if r.status_code == 204:
+        raise Fail("a second DELETE /items/1, when the item is gone already, gave 204 again. There was nothing to delete, so the answer is 404: find(item_id) "
+                   "looks first, and raises it. (An HTTPException of your own has to be raised too. Given back with return, it does nothing here.)", "404", "204")
     expect(r, 404, "a second DELETE /items/1")
     expect(c.get("/items/2"), 200, "GET /items/2 (another item)")
     return "DELETE with 204 No Content, and 404 the second time: the item is really gone."
@@ -1072,16 +1121,32 @@ def ch11_desk_dep():
     mod = load("11-dependencies")
     c = client_for(mod)
     r = c.delete("/items/1")
+    if r.status_code == 204 and callable(getattr(mod, "require_desk", None)) and _swapped(mod, mod.require_desk, _teapot,
+                                                                                          lambda: c.delete("/items/2")).status_code == 418:
+        raise Fail("DELETE /items/1 without a desk key removed the item, although require_desk runs before it. So require_desk does not stop the request. Does "
+                   "it give the HTTPException back with return? Only raise ends the request.", "401", "204")
     if r.status_code == 204:
         raise Fail("DELETE /items/1 without a desk key removed the item. Anyone could empty the shelf: add "
                    "dependencies=[Depends(require_desk)] to the DELETE route.", "401", "204")
+    if r.status_code == 422 and "x-desk-key" in r.text.lower():
+        raise Fail("DELETE /items/1 without X-Desk-Key gave 422: a header without a default is required, so FastAPI refuses the request before require_desk "
+                   "runs. Give the header the default None. Then require_desk runs, and answers 401 itself.", "401", f"422 {show(body(r))}"[:300])
     expect(r, 401, "DELETE /items/1 without X-Desk-Key")
     expect(c.delete("/items/1", headers={"X-Desk-Key": "guess"}), 401, "DELETE /items/1 with a wrong key")
     if 1 not in mod.FOUND:
         raise Fail("DELETE /items/1 answered 401, but item 1 is gone all the same. The guard has to stop the route before it runs.",
                    "item 1 still there", "item 1 deleted")
     key = next(iter(mod.DESK_KEYS))
-    expect(c.delete("/items/1", headers={"X-Desk-Key": key}), 204, "DELETE /items/1 with a desk key")
+    r = c.delete("/items/1", headers={"X-Desk-Key": key})
+    params = mod.app.openapi()["paths"].get("/items/{item_id}", {}).get("delete", {}).get("parameters", [])
+    loose, names = ([p["name"] for p in params if p.get("in") == place] for place in ("query", "header"))
+    if r.status_code == 401 and names and "x-desk-key" not in [n.lower() for n in names]:
+        raise Fail(f"DELETE /items/1 gave 401 with a real desk key too: require_desk reads the header {names[0]}. The parameter's name decides which header is "
+                   "read, with hyphens for underscores.", "x-desk-key", names[0])
+    if r.status_code == 401 and loose:
+        raise Fail(f"DELETE /items/1 gave 401 with a real desk key too: FastAPI looks for {loose[0]} after the ?, not in the headers. Header(), inside "
+                   "Annotated, says where a value comes from.", "204", "401")
+    expect(r, 204, "DELETE /items/1 with a desk key")
     expect(c.post("/items", json={"title": "red scarf"}), 401, "POST /items without X-Desk-Key")
     r = c.post("/items", json={"title": "red scarf"}, headers={"X-Desk-Key": "airport-desk-2"})
     expect(r, 201, "POST /items with the Airport desk's key")
@@ -1230,11 +1295,23 @@ def ch13_update_db():
     mod = load("13-crud")
     c = client_for(mod)
     _seed(mod, SEED)
-    r = c.patch("/items/2", json={"status": "returned"})
+    try:
+        r = c.patch("/items/2", json={"status": "returned"})
+    except Crash as crash:
+        says = str(crash.error)
+        more = (" In this chapter, find needs two things: the session first, and then the id." if says.startswith("find() missing") else
+                " A row is not a dictionary: its method for this is called sqlmodel_update." if "has no attribute 'update'" in says else
+                " Give back the row that you changed, not what the client sent." if type(crash.error).__name__ == "ResponseValidationError" else "")
+        if more:
+            raise Crash("PATCH /items/2", crash.error, more)
+        raise
     if r.status_code == 405:
         raise Fail("there is no PATCH /items/{item_id} route yet.", "200", "405")
     expect(r, 200, "PATCH /items/2")
     want = {"id": 2, "title": "silver phone", "category": "phone", "station": "Tech Park", "status": "returned"}
+    if body(r) == want | {"status": "held"}:
+        raise Fail("PATCH /items/2 with a new status gave back the row as it was before. Is the change saved? session.add and session.commit come before "
+                   "session.refresh, which reads the row again from the database.", show(want), show(body(r)))
     if body(r) != want:
         raise Fail(f"PATCH /items/2 with only a status should change only the status. {differs(want, body(r))}", show(want), show(body(r)))
     r = c.get("/items/2")
@@ -1342,6 +1419,9 @@ def ch14_app_metadata():
     return "Metadata for the people who read /docs: a name, a version, and one line on what Lostdesk is."
 
 
+_REAL_ROWS = {}  # variant: how many items the learner's tests left in the copy's lostdesk.db
+
+
 def _run_tests(variant, more=""):
     """Runs the learner's tests in a copy of 15-testing whose main.py is the planted variant. Gives back pytest's exit code, its output,
     and how many overrides were still in the app after the last test. more: tests of our own at the end of test_items.py; then only these run."""
@@ -1361,6 +1441,10 @@ def _run_tests(variant, more=""):
     r = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider", "-p", "lostdesk_left", *what], cwd=dst,
                        capture_output=True, text=True, timeout=120,
                        env={**os.environ, "PYTHONPATH": os.path.join(HERE, "testing"), "LOSTDESK_LEFT": left})
+    if os.path.exists(os.path.join(dst, "lostdesk.db")):
+        import sqlite3
+        with contextlib.suppress(sqlite3.Error):
+            _REAL_ROWS[variant] = sqlite3.connect(os.path.join(dst, "lostdesk.db")).execute("select count(*) from item").fetchone()[0]
     try:
         with open(left) as f:
             swaps = json.load(f)
@@ -1425,6 +1509,12 @@ def _green_on_good():
     if code != 0:
         print(out[-3000:])
         why = _why_red(out)
+        if _REAL_ROWS.get("good"):
+            why += (" Your tests log their items in the real database, lostdesk.db, so each one also finds the items of the tests before it. Give the "
+                    "fixture client a database of its own first.")
+        elif " assert" in why and "rows of another test" in _run_tests("good", FRESH)[1]:
+            why += (" Your tests share one database, so each one also finds the items of the tests before it. Make the engine inside the fixture client: "
+                    "then every test gets a new, empty one.")
         raise Fail(why if why.startswith(("line ", "Python cannot read")) else "your tests are red on the correct app. " + why)
     return swaps
 
@@ -1787,6 +1877,10 @@ def ch18_notify_background():
             raise Fail("add_task got the result of send_text_message(...), not the function. With brackets after its name, the function runs at once, and "
                        "the clerk waits as before. Give add_task the name alone, and then the two arguments, with commas between them.",
                        "the answer, then the message", f"{type(crash.error).__name__}: {crash.error}")
+        if "missing 2 required positional arguments" in str(crash.error):
+            raise Fail("the answer went out, and then the text message failed: add_task got the name send_text_message, but not what this function needs. The "
+                       "contact and the message follow behind the name, with commas between them.", "the answer, then the message",
+                       f"{type(crash.error).__name__}: {crash.error}")
         if "missing 1 required positional argument" in str(crash.error):
             raise Fail(f"the background task could not run send_text_message: {crash.error}. add_task takes the name of the function, and then each argument "
                        "by itself, with commas between them. No brackets around the two.", "the answer, then the message",
@@ -1842,6 +1936,12 @@ def ch18_parallel_search():
         r = c.get("/search", params={"q": "laptop"})
     except Crash as crash:
         says = f"{type(crash.error).__name__}: {crash.error}"
+        if "unhashable type" in says and not order:
+            raise Fail(f"asyncio.gather stopped with {says}. It got one list with the two calls in it. It wants the calls themselves, with a comma between "
+                       "them and no square brackets.", show(want), "500 Internal Server Error")
+        if "no current event loop" in says:
+            raise Fail("asyncio.gather needs the event loop, and a plain def route runs in a thread beside it. search has to stay an async def function, with "
+                       "await in front of asyncio.gather.", show(want), "500 Internal Server Error")
         if "unhashable type" in says or "awaitable is required" in says:
             raise Fail(f"asyncio.gather stopped with {says}. It got finished lists, because an await stands in front of the searches inside its brackets: "
                        "that also runs them one after the other. Call them there without await. The only await stands in front of asyncio.gather.",
@@ -2093,6 +2193,10 @@ def ch20_sse_resume():
                         " That is one too many: the screen has seen this item." if got == [last, *ids] else ""), show(ids), show(got))
     if _ids(_events(c, "/items/feed?since=1")) != [2, 3]:
         raise Fail("since does not work any more: GET /items/feed?since=1 should still start after item 1.", "[2, 3]", show(_ids(_events(c, "/items/feed?since=1"))))
+    one, zero = (_ids(_events(c, f"/items/feed?since={n}", headers={"Last-Event-ID": "2"})) for n in (1, 0))
+    if one == [2, 3] and zero != [1, 2, 3]:  # a feed in which the header always wins, as "Go deeper" describes, is fine too
+        raise Fail("GET /items/feed?since=0 with the header Last-Event-ID: 2 should start from the beginning, because since was given. Your route takes this 0 "
+                   "for \"not given\". Give since the default None, and ask whether it is None: then the two are not the same any more.", "[1, 2, 3]", show(zero))
     return "Named events with ids: a screen that loses its connection picks up exactly where it left off."
 
 

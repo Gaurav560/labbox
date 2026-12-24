@@ -326,7 +326,7 @@ Open the **Preview**, and write `/screen` into its address line. There are three
 terminal you see what the template made of its loop:
 
 ```bash run
-curl -s localhost:8000/screen | grep "<li"
+curl -s localhost:8000/screen | grep "<li id"
 ```
 
 ```text

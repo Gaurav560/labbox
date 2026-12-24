@@ -271,7 +271,7 @@ cd /workspace/15-testing && python -m pytest -q
 
 Now make sure that they can fail. A test that you have never seen red proves little. In `main.py`, change
 `HTTP_201_CREATED` in the decorator of `create_item` to `HTTP_200_OK`, and run the tests again. The last line should say
-`1 failed, 3 passed`. Then change it back.
+`1 failed, 3 passed`, or more failed, if more than one of your tests looks at the 201. Then change it back.
 
 When all are green again, press **Check**. It runs your tests on the right app, where all of them have to pass, and on the
 four copies with a planted bug. If a bug slips through, it says which rule was broken, so you know which test to sharpen.

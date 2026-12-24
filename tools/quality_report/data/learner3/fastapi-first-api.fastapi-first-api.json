@@ -1,0 +1,932 @@
+{
+ "lab": "fastapi-first-api",
+ "job": "fastapi-first-api",
+ "chapters": [
+  {
+   "id": "path-and-query",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The official FastAPI tutorial, pages Path Parameters and Query Parameters (it also covers bool parameters and path converters; this chapter has the better check messages and the wrong-line example)",
+   "problems": [],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "search",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "by_line",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "search",
+     "what": "one loop with continue and break, casefold, empty strings as defaults, another function name",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "by_line",
+     "what": "a loop over the ids, line.value on both sides, another function name",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "search",
+     "what": "the limit before the filters; no lower(); lower() on one side only; a parameter without default after one with a default",
+     "refused": true,
+     "message": "GET /items?q=umbrella&limit=2: there are two umbrellas. The limit comes last, after the filters. \"items\" has 1 entry, and it should have 2.",
+     "helps": true
+    },
+    {
+     "task": "by_line",
+     "what": "line: str; 'is' instead of ==; a bare list; {name} in the path but line in the function",
+     "refused": true,
+     "message": "GET /lines/purple/items gave 200, but there is no purple line. Give the parameter the type Line, and FastAPI refuses other values with 422.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "validation",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The official FastAPI tutorial, pages Query Parameters and String Validations, Path Parameters and Numeric Validations, Query Parameter Models",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check message of search_rules",
+     "quote": "q is 3 to 40 characters; item_id is 1 or more (Path(ge=1)).",
+     "what_happens": "The same sentence comes for every fault of this task. It prints Path(ge=1), half of the finished answer, to a learner who has not begun; and to a learner who forgot the default of q it does not say what is wrong (GET /items gave 422, but it should give 200).",
+     "fix": "Name the rule in words only, and when /items without a search gives 422, say that q needs a default to stay optional."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "04-validation.md:252",
+     "quote": "Chapter 3's surprise, `/items?colour=red` returning everything, becomes:",
+     "what_happens": "The surprise in chapter 3 was /items?q=umbrella on a route without q; nobody asked for a colour there.",
+     "fix": "Say: chapter 3's surprise, an unknown parameter that changes nothing. Here /items?colour=red gives..."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "limits",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "search_rules",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "limits",
+     "what": "the older form limit: int = Query(default=10, gt=0, lt=21), offset gt=-1, the slice in two steps; and Field rules in a type alias with itertools.islice",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "search_rules",
+     "what": "q: str | None = Query(None, min_length=3, max_length=40), item_id: int = Path(gt=0); and an ItemId type alias",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "limits",
+     "what": "items[offset:limit]; the page cut before the filters; gt and lt instead of ge and le; offset from 1",
+     "refused": true,
+     "message": "GET /items?offset=2&limit=2 should give back the items from offset on, at most limit of them. \"items\" has 0 entries, and it should have 2.",
+     "helps": true
+    },
+    {
+     "task": "search_rules",
+     "what": "no rule on item_id; no max_length; Path(gt=1); Query on the path parameter; q without its default",
+     "refused": true,
+     "message": "GET /items/0 gave 404, but it should give 422. q is 3 to 40 characters; item_id is 1 or more (Path(ge=1)).",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "request-body",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The official FastAPI tutorial, page Request Body, and the Pydantic docs page Models: this chapter also teaches the five real 422 answers, ids that are never used twice, and strict mode",
+   "problems": [],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "found_item",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "report_lost",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "found_item",
+     "what": "three: model_dump() without mode and the id set afterwards, async; a FoundItem subclass with an id, the object itself stored; a helper that looks for the biggest id with a loop, Annotated[..., Body()], a dictionary written by hand",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "report_lost",
+     "what": "three: the dictionary written field by field; an itertools counter and dict | dict; append first, then the id from len(REPORTS)",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "found_item",
+     "what": "len(FOUND) + 1; the model object stored without an id; not stored at all; item: dict; max(FOUND) without + 1",
+     "refused": true,
+     "message": "we took item 1 off the shelf and logged one more thing. The biggest id was 4 (the red scarf), so the new item should get 5. Count from the biggest id in FOUND, not from the number of items.",
+     "helps": true
+    },
+    {
+     "task": "report_lost",
+     "what": "len(REPORTS) as the id; never appended; no return; report: dict; the answer wrapped in {\"report\": ...}",
+     "refused": true,
+     "message": "POST /reports should give back what was stored: an id, the report's fields, and details as null when it was not sent. \"id\" should be 1, and yours is 0.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "fields-and-nested",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The official FastAPI tutorial, pages Body - Fields, Body - Nested Models and Extra Data Types; the Pydantic docs on validators. sighting.py, a model to play with and no server, is better than the official pages",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check message of item_fields",
+     "quote": "a good item was refused: [{\"type\": \"missing\", \"loc\": [\"body\", \"line\"], \"msg\": \"Field required\", \"input\": {\"title\": ...",
+     "what_happens": "When line and station stay in the model beside the new location (a real slip), the message is a piece of raw JSON, cut off in the middle. The learner has to find 'line' in it.",
+     "fix": "Say it in words: line and station are still fields of their own beside location; take them out. For other refusals, print only loc and msg."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "item_fields",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "nested_location",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "item_fields",
+     "what": "Annotated[str, Field(...)] and Annotated[list[str], Field(max_length=5)] = []; a field_validator for the title, default_factory=list and datetime.date",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "nested_location",
+     "what": "a Station type alias, station before line, item 1 of the shelf nested too; StringConstraints instead of Field; the nested task done before the fields task",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "item_fields",
+     "what": "tags without a default; found_on: str; found_on optional; a length for each tag instead of the list; only max_length on the title",
+     "refused": true,
+     "message": "an item without tags was refused. tags may be left out: give the field a default, an empty list.",
+     "helps": true
+    },
+    {
+     "task": "nested_location",
+     "what": "Location below FoundItemIn; line and station kept beside location; station without its rule; line: str; location: dict; location optional",
+     "refused": true,
+     "message": "line 27 of your 06-models/main.py uses Location, and Location comes only in line 35. Python reads the file from top to bottom, so it stops here: NameError: name 'Location' is not defined. Move Location above this line.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "status-and-errors",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The official FastAPI tutorial, pages Response Status Code and Handling Errors: this chapter explains better why an own exception class is worth it",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "08-errors.md:184 and the check of claim_conflict",
+     "quote": "It answers **409** with a `detail` that names the item",
+     "what_happens": "The step leaves the wording to me. My detail 'Item 1 was claimed by report 12' names the item, and Check refuses it: \"detail\" should be \"Item 1 is already claimed\", and yours is \"Item 1 was claimed by report 12\". Only the starter's TODO gives an exact text.",
+     "fix": "Accept every detail that names the item (its number); refuse only a detail that names no item or the wrong one."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "Check message of created_201",
+     "quote": "your code crashed with AttributeError: 'list' object has no attribute 'get'. The Output tab shows the line.",
+     "what_happens": "A learner who knows Flask writes return FOUND[new_id], 201 beside status_code=201. FastAPI answers 201 with a list. The check itself then crashes on the list, and tells the learner that their code crashed. They will look for a .get that is not in their file.",
+     "fix": "Say that the answer is a list (an item and the number 201), that the status belongs in the decorator, and that the function gives back only the item."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check message of claim_conflict",
+     "quote": "item 1 was claimed twice, by report 12 and then by report 13.",
+     "what_happens": "With return AlreadyClaimed(...) instead of raise, the item is not claimed twice, the exception is only given back as data with status 200. The message does not point at return.",
+     "fix": "When the second answer has item_id and report_id in it, say: the exception was given back with return; write raise."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "created_201",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "claim_conflict",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "created_201",
+     "what": "status_code=201 as a number; response.status_code = 201 inside the function; a JSONResponse with 201 built by hand",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "claim_conflict",
+     "what": "add_exception_handler with an async function and my own words for detail that name the item; the rule in a helper function (this one accepted); detail 'Item 1 was claimed by report 12'",
+     "accepted": false,
+     "message": "the 409 should say which item, and which report already claimed it. \"detail\" should be \"Item 1 is already claimed\", and yours is \"Item 1 was claimed by report 12\"."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "created_201",
+     "what": "return FOUND[new_id], 201 as in Flask (with and without the decorator's status_code); the status on the GET route; raise HTTPException(201)",
+     "refused": true,
+     "message": "your code crashed with AttributeError: 'list' object has no attribute 'get'. The Output tab shows the line.",
+     "helps": false
+    },
+    {
+     "task": "claim_conflict",
+     "what": "only the raise, no handler; the new report named instead of the first; the handler gives back a dict; one parameter; the two parameters swapped; HTTPException(409); claimed first and tested afterwards; status 400; return instead of raise; the answer built inside claim_item",
+     "refused": true,
+     "message": "claiming item 1 reached your handler, but the handler gives back a plain dict. A route may do that; a handler has to give back a response object: JSONResponse(status_code=..., content=...).",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "updates",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The official FastAPI tutorial, page Body - Updates (which never says why exclude_unset is not the same as 'not None'; this chapter does), and the MDN pages on PUT, PATCH and DELETE",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "09-updates.md:187-191",
+     "quote": "HTTP/1.1 204 No Content\ndate: ...\nserver: uvicorn",
+     "what_happens": "The concept step offers two ways: the function gives back nothing at all, or Response(status_code=204). I took the first one, and my answer has one more header, content-type: application/json. A learner compares line by line and wonders.",
+     "fix": "One sentence below the output: if your function gives back nothing, one more header appears, content-type: application/json; the body is empty all the same."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check message of patch_item",
+     "quote": "These fields changed too: id, title, line, station. Use model_dump(exclude_unset=True).",
+     "what_happens": "When the stored item is replaced by the sent fields (FOUND[item_id] = changes.model_dump(exclude_unset=True)), the message tells me to use what I already use. The real fault is that nothing was merged.",
+     "fix": "When the id is gone, say: the item now holds only what was sent; merge the changes into the stored item instead of replacing it."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "patch_item",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "delete_item",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "patch_item",
+     "what": "a new dictionary with ** and **; a loop over model_fields_set; model_copy(update=...) as in the official tutorial",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "delete_item",
+     "what": "pop and Response(status_code=204) with no status in the decorator; pop with a default and an own HTTPException",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "patch_item",
+     "what": "plain model_dump(); exclude_none; return item.update(...); FoundItemIn as the body; the merged copy not stored; only the sent fields stored; no find; put instead of patch",
+     "refused": true,
+     "message": "PATCH /items/2 answered null: the function gave back nothing. dict.update changes the dictionary and returns None, so give back the item itself afterwards.",
+     "helps": true
+    },
+    {
+     "task": "delete_item",
+     "what": "no 204; pop without a 404; del item, which removes only the name; no find before del; a message with 200; 204 but nothing deleted; FOUND.clear()",
+     "refused": true,
+     "message": "a second DELETE /items/1, when the item is gone already, crashed your code with KeyError: 1. (...) find(item_id) looks first, and answers 404 when there is no such item.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "dependencies",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The official FastAPI tutorial, the pages under Dependencies: this chapter shows the need first (a delete without a key) and has the clearer answer to 'parameter or decorator'",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check message of pagination_dep",
+     "quote": "GET /reports?offset=1&limit=2 gave status 422, but it should be 200. 422 means FastAPI refused the input: Field required, at [\"body\"].",
+     "what_happens": "I wrote page: Page and forgot Depends, the commonest slip with a model as the result. The message says 'body' but not why FastAPI looks in the body of a GET.",
+     "fix": "Add: a parameter whose type is a model is read from the body; Annotated[Page, Depends(paginate)] says that the value comes from paginate."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check messages of desk_dep",
+     "quote": "DELETE /items/1 with a desk key gave status 401, but it should be 204. / DELETE /items/1 without X-Desk-Key gave status 422, but it should be 401.",
+     "what_happens": "Two real slips: x_desk_key without Header(), which is read from the query, so every key is refused; and Annotated[str, Header()] without a default, so FastAPI answers 422 before the function's own 401. The messages give the numbers, not the reason.",
+     "fix": "First case: ask whether require_desk reads the key with Header(). Second case: say that the header needs the default None, so that require_desk itself can answer 401."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "pagination_dep",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "desk_dep",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "pagination_dep",
+     "what": "a dictionary as in the official tutorial with the older = Depends(paginate); a tuple; an async function with a dataclass that cuts the page itself",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "desk_dep",
+     "what": "the guard as a parameter of DELETE, DESK_KEYS.get and other words for the 401; the short name in dependencies=[DeskDep], Header(alias=...), try with except KeyError; an async guard",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "pagination_dep",
+     "what": "Depends(paginate()); page: Page without Depends; only the reports use it; reports[offset:limit]; the rules forgotten; the page never used; paginate() called by hand",
+     "refused": true,
+     "message": "GET /items pages, but not with paginate: it still has its own copy of the rules. Take the result of paginate as a parameter, with Depends, and remove offset and limit from the route.",
+     "helps": true
+    },
+    {
+     "task": "desk_dep",
+     "what": "no guard on DELETE; the header without a default (422); no Header(); the key given back instead of the station; dependencies=[require_desk]; 403; the guard called by hand",
+     "refused": true,
+     "message": "DELETE /items/1 without a desk key removed the item. Anyone could empty the shelf: add dependencies=[Depends(require_desk)] to the DELETE route.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "databases",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The official FastAPI tutorial, page SQL (Relational) Databases, and the SQLModel tutorial: this chapter prints the SQL behind every step and shows what happens when a table has to change, which the FastAPI page leaves out",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "12-database.md:171-193",
+     "quote": "It begins with two questions, whether the table is there already (we left them out here). Then:",
+     "what_happens": "My terminal shows more than the lesson: '[no key 0.00004s] ()' after CREATE TABLE and CREATE INDEX, and, as the very last line after 'after the refresh, the id is 1', the word ROLLBACK. The lesson does not mention it. I had just saved my first row and read ROLLBACK: was it undone?",
+     "fix": "Show the ROLLBACK line and explain it in one or two sentences: the session closes and ends the reading it had begun; the row was committed before. Say that the lines with [no key ...] are left out too."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "12-database.md:101",
+     "quote": "@asynccontextmanager\nasync def lifespan(app: FastAPI):",
+     "what_happens": "async was met in chapter 10, but asynccontextmanager is never explained. A learner with Python basics does not know what the decorator is for, or whether they must learn it now.",
+     "fix": "One bullet or sentence: this decorator from Python's contextlib makes one function out of a before and an after, with yield between them; these lines can be copied as they are."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check message of read_found",
+     "quote": "GET /items/999999 gave status 200, but it should be 404.",
+     "what_happens": "I wrote return HTTPException(status_code=404, ...) instead of raise, a very common slip. The message gives the numbers; I look at my file, see 404 in it, and do not understand.",
+     "fix": "When the answer has status_code and detail in it, say: the HTTPException was given back with return; it has to be raised."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "create_found",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "read_found",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "create_found",
+     "what": "Item(title=..., station=...) in a session of its own from the engine; Item(**model_dump()) without refresh, the row read again with get; add_all, an async route, model_dump() of the row as the answer",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "read_found",
+     "what": "select().where().first() with a walrus; one_or_none and an HTTPException without detail; session.get_one with except NoResultFound",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "create_found",
+     "what": "no commit; no refresh; the ItemCreate itself added; Item as the body, so that the rules are gone; status 200; neither commit nor refresh; a list in memory instead of the database",
+     "refused": true,
+     "message": "POST /items accepted a title of 2 characters. The rules stand in ItemCreate: take that as the body. Item, the table model, does not check what comes in.",
+     "helps": true
+    },
+    {
+     "task": "read_found",
+     "what": "no 404; return HTTPException(...) instead of raise; get(item_id, Item); get(ItemCreate, ...); a list index instead of the id",
+     "refused": true,
+     "message": "GET /items/1 crashed your code with NoInspectionAvailable (...) session.get takes the class of a table first, and then the id.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "crud",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The official FastAPI tutorial on SQL databases, and the SQLModel pages Select, Where, Relationships: this chapter adds measured indexes, the N+1 problem and the reason why a filter belongs before the limit",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "13-crud.md:213-214",
+     "quote": "The filter is added always, not only when it was given. Then `GET /items` asks for items whose station is \"nothing\" (`station IS NULL` in SQL), and the answer is an empty list, `[]`.",
+     "what_happens": "That is what happens with station. I added both filters always, and got a 500: ArgumentError, because contains(None) is refused. The lesson says 'both tried', so I looked for a second mistake of mine.",
+     "fix": "Add half a sentence: with q it is a 500, because contains refuses None."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "13-crud.md:129",
+     "quote": "report.title LIKE '%' || :title_1 || '%'",
+     "what_happens": "The two strokes || are not explained; in many languages they mean 'or'.",
+     "fix": "In the bullet on contains: || joins texts in SQL, as + does in Python."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check messages of update_db",
+     "quote": "PATCH /items/2 with only a status should change only the status. \"status\" should be \"returned\", and yours is \"held\". / find() missing 1 required positional argument: 'item_id'. / 'Item' object has no attribute 'update'.",
+     "what_happens": "Three real slips get only the bare fact: a forgotten commit; find(item_id) as in chapter 9, where find took only the id; item.update(...) as in chapter 9.",
+     "fix": "One more sentence each: was it saved, with add and commit before refresh; find takes the session first; a row's method is sqlmodel_update."
+    }
+   ],
+   "commands": {
+    "ran": 16,
+    "worked": 16,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "filter_db",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "update_db",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "filter_db",
+     "what": "a list of conditions with ilike and percent signs; filter_by and icontains; func.lower(...).like(...)",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "update_db",
+     "what": "a setattr loop and response_model; an own select with an own 404 and ItemPublic.model_validate; one UPDATE statement; no refresh, because the response model reads the row anyway",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "filter_db",
+     "what": "where not stored; filters always added; filtered in Python after the query; title == q; startswith; elif instead of a second if; 'q in Item.title'; 'and' between two conditions; station forgotten",
+     "refused": true,
+     "message": "GET /items?q=umbrella&station=Airport gives the right item, but the query that reached the database had no WHERE. So the database sent every row, and Python did the filtering. Put the filters into the query instead.",
+     "helps": true
+    },
+    {
+     "task": "update_db",
+     "what": "model_dump() without exclude_unset; no commit; find without the session; no 404; the changes given back; ItemCreate as the body; a new row; item.update(...)",
+     "refused": true,
+     "message": "It means that None was copied into a field that was not sent. Copy only the fields that the client sent, as in chapter 9.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "testing",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The official FastAPI pages Testing and Testing Dependencies with Overrides, and the SQLModel page on tests: planted bugs that my own tests have to catch are a better exercise than any of those pages has",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "15-testing.md:273-274",
+     "quote": "The last line should say `1 failed, 3 passed`.",
+     "what_happens": "That is true only when one test looks at the 201. A careful learner checks the status in the read-back test as well and gets 2 failed, 2 passed, and wonders what is wrong.",
+     "fix": "Add: more than one may fail, if more of your tests look at the 201."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "override_db",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "write_tests",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "override_db",
+     "what": "the recipe of the SQLModel docs with a session fixture and return session; the fixture in tests/conftest.py with sqlite:///:memory:, try and finally, pop instead of clear; a file in tmp_path",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "write_tests",
+     "what": "a class with a helper and parametrize, the fields checked one by one; the three tests in a second file; more tests than asked (422, PATCH, DELETE)",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "override_db",
+     "what": "no StaticPool; no create_all; brackets after the function; the engine outside the fixture; the swap never cleared; the swap left out; the engine given back instead of a session; the starter's fixture kept",
+     "refused": true,
+     "message": "your tests share one database: a second test found the item that the first one had logged. Make the engine inside the fixture, so that every test gets a new, empty one.",
+     "helps": true
+    },
+    {
+     "task": "write_tests",
+     "what": "only one item in the filter test; only the title compared; only status codes; the answer of GET not compared; functions without test_ in front; a test that is wrong on the right app",
+     "refused": true,
+     "message": "your tests all pass even when GET /items ignores station=. Add a test that would catch it.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "async-and-background",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The official FastAPI pages Background Tasks and Concurrency and async / await (the page with the burgers): five requests at the same moment, measured three ways, teach it faster than the long story there",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "Check message of parallel_search",
+     "quote": "asyncio.gather stopped with TypeError: unhashable type: 'list'. It got finished lists, because an await stands in front of the searches inside its brackets",
+     "what_happens": "I wrote await asyncio.gather([search_reports(q), search_station_logs(q)]), as Promise.all wants it in JavaScript. The error is the same, but there is no await inside my brackets. The message sends me to look for one.",
+     "fix": "When a list with prepared calls was passed, say: gather takes the calls themselves, with a comma between them, not one list of them."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check message of notify_background",
+     "quote": "POST /items/1/match/1 crashed your code with TypeError: send_text_message() missing 2 required positional arguments: 'contact' and 'message'. A client would get 500 Internal Server Error.",
+     "what_happens": "add_task(send_text_message) without its arguments fails after the answer, so the client has its 200 already. The sentence about 500 is not true, and it does not say where the arguments go.",
+     "fix": "Say: add_task takes the function, and after it the two arguments."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "notify_background",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "parallel_search",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "notify_background",
+     "what": "an async route with other names and keyword arguments; Starlette's BackgroundTask on a JSONResponse; a function of my own that builds the text",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "parallel_search",
+     "what": "results[0] and results[1]; asyncio.TaskGroup; two create_task and an await for each",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "notify_background",
+     "what": "brackets inside add_task; BackgroundTasks() made by hand; the direct call left in as well; the arguments forgotten or swapped; the message removed; asyncio.create_task on a plain function",
+     "refused": true,
+     "message": "add_task got the result of send_text_message(...), not the function. With brackets after its name, the function runs at once, and the clerk waits as before. Give add_task the name alone, and then the two arguments, with commas between them.",
+     "helps": true
+    },
+    {
+     "task": "parallel_search",
+     "what": "await inside gather; no await before gather; the results swapped; one list for both keys; def instead of async def; two gathers one after the other; gather with a list",
+     "refused": true,
+     "message": "asyncio.gather stopped with TypeError: unhashable type: 'list'. It got finished lists, because an await stands in front of the searches inside its brackets (this message is wrong for gather with a list)",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "live-updates",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The official FastAPI page Server-Sent Events, its advanced pages Templates and WebSockets, and the MDN guide on EventSource: this chapter goes further, up to a page that a stranger tries to attack",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "20-live.md:258-259 and the check of sse_resume",
+     "quote": "how can your route know that `since` was **not** given? With 0 as its default you cannot see the difference between \"0\" and \"nothing\".",
+     "what_happens": "I did exactly what the lesson warns of: since: int = 0 and if since == 0: take the header. Check says PASS. With ?since=0 and Last-Event-ID: 2 this feed starts after item 2, although since was given ('With since, everything stays as it is').",
+     "fix": "Let the check ask once with ?since=0 and the header, and name the fault: 0 and 'not given' look the same to the route, the default has to be None. (A feed in which the header always wins, as 'Go deeper' recommends, should still pass.)"
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "20-live.md:329-336",
+     "quote": "curl -s localhost:8000/screen | grep \"<li\"",
+     "what_happens": "I get four lines, not three: <link rel=\"stylesheet\" ...> also begins with <li.",
+     "fix": "grep \"<li id\""
+    }
+   ],
+   "commands": {
+    "ran": 21,
+    "worked": 21,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "sse_feed",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sse_resume",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "sse_feed",
+     "what": "a plain def generator with yield from; a StreamingResponse with text/event-stream written by hand; a helper that gives back the newer items",
+     "accepted": true,
+     "message": ""
+    },
+    {
+     "task": "sse_resume",
+     "what": "the header typed as int with a conditional expression; Header(alias=...) and int(last or 0); try with except for a broken header; the header wins when both are there, as 'Go deeper' advises",
+     "accepted": true,
+     "message": ""
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "sse_feed",
+     "what": "one yield with the whole list; json.dumps(item); >= instead of >; return of a list; yield without response_class; a feed that never ends",
+     "refused": true,
+     "message": "GET /items/feed?since=2 should send only the items whose id is greater than 2. That is one too many: the feed starts after this id, not with it.",
+     "helps": true
+    },
+    {
+     "task": "sse_resume",
+     "what": "id as a number; Header() forgotten; the header left as a text; no name; no id; since: int = 0 with 'if since is None'. Not refused: since: int = 0 with 'if since == 0'",
+     "refused": false,
+     "message": "PASS: Named events with ids: a screen that loses its connection picks up exactly where it left off.",
+     "helps": false
+    }
+   ]
+  }
+ ],
+ "best_thing": "The Check. In 24 tasks it accepted all my first solutions, and nearly every different right answer that I tried (more than 60), and it answered nearly every beginner's mistake with one sentence that names the cause, not only the symptom: 'the query that reached the database had no WHERE', 'a second test found the item that the first one had logged'. Close behind: every output in the lessons is what my terminal showed.",
+ "weakest_thing": "Places where the words do not fit what the learner did: one check that wants an exact wording the step leaves open (chapter 8), one that blames the learner's code for its own crash (chapter 8), one that names the wrong cause (chapter 18), one that lets the very trap through that the lesson warns of (chapter 20), and a ROLLBACK on the screen that nobody explains (chapter 12).",
+ "world_class": "almost",
+ "why": "I needed no other source and no hint in twelve chapters; the story, the pictures and the measured experiments (indexes, five requests at once, a feed in a real browser) are better than the official tutorial. Four medium faults in the checks and one in a lesson keep it from a clean yes. All of them are small to repair."
+}

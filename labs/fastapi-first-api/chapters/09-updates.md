@@ -193,7 +193,8 @@ server: uvicorn
 {"detail":"No item with that id"}  404
 ```
 
-The first answer has headers and an empty line, and then nothing. Then press **Check**.
+The first answer has headers and an empty line, and then nothing. (If your function gives back nothing at all, FastAPI adds
+one more header, `content-type: application/json`. The body is just as empty.) Then press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}

@@ -178,9 +178,10 @@ in. Which id should it get?
 - [x] 4, one more than the biggest id
 :::explain
 Id 3 is taken: storing the scarf there would wipe out the silver phone. Id 2 is free, but someone may still hold a slip
-that says "item 2", and it would now point to a scarf. An id is used once and never again. `max(FOUND)` gives the
-biggest key of a dictionary, so the next id is one more than that. Counting with `len` would give the third item's
-number, 3.
+that says "item 2", and it would now point to a scarf. So an old id should not be given out again. `max(FOUND)` gives the
+biggest key of a dictionary, and the next id is one more than that. Counting with `len` would give the third item's
+number, 3. (One gap is left: when the newest item itself is taken out, its number does come back. Chapter 13 returns to
+this.)
 :::
 :::
 

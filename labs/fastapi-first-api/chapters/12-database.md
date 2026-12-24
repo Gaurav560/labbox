@@ -107,8 +107,10 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 ```
 
-Code before `yield` runs at start-up; code after it would run at shutdown. `create_all` creates every table class it
-knows about, and skips tables that already exist.
+Code before `yield` runs at start-up; code after it would run at shutdown. The decorator above it, `@asynccontextmanager`,
+is from Python's own `contextlib`: it makes one thing of the two halves, so that FastAPI can run the first half, serve
+requests, and run the second half at the end. You do not write these lines from memory; people copy them from project to
+project. `create_all` creates every table class it knows about, and skips tables that already exist.
 
 There is a newer way to say the same. Since version 0.166 (9 December 2026), a dependency can live as long as the whole
 app, and FastAPI's SQL tutorial now creates its tables like this:
@@ -168,7 +170,8 @@ SQLModel writes the SQL for you, but it is not magic. This script prints every s
 cd /workspace/12-database && python3 save_report.py
 ```
 
-It begins with two questions, whether the table is there already (we left them out here). Then:
+It begins with two questions, whether the table is there already. We left them out here, and the short lines `[no key ...]`
+too. Then:
 
 ```text
 CREATE TABLE report (
@@ -190,11 +193,16 @@ FROM report
 WHERE report.id = ?
    [generated in 0.00020s] (1,)
 --- after the refresh, the id is 1
+   ROLLBACK
 ```
 
 Read it from the top: the table, its index on `title`, and then the row. The values travel separately, in place of the
 `?` marks, so a title can never be mistaken for SQL. After the commit, `session.refresh` runs a `SELECT` to read back
 the `id` that SQLite chose.
+
+Do not let the last line worry you. `ROLLBACK` takes back what was not committed yet, and here there is nothing of that
+kind: your row was saved by the `COMMIT` further up. After that the session only read, and when the `with` block ends,
+SQLAlchemy closes this reading with a `ROLLBACK`.
 
 Run the script a second time. There is no `CREATE TABLE` any more, and the id is 2: the first report is still in the
 file `reports.db`.

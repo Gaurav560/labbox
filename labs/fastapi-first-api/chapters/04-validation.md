@@ -249,7 +249,8 @@ def m(filters: Annotated[Filters, Query()]):
 ```
 
 `BaseModel` and `Field` are chapter 5's and 6's tools. The bonus is `"extra": "forbid"`: unknown query parameters are
-refused instead of silently ignored. Chapter 3's surprise, `/items?colour=red` returning everything, becomes:
+refused instead of silently ignored. In chapter 3, a question that the route did not know was simply dropped. Here,
+`/m?colour=red` gets a clear answer:
 
 ```text
 {"detail":[{"type":"extra_forbidden","loc":["query","colour"],"msg":"Extra inputs are not permitted","input":"red"}]}

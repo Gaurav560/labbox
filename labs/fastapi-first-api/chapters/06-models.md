@@ -215,8 +215,9 @@ curl -s --json '{"title": "red scarf", "category": "clothing", "location": {"lin
 {"id":2,"title":"red scarf","category":"clothing","location":{"line":"blue","station":"University"},"found_on":"2026-11-27","tags":["wool","long"]}
 ```
 
-`"line"` and `"station"` at the top level are now refused with 422. And a place with two mistakes in it gives two
-problems, each with its full path:
+`"line"` and `"station"` at the top level are now refused with 422. (Item 1 in `FOUND` keeps its old, flat shape: a model
+checks what comes in with a request, not what stands in your file already. You may change it by hand.) And a place with
+two mistakes in it gives two problems, each with its full path:
 
 ```bash run
 curl -s --json '{"title": "red scarf", "category": "clothing", "location": {"line": "pink", "station": "U"}, "found_on": "2026-11-27"}' localhost:8000/items; echo

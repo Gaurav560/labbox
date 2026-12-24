@@ -133,7 +133,8 @@ WHERE report.line = :line_1 AND (report.title LIKE '%' || :title_1 || '%')
 - `Report.line == "red"` does not compare two values in Python. On a column of a table, `==` **builds a piece of SQL**:
   `report.line = ...`. The value travels separately, and `:line_1` marks its place, as the `?` did in chapter 12.
 - The second `where` was added to the first, and SQL joins them with `AND`: both have to be true.
-- `.contains("bag")` becomes SQL's `LIKE`. The `%` signs stand for "any text", so "bag" may be anywhere in the title.
+- `.contains("bag")` becomes SQL's `LIKE`. The `%` signs stand for "any text", so "bag" may be anywhere in the title. (`||`
+  joins two texts in SQL, as `+` does in Python.)
   `col(...)` tells your editor that this is a column and not a plain text, so that it knows the method `contains`.
 - `where` never changes a query. It gives back a **new**, narrower one, and `query = ...` keeps it.
 
@@ -211,7 +212,8 @@ Two usual slips, both tried:
 - The `where` stands on a line of its own, and nobody keeps what it gives back. The filter is thrown away, and every item
   comes back.
 - The filter is added always, not only when it was given. Then `GET /items` asks for items whose station is "nothing"
-  (`station IS NULL` in SQL), and the answer is an empty list, `[]`.
+  (`station IS NULL` in SQL), and the answer is an empty list, `[]`. With `q` it is even a 500, because `contains` does not
+  accept `None`.
 :::
 
 :::step{type=example title="Worked example: changing a row" file="13-crud/try_queries.py" line="40-45"}
