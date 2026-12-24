@@ -25,8 +25,15 @@ gpt-4.1-mini) off on 14 January 2027; every AI lab, the tutor and the design gra
 at about 3 cents each (gpt-4.1: about 70 cents). luna was cheaper still (0.3 cents) but explained less well, and a
 Pro learner gets only two custom labs a month, so the better text wins.
 
-**3. 60 model calls a minute per learner (`LLM_RPM`), instead of 20.** One command in the evals course sends 30 calls.
-The daily token budget stays the real limit on cost.
+**3. 60 model calls a minute per learner (`LLM_RPM`), instead of 20, and 200,000 tokens a day (`LLM_DAILY_TOKENS`), instead of
+50,000.** One command in the evals course sends 30 calls. Every command of one chapter, run once, uses up to 45,000 tokens (MCP
+in production, chapter 8: the model gets the descriptions of all tools with every call), and several others 25,000. A learner
+who tried something twice was refused until the next morning. That reads as "this lab does not work".
+
+- The daily budget stays the real limit on cost: a learner who uses all 200,000 costs about 3 rupees. What an average learner
+  costs does not change, because it follows from the lessons.
+- Considered: no daily limit (one loop in a learner's program could then spend without an end), and a limit per lab (a learner
+  who does two labs in a day would not know which one counts).
 
 **4. The newest stable or long-term versions, with two exceptions.** Java 25 LTS, Node 26 LTS, Go 1.27.5, Rust 1.100.1,
 Spring Boot 4.2.1, Spring AI 2.1.1, current Python packages, Docker 29.10.2, k3s 1.37.4, k6 2.4.0.
@@ -114,6 +121,13 @@ only what its image starts from. Up to 20 run at the same time, free of charge f
 - Considered: trusting the tests on the laptop alone (nobody would see that a build works only because of something that
   lies on this laptop), and a larger paid runner (money, for the same result).
 - Docker and Kubernetes need Sysbox, which these runners do not have. They stay tested on the laptop only.
+
+**15. The relay between a lab machine and the model may make 300 processes, and Docker starts it again when it ends.** The relay
+(socat) makes one process per call and ends for good when it may not make another one; its own limit (`max-children`) counts
+wrongly after some calls and did not help. 300 fit into 96 MB (40 MB used by 280 calls at once).
+
+- Considered: another proxy (nginx or HAProxy: one process for all calls, but a configuration file and an image for something
+  that socat does in one line), and letting machines reach the gateway directly (they have no other way out on purpose).
 
 ## 10 December 2026: Caddy, not nginx, carries the VS Code and Preview websockets
 

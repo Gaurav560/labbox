@@ -259,7 +259,7 @@ Why call `raise_for_status()` before you read the JSON of a reply?
 - [x] An error reply has no choices, and the real problem would stay hidden
 :::explain
 Fail where the problem is. The lab's gateway answers with status 429, "too many requests", when you make more than 60
-calls in a minute, and also when your 50,000 tokens for the day are used up (they come back at midnight UTC). With
+calls in a minute, and also when your 200,000 tokens for the day are used up (they come back at midnight UTC). With
 `raise_for_status()` the program stops with that number. Without it, it stops a few lines later with a KeyError that
 says nothing about the cause.
 :::

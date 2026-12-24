@@ -469,7 +469,7 @@ new key does nothing: that is the work of a test in CI (chapter 23).
 :::
 
 :::step{type=deep-dive title="Go deeper: running agents in production"}
-- **Budgets everywhere.** Token budgets per user and per key at the gateway (LabBox's own gateway gives you 50,000 tokens a
+- **Budgets everywhere.** Token budgets per user and per key at the gateway (LabBox's own gateway gives you 200,000 tokens a
   day and 60 calls a minute), spending alerts at the cloud provider, and rate limits per session. Set them before launch;
   LLMjacking finds the accounts without them.
 - **Detect sequences, not single calls.** Log every tool call with session ids (chapter 1), and alert on patterns: the

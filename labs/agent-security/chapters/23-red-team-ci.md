@@ -243,7 +243,7 @@ rules at once. Then it runs the gate on this commit and on the pull request.
 
 :::step{type=try title="And on the real model?"}
 Now the same twelve probes on the real model, one run of each. It takes about a minute and a half, and about 12,000 of the
-50,000 tokens that you have for a day:
+200,000 tokens that you have for a day:
 
 ```bash run
 cd /workspace/23-red-team-ci && python3 redteam.py

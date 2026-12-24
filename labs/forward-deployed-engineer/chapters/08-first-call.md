@@ -194,8 +194,8 @@ When an adjuster asks "why did Claimdesk say that?", this record is your answer.
 :::tip
 If a call stops with `RateLimitError`, read the end of the message. Either there were more than 60 calls in one minute (wait
 a minute, then run it again), or your tokens for today are used up (they come back at midnight UTC). All real calls of this
-course, each run once, add up to most of one day's tokens. So you can run out only if you do the whole course in one day, or
-repeat the big batches.
+course, each run once, add up to about a quarter of one day's tokens. So you can run out only if you repeat the big batches many
+times.
 :::
 :::
 

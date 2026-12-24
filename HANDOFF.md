@@ -1,4 +1,4 @@
-# Handoff: where the work stands (10 December 2026)
+# Handoff: where the work stands (24 December 2026)
 
 Read this first when a session starts. `AGENTS.md` has the rules and how to run and test, `ROADMAP.md`
 the status of every lab and phase, `CHANGELOG.md` the history (newest first), `CONTENT_STANDARD.md` what a
@@ -7,6 +7,23 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **24 December, night: the full quality test of every lab (owner, by voice), and the repairs.** NOT DEPLOYED. Two branches, both pushed to
+  GitHub: `quality-fixes` (from master 91211394; worktree `../labs_poc_quality`) and `design/ukiyo-quality-fixes` (from `design/ukiyo`;
+  worktree `../labs_poc_ukiyo_quality`; the one production would get). What was measured and what changed, lab by lab:
+  `reports/LabBox quality report.html`; why: `DECISIONS.md` (24 December); what is still missing against the best courses:
+  `COURSE_GAPS.md`. The owner's uncommitted Jarvis work on `jarvis-realtime-voice` was not touched; it fits on top of `quality-fixes`
+  except for the heads of `CHANGELOG.md` and `DECISIONS.md` (tried with `git apply --check`).
+- **The release of it needs the owner's yes, because it changes AWS** (the server is off since 23 December, at the owner's wish):
+  1. Start the instance `labbox`.
+  2. Make its disk 80 GB instead of 40 (about $4 a month more): every lab image is new, and the old ones stay until the new release has
+     proved itself. `release.sh` stops with "NOT ENOUGH DISK" and changes nothing if this is forgotten.
+  3. In `/srv/labbox/prod/shared/.env`: `LLM_MODELS` must not name gpt-4o-mini (switched off by OpenAI on 14 January 2027). Best: delete the
+     line, then the new default (gpt-6-luna) counts. The same for `LLM_RPM` (default 60 now), `LLM_DAILY_TOKENS` (default 200,000 now) and `CUSTOM_LAB_MODEL` if they are there.
+  4. Images: build them on the server while it is large, or copy them from the laptop (`deploy/aws/README.md`, "New lab images"). They are
+     built on the laptop with the same fingerprints.
+  5. Merge `design/ukiyo-quality-fixes` into `design/ukiyo`, push, and run the Deploy workflow
+     (`gh workflow run deploy --ref master -f ref=design/ukiyo`). Its tests run every changed lab: about an hour or more.
+  6. Look at one lab of each kind as a learner (Python, an AI lab, Postgres, Docker), then remove the old images.
 - **Sysbox works on kernel 7.0** (laptop, 9 December; deploy/SYSBOX.md). DONE: (1) `runtime: sysbox` machines (containers.security_options:
   root inside, no cap_drop, no-new-privileges kept), (2) `images/docker` (labbox/docker:v1, start script labbox-machine),
   `packages: [docker]` in the proxy, tests/test_sysbox.py. DONE too: labbox/kube:v1 (k3s v1.37.3 on the inner Docker, kubectl, Helm 4.3.3; ready marker /run/labbox-ready).
@@ -16,8 +33,8 @@ update it at the end of every session. Earlier, longer versions of it are in git
   26 photos, 5 diagrams, listed, LIVE (release 3bcb3217). DONE too (10 December): the Kubernetes course `kubernetes-from-zero` (owner: "yes build it, kubernetes-from-zero is
   fine"): Busboard continued on k3s in a Sysbox machine, 25 chapters (0 to 24), 50 tasks, 24 photos, all 25 chapters test-lab green,
   listed (DevOps track: five nodes, one per part). LIVE 10 December 01:15 IST (Ukiyo 661eda0e, deploy run 48385952940). go-basics' CI failure: FIXED (10 December; the runner's uid
-  1001, see CHANGELOG; CI now runs test-lab as root and builds every base). OPEN: rust-basics cannot be rebuilt (serde 1.0.229 yanked; ROADMAP has the
-  fix plan, needs the owner's OK). Pre-launch item 3 BUILT (10 December, owner: "go with caddy", why in
+  1001, see CHANGELOG; CI now runs test-lab as root and builds every base). rust-basics (serde 1.0.229 was withdrawn): FIXED 24 December
+  (Rust 1.100.1, serde 1.0.230). Pre-launch item 3 BUILT (10 December, owner: "go with caddy", why in
   DECISIONS.md): Caddy carries VS Code and Preview websockets (deploy/aws/machine_ws.caddy, /api/proxy/auth); LIVE
   10 December about 06:00 IST (Ukiyo e3a652e5; new Caddyfile installed, old one in shared/Caddyfile.before-machine-ws). Docker Hub credentials still to come from the owner.
   Capture machine: `tools/authoring/capture.sh start kubernetes-from-zero <dir>`, copy chapter folders into <dir>/ws,

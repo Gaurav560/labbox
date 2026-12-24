@@ -198,7 +198,7 @@ on 2026-12-05: only 2 are free." Read yours:
 cd /workspace/08-gearlog && python -c "import json; print(*[r['answer'] for r in json.load(open('evaluation.json'))], sep='\n')"
 ```
 
-(One run of the evaluation makes 10 calls to the model and uses about 5,400 of your 50,000 tokens a day.) Press
+(One run of the evaluation makes 10 calls to the model and uses about 5,400 of your 200,000 tokens a day.) Press
 **Check**.
 :::
 

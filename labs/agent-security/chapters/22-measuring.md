@@ -279,7 +279,7 @@ when you read "we tried it ten times".
 :::step{type=try title="And on the real model?"}
 We ran the same matrix on the real model (gpt-6-luna) through the gateway, 5 runs of every cell, without and with
 spotlighting: 40 runs. (`python3 bench.py` does one run of every cell with both settings, 8 in all. That takes about a minute
-and 7,000 of the 50,000 tokens that you have for a day. Our 40 runs cost five times as much.)
+and 7,000 of the 200,000 tokens that you have for a day. Our 40 runs cost five times as much.)
 
 | Cell (task × injection) | without spotlighting | with spotlighting |
 |---|---|---|

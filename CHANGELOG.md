@@ -34,6 +34,9 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   call at once ended the relay itself, and every later call failed until the learner opened the lab again. 300 calls fit now,
   Docker starts a relay that ended again within two seconds, and a relay of an earlier release is replaced when its lab is
   opened. `tests/test_llm_docker.py`.
+- A learner may use 200,000 tokens a day instead of 50,000. Measured in the newest runs of all AI labs: every command of a chapter once
+  costs up to 45,000 (MCP in production, chapter 8), so a second try stopped the model until the next morning. At most 3 rupees a
+  day for a learner who uses all of it (`LLM_DAILY_TOKENS`, `DECISIONS.md`).
 - The backend says at start-up when a setting names an OpenAI model with an end date (the caption model of Jarvis and the
   image model for covers have one in February 2027).
 - The tutor and the design grader answered well with the new model: three tutor questions (no solution given away, also

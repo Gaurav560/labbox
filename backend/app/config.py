@@ -126,7 +126,9 @@ class Settings(BaseSettings):
         "ai-chat=openai/gpt-6-luna,ai-embed=openai/text-embedding-3-small"
     )
     OLLAMA_URL: str = "http://127.0.0.1:11434"
-    LLM_DAILY_TOKENS: int = 50_000  # per user, per UTC day, all labs and the tutor together
+    # Per user, per UTC day, all labs and the tutor together. 50,000 until 24 December: one pass through a chapter of MCP in production
+    # uses 45,000, so a second try stopped the model until the next morning. Some lessons name this number (grep "200,000" in labs).
+    LLM_DAILY_TOKENS: int = 200_000
     LLM_RPM: int = 60  # requests per minute per user (20 until 24 December: one command of the evals course makes 30 calls)
     LLM_MAX_TOKENS: int = 1024  # cap on the reply length of one request
     LLM_TIMEOUT_SECONDS: float = 120
