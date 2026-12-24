@@ -20,7 +20,8 @@ def test_field_match():
             if bool(res) != want:
                 why = {("policy_no", "ds-pol-40592"): "The policy lookup is exact SQL: ds-pol-40592 finds nothing, so it is wrong, not \"nearly right\".",
                        ("policy_no", "null"): "The text \"null\" is not None: the model wrote a word, not an empty field.",
-                       ("photos_attached", 1): "A yes/no must be a real bool: 1 is not True here (use is).",
+                       ("photos_attached", 1): "A yes/no must be a real bool: 1 is not True here. Ask whether the truth is a bool before you ask for a number (a bool is an int "
+                                               "too), and compare with is.",
                        ("photos_attached", None): "Nothing was read, and the truth is no: an empty value is not a no.",
                        ("policy_no", 40000): "The number 40000 is not the text DS-POL-40000.",
                        ("amount_rs", True): "True is not the number 1 here: refuse bools where an int is expected.",

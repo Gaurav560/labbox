@@ -4,9 +4,9 @@ The gate said no. Version 2 improved dates and policy numbers, and made photos w
 The tempting next move is version 3: add another sentence, about photos this time, run it, hope. Teams can spend weeks like
 that, each new prompt repairing two emails and breaking one, because they never looked at **what** went wrong.
 
-This chapter does the slower, faster thing. Take every wrong field in both runs, look at it, and sort it into a **kind**
-of failure. Then fix kinds, not emails, and fix each kind in the place where it belongs: some in the prompt, some in code,
-and some in a talk with the adjusters.
+This chapter does what looks slower, and is faster in the end. Take every wrong field in both runs, look at it, and sort it
+into a **kind** of failure. Then fix kinds, not emails, and fix each kind in the place where it belongs: some in the prompt,
+some in code, and some in a talk with the adjusters.
 
 :::mission
 Sort every wrong field into a kind of failure, then fix the kinds that code can fix, and measure the result.

@@ -150,8 +150,8 @@ all claims: 240, in the pilot: 57 (24%)
 ...
 ```
 
-If you get 0, compare one row of the file with your conditions, letter by letter. Press **Check**. It tries the five rows
-above first, then the real export.
+If you get 0, compare one row of the file with your conditions, letter by letter. `head -2 data/claims_2026_q3.csv` shows the
+names of the columns and the first row. Press **Check**. It tries the five rows above first, then the real export.
 :::
 
 :::step{type=history title="SMART goals"}
@@ -247,8 +247,9 @@ missing from 'make claims faster': ['baseline', 'target', 'unit', 'by']
 ```
 
 **57 claims**, almost a quarter of Deccan Shield's claims: small enough to finish, real enough to matter. We also added up the
-money: these 57 claims ask for Rs 15,49,000 of the Rs 1,86,90,500 claimed in the quarter, about **8%**. If something
-goes wrong early, it goes wrong on the small amounts.
+money: these 57 claims ask for Rs 15,49,000 of the Rs 1,86,90,500 claimed in the quarter, about **8%**. (India groups the
+digits like this: the last three, then pairs. 15,49,000 is the same number as 1,549,000.) If something goes wrong early, it
+goes wrong on the small amounts.
 
 And the work? With chapter 1's `adjuster_hours`, these 57 claims cost 2.6 adjuster hours a week. If the pilot halved that, it
 would save a little more than one hour a week. That is why the goal is written in **days** and not in hours: the days are

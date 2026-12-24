@@ -16,7 +16,7 @@ def test_ask_model(fake):
         if req.get("model") != "ai-chat":
             return r.failed("ask_model", "Send model=MODEL (\"ai-chat\"): the gateway knows the model by that name.", "ai-chat", req.get("model"))
         if req.get("temperature") != 0:
-            return r.failed("ask_model", "Pass temperature=0, so the same question gives the same answer while you build.", 0, req.get("temperature"))
+            return r.failed("ask_model", "Pass temperature=0, so the same question gives nearly the same answer each time while you build.", 0, req.get("temperature"))
         roles = [m.get("role") for m in req.get("messages", [])]
         if roles != ["system", "user"] or fake.texts(req, "system") != [gateway.SYSTEM] or fake.texts(req, "user") != ["What is a deductible?"]:
             return r.failed("ask_model", "Two messages: SYSTEM as the system message, then the question as the user message.",

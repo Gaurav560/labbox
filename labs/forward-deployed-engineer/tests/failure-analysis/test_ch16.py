@@ -55,15 +55,18 @@ def test_fix_fields():
                  ("policy_no", "ds pol-40999", "DS-POL-40999", "It squashes to DSPOL and five digits, so it gets the form DS-POL-40999."),
                  ("policy_no", "DS-POL-409991", "DS-POL-409991", "These are six digits, one too many. Nobody knows which one is wrong, so leave it as it is."),
                  ("policy_no", "DS-POL-4099", "DS-POL-4099", "These are only four digits. Leave it as it is."),
+                 ("policy_no", "ds-pol-4099", "ds-pol-4099", "These are only four digits. A number that is not complete must not look like one that is: leave it as it is."),
                  ("policy_no", None, None, "There is no policy number. Leave the field empty."),
                  ("policy_no", "null", None, "The text \"null\" means empty: use None."),
                  ("vehicle_reg", "NULL", None, "The text \"null\" means empty, in capital letters too, and in any field: use None."),
-                 ("incident_date", "null", None, "The text \"null\" means empty: use None. Do that before you look at the date."),
+                 ("incident_date", "null", None, "The text \"null\" means empty: use None, and an empty date has nothing to repair. Look for \"null\" before you look at the date."),
                  ("incident_date", None, None, "There is no date. Leave the field empty."),
                  ("incident_date", "2023-10-06", "2026-10-06", "2023 is over. 6 October of this year is not after today (2026-10-31), so use this year."),
                  ("incident_date", "2023-12-20", "2025-12-20", "20 December of this year would be after today (2026-10-31), so use the year before."),
                  ("incident_date", "2024-10-31", "2026-10-31", "31 October of this year is today. Today is not after today, so use this year."),
-                 ("incident_date", "2025-12-20", "2025-12-20", "20 December of this year would be after today (2026-10-31), so the year before is right already.")]
+                 ("incident_date", "2025-12-20", "2025-12-20", "20 December of this year would be after today (2026-10-31), so the year before is right already."),
+                 ("incident_date", "2026-12-20", "2026-12-20", "This date is in today's year already. Only a date of an earlier year gets another year. Leave this one, so that an adjuster "
+                                                               "can see that something is odd.")]
         for field, value, want, why in cases:
             src = {**SRC, field: value}
             before = dict(src)

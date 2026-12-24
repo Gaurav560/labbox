@@ -2,8 +2,8 @@
 The database copy is from last night. For a live claim, Claimdesk must ask the **current** policy: renewed this morning?
 cancelled yesterday? Only Deccan Shield's policy system knows, and it is fourteen years old.
 
-It has no SQL access for outsiders and no modern API. It answers **XML over HTTP**, the way many systems built in the
-2000s do. Its names are its own (`<number>`, `<start>`, `<end>`), and at month end, when every branch is busy, it
+It has no SQL access for outsiders and no modern API. It answers **XML over HTTP**, the way many business systems of its
+age do. Its names are its own (`<number>`, `<start>`, `<end>`), and at month end, when every branch is busy, it
 answers some requests with **503 Service Unavailable**, which means "too busy, try later".
 
 Nobody at Deccan Shield will change it. The team that built it left years ago, and it works. This is a **legacy
@@ -59,7 +59,8 @@ Content-Length: 310
 **XML** (Extensible Markup Language) wraps each value in a named **element**: `<holder>M. Joshi</holder>` is an
 element called `holder` with the text `M. Joshi`. `<policy>` contains the others, its **children**.
 
-That was the first request. Send the second and the third, and look only at the status line of each answer:
+That was the first request. Send the second and the third, and look only at the status line of each answer. (`-s` leaves out
+curl's progress display, and `head -1` keeps the first line.)
 
 ```bash run
 for n in 2 3; do curl -s -i localhost:8081/policy/DS-POL-40000 | head -1; done

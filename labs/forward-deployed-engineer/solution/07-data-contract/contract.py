@@ -51,6 +51,6 @@ if __name__ == "__main__":
     print(f"accepted: {len(valid)}")
     for c in valid:
         print("  ", c.claim_id, c.vehicle_reg, c.amount_rs)
-    print(f"rejected rows: {len(errors)}")
+    print(f"rejected rows: {len({row_no for row_no, _, _ in errors})}")
     for row_no, field, message in errors:
         print(f"   row {row_no}: {field}: {message}")

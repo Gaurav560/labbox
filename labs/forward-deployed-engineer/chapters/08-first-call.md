@@ -187,6 +187,7 @@ Three things to notice:
 
 - `ai-chat -> openai/gpt-6-luna`: the gateway mapped the name, and the response says which model answered.
 - `"max_tokens": 1024`: the gateway added a cap on the answer's length, which you did not send. Gateways enforce policy.
+  (`reasoning_effort` is not in this record: the gateway adds that one later, on the way to OpenAI.)
 - 40 tokens in for a question of seven words: the system message counts too, on **every** call.
 
 When an adjuster asks "why did Claimdesk say that?", this record is your answer.

@@ -1,4 +1,5 @@
 import r
+from pydantic import BaseModel
 
 
 class Clock:
@@ -49,12 +50,10 @@ def test_pacer():
     r.task("pacer", check)
 
 
-class Fields:
-    def __init__(self, d):
-        self.d = d
-
-    def model_dump(self):
-        return dict(self.d)
+class Fields(BaseModel):
+    """A pydantic object like the real ClaimFields, so every way to turn one into a dict works here too."""
+    policy_no: str
+    text_len: int
 
 
 def test_cache():
@@ -64,10 +63,13 @@ def test_cache():
 
         def ok(text):
             calls.append(text)
-            return Fields({"policy_no": "DS-POL-40000", "text_len": len(text)}), None
+            return Fields(policy_no="DS-POL-40000", text_len=len(text)), None
 
         cache = {}
         got = cached_extract("email one", cache, ok)
+        if not calls:
+            return r.failed("cache", "A new email is read with the function that comes in as extract, and your code did not call it. (safe_extract is only the one that is used "
+                            "when nobody passes another.)", "1 call of extract", "0 calls")
         if not r.same(got, ({"policy_no": "DS-POL-40000", "text_len": 9}, None, True)) or len(calls) != 1:
             return r.failed("cache", "A new email: call extract once and return (fields.model_dump(), None, True).",
                             ({"policy_no": "DS-POL-40000", "text_len": 9}, None, True), got)

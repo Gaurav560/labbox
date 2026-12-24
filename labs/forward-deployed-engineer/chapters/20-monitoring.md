@@ -1,8 +1,7 @@
 :::step{type=story title="Live, and quiet"}
-Claimdesk went live in Pune at the start of November: drafts on the adjusters' screens, an adjuster accepting or
-changing each one. After a calm month, Deccan Shield rolled it out on Monday 7 December to the same kind of claim
-(two-wheelers, by email, up to Rs 50,000) from all its claims offices: about 40 claims a day instead of a handful a
-week.
+Claimdesk went live in Pune in November: drafts on the adjusters' screens, an adjuster accepting or changing each one.
+After a few calm weeks, Deccan Shield rolled it out on Monday 7 December to the same kind of claim (two-wheelers, by
+email, up to Rs 50,000) from all its claims offices: about 40 claims a day instead of a handful a week.
 
 The first days are quiet. Nobody complains. That is not the same as everything being fine.
 

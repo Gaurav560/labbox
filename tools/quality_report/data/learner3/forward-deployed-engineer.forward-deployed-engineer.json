@@ -1,0 +1,1042 @@
+{
+ "lab": "forward-deployed-engineer",
+ "job": "forward-deployed-engineer",
+ "chapters": [
+  {
+   "id": "scoping",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the planning chapter of Chip Huyen's book AI Engineering (use case, milestones, what success means); this chapter is shorter, but it cuts the pilot from real data",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "03-scoping.md:250",
+     "quote": "these 57 claims ask for Rs 15,49,000 of the Rs 1,86,90,500 claimed in the quarter",
+     "what_happens": "A learner outside India reads the commas as a typing error: the Indian way of writing 1,549,000 is never explained up to here.",
+     "fix": "Add in brackets once: (India groups the digits this way: 15,49,000 is 1,549,000)."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "pilot_slice",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "measurable_goal",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "pilot_slice",
+     "what": "a for loop with two continue lines and float() in place of the list comprehension with int()",
+     "accepted": true,
+     "message": "57 of 240 claims: small enough to finish in weeks, real enough to matter. That is a pilot."
+    },
+    {
+     "task": "measurable_goal",
+     "what": "an inner helper fine(name) that tests numbers and texts separately, and one list comprehension over PARTS",
+     "accepted": true,
+     "message": "A goal with a metric, a baseline, a target, a unit and a date can be won or lost. Anything else is a wish."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "pilot_slice",
+     "what": "amount compared as text (<= \"50000\"); also tried: < 50000, and text <= number",
+     "refused": true,
+     "message": "In the real export, the claim DS-26-10144 (two-wheeler, email, amount_rs '5500') belongs to the pilot. As texts, '5500' comes after '50000', because texts are compared letter by letter from the left. Compare numbers.",
+     "helps": true
+    },
+    {
+     "task": "measurable_goal",
+     "what": "if not goal.get(part): says a baseline of 0 is missing and lets words through; also tried: goal[part] on a goal without the part",
+     "refused": true,
+     "message": "A baseline of \"about 12\" is words, not a number: baseline and target must be int or float (isinstance(value, (int, float))).",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "customer-database",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the joins and SQL injection parts of Stanford's Databases course and PortSwigger's Web Security Academy; the injection on real rows is as good, joins get one worked example",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "05-customer-database.md:246",
+     "quote": "Let the database compare, and return a list of tuples",
+     "what_happens": "I loaded all 240 joined rows into Python and compared them there with an if. Check said PASS: 'Six claims on lapsed policies, found in one query.' The step before exists to teach the opposite, so a learner who missed the point is told that the point was made.",
+     "fix": "Give the function a connection that counts the rows the database hands over, and say how many came when more than the lapsed ones do."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of lapsed_claims, message for >=",
+     "quote": "Compare only the date part of received_at with end_date: as text, \"2026-09-08 10:00\" is later than \"2026-09-08\".",
+     "what_happens": "With substr(c.received_at, 1, 10) >= p.end_date (the mistake is >= and not the date part) the message tells me to do what I already did. The Expected and Got lines below it do show the extra row.",
+     "fix": "When the date part is already compared, say that > means 'a later day' and >= also takes the last day itself."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "05-customer-database.md:176",
+     "quote": "a dict with all eight columns of its policy",
+     "what_happens": "SELECT * over both tables gives twelve columns, the claim's four too, and Check accepts it.",
+     "fix": "Refuse more than the eight columns with a message that names p.*."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "05-customer-database.md:330",
+     "quote": "Ask the customer's DBA before adding one.",
+     "what_happens": "DBA is never written out.",
+     "fix": "Write 'database administrator'."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "policy_for_claim",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "lapsed_claims",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "policy_for_claim",
+     "what": "a subquery instead of a join, a named parameter :wanted, the dict built column by column",
+     "accepted": true,
+     "message": "A parameter is always data, never SQL: the sneaky id found nothing, as it should."
+    },
+    {
+     "task": "lapsed_claims",
+     "what": "tables joined in WHERE, SQLite's date() instead of substr, a loop over the cursor",
+     "accepted": true,
+     "message": "Six claims on lapsed policies, found in one query. A human must see these before any money moves."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "policy_for_claim",
+     "what": "the claim id pasted into the SQL with an f-string; also tried: dict(row) without a test for None",
+     "refused": true,
+     "message": "A claim id written as DS-26-99999' OR '1'='1 returned a policy: the id was pasted into the SQL text, so it became SQL. Pass it as a parameter: execute(\"... WHERE c.claim_id = ?\", (claim_id,)).",
+     "helps": true
+    },
+    {
+     "task": "lapsed_claims",
+     "what": "c.received_at > p.end_date, the whole time compared with a date; >= on the date part; no ORDER BY; the comparison the wrong way round (all refused, Expected and Got show the rows); the comparison done in Python over all 240 rows (accepted, see problems)",
+     "refused": true,
+     "message": "A policy that ends on 2026-09-08 covers that whole day, but your query calls a claim received on 2026-09-08 at 10:00 lapsed. Compare only the date part of received_at with end_date: as text, \"2026-09-08 10:00\" is later than \"2026-09-08\".",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "legacy-system",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "'Timeouts, retries, and backoff with jitter' of the Amazon Builders' Library, and the stability chapters of Michael Nygard's Release It!; here the learner sees the 503 first, jitter and circuit breakers get only a paragraph",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "06-legacy-system.md:5",
+     "quote": "It answers **XML over HTTP**, the way many systems built in the 2000s do.",
+     "what_happens": "Two lines above, the system is fourteen years old; the story plays in 2026, so it was built in 2012, not in the 2000s.",
+     "fix": "Say 'the way many business systems of that age do'."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fetch_policy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "retry_busy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fetch_policy",
+     "what": "first all tags with a dict comprehension, then a loop over NUMBERS that turns the two values into int",
+     "accepted": true,
+     "message": "The old system's names stay at the edge: everything after this function speaks Claimdesk's names."
+    },
+    {
+     "task": "retry_busy",
+     "what": "a while loop with its own growing pause; also recursion with half the attempts and twice the wait, and sleep imported by name",
+     "accepted": true,
+     "message": "Busy is temporary, so you wait a little longer each time; missing and broken are not, so you stop."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fetch_policy",
+     "what": "the old names kept; and (second try) the numbers left as text",
+     "refused": true,
+     "message": "The old system calls it <number>, <start> and <end>; Claimdesk uses policy_no, start_date and end_date. Use TAGS.get(child.tag, child.tag) as the key. / XML text is always a string: turn the tags in NUMBERS (sum_insured, deductible) into int.",
+     "helps": true
+    },
+    {
+     "task": "retry_busy",
+     "what": "eight mistakes one by one: same wait each time, sleep after the last try, None at the end, 500 retried, 404 retried, fixed numbers, waits that start at 0.4, the client forgotten. All refused, each with its own message",
+     "refused": true,
+     "message": "Three tries means two waits, and no wait after the last try.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "data-contract",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "pydantic's own tutorial and Andrew Jones's book Driving Data Quality with Data Contracts; as practical as the first, and it says why the customer wants the report, which pydantic's pages do not",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of claim_model, vehicle_reg",
+     "quote": "KA01MN is refused, but not with the words that you agreed with Priya. Give them to the ValueError.",
+     "what_happens": "I gave vehicle_reg a Field(pattern=...) like the other fields AND the validator with the right ValueError. The pattern runs first, on the untidy text, so honest registrations are refused and my ValueError is never reached. The message sends me to the ValueError, which is already right; only the Got line (String should match pattern ...) gives a hint of the real cause.",
+     "fix": "Test mh-12 ab 9876 before the words, and when it is refused by a pattern, say that Field(pattern=...) checks the text as it arrives, before the validator tidies it."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "starter 07-data-contract/contract.py:42",
+     "quote": "print(f\"rejected rows: {len(errors)}\")",
+     "what_happens": "errors has one entry for every problem, so a row with two problems counts as two rejected rows. In the file of the lesson every bad row has one problem, so the number is right by luck.",
+     "fix": "Count the different row numbers."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "07-data-contract.md:54",
+     "quote": "His rule, \"a broken contract fails at once, at the boundary\", is the rule of this chapter.",
+     "what_happens": "The quotation marks make it look like Bertrand Meyer's own words. They are the lesson's summary of his idea.",
+     "fix": "Leave the quotation marks out: 'His idea, that a broken contract fails at once, at the boundary, ...'."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "claim_model",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "contract_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "claim_model",
+     "what": "Annotated types with StringConstraints, PositiveInt and an AfterValidator function that tidies with re.sub, no field_validator",
+     "accepted": true,
+     "message": "The contract is code now: every claim is the same shape, or it is refused with a reason."
+    },
+    {
+     "task": "contract_report",
+     "what": "enumerate from 0 with i + 1, Claim.model_validate(row), try/except/else, field name joined from loc",
+     "accepted": true,
+     "message": "Seven rows, seven reasons, by row and field: a report the customer's IT team can fix things from."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "claim_model",
+     "what": "nine mistakes one by one: patterns without ^ and $, ge=0, vehicle: str, received: str, no tidying, dashes forgotten, no return in the validator, tidied only for the test, never compared with REG. All refused with a message that helps. A tenth, Field(pattern) on vehicle_reg beside a right validator, is refused with a message that names the wrong place (see problems)",
+     "refused": true,
+     "message": "vehicle_reg='mh-12 ab 9876' was refused. It is a good registration, only untidy. Your validator must tidy the value first (capitals, no spaces, no dashes), and compare it with REG after that.",
+     "helps": true
+    },
+    {
+     "task": "contract_report",
+     "what": "only the first problem of a row; rows counted from 0; loc left as a tuple; the rows in place of the Claim objects; one try around the whole loop",
+     "refused": true,
+     "message": "Row 2 has two problems: vehicle is \"bike\" and amount_rs is 0. The report needs one entry for each of them, both with the row number 2: go through all of e.errors(), not only the first.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "first-call",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "OpenAI's own quickstart and Anthropic's course Building with the Claude API; the gateway, its record and the cost in the customer's money go further than both, the prompt itself gets less room",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "08-first-call.md:85 and :189",
+     "quote": "One setting is not in the code, because LabBox's gateway adds it: reasoning_effort=\"none\" ... \"max_tokens\": 1024: the gateway added a cap on the answer's length, which you did not send.",
+     "what_happens": "The record of the call shows one of the two settings that the gateway adds (max_tokens) and not the other (reasoning_effort). I looked for it and wondered whether it was sent at all.",
+     "fix": "One sentence at the record: the gateway adds reasoning_effort later, on the way to OpenAI, so this record does not show it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "Check of ask_model, message without temperature",
+     "quote": "Pass temperature=0, so the same question gives the same answer while you build.",
+     "what_happens": "The lesson says, rightly, 'nearly the same answer' and 'it is not a promise'; two runs of mine gave 32 and 62 tokens. The message promises more.",
+     "fix": "nearly the same answer"
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "ask_model",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "call_cost",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "ask_model",
+     "what": "openai or client(), the messages built with dict() and append, temperature 0.0, a tuple in brackets",
+     "accepted": true,
+     "message": "One request through the gateway: your code never saw an API key, and every token was counted."
+    },
+    {
+     "task": "call_cost",
+     "what": "a price for one token first, two products added, the total rounded through a format text",
+     "accepted": true,
+     "message": "Now every model call has a price in rupees, the language Deccan Shield's budget is written in."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "ask_model",
+     "what": "eight mistakes one by one: no system message, wrong order, no temperature, always its own client, never a client, only the text returned, the message object returned, the real model's name. All refused",
+     "refused": true,
+     "message": "Two messages: SYSTEM as the system message, then the question as the user message.",
+     "helps": true
+    },
+    {
+     "task": "call_cost",
+     "what": "seven mistakes one by one: prices swapped, rounded in cost_rs, dollars, no division by a million, days forgotten, days fixed at 30, not rounded. All refused",
+     "refused": true,
+     "message": "cost_rs rounds. One call costs so little that rounding here spoils the monthly total: round only in monthly_rs.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "mcp-server",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the official MCP tutorial 'Build an MCP server' and Anthropic's Introduction to MCP; the part on which errors a client may see is better than both, the HTTP transport is only named",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "starter 12-mcp-server/try_server.py:12",
+     "quote": "print(f\"tool {tool.name}: {tool.description.splitlines()[0]}\")",
+     "what_happens": "A tool without a docstring (the most common slip here) makes the given client crash: about forty lines of ExceptionGroup that end in 'IndexError: list index out of range', in a file that is not mine. Nothing says 'docstring'.",
+     "fix": "Print '(no docstring yet)' for a tool without a description."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "12-mcp-server.md:175",
+     "quote": "The client in try_server.py starts your server and calls both tools",
+     "what_happens": "When server.py has an error (I wrote @mcp.tool without the brackets), the command prints 96 lines: 8 with the real error of my file at the top, and then the client's own traceback, which ends in 'ConnectionClosedError: Connection closed'. On the screen I see only the end. The lesson does not prepare for this.",
+     "fix": "Let the client say in one line that the server stopped, so that the server's own error stays on the screen."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "12-mcp-server.md:172",
+     "quote": "Give each function type hints, and a docstring that tells a model what comes back and what the input looks like.",
+     "what_happens": "in_force(policy_no, on) without any type hint passes. (Looked at again in part 2: the SDK then guesses 'string' for both inputs, so the client still learns a type, but it gets only the text 'true' and no real yes or no.)",
+     "fix": "Look at the function's own hints, and at the structured result of in_force, which is a real bool only with -> bool."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of tool_errors, ToolError with other words",
+     "quote": "get_policy's error reached the client as 'Error executing tool get_policy: No such policy': a plain exception is hidden. Raise ToolError, whose message the client sees.",
+     "what_happens": "I raised a ToolError, only with other words. The message tells me to do what I did.",
+     "fix": "When the client got a text after the colon, say that the text should be No policy DS-POL-99999."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "12-mcp-server.md:229",
+     "quote": "with the number that was asked for",
+     "what_happens": "raise ToolError(\"No policy DS-POL-99999\") with that number written into the code passes, because Check only ever asks for this one.",
+     "fix": "Ask for a second unknown number."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "12-mcp-server.md:162",
+     "quote": "a bool: does the policy cover that day?",
+     "what_happens": "in_force that returns the text \"true\" or \"false\" passes.",
+     "fix": "Look at the structured result, which keeps the type."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "mcp_tools",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "tool_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "mcp_tools",
+     "what": "on taken as a real date and compared with date.fromisoformat, get_policy as an async function, return type dict[str, object]; also name and description given in the decorator",
+     "accepted": true,
+     "message": "Two of Claimdesk's abilities, offered through one standard protocol: any MCP client can use them."
+    },
+    {
+     "task": "tool_errors",
+     "what": "one helper known(policy_no) that raises the ToolError for both tools",
+     "accepted": true,
+     "message": "The client learns exactly what was wrong; anything unexpected stays hidden instead of leaking your internals."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "mcp_tools",
+     "what": "decorator without brackets, second function not registered, no docstring, last day not covered, only the end date compared (all refused, each with its own message); no type hints, and the text \"true\" in place of a bool (both accepted, see problems)",
+     "refused": true,
+     "message": "DS-POL-40925 runs from 2025-10-21 to 2026-10-20, both days included. in_force on 2026-10-20 should be true.",
+     "helps": true
+    },
+    {
+     "task": "tool_errors",
+     "what": "ValueError in place of ToolError; the error returned as a dict; in_force left to crash on None; in_force says False. All refused with a message that helps. ToolError with other words is refused with a message that misleads (see problems)",
+     "refused": true,
+     "message": "get_policy's error reached the client as 'Error executing tool get_policy': a plain exception is hidden. Raise ToolError, whose message the client sees.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "day-five-demo",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the workflow and agent chapters of Chip Huyen's AI Engineering and Anthropic's Building Effective Agents: both say that code should decide what code can decide; here the learner measures it on the same 30 claims and writes the decision down with its price, which neither asks for",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "starter 13-day-five-demo/app.py:35",
+     "quote": "drafts \"pay\" or \"refer to adjuster\" with the reasons",
+     "what_happens": "The docstring in my file names another word than the task and the check, which want exactly \"refer\". I returned \"refer to adjuster\" and was refused (Expected and Got show it).",
+     "fix": "Write \"refer\" in the docstring."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "13-day-five-demo.md:260",
+     "quote": "First E-01, a scooter hit near Swargate ... \"vehicle_reg\":\"MH12AB1234\"",
+     "what_happens": "In chapters 5 and 6 policy DS-POL-40000 belonged to M. Joshi and MH12EB4010; the database in this chapter says A. Kulkarni and MH12AB1234. With chapter 5's data the first claim of the demo would be refused. Nothing says that chapters 11 to 13 use another practice copy.",
+     "fix": "One sentence where the database is used: a small practice copy whose policies belong to the 30 practice emails, so DS-POL-40000 has another holder than in chapter 5."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 13
+   },
+   "tasks": [
+    {
+     "id": "triage_endpoint",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "input_guard",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "triage_endpoint",
+     "what": "a list of (is it so, reason) pairs filtered at the end, real dates from a helper, fields: None for an unreadable email, dict(fields) in place of model_dump()",
+     "accepted": true,
+     "message": "A working demo on real cases: it pays the clean claim and refers every doubtful one, saying why."
+    },
+    {
+     "task": "input_guard",
+     "what": "Annotated[str, StringConstraints(...)]; and a field_validator that raises ValueError",
+     "accepted": true,
+     "message": "Junk and giant pastes are refused at the door, for free, before a single token is spent."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "triage_endpoint",
+     "what": "thirteen mistakes one by one: return at the first problem, >= at the limit, first and last day not covered, only the end date, missing registration taken as a mismatch, unknown policy crashes, both reasons without a number, no amount crashes, fields left out, unreadable email crashes, its problem not told, my own words, another order. All refused, with Expected and Got",
+     "refused": true,
+     "message": "Exactly Rs 50,000 is inside the pilot (\"50,000 or less\"). This claim should be drafted \"pay\".",
+     "helps": true
+    },
+    {
+     "task": "input_guard",
+     "what": "only a minimum; only a maximum; 21 and 7999; 80000",
+     "refused": true,
+     "message": "an 8,001-character paste reached the endpoint (status 200). Give TriageIn.email its two limits, 20 and 8000 characters.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "golden-set",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Hamel Husain and Shreya Shankar's writing on evals and scikit-learn's page on stratified splits; the rule 'as strict as the next step' is explained better than there, agreement between two experts gets only a paragraph",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "14-golden-set.md:7",
+     "quote": "Friday's demo showed five emails you picked.",
+     "what_happens": "In chapter 13 I sent three claims (E-01, E-24, E-26) and the one-word email. I went back to look for the fifth.",
+     "fix": "Say 'three claims that you picked'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "14-golden-set.md:189",
+     "quote": "Write field_match(field, got, truth) in golden.py.",
+     "what_happens": "Nothing says what field is for. I first planned a rule for every field name, because the argument was there, and then saw that the kind of the truth is enough.",
+     "fix": "One sentence: the rule needs only got and truth; field is there so that one field can get a rule of its own later."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "field_match",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "stratified",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "field_match",
+     "what": "type(got) is type(truth) in place of isinstance; and a version that looks at both values before it chooses",
+     "accepted": true,
+     "message": "Strict where the next step is strict: a near miss on a policy number is a miss, because the database says so."
+    },
+    {
+     "task": "stratified",
+     "what": "group all cases by kind first, collect the chosen ids, then filter the set; and a Counter",
+     "accepted": true,
+     "message": "A small set that still has every kind of claim: fires and floods are rare, and still tested."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "field_match",
+     "what": "seven mistakes one by one: int asked before bool, lower() to be kind, str() on both sides, strip forgotten, strip on a number, an empty value counted as no, a number as text let through. All refused with the row that fails",
+     "refused": true,
+     "message": "field_match('policy_no', 'ds-pol-40592', 'DS-POL-40592') should be False. The policy lookup is exact SQL: ds-pol-40592 finds nothing, so it is wrong, not \"nearly right\".",
+     "helps": true
+    },
+    {
+     "task": "stratified",
+     "what": "grouped by kind and so out of order, <= in place of <, always one of each, kinds with too few cases left out",
+     "refused": true,
+     "message": "Go through the golden set in order, counting per kind, and keep a case while its kind has fewer than per_kind.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "evals",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "OpenAI's evals guide and Hamel Husain's 'Your AI product needs evals'; the step that runs both versions five times and separates luck from a real fall is clearer than in either",
+   "problems": [],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "eval_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "regression_gate",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "eval_report",
+     "what": "one sum over the golden set for each field, with an inner function right(case, field), and a list of the perfect cases",
+     "accepted": true,
+     "message": "Now \"how often is it right?\" has an answer per field, on real cases, that anyone can rerun."
+    },
+    {
+     "task": "regression_gate",
+     "what": "a list comprehension with after < before - tolerance and len(drops) == 0",
+     "accepted": true,
+     "message": "A change that makes one field worse is stopped, however good the average looks."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "eval_report",
+     "what": "seven mistakes one by one: unread emails skipped, a missing email crashes, None crashes, all_fields as an average, fractions of 1, == in place of field_match, not rounded. All refused, each with its own message",
+     "refused": true,
+     "message": "There are two cases. A is all right, and B could not be read (None): an unread email is wrong on every field, and it still counts as a case. So policy_no is 50.0.",
+     "helps": true
+    },
+    {
+     "task": "regression_gate",
+     "what": "only all_fields compared, all_fields forgotten, tolerance ignored, >= in place of >, ok the wrong way round, stops at the first fall",
+     "refused": true,
+     "message": "incident_date fell from 90.0 to 86.7. The gate must stop this version and name the field, even though all_fields went up.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "failure-analysis",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Hamel Husain and Shreya Shankar's error analysis material (read outputs, name the kinds, count them); this chapter does it on real wrong fields and says where each repair belongs, with a third run of an older model as proof",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "16-failure-analysis.md:300",
+     "quote": "Everything else stays exactly as it is: ... a date in today's year",
+     "what_happens": "I replaced the year of every date, without asking whether it is before today's year. A date later in this year (2026-12-20) then silently becomes 2025-12-20. Check accepted it, and the lesson's own numbers looked right too.",
+     "fix": "Add a case to the check: 2026-12-20 stays 2026-12-20."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "16-failure-analysis.md:297",
+     "quote": "A policy number that squashes to DSPOL and exactly five digits gets the right form",
+     "what_happens": "startswith('DSPOL') in place of 'exactly five digits' passes: ds-pol-4059 (four digits) then gets a new form, and looks like a real number.",
+     "fix": "Try a number with four digits in small letters: it must stay as it is."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of fix_fields, an empty date",
+     "quote": "your code stopped with TypeError: fromisoformat: argument must be str. The text \"null\" means empty: use None. Do that before you look at the date.",
+     "what_happens": "My code did turn 'null' into None first, and then gave the None to date.fromisoformat. The message tells me to do what I did; what is missing is 'leave an empty date alone'.",
+     "fix": "Add: an empty date has nothing to repair, so skip it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "16-failure-analysis.md:7",
+     "quote": "This chapter does the slower, faster thing.",
+     "what_happens": "I read this sentence twice. It means: looks slower, is faster in the end.",
+     "fix": "This chapter does what looks slower and is faster in the end."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "classify_failure",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_fields",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "classify_failure",
+     "what": "one variable kind set by if and elif and returned at the end, texts compared in small letters",
+     "accepted": true,
+     "message": "Six wrong fields became four kinds of problem. Kinds can be fixed; cases can only be patched."
+    },
+    {
+     "task": "fix_fields",
+     "what": "a new dict built in one loop, the five digits taken from a group of the pattern, the dates compared as texts without the date class",
+     "accepted": true,
+     "message": "The formats, the word \"null\" and the lost years are repaired by code that you can test, whatever model is behind the name."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "classify_failure",
+     "what": "the text null called missing; only capitals ignored, not spaces and dashes",
+     "refused": true,
+     "message": "classify_failure('policy_no', 'null', None) should be 'invented': the truth is empty; the text \"null\" is not None.",
+     "helps": true
+    },
+    {
+     "task": "fix_fields",
+     "what": "the given dict changed, only small-letter null, always this year, today written into the code, date objects in place of texts, an empty date crashes (all refused); every number of digits, and a later date of this year moved to last year (both accepted, see problems)",
+     "refused": true,
+     "message": "incident_date was '2023-12-20'. 20 December of this year would be after today (2026-10-31), so use the year before.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "reliability",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "OpenAI's rate limit guide and cookbook page on backoff, and the caching chapter of Designing Data-Intensive Applications; pacing, the version in the key and 'never store a failure' are taught better than in the guide, several programs under one limit stay a paragraph",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "18-reliability.md:199, Check of cached_extract",
+     "quote": "your code stopped with TypeError: 'Fields' object is not iterable (reliable.py, line 39: `known = cache[cache_key(text, version)] = dict(fields)`)",
+     "what_happens": "dict(fields) is a right way to turn a pydantic object into a dict (pydantic's own documentation shows it, chapter 13's Check accepts it, and with the real model it works). The check passes a pretend object that only knows model_dump(), so a right answer is refused with an error that I cannot reproduce in the terminal.",
+     "fix": "Use a real pydantic model for the pretend fields."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of cached_extract, safe_extract in place of extract",
+     "quote": "A new email: call extract once and return (fields.model_dump(), None, True).",
+     "what_happens": "I called safe_extract(text) directly. The message does not say that the function which was passed in was never used.",
+     "fix": "Say: use the function that comes in as extract, not safe_extract itself."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 31
+   },
+   "tasks": [
+    {
+     "id": "pacer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cache",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "pacer",
+     "what": "works out when the call is due (last + gap), sleeps until then, reads the clock again only after a sleep",
+     "accepted": true,
+     "message": "However long the batch is, it now stays under the limit, and it never waits longer than it must."
+    },
+    {
+     "task": "cache",
+     "what": "cache.get in place of in, success decided by problem is None, dict(fields) in place of model_dump()",
+     "accepted": false,
+     "message": "your code stopped with TypeError: 'Fields' object is not iterable (reliable.py, line 39: `known = cache[cache_key(text, version)] = dict(fields)`)"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "pacer",
+     "what": "seven mistakes one by one: the time remembered before the sleep, always the whole gap, None at the first call, the time module used directly, a wait before the first call, a negative sleep, last never set again. All refused",
+     "refused": true,
+     "message": "Measure from the moment the previous call really started (after its sleep).",
+     "helps": true
+    },
+    {
+     "task": "cache",
+     "what": "the text itself as key, a failure stored, the pydantic object stored, the version forgotten, called always True, the model asked before the cache, safe_extract in place of extract. All refused",
+     "refused": true,
+     "message": "A new prompt version must not reuse old answers: the key includes the version.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "human-review",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the pages on shadow and canary deployment in Chip Huyen's Designing Machine Learning Systems; the two kinds of disagreement and the theft rule that nobody mentioned teach more than the definitions there. I worked out all 30 drafts again from the recorded run: the file is exact",
+   "problems": [],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "shadow_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "go_live_check",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "shadow_report",
+     "what": "two list comprehensions, agreement worked out as all minus the two lists; and a Counter over True and False",
+     "accepted": true,
+     "message": "Two kinds of disagreement, kept apart: one costs an adjuster a minute, the other costs money."
+    },
+    {
+     "task": "go_live_check",
+     "what": "a list of (is it broken, text) pairs, numbers written with :.1f, len(reasons) == 0",
+     "accepted": true,
+     "message": "Going live is a checklist with numbers, agreed in advance, not a feeling after a good week."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "shadow_report",
+     "what": "five mistakes one by one: the two lists swapped, counts in place of ids, not rounded, only pay/pay counted as agreement, a fraction in place of a percentage. All refused, Expected and Got show it",
+     "refused": true,
+     "message": "pay/refer is unsafe (Claimdesk would pay what a person stopped), refer/pay is extra work, the same on both sides is agreement.",
+     "helps": true
+    },
+    {
+     "task": "go_live_check",
+     "what": "six mistakes one by one: stops at the first reason, 30 cases refused, 30 and 90 written into the code, the ids printed as a Python list, extra work blocks too, only the list returned",
+     "refused": true,
+     "message": "30 cases, nothing unsafe, 93.3% agreement: ready, so there are no reasons. Exactly 30 cases are enough.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "monitoring",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the chapter Monitoring Distributed Systems of Google's Site Reliability Engineering book; the change of the emails that no system number shows is a better lesson on drift than most courses have, real alerting (two bad days in a row, a minimum count) is only named. I worked out every number that the text says about 15 December and the two weeks: all right",
+   "problems": [],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "daily_metrics",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "drift_alerts",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "daily_metrics",
+     "what": "itertools.groupby over the sorted rows, an inner function share(test), the cost added up request by request",
+     "accepted": true,
+     "message": "Fourteen days in one table: speed, errors, refers and cost, the numbers someone will ask about."
+    },
+    {
+     "task": "drift_alerts",
+     "what": "statistics.mean for the baseline and one comprehension over days and WATCH",
+     "accepted": true,
+     "message": "The slow day and the day the emails changed both stand out, without anyone reading 546 log lines."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "daily_metrics",
+     "what": "six mistakes one by one: days in the order they appear, the average as p50, percentages of the requests without an error only, prices swapped, fractions of 1, the cost rounded for each request. All refused, each names the number that is wrong",
+     "refused": true,
+     "message": "For a day with six requests: refer_pct is the percentage of the day's requests with the draft \"refer\", rounded to 1 decimal place.",
+     "helps": true
+    },
+    {
+     "task": "drift_alerts",
+     "what": "seven mistakes one by one: baseline over all days, >= the limit, the first seven days checked too, one alert for each day, baseline not rounded, 7 and 1.5 written into the code, ordered by number and not by day. All refused",
+     "refused": true,
+     "message": "These are the right alerts in another order. Go day by day, and within a day in the order of WATCH.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Everything is measured and honest: two designs compared on the same 30 claims, a version run five times to separate luck from a real loss, a shadow week in which the adjusters' unwritten theft rule appears. I worked out the quoted numbers of eight chapters again and all of them were right. The checks run the learner's code on small cases of their own and nearly every wrong answer gets a message that names its own mistake.",
+ "weakest_thing": "The MCP chapter: when the learner's server has a slip, the given client drowns the real error in about ninety lines of its own traceback, and Check lets a yes or no through that is only a text. Elsewhere a few checks accept less than the task asks (a database comparison done in Python, a date of this year moved back a year), and one refuses dict(fields).",
+ "world_class": "yes",
+ "why": "26 of 26 tasks could be solved at the first try from the lesson alone, without hints, and every command printed what the lesson shows. No other course that I know takes a learner from a customer's wish to monitoring with one real, measured project. The faults that I found cost a learner minutes, not hours."
+}

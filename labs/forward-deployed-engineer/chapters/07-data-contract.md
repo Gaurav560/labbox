@@ -51,7 +51,7 @@ In 1986 the French computer scientist **Bertrand Meyer** introduced **Design by 
 Eiffel.
 
 :::photo{src="/lesson-images/forward-deployed-engineer/fde-meyer.webp" alt="A portrait of a smiling man with short grey hair in a light jacket and dark shirt." credit="Fuchsias" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Bertrand_Meyer_recent.jpg"}
-Bertrand Meyer in 2015. His rule, "a broken contract fails at once, at the boundary", is the rule of this chapter.
+Bertrand Meyer in 2015. His idea, that a broken contract fails at once and at the boundary, is the idea of this chapter.
 :::
 
 In Eiffel, each routine states its **preconditions** (what must be true of its inputs), its **postconditions** (what it

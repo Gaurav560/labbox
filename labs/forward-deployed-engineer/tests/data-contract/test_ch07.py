@@ -32,20 +32,25 @@ def test_claim_model():
                ("policy_no", "DS-POL-400001", "a policy number has five digits, not six: end the pattern with $"),
                ("claim_id", "10508", "a claim id without DS-26- is not ours: pattern ^DS-26-\\d{5}$"),
                ("claim_id", "DS-26-105011", "a claim id has five digits, not six: end the pattern with $"),
+               ("claim_id", "XDS-26-10501", "nothing may stand before DS-26-: begin the pattern with ^"),
+               ("policy_no", "XDS-POL-40000", "nothing may stand before DS-POL-: begin the pattern with ^"),
                ("amount_rs", "-500", "an amount below 0 is not a claim: Field(gt=0)"),
                ("received", "2026-09-31", "31 September does not exist: declare received: date"),
                ("vehicle_reg", "KA01MN", "KA01MN has no number at the end: check it against REG")]
         for field, value, why in bad:
             if not problems(Claim, {**GOOD, field: value}):
                 return r.failed("claim_model", f"{field}={value!r} was accepted, but {why}.", "ValidationError", "accepted")
+        untidy = {**GOOD, "vehicle_reg": "mh-12 ab 9876"}
+        if refused := problems(Claim, untidy):
+            why = "Your validator must tidy the value first (capitals, no spaces, no dashes), and compare it with REG after that."
+            if refused[0][1].startswith("String should match pattern"):
+                why = ("Field(pattern=...) looks at the text as it arrives, before anything can tidy it. So this field needs no pattern: a field_validator tidies "
+                       "the value first (capitals, no spaces, no dashes), and then compares it with REG.")
+            return r.failed("claim_model", "vehicle_reg='mh-12 ab 9876' was refused. It is a good registration, only untidy. " + why, "accepted, as MH12AB9876", refused[0][1])
         said = problems(Claim, {**GOOD, "vehicle_reg": "KA01MN"})[0][1]
         if "not a vehicle registration like MH12AB1234" not in said:
             return r.failed("claim_model", "KA01MN is refused, but not with the words that you agreed with Priya. Give them to the ValueError.",
                             "not a vehicle registration like MH12AB1234", said)
-        untidy = {**GOOD, "vehicle_reg": "mh-12 ab 9876"}
-        if refused := problems(Claim, untidy):
-            return r.failed("claim_model", "vehicle_reg='mh-12 ab 9876' was refused. It is a good registration, only untidy. Your validator must tidy the value "
-                            "first (capitals, no spaces, no dashes), and compare it with REG after that.", "accepted, as MH12AB9876", refused[0][1])
         reg = Claim(**untidy).vehicle_reg
         if reg != "MH12AB9876":
             return r.failed("claim_model", "Registrations arrive as \"mh-12 ab 9876\": the field_validator should upper-case them and remove "
@@ -60,7 +65,8 @@ def test_contract_report():
         incoming = load_incoming()
         valid, errors = contract_report(incoming)
         if len(valid) != 5:
-            return r.failed("contract_report", "5 of the 12 incoming rows keep the contract.", 5, len(valid))
+            more = " The first bad row must not end the work: the try belongs inside the loop, around one row." if len(valid) == 2 else ""
+            return r.failed("contract_report", "5 of the 12 incoming rows keep the contract." + more, 5, len(valid))
         if not all(isinstance(v, Claim) for v in valid):
             return r.failed("contract_report", "valid holds the Claim objects, with a real number and a real date in them, and not the rows of text.",
                             "Claim(...)", repr(valid[0])[:200])

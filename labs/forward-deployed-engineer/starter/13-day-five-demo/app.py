@@ -32,7 +32,7 @@ class TriageIn(BaseModel):
 
 @app.post("/triage")
 def triage(body: TriageIn):
-    """Reads the email, looks up the policy, and drafts "pay" or "refer to adjuster" with the reasons."""
+    """Reads the email, looks up the policy, and drafts "pay" or "refer" with the reasons."""
     # TODO (task triage_endpoint): read the email, find its policy, collect every reason why a person must look, and
     # return the draft, the reasons and the fields. The reasons, in this order, word for word:
     #   "no policy number"                          "unknown policy"

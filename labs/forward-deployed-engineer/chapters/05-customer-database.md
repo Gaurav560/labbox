@@ -36,6 +36,7 @@ JOIN books b ON b.book_id = l.book_id
 WHERE l.loan_id = 'L-204';
 ```
 
+- `SELECT` names the columns that you want back, and `FROM` the table to start with.
 - `loans l` and `books b` give each table a short name (an **alias**).
 - `JOIN ... ON` matches each loan to the book whose `book_id` equals the loan's.
 - `b.*` means every column of the book, and none of the loan's.
@@ -173,7 +174,7 @@ one query over both tables. `con` is the open connection that `connect` returns.
 
 | `claim_id` | What it gives |
 |---|---|
-| `DS-26-10038` | a dict with all eight columns of its policy: `DS-POL-40000`, `M. Joshi` and so on |
+| `DS-26-10038` | a dict with all eight columns of its policy, and none of the claim's: `DS-POL-40000`, `M. Joshi` and so on |
 | `DS-26-99999` (there is no such claim) | `None` |
 | `DS-26-99999' OR '1'='1` | `None`, because for the database this is only a strange text |
 
@@ -326,8 +327,9 @@ read replica or a copy, as Deccan Shield did here.
 **ORMs.** Larger apps often use SQLAlchemy or a similar library, which builds parameterised SQL for you. Know the SQL
 underneath anyway: every customer database is different, and the slow query in production is always a SQL question.
 
-**Indexes.** A `WHERE c.claim_id = ?` is fast because `claim_id` is a primary key, which the database indexes. A filter
-on a column without an index reads the whole table. Ask the customer's DBA before adding one.
+**Indexes.** An index is a sorted list that the database keeps beside a table, so that it finds a row without reading them all.
+`WHERE c.claim_id = ?` is fast because `claim_id` is the table's primary key, and a primary key always has an index. A filter on
+a column without one reads the whole table. Ask the customer's database administrator before you add one.
 :::
 
 :::step{type=recap}

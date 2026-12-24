@@ -30,7 +30,7 @@ class TriageIn(BaseModel):
 
 @app.post("/triage")
 def triage(body: TriageIn):
-    """Reads the email, looks up the policy, and drafts "pay" or "refer to adjuster" with the reasons."""
+    """Reads the email, looks up the policy, and drafts "pay" or "refer" with the reasons."""
     fields, problem = safe_extract(body.email)
     if problem is not None:
         return {"draft": "refer", "reasons": ["could not read the email: " + problem]}

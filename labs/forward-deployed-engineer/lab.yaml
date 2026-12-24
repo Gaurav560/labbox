@@ -36,6 +36,10 @@ before_you_start:
     why: The customer's old system is called over HTTP (chapter 6), and the demo is a FastAPI app (chapter 13).
     lab: fastapi-first-api
     where: the whole lab
+  - know: A SELECT with WHERE, JOIN and GROUP BY in SQL (helpful for chapter 5)
+    why: Chapter 5 reads the customer's database, and lets the database do the comparing.
+    lab: sql-from-zero
+    where: chapters 1 to 6
   - know: How a language model is called, what a token is, and what a tool call is (helpful from chapter 8)
     why: Part 3 builds with models; it recaps the basics but moves at an engineer's pace.
     lab: langchain

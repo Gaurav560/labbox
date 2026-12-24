@@ -477,6 +477,188 @@
    "now": "13, 21 and 22 now 60, 17 now 55, the whole course 1,075 instead of 1,020",
    "kind": "typo",
    "round": 2
+  },
+  {
+   "round": 3,
+   "where": "starter and solution 12-mcp-server/try_server.py, end of the file; 12-mcp-server.md, task mcp_tools",
+   "was": "When server.py could not start (@mcp.tool without brackets, a forgotten colon), the given client printed 96 lines, and the server's real error stood at the very top, out of sight.",
+   "now": "The client ends with one line, 'server.py stopped before it could answer. Its own error stands above this line.' Eight lines in all, the real error among them. The lesson says so in the task.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "starter and solution 12-mcp-server/try_server.py, list of the tools",
+   "was": "A tool without a docstring made the client crash with IndexError inside an ExceptionGroup; a docstring that begins on its second line printed as nothing.",
+   "now": "It prints '(it has no docstring yet)', or the first line that has words.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/reliability/test_ch18.py, task cache",
+   "was": "The pretend fields knew only model_dump(), so dict(fields), a right answer with a real pydantic object, was refused with 'Fields' object is not iterable.",
+   "now": "The pretend fields are a real pydantic object. dict(fields) and the way through JSON pass too.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/customer-database/test_ch05.py, task lapsed_claims",
+   "was": "Loading all 240 rows and comparing them in Python passed with 'found in one query', although the task says 'Let the database compare'.",
+   "now": "The check counts the rows that the database hands over. 240 of them are refused with the reason and the way out (the comparison in WHERE).",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/mcp-server/test_ch12.py, task mcp_tools",
+   "was": "Functions without type hints passed, and so did in_force that gives back the text \"true\". The task asks for type hints and a bool.",
+   "now": "Inputs without a hint, and a result that reaches the client only as a text, are refused with a message that shows the hint. The lesson now says 'for what goes in and for what comes back'. An extra tool or an optional parameter of the learner's own is allowed now.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/mcp-server/test_ch12.py, task tool_errors",
+   "was": "A ToolError with other words was answered with 'a plain exception is hidden. Raise ToolError'. A fixed number written into the message passed.",
+   "now": "Three different messages: hidden exception, other words, another number than the one that was asked for. A second unknown number is tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/failure-analysis/test_ch16.py, task fix_fields",
+   "was": "Code that moves every date to this or last year passed (2026-12-20 became 2025-12-20), and so did code that gives a number with four digits the right form.",
+   "now": "Two more cases: 2026-12-20 and ds-pol-4099 must stay as they are. The message for 'null' also says that an empty date has nothing to repair.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/data-contract/test_ch07.py, task claim_model",
+   "was": "With Field(pattern=...) beside a right validator the message sent the learner to the ValueError, which was right already.",
+   "now": "The untidy registration is tried first, and the message says that a pattern looks at the text before anything can tidy it.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/data-contract/test_ch07.py, task claim_model",
+   "was": "A pattern without ^ passed: XDS-26-10501 was a claim id of ours.",
+   "now": "Two more cases, for claim_id and policy_no, with a message that names ^.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "05-customer-database.md, 06-legacy-system.md, 13-day-five-demo.md",
+   "was": "SELECT and FROM, and curl's options -s and -H, were used without a word.",
+   "now": "One short sentence for each at its first use.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/data-contract/test_ch07.py, task contract_report",
+   "was": "One try around the whole loop: only 'Expected 5, Got 2'.",
+   "now": "The message adds that the try belongs inside the loop.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/customer-database/test_ch05.py, both tasks",
+   "was": "SELECT * (twelve columns) passed as 'all eight columns of its policy'. For >= the message told the learner to compare the date part, which they did. The right six in another order got the general message.",
+   "now": "Too many and missing columns are named, >= and a missing ORDER BY have messages of their own. The lesson's table says 'and none of the claim's'.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "starter and solution 07-data-contract/contract.py, last lines",
+   "was": "'rejected rows' counted the problems, so a row with two problems counted twice.",
+   "now": "It counts the rows. The printed number in the lesson (7) is the same.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "starter and solution 13-day-five-demo/app.py, docstring of triage",
+   "was": "The docstring said \"refer to adjuster\", the task and the check want \"refer\".",
+   "now": "\"refer\"",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "13-day-five-demo.md, task triage_endpoint",
+   "was": "DS-POL-40000 has another holder and registration here than in chapters 5 and 6, and nothing said why.",
+   "now": "One sentence: this database is a small practice copy made for the 30 emails.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "13-day-five-demo.md, tip in 'The demo, for real'",
+   "was": "curl's 'Internal Server Error' was not explained.",
+   "now": "It says where to look: the last lines in the service's terminal.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "14-golden-set.md, story and task field_match",
+   "was": "'five emails you picked' (the demo had three claims). Nothing said what the argument field is for.",
+   "now": "'three claims'; one sentence says that the rule needs only got and truth.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/golden-set/test_ch14.py, message for 1 and True",
+   "was": "Said only 'use is'; the usual cause is that int is asked before bool.",
+   "now": "Names the order too.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "03-scoping.md, two places",
+   "was": "Rs 15,49,000 without a word on Indian digit grouping; 'compare one row of the file' without saying how to see one.",
+   "now": "One sentence on the grouping, and head -2 for the first row.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "05-customer-database.md, Go deeper",
+   "was": "'DBA' and 'index' were not explained.",
+   "now": "Written out, and explained in one sentence.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "06-legacy-system.md, story",
+   "was": "A system of fourteen years (2012) answered 'the way many systems built in the 2000s do'.",
+   "now": "'the way many business systems of its age do'",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "07-data-contract.md, photo of Bertrand Meyer",
+   "was": "The lesson's own summary stood in quotation marks, as if he had said it.",
+   "now": "His idea, without quotation marks.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "08-first-call.md, the gateway's record; tests/first-call/test_ch08.py",
+   "was": "The record shows max_tokens, which the gateway adds, but not reasoning_effort, which it adds too; the check promised 'the same answer' for temperature 0.",
+   "now": "One sentence says why it is not there; 'nearly the same answer'.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "12-mcp-server.md, worked example",
+   "was": "SDK was never explained.",
+   "now": "The library that the makers of MCP publish.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "16-failure-analysis.md, story",
+   "was": "'the slower, faster thing' had to be read twice.",
+   "now": "'what looks slower, and is faster in the end'",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "20-monitoring.md, story",
+   "was": "Live 'at the start of November' after 'a calm month', although the emails of chapter 15 were collected on 31 October and a review and a shadow week came after that.",
+   "now": "'in November' and 'after a few calm weeks'.",
+   "kind": "untrue"
   }
  ],
  "not_fixed": [
@@ -504,6 +686,11 @@
    "where": "gaps that need a chapter",
    "what": "PDF estimates and photos, company sign-in and roles, training the adjusters and the rollout office by office",
    "why": "the owner's decision; see coverage_after/forward-deployed-engineer.json, gaps_left"
+  },
+  {
+   "where": "chapters 14 to 22, the calendar of the story",
+   "what": "Emails collected on 31 October (chapter 15), a security review in week seven, a shadow week, and live claims from 4 November (data of chapter 22) do not fit into one calendar.",
+   "why": "The dates stand in recorded emails, prompts and the data of chapter 22. I only softened the sentence of chapter 20; a learner has to count weeks to notice the rest."
   }
  ],
  "report_was_wrong": [],
@@ -534,5 +721,13 @@
    21
   ]
  },
- "model_spend_note": "about 720,000 tokens in round 1 and about 400,000 in round 2 (about 160,000 of them for the comparison of the two designs in chapter 13), mostly input: about 15 cents in all"
+ "model_spend_note": "about 720,000 tokens in round 1 and about 400,000 in round 2 (about 160,000 of them for the comparison of the two designs in chapter 13), mostly input: about 15 cents in all",
+ "tests_round_3": {
+  "forward-deployed-engineer": {
+   "validate": "✓ forward-deployed-engineer / 1 of 1 labs valid (strict). No em dash in the lab.",
+   "test_lab": "All 13 chapters: every starter 0/2 passed, every solution 2/2 passed. '✓ forward-deployed-engineer: starter fails every task, solution passes every task'. data-contract, mcp-server and golden-set once more after the last change: the same line.",
+   "cmds": "The 11 changed chapters: 'forward-deployed-engineer: 71 commands; need the real model 1; to look at 0; lost folder 0; shown output lines matched 227/230 = 99%'. Six commands differ only by the date, seconds or the model's wording; one is meant to fail (the starter of chapter 8).",
+   "answers_tried_by_hand": "Part 1: my own code for all 26 tasks (26 of 26 passed at the first try, no hint used), a second and often a third right answer for each, and about 160 wrong ones, mostly one mistake at a time. Part 2, on the changed checks of chapters 5, 7, 12, 16 and 18: 16 right answers accepted (my own from part 1 among them), 37 wrong ones refused, each with a message that names the mistake. Not tried by hand again: the changed wording of two messages (chapters 8 and 14)."
+  }
+ }
 }

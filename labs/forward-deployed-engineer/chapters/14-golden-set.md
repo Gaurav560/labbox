@@ -5,7 +5,7 @@ Claimdesk near real claims:
 "How often is it right?"
 
 You could say "most of the time, it looked good on Friday". She would be right not to accept that. Friday's demo showed
-five emails you picked. Nobody, including you, knows how Claimdesk does on the next hundred.
+three claims you picked. Nobody, including you, knows how Claimdesk does on the next hundred.
 
 To answer with a number, you need three things:
 
@@ -187,7 +187,9 @@ flood, no fire, no glass. That is not a sample.
 
 :::step{type=task task=field_match title="Your turn: when a field is right"}
 Write `field_match(field, got, truth)` in `golden.py`. It returns `True` when Claimdesk's value `got` counts as right, and
-`False` when it does not. This is the rule of the table two steps back, in words:
+`False` when it does not. Your rule needs only `got` and `truth`: the truth itself shows what kind of value belongs there. (The
+name of the field comes in too, so that one field could get a rule of its own later.) This is the rule of the table two steps
+back, in words:
 
 - When the truth is empty, only an empty value is right. When the truth has a value, an empty one is wrong.
 - A yes/no is right when it is the same real bool.

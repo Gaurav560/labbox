@@ -86,7 +86,8 @@ LSP and MCP both use JSON-RPC 2.0, a specification from 2010 that fits on a few 
 :::
 
 :::step{type=example title="Worked example: a tiny MCP server"}
-This is only to read; it is not in your project. The official Python SDK makes a server out of plain functions:
+This is only to read; it is not in your project. The official Python **SDK** (the library that the makers of MCP publish) makes
+a server out of plain functions:
 
 ```python
 from mcp.server.mcpserver import MCPServer
@@ -169,8 +170,8 @@ The first day and the last day of a policy are covered too. DS-POL-40925 runs fr
 | `2026-10-26` | false |
 | `2025-10-20` | false |
 
-Dates written `YYYY-MM-DD` compare correctly as text (chapter 4). Give each function type hints, and a docstring that tells a
-model what comes back and what the input looks like.
+Dates written `YYYY-MM-DD` compare correctly as text (chapter 4). Give each function type hints, for what goes in and for what
+comes back, and a docstring that tells a model what it gets and what the input looks like.
 
 Leave unknown policies for the next task. The client in `try_server.py` starts your server and calls both tools:
 
@@ -188,7 +189,12 @@ in_force {'policy_no': 'DS-POL-40925', 'on': '2026-10-26'} -> error=False false
 ```
 
 The first two lines show the first line of **your** docstrings. The last call asks for a policy that does not exist: that is
-the next task. Press **Check**.
+the next task.
+
+A mistake in `server.py` itself, such as a forgotten bracket, stops the server before it can answer. Then the client's last line
+says so, and the server's own error stands above it. Read that one.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="Errors the client should see, and errors it should not" file="12-mcp-server/server.py" line="20-25"}

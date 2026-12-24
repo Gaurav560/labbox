@@ -111,7 +111,8 @@ cd /workspace/13-day-five-demo && curl -s -w '\n' localhost:8000/triage -H 'cont
 {"draft":"refer","reasons":["not written yet"]}
 ```
 
-`-d @data/sample.json` sends the content of that file as the request's body, and `-w '\n'` ends the output with a new line.
+`-d @data/sample.json` sends the content of that file as the request's body, and `-H` tells the service that this body is JSON.
+`-s` leaves out curl's progress display, and `-w '\n'` ends the output with a new line.
 Now send a one-word "email". The file `data/short.json` holds just `{"email": "help"}`, and this time `-w` also prints the
 status code:
 
@@ -146,6 +147,9 @@ collects the reasons, and returns the draft. These are the reasons, in this orde
   `could not read the email: ` and ends with the problem that `safe_extract` reported.
 - An email may leave out the registration or the date. Then there is nothing to compare: skip that check, and the adjuster
   sees the empty field.
+
+(The database here, `data/claimdesk.db`, is a small practice copy. Its policies are made for the 30 practice emails. That is why
+DS-POL-40000 has another holder and another registration here than in chapters 5 and 6.)
 
 Your running service still has the old code. While you write, call your function directly, without the service. This command
 gives it E-24's email (it is one call to the real model):
@@ -304,7 +308,7 @@ Refused at the door, without a model call.
 :::tip
 We sent the three claims three times each, and the answers were the same every time. If you see another answer, compare the
 `fields` with the email: the model reads, so only the reading can change. If `curl` prints nothing, the service is not
-running.
+running. If it prints `Internal Server Error`, your code stopped: the last lines in the service's terminal say where.
 :::
 
 Then the questions start, and they are the right ones. Finance: "How often is it right?" Priya: "What happens when the
