@@ -1,16 +1,11 @@
 :::step{type=story title="Why does matching an item take a second and a half?"}
 When a clerk matches a found item to a passenger's report, Lostdesk sends the passenger a text message: "your laptop
-bag has been found". The text-message gateway, like many outside services, is slow to answer. We timed the starter's
-match route with curl:
+bag has been found". The company that delivers the text messages is slow to answer, like many outside services. So the
+clerk presses the button, and looks at an unfinished page for a second and a half. Every time.
 
-```text
-starter match: 1.508769s
-```
-
-A second and a half, every time, for the clerk to see "done", and all of it spent waiting for someone else's server.
-Waiting is what web servers do most: for databases, for other APIs, for files. Today you learn the two tools FastAPI
-gives you for it: **background tasks**, for work the client need not wait for, and **async**, for doing several
-waits at once.
+All of that is spent waiting for someone else's server. Waiting is what web servers do most: for databases, for other
+APIs, for files. Today you learn the two tools FastAPI gives you for it: **background tasks**, for work the client need
+not wait for, and **async**, for doing several waits at once.
 
 :::mission
 Send the text message after the answer has gone, as a background task, and make `GET /search` run its two slow
@@ -18,45 +13,132 @@ searches at the same time with `asyncio.gather`.
 :::
 :::
 
-:::step{type=concept title="Answer first, then do the rest" file="18-background/main.py" line="35-44"}
-The clerk does not need the text message to have arrived; they need to know the match was recorded. So the message
-can wait until **after** the answer:
+:::step{type=try title="Hold the stopwatch" file="18-background/main.py" line="16-53"}
+Stop the server of the last chapter (**Ctrl + C** in its terminal), and start this chapter's Lostdesk there:
 
-```python
-@app.post("/items/{item_id}/match/{report_id}")
-def match(item_id: int, report_id: int, background_tasks: BackgroundTasks):
-    ...
-    background_tasks.add_task(send_text_message, report["contact"], message)
-    return {"item_id": item_id, "report_id": report_id, "notice": "queued"}
+```bash run
+cd /workspace/18-background && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
 ```
 
-- A parameter of type `BackgroundTasks` is filled in by FastAPI, like a dependency.
-- `add_task(function, arguments...)` does not call the function; it adds it to a list.
-- FastAPI sends the response, **then** runs the list.
+Two of its routes are slow. In the second terminal, match item 1 with report 1, and then search for a laptop. With `-w`,
+curl prints something after the answer, here the seconds that it took:
 
-We timed the solution the same way:
+```bash run
+curl -s -w "\n%{time_total} s\n" -X POST localhost:8000/items/1/match/1
+curl -s -w "\n%{time_total} s\n" "localhost:8000/search?q=laptop"
+```
 
 ```text
-solution match: 0.011568s
+{"item_id":1,"report_id":1,"notice":"queued"}
+1.509227 s
+{"reports":["grey laptop bag"],"logs":["grey laptop bag seen at Tech Park"]}
+0.802780 s
 ```
 
-1.5 seconds became 11 milliseconds. Right after the answer, `outbox.log` did not exist yet; two seconds later it held
-the message:
+No real text message leaves this machine. `send_text_message` waits for 1.5 seconds, as a real service might, and then it
+writes a line into a file, `outbox.log`:
+
+```bash run
+cat /workspace/18-background/outbox.log
+```
 
 ```text
 to 98200 11111: Lostdesk: a grey laptop bag has been found. Bring ID to the Tech Park desk.
 ```
+
+Look at the first answer again. It says `"notice":"queued"`, which means "waiting for its turn". That is not true yet: the
+message was sent first, and only then did the clerk get an answer.
 :::
 
-:::step{type=task task=notify_background title="Your turn: a background task" file="18-background/main.py" line="35-38"}
-Make `match` take `background_tasks: BackgroundTasks` and add `send_text_message` to it instead of calling it. Time
-it with curl, before and after (start this chapter's server from `/workspace/18-background` first):
+:::step{type=example title="Worked example: answer first, then print" file="18-background/try_waiting.py" line="10-19"}
+The clerk does not need to know that the text message has arrived, only that the match is recorded. So the message can
+go out **after** the answer. FastAPI has a ready tool for that: `BackgroundTasks`.
 
-```bash run
-curl -s -o /dev/null -w "%{time_total}s\n" -X POST localhost:8000/items/1/match/1
+`try_waiting.py` is a small app of its own, with another slow thing in it: an old label printer.
+
+```python
+def print_label(item_id: int) -> None:
+    """The label printer at the desk is old: one label takes two seconds."""
+    time.sleep(2)
+    print(f"label for item {item_id} printed", flush=True)
+
+
+@app.post("/labels/{item_id}")
+def order_label(item_id: int, background_tasks: BackgroundTasks):
+    background_tasks.add_task(print_label, item_id)
+    return {"item_id": item_id, "label": "ordered"}
 ```
 
-Then look at `outbox.log` a couple of seconds later, and press **Check**.
+- FastAPI fills in a parameter of the type `BackgroundTasks` by itself, like a dependency. The client sends nothing for it.
+- `add_task(print_label, item_id)` does **not** call `print_label`. It only notes: "later, call this function, with this
+  argument". So the function stands there without brackets, and its arguments follow, with commas between them.
+- FastAPI sends the answer, and **then** it works through its notes.
+
+Stop Lostdesk in the first terminal with **Ctrl + C**, and start this app there:
+
+```bash run
+cd /workspace/18-background && fastapi dev try_waiting.py --host 0.0.0.0 --port 8000
+```
+
+Order a label in the second terminal, and then look at the first one:
+
+```bash run
+curl -s -w "\n%{time_total} s\n" -X POST localhost:8000/labels/7
+```
+
+```text
+{"item_id":7,"label":"ordered"}
+0.017604 s
+```
+
+The answer was there after 18 milliseconds, although the printer needs two seconds. In the server's terminal you see both:
+first the request that was answered, and two seconds later the label.
+
+```text
+127.0.0.1:56238 - "POST /labels/7 HTTP/1.1" 200
+label for item 7 printed
+```
+:::
+
+:::step{type=task task=notify_background title="Your turn: a background task" file="18-background/main.py" line="35-44"}
+Let the clerk go on with their work:
+
+- `match` answers at once. The answer itself stays as it is, and now `queued` is true.
+- The passenger still gets the text message, once, after the answer has gone: as a background task.
+- For an item or a report that does not exist, the answer is still 404, and no message goes out.
+
+Stop the small app, and start Lostdesk again in the first terminal:
+
+```bash run
+cd /workspace/18-background && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+When your change works, the answer is there at once, and the line in `outbox.log` comes later. These commands look into
+the file right after the answer, and again after two seconds:
+
+```bash run
+curl -s -w "\n%{time_total} s\n" -X POST localhost:8000/items/1/match/1
+cat /workspace/18-background/outbox.log
+echo "two seconds later:"
+sleep 2
+cat /workspace/18-background/outbox.log
+```
+
+```text
+{"item_id":1,"report_id":1,"notice":"queued"}
+0.010753 s
+to 98200 11111: Lostdesk: a grey laptop bag has been found. Bring ID to the Tech Park desk.
+two seconds later:
+to 98200 11111: Lostdesk: a grey laptop bag has been found. Bring ID to the Tech Park desk.
+to 98200 11111: Lostdesk: a grey laptop bag has been found. Bring ID to the Tech Park desk.
+```
+
+The first line is an old one, from your try with the stopwatch. Every match adds a line, so you may have more of them. What
+counts: the second look shows one line more than the first. Then press **Check**.
+
+The usual slip: `send_text_message(...)` with its brackets, inside `add_task`. Then Python calls it at once, the clerk waits
+for 1.5 seconds as before, and `add_task` gets only its result, `None`. After the answer, the server's terminal says
+`TypeError: the first argument must be callable`: what you gave it is not a function.
 :::
 
 :::step{type=history title="How Python learned to wait"}
@@ -72,118 +154,236 @@ runs out.
 :::
 
 :::step{type=concept title="One loop, and what blocks it"}
-An `async def` function can `await` something slow. At each `await`, it pauses and hands the event loop back, so the
-loop can serve other requests meanwhile. Press Play:
+An `async def` function can `await` something slow. At each `await` it pauses and hands the event loop back, and the loop
+serves other requests in the meantime. When the wait is over, the function goes on where it stopped. Press Play:
 
 :::diagram{name="fastapi-event-loop"}
 await gives the loop back while waiting; time.sleep inside async def holds it, and every other request waits too.
 :::
 
-We measured it in the course image: a small app with three routes that each wait one second, and five requests sent
-to each route at the same moment:
-
-| Route | How it waits | 5 requests at once |
-|---|---|---|
-| `async def` | `await asyncio.sleep(1)` | 1.01 s |
-| `async def` | `time.sleep(1)` | **5.01 s** |
-| plain `def` | `time.sleep(1)` | 1.01 s |
-
-The middle row is the classic mistake. `time.sleep` does not know about the event loop, so the loop is stuck for a
-whole second, and the five requests are served one after another. The last row surprises people: FastAPI runs plain
-`def` routes in a pool of threads, so blocking there only blocks that one thread.
-
-The rule of thumb from FastAPI's docs: use `async def` when everything slow inside it is `await`ed (libraries made
-for async, like `httpx.AsyncClient` or `asyncio.sleep`); otherwise use plain `def`, and FastAPI keeps the loop free
-for you.
+The word `async` alone does nothing for you. What counts is the `await` inside. `time.sleep` is an ordinary function: it
+knows nothing about the event loop, and simply stops everything until the time is over.
 :::
 
-:::step{type=concept title="Several waits at once" file="18-background/main.py" line="47-52"}
-`GET /search` asks two slow services, each about 0.4 seconds. The starter awaits one, then the other:
+:::step{type=example title="Worked example: five requests at the same moment" file="18-background/try_waiting.py" line="22-37"}
+See it for yourself. The small app has three more routes. Each of them waits one second, each in another way:
 
 ```python
-reports = await search_reports(q)
-logs = await search_station_logs(q)
+@app.get("/awaits")
+async def awaits():
+    await asyncio.sleep(1)
+    return "done"
+
+
+@app.get("/blocks")
+async def blocks():
+    time.sleep(1)
+    return "done"
+
+
+@app.get("/thread")
+def in_a_thread():
+    time.sleep(1)
+    return "done"
+```
+
+Stop Lostdesk, and start the small app once more in the first terminal:
+
+```bash run
+cd /workspace/18-background && fastapi dev try_waiting.py --host 0.0.0.0 --port 8000
+```
+
+Now send **five requests at the same moment**, from the second terminal. `[1-5]` makes five addresses out of one (the routes
+ignore the `n`), `-Z --parallel-immediate` sends them all at once, and each one prints how long it had to wait:
+
+```bash run
+curl -s -Z --parallel-immediate -o /dev/null -w "%{time_total} s\n" "localhost:8000/awaits?n=[1-5]"
 ```
 
 ```text
-starter search: 0.800590s
+1.001693 s
+1.001727 s
+1.001808 s
+1.001869 s
+1.001912 s
 ```
 
-They do not depend on each other, so there is no reason to wait for the first before starting the second.
-`asyncio.gather` starts several and waits for all of them together:
+All five waits lie on top of each other. Now the route with `time.sleep` inside `async def`:
 
-```python
-reports, logs = await asyncio.gather(search_reports(q), search_station_logs(q))
+```bash run
+curl -s -Z --parallel-immediate -o /dev/null -w "%{time_total} s\n" "localhost:8000/blocks?n=[1-5]"
 ```
-
-It gives back their results **in the order you passed them**, whichever finished first. The solution's time:
 
 ```text
-solution search: 0.401722s
+1.001006 s
+2.001789 s
+3.002073 s
+4.002626 s
+5.003110 s
 ```
 
-As long as the slower of the two, not their sum.
+This is the classic mistake. While one request sleeps, the loop is stuck, so the five are served one after the other. The
+last one waits five seconds, for a route that needs one. And with plain `def`?
+
+```bash run
+curl -s -Z --parallel-immediate -o /dev/null -w "%{time_total} s\n" "localhost:8000/thread?n=[1-5]"
+```
+
+```text
+1.002651 s
+1.002745 s
+1.003302 s
+1.003464 s
+1.003584 s
+```
+
+That surprises many people. It is `time.sleep` again, but nobody has to queue. FastAPI runs a plain `def` route in a
+**thread** beside the loop, so only that thread stands still. This is also why the routes with a database `Session` in
+chapters 12 to 14 are plain `def`: they wait without `await`.
+
+The rule of thumb from FastAPI's docs:
+
+| Your route | Write |
+|---|---|
+| waits only with `await`, for a library that is made for it, like `httpx.AsyncClient` | `async def` |
+| waits for a library without `await`, like our `Session` | `def` |
+| you are not sure | `def` |
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-Three independent lookups of 0.3, 0.5 and 0.2 seconds are run with `asyncio.gather`. About how long does it take?
+Three lookups take 0.3, 0.5 and 0.2 seconds, and none of them needs the answer of another. They are all started at the same
+moment. When do you have all three answers?
 :::
-- [ ] 1.0 s
-- [x] 0.5 s
-- [ ] 0.2 s
+- [ ] After 1.0 s, the three times added up
+- [x] After 0.5 s, when the slowest is done
+- [ ] After 0.2 s, when the first of them is ready
 :::explain
-They wait at the same time, so the total is about the slowest one.
+They wait at the same time, so the total is as long as the slowest one. The next step measures it.
 :::
 :::
 
-:::step{type=task task=parallel_search title="Your turn: asyncio.gather" file="18-background/main.py" line="49-52"}
-Make `search` run both searches at the same time with `asyncio.gather`, keeping the answer the same:
+:::step{type=example title="Worked example: three questions at once" file="18-background/try_gather.py" line="6-27"}
+How do you start several waits at the same time? `try_gather.py` asks three stations for a lost umbrella. No server is needed
+for it. Its function `ask` waits a little, and then answers:
 
-```json
-{"reports":["grey laptop bag"],"logs":["grey laptop bag seen at Tech Park"]}
+```python
+async def ask(station: str, seconds: float) -> str:
+    await asyncio.sleep(seconds)
+    print(f"  {station} has answered")
+    return f"{station}: nothing found"
 ```
+
+An `async def` function has a special habit: calling it does not run it. `ask("Airport", 0.3)` only prepares the work, and
+`await` runs it, and waits for the end. So three lines with `await` run one after the other. `asyncio.gather` takes several
+prepared calls, starts them all, and waits until the last one is done:
+
+```python
+airport = await ask("Airport", 0.3)
+central = await ask("Central", 0.5)
+riverside = await ask("Riverside", 0.2)
+
+airport, central, riverside = await asyncio.gather(ask("Airport", 0.3), ask("Central", 0.5), ask("Riverside", 0.2))
+```
+
+The script does it both ways:
 
 ```bash run
-curl -s -w "\n%{time_total}s\n" "localhost:8000/search?q=laptop"
+cd /workspace/18-background && python3 try_gather.py
 ```
 
-Then press **Check**: it times the route and wants well under 0.8 seconds.
+```text
+one after the other
+  Airport has answered
+  Central has answered
+  Riverside has answered
+  1.00 s
+all at the same time
+  Riverside has answered
+  Airport has answered
+  Central has answered
+  0.50 s
+Airport: nothing found
+Central: nothing found
+Riverside: nothing found
+```
+
+- One second became half a second: as long as the slowest lookup.
+- In the second part Riverside answered first, but its result still stands in the third place. `gather` gives the results
+  back **in the order in which you passed the calls**.
+- `asyncio.run(main())`, the last line of the script, starts an event loop. In FastAPI the server has started one already, so
+  a route only needs the `await`.
+:::
+
+:::step{type=task task=parallel_search title="Your turn: two searches at once" file="18-background/main.py" line="47-53"}
+`GET /search` asks two slow services, `search_reports` and `search_station_logs`. Each needs about 0.4 seconds, and the
+route waits for the first before it asks the second. But neither needs the answer of the other.
+
+Make `search` ask both at the same time, with `asyncio.gather`. Its answer stays the same: what `search_reports` found
+under `reports`, and what `search_station_logs` found under `logs`.
+
+Stop the small app, and start Lostdesk again in the first terminal:
+
+```bash run
+cd /workspace/18-background && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+When it works, a search takes half as long as before:
+
+```bash run
+curl -s -w "\n%{time_total} s\n" "localhost:8000/search?q=laptop"
+```
+
+```text
+{"reports":["grey laptop bag"],"logs":["grey laptop bag seen at Tech Park"]}
+0.402113 s
+```
+
+Then press **Check**. It looks whether both searches are on their way before one of them is done.
+
+Two usual slips, both with `Internal Server Error` as the answer. The server's terminal shows the reason:
+
+- An `await` in front of each search, inside the brackets of `gather`. Then they run one after the other again, and `gather`
+  gets two finished lists: `TypeError: unhashable type: 'list'`.
+- No `await` in front of `asyncio.gather`: `RuntimeError: await wasn't used with future`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-When does a task added with `background_tasks.add_task` run?
+When does a function run that was given to `background_tasks.add_task`?
 :::
-- [ ] Before the route's code
-- [ ] At the same time as the response
-- [x] After the response has been sent
+- [ ] At once, while the route is still working
+- [ ] When the server has no other requests to serve
+- [x] After the answer has been sent
 :::explain
-That is the whole point: the client gets its answer without waiting for the task.
+That is the whole point: the client has its answer, and does not wait for the rest.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-An `async def` route calls `requests.get(...)`, a library that does not support await. What happens to other requests
-while it waits?
+An `async def` route waits three seconds for an old library that does not know `await`. What happens to all other requests
+in that time?
 :::
-- [x] They wait too: the event loop is blocked
-- [ ] Nothing: async makes it non-blocking
+- [x] They wait too
+- [ ] They are served, because the route is `async`
+- [ ] They get an error, because the server is busy
 :::explain
-Only `await`ing an async library gives the loop back. A blocking call inside `async def` behaves like the 5.01 s row.
-Use a plain `def` route, or an async library.
+Only `await` gives the loop back. A call without it, inside `async def`, behaves like `/blocks`. Use a plain `def` route, or a
+library that is made for async.
 :::
 :::
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-In which order does `asyncio.gather(a(), b())` give back its results?
+`x, y = await asyncio.gather(slow(), quick())`, and `quick` is done first. What is in `x`?
 :::
-- [x] a's result, then b's, whichever finished first
-- [ ] In the order they finished
+- [ ] The result of `quick`, because it was ready first
+- [ ] A list with both results
+- [x] The result of `slow`, the first one passed
 :::explain
-Like JavaScript's `Promise.all`: the order you asked in, so results line up with what you passed.
+The results come back in the order in which you passed the calls. So you always know which is which, however long each of
+them takes.
 :::
 :::
 
@@ -192,12 +392,16 @@ Background tasks run inside the same server process, after the response. That is
 They are the wrong tool when:
 
 - **the work must not be lost**: if the server restarts, queued background tasks are gone. Important jobs go into a
-  real queue (a Redis list, a database table) read by a separate worker, with tools like Celery or ARQ;
-- **the work is long or heavy**: a report that takes minutes, or image processing that keeps the CPU busy, competes
+  real queue (a Redis list, a database table), and a separate program, a worker, takes them from there. Celery is the
+  best-known tool for it in Python;
+- **the work is long or heavy**: a report that takes minutes, or image processing that keeps the processor busy, competes
   with requests for the same process.
 
-**CPU-bound work and async.** `await` only helps while waiting. A loop that calculates for two seconds holds the event
+**Calculating is not waiting.** `await` only helps while waiting. A loop that calculates for two seconds holds the event
 loop just like `time.sleep`; such work belongs in a plain `def` route, a process pool, or a worker.
+
+**Threads are not endless.** The plain `def` routes share a pool of 40 threads. When 40 of them wait for something slow,
+request 41 has to wait for a free one. For a service that waits a lot, `async def` with async libraries goes much further.
 :::
 
 :::step{type=recap title="What you can do now"}

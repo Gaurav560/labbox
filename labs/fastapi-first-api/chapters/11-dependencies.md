@@ -1,8 +1,7 @@
 :::step{type=story title="The same five lines, everywhere"}
 Open this chapter's `main.py` and look for repetition. `GET /items` reads `offset` and `limit` with their rules;
 `GET /reports` will need exactly the same. `POST /items` checks the desk key by hand; `DELETE /items/{item_id}` needs
-the same check, and does not have it. We tried: in the starter, `DELETE /items/1` with no key at all answers `204`,
-and the item is gone.
+the same check, and does not have it. So anyone, with no key at all, can delete an item today.
 
 Copying code between routes fails in a familiar way: one copy gets fixed, another is forgotten. FastAPI's answer is a
 **dependency**: write the shared piece once, as a function, and let every route that needs it say so.
@@ -13,37 +12,66 @@ Write `paginate`, a dependency both lists use, and `require_desk`, a dependency 
 :::
 :::
 
+:::step{type=try title="An item gone in one command" file="11-dependencies/main.py" line="30-58"}
+Stop the server of the last chapter (**Ctrl + C** in its terminal), and start this chapter's Lostdesk there:
+
+```bash run
+cd /workspace/11-dependencies && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+In the second terminal, delete an item without any key. Then ask both lists for two entries:
+
+```bash run
+curl -s -w "  %{http_code}\n" -X DELETE localhost:8000/items/1
+curl -s "localhost:8000/items?limit=2"; echo
+curl -s "localhost:8000/reports?limit=2"; echo
+```
+
+```text
+  204
+{"items":[{"id":2,"title":"blue school bag","logged_at":"Riverside"},{"id":3,"title":"silver phone","logged_at":"Riverside"}]}
+{"reports":[{"id":1,"title":"grey laptop bag"},{"id":2,"title":"child's water bottle"},{"id":3,"title":"red scarf"},{"id":4,"title":"reading glasses"}]}
+```
+
+204: the umbrella is gone, and nobody asked for a key. The items came two at a time. The reports did not, because
+their route knows no `limit` and ignored it.
+:::
+
 :::step{type=concept title="A function FastAPI calls for you"}
-A dependency is an ordinary function. Its parameters are read from the request exactly like a route's parameters:
+A dependency is an ordinary function. Its parameters are read from the request exactly like a route's parameters: query
+parameters, headers, path parameters, even a body. Here is one that is not in your project. Station screens in two
+languages call Lostdesk, and it finds out which language a screen wants:
 
 ```python
-def paginate(
-    offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=20)] = 10,
-) -> Page:
-    return Page(offset=offset, limit=limit)
+def language(accept_language: Annotated[str | None, Header()] = None) -> str:
+    if accept_language and accept_language.startswith("hi"):
+        return "hi"
+    return "en"
 ```
 
 A route asks for its result with `Depends`:
 
 ```python
-@app.get("/reports")
-def list_reports(page: Annotated[Page, Depends(paginate)]):
-    return {"reports": REPORTS[page.offset : page.offset + page.limit]}
+from fastapi import Depends
+
+@app.get("/welcome")
+def welcome(lang: Annotated[str, Depends(language)]):
+    return {"message": "स्वागत है" if lang == "hi" else "Welcome"}
 ```
 
-You never call `paginate` yourself. For each request, FastAPI sees `Depends(paginate)`, reads `offset` and `limit`
-from the query with all their rules, calls `paginate`, and passes what it gives back as `page`. (`Page` is a small
-Pydantic model holding the two numbers together; you write it too.)
+You never call `language` yourself. For each request, FastAPI sees `Depends(language)`, reads the header for it, calls
+it, and passes what it gives back as `lang`. A screen that sends `Accept-Language: hi-IN` gets `{"message":"स्वागत है"}`,
+and one that sends nothing gets `{"message":"Welcome"}`. If you change the rule later (adding Marathi, say), you change
+one function, and every route follows.
 
 Because that `Annotated[...]` is long, it is usual to name it once:
 
 ```python
-PageDep = Annotated[Page, Depends(paginate)]
+LangDep = Annotated[str, Depends(language)]
 
 
-@app.get("/items")
-def list_items(page: PageDep): ...
+@app.get("/welcome")
+def welcome(lang: LangDep): ...
 ```
 :::
 
@@ -57,99 +85,147 @@ Java's Spring framework made it everyday practice (LabBox's Spring Boot course, 
 `Depends` is a light Python take on the same idea: you declare what a route needs, and the framework provides it.
 :::
 
-:::step{type=concept title="A guard that stops the request"}
-A dependency can also refuse. `require_desk` reads a header and raises when the key is wrong:
+:::step{type=example title="Worked example: two values in one"}
+This is not in your project either. Several routes about trains let the caller choose a time window, from one time to
+another. A function gives back one thing, so the two times travel together in a small model:
 
 ```python
-def require_desk(x_desk_key: Annotated[str | None, Header()] = None) -> str:
-    if x_desk_key not in DESK_KEYS:
-        raise HTTPException(status_code=401, detail="Only staff at a desk can do this")
-    return DESK_KEYS[x_desk_key]
+class Window(BaseModel):
+    after: str
+    before: str
+
+
+def time_window(
+    after: Annotated[str, Query(pattern=r"^\d\d:\d\d$")] = "00:00",
+    before: Annotated[str, Query(pattern=r"^\d\d:\d\d$")] = "23:59",
+) -> Window:
+    return Window(after=after, before=before)
+
+
+WindowDep = Annotated[Window, Depends(time_window)]
+
+
+@app.get("/trains")
+def list_trains(window: WindowDep):
+    return {"trains": [t for t in TRAINS if window.after <= t <= window.before]}
 ```
 
-Press Play to follow a `DELETE` through it:
+1. `time_window` has two query parameters, each with its rule and its default, written as in a route.
+2. It puts both into a `Window` and gives that back.
+3. The route takes the `Window` and uses `window.after` and `window.before`. It does not know that they came from the
+   query, and it does not repeat their rules.
+
+`GET /trains?after=08:05&before=08:20` answers `{"trains":["08:09","08:16"]}`. `GET /trains?after=8` is refused with a
+422, `String should match pattern '^\d\d:\d\d$'`. And every other route that takes a `WindowDep` behaves the same.
+:::
+
+:::step{type=task task=pagination_dep title="Your turn: paginate" file="11-dependencies/main.py" line="12-41"}
+Both lists of Lostdesk should come a page at a time. Write a dependency `paginate` that reads `offset` and `limit` with
+the rules `GET /items` has today, and gives both back together, in a small model of your own (`Page` is a good name).
+Then let `GET /items` **and** `GET /reports` use it. When it works:
+
+```bash run
+curl -s "localhost:8000/reports?offset=1&limit=2"; echo
+curl -s -w "  %{http_code}\n" "localhost:8000/reports?limit=50"
+```
+
+```text
+{"reports":[{"id":2,"title":"child's water bottle"},{"id":3,"title":"red scarf"}]}
+{"detail":[{"type":"less_than_equal","loc":["query","limit"],"msg":"Input should be less than or equal to 20","input":"50","ctx":{"le":20}}]}  422
+```
+
+Then open `/docs`: `GET /reports` now lists `offset` and `limit`, with their minimum, maximum and defaults, though the
+route itself never mentions them. Press **Check**.
+
+The usual slip: `Depends(paginate())`, with brackets. That calls the function once, while the file loads, and hands its
+result to `Depends`. The app does not start: `TypeError: Page(offset=0, limit=10) is not a callable object`. `Depends`
+wants the function itself, so that FastAPI can call it for each request.
+:::
+
+:::step{type=concept title="A guard that stops the request"}
+A dependency can also refuse. This one is not in your project. Some stations are closed for repairs, and no route about
+a station should work for a closed one. The dependency reads `station` from the path and raises:
+
+```python
+def open_station(station: str) -> str:
+    if station in CLOSED:
+        raise HTTPException(status_code=503, detail=f"{station} is closed for repairs")
+    return station
+```
+
+A route that needs the value takes it as a parameter, as before. A route that needs only the guard has no use for the
+value. There the dependency goes into the decorator, in a list:
+
+```python
+@app.get("/stations/{station}/trains")
+def station_trains(name: Annotated[str, Depends(open_station)]):
+    return {"station": name, "trains": TRAINS}
+
+
+@app.post("/stations/{station}/help", status_code=202, dependencies=[Depends(open_station)])
+def call_help():
+    return {"message": "someone is on the way"}
+```
+
+For the closed station Old Market, both routes answer `{"detail":"Old Market is closed for repairs"}` with 503, and
+neither function runs. (Since FastAPI 0.167, December 2026, that list also takes the short name: with
+`OpenStation = Annotated[str, Depends(open_station)]` you may write `dependencies=[OpenStation]`.)
+
+Your second task is a guard called `require_desk`. Press Play to follow a `DELETE` through it (`DeskDep` is its short
+name there):
 
 :::diagram{name="fastapi-dependency"}
 Dependencies run before the route; one that raises stops the request, one that returns hands its value to the route.
 :::
-
-Some routes need the guard but not its value. `DELETE` only needs to know the key was good, so the dependency goes in
-the decorator instead of the parameters:
-
-```python
-@app.delete("/items/{item_id}", status_code=204, dependencies=[Depends(require_desk)])
-```
-
-`POST /items` does want the value, the desk's station, to record where the item was logged: it takes
-`desk: Annotated[str, Depends(require_desk)]` as a parameter.
-:::
-
-:::step{type=example title="Worked example: a language dependency"}
-This is not in your project. Suppose station screens in several languages call Lostdesk:
-
-```python
-def language(accept_language: Annotated[str | None, Header()] = None) -> str:
-    if accept_language and accept_language.startswith("hi"):
-        return "hi"
-    return "en"
-
-
-LangDep = Annotated[str, Depends(language)]
-
-
-@app.get("/welcome")
-def welcome(lang: LangDep):
-    return {"message": "स्वागत है" if lang == "hi" else "Welcome"}
-```
-
-1. The dependency reads the standard `Accept-Language` header, which browsers send by themselves.
-2. Any route that takes `lang: LangDep` gets `"hi"` or `"en"`, worked out in one place.
-3. Changing the rule later (adding Marathi, say) changes one function, and every route follows.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`require_desk` raises `HTTPException(401)`. What happens to `delete_item`?
+A guard on `DELETE /items/{item_id}` raises `HTTPException(status_code=401)`. What happens to the function
+`delete_item`?
 :::
 - [ ] It runs, and the 401 is sent afterwards
+- [ ] It runs, with `None` instead of the item's id
 - [x] It never runs: the 401 is the answer
-- [ ] It runs with `desk` set to None
 :::explain
 Dependencies run first. A dependency that raises ends the request right there, exactly as if the route had raised.
 :::
 :::
 
-:::step{type=task task=pagination_dep title="Your turn: paginate" file="11-dependencies/main.py" line="12-13"}
-Write `paginate` (and a small model for its result, like `Page`), and use it in both `GET /items` and `GET /reports`:
-
-```text
-GET /reports?offset=1&limit=2   ->  {"reports":[{"id":2,"title":"child's water bottle"},{"id":3,"title":"red scarf"}]}
-GET /reports?limit=50           ->  422, "Input should be less than or equal to 20"
-```
-
-(both captured from the solution). Then open `/docs`: `GET /reports` now lists `offset` and `limit`, with their
-minimum, maximum and defaults, though the route itself never mentions them. Press **Check**.
-:::
-
-:::step{type=task task=desk_dep title="Your turn: require_desk" file="11-dependencies/main.py" line="16-17"}
-Write `require_desk` and use it twice:
+:::step{type=task task=desk_dep title="Your turn: require_desk" file="11-dependencies/main.py" line="16-58"}
+Write `require_desk`. It reads the header `X-Desk-Key`, answers 401 when the key is not in `DESK_KEYS`, and otherwise
+gives back the desk's station. Use it twice:
 
 - on `DELETE /items/{item_id}`, as a guard: no key or a wrong key gives 401, and the item stays;
-- on `POST /items`, as a parameter, so `logged_at` records the desk's station; then remove the hand-written check
-  there.
+- on `POST /items`, as a parameter, so that `logged_at` records the desk's station. Then remove the hand-written check
+  there, so that the rule stands in one place.
 
-With the Airport desk's key, the solution answered `POST /items` with `201 {"id":7,"title":"red scarf",
-"logged_at":"Airport"}`, and without a key, `DELETE /items/1` with `401 {"detail":"Only staff at a desk can do
-this"}`. Then press **Check**.
+When it works, a visitor without a key and the Airport desk get different answers:
+
+```bash run
+curl -s -w "  %{http_code}\n" -X DELETE localhost:8000/items/1
+curl -s -w "  %{http_code}\n" --json '{"title": "red scarf"}' localhost:8000/items
+curl -s -w "  %{http_code}\n" --json '{"title": "red scarf"}' -H "X-Desk-Key: airport-desk-2" localhost:8000/items
+curl -s -w "  %{http_code}\n" -X DELETE -H "X-Desk-Key: airport-desk-2" localhost:8000/items/1
+```
+
+```text
+{"detail":"Only staff at a desk can do this"}  401
+{"detail":"Only staff at a desk can do this"}  401
+{"id":7,"title":"red scarf","logged_at":"Airport"}  201
+  204
+```
+
+Then press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Where does a dependency's own parameter, like `limit`, come from?
 :::
-- [ ] It must be passed by the route
-- [x] From the request, read exactly like a route's parameters
-- [ ] From a global variable
+- [ ] From the route, which has to pass it on
+- [x] From the request, as in a route
+- [ ] From its default, because nobody calls it
 :::explain
 FastAPI treats a dependency's parameters like a route's: query, path, header, body, or even another dependency.
 :::
@@ -159,9 +235,9 @@ FastAPI treats a dependency's parameters like a route's: query, path, header, bo
 :::question
 When does a dependency go in `dependencies=[...]` instead of the parameters?
 :::
-- [x] When the route needs it to run, but not its value
-- [ ] When it raises exceptions
-- [ ] When it reads headers
+- [x] When the route has no use for its value
+- [ ] When it raises an exception to stop the route
+- [ ] When it reads a header and not the query
 :::explain
 A guard whose answer the route does not use goes in the decorator; a dependency whose value the route uses is a
 parameter.
@@ -172,8 +248,9 @@ parameter.
 :::question
 Three routes use `PageDep`. You change `le=20` to `le=50` in `paginate`. How many routes change?
 :::
-- [ ] One
+- [ ] Only the first one in the file
 - [x] All three
+- [ ] None, until you edit each route too
 :::explain
 That is the point of a dependency: one definition, used everywhere.
 :::

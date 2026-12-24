@@ -37,11 +37,15 @@ whole web, and switching it off would have switched the web off.
 :::
 
 :::step{type=try title="Listen to a request with curl" file="02-http/main.py" line="24-28"}
-Start this chapter's Lostdesk (stop chapter 1's first with **Ctrl + C**, or use a new terminal):
+Every chapter has its own folder and its own `main.py`, so every chapter begins by starting its own server. First stop
+the one from chapter 1: click into its terminal and press **Ctrl + C**. Then start this chapter's Lostdesk there:
 
 ```bash run
 cd /workspace/02-http && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
 ```
+
+If the last line says `[Errno 98] Address already in use`, the old server is still running somewhere: only one program
+can listen on port 8000. Stop it with **Ctrl + C** in its terminal, and run the command again.
 
 Then open a **second terminal** (the **+** button) and ask with **curl**, a command-line program that sends one
 HTTP request and prints the answer. `-v` ("verbose") prints the conversation as well:
@@ -59,7 +63,7 @@ The lines that matter (we cut curl's own notes about connecting):
 > Accept: */*
 >
 < HTTP/1.1 200 OK
-< date: Sat, 28 Nov 2026 05:53:46 GMT
+< date: Wed, 23 Dec 2026 20:29:18 GMT
 < server: uvicorn
 < content-length: 53
 < content-type: application/json
@@ -111,7 +115,7 @@ curl -s -i -X POST localhost:8000/items
 
 ```text
 HTTP/1.1 405 Method Not Allowed
-date: Sat, 28 Nov 2026 05:53:46 GMT
+date: Wed, 23 Dec 2026 20:29:18 GMT
 server: uvicorn
 allow: GET
 content-length: 31
@@ -132,7 +136,7 @@ You never need to learn all the codes. The first digit tells you the family:
 |---|---|---|
 | `2xx` | it worked | `200 OK`, `201 Created` (chapter 8), `204 No Content` (chapter 9) |
 | `3xx` | look elsewhere | `307 Temporary Redirect` |
-| `4xx` | the **client** made a mistake | `401` and `403` (chapter 17), `404`, `405`, `409` (chapter 8), `422` |
+| `4xx` | the **client** made a mistake | `401` (chapter 10), `403` (chapter 17), `404`, `405`, `409` (chapter 8), `422` |
 | `5xx` | the **server** failed | `500 Internal Server Error` |
 
 That split matters in real work. A 4xx means "fix your request"; retrying the same request will fail again. A 5xx
@@ -172,22 +176,35 @@ of a server) or a monitoring tool calls it every few seconds: a quick 200 means 
 curl -s localhost:8000/health
 ```
 
-Then press **Check**. The usual slip: writing the number, `"items": 4`. It is right today, wrong tomorrow; the check
-adds an item to `FOUND` and asks again. `len(FOUND)` counts the items every time.
-:::
-
-:::step{type=concept title="Each station once"}
-Riverside has two items: an umbrella and a bunch of keys. A list of stations must still say Riverside **once**.
-
-A **set** keeps each value once. A **set comprehension**, with curly braces, builds one in a single line:
-
-```python
-{item["station"] for item in FOUND.values()}    # {'Riverside', 'Old Market', 'Tech Park'}
+```text
+{"status":"ok","items":4}
 ```
 
-But JSON has no sets, only lists. We tried giving back the set itself: FastAPI turned it into a list, in whatever
-order the set happened to hold, `["Tech Park","Riverside"]` for one small example. An API that changes its order from
-one run to the next is hard to use. `sorted(...)` turns the set into a list, A to Z, every time.
+Then press **Check**. The usual slip: writing the number, `"items": 4`. It is right today, wrong tomorrow; the check
+adds an item to `FOUND` and asks again. Let Python count, with `len(...)`, on every request.
+:::
+
+:::step{type=concept title="Each value once"}
+Riverside has two items: an umbrella and a bunch of keys. A list of stations must still say Riverside **once**. Here is
+the tool for that, on another example. Three people work at Lostdesk, and two of them at the same desk:
+
+```python
+STAFF = [
+    {"name": "Meera", "desk": "Riverside"},
+    {"name": "Arjun", "desk": "Airport"},
+    {"name": "Tara", "desk": "Riverside"},
+]
+
+{person["desk"] for person in STAFF}      # a set: {'Riverside', 'Airport'}
+```
+
+A **set** keeps each value once. A **set comprehension**, a `for` inside curly braces, builds one in a single line: read it
+as "the desk of each person in STAFF, each once".
+
+But JSON has no sets, only lists. We gave back that set from a route and started the program six times. FastAPI turned
+the set into a list, in whatever order the set happened to hold: five times `["Riverside","Airport"]`, and once
+`["Airport","Riverside"]`. An API that changes its order from one start to the next is hard to use. `sorted(...)` turns
+the set into a list, A to Z, every time: `["Airport", "Riverside"]`.
 :::
 
 :::step{type=task task=stations title="Your turn: the stations" file="02-http/main.py" line="34-35"}
@@ -201,20 +218,23 @@ Add `GET /stations`. It gives back each station that has a found item, once, A t
 curl -s localhost:8000/stations
 ```
 
+```text
+{"stations":["Old Market","Riverside","Tech Park"]}
+```
+
 Then press **Check**.
 
-The usual slip, tried: `sorted([item["station"] for item in FOUND.values()])`, with square brackets. That is a list
-comprehension, which keeps every value, and the answer says `["Riverside","Riverside","Tech Park"]` for two Riverside
-items. Curly braces make a set.
+The usual slip, tried: square brackets where the curly braces should be. That is a list comprehension, which keeps every
+value, and the answer says `["Old Market","Riverside","Riverside","Tech Park"]`. Curly braces make a set.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 A client sends `DELETE /items/3`, but Lostdesk only has `GET /items/{item_id}`. What status comes back?
 :::
-- [ ] 404 Not Found
 - [x] 405 Method Not Allowed
-- [ ] 500 Internal Server Error
+- [ ] 404 Not Found
+- [ ] 422 Unprocessable Entity
 :::explain
 The path exists, so it is not 404. The method is wrong for that path: 405, with an `allow` header listing `GET`.
 :::
@@ -224,11 +244,12 @@ The path exists, so it is not 404. The method is wrong for that path: 405, with 
 :::question
 Which header tells the client how to read the body?
 :::
-- [ ] `server`
+- [ ] `content-length`
+- [ ] `user-agent`
 - [x] `content-type`
-- [ ] `date`
 :::explain
-`content-type: application/json` says the body is JSON. A web page would say `text/html`.
+`content-type: application/json` says the body is JSON. A web page would say `text/html`. `content-length` only gives the
+size, and `user-agent` is a header of the request: it says who is asking.
 :::
 :::
 
@@ -236,8 +257,9 @@ Which header tells the client how to read the body?
 :::question
 A request gets `503 Service Unavailable`. Whose problem is it, and is retrying sensible?
 :::
-- [ ] The client's; retrying will never help
-- [x] The server's; retrying a little later may work
+- [ ] The client's: it has to correct the request before it tries again
+- [x] The server's: the same request may well work a little later
+- [ ] The server's: but trying again never helps with a 5xx code
 :::explain
 Every 5xx means the server failed. A 4xx means the request itself is wrong, and sending it again unchanged fails
 again.

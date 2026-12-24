@@ -77,8 +77,8 @@ def list_items(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
 ) -> list[ItemPublic]:
-    # TODO (task filter_db): when station is given, keep only that station's items; when q is given, only items whose
-    # title contains q. Let the database do it: add .where(...) to the query.
+    # TODO (task filter_db): when station is given, keep only the items of that station; when q is given, only the items
+    # with q somewhere in the title. Both can be given together. Let the database do the filtering, not Python.
     query = select(Item)
     return session.exec(query.order_by(Item.id).offset(offset).limit(limit)).all()
 
@@ -89,7 +89,7 @@ def read_item(item_id: int, session: SessionDep) -> ItemPublic:
 
 
 # TODO (task update_db): PATCH /items/{item_id} takes an ItemUpdate, changes only the fields that were sent, saves the
-# row (add, commit, refresh) and gives back the ItemPublic; an unknown id gives 404.
+# row and gives back the ItemPublic; an unknown id gives 404.
 
 
 @app.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)

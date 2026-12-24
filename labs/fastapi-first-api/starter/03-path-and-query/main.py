@@ -1,12 +1,12 @@
 """Lostdesk, chapter 3: path parameters and query parameters."""
-from enum import Enum
+from enum import StrEnum
 
 from fastapi import FastAPI, HTTPException
 
 app = FastAPI()
 
 
-class Line(str, Enum):
+class Line(StrEnum):
     """The three metro lines. Only these values are allowed in a path."""
 
     red = "red"

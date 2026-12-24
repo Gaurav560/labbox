@@ -13,21 +13,28 @@ Give `FoundItemIn` a title of 3 to 60 characters, a `found_on` date and up to fi
 :::
 :::
 
-:::step{type=concept title="Field: rules for one field" file="06-models/main.py" line="30-38"}
-In chapter 4, `Query(...)` put rules on a query parameter. Inside a model, the same job is done by `Field(...)`:
+:::step{type=concept title="Field: rules for one field" file="06-models/sighting.py" line="12-16"}
+In chapter 4, `Query(...)` put rules on a query parameter. Inside a model, the same job is done by `Field(...)`. This
+chapter's folder has a small model to show it, in the file `sighting.py`. A passenger saw something on a train and
+writes to Lostdesk:
 
 ```python
-from pydantic import BaseModel, Field
-
-
-class FoundItemIn(BaseModel):
-    title: str = Field(min_length=3, max_length=60, examples=["black umbrella"])
+class Sighting(BaseModel):
+    note: str = Field(min_length=10, max_length=200)
+    seen_on: date
+    contact: Contact
+    photos: list[str] = Field(default=[], max_length=3)
 ```
 
-`Field` takes the same rules you already know (`min_length`, `max_length`, `ge`, `le`, `pattern`), plus a few for
-documentation, like `examples`, which `/docs` shows as the sample value. A default goes inside it too:
-`Field(default=[], max_length=5)` means "an empty list when not sent, at most five items". For a list, `max_length`
-counts items, not characters.
+- `note` is a text of 10 to 200 characters. `Field(...)` stands where a default would stand, but there is no
+  `default=` in it, so the field is still required.
+- `seen_on` is a real date, not just any text. It is required too.
+- `contact` has another model as its type. That is the step after the next one.
+- `photos` is a list of texts, the names of picture files. Here the default goes inside `Field`: an empty list when
+  nothing is sent, at most three items. For a list, `max_length` counts items, not characters.
+
+`Field` takes the rules you already know (`min_length`, `max_length`, `ge`, `le`, `pattern`), plus a few for
+documentation, like `examples=["black umbrella"]`, which `/docs` shows as the sample value.
 
 | Field type | JSON sends | Python gets |
 |---|---|---|
@@ -35,79 +42,31 @@ counts items, not characters.
 | `date` | `"2026-11-27"` | a `datetime.date` |
 | `list[str]` | `["wool", "long"]` | a list of strings |
 | `Category` (an Enum) | `"clothing"` | `Category.clothing` |
-| `Location` (a model) | `{"line": "blue", "station": "University"}` | a `Location` object |
+| `Contact` (a model) | `{"name": "Divya", "phone": "98200 11111"}` | a `Contact` object |
 :::
 
 :::step{type=history title="Why dates travel as 2026-11-27"}
 JSON has no date type, only text and numbers. So a date has to travel as text, and the question is which text.
 `11/12/2026` is 12 November in the United States and 11 December almost everywhere else.
 
-In 1988 the International Organization for Standardization published **ISO 8601**: year, month, day, biggest unit
-first, always with dashes, `2026-11-27`. It cannot be misread, and it even sorts correctly as plain text. Almost every
-API uses it, and Pydantic reads and writes it by default.
+In 1988 the International Organization for Standardization published **ISO 8601**: year, month, day, the biggest unit
+first, `2026-11-27`. It cannot be misread, and it even sorts correctly as plain text. Almost every API uses it, and
+Pydantic reads and writes it by default.
 
-We sent the solution a date written the other way, `"27/11/2026"`, and Pydantic refused it:
-
-```text
-{"type":"date_from_datetime_parsing","loc":["body","found_on"],"msg":"Input should be a valid date or datetime, invalid character in year","input":"27/11/2026",...}
-```
-
-It read `27/1` as the start of a year, met the `/`, and gave up. A date and a time, `"2026-11-27T10:30:00"`, is refused
-too, with "Datetimes provided to dates should have zero time".
-:::
-
-:::step{type=concept title="A model inside a model"}
-A location is two facts that always travel together. Give them their own model, and use it as a field's type:
-
-```python
-class Location(BaseModel):
-    line: Line
-    station: str = Field(min_length=2, max_length=40)
-
-
-class FoundItemIn(BaseModel):
-    title: str
-    location: Location
-```
-
-The JSON nests the same way:
-
-```json
-{"title": "red scarf", "location": {"line": "blue", "station": "University"}}
-```
-
-And so do the error messages. We sent a location with the line `"pink"` and the station `"U"`; both problems came back
-together, each with its full path:
+A date written the other way, `"27/11/2026"`, is refused by a `date` field, with this message:
 
 ```text
-{"detail":[
-  {"type":"enum","loc":["body","location","line"],"msg":"Input should be 'red', 'blue' or 'green'",...},
-  {"type":"string_too_short","loc":["body","location","station"],"msg":"String should have at least 2 characters",...}
-]}
+Input should be a valid date or datetime, invalid character in year
 ```
 
-`["body","location","line"]` reads like an address: in the body, inside location, the field line. A phone app can
-point at exactly the right box on its form. The same `Location` can now be reused in every model that needs a place:
-reports, sightings, claims.
+Pydantic read `27/1` as the start of a year, met the `/`, and gave up. A date with a time in it,
+`"2026-11-27T10:30:00"`, is refused too: `Datetimes provided to dates should have zero time - e.g. be exact dates`. You
+will see both messages in a moment.
 :::
 
-:::step{type=try title="The model in /docs" file="06-models/main.py" line="30-38"}
-Start this chapter's Lostdesk from `/workspace/06-models` (the same `fastapi dev` command as before) and open `/docs`
-in the Preview. Under **Schemas** at the bottom, `FoundItemIn` lists every field with its rules. We read the
-solution's schema from `/openapi.json`; part of it:
-
-```json
-{"title": {"type": "string", "maxLength": 60, "minLength": 3, "title": "Title", "examples": ["black umbrella"]},
- "found_on": {"type": "string", "format": "date", "title": "Found On"},
- "tags": {"items": {"type": "string"}, "type": "array", "maxItems": 5, "title": "Tags", "default": []}}
-```
-
-with `"required": ["title", "category", "location", "found_on"]`. `tags` is not required, because it has a default.
-Every rule you write in Python is published for the people who call Lostdesk.
-:::
-
-:::step{type=example title="Worked example: a nested contact"}
-This is not in your project. A sighting reported by a passenger, with a nested contact:
+:::step{type=concept title="A model inside a model" file="06-models/sighting.py" line="7-16"}
+A name and a phone number are two facts that always travel together. So they get a model of their own, and that model
+becomes the type of a field in another one:
 
 ```python
 class Contact(BaseModel):
@@ -116,28 +75,92 @@ class Contact(BaseModel):
 
 
 class Sighting(BaseModel):
-    seen_on: date
+    note: str = Field(min_length=10, max_length=200)
     contact: Contact
-    notes: list[str] = Field(default=[], max_length=3)
 ```
 
-1. `Contact` is a model of its own, with its own rules: `pattern` allows only digits and spaces, 8 to 15 of them.
-2. `contact: Contact` nests it; the JSON is `{"seen_on": "2026-11-27", "contact": {"name": ..., "phone": ...}}`.
-3. `notes` is optional (an empty list) and holds at most 3 texts.
+(`pattern` allows only digits and spaces here, 8 to 15 of them. We left out the other two fields to save space.) The
+JSON nests the same way:
+
+```json
+{"note": "A grey bag under the last seat", "contact": {"name": "Divya", "phone": "98200 11111"}}
+```
+
+And so do the errors. If the phone number is wrong, its `loc` is `["body","contact","phone"]`. It reads like an
+address: in the body, inside contact, the field phone. A phone app can point at exactly the right box on its form. The
+same `Contact` can be used again in every model that needs a person: reports, sightings, claims.
+:::
+
+:::step{type=example title="Worked example: a sighting, checked" file="06-models/sighting.py" line="19-42"}
+You do not need a server to try a model. `sighting.py` gives its model a few dictionaries and prints what Pydantic
+says, with the same check FastAPI runs on a request body. In the second terminal:
+
+```bash run
+cd /workspace/06-models && python3 sighting.py
+```
+
+```text
+A good sighting
+  accepted: {'note': 'A grey bag under the last seat', 'seen_on': '2026-11-27', 'contact': {'name': 'Divya', 'phone': '98200 11111'}, 'photos': []}
+A note of three letters, and a phone number with letters in it
+  refused:  ('note',) String should have at least 10 characters
+  refused:  ('contact', 'phone') String should match pattern '^[0-9 ]{8,15}$'
+Four photos
+  refused:  ('photos',) List should have at most 3 items after validation, not 4
+Three ways to write a date
+  refused:  ('seen_on',) Input should be a valid date or datetime, invalid character in year
+  refused:  ('seen_on',) Datetimes provided to dates should have zero time - e.g. be exact dates
+  refused:  ('seen_on',) Input should be a valid date or datetime, input is too short
+```
+
+1. The good one had no `photos`, and the answer has `'photos': []`: the default filled the gap.
+2. Two mistakes in one sighting gave two lines. The second one starts with `('contact', 'phone')`, the path into the
+   nested model. (There is no `body` in front, because this was not a request.)
+3. The last three are dates in a form that Pydantic does not accept.
+
+This is a good place to play. Change a rule or a value in `sighting.py`, save, and run it again.
+:::
+
+:::step{type=try title="What does your model promise today?" file="06-models/main.py" line="30-38"}
+Now your own model, `FoundItemIn` in `main.py`. Stop the server of the last chapter (**Ctrl + C** in its terminal), and
+start this chapter's Lostdesk there:
+
+```bash run
+cd /workspace/06-models && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+Every rule of a model is published for the people who call Lostdesk. Open `/docs` in the Preview: under **Schemas** at
+the bottom, `FoundItemIn` lists its fields. The same facts stand in `/openapi.json`. `grep -A 5` prints the line it
+finds and the five lines after it:
+
+```bash run
+curl -s localhost:8000/openapi.json | python3 -m json.tool | grep -A 5 '"FoundItemIn": {'
+```
+
+```text
+            "FoundItemIn": {
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "title": "Title"
+                    },
+```
+
+A title is a string, and that is all it promises. In your first task you will see this change.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-The starter's `FoundItemIn` has no `found_on`. A client sends `"found_on": "2026-11-27"` and `"colour": "red"` anyway.
+Your `FoundItemIn` has no field `found_on` yet. A client sends `"found_on": "2026-11-27"` and `"colour": "red"` anyway.
 What happens?
 :::
 - [ ] 422, because of the unknown fields
-- [x] 200, and both fields are silently dropped
-- [ ] 200, and both fields are stored
+- [ ] 200, and both fields are stored with it
+- [x] 200, and both fields are dropped
 :::explain
-We tried it on the starter: the stored item came back as `{"id":2,"title":"x","category":"clothing","line":"blue",
-"station":"U"}`. By default a model ignores fields it does not know. That is why a field must be in the model before
-Lostdesk can keep it (and why `title: "x"` got in: there is no rule yet).
+Try it: `/docs` or curl gives back `{"id":2,"title":"x","category":"clothing","line":"blue","station":"U"}` for such an
+item. By default a model ignores fields it does not know, and nobody is told. That is why a field must be in the model
+before Lostdesk can keep it. (And why the title `"x"` got in: there is no rule yet.)
 :::
 :::
 
@@ -148,24 +171,62 @@ In `FoundItemIn`:
 - add `found_on`, a `date`, required;
 - add `tags`, a list of texts, at most 5, an empty list when not sent.
 
-Then `POST /items` keeps `"found_on": "2026-11-27"` and `"tags": ["wool", "long"]`, and refuses a two-letter title, a
-date like `"yesterday"`, six tags, or no `found_on` at all. Try them in `/docs`, then press **Check**.
+Then `POST /items` keeps the date and the tags, and refuses a two-letter title, a date like `"yesterday"`, six tags, or
+no `found_on` at all. (`date` is already imported at the top of the file.) When it works, this item comes back whole:
 
-You can do this task before or after the next one: the check sends the location flat or nested, whichever your model
-expects. (`date` is already imported at the top of the file.)
+```bash run
+curl -s --json '{"title": "red scarf", "category": "clothing", "line": "blue", "station": "University", "found_on": "2026-11-27", "tags": ["wool", "long"]}' localhost:8000/items; echo
+```
+
+```text
+{"id":2,"title":"red scarf","category":"clothing","line":"blue","station":"University","found_on":"2026-11-27","tags":["wool","long"]}
+```
+
+And the new rule for the title is published:
+
+```bash run
+curl -s localhost:8000/openapi.json | python3 -m json.tool | grep -A 5 '"FoundItemIn": {'
+```
+
+```text
+            "FoundItemIn": {
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "maxLength": 60,
+                        "minLength": 3,
+```
+
+Then press **Check**. You can do this task before or after the next one: the check sends the location flat or nested,
+whichever your model expects. (The first command above sends it flat, the way your model has it now.)
 :::
 
 :::step{type=task task=nested_location title="Your turn: a nested Location" file="06-models/main.py" line="27-36"}
-Write a model `Location` with `line` (a `Line`) and `station` (2 to 40 characters), and in `FoundItemIn` replace
-`line` and `station` with `location: Location`.
+A line and a station are one fact: a place. Write a model `Location` with `line` (a `Line`) and `station` (a text of 2
+to 40 characters). Then give `FoundItemIn` one field `location` of that type, instead of `line` and `station`.
 
-Then this body is accepted, and stored with the location nested:
+When both tasks are done, this body is accepted, and stored with the location nested:
 
-```json
-{"title": "red scarf", "category": "clothing", "location": {"line": "blue", "station": "University"}, "found_on": "2026-11-27"}
+```bash run
+curl -s --json '{"title": "red scarf", "category": "clothing", "location": {"line": "blue", "station": "University"}, "found_on": "2026-11-27", "tags": ["wool", "long"]}' localhost:8000/items; echo
 ```
 
-while `"line"` and `"station"` at the top level are refused with 422. Then press **Check**.
+```text
+{"id":2,"title":"red scarf","category":"clothing","location":{"line":"blue","station":"University"},"found_on":"2026-11-27","tags":["wool","long"]}
+```
+
+`"line"` and `"station"` at the top level are now refused with 422. And a place with two mistakes in it gives two
+problems, each with its full path:
+
+```bash run
+curl -s --json '{"title": "red scarf", "category": "clothing", "location": {"line": "pink", "station": "U"}, "found_on": "2026-11-27"}' localhost:8000/items; echo
+```
+
+```text
+{"detail":[{"type":"enum","loc":["body","location","line"],"msg":"Input should be 'red', 'blue' or 'green'","input":"pink","ctx":{"expected":"'red', 'blue' or 'green'"}},{"type":"string_too_short","loc":["body","location","station"],"msg":"String should have at least 2 characters","input":"U","ctx":{"min_length":2}}]}
+```
+
+Then press **Check**.
 
 The usual slip: defining `Location` **below** `FoundItemIn`. Python reads the file top to bottom, so
 `location: Location` would name a class that does not exist yet, and the file stops with `NameError: name 'Location'
@@ -191,21 +252,22 @@ Which date text does Pydantic accept for a `date` field?
 :::
 - [x] `"2026-11-27"`
 - [ ] `"27/11/2026"`
-- [ ] `"27 November 2026"`
+- [ ] `"2026-27-11"`
 :::explain
-ISO 8601: year-month-day with dashes. We saw `"27/11/2026"` refused.
+ISO 8601 goes from big to small: year, month, day, with dashes. With the day in the middle, 27 stands where the month
+belongs, and there is no month 27.
 :::
 :::
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-A nested field fails. What does its `loc` look like?
+The `station` inside a `location` breaks a rule. What does its `loc` look like?
 :::
 - [ ] `["body", "station"]`
 - [x] `["body", "location", "station"]`
-- [ ] `["station"]`
+- [ ] `["body", "station", "location"]`
 :::explain
-`loc` is the full path into the body, one step per level of nesting.
+`loc` is the full path into the body, from the outside in, one step per level of nesting.
 :::
 :::
 
@@ -229,10 +291,10 @@ class FoundItemIn(BaseModel):
         return value
 ```
 
-We ran it (with today fixed at 28 November 2026) and sent `"2027-01-01"`. The `ValueError` became a normal 422:
+We ran it and sent `"2035-01-01"`. The `ValueError` became a normal 422:
 
 ```text
-{"type":"value_error","loc":["body","found_on"],"msg":"Value error, found_on cannot be in the future","input":"2027-01-01",...}
+{"detail":[{"type":"value_error","loc":["body","found_on"],"msg":"Value error, found_on cannot be in the future","input":"2035-01-01","ctx":{"error":{}}}]}
 ```
 
 The method must give back the value (possibly changed, for example `value.strip()` on a text). For rules that

@@ -31,10 +31,10 @@ def log_found_item(item: FoundItemIn):
 @app.get("/items/feed", response_class=EventSourceResponse)
 async def feed(
     since: int | None = None,
-    last_event_id: Annotated[str | None, Header()] = None,
+    last_event_id: Annotated[int | None, Header()] = None,
 ) -> AsyncIterable[ServerSentEvent]:
     if since is None:
-        since = int(last_event_id) if last_event_id and last_event_id.isdigit() else 0
+        since = last_event_id or 0
     for item in list(FOUND.values()):
         if item["id"] > since:
             yield ServerSentEvent(data=item, event="found", id=str(item["id"]))

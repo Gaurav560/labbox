@@ -1,6 +1,6 @@
 """Lostdesk, chapter 6: richer models. Field rules, a nested location, dates and lists."""
 from datetime import date
-from enum import Enum
+from enum import StrEnum
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -8,13 +8,13 @@ from pydantic import BaseModel, Field
 app = FastAPI()
 
 
-class Line(str, Enum):
+class Line(StrEnum):
     red = "red"
     blue = "blue"
     green = "green"
 
 
-class Category(str, Enum):
+class Category(StrEnum):
     bag = "bag"
     clothing = "clothing"
     keys = "keys"

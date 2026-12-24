@@ -1,0 +1,346 @@
+{
+ "lab": "fastapi-first-api",
+ "image": "labbox/fastapi-first-api:v3",
+ "built": true,
+ "versions": [
+  {
+   "what": "image",
+   "from": "labbox/fastapi-first-api:v2 (base labbox/python:v1)",
+   "to": "labbox/fastapi-first-api:v3 (base labbox/python:v2)"
+  },
+  {
+   "what": "fastapi",
+   "from": "0.165.0",
+   "to": "0.168.4"
+  },
+  {
+   "what": "starlette",
+   "from": "1.10.0",
+   "to": "1.11.2"
+  },
+  {
+   "what": "uvicorn",
+   "from": "0.54.0",
+   "to": "0.58.0"
+  },
+  {
+   "what": "sqlmodel",
+   "from": "0.0.50",
+   "to": "0.0.51"
+  },
+  {
+   "what": "SQLAlchemy",
+   "from": "2.1.9",
+   "to": "2.1.10"
+  },
+  {
+   "what": "pydantic-settings",
+   "from": "2.16.3",
+   "to": "2.16.4"
+  },
+  {
+   "what": "python-multipart",
+   "from": "0.0.34",
+   "to": "0.0.37"
+  },
+  {
+   "what": "httpx2",
+   "from": "2.16.2",
+   "to": "2.18.2"
+  },
+  {
+   "what": "fastapi-cli",
+   "from": "0.0.34",
+   "to": "0.0.35"
+  },
+  {
+   "what": "unchanged, already current",
+   "from": "pydantic 2.14.4, PyJWT 2.15.1, pwdlib 0.4.2, pytest 9.2.0, httpx 0.29.0",
+   "to": "the same"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "chapters/02-http.md:44, 03:37, 04:78, 05:94, 06:129, 07:63, 08:47, 09:45, 10:36, 11:19, 12:133, 13:65, 14:45, 16:277, 17:24, 18:20, 19:24, 20:70, 21:63",
+   "was": "Chapters 5, 7 to 11 and 21 talked to the app without saying how to start it; chapters 4, 6, 12, 13 and 16 to 20 said it only in words ('Start this chapter's server from ...').",
+   "now": "Every chapter has a run block near its beginning: stop the old server with Ctrl + C, cd with the full path, the whole command, and which terminal. Where the server has to change (chapters 18 to 21) the stop and the new start stand there too.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/19-settings.md:24 (old 50-55), chapters/20-live.md (old 58)",
+   "was": "Two commands could not work when the learner reached them: grep for x-process-time before the task that adds it printed nothing, and curl of /items/feed before the task gave 404.",
+   "now": "The first command of each chapter shows what Lostdesk does today, and the commands for the new route stand behind the task.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/18-background.md:168 (old 85-89), starter/18-background/try_waiting.py",
+   "was": "A table with times of three routes in an app that the learner did not have.",
+   "now": "The app is there (try_waiting.py); the learner starts it and sends five requests at once: 1.00 s, 5.00 s, 1.00 s.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/02-http.md:47, chapters/16-security.md:273",
+   "was": "Nothing said what to do when the old server still holds port 8000.",
+   "now": "The message ([Errno 98] Address already in use), its cause and the cure stand in chapter 2; chapter 16 (after a chapter without a server) says again to stop an old one first.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters 02:151, 04:137, 05:143, 06:94, 07:98, 08:139, 09:105, 10:117, 11:88, 12:153, 13:98 and 217, 14:104, 15:124, 16:29 and 182, 17:97 and 172, 18:53, 168 and 266, 19:91, 264 and 315, 20:43 and 188, 21:214",
+   "was": "Several tasks used something that had only been named (a nested model, a session, a fixture that overrides, a hash check, a yield that sends events).",
+   "now": "Before each such task stands a worked example on a different subject that runs: sighting.py, save_report.py, try_queries.py, try_override.py, try_hash.py, try_form.py, try_token.py, try_waiting.py, try_gather.py, try_middleware.py, try_settings.py, try_stream.py, try_live.py, lockers.py.",
+   "kind": "stuck"
+  },
+  {
+   "where": "lab.yaml (before_you_start)",
+   "was": "The list of what a learner should know left out two things that the course uses without teaching them: a for inside brackets (from chapter 2) and try/except (shown in chapter 6, needed in chapter 17).",
+   "now": "Both are named, with the chapter of the Python course that teaches them (11 and 14); the other chapter numbers were checked against that course.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/21-capstone.md:80-85",
+   "was": "The capstone's starter is new, but the platform never overwrites a learner's file: whoever opened chapter 21 before keeps the older main.py, where the new commands (/health, /token) give 404.",
+   "now": "The lesson says how to recognise it, and the same for an old server that still holds the port, and what to do (Reset lab; passed tasks stay). Check accepts work in the older file too. No other starter changed in a way that a command of a lesson needs.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/21-capstone.md:126-152, starter and solution 21-capstone/main.py:61-64",
+   "was": "'The database itself then guards the link' (old 35-36). SQLite did not: a claim on item 999 and report 999 was saved.",
+   "now": "main.py switches PRAGMA foreign_keys on for every connection (only for SQLite). The lesson shows the refused row, and says that PostgreSQL checks by itself and SQLite only when asked.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/21-capstone.md:393-412, chapters/12-database.md:318-322, starter and solution 21-capstone/main.py:56-57",
+   "was": "'PostgreSQL: LOSTDESK_DATABASE_URL=postgresql://..., no code change' (old 21:117-118) and 'only the URL and a driver package change' (old 12:240-242). The app stopped with invalid connection option \"check_same_thread\".",
+   "now": "check_same_thread is sent only when the address starts with sqlite, the driver is named (pip install \"psycopg[binary]\"), both error messages are shown, chapter 12 says what has to change. Really run: the finished app with only the address changed, on PostgreSQL 19 with psycopg 3.3.11.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/21-capstone.md:187-307, solution/21-capstone/main.py:124-160, starter/21-capstone/test_claims.py, starter/21-capstone/lockers.py",
+   "was": "'matches an item to a report in one safe step' (old 11). Two clerks could claim one umbrella: 37 of 40 simultaneous claims gave 201 to both (collect: 38 of 40).",
+   "now": "The finished app changes the row only while it is still free (UPDATE ... WHERE status = 'held', then rowcount), for the claim and for the collection. The lesson shows the race, a Python lock that does not help (two workers: 29 of 40 double), and a test in which two clerks race. Finished app: 0 of 40 double, with one and with two workers, and 0 of 40 on PostgreSQL 19 (look first, then change: 40 of 40 double there).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/21-capstone.md:7-60, starter/21-capstone/main.py, signin.py, settings.py",
+   "was": "Chapter 1 promised an ending with sign-in; the capstone still used the shared desk key that chapter 16 had retired (old 7, 63).",
+   "now": "Staff sign in with a token as in chapters 16 and 17, every claim stores who made it (Claim.made_by), only a supervisor deletes. Chapter 1 now promises what the course really builds.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/21-capstone.md:37, 47, 70, 426, starter/21-capstone/main.py:86",
+   "was": "'GET /health (chapter 2) for the load balancer' (old 131): the app had no such route, and the guard on every route would have answered 401.",
+   "now": "GET /health exists, outside the guarded router, and the lesson says why.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/21-capstone.md:364-390",
+   "was": "The start-up race of two workers was shown without saying that it happens only now and then (old 97-115), so a learner who tries it sees a normal start.",
+   "now": "Counted: 5 of 49 starts on an empty database failed. The cure is shown and was tried: tables created first, 12 of 12 starts went well.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/12-database.md:109-126",
+   "was": "'FastAPI's SQL tutorial still uses an older @app.on_event(\"startup\") hook' (old 111-112). It no longer does.",
+   "now": "The lesson shows the form that the tutorial uses today (a dependency with scope=\"lifespan\", new in 0.166.0), says that the lifespan function of this course is still supported, and that on_event is deprecated.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/15-testing.md:120",
+   "was": "The recipe for a test database was said to come from FastAPI's 'Testing a Database' page (old 91-92).",
+   "now": "It is the recipe of the SQLModel docs, where FastAPI's page sends its readers.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-first-api.md:242, chapters/15-testing.md:31, chapters/21-capstone.md (old 54)",
+   "was": "Pointers to chapter 13 (raise) and chapter 17 (testing) of the Python course, and to the JavaScript course.",
+   "now": "Chapter 14, Errors, and chapter 18, Testing, by number and title; the JavaScript pointer is gone. Every other pointer to a chapter was checked.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/16-security.md:254-262",
+   "was": "The password flow was taught as a normal choice (old 106-108).",
+   "now": "An honest paragraph: RFC 9700 (January 2025) says that it must not be used; why; why Lostdesk's own login form is a different case; and what to use when another company's app is in between (authorization code flow with PKCE).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/16-security.md:55, 66-67",
+   "was": "'Each hash took about 46 ms on the lab machine' (old 50, used three times). The lab machine has half a processor.",
+   "now": "303 ms, captured there, and 46 ms on a whole processor, said as such.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-crud.md:164, 339-356",
+   "was": "The indexes on station and title were said to make both filters fast (old 92-93), also the search for a word inside a title.",
+   "now": "It helps for the station, not for contains(); 'Go deeper' measures both, with SQLite's own EXPLAIN QUERY PLAN, and the price for new rows.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-live.md:39-40, 112, 297-356",
+   "was": "'FastAPI added SSE recently' (old 36-37), ': ping' quoted from the source code of 0.165 (old 193-194), and a story that promised live finds although the feed ends.",
+   "now": "Since 0.135 (March 2026). The ping was watched in a real stream of 0.168.4. The lesson says that this feed ends, shows what a browser then does (measured with Chrome), and has a second app whose feed stays open.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/18-background.md:393-396, chapters/19-settings.md (old 143)",
+   "was": "ARQ recommended as a queue (it is in maintenance mode); a sentence about the platform's own .env file; a comparison with JavaScript's Promise.all for Python learners.",
+   "now": "Celery is named; the other two are gone.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-first-api.md:59-64, 06-models.md:257, 07-responses.md:128-135, 10-files.md:256-257, 12-database.md, 13-crud.md, 19-settings.md:243",
+   "was": "Smaller ones: the Baker Street office in the present tense (it moved in 2019); dates 'always with dashes'; what the docs say about return types; which bytes spell PNG; the order of keys in an answer; rules 'written once'; the order of two middlewares against the drawing.",
+   "now": "Each checked by running it or in the official docs, and corrected.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-first-api.md:43, 53, lab.yaml:37, Dockerfile:1-3, warm/requirements.txt",
+   "was": "FastAPI 0.165.0 (18 November 2026) as the current version.",
+   "now": "0.168.4 (21 December 2026). Release notes from 0.165 to 0.168.4 read: nothing breaks a lesson; 0.166 (lifespan dependencies) is used in chapter 12. Every output in all 21 chapters captured again.",
+   "kind": "version"
+  },
+  {
+   "where": "starter/21-capstone/main.py:15-38, 92, 106",
+   "was": "POST /items with {} gave 500 Internal Server Error, and an empty title was saved with 201: the table class was the request body.",
+   "now": "ItemCreate and ReportCreate with the rules of chapters 12 and 13 (422 now), and ReportPublic, so that the list does not show a passenger's phone number.",
+   "kind": "other"
+  },
+  {
+   "where": "tests/check.py:273 (ch1_menu)",
+   "was": "GET /items with one more key, for example total, was refused, although the lesson says that such keys can be added.",
+   "now": "Only the items key is compared.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:2074 (ch21_claim_flow), 2142 (ch21_collect_item)",
+   "was": "Passed: a claim for an unknown report (the route gave 500), for a report that is matched already, with two commits, and every route that lets two clerks win.",
+   "now": "All refused. The race is tried without a clock: the check changes the row at the very moment between the look and the write. A power cut between two commits is tried too. Other right ways are accepted (raw SQL, a unique column that answers 409, BEGIN IMMEDIATE).",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:1336 (ch16_hash_passwords), 1388 (ch16_login_token)",
+   "was": "Passed: no check of DUMMY_HASH, although a whole step teaches it; a stranger who signs in with the password behind DUMMY_HASH; two different messages for a wrong name and a wrong password; an answer without a shape in /docs.",
+   "now": "The check counts the hash checks for an unknown username (exactly one), tries to sign in with the dummy's password, and compares the two messages.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:1476 (ch17_current_user), 1541 (ch17_supervisor_only)",
+   "was": "Passed: a crash for a good token without sub, a guard that lets a new role (trainee) delete, a guard that does not give back the user. An HTTPException that is returned instead of raised got no explanation.",
+   "now": "Each has its own case and message. A missing algorithms=[ALGORITHM] is named with PyJWT's own sentence.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:1606 (ch18_notify_background), 1657 (ch18_parallel_search)",
+   "was": "Passed: a text message that still goes out before the answer (the point of the chapter), one that goes out twice, and one with contact and text swapped. An outbox.log of the learner's own tries could fool the check.",
+   "now": "The check watches the order of events, not the time, and uses its own message function.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:1703 (ch19_timing_header), 1755 (ch19_settings_env)",
+   "was": "Passed: seconds sold as milliseconds, a clock read twice before call_next, allowed_origin that is set but not used by CORS, and an allow_origins without its list, which lets other sites in.",
+   "now": "Each refused with its own message.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:1879 (ch20_sse_feed), 1904 (ch20_sse_resume)",
+   "was": "A feed that never ends held the check for 60 seconds and gave no result; data given as JSON text twice got an untrue message.",
+   "now": "The check stops listening after 12 seconds and says why; return instead of yield, an id as a number and a comparison with None are each named with the learner's own line.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py:440 (ch5_found_item), 541 (ch6_item_fields), 602 (ch7_public_report), 666 (ch8_claim_conflict), 718 (ch9_patch_item), 835 (ch10_desk_header), 885 (ch11_pagination_dep), 1037 (ch13_filter_db), 1072 (ch13_update_db), 1113 (ch14_reports_router)",
+   "was": "Passed before, tried with the old check file: a new id counted with len() (chapter 5); a title limit that is off by one, tags without a type (6); a contact cut out by hand, or deleted from the stored report (7); a 409 without a handler, with a fixed report number, or after the item was changed (8); a null that is ignored (9); a desk key that is looked at after the item is stored (10); a dependency called by hand (11); one of two filters ignored, the limit before the filters, filtering in Python instead of SQL, a PATCH that can only change the status (13); a main.py that lost its item routes (14).",
+   "now": "Each of them is a case now, with a message of its own that says what is wrong.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:49 (own_line), 60 (Crash), 75 (stopped), 103 (undo_tries), 163 (_what_it_means)",
+   "was": "A crash was reported as 'crashed your code', without a place, and a line at the bottom of the file that tries a function could stop the file or change the data the check looks at.",
+   "now": "The message has Python's own error, the line number and the line, in every chapter, and says what it means for the usual slips (a missing await, None from a filter, a class used without brackets). What a try-out line changed is undone before the check starts.",
+   "kind": "other"
+  },
+  {
+   "where": "all chapters, for example 11:122, 13:185 and 243, 16:96 and 264, 18:103 and 318, 19:131 and 336, 20:106 and 250, 21:249 and 311",
+   "was": "Many tasks printed their own answer just before the task, often with outputs called 'the solution answered'. Counted: 86 of the 282 lines that the solutions add (30%) stood word for word in the lessons; in chapter 18 all of them, in 13, 19 and 6 more than half.",
+   "now": "Each task step states the goal, the names it must use, the cases that must work and what the learner will see. The technique stands before it on another example. After the task the learner runs the new route and compares. TODOs state the goal, hints climb. Now 21 of 284 (7%), all of them everyday lines like session.commit().",
+   "kind": "task"
+  },
+  {
+   "where": "tests/check.py:1284 (ch15_override_db), 1306 (ch15_write_tests), tests/testing/bugheld/main.py, tests/testing/lostdesk_left.py",
+   "was": "Passed: a fixture that leaves its override in the app, one database shared by all tests, and tests that never look at the status of a new item. A red test was answered with pytest's last line only.",
+   "now": "All three refused; a fourth planted bug (a new item with the wrong status) joins the three. For a red test the message has the line, pytest's words and what they mean.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "all chapters",
+   "was": "79 questions: the right option was the longest in 54 (68%) and stood second in 68. The quick checks of chapters 16 to 21 often had two options.",
+   "now": "81 questions, three believable options each: the right one is the longest in 4, at each place 27, 26 and 28 times. No explanation refers to a place.",
+   "kind": "quiz"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "syllabus/fastapi-first-api.json, gaps_to_fix",
+   "what": "Six missing subjects: PostgreSQL with Alembic migrations, related tables, sign-up with users in the database, putting the app online, async database access, logging.",
+   "why": "They need new chapters or steps, which the brief leaves to the owner. Partly there now: the finished app signs in with tokens (its staff still stand in a dictionary), and chapter 21 shows the move to PostgreSQL and names Alembic as a next step."
+  },
+  {
+   "where": "chapters/21-capstone.md:512 (notes page fa-21-sketch.webp)",
+   "what": "The old drawing says 'Check first, then make every change', which is not the whole truth any more.",
+   "why": "No new images. The sentence beside it asks the learner to add the missing line: change the row only if it is still held, and look at rowcount."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "The review calls the lifespan function out of date.",
+   "evidence": "It works and is supported in 0.168.4 (tried). The docs only recommend the newer form, a dependency with scope=\"lifespan\". The course keeps the function, which most projects have, and shows the new form beside it."
+  },
+  {
+   "what": "39 of 40 double claims.",
+   "evidence": "Not wrong, only measured again: 37 of 40 for the claim and 38 of 40 for the collection. The lesson quotes the new number."
+  }
+ ],
+ "outside": [
+  {
+   "file": "the server where the lab is deployed",
+   "change": "lab.yaml names image v3 (the live lab has v2): release.sh has to build labbox/fastapi-first-api:v3, and the server needs its base labbox/python:v2 first."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx, FastapiMiddleware (line 5340), first picture",
+   "change": "It says 'A browser on another site gets an answer only if its origin is allowed.' Chapter 19 shows with curl that both sites get the items and only one header differs. Better: 'CORSMiddleware looks at the Origin header. The request goes on in any case; only an allowed site will get the header that its browser looks for.'"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx, FastapiEventLoop (line 5322)",
+   "change": "Optional: it says 1.01 s and 5.01 s, the chapter now measures 1.00 s and 5.00 s."
+  },
+  {
+   "file": "ROADMAP.md:92",
+   "change": "The row of this lab says FastAPI 0.165.0 and image v2: now 0.168.4 and v3."
+  }
+ ],
+ "decisions": [
+  "The capstone keeps its file name and task ids but signs in with tokens; a workspace that still has the old starter with the desk key passes as before.",
+  "Claim and collection must hold when two clerks press at the same moment, and Check demands it. A unique column is named as a second lock in 'Go deeper', not required.",
+  "Undoing a claim (supervisor only) is extra practice, because new tasks were not allowed.",
+  "ItemUpdate keeps the pattern of the docs; the trap of an explicit null stands in 'Go deeper' of chapter 13.",
+  "The feed of chapter 20 ends when everything is sent, and the lesson says so; an open feed is a worked example.",
+  "The password login stays (it is what FastAPI's docs and /docs use), with the warning of RFC 9700.",
+  "In chapter 19 the timer stands above CORS in the file, so that code, drawing and text agree. Check accepts both orders."
+ ],
+ "tests": {
+  "validate": "✓ fastapi-first-api / 1 of 1 labs valid (strict)",
+  "test_lab": "✓ fastapi-first-api: starter fails every task, solution passes every task (21 chapters: every starter 0/2, every solution 2/2, at a load average of about 40)",
+  "cmds": "fastapi-first-api: 153 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 359/402 = 89%. Check passes at the end of all 21 chapters. I read the 43 other lines: dates, salts, tokens, times, process ids, the order of JSON keys (the lesson says that it varies), the number of double claims in an experiment, and chapter 6, where the lesson shows the answer between its two tasks and the tool has the finished code. After three last changes of text, chapters 8, 9, 16 and 21 ran once more: 31 commands, 0 to look at.",
+  "answers_tried_by_hand": "310 answers written by hand for all 21 chapters, with the final check.py: 62 right ones accepted (other ways to write it, and work in the older capstone file), 238 wrong ones refused with their cause and, for a crash, the line; the other 10 (half-finished work, the untouched older capstone, broken lines in a test file) judged as they should be. The same answers with the old check.py (chapters 1 to 14 and 16 to 20, and four of chapter 15): 36 of 208 wrong ones had passed, 1 of 53 right ones was refused. 46 more files with a line at the bottom that tries a function, in 19 chapters: Check names the line and Python's error when one stops the file, and undoes what the others changed. Capstone: finished app 0 of 40 double claims with 1 and with 2 workers (SQLite), 0 of 40 on PostgreSQL 19; look first, then change: 37 and 40 of 40. Not done: I did not open the lessons in a browser; blocks, fences and file/line pointers were checked by validate and by script."
+ },
+ "quiz": {
+  "questions": 81,
+  "longest_right_before": 54,
+  "longest_right_after": 4,
+  "places_after": [
+   27,
+   26,
+   28
+  ]
+ },
+ "model_spend_note": "none: not an AI lab"
+}

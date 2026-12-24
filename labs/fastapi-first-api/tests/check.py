@@ -4,13 +4,19 @@ Each task loads its chapter's app from a fresh copy of the chapter folder and ca
 TestClient: no server, no network, and nothing a task does (a POST, a database file) leaks into the next task.
 LABBOX_CHAPTER (set by LabBox) limits the run to one chapter. One @@RESULT line per task; never fails as a whole.
 """
+import ast
+import contextlib
+import functools
 import importlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
+import threading
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 
 W = os.environ.get("LABBOX_WORKSPACE", "/check/workspace")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,6 +39,94 @@ class Fail(Exception):
         self.message, self.expected, self.actual = message, expected, actual
 
 
+def inner(error):
+    """A stream runs inside a group of tasks, and an error in it comes wrapped in an ExceptionGroup. This gives the error itself."""
+    while len(getattr(error, "exceptions", None) or ()) == 1:
+        error = error.exceptions[0]
+    return error
+
+
+def own_line(error):
+    """Where it happened: the last line of the learner's own files that Python went through."""
+    own = [f for f in traceback.extract_tb(error.__traceback__) if _added_path and f.filename.startswith(_added_path)]
+    return f" It happened in line {own[-1].lineno} of your {os.path.relpath(own[-1].filename, _added_path)}: {code(own[-1].line)} ." if own else ""
+
+
+def code(line):
+    """A line of the learner's file without the comment behind it."""
+    return re.sub(r"\s{2,}#.*$", "", line or "").strip()
+
+
+class Crash(Fail):
+    """The learner's code raised an exception while it answered a request. A real client would get a 500."""
+
+    def __init__(self, what, error, hint=""):
+        error = self.error = inner(error)
+        where = own_line(error)
+        line = (str(error).splitlines() or [""])[0][:220]
+        if type(error).__name__ == "ResponseValidationError":  # its own first line only counts the problems
+            first = (error.errors() or [{}])[0]
+            line = ("the function gave back None" if "input" in first and first["input"] is None and len(first.get("loc", ())) == 1 else
+                    f"{first.get('msg')}, at {show(list(first.get('loc', ())))}") + ", and that does not fit its response model"
+        super().__init__(f"{what} crashed your code with {type(error).__name__}: {line.rstrip('.')}. A client would get 500 Internal Server "
+                         f"Error.{where}{hint or ('' if where else ' The Output tab shows the line.')}", "an answer", "500 Internal Server Error")
+
+
+def stopped(error, folder, root):
+    """The sentence for a file that stops with an error while Python loads it: the line, its text, and what Python says."""
+    says = f"{type(error).__name__}: {error}".strip().splitlines()[0]
+    says = (says if len(says) <= 300 else says[:300].rsplit(" ", 1)[0] + " (and more)").rstrip(".: ")
+    hint = (" Depends takes the function itself, without brackets after its name." if "is not a callable object" in says
+            or "required positional argument" in says and "Depends(" in (traceback.extract_tb(error.__traceback__)[-1].line or "") else
+            " dependencies takes a list: put square brackets around the Depends." if "'Depends' object is not iterable" in says else
+            " OAuth2PasswordRequestForm needs Depends() beside it, inside Annotated." if "OAuth2PasswordRequestForm" in says else
+            " One dot means the folder of this file, and two dots mean the folder above it." if "No module named 'app.routers." in says else
+            " FastAPI makes a member of the Enum out of the text before it calls your function. When you call it yourself, hand it a member, "
+            "like Line.red." if "'str' object has no attribute 'value'" in says else
+            " A class stands there, not an object made from it. Is a pair of brackets missing, as in settings = Settings()?"
+            if isinstance(error, AttributeError) and re.fullmatch(r"\w+", str(error)) else "")
+    if type(error).__name__ == "ValidationError" and hasattr(error, "errors"):  # its first line only counts the problems
+        first = error.errors()[0]
+        says += f", the first at {'.'.join(map(str, first.get('loc', ())))}: {first.get('msg')}"
+    if isinstance(error, SyntaxError) and (error.filename or "").startswith(root):
+        name = os.path.relpath(error.filename, root)
+        return (f"Python cannot read line {error.lineno} of your {folder}/{name}: {(error.text or '').strip()} . It says: "
+                f"{type(error).__name__}: {error.msg}. Look at this line and at the one above it.")
+    own = [f for f in traceback.extract_tb(error.__traceback__) if f.filename.startswith(root) and f.name == "<module>"]
+    if not own:
+        return f"{folder}/ could not be loaded. Python says: {says}.{hint} Run the file in the terminal to see the line."
+    name = os.path.relpath(own[-1].filename, root)
+    return (f"line {own[-1].lineno} of your {folder}/{name} stops the file: {code(own[-1].line)} . Python says: {says}.{hint} Fix this line; "
+            "or, if it only tries something out, remove it.")
+
+
+def undo_tries(mod):
+    """Learners try their functions with a line at the bottom of the file. Such a line may have logged or claimed something already.
+
+    The checks start from the shelf as the file writes it: this puts FOUND and the like back, and empties the tables of the database."""
+    with open(mod.__file__, encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+    for node in tree.body:
+        target = node.targets[0] if isinstance(node, ast.Assign) else node.target if isinstance(node, ast.AnnAssign) else None
+        name = getattr(target, "id", "")
+        now = getattr(mod, name, None)
+        if name not in ("FOUND", "REPORTS", "CLAIMS", "EVENTS") or not isinstance(now, (dict, list)) or node.value is None:
+            continue
+        first = eval(compile(ast.Expression(node.value), mod.__file__, "eval"), vars(mod))
+        if now != first and type(now) is type(first):
+            now.clear()
+            now.update(first) if isinstance(now, dict) else now.extend(first)
+    engine = getattr(mod, "engine", None) or getattr(sys.modules.get("app.database"), "engine", None)
+    if engine is not None and os.path.exists("lostdesk.db"):
+        from sqlalchemy import inspect
+        from sqlmodel import SQLModel
+        there = inspect(engine).get_table_names()
+        with engine.begin() as connection:
+            for table in reversed(SQLModel.metadata.sorted_tables):
+                if table.name in there:
+                    connection.execute(table.delete())
+
+
 _added_path = None
 
 
@@ -43,10 +137,10 @@ def load(folder, module="main"):
     if not os.path.isdir(src):
         raise Fail(f"{folder}/ is missing from your workspace.")
     dst = os.path.join(tempfile.mkdtemp(prefix="lostdesk-"), folder)
-    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.db", ".pytest_cache"))
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.db", ".pytest_cache", ".env"))
     os.chdir(dst)
     for name in list(sys.modules):
-        if name in ("main", "app", "tests", "conftest") or name.startswith(("app.", "tests.", "test_")):
+        if name in ("main", "app", "tests", "conftest", "settings", "signin") or name.startswith(("app.", "tests.", "test_")):
             del sys.modules[name]
     if _added_path in sys.path:
         sys.path.remove(_added_path)
@@ -58,19 +152,66 @@ def load(folder, module="main"):
     except ImportError:
         pass
     try:
-        return importlib.import_module(module)
-    except Exception as e:  # a syntax error, a missing import, ...
+        mod = importlib.import_module(module)
+        undo_tries(mod)
+        return mod
+    except (Exception, SystemExit) as e:  # a syntax error, a missing import, a line at the bottom that tries something and fails, ...
         traceback.print_exc()
-        where = module.replace(".", "/") + ".py"
-        raise Fail(f"{folder}/{where} could not be loaded: {type(e).__name__}: {e}. Run it in the terminal to see the line.")
+        raise Fail(stopped(e, folder, dst))
+
+
+def _what_it_means(error, method=""):
+    """One more sentence for errors whose own words say little to a beginner."""
+    text = str(error)
+    if "'coroutine' object" in text and "is not callable" not in text:
+        return " A coroutine is a call of an async def function that nobody waited for. Put await in front of the call."
+    if type(error) is KeyError and error.args and isinstance(error.args[0], int):
+        return f" There is no {error.args[0]} in that dictionary. Look first, and answer 404 when it is not there."
+    if isinstance(error, AttributeError) and re.fullmatch(r"\w+", text):
+        return " You asked the class for it, and not an object made from the class. Use the name of your parameter, not the name of its type."
+    if "NOT NULL constraint failed" in text and method == "PATCH":
+        return " It means that None was copied into a field that was not sent. Copy only the fields that the client sent, as in chapter 9."
+    if "is not mapped" in text and method == "PATCH":
+        return " Only a class with table=True is a table. Save the row that you found, not the input."
+    if "Operator 'contains' is not supported" in text:
+        return " The word in does not work on a column of a table. A column has the method contains for this."
+    if "operators can be used with None/True/False" in text:
+        return " A filter that was not given is None. Ask first whether it was given, and add the where only then."
+    if "no such table" in text:
+        return " Nobody created the tables of the database. That happens at start-up: the app needs lifespan=lifespan among its arguments."
+    if "'NoneType' object has no attribute" in text:
+        return " Your code looked for something, found nothing, and went on with None. Look for None first, and answer 404."
+    if "'NoneType' object is not subscriptable" in text:
+        return " Your code asked for something, got None, and went on with it. Look for None first, and refuse the request there."
+    if "InstrumentedAttribute" in text and "has an attribute" in text:
+        return " A column of a table is not a Python text, so the methods of texts do not work on it. A column has its own, like contains."
+    if type(error).__name__ == "UnknownHashError":
+        return " The method verify takes the password first, and then the hash."
+    if "is not persistent within this Session" in text:
+        return " It means that the row was never saved: session.add and session.commit come before session.refresh."
+    if "No inspection system is available" in text:
+        return " session.get takes the class of a table first, and then the id."
+    if "is not mapped" in text:
+        return " Only a class with table=True is a table. Make a row of the input first, with model_validate."
+    if "is not callable" in text and "coroutine" not in text and "dict" in text:
+        return " A plain dictionary stands where FastAPI needs a response or a function."
+    return ""
 
 
 def client_for(mod):
     from fastapi.testclient import TestClient
 
+    class Client(TestClient):
+        def request(self, method, url, **kwargs):
+            try:
+                return super().request(method, url, **kwargs)
+            except Exception as e:
+                traceback.print_exc()
+                raise Crash(f"{method} {url}", e, _what_it_means(inner(e), method))
+
     if not hasattr(mod, "app"):
         raise Fail("there is no app in the file. Keep the line app = FastAPI().")
-    client = TestClient(mod.app)
+    client = Client(mod.app)
     client.__enter__()  # runs the app's lifespan (chapter 12 on: the database tables are created there)
     return client
 
@@ -97,7 +238,18 @@ def expect(r, status, what):
         elif r.status_code == 405:
             hint = " 405 means the path exists, but not for this method."
         elif r.status_code == 422 and 422 not in ok:
-            hint = f" 422 means FastAPI refused the input: {show(b.get('detail') if isinstance(b, dict) else b)}."
+            detail = b.get("detail") if isinstance(b, dict) else b
+            first = detail[0] if isinstance(detail, list) and detail and isinstance(detail[0], dict) else {}
+            if first:
+                more = f" (and {len(detail) - 1} more)" if len(detail) > 1 else ""
+                hint = f" 422 means FastAPI refused the input: {first.get('msg')}, at {show(first.get('loc'))}{more}."
+            else:
+                hint = f" 422 means FastAPI refused the input: {show(detail)}."
+            if first.get("type") == "missing" and first.get("loc", [""])[0] == "query":
+                hint += f" It looked for {first['loc'][-1]} after the ?."
+                hint += (" A query parameter needs a default to be optional; a value from the path needs the same name in the function "
+                         "as in the curly braces." if r.request.method in ("GET", "DELETE") else
+                         " FastAPI reads a parameter from the body only when its type is a Pydantic model.")
         raise Fail(f"{what} gave status {r.status_code}, but it should be {' or '.join(map(str, ok))}.{hint}",
                    " or ".join(map(str, ok)), f"{r.status_code} {show(body(r))}")
 
@@ -110,7 +262,10 @@ def run(task, fn):
         report(task, False, "Not yet: " + f.message, f.expected, f.actual)
     except Exception as e:
         traceback.print_exc()
-        report(task, False, f"Not yet: your code crashed with {type(e).__name__}: {e}. The Output tab shows the line.")
+        e = inner(e)
+        where = own_line(e)
+        report(task, False, f"Not yet: your code crashed with {type(e).__name__}: {str(e).rstrip('.')}."
+                            f"{where}{_what_it_means(e) or ('' if where else ' The Output tab shows the line.')}")
 
 
 # ---------------------------------------------------------------- Part 1: first steps
@@ -118,14 +273,25 @@ def run(task, fn):
 def ch1_menu():
     mod = load("01-first-api")
     c = client_for(mod)
-    r = c.get("/items")
-    expect(r, 200, "GET /items")
     want = {"items": list(mod.FOUND.values())}
+    try:
+        r = c.get("/items")
+    except Crash as crash:
+        if isinstance(crash.error, (ValueError, TypeError)):  # FOUND.values() without list(...)
+            raise Fail("GET /items crashed: FastAPI could not turn your answer into JSON. FOUND.values() on its own is not a list "
+                       "yet: put list(...) around it, as the worked example does with LINES.keys().", show(want), "500 Internal Server Error")
+        raise
+    expect(r, 200, "GET /items")
     got = body(r)
     if isinstance(got, list):
-        raise Fail('GET /items gave back the list itself. Wrap it in a dict under the key "items".', show(want), show(got))
-    if got != want:
-        raise Fail("GET /items should give back every item in FOUND, in id order, under the key \"items\".", show(want), show(got))
+        raise Fail('GET /items gave back the list itself. Wrap it in a dictionary under the key "items".', show(want), show(got))
+    if not isinstance(got, dict) or "items" not in got:
+        raise Fail('GET /items should give back a dictionary with the key "items".', show(want), show(got))
+    if isinstance(got["items"], dict):
+        raise Fail('under "items" there is a dictionary of ids. It should be a list of the items: FOUND.values() gives them.',
+                   show(want), show(got))
+    if got["items"] != want["items"]:  # more keys, like a total, are welcome
+        raise Fail('under "items" should be every item in FOUND, in id order.', show(want), show(got))
     return "Your first route: a function, a decorator, and FastAPI turned the dict into JSON for you."
 
 
@@ -136,10 +302,17 @@ def ch1_price():
     if r.status_code == 404 and isinstance(body(r), dict) and body(r).get("detail") != "Not Found":
         raise Fail("GET /items/3 gave 404 although item 3 exists. Without item_id: int, the id arrives as the text \"3\", "
                    "and FOUND's keys are numbers.", "200", f"404 {show(body(r))}")
+    if r.status_code == 422 and '"query"' in r.text:
+        raise Fail("GET /items/3 gave 422: FastAPI looked for your parameter after a ?, because no name in curly braces matches "
+                   "it. The name in the path, {item_id}, and the parameter, item_id, must be the same.", "200", f"422 {show(body(r))}")
     expect(r, 200, "GET /items/3")
     if body(r) != mod.FOUND[3]:
         raise Fail("GET /items/3 should give back item 3 itself.", show(mod.FOUND[3]), show(body(r)))
-    r = c.get("/items/99")
+    try:
+        r = c.get("/items/99")
+    except Crash as crash:
+        raise Crash("GET /items/99", crash.error, " Look first whether the id is in FOUND, and raise HTTPException with status_code 404 "
+                    "when it is not.")
     if r.status_code == 200:
         raise Fail("GET /items/99 gave status 200, for an item that does not exist. Raise HTTPException(status_code=404).",
                    "404", f"200 {show(body(r))}")
@@ -193,12 +366,20 @@ def ch3_search():
         ("/items?category=bag", [i for i in allx if i["category"] == "bag"], "category=bag"),
         ("/items?q=umbrella&category=umbrella&limit=1", [allx[0]], "q, category and limit together"),
         ("/items?limit=2", allx[:2], "limit=2 should give at most 2 items"),
+        ("/items?q=umbrella&limit=2", [allx[0], allx[5]], "there are two umbrellas. The limit comes last, after the filters"),
     ]
     for path, want, what in cases:
         r = c.get(path)
         expect(r, 200, f"GET {path}")
         if body(r) != {"items": want}:
             raise Fail(f"GET {path}: {what}.", show({"items": want}), show(body(r)))
+    for i in range(7, 15):  # a fuller shelf, so that the limit of 10 can be seen
+        mod.FOUND[i] = {"id": i, "title": f"glove {i}", "category": "clothing", "line": "red", "station": "Airport"}
+    got = body(c.get("/items"))
+    if len(got.get("items", [])) != 10:
+        raise Fail("we put 14 items on the shelf, and /items without a limit gave back "
+                   f"{len(got.get('items', []))} of them. limit should be 10 when it is not given.", "10 items",
+                   f"{len(got.get('items', []))} items")
     return "Query parameters with defaults: one route now answers many questions, and FastAPI converted limit to a number."
 
 
@@ -228,18 +409,25 @@ def ch4_limits():
             raise Fail(f"GET {path} gave 200. It should be refused with 422 before your function runs: "
                        "limit 1 to 20 (ge, le), offset 0 or more.", "422", f"200 {show(body(r))}")
         expect(r, 422, f"GET {path}")
-    for path, want in (("/items?limit=20", allx), ("/items", allx[:10]), ("/items?offset=2&limit=2", allx[2:4]), ("/items?offset=10", [])):
+    for path, want in (("/items?limit=20", allx), ("/items", allx[:10]), ("/items?offset=2&limit=2", allx[2:4]), ("/items?offset=10", []),
+                       ("/items?category=umbrella&offset=1", [allx[5]])):
         r = c.get(path)
         expect(r, 200, f"GET {path}")
         if body(r) != {"items": want}:
             raise Fail(f"GET {path} should give back the items from offset on, at most limit of them.", show({"items": want}), show(body(r)))
+    for i in range(7, 25):  # a fuller shelf, so that the default of 10 and the biggest limit of 20 can be seen
+        mod.FOUND[i] = {"id": i, "title": f"glove {i}", "category": "clothing", "line": "red", "station": "Airport"}
+    for path, n in (("/items", 10), ("/items?limit=20", 20)):
+        got = len(body(c.get(path)).get("items", []))
+        if got != n:
+            raise Fail(f"we put 24 items on the shelf, and GET {path} gave back {got} of them. It should be {n}.", f"{n} items", f"{got} items")
     return "Limits and offsets with ge and le: the classic way an API pages through a long list, and refuses silly sizes."
 
 
 def ch4_search_rules():
     mod = load("04-validation")
     c = client_for(mod)
-    for path, status in (("/items?q=ab", 422), ("/items?q=" + "x" * 41, 422), ("/items?q=bag", 200), ("/items?q=" + "x" * 40, 200),
+    for path, status in (("/items?q=ab", 422), ("/items?q=" + "x" * 41, 422), ("/items?q=bag", 200), ("/items", 200), ("/items?q=" + "x" * 40, 200),
                          ("/items/0", 422), ("/items/-3", 422), ("/items/1", 200), ("/items/99", 404)):
         r = c.get(path)
         if r.status_code != status:
@@ -260,14 +448,26 @@ def ch5_found_item():
         raise Fail("POST /items should give back the stored item with its new id (one more than the biggest so far).",
                    show(want), show(body(r)))
     r = c.get("/items/4")
-    if r.status_code != 200 or body(r) != want:
+    if r.status_code != 200:
         raise Fail("after POST /items, GET /items/4 did not find the new item. Store it in FOUND under its id.",
                    show(want), f"{r.status_code} {show(body(r))}")
+    if isinstance(body(r), dict) and "id" not in body(r):
+        raise Fail("GET /items/4 finds the new item, but it has no id in it: FOUND holds the model object, not what you gave back. "
+                   "Store the dictionary that has the id.", show(want), show(body(r)))
+    if body(r) != want:
+        raise Fail("GET /items/4 should give back exactly what POST /items stored.", show(want), show(body(r)))
     for bad, why in (({**new, "line": "purple"}, "line purple"), ({k: v for k, v in new.items() if k != "station"}, "no station")):
         r = c.post("/items", json=bad)
         if r.status_code != 422:
             raise Fail(f"POST /items with {why} should be refused with 422. Use FoundItemIn as the parameter's type.",
                        "422", f"{r.status_code} {show(body(r))}")
+    if isinstance(getattr(mod, "FOUND", None), dict) and 1 in mod.FOUND:
+        del mod.FOUND[1]  # the umbrella was collected: from now on the number of items is not the biggest id
+        r = c.post("/items", json={**new, "title": "green cap"})
+        if r.status_code not in (200, 201) or body(r).get("id") != 5:
+            raise Fail("we took item 1 off the shelf and logged one more thing. The biggest id was 4 (the red scarf), so the new item "
+                       "should get 5. Count from the biggest id in FOUND, not from the number of items.", "id 5",
+                       f"{r.status_code} {show(body(r))}")
     return "A Pydantic model as the body: FastAPI read the JSON, checked every field and handed you a ready object."
 
 
@@ -282,12 +482,17 @@ def ch5_report_lost():
         raise Fail("POST /reports should give back what was stored: an id, the report's fields, and details as null "
                    "when it was not sent.", show(want), show(body(r)))
     r = c.post("/reports", json={**one, "details": "has a sticker of a tiger"})
-    if body(r).get("id") != 2:
-        raise Fail("the second report should get id 2.", "2", show(body(r).get("id")))
-    r = c.get("/reports")
-    if len(body(r).get("reports", [])) != 2:
+    expect(r, (200, 201), "a second POST /reports")
+    two = {"id": 2, **one, "details": "has a sticker of a tiger"}
+    if body(r) != two:
+        raise Fail("the second report should get id 2 and keep its details.", show(two), show(body(r)))
+    listed = body(c.get("/reports")).get("reports", [])
+    if len(listed) != 2:
         raise Fail("after two POSTs, GET /reports should list two reports. Append each one to REPORTS.",
-                   "2 reports", show(body(r)))
+                   "2 reports", f"{len(listed)}: {show(listed)}")
+    if listed != [want, two]:
+        raise Fail("GET /reports lists two reports, but not as you gave them back. Append the same dictionary, with the id in it.",
+                   show([want, two]), show(listed))
     r = c.post("/reports", json={k: v for k, v in one.items() if k != "contact"})
     if r.status_code != 422:
         raise Fail("a report with no contact should be refused with 422: contact is required in LostReport.", "422",
@@ -320,9 +525,16 @@ def ch6_nested_location():
     if r.status_code != 422:
         raise Fail("POST /items with line and station at the top level should now be refused with 422: they belong "
                    "inside location.", "422", f"{r.status_code} {show(body(r))}"[:300])
-    bad = GOOD_ITEM | {"location": {"line": "blue", "station": "U"}}
-    if c.post("/items", json=bad).status_code != 422:
-        raise Fail("a station of one letter should be refused: Location's station is 2 to 40 characters (Field).")
+    for place, ok, why in (({"line": "blue", "station": "U"}, False, "a station of one letter should be refused: Location's station is 2 to 40 characters"),
+                           ({"line": "blue", "station": "U" * 41}, False, "a station of 41 letters should be refused: Location's station is 2 to 40 characters"),
+                           ({"line": "blue", "station": "Ox"}, True, "a station of 2 letters should be accepted: Location's station is 2 to 40 characters"),
+                           ({"line": "blue", "station": "U" * 40}, True, "a station of 40 letters should be accepted: Location's station is 2 to 40 characters"),
+                           ({"line": "pink", "station": "University"}, False, "the line pink should be refused: Location's line is a Line, not just any text"),
+                           ({"line": "blue"}, False, "a location without a station should be refused: both of its fields are required")):
+        r = c.post("/items", json=GOOD_ITEM | {"location": place})
+        if (r.status_code != 422) != ok:
+            raise Fail(why + ". The rules stand in Location, and the field location in FoundItemIn has that type.",
+                       "200" if ok else "422", f"{r.status_code} {show(body(r))}"[:300])
     return "A model inside a model: the JSON nests, the checks nest, and /docs shows the shape."
 
 
@@ -346,31 +558,64 @@ def ch6_item_fields():
                    f"{show(got.get('found_on'))} and {show(got.get('tags'))}")
     no_tags = {k: v for k, v in good.items() if k != "tags"}
     r = c.post("/items", json=no_tags)
+    if r.status_code == 422:
+        raise Fail("an item without tags was refused. tags may be left out: give the field a default, an empty list.",
+                   "200", f"422 {show(body(r))}"[:300])
     expect(r, (200, 201), "POST /items without tags")
     if body(r).get("tags") != []:
         raise Fail("tags should be an empty list when they are not sent: give the field a default.", "[]", show(body(r).get("tags")))
-    for bad, why in ((good | {"title": "ab"}, "a title of 2 characters"), (good | {"title": "x" * 61}, "a title of 61 characters"),
-                     (good | {"found_on": "yesterday"}, "found_on that is not a date"),
-                     (good | {"tags": ["a", "b", "c", "d", "e", "f"]}, "six tags"), ({k: v for k, v in good.items() if k != "found_on"}, "no found_on")):
+    for fine, why in (({"title": "abc"}, "a title of 3 characters"), ({"title": "x" * 60}, "a title of 60 characters"),
+                      ({"tags": ["a", "b", "c", "d", "e"]}, "five tags")):
+        r = c.post("/items", json=good | fine)
+        if r.status_code == 422:
+            raise Fail(f"POST /items with {why} was refused, but it is allowed: a title has 3 to 60 characters, and an item up to 5 tags.",
+                       "200", f"422 {show(body(r))}"[:300])
+    title = "title takes Field(min_length=..., max_length=...)."
+    day = "Give found_on the type date and no default."
+    tags = "tags is a list[str] with a max_length of its own."
+    for bad, why, how in ((good | {"title": "ab"}, "a title of 2 characters", title), (good | {"title": "x" * 61}, "a title of 61 characters", title),
+                          (good | {"found_on": "yesterday"}, "found_on that is not a date", day),
+                          ({k: v for k, v in good.items() if k != "found_on"}, "no found_on", day),
+                          (good | {"tags": ["a", "b", "c", "d", "e", "f"]}, "six tags", tags),
+                          (good | {"tags": ["wool", 7]}, "a number among the tags", tags)):
         r = c.post("/items", json=bad)
         if r.status_code != 422:
-            raise Fail(f"POST /items with {why} should be refused with 422. Field(min_length=..., max_length=...) sets the "
-                       "rules; found_on: date makes it required and checks it.", "422", f"{r.status_code} {show(body(r))}"[:300])
+            raise Fail(f"POST /items with {why} should be refused with 422. {how}", "422", f"{r.status_code} {show(body(r))}"[:300])
     return "Field rules, a real date and a list with a limit: the model now refuses what a person would refuse."
+
+
+def _response_schema(mod, path, method="get", status="200"):
+    """What /openapi.json says about the answer of a route, as text. FastAPI writes it from the response model."""
+    try:
+        op = mod.app.openapi()["paths"][path][method]
+        return json.dumps(op["responses"][status].get("content", {}).get("application/json", {}).get("schema", {}))
+    except KeyError:
+        return ""
+
+
+CONTACT_GONE = ("the answer hides the contact, but {what} lost it in REPORTS too: now the desk cannot call the passenger. Do not change "
+                "REPORTS; let the response model leave the contact out of the answer.")
+BY_HAND = ("GET {path} hides the contact, but not with a response model: /docs does not show ReportPublic for this route. Give the "
+           "function the response model, and FastAPI hides every field that is not in it, also one that is added next year.")
 
 
 def ch7_public_report():
     mod = load("07-responses")
     c = client_for(mod)
+    stored = json.loads(json.dumps(mod.REPORTS[1]))
     r = c.get("/reports/1")
     expect(r, 200, "GET /reports/1")
     got = body(r)
     if isinstance(got, dict) and "contact" in got:
-        raise Fail("GET /reports/1 shows the passenger's phone number to anyone. Declare the return type ReportPublic "
-                   "(-> ReportPublic) and FastAPI filters it out.", "no contact", show(got))
-    want = {k: v for k, v in mod.REPORTS[1].items() if k != "contact"}
+        raise Fail("GET /reports/1 shows the passenger's phone number to anyone. Give the function the response model "
+                   "ReportPublic, and FastAPI filters it out.", "no contact", show(got))
+    want = {k: v for k, v in stored.items() if k != "contact"}
     if got != want:
         raise Fail("GET /reports/1 should give back the report's public fields.", show(want), show(got))
+    if mod.REPORTS[1].get("contact") != stored["contact"]:
+        raise Fail(CONTACT_GONE.format(what="report 1"), show(stored), show(mod.REPORTS[1]))
+    if "ReportPublic" not in _response_schema(mod, "/reports/{report_id}"):
+        raise Fail(BY_HAND.format(path="/reports/{report_id}"), "ReportPublic", _response_schema(mod, "/reports/{report_id}"))
     r = c.get("/reports/99")
     expect(r, 404, "GET /reports/99")
     return "A response model as a filter: the contact stays in your data and never reaches the public."
@@ -379,16 +624,29 @@ def ch7_public_report():
 def ch7_report_list_public():
     mod = load("07-responses")
     c = client_for(mod)
-    r = c.get("/reports")
+    from fastapi.exceptions import ResponseValidationError
+    stored = json.loads(json.dumps(list(mod.REPORTS.values())))
+    try:
+        r = c.get("/reports")
+    except Crash as e:
+        if isinstance(e.error, ResponseValidationError) and "extract fields" in str(e.error):
+            raise Fail("GET /reports gave 500: the function gives back a list, but its response model describes one report. Say that it "
+                       "is a list of them.", "a list of public reports", "500 ResponseValidationError")
+        raise
     expect(r, 200, "GET /reports")
     got = body(r)
     if not isinstance(got, list):
-        raise Fail("GET /reports should give back a list of reports (-> list[ReportPublic]).", "a list", show(got)[:200])
+        raise Fail("GET /reports should give back a JSON list of reports.", "a list", show(got)[:200])
     if any("contact" in x for x in got if isinstance(x, dict)):
-        raise Fail("GET /reports still shows contacts. The return type list[ReportPublic] filters every report.",
+        raise Fail("GET /reports still shows contacts. A response model for the whole list filters every report in it.",
                    "no contact", show(got)[:300])
-    if len(got) != len(mod.REPORTS):
-        raise Fail("GET /reports should list every report.", str(len(mod.REPORTS)), str(len(got)))
+    want = [{k: v for k, v in x.items() if k != "contact"} for x in stored]
+    if got != want:
+        raise Fail("GET /reports should list every report with its public fields.", show(want)[:300], show(got)[:300])
+    if [x.get("contact") for x in mod.REPORTS.values()] != [x["contact"] for x in stored]:
+        raise Fail(CONTACT_GONE.format(what="the reports"), "the contacts still in REPORTS", show(list(mod.REPORTS.values()))[:300])
+    if "ReportPublic" not in _response_schema(mod, "/reports"):
+        raise Fail(BY_HAND.format(path="/reports"), "a list of ReportPublic", _response_schema(mod, "/reports"))
     return "A list of response models: every report filtered the same way, and /docs shows exactly what callers get."
 
 
@@ -408,24 +666,52 @@ def ch8_created_201():
 def ch8_claim_conflict():
     mod = load("08-errors")
     c = client_for(mod)
-    r = c.post("/items/1/claim", json={"report_id": 12})
+
+    def claim(item, report):
+        try:
+            return c.post(f"/items/{item}/claim", json={"report_id": report})
+        except Crash as e:
+            if type(e.error).__name__ == "AlreadyClaimed":
+                raise Fail(f"claiming item {item} raised AlreadyClaimed, and nobody handles it, so a client gets 500. Register a handler: a "
+                           "function under @app.exception_handler(AlreadyClaimed) that answers 409.", "409", "500 Internal Server Error")
+            if isinstance(e.error, TypeError) and "is not callable" in str(e.error):
+                raise Fail(f"claiming item {item} reached your handler, but the handler gives back a plain {str(e.error).split(chr(39))[1]}. "
+                           "A route may do that; a handler has to give back a response object: JSONResponse(status_code=..., content=...).",
+                           "a JSONResponse", str(e.error))
+            raise
+
+    r = claim(1, 12)
+    if r.status_code == 409:
+        raise Fail("item 1 was free, but its first claim got 409. Refuse a claim only when claimed_by already has a report in it, and "
+                   "look before you write the new one.", "200", f"409 {show(body(r))}")
     expect(r, 200, "POST /items/1/claim (an unclaimed item)")
-    r = c.post("/items/1/claim", json={"report_id": 13})
+    if body(r).get("claimed_by") != 12:
+        raise Fail("the first claim should give back the item with its new claimed_by.", '"claimed_by": 12', show(body(r)))
+    r = claim(1, 13)
     if r.status_code == 200:
         raise Fail("item 1 was claimed twice, by report 12 and then by report 13. A second claim should be refused "
                    "with 409: raise AlreadyClaimed.", "409", f"200 {show(body(r))}")
-    if r.status_code == 500:
-        raise Fail("raising AlreadyClaimed gave 500: FastAPI does not know that exception yet. Register a handler "
-                   "with @app.exception_handler(AlreadyClaimed) that answers 409.", "409", "500")
     expect(r, 409, "a second claim of item 1")
     want = {"detail": "Item 1 is already claimed", "claimed_by_report": 12}
+    if body(r) != want and isinstance(body(r), dict) and body(r).get("claimed_by_report") == 13:
+        raise Fail("the 409 names report 13, the one that came too late. claimed_by_report is the report that already has the item.",
+                   show(want), show(body(r)))
     if body(r) != want:
         raise Fail("the 409 should say which item, and which report already claimed it.", show(want), show(body(r)))
-    r = c.post("/items/3/claim", json={"report_id": 1})
-    if r.status_code != 409 or body(r).get("claimed_by_report") != 7:
-        raise Fail("item 3 was already claimed by report 7 when the app started; claiming it should give 409.",
-                   '409 {"claimed_by_report": 7, ...}', f"{r.status_code} {show(body(r))}")
-    expect(c.post("/items/99/claim", json={"report_id": 1}), 404, "POST /items/99/claim")
+    owner = body(c.get("/items/1")).get("claimed_by")
+    if owner != 12:
+        raise Fail("the second claim got its 409, but it changed the item all the same. Raise before you write claimed_by.",
+                   '"claimed_by": 12', f'"claimed_by": {show(owner)}')
+    r = claim(3, 1)
+    want = {"detail": "Item 3 is already claimed", "claimed_by_report": 7}
+    if r.status_code != 409 or body(r) != want:
+        raise Fail("item 3 was already claimed by report 7 when the app started; claiming it should give 409 and say so.",
+                   f"409 {show(want)}", f"{r.status_code} {show(body(r))}")
+    if getattr(mod, "AlreadyClaimed", None) not in mod.app.exception_handlers:
+        raise Fail("the answers are right, but AlreadyClaimed has no handler: they are made inside claim_item. Raise the exception there "
+                   "and register a handler for it, so that every route that raises it answers the same way.",
+                   "a handler for AlreadyClaimed", "no handler")
+    expect(claim(99, 1), 404, "POST /items/99/claim")
     return "Your own exception and its handler: a clear 409 Conflict that says who got there first."
 
 
@@ -436,12 +722,28 @@ def ch9_patch_item():
     r = c.patch("/items/2", json={"shelf": "B-12"})
     expect(r, 200, "PATCH /items/2")
     want = before | {"shelf": "B-12"}
+    if body(r) is None:
+        raise Fail("PATCH /items/2 answered null: the function gave back nothing. dict.update changes the dictionary and returns None, so "
+                   "give back the item itself afterwards.", show(want), "null")
     if body(r) != want:
         lost = [k for k in before if k not in ("shelf",) and body(r).get(k) != before[k]] if isinstance(body(r), dict) else []
         hint = f" These fields changed too: {', '.join(lost)}. Use model_dump(exclude_unset=True)." if lost else ""
         raise Fail("PATCH /items/2 with only a shelf should change only the shelf." + hint, show(want), show(body(r)))
-    if c.get("/items/2").json() != want:
-        raise Fail("after the PATCH, GET /items/2 should show the new shelf: change the stored item.")
+    got = body(c.get("/items/2"))
+    if got != want:
+        raise Fail("after the PATCH, GET /items/2 should show the new shelf: change the stored item.", show(want), show(got))
+    r = c.patch("/items/2", json={"title": "blue rucksack", "line": "green"})
+    want |= {"title": "blue rucksack", "line": "green"}
+    if r.status_code != 200 or body(r) != want:
+        raise Fail("PATCH /items/2 with a title and a line should change both, and nothing else.", show(want), show(body(r)))
+    r = c.patch("/items/2", json={"shelf": None})
+    want |= {"shelf": None}
+    if r.status_code != 200 or body(r) != want:
+        raise Fail("PATCH /items/2 with \"shelf\": null was sent on purpose, so the shelf should become null. Ask which fields were set, "
+                   "not which ones are None: exclude_unset, not exclude_none.", show(want), show(body(r)))
+    r = c.patch("/items/2", json={})
+    if r.status_code != 200 or body(r) != want:
+        raise Fail("PATCH /items/2 with an empty body, {}, should change nothing.", show(want), f"{r.status_code} {show(body(r))}")
     r = c.patch("/items/2", json={"line": "purple"})
     expect(r, 422, "PATCH /items/2 with line purple")
     expect(c.patch("/items/99", json={"shelf": "x"}), 404, "PATCH /items/99")
@@ -458,7 +760,12 @@ def ch9_delete_item():
     if r.content:
         raise Fail("a 204 answer must have no body.", "an empty body", r.text[:100])
     expect(c.get("/items/1"), 404, "GET /items/1 after deleting it")
-    expect(c.delete("/items/1"), 404, "a second DELETE /items/1")
+    try:
+        r = c.delete("/items/1")
+    except Crash as crash:
+        raise Crash("a second DELETE /items/1, when the item is gone already,", crash.error,
+                    " find(item_id) looks first, and answers 404 when there is no such item.")
+    expect(r, 404, "a second DELETE /items/1")
     expect(c.get("/items/2"), 200, "GET /items/2 (another item)")
     return "DELETE with 204 No Content, and 404 the second time: the item is really gone."
 
@@ -471,7 +778,23 @@ def _png(size):
 def ch10_upload_photo():
     mod = load("10-files")
     c = client_for(mod)
-    r = c.post("/items/1/photo", files={"photo": ("umbrella.png", _png(1000), "image/png")})
+
+    def send(item, name, data, kind, field="photo"):
+        try:
+            return c.post(f"/items/{item}/photo", files={field: (name, data, kind)})
+        except Crash as e:
+            if "coroutine" in str(e.error):
+                raise Fail("read() gave back a coroutine, not the bytes: write await before photo.read(), in an async def route.",
+                           "the bytes of the photo", str(e.error))
+            raise
+
+    def on_disk(path):
+        if not os.path.isfile(path):
+            return None
+        with open(path, "rb") as f:
+            return f.read()
+
+    r = send(1, "umbrella.png", _png(1000), "image/png")
     if r.status_code == 404 and isinstance(body(r), dict) and body(r).get("detail") == "Not Found":
         raise Fail("there is no POST /items/{item_id}/photo route yet.", "200", "404")
     expect(r, (200, 201), "POST /items/1/photo with a small PNG")
@@ -479,16 +802,33 @@ def ch10_upload_photo():
     if body(r) != want:
         raise Fail("the answer should say which item, the uploaded name, where it was saved and its size in bytes.",
                    show(want), show(body(r)))
-    if not os.path.isfile("photos/1.png") or os.path.getsize("photos/1.png") != 1000:
-        raise Fail("photos/1.png was not saved with the uploaded bytes.")
-    for files, status, why in (({"photo": ("notes.txt", b"hello", "text/plain")}, 415, "a text file"),
-                               ({"photo": ("huge.png", _png(2 * 1024 * 1024 + 1), "image/png")}, 413, "a PNG over 2 MB")):
-        r = c.post("/items/1/photo", files=files)
+    if on_disk("photos/1.png") != _png(1000):
+        raise Fail("photos/1.png was not saved with the uploaded bytes.", "a file of 1000 bytes",
+                   "no file" if on_disk("photos/1.png") is None else f"a file of {len(on_disk('photos/1.png'))} bytes")
+    item = body(c.get("/items/1"))
+    if item.get("photo") != "photos/1.png":
+        raise Fail("the photo is saved, but GET /items/1 does not know it. Set the item's photo field to the path.",
+                   '"photo": "photos/1.png"', f'"photo": {json.dumps(item.get("photo"))}')
+    r = send(2, "bag.jpg", _png(500), "image/jpeg")
+    if r.status_code not in (200, 201) or body(r).get("saved_as") != "photos/2.jpg":
+        raise Fail("a JPEG for item 2 should be saved as photos/2.jpg. PHOTO_TYPES gives the ending for each type.", "photos/2.jpg",
+                   f"{r.status_code} {show(body(r))}"[:200])
+    limit = 2 * 1024 * 1024
+    r = send(2, "exact.jpg", _png(limit), "image/jpeg")
+    if r.status_code == 413:
+        raise Fail("a photo of exactly 2 MB was refused. Only more than 2 MB is too large.", "200", "413")
+    for name, data, kind, status, why in (("notes.txt", b"hello", "text/plain", 415, "a text file"),
+                                          ("huge.png", _png(limit + 1), "image/png", 413, "a PNG over 2 MB")):
+        r = send(1, name, data, kind)
         if r.status_code != status:
             raise Fail(f"uploading {why} should be refused with {status}.", str(status), f"{r.status_code} {show(body(r))}"[:200])
-    expect(c.post("/items/99/photo", files={"photo": ("a.png", _png(100), "image/png")}), 404, "a photo for item 99")
-    r = c.post("/items/1/photo", files={"picture": ("a.png", _png(100), "image/png")})
-    expect(r, 422, "an upload whose field is not called photo")
+    if on_disk("photos/1.png") != _png(1000):
+        raise Fail("a photo over 2 MB was refused with 413, but it replaced the good one in photos/1.png. Check first, save last.",
+                   "the photo of 1000 bytes", "the refused one")
+    expect(send(99, "a.png", _png(100), "image/png"), 404, "a photo for item 99")
+    if on_disk("photos/99.png") is not None:
+        raise Fail("item 99 does not exist, and its photo was saved all the same. Check first, save last.", "no file", "photos/99.png")
+    expect(send(1, "a.png", _png(100), "image/png", "picture"), 422, "an upload whose field is not called photo")
     return "An UploadFile with its checks: type, size, and a predictable name on disk. Never trust the client's name."
 
 
@@ -500,16 +840,47 @@ def ch10_desk_header():
     if r.status_code in (200, 201):
         raise Fail("POST /items without an X-Desk-Key header was accepted. Anyone could log items; answer 401.", "401",
                    str(r.status_code))
+    first = (body(r).get("detail") or [{}])[0] if r.status_code == 422 and isinstance(body(r), dict) else {}
+    if isinstance(first, dict) and (first.get("loc") or [""])[0] == "header":
+        raise Fail("POST /items without the header gave 422: a header parameter without a default is required, so FastAPI refuses the "
+                   "request before your code runs. Give it the default None, and answer 401 yourself.", "401", f"422 {show(body(r))}"[:300])
     expect(r, 401, "POST /items without X-Desk-Key")
     expect(c.post("/items", data=form, headers={"X-Desk-Key": "guess"}), 401, "POST /items with a wrong key")
     r = c.post("/items", data=form, headers={"X-Desk-Key": mod.DESK_KEY})
+    if r.status_code == 401:
+        params = mod.app.openapi()["paths"]["/items"]["post"].get("parameters", [])
+        names = [p["name"] for p in params if p.get("in") == "header"]
+        if names and "x-desk-key" not in [n.lower() for n in names]:
+            raise Fail(f"the right key in X-Desk-Key still gives 401: your route reads the header {names[0]}. The parameter's name decides "
+                       "which header is read, with hyphens for underscores.", "x-desk-key", names[0])
+        loose = [p["name"] for p in params if p.get("in") == "query"]
+        if not names and loose:
+            raise Fail(f"the right key in X-Desk-Key still gives 401: FastAPI looks for {loose[0]} after the ?, not in the headers. "
+                       "Annotated[..., Header()] says where a value comes from.", "a header parameter", "a query parameter")
     expect(r, (200, 201), "POST /items with the right key")
     if body(r).get("title") != "red scarf":
         raise Fail("with the right key, the item should be logged from the form fields.", "red scarf", show(body(r)))
+    if len(mod.FOUND) != 3:
+        raise Fail("the two refused requests logged an item all the same. Compare the key before you store anything.",
+                   "3 items", f"{len(mod.FOUND)} items")
     return "A header parameter: x_desk_key in Python, X-Desk-Key on the wire. FastAPI translated the underscores."
 
 
 # ---------------------------------------------------------------- Part 3: structure and data
+
+def _swapped(mod, dep, stand_in, ask):
+    """Runs `ask` while FastAPI uses `stand_in` for the dependency `dep`: only a route that really depends on it notices."""
+    mod.app.dependency_overrides[dep] = stand_in
+    try:
+        return ask()
+    finally:
+        mod.app.dependency_overrides.pop(dep, None)
+
+
+def _teapot():
+    from fastapi import HTTPException
+    raise HTTPException(status_code=418, detail="the stand-in was called")
+
 
 def ch11_pagination_dep():
     mod = load("11-dependencies")
@@ -525,9 +896,18 @@ def ch11_pagination_dep():
     r = c.get("/items?offset=2&limit=2")
     if body(r) != {"items": list(mod.FOUND.values())[2:4]}:
         raise Fail("GET /items?offset=2&limit=2 should still give items 3 and 4.", "items 3 and 4", show(body(r)))
+    if body(c.get("/reports")) != {"reports": mod.REPORTS}:
+        raise Fail("GET /reports without anything after the path should start at the first report and show up to 10: give offset the "
+                   "default 0 and limit the default 10.", "4 reports", show(body(c.get("/reports"))))
     if not callable(getattr(mod, "paginate", None)):
         raise Fail("both routes page now, but there is no function called paginate: write the paging once, as a "
                    "dependency, and use it with Depends in both.")
+    for path in ("/items", "/reports"):
+        r = _swapped(mod, mod.paginate, _teapot, lambda: c.get(path))
+        if r.status_code != 418:
+            raise Fail(f"GET {path} pages, but not with paginate: it still has its own copy of the rules. Take the result of paginate as "
+                       "a parameter, with Depends, and remove offset and limit from the route.", "paginate, asked for with Depends",
+                       f"GET {path} never called it")
     return "One dependency, two routes: the paging rules live in one place, and /docs lists them on both."
 
 
@@ -539,6 +919,10 @@ def ch11_desk_dep():
         raise Fail("DELETE /items/1 without a desk key removed the item. Anyone could empty the shelf: add "
                    "dependencies=[Depends(require_desk)] to the DELETE route.", "401", "204")
     expect(r, 401, "DELETE /items/1 without X-Desk-Key")
+    expect(c.delete("/items/1", headers={"X-Desk-Key": "guess"}), 401, "DELETE /items/1 with a wrong key")
+    if 1 not in mod.FOUND:
+        raise Fail("DELETE /items/1 answered 401, but item 1 is gone all the same. The guard has to stop the route before it runs.",
+                   "item 1 still there", "item 1 deleted")
     key = next(iter(mod.DESK_KEYS))
     expect(c.delete("/items/1", headers={"X-Desk-Key": key}), 204, "DELETE /items/1 with a desk key")
     expect(c.post("/items", json={"title": "red scarf"}), 401, "POST /items without X-Desk-Key")
@@ -549,6 +933,17 @@ def ch11_desk_dep():
                    "dependency gives back.", "Airport", show(body(r).get("logged_at")))
     if not callable(getattr(mod, "require_desk", None)):
         raise Fail("there is no function called require_desk: write the key check once, as a dependency.")
+    r = _swapped(mod, mod.require_desk, _teapot, lambda: c.delete("/items/2", headers={"X-Desk-Key": key}))
+    if r.status_code != 418:
+        raise Fail("DELETE /items/{item_id} checks the key, but not with require_desk. Put the dependency into its decorator.",
+                   "require_desk, asked for with Depends", "DELETE never called it")
+    r = _swapped(mod, mod.require_desk, lambda: "Testville", lambda: c.post("/items", json={"title": "red scarf"}))
+    if r.status_code == 401:
+        raise Fail("POST /items still checks the key by hand as well. Remove that check, so that the rule stands only in require_desk.",
+                   "one check, in require_desk", "a second one in log_found_item")
+    if body(r).get("logged_at") != "Testville":
+        raise Fail("POST /items should take the station that require_desk gives back, and write it into logged_at.",
+                   "what require_desk gives back", show(body(r).get("logged_at")))
     return "A dependency that guards and gives back a value: one check for every route that needs a desk."
 
 
@@ -560,13 +955,20 @@ def ch12_create_found():
         raise Fail("there is no POST /items route yet.", "201", "405")
     expect(r, 201, "POST /items")
     got = body(r)
+    if got == {}:
+        raise Fail("POST /items saved something, but answered with an empty object. After a commit the row forgets its values: read them "
+                   "back with session.refresh before you give it back.", '{"id": 1, ...}', "{}")
     if not isinstance(got, dict) or not isinstance(got.get("id"), int):
-        raise Fail("POST /items should give back the saved item with the id the database gave it. Call "
-                   "session.refresh(db_item) after commit.", '{"id": 1, ...}', show(got))
+        raise Fail("POST /items should give back the saved item with the id the database gave it. Give back the Item row, after "
+                   "session.commit and session.refresh.", '{"id": 1, ...}', show(got))
     want = {"id": got["id"], "title": "red scarf", "station": "University", "status": "held"}
     if got != want:
         raise Fail("POST /items should give back the saved row.", show(want), show(got))
-    expect(c.post("/items", json={"title": "ab", "station": "University"}), 422, "POST /items with a title of 2 characters")
+    r = c.post("/items", json={"title": "ab", "station": "University"})
+    if r.status_code == 201:
+        raise Fail("POST /items accepted a title of 2 characters. The rules stand in ItemCreate: take that as the body. Item, the table "
+                   "model, does not check what comes in.", "422", f"201 {show(body(r))}")
+    expect(r, 422, "POST /items with a title of 2 characters")
     import sqlite3
     if not os.path.exists("lostdesk.db"):
         raise Fail("there is no lostdesk.db file after a POST: the item was not saved to the database.")
@@ -593,7 +995,14 @@ def ch12_read_found():
     want = {"id": rid, "title": "black umbrella", "station": "Riverside", "status": "held"}
     if body(r) != want:
         raise Fail("GET /items/{id} should give back the row from the database.", show(want), show(body(r)))
-    expect(c.get("/items/999999"), 404, "GET /items/999999")
+    try:
+        r = c.get("/items/999999")
+    except Crash as e:
+        if "gave back None" in e.message:
+            raise Fail("there is no item 999999, so session.get gives None, and your route gave that back. Look for None first, and answer "
+                       "404.", "404", "500 Internal Server Error")
+        raise
+    expect(r, 404, "GET /items/999999")
     return "session.get by primary key, and a 404 when the row is not there: the database is now the shelf."
 
 
@@ -608,21 +1017,56 @@ SEED = [("black umbrella", "umbrella", "Riverside"), ("silver phone", "phone", "
         ("green umbrella", "umbrella", "Airport"), ("bunch of keys", "keys", "Riverside")]
 
 
+def _selects(engine, ask):
+    """The SELECT statements that reach the database while ask() runs."""
+    from sqlalchemy import event
+    seen = []
+
+    def note(connection, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("SELECT"):
+            seen.append(" ".join(statement.split()))
+
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        ask()
+    finally:
+        event.remove(engine, "before_cursor_execute", note)
+    return seen
+
+
 def ch13_filter_db():
     mod = load("13-crud")
     c = client_for(mod)
-    _seed(mod, SEED)
-    for path, want in (("/items?station=Riverside", ["black umbrella", "bunch of keys"]),
-                       ("/items?q=umbrella", ["black umbrella", "green umbrella"]),
-                       ("/items?q=umbrella&station=Airport", ["green umbrella"]),
-                       ("/items", [t for t, _, _ in SEED])):
+    _seed(mod, SEED + [("blue backpack", "bag", "Airport")])
+
+    def titles(path):
         r = c.get(path)
         expect(r, 200, f"GET {path}")
-        got = [i.get("title") for i in body(r)] if isinstance(body(r), list) else body(r)
+        return [i.get("title") for i in body(r)] if isinstance(body(r), list) else body(r)
+
+    everything = [t for t, _, _ in SEED] + ["blue backpack"]
+    for path, want, why in (
+            ("/items", everything, "Without a filter, every item comes back: add a where only for a filter that was given."),
+            ("/items?station=Riverside", ["black umbrella", "bunch of keys"], "Only the items of that station. where gives back a new "
+             "query, so store what it gives."),
+            ("/items?q=umbrella", ["black umbrella", "green umbrella"], "The text of q may stand anywhere in the title, so the title "
+             "has to contain it, not be equal to it."),
+            ("/items?q=umbrella&station=Airport", ["green umbrella"], "When both filters are given, both count: two where calls, one "
+             "after the other, become an AND.")):
+        got = titles(path)
         if got != want:
-            raise Fail(f"GET {path} should give back {', '.join(want)}. Add .where(...) to the query for each filter "
-                       "that was given.", show(want), show(got))
-    return "Filters in SQL: the database does the searching, with its indexes, however many rows there are."
+            raise Fail(f"GET {path} should give back {', '.join(want)}. {why}", show(want), show(got))
+    path = "/items?q=umbrella&station=Airport"
+    sent = _selects(mod.engine, lambda: titles(path))
+    if not any(" where " in s.lower() for s in sent):
+        raise Fail(f"GET {path} gives the right item, but the query that reached the database had no WHERE. So the database sent every "
+                   "row, and Python did the filtering. Put the filters into the query instead.", "a SELECT with a WHERE",
+                   "; ".join(sent) or "no SELECT")
+    path = "/items?q=umbrella&offset=1&limit=1"
+    if titles(path) != ["green umbrella"]:
+        raise Fail(f"GET {path} should give the second umbrella: offset and limit count what is left after the filters. Put every "
+                   "filter into the query before it is sent.", "green umbrella", show(titles(path)))
+    return "Filters in SQL: the database does the searching, and sends back only the rows that match."
 
 
 def ch13_update_db():
@@ -639,8 +1083,30 @@ def ch13_update_db():
     r = c.get("/items/2")
     if body(r).get("status") != "returned":
         raise Fail("after the PATCH, GET /items/2 still shows the old status: commit the change.", "returned", show(body(r)))
-    expect(c.patch("/items/2", json={"title": "ab"}), 422, "PATCH /items/2 with a title of 2 characters")
+    three = {"title": "two keys", "category": "other", "station": "Airport"}
+    want = {"id": 4, "status": "held", **three}
+    r = c.patch("/items/4", json=three)
+    expect(r, 200, "PATCH /items/4")
+    if body(r) != want:
+        raise Fail(f"PATCH /items/4 with {show(three)} should change these three fields. Every field of ItemUpdate can be sent, not only "
+                   "the status.", show(want), show(body(r)))
+    r = c.patch("/items/4", json={})
+    expect(r, 200, "PATCH /items/4 with {}")
+    if body(r) != want or body(c.get("/items/4")) != want:
+        raise Fail("PATCH /items/4 with an empty object, {}, sends no field, so it should change nothing.", show(want), show(body(r)))
+    for item_id, (title, _, _) in ((1, SEED[0]), (3, SEED[2])):
+        if body(c.get(f"/items/{item_id}")).get("title") != title:
+            raise Fail(f"after PATCH /items/2 and /items/4, item {item_id} has changed too. Only the row with that id should change.", title,
+                       show(body(c.get(f"/items/{item_id}"))))
+    r = c.patch("/items/2", json={"title": "ab"})
+    if r.status_code == 200:
+        raise Fail("PATCH /items/2 accepted a title of 2 characters. The rules stand in ItemUpdate: take that as the body.", "422",
+                   f"200 {show(body(r))}")
+    expect(r, 422, "PATCH /items/2 with a title of 2 characters")
     expect(c.patch("/items/999", json={"status": "returned"}), 404, "PATCH /items/999")
+    if "ItemPublic" not in _response_schema(mod, "/items/{item_id}", method="patch"):
+        raise Fail("PATCH works, but it does not say what it gives back: /docs shows no shape for its answer. Give the function ItemPublic "
+                   "as its return type, like the other routes.", "ItemPublic", _response_schema(mod, "/items/{item_id}", method="patch") or "nothing")
     return "sqlmodel_update with exclude_unset, then commit: a partial update that the database keeps."
 
 
@@ -649,23 +1115,51 @@ def ch14_reports_router():
     c = client_for(mod)
     try:
         reports = importlib.import_module("app.routers.reports")
-    except ModuleNotFoundError:
-        raise Fail("there is no app/routers/reports.py yet. Move the report routes there, on an APIRouter.")
+    except ModuleNotFoundError as e:
+        if e.name != "app.routers.reports":
+            raise Fail(f"app/routers/reports.py could not be loaded: {e}.")
+        raise Fail("there is no app/routers/reports.py yet. Move the report routes there, on a router of their own.")
     if not hasattr(reports, "router"):
-        raise Fail("app/routers/reports.py has no router. Create it with APIRouter(prefix=\"/reports\", tags=[\"reports\"]).")
-    paths = {getattr(r, "path", "") for r in reports.router.routes}
-    if not any(p.startswith("/reports") for p in paths):
-        raise Fail("the reports router has no routes under /reports. Give it the prefix /reports.", "/reports...", show(sorted(paths)))
+        raise Fail("app/routers/reports.py has no variable called router. Make one, as items.py does.")
+    moved = {(m, getattr(r, "path", "")) for r in reports.router.routes for m in (getattr(r, "methods", None) or ())}
+    twice = sorted(p for _, p in moved if p.startswith("/reports/reports"))
+    if twice:
+        raise Fail(f"a route in reports.py answers {twice[0]}. The prefix goes in front of every path in the router, so write only what comes "
+                   "after /reports.", "/reports", twice[0])
+    if moved and not any(p.startswith("/reports") for _, p in moved):
+        raise Fail("the routes in reports.py do not start with /reports. Give the router that prefix, as items.py does.", "/reports",
+                   show(sorted(p for _, p in moved)))
+    for route in (("POST", "/reports"), ("GET", "/reports"), ("GET", "/reports/{report_id}")):
+        if route not in moved:
+            raise Fail(f"{' '.join(route)} is not in app/routers/reports.py yet. Three routes have to move.", " ".join(route),
+                       show(sorted(" ".join(m) for m in moved)) if moved else "no routes in reports.py")
+    left = sorted(f"{m} {r.path}" for r in mod.app.routes if getattr(r, "path", "").startswith("/reports") for m in r.methods)
+    if left:
+        raise Fail(f"{left[0]} is in reports.py now, but the old copy still stands in main.py. Remove the old report routes there.",
+                   "no report routes in main.py", ", ".join(left))
     spec = c.get("/openapi.json").json()["paths"]
-    tags = spec.get("/reports", {}).get("get", {}).get("tags")
-    if tags != ["reports"]:
-        raise Fail("GET /reports should be tagged reports in /docs, and only once: include the router in main.py and "
-                   "remove the old routes there.", '["reports"]', show(tags))
+    if "/reports" not in spec:
+        raise Fail("app/routers/reports.py is ready, but the app does not know it: GET /reports gives 404. Include its router in main.py.",
+                   "a route /reports", "404")
+    if "/items" not in spec:
+        raise Fail("/reports is there, but /items is gone. main.py has to include both routers.", "/items and /reports", show(sorted(spec)))
+    for path, method in (("/reports", "get"), ("/reports", "post"), ("/reports/{report_id}", "get")):
+        tags = spec[path][method].get("tags")
+        if tags != ["reports"]:
+            raise Fail(f"{method.upper()} {path} should have the tag reports, once. Give the tag to the router, not to each route.",
+                       '["reports"]', show(tags) if tags else "no tag")
     r = c.post("/reports", json={"title": "grey laptop bag", "station": "Tech Park", "contact": "98200 11111"})
     expect(r, 201, "POST /reports")
     if "contact" in body(r):
-        raise Fail("POST /reports shows the contact: keep the return type ReportPublic.")
-    expect(c.get(f"/reports/{body(r)['id']}"), 200, "GET /reports/{id}")
+        raise Fail("POST /reports shows the contact now. Move the function as it was, with ReportPublic after the arrow.", "no contact",
+                   show(body(r)))
+    want = {"id": body(r)["id"], "title": "grey laptop bag", "station": "Tech Park", "status": "open"}
+    for path, answer in ((f"/reports/{want['id']}", want), ("/reports", [want])):
+        r = c.get(path)
+        expect(r, 200, f"GET {path}")
+        if body(r) != answer:
+            raise Fail(f"GET {path} should give the same answer as before the move.", show(answer), show(body(r)))
+    expect(c.get("/reports/999"), 404, "GET /reports/999")
     return "A router per subject, included with a prefix and a tag: main.py stays short however much Lostdesk grows."
 
 
@@ -673,107 +1167,269 @@ def ch14_app_metadata():
     mod = load("14-bigger-app", "app.main")
     c = client_for(mod)
     info = c.get("/openapi.json").json()["info"]
-    if info.get("title") != "Lostdesk" or info.get("version") != "1.0.0":
-        raise Fail("the API's title and version in /docs should be Lostdesk and 1.0.0: pass title= and version= to "
-                   "FastAPI(...).", "Lostdesk 1.0.0", f"{info.get('title')} {info.get('version')}")
-    if not info.get("summary") and not info.get("description"):
-        raise Fail("give the app a one-line summary (summary=...) for the top of /docs.")
+    for name, want in (("title", "Lostdesk"), ("version", "1.0.0")):
+        if info.get(name) != want:
+            raise Fail(f"the {name} at the top of /docs should be {want}. It is an argument of FastAPI(...).", want, info.get(name))
+    if not str(info.get("summary") or "").strip():
+        raise Fail("the title and the version are there. Now give the app a summary too: one line that says what this API is for.",
+                   "a summary", "no summary")
+    expect(c.get("/items"), 200, "GET /items")  # without lifespan=lifespan there would be no tables
     return "Metadata for the people who read /docs: a name, a version, and one line on what Lostdesk is."
 
 
-def _run_tests(variant):
-    """Runs the learner's tests in a copy of 15-testing whose main.py is the planted variant."""
+def _run_tests(variant, more=""):
+    """Runs the learner's tests in a copy of 15-testing whose main.py is the planted variant. Gives back pytest's exit code, its output,
+    and how many overrides were still in the app after the last test. more: tests of our own at the end of test_items.py; then only these run."""
     import subprocess
     src = os.path.join(W, "15-testing")
+    if not os.path.isdir(os.path.join(src, "tests")):
+        raise Fail("15-testing/tests/ is missing from your workspace.")
     dst = os.path.join(tempfile.mkdtemp(prefix=f"lostdesk-tests-{variant}-"), "15-testing")
-    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.db", ".pytest_cache"))
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.db", ".pytest_cache", ".env"))
     shutil.copy(os.path.join(HERE, "testing", variant, "main.py"), os.path.join(dst, "main.py"))
-    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"], cwd=dst,
-                       capture_output=True, text=True, timeout=120)
-    return r.returncode, r.stdout + r.stderr, dst
+    what = ["tests"]
+    if more:
+        what = [f"tests/test_items.py::{name}" for name in re.findall(r"^def (test_\w+)", more, re.M)]
+        with open(os.path.join(dst, "tests", "test_items.py"), "a", encoding="utf-8") as f:
+            f.write(more)
+    left = os.path.join(os.path.dirname(dst), "left.json")
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider", "-p", "lostdesk_left", *what], cwd=dst,
+                       capture_output=True, text=True, timeout=120,
+                       env={**os.environ, "PYTHONPATH": os.path.join(HERE, "testing"), "LOSTDESK_LEFT": left})
+    try:
+        with open(left) as f:
+            swaps = json.load(f)
+    except (OSError, ValueError):
+        swaps = 0
+    return r.returncode, r.stdout + r.stderr, swaps
+
+
+def _red_means(says):
+    """One more sentence for what pytest reports most often in this chapter."""
+    for words, more in (
+            ("no such table", " The route looked into a database without tables. Either this test does not use your fixture, or the tables "
+             "are not where the route looks: the engine needs create_all, and one connection for everybody (StaticPool)."),
+            ("is not a callable object", " Put the function itself into dependency_overrides, without brackets after its name."),
+            ("can only be used in that same thread", " The engine of the tests needs the same connect_args as the one in main.py."),
+            ("name 'get_session' is not defined", " Import get_session from main, next to app."),
+            ("name 'StaticPool' is not defined", " Import it from sqlmodel.pool."),
+            ("name 'Session' is not defined", " Import it from sqlmodel."),
+            ("name 'SQLModel' is not defined", " Import it from sqlmodel."),
+            ("name 'create_engine' is not defined", " Import it from sqlmodel.")):
+        if words in says:
+            return more
+    return ""
+
+
+def _why_red(out):
+    """The first thing that went wrong in pytest's output, in one sentence: which line of the learner's file, and what Python said."""
+    lines = out.splitlines()
+    name = number = where = text = None
+    for i, line in enumerate(lines):
+        after = lines[i + 1].strip() if i + 1 < len(lines) else ""
+        unread = re.match(r'E\s+File ".*?/(tests/[^"]+)", line (\d+)', line)
+        if unread:
+            error = next((x[1:].strip() for x in lines[i:] if re.match(r"E\s+\w*Error: ", x)), "SyntaxError")
+            return f"Python cannot read line {unread[2]} of your 15-testing/{unread[1]}: {after[1:].strip()} . It says: {error}."
+        frame = re.match(r"(tests/\S+\.py):(\d+): in (\S+)", line)
+        if frame:
+            name, number, where = frame.groups()
+            text = after
+        elif re.match(r"E\s{1,4}\S", line) and number:
+            says = line[1:].strip()
+            if where == "<module>":
+                return (f"line {number} of your 15-testing/{name} stops the file: {text} . Python says: {says}. Fix this line; or, if it only "
+                        "tries something out, remove it.")
+            return f"{where} stops at line {number} of 15-testing/{name}: {text} . pytest says: {says}.{_red_means(says)}"
+    fixture = re.search(r"^E\s+(fixture '\w+' not found)", out, re.M)
+    if fixture:
+        return (f"pytest says: {fixture[1]}. A test asks for a fixture by its name: the function under @pytest.fixture and the parameter of "
+                "the test need the same one.")
+    return f"pytest says: {([x for x in lines if x.strip()] or ['nothing'])[-1]}."
+
+
+@functools.lru_cache  # both tasks begin with it, and one run is enough
+def _run_on_good():
+    return _run_tests("good")
+
+
+def _green_on_good():
+    code, out, swaps = _run_on_good()
+    if code == 5:
+        raise Fail("pytest found no tests in 15-testing/tests/. The name of a test function starts with test_, and so does the name of its file.")
+    if code != 0:
+        print(out[-3000:])
+        why = _why_red(out)
+        raise Fail(why if why.startswith(("line ", "Python cannot read")) else "your tests are red on the correct app. " + why)
+    return swaps
+
+
+FRESH = """
+
+
+def one_scarf(client):
+    assert client.post("/items", json={"title": "red scarf", "category": "clothing", "station": "Airport"}).status_code == 201
+    assert len(client.get("/items").json()) == 1, "rows of another test"
+
+
+def test_the_check_logs_a_scarf(client):
+    one_scarf(client)
+
+
+def test_the_check_logs_a_scarf_again(client):
+    one_scarf(client)
+"""
 
 
 def ch15_override_db():
-    if not os.path.isdir(os.path.join(W, "15-testing", "tests")):
-        raise Fail("15-testing/tests/ is missing from your workspace.")
-    code, out, dst = _run_tests("good")
-    if code != 0:
-        print(out[-3000:])
-        last = [l for l in out.splitlines() if l.strip()][-1:] or ["see Output"]
-        raise Fail(f"your tests fail on the correct app ({last[0]}). Run python -m pytest -q in 15-testing and read the first failure.")
+    swaps = _green_on_good()
     code, out, _ = _run_tests("nodb")  # the same app, but its real get_session refuses to work
     if code != 0:
         print(out[-3000:])
-        raise Fail("your tests still use the real database, lostdesk.db: we ran them on a copy of the app whose real "
-                   "database refuses to work, and they failed. Give the app an in-memory database in a fixture, with "
-                   "app.dependency_overrides[get_session], and use that fixture in every test.")
+        red = re.findall(r"^(?:FAILED|ERROR) \S+::(\w+)", out, re.M)
+        raise Fail("a test still uses the real database, lostdesk.db. We ran your tests on a copy of the app whose get_session refuses to work, "
+                   f"and {', '.join(red) or 'they'} failed. Swap get_session in the fixture client, and let every test use that fixture.",
+                   "all tests green without the real database", f"{len(red)} red")
+    if swaps:
+        raise Fail("your tests use a database of their own, but the swap is still in the app after the last test. After the yield, clear "
+                   "app.dependency_overrides.", "no overrides left", f"{swaps} left")
+    code, out, _ = _run_tests("good", FRESH)
+    if code != 0 and "rows of another test" in out:
+        raise Fail("your tests share one database: a second test found the item that the first one had logged. Make the engine inside the "
+                   "fixture, so that every test gets a new, empty one.", "1 item in every test", "2 items in the second test")
+    if code != 0:
+        print(out[-3000:])
+        raise Fail("we ran two tests of our own with your fixture client, and they are red. " + _why_red(out))
     return "Tests on a throwaway database: fast, repeatable, and the real lostdesk.db never sees a test row."
 
 
 def ch15_write_tests():
-    if not os.path.isdir(os.path.join(W, "15-testing", "tests")):
-        raise Fail("15-testing/tests/ is missing from your workspace.")
-    code, out, _ = _run_tests("good")
-    if code != 0:
-        print(out[-3000:])
-        raise Fail("your tests fail on the correct app, so one of them expects the wrong answer. Run python -m pytest -q in 15-testing.")
+    _green_on_good()
     for variant, what in (("bug201", "POST /items answers 200 instead of 201"),
+                          ("bugheld", "a new item gets the status returned instead of held"),
                           ("bugread", "GET /items/{id} gives back a different status from the one that was created"),
                           ("bugfilter", "GET /items ignores station=")):
-        code, out, _ = _run_tests(variant)
-        if code == 0:
-            raise Fail(f"your tests all pass even when {what}. Add a test that would catch it.")
-    return "Your tests caught three planted bugs: a wrong status, a wrong read-back and a filter that does nothing."
+        if _run_tests(variant)[0] == 0:
+            raise Fail(f"your tests all pass even when {what}. Add a test that would catch it.", "at least one red test", "all green")
+    return "Your tests caught four planted bugs: a wrong status code, a wrong status, a wrong read-back, and a filter that does nothing."
 
 
 # ---------------------------------------------------------------- Part 4: production
 
+class _CountsChecks:
+    """Stands in for password_hash, and counts how often a password is checked against a hash."""
+
+    def __init__(self, real):
+        self.real, self.checks = real, []
+
+    def __getattr__(self, name):
+        method = getattr(self.real, name)
+        if not name.startswith("verify"):
+            return method
+
+        def counted(password, stored, *more, **named):
+            self.checks.append(stored)
+            return method(password, stored, *more, **named)
+        return counted
+
+
 def ch16_hash_passwords():
     mod = load("16-security")
-    h = mod.hash_password("riverside-umbrella-42")
-    if h == "riverside-umbrella-42":
-        raise Fail("hash_password gives back the password itself. Anyone who reads STAFF would know every password: "
-                   "use password_hash.hash(password).", "a hash starting $argon2", h)
-    if not h.startswith("$argon2"):
-        raise Fail("hash_password should use password_hash (pwdlib with argon2).", "$argon2...", h[:30])
-    if mod.hash_password("riverside-umbrella-42") == h:
+    right, wrong = "riverside-umbrella-42", "riverside-umbrella-43"
+    h = mod.hash_password(right)
+    if h is None:
+        raise Fail("hash_password gives back None. Does it have a return?", "a hash starting $argon2", "None")
+    if h == right:
+        raise Fail("hash_password gives back the password itself. Anyone who reads STAFF would know every password. password_hash has a "
+                   "method that makes a hash.", "a hash starting $argon2", h)
+    if not str(h).startswith("$argon2"):
+        raise Fail("hash_password should make its hash with password_hash (pwdlib with Argon2).", "$argon2...", str(h)[:30])
+    if mod.hash_password(right) == h:
         raise Fail("two hashes of the same password are the same: a good hash adds a random salt each time.")
-    if not mod.verify_password("riverside-umbrella-42", h) or mod.verify_password("riverside-umbrella-43", h):
-        raise Fail("verify_password should be True for the right password and False for any other: use password_hash.verify.")
-    if any(u["hashed_password"].startswith("$argon2") is False for u in mod.STAFF.values()):
+    yes, no = mod.verify_password(right, h), mod.verify_password(wrong, h)
+    if yes is not True or no is not False:
+        raise Fail("verify_password should be True for the right password and False for any other. A hash cannot be compared with ==, "
+                   "because every hash has its own salt. password_hash has a method that checks a password against a hash.",
+                   "True and False", f"{yes} and {no}")
+    if any(not u["hashed_password"].startswith("$argon2") for u in mod.STAFF.values()):
         raise Fail("STAFF still stores a password that is not a hash.")
-    if mod.authenticate("meera", "riverside-umbrella-42") is None:
-        raise Fail("authenticate(\"meera\", her right password) gave None; it should give back her staff record.")
-    if mod.authenticate("meera", "wrong") is not None or mod.authenticate("nobody", "x") is not None:
-        raise Fail("authenticate should give None for a wrong password and for an unknown username.")
+    for name, password in (("meera", right), ("arjun", "airport-keys-77")):
+        got = mod.authenticate(name, password)
+        if got is None:
+            raise Fail(f"authenticate gave None for {name} with the right password. It should give back the staff member.",
+                       f"{name}'s entry in STAFF", "None")
+        if got != mod.STAFF[name]:
+            raise Fail(f"authenticate accepted {name}, but it should give back the staff member: the whole entry from STAFF.",
+                       show(mod.STAFF[name]), str(got)[:300])
+    if mod.authenticate("meera", "wrong") is not None:
+        raise Fail("authenticate should give None for a wrong password.", "None", str(mod.authenticate("meera", "wrong"))[:200])
+    if mod.authenticate("arjun", right) is not None:
+        raise Fail("Arjun could sign in with Meera's password. Check the password against the hash of the person who signs in.", "None",
+                   "Arjun's entry")
+    try:
+        got = mod.authenticate("nobody", "wrong")
+    except KeyError as e:
+        raise Fail(f"authenticate stopped with KeyError: {e} for a username that is not in STAFF. STAFF.get(username) gives None instead.",
+                   "None", f"KeyError: {e}")
+    if got is not None:
+        raise Fail("authenticate should give None for an unknown username.", "None", str(got)[:200])
+    if mod.authenticate("nobody", "not-a-real-password") is not None:
+        raise Fail("somebody who does not exist could sign in with the password behind DUMMY_HASH. For an unknown username the answer is "
+                   "always None, whatever the check against DUMMY_HASH says.", "None", "a staff member")
+    counter = mod.password_hash = _CountsChecks(mod.password_hash)
+    mod.authenticate("nobody", "wrong")
+    if not counter.checks:
+        raise Fail("authenticate says no at once for an unknown username, without checking any hash. With a stopwatch, an attacker learns which "
+                   "usernames exist. Check the password against DUMMY_HASH first, then give back None.", "one check, against DUMMY_HASH",
+                   "no check")
     return "Argon2 hashes with a fresh salt each time: even you cannot read the passwords you store."
 
 
 def ch16_login_token():
     mod = load("16-security")
     c = client_for(mod)
-    r = c.post("/token", data={"username": "meera", "password": "riverside-umbrella-42"})
-    if r.status_code in (404, 405):
-        raise Fail("there is no POST /token route yet.", "200", str(r.status_code))
-    if r.status_code == 401:
-        raise Fail("the right password was refused. Finish hash_passwords first: authenticate must accept Meera.", "200", "401")
-    expect(r, 200, "POST /token with Meera's password")
-    got = body(r)
-    if not isinstance(got, dict) or got.get("token_type") != "bearer" or not got.get("access_token"):
-        raise Fail("the answer should be a Token: access_token and token_type \"bearer\".", '{"access_token": "...", "token_type": "bearer"}', show(got))
     import jwt
-    try:
-        claims = jwt.decode(got["access_token"], mod.SECRET_KEY, algorithms=[mod.ALGORITHM])
-    except Exception as e:
-        raise Fail(f"the access token could not be decoded with SECRET_KEY: {e}. Make it with create_access_token.")
-    if claims.get("sub") != "meera" or "exp" not in claims:
-        raise Fail("the token should name the user in sub and have an exp (expiry).", '{"sub": "meera", "exp": ...}', show(claims))
-    for form in ({"username": "meera", "password": "wrong"}, {"username": "nobody", "password": "x"}):
+    for name, password in (("meera", "riverside-umbrella-42"), ("arjun", "airport-keys-77")):
+        r = c.post("/token", data={"username": name, "password": password})
+        if r.status_code in (404, 405):
+            raise Fail("there is no POST /token route yet.", "200", str(r.status_code))
+        if r.status_code == 401 and mod.authenticate(name, password) is None:
+            raise Fail("the right password was refused, because authenticate does not accept it. Finish the task hash_passwords first.", "200",
+                       "401")
+        if r.status_code == 422:
+            raise Fail("the login form was refused with 422: " + show(body(r).get("detail"))[:200] + ". The username and the password arrive as "
+                       "form fields. OAuth2PasswordRequestForm, with Depends(), reads them.", "200", "422")
+        expect(r, 200, f"POST /token with {name}'s password")
+        got = body(r)
+        if not isinstance(got, dict) or got.get("token_type") != "bearer" or not got.get("access_token"):
+            raise Fail("the answer should be a Token: access_token, and token_type with the word bearer.",
+                       '{"access_token": "...", "token_type": "bearer"}', show(got))
+        try:
+            claims = jwt.decode(got["access_token"], mod.SECRET_KEY, algorithms=[mod.ALGORITHM])
+        except Exception as e:
+            more = (" It takes the username alone, not the whole staff member." if "Subject must be a string" in str(e) else "")
+            raise Fail(f"the access token cannot be opened with SECRET_KEY: {e}. Make it with create_access_token.{more}", "a token",
+                       got["access_token"][:80])
+        if claims.get("sub") != name:
+            raise Fail(f"{name} signed in, but the token is about somebody else. create_access_token takes the username of the person who signed "
+                       "in.", f'"sub": "{name}"', show(claims))
+        if "exp" not in claims:
+            raise Fail("the token never expires: it has no exp. create_access_token puts one in.", '"exp": ...', show(claims))
+    said = []
+    for form, what in (({"username": "meera", "password": "wrong"}, "a wrong password"), ({"username": "nobody", "password": "x"}, "an unknown username")):
         r = c.post("/token", data=form)
         if r.status_code != 401:
-            raise Fail("a wrong username or password should give 401.", "401", f"{r.status_code} {show(body(r))}")
+            raise Fail(f"{what} should give 401.", "401", f"{r.status_code} {show(body(r))}")
         if r.headers.get("www-authenticate") != "Bearer":
-            raise Fail("the 401 should carry the header WWW-Authenticate: Bearer.", "Bearer", str(r.headers.get("www-authenticate")))
+            raise Fail("the 401 should carry the header WWW-Authenticate: Bearer. HTTPException takes headers=, as in try_form.py.", "Bearer",
+                       str(r.headers.get("www-authenticate")))
+        said.append(body(r))
+    if said[0] != said[1]:
+        raise Fail("the two refusals say different things, so an attacker learns which usernames exist. Say the same in both cases.",
+                   show(said[0]), show(said[1]))
+    if "Token" not in _response_schema(mod, "/token", method="post"):
+        raise Fail("the login works, but it does not say what it gives back: /docs shows no shape for its answer. Give the function Token as its "
+                   "return type.", "Token", _response_schema(mod, "/token", method="post") or "nothing")
     return "A login that gives a signed, expiring token: the server never has to remember who is signed in."
 
 
@@ -781,218 +1437,768 @@ def _token(mod, user, minutes=None):
     return mod.create_access_token(user) if minutes is None else mod.create_access_token(user, minutes)
 
 
-def ch17_current_user():
-    mod = load("17-current-user")
-    c = client_for(mod)
-    r = c.get("/me", headers={"Authorization": f"Bearer {_token(mod, 'arjun')}"})
-    expect(r, 200, "GET /me with Arjun's token")
-    want = {"username": "arjun", "full_name": "Arjun Rao", "desk": "Airport", "role": "supervisor"}
-    if body(r) != want:
-        raise Fail("GET /me should give back the user the token names, without the password hash.", show(want), show(body(r)))
+def _bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+@contextlib.contextmanager
+def _decodes():
+    """Notes what every jwt.decode of the learner's code gave or raised: an except InvalidTokenError hides the reason from the learner."""
     import jwt
-    forged = jwt.encode({"sub": "arjun"}, "someone-elses-secret", algorithm="HS256")
-    for token, why in ((forged, "a token signed with another secret"), (_token(mod, "arjun", -5), "a token that expired"),
-                       (_token(mod, "ghost"), "a token for a user who does not exist"), ("not-a-token", "a broken token")):
-        r = c.get("/me", headers={"Authorization": f"Bearer {token}"})
-        if r.status_code != 401:
-            raise Fail(f"GET /me with {why} gave {r.status_code}; it should be 401. Decode the token with jwt.decode and "
-                       "refuse it when that fails.", "401", f"{r.status_code} {show(body(r))}")
-        if r.headers.get("www-authenticate") != "Bearer":
-            raise Fail("the 401 should carry the header WWW-Authenticate: Bearer.")
-    expect(c.get("/me"), 401, "GET /me with no token")
+    real, said = jwt.decode, []
+
+    def decode(*args, **named):
+        try:
+            said.append(real(*args, **named))
+        except Exception as e:
+            said.append(e)
+            raise
+        return said[-1]
+    jwt.decode = decode
+    try:
+        yield said
+    finally:
+        jwt.decode = real
+
+
+def _returned_error(fn, *args):
+    """True when the function hands an HTTPException back with return, instead of raising it."""
+    from fastapi import HTTPException
+    try:
+        return isinstance(fn(*args), HTTPException)
+    except Exception:
+        return False
+
+
+ARJUN = {"username": "arjun", "full_name": "Arjun Rao", "desk": "Airport", "role": "supervisor"}
+
+
+def ch17_current_user():
+    import time
+
+    import jwt
+    with _decodes() as said:
+        mod = load("17-current-user")
+        c = client_for(mod)
+        good = _token(mod, "arjun")
+        try:
+            r = c.get("/me", headers=_bearer(good))
+        except Crash:
+            if _returned_error(mod.get_current_user, good):
+                r = None
+            else:
+                raise
+        problem = next((s for s in reversed(said) if isinstance(s, Exception)), None)
+        if r is None or r.status_code == 401:
+            if problem is not None:
+                more = (" It needs the list of algorithms that you accept, as in try_token.py." if "algorithms" in str(problem) else
+                        " Decode with the same SECRET_KEY that signed the token." if "Signature verification" in str(problem) else "")
+                raise Fail(f"Arjun's good token was refused. jwt.decode said: {type(problem).__name__}: {str(problem).rstrip('.')}. Your except hides "
+                           f"these words from you.{more}", "200, and Arjun", "401")
+            claims = next((s for s in said if isinstance(s, dict)), None)
+            raise Fail("Arjun's good token was refused" + (f", although jwt.decode could read it: {show(claims)}. The username stands in sub."
+                                                           if claims else ". Decode it with jwt.decode, and look up the username in sub."),
+                       "200, and Arjun", "401")
+        expect(r, 200, "GET /me with Arjun's token")
+        if body(r) != ARJUN:
+            who = body(r).get("username") if isinstance(body(r), dict) else None
+            if who == "meera":
+                raise Fail("GET /me with Arjun's token says that he is Meera. get_current_user has to read the token: the username stands in it, "
+                           "under sub.", show(ARJUN), show(body(r)))
+            raise Fail("GET /me should give back the member of staff that the token names, without the password hash.", show(ARJUN), show(body(r)))
+        later = int(time.time()) + 600
+        cases = [
+            (jwt.encode({"sub": "arjun", "exp": later}, "a-secret-that-somebody-else-has-made-up", algorithm="HS256"),
+             "a token that was signed with another secret", " jwt.decode refuses it, as long as it may check the signature."),
+            (_token(mod, "arjun", -5), "a token that expired five minutes ago", " jwt.decode refuses it, as long as it may check the time."),
+            (_token(mod, "ghost"), "a good token for ghost, who is not in STAFF", " STAFF.get(...) gives None for such a name. Then raise the 401."),
+            (jwt.encode({"exp": later}, mod.SECRET_KEY, algorithm=mod.ALGORITHM), "a good token that has no sub",
+             ' payload.get("sub") gives None then, and None is not in STAFF.'),
+            ("not-a-token", "a broken token", " jwt.decode raises an InvalidTokenError for it. Catch that, and raise the 401."),
+        ]
+        for token, what, more in cases:
+            try:
+                r = c.get("/me", headers=_bearer(token))
+            except Crash as crash:
+                if _returned_error(mod.get_current_user, token):
+                    raise Fail(f"for {what}, get_current_user hands the HTTPException back with return. The route takes it for the user, and the client "
+                               "gets 500. raise it instead: then the route never runs.", "401", "500 Internal Server Error")
+                if isinstance(crash.error, jwt.InvalidTokenError):
+                    more = " Catch InvalidTokenError around jwt.decode, and raise the 401 there: whatever is wrong with a token, the error is a kind of it."
+                gave_none = "gave back None" in crash.message
+                raise Fail(f"GET /me with {what} " + ("got None from get_current_user, and the client would get 500 Internal Server Error." if gave_none
+                                                      else f"crashed your code with {type(crash.error).__name__}: {str(crash.error)[:200]}.") + more,
+                           "401", "500 Internal Server Error")
+            if r.status_code != 401:
+                raise Fail(f"GET /me with {what} gave {r.status_code}. It should be 401.{more}", "401", f"{r.status_code} {show(body(r))}")
+            if r.headers.get("www-authenticate") != "Bearer":
+                raise Fail(f"the 401 for {what} should carry the header WWW-Authenticate: Bearer. HTTPException takes headers=, as in POST /token.",
+                           "Bearer", str(r.headers.get("www-authenticate")))
+        expect(c.get("/me"), 401, "GET /me with no token")
     return "The token checked on every request: a forged, expired or broken token gets nowhere."
 
 
 def ch17_supervisor_only():
+    from typing import Annotated
+
+    from fastapi import Depends
     mod = load("17-current-user")
     c = client_for(mod)
-    r = c.delete("/items/1", headers={"Authorization": f"Bearer {_token(mod, 'meera')}"})
+    r = c.delete("/items/1")
     if r.status_code == 204:
-        raise Fail("Meera, a clerk, deleted item 1. Only a supervisor may: answer 403.", "403", "204")
-    expect(r, 403, "DELETE /items/1 by a clerk")
-    expect(c.delete("/items/1"), 401, "DELETE /items/1 with no token")
-    expect(c.delete("/items/1", headers={"Authorization": f"Bearer {_token(mod, 'arjun')}"}), 204, "DELETE /items/1 by a supervisor")
+        raise Fail("DELETE /items/1 without any token deleted the item. The route has no guard yet: put require_supervisor into its decorator.",
+                   "401", "204")
+    expect(r, 401, "DELETE /items/1 with no token")
+    try:
+        me = body(c.get("/me", headers=_bearer(_token(mod, "arjun"))))
+    except Crash:
+        me = "500 Internal Server Error"
+    if me != ARJUN:
+        raise Fail("this task needs get_current_user, which does not know Arjun by his token yet. Finish the task current_user first.", show(ARJUN),
+                   show(me))
+    mod.STAFF["tara"] = {**mod.STAFF["meera"], "username": "tara", "full_name": "Tara Nair", "role": "trainee"}
+    for name, what in (("meera", "Meera, a clerk,"), ("tara", "Tara, who has the new role trainee,")):
+        r = c.delete("/items/1", headers=_bearer(_token(mod, name)))
+        if r.status_code == 204:
+            if _returned_error(mod.require_supervisor, mod.STAFF[name]):
+                raise Fail(f"{what} deleted item 1. require_supervisor hands the HTTPException back with return, and nobody looks at it. raise it "
+                           "instead: only that stops the request.", "403", "204")
+            raise Fail(f"{what} deleted item 1. " + ("Only a supervisor may: answer 403." if name == "meera" else "Ask for the role that may delete, "
+                                                     "not for the ones that may not."), "403", "204")
+        if r.status_code == 401:
+            raise Fail(f"{what} got 401. That says: we do not know who you are. But we do, and the answer is still no: that is 403.", "403", "401")
+        expect(r, 403, f"DELETE /items/1 by {name}")
+        if 1 not in mod.FOUND:
+            raise Fail(f"{what} got 403, but item 1 is gone all the same. The role has to be asked before the item is deleted.", "item 1 still there",
+                       "deleted")
+    expect(c.delete("/items/1", headers=_bearer(_token(mod, "arjun"))), 204, "DELETE /items/1 by Arjun, a supervisor")
+    if 1 in mod.FOUND:
+        raise Fail("Arjun got 204, but item 1 is still there.", "item 1 deleted", "still there")
+
+    @mod.app.get("/the-check-asks-who")
+    def who(user: Annotated[object, Depends(mod.require_supervisor)]):
+        return {"user": user.get("username") if isinstance(user, dict) else None}
+    got = body(c.get("/the-check-asks-who", headers=_bearer(_token(mod, "arjun"))))
+    if got != {"user": "arjun"}:
+        raise Fail("require_supervisor lets Arjun through, but it does not give back the user. A route that needs both the guard and the user would "
+                   "get nothing. Does it end with a return?", "Arjun's entry in STAFF", str(got.get("user") if isinstance(got, dict) else got))
     return "401 for who are you, 403 for you may not: authentication and authorisation, kept apart."
 
 
+class _Watched:
+    """Stands in for the app, and notes in `order` when an answer has left completely."""
+
+    def __init__(self, app, order):
+        self.inner, self.order = app, order
+
+    @property
+    def app(self):
+        return self
+
+    async def __call__(self, scope, receive, send):
+        async def noted(message):
+            await send(message)
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                self.order.append("the answer")
+        await self.inner(scope, receive, noted)
+
+
 def ch18_notify_background():
+    import time
     mod = load("18-background")
-    c = client_for(mod)
-    route = next((r for r in mod.app.routes if getattr(r, "path", "") == "/items/{item_id}/match/{report_id}"), None)
-    if route is None:
-        raise Fail("the route POST /items/{item_id}/match/{report_id} is missing.")
-    if not getattr(route.dependant, "background_tasks_param_name", None):
-        raise Fail("match still sends the text message before answering: the passenger waits 1.5 seconds. Take a "
-                   "BackgroundTasks parameter and add send_text_message to it.")
-    r = c.post("/items/1/match/1")
+    order = []
+
+    def send_text_message(contact, message):
+        time.sleep(0.2)  # slow enough to see what comes first, quick enough for a check
+        order.append((contact, message))
+    send_text_message.__qualname__ = "send_text_message"  # Python's own errors name it like the learner's function
+    mod.send_text_message = send_text_message
+    c = client_for(_Watched(mod.app, order))
+    try:
+        r = c.post("/items/1/match/1")
+    except Crash as crash:
+        if "must be callable" in str(crash.error) or "is not callable" in str(crash.error):
+            raise Fail("add_task got the result of send_text_message(...), not the function. With brackets after its name, the function runs at once, and "
+                       "the clerk waits as before. Give add_task the name alone, and then the two arguments, with commas between them.",
+                       "the answer, then the message", f"{type(crash.error).__name__}: {crash.error}")
+        if "missing 1 required positional argument" in str(crash.error):
+            raise Fail(f"the background task could not run send_text_message: {crash.error}. add_task takes the name of the function, and then each argument "
+                       "by itself, with commas between them. No brackets around the two.", "the answer, then the message",
+                       f"{type(crash.error).__name__}: {crash.error}")
+        raise
+    if r.status_code == 422 and "background_tasks" in r.text:
+        raise Fail("FastAPI looked for background_tasks in the address, because the parameter has no type. It fills in a parameter of the type "
+                   "BackgroundTasks by itself.", "200", f"422 {show(body(r))}")
     expect(r, 200, "POST /items/1/match/1")
-    if not os.path.exists("outbox.log") or "98200 11111" not in open("outbox.log").read():
-        raise Fail("after the answer, outbox.log should hold the message to the passenger: add_task(send_text_message, "
-                   "contact, message).")
-    expect(c.post("/items/1/match/9"), 404, "POST /items/1/match/9")
+    want = {"item_id": 1, "report_id": 1, "notice": "queued"}
+    if body(r) != want:
+        raise Fail("the answer of the route should stay as it was.", show(want), show(body(r)))
+    sent = [o for o in order if o != "the answer"]
+    if not sent:
+        raise Fail("the answer comes at once, but no text message goes out at all, neither before it nor after it. Add send_text_message to the "
+                   "background tasks. Their parameter needs its type: background_tasks: BackgroundTasks.", "one text message", "none")
+    if order[0] != "the answer":
+        raise Fail("the text message still goes out before the answer, so the clerk waits for it."
+                   + (" And a second one goes out after the answer, so the passenger gets it twice. Take the direct call away." if len(sent) > 1 else
+                      " Do not call send_text_message in the route: give it to the background tasks."),
+                   "the answer, then the message", "the message, then the answer")
+    if len(sent) > 1:
+        raise Fail("the passenger gets the same text message more than once. Add it to the background tasks once.", "one text message", f"{len(sent)}")
+    if sent[0] != ("98200 11111", "Lostdesk: a grey laptop bag has been found. Bring ID to the Tech Park desk."):
+        raise Fail("a text message goes out after the answer, but not the right one. send_text_message takes the contact first, and then the message.",
+                   'to "98200 11111": "Lostdesk: a grey laptop bag ..."', f"to {show(sent[0][0])}: {show(sent[0][1])}")
+    for path in ("/items/1/match/9", "/items/9/match/1"):
+        expect(c.post(path), 404, f"POST {path}")
+    if len([o for o in order if o != "the answer"]) > 1:
+        raise Fail("a text message went out although the item or the report does not exist.", "404 and no message", "404 and a message")
     return "The answer goes out at once; the slow text message follows in the background."
 
 
 def ch18_parallel_search():
-    import time as _t
+    import time
     mod = load("18-background")
+    order = []
+
+    def noted(real):
+        @functools.wraps(real)
+        async def search(q):
+            order.append("start")
+            try:
+                return await real(q)
+            finally:
+                order.append("end")
+        return search
+    mod.search_reports, mod.search_station_logs = noted(mod.search_reports), noted(mod.search_station_logs)
     c = client_for(mod)
-    start = _t.perf_counter()
-    r = c.get("/search", params={"q": "laptop"})
-    took = _t.perf_counter() - start
-    expect(r, 200, "GET /search?q=laptop")
     want = {"reports": ["grey laptop bag"], "logs": ["grey laptop bag seen at Tech Park"]}
-    if body(r) != want:
-        raise Fail("GET /search should give back both searches' results.", show(want), show(body(r)))
-    if took > 0.65:
-        raise Fail(f"GET /search took {took:.2f} s: the two searches still run one after the other. "
-                   "asyncio.gather runs them at the same time.", "about 0.4 s", f"{took:.2f} s")
+    start = time.perf_counter()
+    try:
+        r = c.get("/search", params={"q": "laptop"})
+    except Crash as crash:
+        says = f"{type(crash.error).__name__}: {crash.error}"
+        if "unhashable type" in says or "awaitable is required" in says:
+            raise Fail(f"asyncio.gather stopped with {says}. It got finished lists, because an await stands in front of the searches inside its brackets: "
+                       "that also runs them one after the other. Call them there without await. The only await stands in front of asyncio.gather.",
+                       show(want), "500 Internal Server Error")
+        if "await wasn't used with future" in says:
+            raise Fail(f"your code stopped with {says}. asyncio.gather gives back something to wait for. Put await in front of it.", show(want),
+                       "500 Internal Server Error")
+        if "'coroutine' object" in says:
+            raise Fail("a search was called, but nobody waited for it, so the answer holds a coroutine and not a result. Give both calls to asyncio.gather, "
+                       "and put await in front of that.", show(want), "500 Internal Server Error")
+        raise
+    took = time.perf_counter() - start
+    expect(r, 200, "GET /search?q=laptop")
+    got = body(r)
+    if got == {"reports": want["logs"], "logs": want["reports"]}:
+        raise Fail("the two results are swapped. gather gives them back in the order in which you passed the calls.", show(want), show(got))
+    if got != want:
+        raise Fail("GET /search should give back the same answer as before: the results of both searches.", show(want), show(got))
+    if order[:2] != ["start", "start"]:
+        raise Fail(f"the answer is right, but it took {took:.2f} s: the second search starts only when the first one has ended. asyncio.gather runs them "
+                   "at the same time.", "both start, then both end", "one starts and ends, then the other")
     return f"Two waits at once with asyncio.gather: {took:.2f} s instead of about 0.8."
 
 
 def ch19_timing_header():
+    import time
     mod = load("19-settings")
+
+    @mod.app.get("/the-check-waits")
+    def slow():
+        time.sleep(0.08)
+        return "done"
     c = client_for(mod)
-    for path in ("/items", "/info", "/no-such-page"):
-        r = c.get(path)
-        v = r.headers.get("x-process-time")
-        if not v:
-            raise Fail(f"GET {path} has no X-Process-Time header. A middleware (@app.middleware(\"http\")) can add it to "
-                       "every response, even a 404.", "X-Process-Time: ... ms", "none")
-        if "ms" not in v or not any(ch.isdigit() for ch in v):
-            raise Fail("X-Process-Time should be a number of milliseconds, like 0.42 ms.", "0.42 ms", v)
+    for path in ("/items", "/info", "/no-such-page", "/the-check-waits"):
+        what = f"GET {path}" if path != "/the-check-waits" else "a route that waits for 80 ms"
+        try:
+            r = c.get(path)
+        except Crash as crash:
+            says, more = f"{type(crash.error).__name__}: {crash.error}", ""
+            if "'coroutine' object has no attribute" in says:
+                more = " call_next gives back something to wait for: put await in front of it."
+            elif "'NoneType' object is not callable" in says:
+                more = " A middleware has to hand the response on. Does it end with return response?"
+            elif "has no attribute 'encode'" in says:
+                more = " The value of a header is a text. Put the number into an f-string."
+            elif "can't be used in 'await' expression" in says:
+                more = " Write the middleware as async def."
+            if more:
+                raise Fail(f"{what} stopped inside your middleware with {says}.{more}", "a response with X-Process-Time", "500 Internal Server Error")
+            raise
+        took = r.headers.get("x-process-time")
+        if not took:
+            with open(mod.__file__, encoding="utf-8") as f:
+                bare = re.search(r"^@app\.middleware[ \t]*(#.*)?$", f.read(), re.M)
+            raise Fail(f"{what} has no X-Process-Time header. " + ("The decorator of a middleware needs its brackets, with \"http\" in them. Without them, "
+                       "FastAPI never uses your function." if bare else "A middleware can add it to every response, even to a 404."),
+                       "X-Process-Time: ... ms", "none")
+        number = re.fullmatch(r"(\d+(?:\.\d+)?) *ms", took.strip())
+        if not number:
+            raise Fail("X-Process-Time should be a number of milliseconds and then ms, like 0.42 ms.", "0.42 ms", took)
+    ms = float(number.group(1))
+    if ms < 1:
+        raise Fail(f"a route that waits for 80 ms gets X-Process-Time: {took}. " + (
+            "perf_counter counts in seconds. A second has 1000 milliseconds." if ms >= 0.05 else
+            "Is the clock read around call_next? Read it once before, and once after the response has come back."), "80 ms or a little more", took)
+    if ms < 79 or ms > 5000:
+        raise Fail(f"a route that waits for 80 ms gets X-Process-Time: {took}. Read the clock before call_next and after it, and take the difference.",
+                   "80 ms or a little more", took)
     return "One middleware, every response timed: the first thing to look at when an API feels slow."
 
 
+def _preflight(c, origin):
+    r = c.options("/items", headers={"Origin": origin, "Access-Control-Request-Method": "GET"})
+    return r.headers.get("access-control-allow-origin") == origin
+
+
 def ch19_settings_env():
-    os.environ["LOSTDESK_APP_NAME"] = "Lostdesk Airport"
-    os.environ["LOSTDESK_MAX_PHOTO_MB"] = "5"
+    names = ("LOSTDESK_APP_NAME", "LOSTDESK_MAX_PHOTO_MB", "LOSTDESK_ALLOWED_ORIGIN")
+    for name in names:
+        os.environ.pop(name, None)
+    mod = load("19-settings")
+    c = client_for(mod)
+    plain = body(c.get("/info"))
+    if isinstance(plain, dict) and isinstance(plain.get("max_photo_mb"), str):
+        raise Fail("max_photo_mb arrives in /info as a text. It is a number: give the field the type int. Then Pydantic turns the text from the environment "
+                   "into a number by itself.", '"max_photo_mb": 2', f'"max_photo_mb": {show([plain["max_photo_mb"]])[1:-1]}')
+    if plain != {"app_name": "Lostdesk", "max_photo_mb": 2}:
+        raise Fail("when no variable is set, the defaults should apply: Lostdesk, and 2.", '{"app_name": "Lostdesk", "max_photo_mb": 2}', show(plain))
+    if not _preflight(c, "https://screens.metro.example"):
+        raise Fail("when no variable is set, the station screens at https://screens.metro.example should still be allowed. That is the default of "
+                   "allowed_origin.", "allowed", "refused")
+    os.environ.update({"LOSTDESK_APP_NAME": "Lostdesk Airport", "LOSTDESK_MAX_PHOTO_MB": "5",
+                       "LOSTDESK_ALLOWED_ORIGIN": "https://screens.airport.example"})
     try:
         mod = load("19-settings")
         c = client_for(mod)
-        r = c.get("/info")
-        want = {"app_name": "Lostdesk Airport", "max_photo_mb": 5}
-        if body(r) != want:
-            raise Fail("with LOSTDESK_APP_NAME and LOSTDESK_MAX_PHOTO_MB set, /info should show those values. Read them "
-                       "with a BaseSettings class whose env_prefix is LOSTDESK_.", show(want), show(body(r)))
-        if not hasattr(mod, "settings"):
-            raise Fail("there is no settings object: create it with settings = Settings().")
+        got, want = body(c.get("/info")), {"app_name": "Lostdesk Airport", "max_photo_mb": 5}
+        settings = getattr(mod, "settings", None)
+        if got == plain and settings is None:
+            raise Fail("LOSTDESK_APP_NAME and LOSTDESK_MAX_PHOTO_MB are set, but /info still shows the old values: they stand in the code. Read them with "
+                       "a class Settings, and make an object of it called settings.", show(want), show(got))
+        if got != want:
+            values = {name: getattr(settings, name, None) for name in ("app_name", "max_photo_mb")}
+            if values == want:
+                raise Fail("settings has the values from the environment, but /info does not show them. Use settings.app_name and settings.max_photo_mb "
+                           "there.", show(want), show(got))
+            from pydantic_settings import BaseSettings
+            if not isinstance(settings, BaseSettings):
+                raise Fail("LOSTDESK_APP_NAME and LOSTDESK_MAX_PHOTO_MB are set, but your settings do not follow them. Only a class that inherits from "
+                           "BaseSettings reads the environment.", show(want), show(got))
+            lost = [name for name in want if values[name] != want[name]]
+            if len(lost) == 1:
+                raise Fail(f"LOSTDESK_{lost[0].upper()} is set, but your settings do not follow it. The field has to be called {lost[0]}: the prefix and the "
+                           "name of the field together make the name of the variable.", show(want), show(got))
+            raise Fail("LOSTDESK_APP_NAME and LOSTDESK_MAX_PHOTO_MB are set, but your settings do not follow them. The names of the fields need the "
+                       "prefix LOSTDESK_, as DESK_ in try_settings.py.", show(want), show(got))
+        if settings is None:
+            raise Fail("the values come from the environment, but there is no object called settings. Read them with a class Settings, and make an object of "
+                       "it called settings.", "settings", "missing")
         if c.get("/openapi.json").json()["info"]["title"] != "Lostdesk Airport":
-            raise Fail("the app's title should come from settings.app_name too.")
+            raise Fail("the app's title, which /docs shows at the top, should come from settings.app_name too.", "Lostdesk Airport",
+                       c.get("/openapi.json").json()["info"]["title"])
+        if not _preflight(c, "https://screens.airport.example"):
+            raise Fail("LOSTDESK_ALLOWED_ORIGIN=https://screens.airport.example is set, but CORS refuses that website. The CORS middleware should take its "
+                       "address from settings.allowed_origin.", "allowed", "refused")
+        if _preflight(c, "https://screens.metro.example"):
+            raise Fail("LOSTDESK_ALLOWED_ORIGIN names another website, but the old one is still allowed as well.", "refused", "allowed")
+        if _preflight(c, "https://screens.air"):
+            raise Fail("CORS also lets a website in whose address is only a part of the allowed one, https://screens.air. allow_origins takes a list, so the "
+                       "square brackets around the address have to stay.", "refused", "allowed")
     finally:
-        del os.environ["LOSTDESK_APP_NAME"], os.environ["LOSTDESK_MAX_PHOTO_MB"]
-    mod = load("19-settings")
-    if body(client_for(mod).get("/info")) != {"app_name": "Lostdesk", "max_photo_mb": 2}:
-        raise Fail("without the environment variables, the defaults should apply: Lostdesk and 2.")
+        for name in names:
+            os.environ.pop(name, None)
     return "Settings from the environment, checked by Pydantic: the same code runs on a laptop and in production."
 
 
-def _events(c, path, headers=None):
-    with c.stream("GET", path, headers=headers or {}) as r:
-        if r.status_code == 404:
-            raise Fail("there is no GET /items/feed route yet: that is the task sse_feed.", "200", "404")
-        if r.status_code != 200:
-            raise Fail(f"GET {path} gave {r.status_code}.", "200", str(r.status_code))
-        ctype = r.headers.get("content-type", "")
-        text = "".join(r.iter_text())
-    if not ctype.startswith("text/event-stream"):
-        raise Fail(f"GET {path} should be a Server-Sent Events stream (content-type text/event-stream); it is {ctype}. "
-                   "Use response_class=EventSourceResponse and yield the items.", "text/event-stream", ctype)
+def _in_time(fn, seconds, message):
+    """Runs fn, but does not wait for it for ever: a stream without an end would never give the result."""
+    box = []
+
+    def work():
+        try:
+            box.append((True, fn()))
+        except BaseException as e:
+            box.append((False, e))
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    thread.join(seconds)
+    if not box:
+        raise Fail(message)
+    if not box[0][0]:
+        raise box[0][1]
+    return box[0][1]
+
+
+def _events(c, path, headers=None, missing=""):
+    """The events of a stream, each as a dictionary of its lines: data, event, id."""
+    try:
+        r = _in_time(lambda: c.get(path, headers=headers or {}), 12,
+                     f"GET {path} was still sending after 12 seconds. This feed sends the items that are there, and then its answer ends. Is there a loop "
+                     "without an end?")
+    except Crash as crash:
+        says, more = str(crash.error), ""
+        says = says if len(says.splitlines()) == 1 else " ".join(" ".join(says.splitlines()[1:3]).split())  # Pydantic's first line only counts
+        if "'>' not supported" in says or "'<' not supported" in says or "'>=' not supported" in says:
+            more = " A header is a text, and an id is a number. Give the parameter the type int, or turn it into a number with int(...)."
+            if "NoneType" in says:
+                more = " Something that was not sent is None, and None cannot be compared with a number. Decide first where the feed starts."
+        elif says.startswith("id ") and "valid string" in says:
+            more = " The id of an event is a text: put the number into str(...)."
+        elif "is not iterable" in says or "'async for' requires" in says:
+            more = " Your function gives its answer back with return, all at once. A stream needs yield: one for each event, inside the loop."
+        if more:
+            raise Fail(f"GET {path} stopped with {type(crash.error).__name__}: {says[:200].rstrip('.')}.{own_line(crash.error)}{more}", "a stream of events",
+                       "500 Internal Server Error")
+        raise
+    if r.status_code == 404:
+        raise Fail(f"there is no GET /items/feed route yet.{missing}", "200", "404")
+    expect(r, 200, f"GET {path}")
+    kind = r.headers.get("content-type", "nothing")
+    if not kind.startswith("text/event-stream"):
+        raise Fail(f"GET {path} should be a stream of Server-Sent Events, with the content-type text/event-stream. It says {kind}. The decorator needs "
+                   "response_class=EventSourceResponse, and the function yields its events.", "text/event-stream", kind)
     events = []
-    for block in text.strip().split("\n\n"):
-        ev = {}
-        for line in block.splitlines():
-            if ":" in line and not line.startswith(":"):
-                k, v = line.split(":", 1)
-                ev[k.strip()] = v.strip()
-        if "data" in ev:
-            events.append(ev)
+    for block in r.text.strip().split("\n\n"):
+        lines = [line.split(":", 1) for line in block.splitlines() if ":" in line and not line.startswith(":")]
+        event = {name.strip(): value.strip() for name, value in lines}
+        if "data" in event:
+            try:
+                event["data"] = json.loads(event["data"])
+            except ValueError:
+                pass
+            events.append(event)
     return events
+
+
+def _ids(events):
+    return [e["data"].get("id") if isinstance(e["data"], dict) else e["data"] for e in events]
 
 
 def ch20_sse_feed():
     mod = load("20-live")
     c = client_for(mod)
-    if not any(getattr(r, "path", "") == "/items/feed" for r in mod.app.routes):
-        raise Fail("there is no GET /items/feed route yet.")
-    evs = _events(c, "/items/feed")
-    got = [json.loads(e["data"]).get("id") for e in evs]
-    if got != [1, 2, 3]:
-        raise Fail("GET /items/feed should send one event per item, its data the item as JSON.", "[1, 2, 3]", show(got))
-    evs = _events(c, "/items/feed?since=2")
-    if [json.loads(e["data"]).get("id") for e in evs] != [3]:
-        raise Fail("GET /items/feed?since=2 should send only the items after id 2.", "[3]", show([e["data"] for e in evs]))
-    c.post("/items", json={"title": "red scarf", "station": "University"})
-    if [json.loads(e["data"]).get("title") for e in _events(c, "/items/feed?since=3")] != ["red scarf"]:
-        raise Fail("a newly logged item should appear in the feed.")
+    events, want = _events(c, "/items/feed"), list(mod.FOUND.values())
+    got = [e["data"] for e in events]
+    if got != want:
+        if got == [want]:
+            raise Fail("the feed sends one event with all items in it. Send one event per item: yield each of them inside the loop.", "3 events", "1 event")
+        if any(isinstance(g, str) and g.startswith("{") for g in got):
+            raise Fail("the data of your events is a text with JSON in it: it was turned into JSON twice. Give data the item itself. ServerSentEvent does "
+                       "the rest.", show(want[0]), show(got[0]))
+        if len(got) == 1 and len(want) > 1 and got[0] == want[0]:
+            raise Fail("the feed stops after the first item. Is there a return inside the loop, or right behind the yield?", "3 events", "1 event")
+        raise Fail("GET /items/feed should send one event per item, and the data of each event is the whole item.", show(want), show(got) if got else "no events")
+    for since, ids in ((2, [3]), (1, [2, 3]), (99, [])):
+        got = _ids(_events(c, f"/items/feed?since={since}"))
+        if got != ids:
+            more = " That is one too many: the feed starts after this id, not with it." if got == [since, *ids] else ""
+            raise Fail(f"GET /items/feed?since={since} should send only the items whose id is greater than {since}.{more}", show(ids), show(got))
+    expect(c.post("/items", json={"title": "red scarf", "station": "University"}), 201, "POST /items")
+    if _ids(_events(c, "/items/feed?since=3")) != [4]:
+        raise Fail("an item that was logged a moment ago is missing in the feed. Look into FOUND with every request.", "[4]", show(_ids(_events(c, "/items/feed?since=3"))))
     return "A Server-Sent Events stream: text/event-stream, one data line per item, readable by any browser."
 
 
 def ch20_sse_resume():
     mod = load("20-live")
     c = client_for(mod)
-    evs = _events(c, "/items/feed")
-    if not evs or evs[0].get("event") != "found" or evs[0].get("id") != "1":
-        raise Fail("each event should be named found and carry the item's id: ServerSentEvent(data=..., event=\"found\", id=...).",
-                   "event: found, id: 1", show(evs[:1]))
-    evs = _events(c, "/items/feed", headers={"Last-Event-ID": "2"})
-    if [e.get("id") for e in evs] != ["3"]:
-        raise Fail("with the header Last-Event-ID: 2 and no since, the feed should start after item 2, as a browser "
-                   "expects when it reconnects.", '["3"]', show([e.get("id") for e in evs]))
+    events = _events(c, "/items/feed", missing=" Do the task sse_feed before this one.")
+    if _ids(events) != [1, 2, 3]:
+        raise Fail("without since and without Last-Event-ID, the feed should send all three items, from the beginning.", "[1, 2, 3]", show(_ids(events)))
+    if events[0].get("event") != "found":
+        raise Fail("an event has no name yet, or not the right one: a screen waits for events that are called found. ServerSentEvent takes the name as event.",
+                   "event: found", f"event: {events[0].get('event', 'nothing')}")
+    if [e.get("id") for e in events] != ["1", "2", "3"]:
+        raise Fail("each event should carry the id of its item, so that a screen can say what it saw last. ServerSentEvent takes it as id, as a text.",
+                   'id: 1, id: 2, id: 3', show([e.get("id") for e in events]))
+    for last, ids in ((2, [3]), (1, [2, 3])):
+        got = _ids(_events(c, "/items/feed", headers={"Last-Event-ID": str(last)}))
+        if got != ids:
+            query = "last_event_id" in show([p.get("name") for p in c.get("/openapi.json").json()["paths"]["/items/feed"]["get"].get("parameters", [])
+                                             if p.get("in") == "query"])
+            raise Fail(f"with the header Last-Event-ID: {last}, and without since, the feed should start after item {last}." +
+                       (" FastAPI looks for last_event_id in the address at the moment. Header() says that it is a header." if query else
+                        " That is one too many: the screen has seen this item." if got == [last, *ids] else ""), show(ids), show(got))
+    if _ids(_events(c, "/items/feed?since=1")) != [2, 3]:
+        raise Fail("since does not work any more: GET /items/feed?since=1 should still start after item 1.", "[2, 3]", show(_ids(_events(c, "/items/feed?since=1"))))
     return "Named events with ids: a screen that loses its connection picks up exactly where it left off."
 
 
-DESK = {"X-Desk-Key": "riverside-desk-7"}
+# The guard of the first version of this chapter's starter (before 24 December 2026). Workspaces from then keep it.
+DESK_KEY = {"X-Desk-Key": "riverside-desk-7"}
+WRITES = re.compile(r"\s*(INSERT|UPDATE|DELETE|REPLACE|WITH)\b", re.I)
 
 
-def _capstone():
-    mod = load("21-capstone")
-    c = client_for(mod)
-    item = body(c.post("/items", json={"title": "grey laptop bag", "station": "Tech Park"}, headers=DESK))
-    report = body(c.post("/reports", json={"title": "grey laptop bag", "contact": "98200 11111"}, headers=DESK))
-    return mod, c, item, report
+class PowerCut(Exception):
+    """Raised inside a request to see what the database keeps when a server stops halfway."""
+
+
+@contextlib.contextmanager
+def before_writes(engine, fn):
+    """Calls fn(n) just before the n-th statement that writes to this database. Gives back the counter."""
+    from sqlalchemy import event
+
+    count = [0]
+
+    def hook(conn, cursor, statement, parameters, context, executemany):
+        if WRITES.match(statement):
+            count[0] += 1
+            fn(count[0])
+
+    event.listen(engine, "before_cursor_execute", hook)
+    try:
+        yield count
+    finally:
+        event.remove(engine, "before_cursor_execute", hook)
+
+
+class Counter:
+    """The capstone app with a clerk who is signed in, and ways to look into its database and to disturb it."""
+
+    def __init__(self):
+        from fastapi.testclient import TestClient
+        from sqlalchemy import event
+
+        self.mod = load("21-capstone")
+        for name in ("engine", "Item", "Report", "Claim"):
+            if not hasattr(self.mod, name):
+                raise Fail(f"{name} is gone from 21-capstone/main.py. The check needs it: put it back.")
+        event.listen(self.mod.engine, "connect", lambda c, _: c.execute("PRAGMA synchronous = OFF"))  # do not wait for the disk
+        self.c = client_for(self.mod)
+        self.like_a_client = TestClient(self.mod.app, raise_server_exceptions=False)  # a crash is a 500 here
+        r = self.c.post("/token", data={"username": "meera", "password": "riverside-umbrella-42"})
+        self.clerk = "meera" if r.status_code == 200 else None
+        self.staff = {"Authorization": f"Bearer {body(r)['access_token']}"} if self.clerk else DESK_KEY
+
+    def post(self, path, want, what, json=None, headers=None):
+        """The answer's body, when the status is the wanted one. A crash is explained in one sentence."""
+        try:
+            r = self.c.post(path, json=json, headers=self.staff if headers is None else headers)
+        except Crash as crash:
+            says = str(crash.error)
+            hint = (" made_by must be the username of the clerk who is signed in: CurrentUser gives you the clerk."
+                    if "NOT NULL constraint failed: claim.made_by" in says else
+                    " The claim names an item or a report that is not there. Look for both first." if "FOREIGN KEY constraint failed" in says else
+                    _what_it_means(crash.error, "POST"))
+            raise Crash(what, crash.error, hint + ("" if str(want) in hint else f" It should answer {want}."))
+        if r.status_code in (404, 405) and isinstance(body(r), dict) and body(r).get("detail") in ("Not Found", "Method Not Allowed"):
+            route = "/claims/{claim_id}/collect" if path.endswith("/collect") else path
+            raise Fail(f"there is no POST {route} route yet.", str(want), str(r.status_code))
+        if want == 401 and r.status_code in (200, 201):
+            raise Fail(f"{what} was accepted. Write the route on the desk router: it asks every request for a token.", "401", str(r.status_code))
+        expect(r, want, what)
+        return body(r)
+
+    def item(self):
+        return self.post("/items", 201, "logging an item", {"title": "grey laptop bag", "station": "Tech Park"})["id"]
+
+    def report(self):
+        return self.post("/reports", 201, "filing a report", {"title": "grey laptop bag", "contact": "98200 11111"})["id"]
+
+    def claim(self, item, report, want, what, **more):
+        return self.post("/claims", want, what, {"item_id": item, "report_id": report}, **more)
+
+    def rows(self, item, report):
+        """What the database says now: the item's status, the report's status, and how many claims name either of them."""
+        from sqlmodel import Session, or_, select
+
+        with Session(self.mod.engine) as s:
+            Claim = self.mod.Claim
+            claims = s.exec(select(Claim).where(or_(Claim.item_id == item, Claim.report_id == report))).all()
+            it, rp = s.get(self.mod.Item, item), s.get(self.mod.Report, report)
+            return (it.status if it else None, rp.status if rp else None, len(claims))
+
+    def elsewhere(self, change):
+        """Runs change(session) on a connection of its own, as another copy of the server would. False: it was locked out."""
+        from sqlalchemy.exc import OperationalError
+        from sqlmodel import Session, create_engine
+
+        other = create_engine(self.mod.engine.url, connect_args={"timeout": 0.2, "check_same_thread": False})
+        try:
+            with Session(other) as s:
+                change(s)
+                s.commit()
+            return True
+        except OperationalError:
+            return False
+        finally:
+            other.dispose()
+
+    def meets_a_rival(self, call, change):
+        """Sends call() while a rival makes his change after the route has looked and just before it writes.
+        Gives back (did the rival get in, the route's answer)."""
+        won = []
+        with before_writes(self.mod.engine, lambda n: won.append(self.elsewhere(change)) if n == 1 else None):
+            r = call(self.like_a_client)
+        return bool(won and won[0]), r
+
+    def survives_a_power_cut(self, call, state, words):
+        """Stops the request before its first write, then before its second, and so on. Each time nothing may be kept."""
+        before = state()
+        for n in range(1, 20):
+            def cut(k, n=n):
+                if k == n:
+                    raise PowerCut(f"the server stopped before write {n}")
+
+            with before_writes(self.mod.engine, cut) as writes:
+                call(self.like_a_client)
+            if writes[0] < n:  # the request ended before its n-th write: every place was tried
+                return
+            if state() != before:
+                raise Fail(f"we stopped the server in the middle of the work, just before write number {n}, and the database kept "
+                           f"only half of it: {words(state())}. Make every change first, and commit once, at the end.",
+                           words(before), words(state()))
+
+    def at_the_same_moment(self, calls):
+        """Sends the calls from two threads at once and gives back their status codes, sorted."""
+        gate = threading.Barrier(len(calls))
+
+        def send(call):
+            gate.wait()
+            return call(self.like_a_client).status_code
+
+        with ThreadPoolExecutor(len(calls)) as pool:
+            return sorted(pool.map(send, calls))
+
+
+def _claim_words(rows):
+    return f"the item is {rows[0]}, the report is {rows[1]}, and there {'is' if rows[2] == 1 else 'are'} {rows[2]} claim{'' if rows[2] == 1 else 's'}"
+
+
+ONE_STEP = ("Reading the status and writing it are two steps, and another clerk fits between them. Let one UPDATE do both: "
+            "it changes the row only WHERE it still has the old status, and rowcount tells you if it did.")
 
 
 def ch21_claim_flow():
-    mod, c, item, report = _capstone()
-    r = c.post("/claims", json={"item_id": item["id"], "report_id": report["id"]}, headers=DESK)
-    if r.status_code in (404, 405) and isinstance(body(r), dict) and body(r).get("detail") in ("Not Found", "Method Not Allowed"):
-        raise Fail("there is no POST /claims route yet.", "201", str(r.status_code))
-    expect(r, 201, "POST /claims")
-    claim = body(r)
-    if claim.get("item_id") != item["id"] or claim.get("report_id") != report["id"] or not isinstance(claim.get("id"), int):
+    from sqlmodel import update
+
+    desk = Counter()
+    item, report = desk.item(), desk.report()
+    claim = desk.claim(item, report, 201, "POST /claims for an item that is held and a report that is open")
+    if not isinstance(claim, dict) or claim.get("item_id") != item or claim.get("report_id") != report or not isinstance(claim.get("id"), int):
         raise Fail("POST /claims should give back the saved claim with its id.", "a claim with id, item_id, report_id", show(claim))
-    with mod.Session(mod.engine) as s:
-        it, rp = s.get(mod.Item, item["id"]), s.get(mod.Report, report["id"])
-        if (it.status, rp.status) != ("claimed", "matched"):
-            raise Fail("after a claim the item should be claimed and the report matched, saved in the database.",
-                       "claimed, matched", f"{it.status}, {rp.status}")
-    r = c.post("/claims", json={"item_id": item["id"], "report_id": report["id"]}, headers=DESK)
-    expect(r, 409, "a second claim on the same item")
-    expect(c.post("/claims", json={"item_id": 999, "report_id": report["id"]}, headers=DESK), 404, "a claim on item 999")
-    expect(c.post("/claims", json={"item_id": item["id"], "report_id": report["id"]}), 401, "a claim without the desk key")
-    return "A claim that changes three rows in one commit, and refuses double claims with 409."
+    if desk.clerk and "made_by" in desk.mod.Claim.model_fields and claim.get("made_by") != desk.clerk:
+        raise Fail("made_by should be the username of the clerk who is signed in.", desk.clerk, show(claim.get("made_by")))
+    if desk.rows(item, report) != ("claimed", "matched", 1):
+        raise Fail("after a claim the item should be claimed and the report matched, with one claim, saved in the database.",
+                   _claim_words(("claimed", "matched", 1)), _claim_words(desk.rows(item, report)))
+
+    # What must be refused, and must change nothing
+    desk.claim(item, report, 409, "the same claim a second time")
+    free, waiting = desk.item(), desk.report()
+    for what, pair, want in (
+        ("a claim on item 999 (there is no such item)", (999, waiting), 404),
+        ("a claim on report 999 (there is no such report)", (free, 999), 404),
+        ("a claim on an item that is claimed already, with a new report", (item, waiting), 409),
+        ("a claim that gives a new item to a report that is matched already", (free, report), 409),
+    ):
+        desk.claim(*pair, want, what)
+        now = desk.rows(free, waiting)
+        if now != ("held", "open", 0):
+            raise Fail(f"{what} was refused with {want}, which is right, but something changed all the same. A refused claim "
+                       "leaves every row as it was.", _claim_words(("held", "open", 0)), _claim_words(now))
+    desk.claim(free, waiting, 401, "a claim without signing in", headers={})
+
+    # All or nothing
+    desk.survives_a_power_cut(lambda c: c.post("/claims", json={"item_id": free, "report_id": waiting}, headers=desk.staff),
+                              lambda: desk.rows(free, waiting), _claim_words)
+
+    # Two clerks at the same moment: first with a rival who comes between the look and the write, then for real
+    Item, Report, Claim = desk.mod.Item, desk.mod.Report, desk.mod.Claim
+
+    def rivals_claim(i, r):
+        def change(s):
+            s.exec(update(Item).where(Item.id == i).values(status="claimed"))
+            s.exec(update(Report).where(Report.id == r).values(status="matched"))
+            extra = {"made_by": "arjun"} if "made_by" in Claim.model_fields else {}
+            s.add(Claim(item_id=i, report_id=r, **extra))
+        return change
+
+    for thing in ("item", "report"):
+        i, r = desk.item(), desk.report()
+        theirs = (i, desk.report()) if thing == "item" else (desk.item(), r)
+        got_in, answer = desk.meets_a_rival(
+            lambda c: c.post("/claims", json={"item_id": i, "report_id": r}, headers=desk.staff), rivals_claim(*theirs))
+        want = 409 if got_in else 201
+        if got_in and answer.status_code == 201:
+            raise Fail(f"another clerk took the {thing} after your route had looked at it and before it wrote. Both were told 201, "
+                       f"and two claims now name one {thing}. {ONE_STEP}", "409", "201")
+        if answer.status_code != want:
+            crash = " When the database refuses the second claim with an IntegrityError, catch it and answer 409." if answer.status_code == 500 else ""
+            raise Fail(f"another clerk took the {thing} at the same moment, and your route answered {answer.status_code}. "
+                       f"It should be {want}.{crash}", str(want), f"{answer.status_code} {show(body(answer))}")
+    for number in range(1, 9):
+        i, reports = desk.item(), [desk.report(), desk.report()]
+        codes = desk.at_the_same_moment([
+            lambda c, r=r: c.post("/claims", json={"item_id": i, "report_id": r}, headers=desk.staff) for r in reports])
+        if codes != [201, 409]:
+            raise Fail(f"two clerks claimed one item at the same moment (try {number}), and the answers were {codes[0]} and {codes[1]}. "
+                       "One must get 201 and the other 409.", "201 and 409", f"{codes[0]} and {codes[1]}")
+    return "Three rows, all or nothing, and when two clerks claim one item at the same moment, exactly one of them gets it."
 
 
 def ch21_collect_item():
-    mod, c, item, report = _capstone()
-    r = c.post("/claims", json={"item_id": item["id"], "report_id": report["id"]}, headers=DESK)
-    if r.status_code != 201:
-        raise Fail("POST /claims does not work yet: finish claim_flow first.")
-    cid = body(r)["id"]
-    r = c.post(f"/claims/{cid}/collect", headers=DESK)
-    if r.status_code in (404, 405) and body(r).get("detail") in ("Not Found", "Method Not Allowed"):
-        raise Fail("there is no POST /claims/{claim_id}/collect route yet.", "200", str(r.status_code))
-    expect(r, 200, f"POST /claims/{cid}/collect")
-    from datetime import date as _d
-    if body(r).get("collected_on") != _d.today().isoformat():
-        raise Fail("collected_on should be today's date.", _d.today().isoformat(), show(body(r).get("collected_on")))
-    with mod.Session(mod.engine) as s:
-        if s.get(mod.Item, item["id"]).status != "returned":
-            raise Fail("after collecting, the item's status should be returned, saved in the database.")
-    expect(c.post(f"/claims/{cid}/collect", headers=DESK), 409, "collecting the same claim twice")
-    expect(c.post("/claims/999/collect", headers=DESK), 404, "collecting claim 999")
-    return "The umbrella went home: Lostdesk followed it from the shelf to its owner. Course complete."
+    from datetime import date
+
+    from sqlmodel import Session, update
+
+    desk = Counter()
+
+    def claimed():
+        try:
+            pair = desk.item(), desk.report()
+            return pair[0], desk.claim(*pair, 201, "POST /claims")["id"]
+        except Fail:
+            raise Fail("this task needs POST /claims, and it does not work yet: finish claim_flow first.")
+
+    Item, Claim, today = desk.mod.Item, desk.mod.Claim, date.today()
+
+    def rows(item, claim):
+        with Session(desk.mod.engine) as s:
+            return s.get(Item, item).status, s.get(Claim, claim).collected_on
+
+    def words(rows):
+        return f"the item is {rows[0]}, and collected_on is {rows[1] or 'empty'}"
+
+    item, claim = claimed()
+    answer = desk.post(f"/claims/{claim}/collect", 200, f"POST /claims/{claim}/collect")
+    if not isinstance(answer, dict) or answer.get("collected_on") != today.isoformat():
+        raise Fail("the answer should be the claim, with today's date in collected_on.", today.isoformat(), show(answer))
+    if rows(item, claim) != ("returned", today):
+        raise Fail("after collecting, the item should be returned and the claim should have today's date, saved in the database.",
+                   words(("returned", today)), words(rows(item, claim)))
+    desk.post(f"/claims/{claim}/collect", 409, "collecting the same claim twice")
+    desk.post("/claims/999/collect", 404, "collecting claim 999 (there is no such claim)")
+    item, claim = claimed()
+    desk.post(f"/claims/{claim}/collect", 401, "collecting without signing in", headers={})
+
+    def collect(c):
+        return c.post(f"/claims/{claim}/collect", headers=desk.staff)
+
+    desk.survives_a_power_cut(collect, lambda: rows(item, claim), words)
+    item, claim = claimed()
+
+    def rivals_visit(s):
+        s.exec(update(Claim).where(Claim.id == claim).values(collected_on=today))
+        s.exec(update(Item).where(Item.id == item).values(status="returned"))
+
+    got_in, answer = desk.meets_a_rival(collect, rivals_visit)
+    if got_in and answer.status_code == 200:
+        raise Fail("another clerk recorded the visit after your route had looked at the claim and before it wrote, and both were "
+                   "told 200. Let one UPDATE look and write: it sets collected_on only WHERE it is still empty.", "409", "200")
+    want = 409 if got_in else 200
+    if answer.status_code != want:
+        raise Fail(f"another clerk recorded the same visit at the same moment, and your route answered {answer.status_code}. "
+                   f"It should be {want}.", str(want), f"{answer.status_code} {show(body(answer))}")
+    for number in range(1, 5):
+        item, claim = claimed()
+        codes = desk.at_the_same_moment([collect, collect])
+        if codes != [200, 409]:
+            raise Fail(f"two clerks recorded one visit at the same moment (try {number}), and the answers were {codes[0]} and "
+                       f"{codes[1]}. One must get 200 and the other 409.", "200 and 409", f"{codes[0]} and {codes[1]}")
+    return "The bag went home: Lostdesk followed it from the shelf to its owner. Course complete."
 
 # ---------------------------------------------------------------- the table
 
@@ -1032,3 +2238,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    sys.stdout.flush()
+    os._exit(0)  # a learner's endless loop may still run in a thread; every result is printed, so nobody has to wait for it

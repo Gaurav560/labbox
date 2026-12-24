@@ -17,9 +17,9 @@ def test_unknown_item_is_404(client):
     assert response.json() == {"detail": "No item with that id"}
 
 
-# TODO (task override_db): these tests use the real database file, lostdesk.db. Add a pytest fixture that gives the
-# app a fresh in-memory database instead (app.dependency_overrides[get_session]), and use it in every test.
+# TODO (task override_db): the fixture client, above, lets the tests use the real database file, lostdesk.db. Change it,
+# so that every test gets a new, empty database in memory, and nothing of the swap is left in the app afterwards.
 
 
-# TODO (task write_tests): add tests that prove: POST /items answers 201 with the new item and its id; the new item
-# can be read back with GET /items/{id}; GET /items?station=... gives only that station's items.
+# TODO (task write_tests): add tests that prove: POST /items answers 201 with the new item, its id and the status held;
+# the new item can be read back with GET /items/{id}; GET /items?station=... gives only the items of that station.

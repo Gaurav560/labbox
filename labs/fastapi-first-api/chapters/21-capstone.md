@@ -1,145 +1,440 @@
 :::step{type=story title="From the shelf to its owner"}
 Here is the journey Lostdesk exists for. A cleaner finds a grey laptop bag at Tech Park and the desk logs it. That
-evening its owner files a report. The next morning a clerk sees the two match and records a **claim**. Two days later
-the owner comes to the desk with ID, collects the bag, and the claim is closed.
+evening its owner files a report. The next morning a clerk sees that the two match and records a **claim**. Two days
+later the owner comes to the desk with ID, collects the bag, and the claim is closed.
 
 Every chapter so far built one piece of that journey. Today you build the last two steps, the claim and the
-collection, in an app that uses a database, settings and a guard on every route, and then you learn what changes
-when Lostdesk runs for real.
+collection, in an app that already has a database, settings and sign-in. There is one catch, and it is the most
+interesting problem of the course: a metro has many desks, and sooner or later two clerks give the same umbrella to
+two different people, at the same moment.
 
 :::mission
-Add `POST /claims`, which matches an item to a report in one safe step, and `POST /claims/{claim_id}/collect`, which
-records the owner collecting it.
+Add `POST /claims`, which matches an item to a report and never gives one item to two people, and
+`POST /claims/{claim_id}/collect`, which records the owner collecting it.
 :::
 :::
 
-:::step{type=concept title="The capstone app" file="21-capstone/main.py" line="11-68"}
-This chapter's `main.py` brings together what the course built:
+:::step{type=concept title="The capstone app" file="21-capstone/main.py" line="15-83"}
+This chapter's folder brings together what the course built:
 
-| Piece | Chapter | In this file |
+| File | What is in it | From chapter |
 |---|---|---|
-| settings from the environment | 19 | `Settings`: `LOSTDESK_DATABASE_URL`, `LOSTDESK_DESK_KEY` |
-| tables with SQLModel | 12, 13 | `Item`, `Report` and the new `Claim` |
-| a session per request | 12 | `get_session`, `SessionDep` |
-| a guard as a dependency | 11 | `require_desk`, applied to **every** route at once: `FastAPI(dependencies=[...])` |
-| status codes and errors | 8 | 201, 404, 409 |
+| `main.py` | the tables, the input models with their rules, the session, the routes | 5, 7, 8, 12, 13 |
+| `signin.py` | password hashes, tokens, `POST /token` and `CurrentUser` | 16, 17 |
+| `settings.py` | `Settings`: `LOSTDESK_DATABASE_URL` and `LOSTDESK_SECRET_KEY` | 19 |
+| `test_claims.py` | a test in which two clerks race for one umbrella | 15 |
+| `lockers.py` | a small experiment for this chapter, not part of Lostdesk | |
 
-Each thing has a **status** that only moves forward:
+You will work in `main.py`; the other files are finished. (File uploads, background tasks and the live feed are left
+out to keep it short. They would join the same way, as more routes.)
 
-| | starts as | after a claim | after collection |
+**Who may call what.** The routes are split in two groups:
+
+| Route | Who may call it |
+|---|---|
+| `POST /reports` | anyone: a passenger who lost something has no account. The answer leaves out the phone number |
+| `POST /token` | staff, to sign in |
+| `GET /health` | anyone: the load balancer (chapter 2) asks every few seconds whether the server is alive |
+| `GET` and `POST /items`, `GET /reports`, `GET /claims`, and your two new routes | staff with a token |
+
+The second group hangs on a router of its own (line 83):
+
+```python
+desk = APIRouter(dependencies=[Depends(get_current_user)])
+```
+
+A dependency given to a router runs before **every** route of that router. A new route written with `@desk.get(...)` or
+`@desk.post(...)` is protected from its first day; nobody can forget the check. `/health` is on `app` on purpose: the load
+balancer has no token, and with a 401 it would decide that Lostdesk is down.
+
+**What can happen to a thing.** Each one has a **status** that only moves forward:
+
+| | starts as | after a claim | after the collection |
 |---|---|---|---|
 | item | `held` | `claimed` | `returned` |
 | report | `open` | `matched` | `matched` |
-| claim | | created, `collected_on` is null | `collected_on` is the date |
+| claim | | a new row; `made_by` is the clerk, `collected_on` is empty | `collected_on` is the date |
+:::
 
-A claim points at an item and a report with **foreign keys**, `Field(foreign_key="item.id")`: a column whose value
-must be the id of a row in another table. The database itself then guards the link.
+:::step{type=try title="Start it, sign in, log a bag" file="21-capstone/main.py" line="86-121"}
+If a server from another chapter is still running, stop it with **Ctrl + C**. Then start this one in the first terminal:
+
+```bash run
+cd /workspace/21-capstone && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+Wait for `Application startup complete.`, and leave it running: it restarts by itself each time you save. Open a second
+terminal (the **+** button) for the rest. First, the two groups of routes, without signing in:
+
+```bash run
+curl -s localhost:8000/health; echo; curl -s localhost:8000/items; echo
+```
+
+```text
+{"status":"ok"}
+{"detail":"Not authenticated"}
+```
+
+(`echo` only starts a new line, because an API's answer does not end with one.)
+
+If `/health` answers `{"detail":"Not Found"}` on your machine, another `main.py` is running. Look into the first
+terminal. If it says `Address already in use`, the server of an earlier chapter still runs: stop it, and start this one
+again. If not, your file comes from an older version of this chapter, with a shared desk key and no sign-in. Check
+accepts your work in that file too, but the commands here need the new one. **Reset lab**, in the menu **Machine**,
+brings it. That deletes your files of this lab (your passed tasks stay), so copy what you want to keep first.
+
+Now sign in as Meera, and keep her token in a file, so that every later command can use it:
+
+```bash run
+curl -s -X POST localhost:8000/token -d "username=meera&password=riverside-umbrella-42" | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])" > /tmp/meera
+```
+
+It prints nothing: the small piece of Python takes `access_token` out of the answer, and `>` writes it to `/tmp/meera`.
+Meera logs a bag, and its owner, who needs no token, files a report. (`--json` makes curl send a `POST` with a JSON body.)
+
+```bash run
+curl -s localhost:8000/items -H "Authorization: Bearer $(cat /tmp/meera)" --json '{"title": "grey laptop bag", "station": "Tech Park"}'; echo
+```
+
+```text
+{"station":"Tech Park","title":"grey laptop bag","id":1,"status":"held"}
+```
+
+```bash run
+curl -s localhost:8000/reports --json '{"title": "laptop bag, tiger sticker", "contact": "98200 11111"}'; echo
+```
+
+```text
+{"id":1,"title":"laptop bag, tiger sticker","status":"open"}
+```
+
+The owner's phone number is saved, but it is not in the answer. If you prefer buttons to curl, open the **Preview** at
+`/docs`, press **Authorize**, sign in there, and use **Try it out**.
+
+A token lives for 30 minutes. When a command answers `{"detail":"Could not check who you are"}`, run the sign-in command
+again.
+:::
+
+:::step{type=concept title="Links that the database guards" file="21-capstone/main.py" line="48-64"}
+A claim ties one item to one report. In the table, that is two columns:
+
+```python
+item_id: int = Field(foreign_key="item.id")
+report_id: int = Field(foreign_key="report.id")
+```
+
+A **foreign key** is a column whose value must be the id of a row in another table. PostgreSQL and most other databases
+check it on every save. SQLite is different: it writes the rule into the table, but it **ignores the rule** until a
+connection asks for it, so that programs from before the feature existed keep working. Its documentation says it in one
+sentence: "Foreign key constraints are disabled by default (for backwards compatibility), so must be enabled separately
+for each database connection."
+
+Lines 60 to 64 do that. `@event.listens_for(engine, "connect")` tells SQLAlchemy, the library under SQLModel, to call the
+function below it for every new connection, and the function sends SQLite one command:
+
+```python
+@event.listens_for(engine, "connect")
+def guard_foreign_keys(connection, _):
+    if IS_SQLITE:
+        connection.execute("PRAGMA foreign_keys = ON")
+```
+
+Now try to save a claim on an item and a report that do not exist. (`tail -4` shows the last lines of a long error.)
+
+```bash run
+cd /workspace/21-capstone && python -c "from main import *; s = Session(engine); s.add(Claim(item_id=999, report_id=999, made_by='meera')); s.commit()" 2>&1 | tail -4
+```
+
+```text
+sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+[SQL: INSERT INTO claim (item_id, report_id, made_by, collected_on) VALUES (?, ?, ?, ?)]
+[parameters: (999, 999, 'meera', None)]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+```
+
+The database refused. We changed `ON` to `OFF` and ran the same command: no error, and the table held a claim on nothing.
+
+A foreign key is a safety net, not an answer to a clerk: without a check of your own, an unknown id would reach the
+client as `500 Internal Server Error`. Your route looks first, and answers 404.
 :::
 
 :::step{type=concept title="All or nothing: one commit"}
-A claim changes three rows: the item becomes `claimed`, the report `matched`, and a new `Claim` row is added. What if
-the server stopped after the first change? An item marked claimed with no claim row to explain it.
+A claim changes three rows: the item becomes `claimed`, the report becomes `matched`, and a new `Claim` row is added.
+What if the server stopped after the first change? The database would hold an item marked as claimed, with no claim to
+explain it, and nobody would ever give it back.
 
-Databases solve this with **transactions**: changes made in one session are saved together by one `commit`, or not
-at all. So the route makes every change first, and commits once:
+Databases solve this with **transactions**: all changes made in one session are saved together by one `commit`, or not
+at all. Here is the idea on another example, moving an item to another desk. It also changes two rows, the item and a
+new line in a table of moves:
 
 ```python
-item.status, report.status = "claimed", "matched"
-db_claim = Claim(item_id=item.id, report_id=report.id)
-session.add_all([item, report, db_claim])
+item.station = "Riverside"
+session.add(item)
+session.add(Move(item_id=item.id, to="Riverside"))
+session.commit()        # both rows are saved here, or neither
+```
+
+A second `session.commit()` in the middle would break the promise: whatever happens between the two, the first half
+stays.
+
+What happens to changes that were never committed? When a route raises an exception, an `HTTPException` too, the `with
+Session(engine)` block in `get_session` ends, and the session is closed. Closing throws away everything that was not
+committed; databases call that a **rollback**. So a route may change a row, find a problem, and simply raise: the
+change is gone.
+:::
+
+:::step{type=concept title="Two clerks, one umbrella"}
+Your first idea for the claim is probably the rule from chapter 8: look first, then change. Read the item; if its status
+is not `held`, answer 409; otherwise change it. That is right for one clerk. Now let Meera at Riverside and Arjun at
+Airport claim the same umbrella for two different people, at the same moment. Press Play:
+
+:::trace{title="Look first, then change, twice at once"}
+| moment | Meera's request | Arjun's request | item 1 in the database |
+|---|---|---|---|
+| 1 | reads item 1: it is held | | held |
+| 2 | | reads item 1: it is held | held |
+| 3 | writes claimed, adds her claim, commits | | claimed |
+| 4 | | still believes it is held: writes claimed, adds his claim, commits | claimed |
+| 5 | gets 201 | gets 201 | claimed, for two people |
+:::
+
+Both checks were right when they were made. Between looking and changing, the world moved on. A bug like this, where the
+result depends on who is a little faster, is called a **race condition**. One commit does not help: each of the two
+commits was complete.
+
+It is not rare, either. We wrote the route that way, started the server, and let two clients claim the same item at the
+same moment, 40 times: **37 times both got 201**. (FastAPI runs `def` routes in a pool of threads, as chapter 18 showed,
+so two requests really do overlap.)
+
+A lock inside Python (`threading.Lock`) looks like a cure, and it is not one. In production several copies of Lostdesk
+run side by side, and each copy has its own lock. With two copies, 29 of 40 umbrellas still went to two people. The one
+thing that all copies share is the database, so the database has to decide.
+:::
+
+:::step{type=try title="Let the database decide" file="21-capstone/lockers.py" line="21-40"}
+`lockers.py` is a small experiment, apart from Lostdesk: station lockers, and two people who press the button for the
+same free locker at the same moment. It has two ways of taking a locker. The first one looks, then changes. The second
+one is this:
+
+```python
+result = session.exec(
+    update(Locker).where(Locker.id == locker_id, Locker.state == "free").values(state="taken")
+)
 session.commit()
+return result.rowcount == 1
 ```
 
-The checks come **before** any change: 404 if the item or report does not exist, 409 if the item is not `held` or the
-report not `open`. Check first, then change: the rule from chapter 14 of the JavaScript course and chapter 8 here.
-:::
+- `update(Locker)...` becomes one SQL statement: `UPDATE locker SET state='taken' WHERE id=? AND state='free'`. Looking
+  and changing are now **one step**, and the database lets only one writer at a time do it to a row. The second one
+  waits its turn.
+- When its turn comes, the locker is not `free` any more. The `where` matches nothing, and nothing is changed.
+- `rowcount` is the number of rows the statement changed: `1` means "it is yours", `0` means "you were too late".
 
-:::step{type=task task=claim_flow title="Your turn: POST /claims" file="21-capstone/main.py" line="94-96"}
-Add `POST /claims`, taking a `ClaimIn`:
+Run it. It holds 40 races for each way, which takes a few seconds:
 
-- an unknown item or report gives 404;
-- an item that is not `held`, or a report that is not `open`, gives 409 with a clear `detail`;
-- otherwise change both statuses, add a `Claim`, commit once, and give back the claim with status 201.
-
-Every request needs the header `X-Desk-Key: riverside-desk-7`: in `/docs`, every route now shows an `x-desk-key`
-field for it (the app-wide guard's parameter), or use curl with `-H`. The solution, after logging an item and a
-report:
+```bash run
+cd /workspace/21-capstone && python lockers.py
+```
 
 ```text
-POST /claims {"item_id": 1, "report_id": 1}   ->  {"collected_on":null,"item_id":1,"id":1,"report_id":1}
-the same claim again                         ->  {"detail":"Item 1 is already claimed"}
+check_then_change: 28 of 40 lockers were given to two people
+change_if_still_free: 0 of 40 lockers were given to two people
 ```
 
-Then press **Check**: it also looks inside the database for the two new statuses.
+Your first number will be another one: we ran it seven times and saw everything from 12 to 40. The second number was 0
+every time. This pattern has a name, a **conditional update**, and it works the same way for the last concert ticket, the
+last hotel room and the last umbrella.
 :::
 
-:::step{type=task task=collect_item title="Your turn: the owner collects" file="21-capstone/main.py" line="99-100"}
-Add `POST /claims/{claim_id}/collect`: an unknown claim gives 404; a claim already collected gives 409; otherwise the
-item becomes `returned` and `collected_on` becomes today's date (`date.today()`), saved in one commit. The solution:
+:::step{type=task task=claim_flow title="Your turn: POST /claims" file="21-capstone/main.py" line="124-127"}
+Add `POST /claims` to the `desk` router. It takes a `ClaimIn` and gives back the saved `Claim`, with status 201.
+`made_by` is the username of the clerk who is signed in; `CurrentUser` among the route's parameters gives you the clerk,
+as in chapter 17.
 
-```text
-POST /claims/1/collect  ->  {"collected_on":"2026-11-28","item_id":1,"id":1,"report_id":1}
-again                   ->  {"detail":"Claim 1 was collected on 2026-11-28"}
+What must be refused, and what the answer is:
+
+- the item or the report does not exist: 404;
+- the item is not `held` any more, or the report is not `open` any more: 409, with a `detail` that says so. This must also
+  hold when two clerks claim at the same moment, and with several copies of the server: exactly one of them gets 201, for
+  the item and for the report alike.
+
+What must be saved: the item is `claimed`, the report is `matched`, and there is one new claim. All of it in one commit.
+A claim that is refused changes nothing at all.
+
+`update` is already imported at the top. When your route is done, claim the bag for its owner:
+
+```bash run
+curl -s localhost:8000/claims -H "Authorization: Bearer $(cat /tmp/meera)" --json '{"item_id": 1, "report_id": 1}'; echo
 ```
 
-Then press **Check**.
+```text
+{"collected_on":null,"report_id":1,"item_id":1,"made_by":"meera","id":1}
+```
+
+(The keys may come in another order: a JSON object has no fixed order, and clients read it by name.) Run the same command
+again, and it is refused. The words of `detail` are yours to choose:
+
+```text
+{"detail":"Item 1 is not held any more"}
+```
+
+Then press **Check**. It claims things that do not exist, stops the server in the middle of a claim to see what the
+database keeps, and lets a second clerk claim at the worst possible moment.
+:::
+
+:::step{type=try title="Race your own route" file="21-capstone/test_claims.py" line="18-33"}
+A race that shows up only now and then needs a test, so that nobody breaks it again next year. `test_claims.py` signs in
+two clerks, logs an umbrella, and sends two claims for it from two threads. It does that ten times, with a database of
+its own in a temporary folder. The rule is its last line: one 201 and one 409, every time.
+
+```bash run
+cd /workspace/21-capstone && python -m pytest -q test_claims.py
+```
+
+```text
+.                                                                        [100%]
+1 passed in 4.08s
+```
+
+With a route that looks first and then changes, the same test stopped in the second race:
+
+```text
+>               assert sorted(answers) == [201, 409], f"race {number}: one clerk must get 201 and the other 409"
+E               AssertionError: race 2: one clerk must get 201 and the other 409
+E               assert [201, 201] == [201, 409]
+```
+
+Look at the number: the first race had gone well. That is why such bugs reach production. One quiet try on your own
+laptop proves nothing.
+:::
+
+:::step{type=task task=collect_item title="Your turn: the owner collects" file="21-capstone/main.py" line="130-132"}
+Add `POST /claims/{claim_id}/collect` to the `desk` router. The owner is at the desk, and the clerk presses the button:
+
+- the item becomes `returned`, the claim's `collected_on` becomes today's date (`date.today()`), in one commit, and the
+  answer is the claim;
+- an unknown claim gives 404;
+- a claim that was collected before gives 409. Two clerks may press the button at the same moment here too: one gets 200,
+  the other 409.
+
+It is the same pattern again, with one new detail. This time "still free" means that `collected_on` is **empty**. An
+empty column holds `NULL` in SQL, and `NULL` is not equal to anything, not even to another `NULL`. SQL has its own words
+for the question, `IS NULL`, and SQLModel writes it with `is_`:
+
+```python
+select(Report).where(col(Report.contact).is_(None))     # the reports without a contact
+```
+
+(`col(...)` tells your editor that this is a column and not a plain value; you met it in chapter 13.)
+
+```bash run
+curl -s -X POST localhost:8000/claims/1/collect -H "Authorization: Bearer $(cat /tmp/meera)"; echo; curl -s localhost:8000/items -H "Authorization: Bearer $(cat /tmp/meera)"; echo
+```
+
+```text
+{"collected_on":"2026-12-23","report_id":1,"item_id":1,"made_by":"meera","id":1}
+[{"station":"Tech Park","title":"grey laptop bag","id":1,"status":"returned"}]
+```
+
+You will see today's date. The bag has gone home. Then press **Check**.
 :::
 
 :::step{type=concept title="Going live: fastapi run"}
-`fastapi dev` is for working: it watches files and restarts, and listens only inside the machine by default. In
-production you start Lostdesk with `fastapi run`, which does neither, and can start several **worker** processes so
-that more than one CPU core serves requests:
+`fastapi dev` is for working: it watches your files and restarts. In production you use `fastapi run`, which does
+neither, listens on every address by default, and can start several **workers**: copies of Lostdesk, each a process of
+its own, so that more than one processor core serves requests. Stop the server in the first terminal with **Ctrl + C**,
+and start it again this way:
+
+```bash run
+cd /workspace/21-capstone && fastapi run main.py --port 8000 --workers 2
+```
+
+```text
+ ▕  Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+ ▕  Started parent process [19544]
+ ▕  Started server process [19691]
+ ▕  Waiting for application startup.
+ ▕  Application startup complete.
+ ▕  Started server process [19690]
+ ▕  Waiting for application startup.
+ ▕  Application startup complete.
+```
+
+"Application startup complete" appears twice, once for each copy. Your token still works, and so does the claim: we sent
+40 pairs of claims to two workers, and every pair got one 201 and one 409.
+
+**The same bug, at start-up.** Lostdesk creates its tables when it starts (`lifespan`, line 77), and now two copies start
+at the same moment. `create_all` looks which tables exist, and then creates the missing ones. Look first, then change! We
+started two workers on a fresh, empty database 49 times, and 5 times it ended like this:
+
+```text
+    sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) table report already exists
+...
+ ▕  Application startup failed. Exiting.
+...
+ ▕  Child process [27242] failed to start, stopping the parent process.
+```
+
+Both copies saw no `report` table, both tried to create it, one lost, and the whole server stopped. Start it again and it
+works, because now the tables exist. A bug that appears in one start out of ten, and only with an empty database, is easy
+to miss.
+
+The cure is to create the tables **once, before** the workers start, as a step of its own:
 
 ```bash
+python -c "from main import SQLModel, engine; SQLModel.metadata.create_all(engine)"
 fastapi run main.py --port 8000 --workers 2
 ```
 
-We ran the capstone that way, with a brand-new database file, and saw something worth knowing:
+We did that 12 times with an empty database, and all 12 starts went well. Real projects use migrations for this step; they
+can also change tables that hold data already (chapter 12's deep dive).
+:::
 
-```text
- ⚡️ Starting FastAPI in production mode
-...
-INFO:     Started parent process [2031]
-INFO:     Started server process [2033]
-INFO:     Started server process [2034]
-...
-sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) table item already exists
-...
-ERROR:    Application startup failed. Exiting.
-...
-ERROR:    Child process [2033] failed to start, stopping the parent process.
+:::step{type=concept title="The same app on PostgreSQL" file="21-capstone/main.py" line="56-57"}
+SQLite keeps everything in one file on one machine, and lets one writer in at a time. When several machines run Lostdesk,
+they need a database server that all of them can reach, and PostgreSQL is the usual choice. Moving there takes two steps:
+
+```bash
+pip install "psycopg[binary]"
+LOSTDESK_DATABASE_URL=postgresql://lostdesk:the-password@db.example:5432/lostdesk fastapi run main.py --port 8000
 ```
 
-Each worker is a separate copy of Lostdesk, and each ran the lifespan's `create_all` at the same moment. Both saw "no
-item table", both tried to create it, one lost the race, and the whole server stopped. Run it again and it starts,
-because the tables now exist: a bug that appears only on a fresh database is exactly the kind that reaches
-production. The fix is to create or change tables **once, before** the workers start (with migrations, chapter 12's
-deep dive), not inside every worker. And with several workers, use a database built for many writers at once, like
-PostgreSQL: `LOSTDESK_DATABASE_URL=postgresql://...`, no code change.
+1. **The driver.** Python has SQLite built in. For PostgreSQL it needs a **driver**, the package that speaks the
+   database's language: `psycopg`. Without it, Lostdesk stops with `ModuleNotFoundError: No module named 'psycopg'`.
+2. **The address**, in the environment. `settings.py` reads it, and no line of code changes.
+
+The second step works only because `main.py` is ready for it. `check_same_thread` is an option of SQLite; given to
+PostgreSQL, it is an error: `invalid connection option "check_same_thread"`. That is why line 57 sends it only when the
+address starts with `sqlite`. When you move an app of your own, look for such places first.
+
+There is no PostgreSQL in this lab, so these two lines are for reading. We did run them, with PostgreSQL 19 and this
+chapter's finished app, and then raced it: 40 pairs of claims at the same moment, once with one worker and once with
+two. Every pair got one 201 and one 409. The route that looks first and then changes gave the item away twice in 40 of 40.
 :::
 
 :::step{type=concept title="A checklist for real deployments"}
 FastAPI's "Deployment" pages walk through these ideas. As a checklist for Lostdesk:
 
-| Concern | What Lostdesk does |
+| Concern | What to do |
 |---|---|
-| HTTPS | a proxy in front (a cloud load balancer, Caddy, Nginx) serves HTTPS and passes requests on |
-| settings and secrets | environment variables, read by `Settings` (chapter 19); the token secret never in code |
-| start-up | `fastapi run`, tables migrated before it starts |
-| more traffic | several workers per machine, several machines behind the load balancer |
+| HTTPS | a proxy in front (a cloud load balancer, Caddy, Nginx) serves HTTPS and passes the requests on |
+| settings and secrets | environment variables, read by `settings.py`. `LOSTDESK_SECRET_KEY` gets a long random value, the same one for every copy: anyone who knows it can make tokens |
+| start-up | tables created or migrated first, then `fastapi run` |
+| more traffic | several workers on a machine, several machines behind the load balancer |
 | shared data | one database for all of them, never files on one machine |
-| health | `GET /health` (chapter 2) for the load balancer |
-| restarts | a process manager or container platform restarts a crashed server |
+| two at once | rules that must hold are decided by the database, in one statement |
+| health | the load balancer asks `GET /health`, which needs no token |
+| restarts | a process manager or a container platform restarts a server that crashed |
 
-Containers are the usual package. FastAPI's "FastAPI in Containers" page builds an image with a few lines like:
+Containers are the usual package. FastAPI's "FastAPI in Containers" page builds an image with a few lines like these:
 
 ```text
 FROM python:3.12
 WORKDIR /code
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app ./app
-CMD ["fastapi", "run", "app/main.py", "--port", "80"]
+COPY . .
+CMD ["fastapi", "run", "main.py", "--port", "80"]
 ```
 
 (LabBox itself runs every lab machine, including this one, as a container.)
@@ -147,45 +442,60 @@ CMD ["fastapi", "run", "app/main.py", "--port", "80"]
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-The server stops right after `item.status = "claimed"`, before `commit`. What is in the database?
+The server loses power after the item was changed to `claimed`, but before `session.commit()`. What is in the database?
 :::
-- [ ] The item is claimed, with no claim row
-- [x] Nothing changed: without a commit, the transaction is thrown away
+- [ ] The item is claimed, and the claim row is missing
+- [x] Exactly what was there before the request
+- [ ] The item is claimed, and the claim row has empty columns
 :::explain
-That is why the route changes everything first and commits once: all or nothing.
+Changes that were not committed are thrown away together: the item is still `held`, the report still `open`. That is why
+the route makes every change first and commits once.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-Why did two workers fail on a fresh database?
+`UPDATE item SET status='claimed' WHERE id=7 AND status='held'` ran without an error, and `rowcount` is 0. What happened?
 :::
-- [ ] fastapi run cannot use SQLite
-- [x] Both ran create_all at the same moment, and one tried to create a table the other had just made
+- [ ] The database was busy, so the route should send the same statement again
+- [ ] Item 7 was changed, but the change is not visible before the commit
+- [x] No row matched: item 7 does not exist, or it is not held any more
 :::explain
-Each worker is its own process with its own lifespan. Schema changes belong before start-up, run once.
+An `UPDATE` that matches nothing is not an error; it simply changes no rows. The route has to look at `rowcount` and
+answer 409 itself. (The unknown id was sorted out before, with 404.)
 :::
 :::
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-Which command belongs in production?
+Two workers start on an empty database, and the server stops with "table item already exists". What is the right cure?
 :::
-- [ ] `fastapi dev main.py`
-- [x] `fastapi run main.py`
+- [x] Create the tables in a step of its own, before the workers start
+- [ ] Use one worker for ever, because SQLite cannot serve two processes
+- [ ] Remove `create_all`, because `fastapi run` creates missing tables by itself
 :::explain
-`dev` watches files and restarts for you while you work; `run` is the steady production server.
+Each worker is a process with its own lifespan, and both ran `create_all` at the same moment. Done once, before they
+start, there is nothing left to race for. SQLite can serve several processes; it lets one of them write at a time.
 :::
 :::
 
 :::step{type=deep-dive title="Where to go from here"}
+**A second belt.** You can also let the table itself refuse a second claim, with
+`item_id: int = Field(foreign_key="item.id", unique=True)`. Then even a route that forgets the rule cannot save two
+claims for one item: the database raises an `IntegrityError`, and the route turns it into a 409. Many teams use both, the
+conditional update for a clear answer and the unique column for safety.
+
+**Try it yourself.** Clerks make mistakes. Write `DELETE /claims/{claim_id}`, for supervisors only (chapter 17), which
+puts the item back to `held` and the report back to `open`, and add a test for it to `test_claims.py`.
+
 You know the FastAPI that real services are made of. Next steps, in LabBox and beyond:
 
 - **LabBox's Forward Deployed Engineer course** builds Claimdesk, an insurance claims assistant, on FastAPI, with an
   AI model behind it: everything from this course, used on a real-world kind of job.
 - **FastAPI's Advanced User Guide** covers what this course left out: WebSockets, custom responses, OpenAPI
   callbacks, sub-applications.
-- **Alembic** for migrations, and **PostgreSQL** (LabBox's SQL course) for a database many servers share.
+- **Alembic** for migrations, and **PostgreSQL** for a database that many servers share. LabBox's **Postgres on call**
+  course goes deep into transactions, locks and races.
 
 And the shelf of umbrellas from chapter 1? Every one of them now has a way home.
 :::
@@ -194,12 +504,13 @@ And the shelf of umbrellas from chapter 1? Every one of them now has a way home.
 You can now:
 
 - Build a FastAPI service from the first route to a tested, secured, documented API with a real database.
-- Design a flow with statuses that move forward, checks before changes, and one commit for related changes.
-- Run it in production with `fastapi run` and workers, and explain why schema changes happen before start-up.
-- Plan a deployment: HTTPS, settings from the environment, a shared database, health checks and containers.
+- Design a flow with statuses that move forward, and save changes that belong together with one commit.
+- Recognise a race condition, and let one conditional `UPDATE` and its `rowcount` decide who was first.
+- Run the app in production with `fastapi run` and workers, and explain why tables are created before they start.
+- Move it to PostgreSQL with a driver and an address, and plan the rest: HTTPS, secrets, health checks, containers.
 
 :::photo{src="/lesson-images/fastapi/fa-21-sketch.webp" alt="Sketchnote: Capstone: claims, and going live. Check first, then make every change and commit once: all or nothing. In production, fastapi run with workers. Flow: item held, claim: item claimed, report matched, one commit, owner collects, item returned. Remember: A foreign key links a claim to its item and report; Without a commit, nothing is saved; Create tables once, before the workers start; HTTPS, settings and a shared database for production." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. Add one line of your own: change the row only if it is still held, and look at `rowcount`.
 :::
 
 That is FastAPI, all twenty-one chapters. Lostdesk began as two routes over a dictionary; it ends as a service that

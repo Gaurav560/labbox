@@ -20,52 +20,80 @@ JPEG or PNG of up to 2 MB and saves it.
 :::
 :::
 
-:::step{type=concept title="Reading a header" file="10-files/main.py" line="27-32"}
-A header is a parameter like any other, with `Header()` to say where it comes from:
-
-```python
-x_desk_key: Annotated[str | None, Header()] = None
-```
-
-Python names cannot contain `-`, and HTTP headers usually do. So FastAPI translates: the parameter `x_desk_key` reads
-the header `X-Desk-Key` (underscores become hyphens; capitals do not matter in header names). In `/openapi.json` the
-solution's parameter is listed as `{"name": "x-desk-key", "in": "header", "required": false, ...}`.
-
-With the default `None`, a missing header is not a 422: your code decides. Here it decides 401 Unauthorized, the
-status for "you have not shown who you are" (chapter 17 makes this proper):
-
-```bash
-curl -s -i -X POST localhost:8000/items -d "title=red scarf&station=University"
-```
-
-```text
-HTTP/1.1 401 Unauthorized
-...
-{"detail":"Only staff at a desk can log items"}
-```
-
-and with the header, `-H "X-Desk-Key: riverside-desk-7"`, the same request gives `{"id":3,"title":"red scarf",
-"station":"University","photo":null}`. (Both captured from the solution.)
-:::
-
-:::step{type=concept title="Form fields instead of JSON" file="10-files/main.py" line="28-30"}
+:::step{type=concept title="Form fields instead of JSON" file="10-files/main.py" line="27-35"}
 Look at `log_found_item`'s parameters in this chapter: `Annotated[str, Form(min_length=3)]`. The desk's old kiosk
 sends a plain web form, not JSON. A web **form** sends its fields as `title=red+scarf&station=University`, with the
 header `content-type: application/x-www-form-urlencoded`, the format browsers have used since the early web.
-`Form()` tells FastAPI to read a field from there. (`curl -d "a=1&b=2"` sends exactly this.)
+`Form()` tells FastAPI to read a field from there. `curl -d "a=1&b=2"` sends exactly this.
 
-Sending JSON to a form route does not work: we posted `{"title": ..., "station": ...}` as JSON to the starter, and both
-fields came back `"missing"` in a 422, `"loc":["body","title"]`. FastAPI looked in the form and found nothing. Form
-reading needs the package `python-multipart`, which the lab image has; chapter 16's login form uses it again.
+Form reading needs the package `python-multipart`, which the lab image has; chapter 16's login form uses it again.
 :::
 
-:::step{type=task task=desk_header title="Your turn: the desk key" file="10-files/main.py" line="31"}
-Add the `X-Desk-Key` header to `log_found_item`. When it is missing or is not `DESK_KEY`, answer **401** with a
-`detail`; with the right key, log the item as before (201).
+:::step{type=try title="Anyone can log an item" file="10-files/main.py" line="27-35"}
+Stop the server of the last chapter (**Ctrl + C** in its terminal), and start this chapter's Lostdesk there:
 
-Then press **Check**. The usual slip, tried: naming the parameter `desk_key`. That reads a header called `Desk-Key`,
-so the `X-Desk-Key` the desk sends is never seen, and every request gets your 401, even with the right key. The
-parameter's name decides the header's name.
+```bash run
+cd /workspace/10-files && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+In the second terminal, log an item with the form, and then try the same two fields as JSON:
+
+```bash run
+curl -s -w "  %{http_code}\n" -d "title=red scarf&station=University" localhost:8000/items
+curl -s -w "  %{http_code}\n" --json '{"title": "red scarf", "station": "University"}' localhost:8000/items
+```
+
+```text
+{"id":3,"title":"red scarf","station":"University","photo":null}  201
+{"detail":[{"type":"missing","loc":["body","title"],"msg":"Field required","input":null},{"type":"missing","loc":["body","station"],"msg":"Field required","input":null}]}  422
+```
+
+The form works, and nobody asked who we are. The JSON does not work: FastAPI looked in a form for the two fields, and
+found no form.
+:::
+
+:::step{type=concept title="Reading a header"}
+A header is a parameter like any other, with `Header()` to say where it comes from. A browser, for example, sends the
+languages its user reads in a header called `Accept-Language`. A station screen could greet people with it:
+
+```python
+from fastapi import Header
+
+@app.get("/greeting")
+def greeting(accept_language: Annotated[str | None, Header()] = None):
+    ...
+```
+
+Python names cannot contain `-`, and HTTP headers usually do. So FastAPI translates: the parameter `accept_language`
+reads the header `Accept-Language`. Underscores become hyphens, and capitals do not matter in header names.
+
+The default decides what happens when the header is missing. Without a default, FastAPI answers 422 by itself. With
+`= None`, your function runs, and your code decides. A door that wants a key should say **401 Unauthorized**, the status
+for "you have not shown who you are" (chapter 17 makes this proper).
+:::
+
+:::step{type=task task=desk_header title="Your turn: the desk key" file="10-files/main.py" line="27-35"}
+Let `log_found_item` read the header `X-Desk-Key`. When it is missing, or is not `DESK_KEY`, answer **401** with a
+`detail`. With the right key, log the item as before (201). When it works, this is what three desks get, one without a
+key, one that guesses, and one that knows it:
+
+```bash run
+curl -s -w "  %{http_code}\n" -d "title=red scarf&station=University" localhost:8000/items
+curl -s -w "  %{http_code}\n" -d "title=red scarf&station=University" -H "X-Desk-Key: guess" localhost:8000/items
+curl -s -w "  %{http_code}\n" -d "title=red scarf&station=University" -H "X-Desk-Key: riverside-desk-7" localhost:8000/items
+```
+
+```text
+{"detail":"Only staff at a desk can log items"}  401
+{"detail":"Only staff at a desk can log items"}  401
+{"id":3,"title":"red scarf","station":"University","photo":null}  201
+```
+
+(The words of the `detail` are yours to choose.) Then press **Check**.
+
+The usual slip, tried: naming the parameter `desk_key`. That reads a header called `Desk-Key`, so the `X-Desk-Key` the
+desk sends is never seen, and every request gets your 401, even with the right key. The parameter's name decides the
+header's name.
 :::
 
 :::step{type=concept title="Uploading a file"}
@@ -81,73 +109,119 @@ FastAPI hands you an uploaded file as an **`UploadFile`**:
 | `photo.content_type` | the type the client **claims**, like `image/png` |
 | `await photo.read()` | the bytes |
 
-The parameter name is the form field's name: `photo: UploadFile` reads the part called `photo`. `read()` must be
-awaited, so the route is written `async def` (chapter 18 explains `async` and `await` in full; for now: write
-`async def` and `await photo.read()`).
+The parameter's name is the form field's name: a parameter called `photo` reads the part called `photo`. `read()` must
+be awaited, so the route is written `async def`. (Chapter 18 explains `async` and `await` in full. For now: write
+`async def` for the function, and `await` before `read()`.)
 :::
 
-:::step{type=try title="Send a photo with curl"}
-This chapter's folder has a tiny photo to send, `umbrella.png`: a 16 by 16 grey square, 77 bytes. We sent it to the
-solution:
+:::step{type=example title="Worked example: the night shift's list"}
+This is not in your project. After the last train, the night shift writes down what it found and uploads the list as a
+text file:
 
-```bash
-curl -s -F "photo=@umbrella.png;type=image/png" localhost:8000/items/1/photo
+```python
+LISTS = Path("lists")
+
+
+@app.post("/shifts/{shift_id}/list")
+async def upload_list(shift_id: int, sheet: UploadFile):
+    data = await sheet.read()
+    LISTS.mkdir(exist_ok=True)
+    path = LISTS / f"{shift_id}.txt"
+    path.write_bytes(data)
+    return {"filename": sheet.filename, "type": sheet.content_type, "size": len(data), "saved_as": str(path)}
 ```
+
+1. `data` holds the bytes of the file, so `len(data)` is its size.
+2. `Path` comes from Python's `pathlib`. `mkdir(exist_ok=True)` makes the folder if it is not there yet, `/` joins a
+   folder and a name, and `write_bytes` writes the file.
+3. The name on disk comes from the shift's number, not from the client.
+
+We sent a list of three lines with `curl -F "sheet=@/tmp/night.txt" localhost:8000/shifts/7/list`:
 
 ```text
-{"item_id":1,"filename":"umbrella.png","saved_as":"photos/1.png","size":77}
+{"filename":"night.txt","type":"text/plain","size":29,"saved_as":"lists/7.txt"}
 ```
 
-`-F` sends a multipart form; `@umbrella.png` means "the contents of this file"; `;type=image/png` sets its content
-type. Then a text file, `curl -s -i -F "photo=@notes.txt" ...`:
+`-F` sends a multipart form, and `@/tmp/night.txt` means "the contents of this file". curl took `text/plain` from the
+ending `.txt`. This route takes any file of any size. Yours will be more careful.
+:::
 
-```text
-HTTP/1.1 415 Unsupported Media Type
-...
-{"detail":"Send a JPEG or PNG photo"}
-```
-
-curl guessed `text/plain` from the `.txt` ending, and the route refused it. **415 Unsupported Media Type** is the
-status for "I do not accept this kind of content"; **413 Content Too Large** for "too big".
+:::step{type=predict title="Guess first"}
+:::question
+A phone sends a file with the name `../main.py`. What can happen in a route that saves under `photo.filename`?
+:::
+- [x] It writes over your `main.py`
+- [ ] It saves `main.py` inside `photos/`
+- [ ] It answers 415, because of the ending `.py`
+:::explain
+`photos/../main.py` is the file `main.py` in the folder above `photos/`. Nothing checks the name for you, and the type is
+a separate claim: the same phone can say `image/png`. Anything from the client is input to check, and that includes a
+file's name.
+:::
 :::
 
 :::step{type=concept title="Never trust what the client says about a file"}
 Three rules for every upload, and the reasons behind them:
 
 1. **Check the type.** `content_type` is only what the client claims, but refusing everything that is not even
-   claimed to be an image stops most mistakes. (The deep dive shows how to check the bytes themselves.)
-2. **Check the size.** Without a limit, one 4 GB upload fills the server's disk or memory. Lostdesk allows 2 MB:
-   `len(data) > MAX_PHOTO_BYTES`.
-3. **Choose the file name yourself.** A client's file name can be anything, including `../../main.py`, which would
-   overwrite your code if you saved under it. Lostdesk saves as `photos/<item_id>.png`: a name it controls.
+   claimed to be an image stops most mistakes. The status for "I do not accept this kind of content" is **415
+   Unsupported Media Type**. (The deep dive shows how to check the bytes themselves.)
+2. **Check the size.** Without a limit, one 4 GB upload fills the server's disk or memory. Lostdesk allows 2 MB,
+   `MAX_PHOTO_BYTES`. The status for "too big" is **413 Content Too Large**.
+3. **Choose the file name yourself.** You just saw why. We tried it with a route that saves under `photo.filename`: a
+   file sent with the name `../victim.py` landed outside `photos/`, right next to `main.py`. Lostdesk saves as
+   `photos/<item_id>.png`, a name it controls.
 :::
 
 :::step{type=task task=upload_photo title="Your turn: a checked upload" file="10-files/main.py" line="38-40"}
-Add `POST /items/{item_id}/photo` with a parameter `photo: UploadFile`:
+Add `POST /items/{item_id}/photo`, which takes an uploaded file in the field `photo`:
 
 - an unknown item gives **404**;
 - anything but `image/jpeg` or `image/png` gives **415** (`PHOTO_TYPES` maps them to `jpg` and `png`);
 - more than 2 MB gives **413**;
-- otherwise save the bytes as `photos/<item_id>.<ext>`, set the item's `"photo"` to that path, and give back
-  `{"item_id": 1, "filename": "umbrella.png", "saved_as": "photos/1.png", "size": 77}`.
+- otherwise save the bytes as `photos/<item_id>.<ext>`, set the item's `"photo"` to that path, and give back the item's
+  id, the uploaded name, the path and the size.
+
+This chapter's folder has a tiny photo to send, `umbrella.png`: a 16 by 16 grey square, 77 bytes. When your route works,
+send it, and look at the item afterwards:
 
 ```bash run
-cd /workspace/10-files && curl -s -F "photo=@umbrella.png;type=image/png" localhost:8000/items/1/photo
+cd /workspace/10-files
+curl -s -w "  %{http_code}\n" -F "photo=@umbrella.png" localhost:8000/items/1/photo
+curl -s localhost:8000/items/1; echo
 ```
 
-(with this chapter's server running). Then press **Check**.
+```text
+{"item_id":1,"filename":"umbrella.png","saved_as":"photos/1.png","size":77}  200
+{"id":1,"title":"black umbrella","station":"Riverside","photo":"photos/1.png"}
+```
 
-The usual slip: `def` instead of `async def` with `await photo.read()`. Python refuses to even load the file:
-`'await' outside async function`. Make the route `async def`.
+Then a text file, and a "photo" of 3 million bytes, which is really a file full of zeros:
+
+```bash run
+echo "just a note" > /tmp/notes.txt; head -c 3000000 /dev/zero > /tmp/huge.png
+curl -s -w "  %{http_code}\n" -F "photo=@/tmp/notes.txt" localhost:8000/items/1/photo
+curl -s -w "  %{http_code}\n" -F "photo=@/tmp/huge.png" localhost:8000/items/1/photo
+```
+
+```text
+{"detail":"Send a JPEG or PNG photo"}  415
+{"detail":"The photo is larger than 2 MB"}  413
+```
+
+Then press **Check**.
+
+Two usual slips. `def` instead of `async def`: with `await` in it, Python refuses to even load the file, `'await' outside
+async function`. And saving the file before the checks: a refused upload must not replace the photo that is there.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Which header does the parameter `x_request_id: Annotated[str | None, Header()] = None` read?
 :::
-- [ ] `x_request_id`
-- [x] `X-Request-Id` (in any capitals)
-- [ ] `Request-Id`
+- [ ] `x_request_id`, exactly as it is written
+- [ ] `Request-Id`, without the `X`
+- [x] `X-Request-Id`, in any capitals
 :::explain
 Underscores become hyphens, and header names ignore capitals.
 :::
@@ -155,13 +229,14 @@ Underscores become hyphens, and header names ignore capitals.
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-Why save an upload as `photos/<item_id>.png` instead of under `photo.filename`?
+A route has `x_desk_key: Annotated[str, Header()]`, with no default. A request comes without that header. What happens?
 :::
-- [ ] Shorter names are faster
-- [x] The client controls `filename`; a name like `../../main.py` could overwrite files
-- [ ] PNG files must be named by number
+- [x] FastAPI answers 422; your code never runs
+- [ ] Your code runs, and `x_desk_key` is `None`
+- [ ] FastAPI answers 401, because a key is missing
 :::explain
-Anything from the client is input to check, and that includes a file's name.
+A parameter without a default is required, wherever it comes from. That is why your route gives the header the default
+`None`: then your code runs and can answer 401 itself.
 :::
 :::
 
@@ -169,22 +244,30 @@ Anything from the client is input to check, and that includes a file's name.
 :::question
 An upload is 5 MB, over the 2 MB limit. Which status fits?
 :::
-- [ ] 415
-- [x] 413
-- [ ] 422
+- [ ] 415 Unsupported Media Type
+- [x] 413 Content Too Large
+- [ ] 422 Unprocessable Content
 :::explain
-413 is "content too large"; 415 is "wrong kind of content".
+413 speaks about the size. 415 is for the wrong kind of content, and 422 for values that break a rule of your route.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: checking the bytes, and where photos really live"}
-**Magic bytes.** Every PNG file starts with the same eight bytes, `89 50 4E 47 0D 0A 1A 0A` (the middle three spell
-`PNG`); a JPEG starts with `FF D8 FF`. Checking `data[:8]` catches a text file renamed to `.png` and sent as
+**Magic bytes.** Every PNG file starts with the same eight bytes, `89 50 4E 47 0D 0A 1A 0A` (the second to the fourth
+spell `PNG`); a JPEG starts with `FF D8 FF`. Checking `data[:8]` catches a text file renamed to `.png` and sent as
 `image/png`. Libraries like Pillow go further and actually open the image.
 
-**Big uploads.** `await photo.read()` loads the whole file into memory before you can check its size. For large
-files, read in chunks (`await photo.read(64 * 1024)` in a loop) and stop as soon as the limit is passed, or let the
-proxy in front of the server refuse oversized bodies first.
+**Big uploads.** When your function starts, the whole file has already arrived: small ones wait in memory, bigger ones in
+a temporary file on disk. So your 413 protects your `photos/` folder, but not the road to it. Since version 0.164
+(November 2026) FastAPI can stop a body on its way, with a limit in bytes for one route, a router or the whole app:
+
+```python
+@app.post("/items/{item_id}/photo", max_body_size=3 * 1024 * 1024)
+```
+
+It counts the bytes as they come in, stops reading when there are too many, and answers `Content Too Large` with 413. We
+allow 3 MB here for a photo of 2 MB, because the wrapping of a multipart body counts too. Without this setting there is
+no limit at all. Many teams also let the proxy in front of the server refuse oversized bodies.
 
 **Where photos live.** A folder on the server is fine for learning. Real services put files in object storage (such
 as Amazon S3) and keep only the address in the database, so any number of servers can share them.

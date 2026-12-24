@@ -59,7 +59,7 @@ class Item(SQLModel, table=True):
 
 `ItemCreate`, just above it, is the input model: what staff may send (a title of 3 to 60 characters and a station).
 It is a plain `SQLModel` without `table=True`, so it is only a Pydantic model. Under the hood SQLModel uses
-**SQLAlchemy**, Python's standard database toolkit since 2006.
+**SQLAlchemy**, Python's best-known database toolkit, first released in 2006.
 :::
 
 :::step{type=concept title="The engine, the session, and yield" file="12-database/main.py" line="25-33"}
@@ -108,60 +108,108 @@ app = FastAPI(lifespan=lifespan)
 ```
 
 Code before `yield` runs at start-up; code after it would run at shutdown. `create_all` creates every table class it
-knows about, and skips tables that already exist. (FastAPI's SQL tutorial still uses an older `@app.on_event
-("startup")` hook; `lifespan` is the newer, recommended way, from the docs' "Lifespan Events" page.)
-:::
+knows about, and skips tables that already exist.
 
-:::step{type=try title="The SQL behind your Python" file="12-database/main.py" line="25"}
-SQLModel writes SQL for you, but it is not magic. With `echo=True` added to `create_engine`, the engine prints every
-statement it sends. We did that with the solution, sent one `POST` and one `GET`, and kept the important lines:
-
-```text
-CREATE TABLE item (
-	id INTEGER NOT NULL,
-	title VARCHAR NOT NULL,
-	station VARCHAR NOT NULL,
-	status VARCHAR NOT NULL,
-	PRIMARY KEY (id)
-)
-CREATE INDEX ix_item_title ON item (title)
-COMMIT
-INSERT INTO item (title, station, status) VALUES (?, ?, ?)
-[generated in 0.00013s] ('red scarf', 'University', 'held')
-COMMIT
-SELECT item.id, item.title, item.station, item.status
-FROM item
-WHERE item.id = ?
-[generated in 0.00012s] (1,)
-```
-
-The table, the index on `title`, and the row, inserted with its values sent separately (the `?` marks) so that a
-title can never be mistaken for SQL. After the commit, `session.refresh` ran a `SELECT` to read back the `id` that
-SQLite chose. Try `echo=True` yourself; then take it out again, because it is very talkative.
-:::
-
-:::step{type=example title="Worked example: saving a report"}
-This is not in your project. Saving a row always follows the same four steps:
+There is a newer way to say the same. Since version 0.166 (9 December 2026), a dependency can live as long as the whole
+app, and FastAPI's SQL tutorial now creates its tables like this:
 
 ```python
-@app.post("/reports", status_code=201)
-def create_report(report: ReportCreate, session: SessionDep) -> Report:
-    db_report = Report.model_validate(report)   # 1. input model -> table row
-    session.add(db_report)                       # 2. put it in the session
-    session.commit()                             # 3. save: INSERT, then COMMIT
-    session.refresh(db_report)                   # 4. read back what the database set (the id)
-    return db_report
+def create_db_and_tables():
+    SQLModel.metadata.create_all(engine)
+
+
+app = FastAPI(dependencies=[Depends(create_db_and_tables, scope="lifespan")])
 ```
 
-Reading one row by its primary key is one line, `session.get(Report, report_id)`, which gives the row or `None`.
+We tried it with Lostdesk, and it does the same job. This course keeps the `lifespan` function: it is still supported,
+and it is what you will meet in most FastAPI projects, because it has been there since 2023. In older code you may also
+see `@app.on_event("startup")`. That one is deprecated: it still works, but new code should not use it.
+:::
+
+:::step{type=try title="An empty table in a real file" file="12-database/main.py" line="25-47"}
+Stop the server of the last chapter (**Ctrl + C** in its terminal), and start this chapter's Lostdesk there:
+
+```bash run
+cd /workspace/12-database && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+`GET /items` is already in the file. It asks the database for every row; chapter 13 takes its line of code apart. In the
+second terminal, call it, and look for the database file:
+
+```bash run
+curl -s localhost:8000/items; echo
+ls -l /workspace/12-database/lostdesk.db
+```
+
+```text
+[]
+-rw-r--r-- 1 learner learner 12288 Dec 23 21:55 /workspace/12-database/lostdesk.db
+```
+
+No items yet, but a real file of 12,288 bytes. Nobody made it by hand: the lifespan function created it, with one empty
+table inside.
+:::
+
+:::step{type=example title="Worked example: saving a report, with its SQL" file="12-database/save_report.py" line="31-38"}
+Saving a row always follows the same four steps. `save_report.py` does them once for another table, the reports of
+passengers, without a server:
+
+```python
+with Session(engine) as session:
+    row = Report.model_validate(report)  # 1. from the input model to a table row
+    session.add(row)                     # 2. put it into the session
+    session.commit()                     # 3. save it: INSERT, then COMMIT
+    session.refresh(row)                 # 4. read it back, with the id the database chose
+```
+
+SQLModel writes the SQL for you, but it is not magic. This script prints every statement that the engine sends:
+
+```bash run
+cd /workspace/12-database && python3 save_report.py
+```
+
+It begins with two questions, whether the table is there already (we left them out here). Then:
+
+```text
+CREATE TABLE report (
+	id INTEGER NOT NULL,
+	title VARCHAR NOT NULL,
+	contact VARCHAR NOT NULL,
+	PRIMARY KEY (id)
+)
+   CREATE INDEX ix_report_title ON report (title)
+   COMMIT
+--- before the commit, the id is None
+   BEGIN (implicit)
+   INSERT INTO report (title, contact) VALUES (?, ?)
+   [generated in 0.00013s] ('grey laptop bag', '98200 11111')
+   COMMIT
+   BEGIN (implicit)
+   SELECT report.id, report.title, report.contact
+FROM report
+WHERE report.id = ?
+   [generated in 0.00020s] (1,)
+--- after the refresh, the id is 1
+```
+
+Read it from the top: the table, its index on `title`, and then the row. The values travel separately, in place of the
+`?` marks, so a title can never be mistaken for SQL. After the commit, `session.refresh` runs a `SELECT` to read back
+the `id` that SQLite chose.
+
+Run the script a second time. There is no `CREATE TABLE` any more, and the id is 2: the first report is still in the
+file `reports.db`.
+
+Your own app can print its SQL too, with `create_engine(..., echo=True)`. It is very talkative, so take it out again
+when you have seen enough.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 You log a red scarf, then save `main.py` so the server restarts. What does `GET /items` show?
 :::
+- [x] The red scarf: it is in `lostdesk.db`
 - [ ] An empty list: a restart wipes everything
-- [x] The red scarf: it is in lostdesk.db
+- [ ] An error: the table `item` exists already
 :::explain
 The row is in the file, not in the program's memory. The lifespan's `create_all` skips the existing table, and the
 data is still there.
@@ -170,40 +218,71 @@ data is still there.
 
 :::step{type=task task=create_found title="Your turn: save a row" file="12-database/main.py" line="50-51"}
 Add `POST /items`: it takes an `ItemCreate`, saves it as an `Item` row, and gives back the row with its new id and
-status 201. The solution answered:
+status 201. The session comes in as a parameter, as in `list_items`. When it works:
 
-```text
-201 {"title":"red scarf","station":"University","status":"held","id":1}
+```bash run
+curl -s -w "  %{http_code}\n" --json '{"title": "red scarf", "station": "University"}' localhost:8000/items
 ```
 
-(The keys come back in the order SQLModel stores them: the inherited fields first, `id` last. JSON objects have no
-meaningful order, so clients never rely on it.) Start this chapter's server from `/workspace/12-database`, try it in
-`/docs`, then press **Check**. The check also opens `lostdesk.db` and looks for your row.
-
-The usual slip, tried: forgetting `session.commit()`. Nothing is saved, and `session.refresh` then has nothing in
-the database to read back. The client gets 500, and the terminal ends with:
-
 ```text
-sqlalchemy.exc.InvalidRequestError: Instance '<Item at 0x781f3e63f750>' is not persistent within this Session
+{"title":"red scarf","station":"University","status":"held","id":1}  201
 ```
 
-"Not persistent" means "not saved in the database yet". (The `0x...` number is a memory address and differs every
-run.) Add the commit before the refresh.
+Your keys may stand in another order, even from one start of the server to the next: SQLModel does not promise one. JSON
+objects have no meaningful order, so clients never rely on it. And your id grows with every `POST`, because the file
+keeps them all.
+
+Now the point of the whole chapter. Stop the server with **Ctrl + C**, start it again, and ask for all items:
+
+```bash run
+curl -s localhost:8000/items; echo
+```
+
+```text
+[{"title":"red scarf","station":"University","status":"held","id":1}]
+```
+
+The scarf survived. Then press **Check**. The check also opens `lostdesk.db` and looks for your row.
+
+Two usual slips, both tried:
+
+- No `session.commit()`. Nothing is saved, and `session.refresh` then has nothing in the database to read back. The
+  client gets 500, and the terminal ends with `sqlalchemy.exc.InvalidRequestError: Instance '<Item at 0x79f763bd23f0>' is
+  not persistent within this Session`. "Not persistent" means "not saved in the database". (The `0x...` number is a
+  memory address and differs every run.)
+- No `session.refresh(...)`. This one is quieter. The row is saved, but the answer is an empty object, `{}`: after a
+  commit, the object forgets its values until they are read again.
 :::
 
 :::step{type=task task=read_found title="Your turn: read a row" file="12-database/main.py" line="54"}
-Add `GET /items/{item_id}`: `session.get(Item, item_id)`, or 404 when it gives `None`. Then press **Check**.
+Add `GET /items/{item_id}`: it gives back one row, or 404 when there is no row with that id.
+
+To find one row by its primary key, a session has the method `get`. It takes the table's class and the id, and gives
+the row, or `None`: `session.get(Report, 1)` would give the first report of the last example. When yours works:
+
+```bash run
+curl -s -w "  %{http_code}\n" localhost:8000/items/1
+curl -s -w "  %{http_code}\n" localhost:8000/items/999
+```
+
+```text
+{"title":"red scarf","station":"University","status":"held","id":1}  200
+{"detail":"No item with that id"}  404
+```
+
+Then press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Why is `id` typed `int | None` in the table model?
 :::
-- [ ] Some items have no id
-- [x] It is None until the database chooses it on INSERT
-- [ ] SQLite cannot store integers
+- [ ] Because some found items never get an id
+- [ ] Because a client may send `null` for it
+- [x] Because the database chooses it later
 :::explain
-A new `Item` object has no id yet. After `commit` and `refresh`, it holds the number SQLite gave the row.
+A new `Item` object has no id yet, so it is `None`. After `commit` and `refresh`, it holds the number SQLite gave the
+row. Every row in the table has one.
 :::
 :::
 
@@ -211,9 +290,9 @@ A new `Item` object has no id yet. After `commit` and `refresh`, it holds the nu
 :::question
 When does the code after `yield` in `get_session` run?
 :::
-- [ ] Before the route
 - [x] After the response has been sent
-- [ ] Only when the server stops
+- [ ] Before the route, to get ready for it
+- [ ] When the server stops, for all sessions at once
 :::explain
 A dependency with `yield` wraps the request: set-up before, clean-up after.
 :::
@@ -223,9 +302,9 @@ A dependency with `yield` wraps the request: set-up before, clean-up after.
 :::question
 What does `session.commit()` do?
 :::
-- [ ] Reads the row back
-- [x] Saves everything added to the session to the database
-- [ ] Closes the session
+- [ ] It reads the row back, with its new id
+- [ ] It closes the session for good
+- [x] It saves what was added to the session
 :::explain
 Until the commit, nothing is written to the file. `refresh` reads back; the end of the `with` block closes.
 :::
@@ -237,9 +316,10 @@ does nothing: the new column is never added. Real projects change their tables w
 that each make one change (`ALTER TABLE item ADD COLUMN shelf ...`), run in order; Alembic is the usual tool for
 SQLAlchemy and SQLModel.
 
-**Other databases.** The engine's URL decides the database. `postgresql://user:password@host/lostdesk` points the
-same code at PostgreSQL, the usual choice when many servers share one database; only the URL and a driver package
-change.
+**Other databases.** The engine's URL decides the database. `postgresql://user:password@host/lostdesk` points the same
+models and the same queries at PostgreSQL, the usual choice when many servers share one database. Two more things have
+to change: Python needs a driver for it (`pip install "psycopg[binary]"`), and `connect_args` must go, because
+`check_same_thread` is an option of SQLite and PostgreSQL refuses it. Chapter 21 does this move properly.
 :::
 
 :::step{type=recap title="What you can do now"}

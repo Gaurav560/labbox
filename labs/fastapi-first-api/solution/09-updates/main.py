@@ -1,5 +1,5 @@
 """Lostdesk, chapter 9: changing and removing items with PUT, PATCH and DELETE."""
-from enum import Enum
+from enum import StrEnum
 
 from fastapi import FastAPI, HTTPException, Response, status
 from pydantic import BaseModel
@@ -7,7 +7,7 @@ from pydantic import BaseModel
 app = FastAPI()
 
 
-class Line(str, Enum):
+class Line(StrEnum):
     red = "red"
     blue = "blue"
     green = "green"

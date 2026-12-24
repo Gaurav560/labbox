@@ -3,7 +3,7 @@ Chapter 13's `main.py` is about a hundred lines, and it only knows about items. 
 and live updates, and it would pass a thousand. Two people changing it at once would trip over each other, and
 finding the route you want would mean scrolling for a long time.
 
-Every real FastAPI service is split up the same way: one file for the models, one for the database, and a **router**
+Most real FastAPI services are split up in the same way: one file for the models, one for the database, and a **router**
 for each subject, with a short `main.py` that puts the pieces together. FastAPI's docs call it "Bigger Applications".
 Today Lostdesk becomes a package.
 
@@ -13,8 +13,8 @@ a name, a version and a one-line summary.
 :::
 :::
 
-:::step{type=concept title="The new shape of Lostdesk"}
-This chapter's folder holds a **package** called `app`, a folder of Python files with an `__init__.py` in it (an
+:::step{type=concept title="The new shape of Lostdesk" file="14-bigger-app/app/main.py" line="1-21"}
+This chapter's folder holds a **package** called `app`: a folder of Python files with an `__init__.py` in it (an
 empty file that marks the folder as a package):
 
 ```text
@@ -29,17 +29,43 @@ empty file that marks the folder as a package):
       items.py       every route about found items
 ```
 
-Each file has one job, and its first line says which. Files import from each other with **relative imports**: in
-`routers/items.py`, `from ..database import SessionDep` means "from the `database` module one level up". The two
-dots climb from `routers` to `app`.
+Each file has one job, and its first line says which. What stood in one file in chapter 13 is now spread over four. (To
+keep them short, `items.py` has only three of the item routes: log one, list all, read one.)
 
-Starting it changes slightly: tell `fastapi dev` where the app is.
+The files import from each other with **relative imports**. In `routers/items.py`, the line
+`from ..database import SessionDep` means "from the module `database`, one level up". One dot is the folder that the file
+is in (`routers`), and the second dot climbs one level, to `app`.
+:::
+
+:::step{type=try title="Start a package, and use the report routes" file="14-bigger-app/app/main.py" line="24-52"}
+Starting the app changes a little: tell `fastapi dev` where `main.py` is now. Stop the server of the last chapter
+(**Ctrl + C** in its terminal), and start this chapter's Lostdesk there:
 
 ```bash run
 cd /workspace/14-bigger-app && fastapi dev app/main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
 ```
 
-The banner says `Using import string: app.main:app`: the module `app.main`, the variable `app`.
+One of the first lines says `Using import string: app.main:app`. Read it as "the module `app.main`, and in it the variable
+`app`".
+
+A passenger lost a laptop bag. In the second terminal, send her report, and read it back:
+
+```bash run
+curl -s -w "  %{http_code}\n" --json '{"title": "grey laptop bag", "station": "Tech Park", "contact": "98200 11111"}' localhost:8000/reports
+curl -s -w "  %{http_code}\n" localhost:8000/reports/1
+```
+
+```text
+{"title":"grey laptop bag","station":"Tech Park","id":1,"status":"open"}  201
+{"title":"grey laptop bag","station":"Tech Park","id":1,"status":"open"}  200
+```
+
+It works, and the contact stays private. But the three report routes still stand in `main.py`, between the parts that put
+the app together. Open `/docs` in the Preview, and you see the difference: the item routes have a heading of their own,
+**items**, and the report routes stand under **default**, where everything without a group ends up.
+
+Keep these two commands in mind. When you have moved the routes, they must give the same answers: the people who call an
+API should never notice that you tidied up behind it.
 :::
 
 :::step{type=concept title="A router is a small app" file="14-bigger-app/app/routers/items.py" line="1-30"}
@@ -59,11 +85,11 @@ def read_item(item_id: int, session: SessionDep) -> ItemPublic:
     ...
 ```
 
-An **`APIRouter`** works exactly like `app`: the same decorators, the same parameters, dependencies and response
-models. Two arguments save repetition:
+An **`APIRouter`** works like `app`: the same decorators, the same parameters, dependencies and response models. Two
+arguments save repetition:
 
 - `prefix="/items"` goes in front of every path in the file, so `"/{item_id}"` becomes `/items/{item_id}`, and `""`
-  becomes `/items` itself.
+  becomes `/items` itself. A prefix starts with a slash and does not end with one.
 - `tags=["items"]` groups the routes under an "items" heading in `/docs`.
 
 On its own a router does nothing. `main.py` includes it:
@@ -72,13 +98,14 @@ On its own a router does nothing. `main.py` includes it:
 app.include_router(items.router)
 ```
 
-That one line adds all of the router's routes to the app, with their prefix and tags.
+That one line gives the app all of the router's routes, with their prefix and tags.
 :::
 
 :::step{type=example title="Worked example: a stations router"}
-This is not in your project. A third subject, stations, would get its own file, `app/routers/stations.py`:
+This file is not in your project. A third subject, stations, would get its own file, `app/routers/stations.py`:
 
 ```python
+"""Every route about stations. main.py includes this router under /stations."""
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/stations", tags=["stations"])
@@ -91,88 +118,138 @@ def list_stations():
     return {"stations": STATIONS}
 ```
 
-and two changes in `main.py`: `from .routers import items, reports, stations`, then
-`app.include_router(stations.router)`. Nothing else in the app has to change.
+Then `main.py` needs two changes, one word in an import and one new line:
+
+```python
+from .routers import items, stations
+
+app.include_router(stations.router)
+```
+
+We added it to Lostdesk for a moment, and asked for `/stations`:
+
+```text
+{"stations":["Airport","Old Market","Riverside","Tech Park","University"]}
+```
+
+Nothing else in the app had to change. That is the point of routers: a new subject is a new file, and the old files stay
+as they are.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-A router has `prefix="/reports"`, and a route `@router.get("/{report_id}")`. Which path does it answer?
+A router has `prefix="/reports"`, and somebody writes `@router.get("/reports/{report_id}")` in it. Which path does the app
+answer?
 :::
-- [ ] `/{report_id}`
-- [x] `/reports/{report_id}`
-- [ ] `/reports`
+- [ ] `/reports/{report_id}`: FastAPI sees that the prefix is there already
+- [x] `/reports/reports/{report_id}`
+- [ ] None: the server stops with an error
 :::explain
-The prefix goes in front of every path in the router.
+The prefix goes in front of every path in the router, whatever the path says. We tried it: no error and no warning, and a
+request for `/reports/1` gives 404. So inside a router, write only what comes **after** the prefix.
 :::
 :::
 
-:::step{type=task task=reports_router title="Your turn: a reports router" file="14-bigger-app/app/main.py" line="29-30"}
-The three report routes still live in `app/main.py`. Move them:
+:::step{type=task task=reports_router title="Your turn: a reports router" file="14-bigger-app/app/main.py" line="29-52"}
+The three report routes still live in `app/main.py`. Move them into a file of their own:
 
-1. create `app/routers/reports.py` with `router = APIRouter(prefix=..., tags=[...])`, prefix `/reports` and tag
-   `reports`, and the three routes on `router` (paths `""` and `"/{report_id}"`);
-2. in `main.py`, import it next to `items` and include it;
-3. delete the old report routes and their imports from `main.py`.
+1. Create `app/routers/reports.py`, with a router that has the prefix `/reports` and the tag `reports`, and with the
+   three routes on it. (In the **Files** panel, click the folder `routers`, and then the button **New file**. Or in the
+   terminal: `touch /workspace/14-bigger-app/app/routers/reports.py` makes an empty one.)
+2. In `main.py`, import the new module next to `items`, and include its router.
+3. Remove the old report routes from `main.py`, and the imports that only they needed.
 
-`items.py` is the model to copy. Afterwards `/docs` shows a **reports** section, and `POST /reports` still answers
-201 without the contact. Then press **Check**.
+`items.py` shows what the new file looks like from the first line to the last. While you are in the middle of it, the
+server restarts after every save and may complain. That is normal: a half-moved route is broken. Look again after step 3.
 
-The usual slip, tried: steps 1 and 2 without step 3. Both copies of each route exist (the app held two routes for
-`/reports`), the old ones without a tag win in `/docs`, and the server prints `UserWarning: Duplicate Operation ID
-read_report_reports__report_id__get` when the docs are built. The check looks at the tags and asks you to remove the
-old routes.
-:::
+When it works, the same commands as before give the same answers, only with the next id for the new report:
 
-:::step{type=concept title="The API's name tag" file="14-bigger-app/app/main.py" line="18-19"}
-The top of `/docs` still says **FastAPI** and **0.1.0**: the defaults. The `FastAPI(...)` call takes the API's own
-details:
-
-```python
-app = FastAPI(
-    title="Lostdesk",
-    version="1.0.0",
-    summary="The lost-property API of a city metro.",
-    lifespan=lifespan,
-)
+```bash run
+curl -s -w "  %{http_code}\n" --json '{"title": "blue school bag", "station": "Airport", "contact": "98200 22222"}' localhost:8000/reports
+curl -s -w "  %{http_code}\n" localhost:8000/reports/1
+curl -s -w "  %{http_code}\n" localhost:8000/reports/99
 ```
 
-They go into `/openapi.json`, where tools and people read them. From the solution:
+```text
+{"title":"blue school bag","station":"Airport","id":2,"status":"open"}  201
+{"title":"grey laptop bag","station":"Tech Park","id":1,"status":"open"}  200
+{"detail":"No report with that id"}  404
+```
+
+Reload `/docs` in the Preview: now there is a **reports** heading, with three routes. Then press **Check**.
+
+Two usual slips, both tried:
+
+- Steps 1 and 2 without step 3. Now every report route exists twice. The answers look right, but in `/docs` the reports
+  still stand under **default**, and the terminal of the server prints, for each of the three:
+  `UserWarning: Duplicate Operation ID create_report_reports_post for function create_report at
+  /workspace/14-bigger-app/app/main.py`. The end of the line tells you where the second copy is.
+- Steps 1 and 3 without the include. Nothing complains, but `/reports` gives `{"detail":"Not Found"}`.
+:::
+
+:::step{type=concept title="The API's name tag"}
+Look at the top of `/docs`. It says **FastAPI** and **0.1.0**. Those are only the defaults, and every new app has them.
+The `FastAPI(...)` call takes the details of your own API. Here is another one, an API that knows the timetable of the
+metro. It needs no server and no file; Python can run it from the command line:
+
+```bash run
+python3 -c "
+from fastapi import FastAPI
+app = FastAPI(title='Timetable', version='2.3.0', summary='When does the next train leave?')
+print(app.openapi()['info'])"
+```
+
+```text
+{'title': 'Timetable', 'summary': 'When does the next train leave?', 'version': '2.3.0'}
+```
+
+`app.openapi()` is the same description that `/docs` reads from `/openapi.json`. Programs read it too, for example the
+ones that write client code for an API.
+
+The `version` is the version of **your** API, not FastAPI's. Teams raise it when the API changes, so the people who call
+it know what to expect.
+:::
+
+:::step{type=task task=app_metadata title="Your turn: a name and a version" file="14-bigger-app/app/main.py" line="18-19"}
+Give the app the title `Lostdesk`, the version `1.0.0`, and a `summary`: one line that says what this API is for. Keep
+`lifespan=lifespan` in the brackets as well. When it works:
+
+```bash run
+curl -s localhost:8000/openapi.json | python3 -c "import json, sys; print(json.load(sys.stdin)['info'])"
+```
 
 ```text
 {'title': 'Lostdesk', 'summary': 'The lost-property API of a city metro.', 'version': '1.0.0'}
 ```
 
-The `version` is **your** API's version, not FastAPI's. Teams raise it when the API changes, so the people who call it
-know what to expect.
-:::
+Your summary will have other words. Reload `/docs` too: the name tag is at the top. Then press **Check**.
 
-:::step{type=task task=app_metadata title="Your turn: a name and a version" file="14-bigger-app/app/main.py" line="18-19"}
-Give the app the title `Lostdesk`, the version `1.0.0` and a one-line `summary`. Keep `lifespan=lifespan`. Reload
-`/docs`, then press **Check**.
+The usual slip: `lifespan=lifespan` gets lost while you type the new arguments. The server starts and `/docs` looks fine,
+but nobody creates the tables. In a fresh folder, the first request for `/items` then gives 500, and the terminal says
+`sqlite3.OperationalError: no such table: item`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-What does `from ..database import SessionDep` mean inside `app/routers/items.py`?
+`app/routers/items.py` says `from ..database import SessionDep`. Where does Python look?
 :::
-- [ ] Import from a module called `..database`
-- [x] Import from the `database` module one package up, in `app`
-- [ ] Import from the folder above `14-bigger-app`
+- [ ] In a module `database` next to `items.py`, in `routers`
+- [ ] In a folder `database` outside `14-bigger-app`
+- [x] In the module `database` one level up, in `app`
 :::explain
-One dot is the current package (`routers`); two dots go one level up (`app`).
+One dot is the folder of the file itself (`routers`). Two dots go one level up (`app`), and there is `database.py`.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-You create a router file but forget `app.include_router(...)`. What happens to its routes?
+You write a router file, but forget `app.include_router(...)`. What does a request for one of its paths get?
 :::
-- [ ] They work anyway
-- [x] They do not exist: every path gives 404
-- [ ] The server refuses to start
+- [x] 404: the app does not know these routes
+- [ ] 500: the app finds the file, but cannot use it
+- [ ] The normal answer: every file in `routers` is loaded
 :::explain
-A router is only a collection of routes until the app includes it.
+A router is only a collection of routes until the app includes it. The folder name `routers` means nothing to FastAPI.
 :::
 :::
 
@@ -180,25 +257,32 @@ A router is only a collection of routes until the app includes it.
 :::question
 What does `tags=["reports"]` change?
 :::
-- [ ] The paths
-- [x] How /docs groups the routes
-- [ ] Who may call them
+- [ ] The paths: each one gets `/reports` in front
+- [x] The headings in `/docs`
+- [ ] Who is allowed to call the routes
 :::explain
-Tags are for documentation: they group routes under headings in `/docs` and in `/openapi.json`.
+Tags are for people who read the documentation: they group routes under headings in `/docs`, and stand in
+`/openapi.json`. The paths come from the prefix.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: router dependencies, and circular imports"}
 **Dependencies for a whole router.** `APIRouter(prefix="/admin", dependencies=[Depends(require_desk)])` guards every
-route in the file with one line: chapter 11's guard, applied to a group.
+route in the file with one line: chapter 11's guard, applied to a group. Since FastAPI 0.167 (December 2026) the short name
+works there too: `dependencies=[DeskDep]`. We tried both: without the key every route of the router answered 401.
 
-**Circular imports.** If `models.py` imported from `routers/items.py` while `items.py` imported from `models.py`,
-Python would stop with an `ImportError` about a partially initialised module. The layout of this chapter avoids it by
-pointing every arrow one way: routers import models and the database; `main.py` imports routers; nothing imports
-`main.py`.
+**Circular imports.** If `models.py` imports something from `routers/items.py`, while `items.py` imports from
+`models.py`, each file waits for the other. Python stops:
 
-**Where to stop.** A package like this comfortably holds dozens of routers. Beyond that, teams split by service
-rather than by file, and that is an architecture question, not a FastAPI one.
+```text
+ImportError: cannot import name 'Item' from partially initialized module 'app.models' (most likely due to a circular import)
+```
+
+The layout of this chapter avoids it, because every arrow points one way: routers import the models and the database,
+`main.py` imports the routers, and nothing imports `main.py`.
+
+**Where to stop.** A package like this has room for dozens of routers. When it still becomes too much, teams split it into
+several services, each with its own app. That is a question of architecture, no longer one of FastAPI.
 :::
 
 :::step{type=recap title="What you can do now"}

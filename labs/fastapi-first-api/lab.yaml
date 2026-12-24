@@ -2,7 +2,7 @@ id: fastapi-first-api
 version: 2
 title: "FastAPI"
 subtitle: Build Lostdesk, the lost-property API of a city metro, from your first route to a tested, secured service.
-description: 'Learn FastAPI from your first route, following the official tutorial at FastAPI 0.165: path and query
+description: 'Learn FastAPI from your first route, following the official tutorial at FastAPI 0.168: path and query
   parameters, validation, Pydantic models, responses and errors, files, dependencies, a real database with SQLModel,
   bigger applications, testing, passwords and tokens, background tasks, middleware, settings and live updates. One
   running project, Lostdesk, the API behind the lost-property office of a city metro, grows chapter by chapter.'
@@ -24,15 +24,17 @@ before_you_start:
     lists, so you should be comfortable writing small functions with them. The course explains everything about the web
     (HTTP, JSON, status codes) from the start.
   needs:
-  - know: Python functions, lists and dictionaries
-    why: Every route is a function that returns a dictionary or a list, which FastAPI sends as JSON.
+  - know: Python functions, lists and dictionaries, and a for inside square brackets
+    why: Every route is a function that returns a dictionary or a list, which FastAPI sends as JSON. A search keeps the
+      items that match, in one line.
     lab: python-basics
-    where: chapters 2, 8 and 9 (Your first functions, Lists, Dictionaries)
-  - know: Classes, and type hints like name str
-    why: FastAPI reads your type hints to check the data, and request bodies are small classes (Pydantic models).
+    where: chapters 2, 8, 9 and 11 (Your first functions, Lists, Dictionaries, Sorting and comprehensions)
+  - know: Classes, type hints like name str, and try with except
+    why: FastAPI reads your type hints to check the data, and request bodies are small classes (Pydantic models). From
+      chapter 17 on, your code catches the error of a broken token.
     lab: python-basics
-    where: chapter 16 (Classes and objects) and chapter 13 (Functions in depth)
-image: labbox/fastapi-first-api:v2
+    where: chapters 13, 14 and 16 (Functions in depth, Errors, Classes and objects)
+image: labbox/fastapi-first-api:v3
 resources:
   cpus: 0.5
   memory: 512m
@@ -141,8 +143,8 @@ chapters:
         title: "limit 1 to 20, and an offset"
         hints:
           - "Right now /items?limit=0 and limit=500 are both accepted. The rules go into the parameter's type."
-          - "Annotated[int, Query(ge=1, le=20)] = 10 says: a whole number from 1 to 20, 10 when not given."
-          - "Add offset the same way with ge=0, and slice the list from offset to offset + limit."
+          - "Annotated attaches a note to the type: Query, with ge for the smallest and le for the biggest value. The default stays after the equals sign."
+          - "limit gets ge=1 and le=20; offset is a new parameter with ge=0 and the default 0. The page starts at offset and stops at offset + limit."
         examples:
           - call: "GET /items?limit=0"
             gives: "422"
@@ -168,9 +170,9 @@ chapters:
       - id: found_item
         title: "POST /items: log a found item"
         hints:
-          - "A POST route is written like a GET one, with @app.post. Its data arrives in the request body as JSON."
-          - "A parameter whose type is a Pydantic model, item: FoundItemIn, is read from the body and checked for you."
-          - "The new id is max(FOUND) + 1. Store the id and item.model_dump(mode=\"json\") together, then give it back."
+          - "Today /items answers only GET, so a POST gets 405. A POST route is written like a GET one, with @app.post, and its data arrives in the request body as JSON."
+          - "Under the TODO, write a function with one parameter whose type is the model FoundItemIn. FastAPI then reads the body and checks it for you."
+          - "The new id is max(FOUND) + 1. Put the id and item.model_dump(mode=\"json\") together in one dictionary, store it in FOUND under that id, and give it back."
         examples:
           - call: 'POST /items {"title": "red scarf", ...}'
             gives: '{"id": 4, "title": "red scarf", ...}'
@@ -179,9 +181,9 @@ chapters:
       - id: report_lost
         title: "POST /reports: a passenger's report"
         hints:
-          - "The model LostReport is ready at the top of the file; the route is not."
-          - "details has a default, None, so it is optional; every other field is required."
-          - "The id is len(REPORTS) + 1. Append the stored dict to REPORTS and give it back."
+          - "The model LostReport is ready at the top of the file; the route is not. GET /reports works, but its list is always empty."
+          - "Write it like POST /notes in the lesson: one parameter with the type LostReport, a dictionary with an id and the fields, and the list REPORTS to keep it in."
+          - "The id is len(REPORTS) + 1, counted before you append. Append the new dictionary to REPORTS and give the same dictionary back."
         examples:
           - call: 'POST /reports {"title": "grey laptop bag", ...}'
             gives: '{"id": 1, ..., "details": null}'
@@ -195,9 +197,9 @@ chapters:
       - id: item_fields
         title: "title rules, a date and a list of tags"
         hints:
-          - "Today a title of one letter and an item with no date are both accepted. The rules go into the model."
-          - "Field(min_length=3, max_length=60) as the title's default sets its rules; a field typed date makes a real date required."
-          - "tags: list[str] with Field(default=[], max_length=5): an empty list when not sent, at most five."
+          - "Today a title of one letter and an item with no date are both accepted, and a date you send is dropped. The rules go into the model."
+          - "Work in FoundItemIn. The three rules look like note, seen_on and photos of the model Sighting in sighting.py."
+          - "title gets Field(min_length=3, max_length=60). found_on has the type date and no default. tags is a list[str] with Field(default=[], max_length=5): an empty list when not sent, at most five."
         examples:
           - call: 'POST /items {"title": "ab", ...}'
             gives: "422"
@@ -206,9 +208,9 @@ chapters:
       - id: nested_location
         title: "a Location model inside the item"
         hints:
-          - "line and station belong together: write them as their own small model."
-          - "class Location(BaseModel) with line: Line and station with Field(min_length=2, max_length=40)."
-          - "In FoundItemIn, remove line and station and add one field, location, whose type is your new model. The JSON then nests."
+          - "Today line and station are two loose fields, so a body with both of them inside location is refused: FastAPI misses them at the top."
+          - "Write the small model above FoundItemIn, because Python reads the file from top to bottom. It looks like Contact in sighting.py, with line and station in it."
+          - "Location gets line, typed Line, and station with Field(min_length=2, max_length=40). In FoundItemIn, remove line and station and add one field, location, whose type is your new model."
         examples:
           - call: 'POST /items {"location": {"line": "blue", "station": "University"}, ...}'
             gives: "200"
@@ -224,8 +226,8 @@ chapters:
         title: "GET /reports/{report_id} without the contact"
         hints:
           - "Open /reports/1 in the Preview: the passenger's phone number is there for anyone to read."
-          - "ReportPublic, at the top of the file, has every field except contact."
-          - "Declare the function's return type as ReportPublic, and FastAPI keeps only those fields."
+          - "ReportPublic, at the top of the file, has every field except contact. POST /reports already uses it as its response model."
+          - "Change only the line with def get_report: after the brackets, an arrow and the name of the model, as report_lost has it. FastAPI then keeps only those fields."
         examples:
           - call: "GET /reports/1"
             gives: '{"id": 1, "title": "grey laptop bag", ..., "status": "open"}'
@@ -233,9 +235,9 @@ chapters:
       - id: report_list_public
         title: "GET /reports: a list of public reports"
         hints:
-          - "The list route shows every contact too."
-          - "A return type can be a list of models."
-          - "Declare the return type as list[ReportPublic]."
+          - "The list route shows every contact too, because it has no response model."
+          - "It gives back a list, not one report, so ReportPublic alone does not fit. Look at list_staff in the lesson's example."
+          - "A list of texts is list[str]. Write the return type of list_reports the same way, with the model's name in the square brackets."
         examples:
           - call: "GET /reports"
             gives: "[{...}, {...}]"
@@ -250,17 +252,17 @@ chapters:
         title: "201 Created for a new item"
         hints:
           - "POST /items works, but answers 200 OK, which does not say that something new now exists."
-          - "The decorator takes a status_code argument."
-          - "status.HTTP_201_CREATED is 201, with a name that says what it means."
+          - "The place is the decorator above log_found_item, not the function. It takes a status_code argument, next to the path."
+          - "In the lesson, @app.post(\"/messages\", ...) asks for 202. Yours needs the name for 201, status.HTTP_201_CREATED."
         examples:
           - call: 'POST /items {"title": "red scarf", ...}'
             gives: "201"
       - id: claim_conflict
         title: "409 when an item is already claimed"
         hints:
-          - "Claim item 1 twice in /docs: both claims succeed, and the first owner loses it."
-          - "When item claimed_by is not None, raise AlreadyClaimed(item_id, item claimed_by)."
-          - "Then register a handler function for that exception with the app's exception_handler decorator; it returns a JSONResponse with status 409."
+          - "Claim item 1 twice: both claims succeed, and the first owner loses it. Nothing in claim_item looks at claimed_by before it writes."
+          - "Two places. In claim_item, look at item[\"claimed_by\"] before you change it, and raise AlreadyClaimed when it is not None. At the TODO above FOUND, write the handler; it has the same shape as desk_closed_handler in the lesson."
+          - "AlreadyClaimed takes two values: the item's id and the claimed_by that is already there. The handler finds them again as exc.item_id and exc.report_id, and returns a JSONResponse with status_code 409 and the two fields as content."
         examples:
           - call: "POST /items/1/claim, twice"
             gives: '409 {"detail": "Item 1 is already claimed", "claimed_by_report": 12}'
@@ -273,9 +275,9 @@ chapters:
       - id: patch_item
         title: "PATCH /items/{item_id}: change only what was sent"
         hints:
-          - "PUT replaces the whole item. Moving an umbrella to another shelf should not need its title and line again."
-          - "ItemUpdate has every field optional. Take it as the body of a @app.patch route."
-          - "changes.model_dump(mode=\"json\", exclude_unset=True) holds only what was sent; update the stored dict with it."
+          - "PUT replaces the whole item, and PATCH gives 405: there is no such route yet. Moving a bag to another shelf should not need its title and line again."
+          - "Write a @app.patch route with the id and an ItemUpdate as its body. find(item_id) gives you the stored dictionary, or the 404."
+          - "changes.model_dump(mode=\"json\", exclude_unset=True) holds only what was sent. Update the stored dictionary with it, and then give back that dictionary, not the result of update."
         examples:
           - call: 'PATCH /items/2 {"shelf": "B-12"}'
             gives: "item 2 with shelf B-12, everything else as before"
@@ -283,8 +285,8 @@ chapters:
         title: "DELETE /items/{item_id}: 204 No Content"
         hints:
           - "There is no DELETE route yet, so DELETE /items/1 gives 405."
-          - "Use find(item_id) for the 404, then remove the key from FOUND with del."
-          - "Give the decorator status_code 204 and answer with an empty Response(status_code=204)."
+          - "Write a @app.delete route. Use find(item_id) for the 404, then remove the key from FOUND with del."
+          - "The decorator takes status_code, as in chapter 8, this time the name for 204. The function has nothing to give back, or an empty Response with the same status."
         examples:
           - call: "DELETE /items/1"
             gives: "204"
@@ -299,18 +301,18 @@ chapters:
       - id: desk_header
         title: "X-Desk-Key: only staff log items"
         hints:
-          - "POST /items accepts anyone today."
-          - "A parameter x_desk_key with Annotated[str | None, Header()] = None reads the X-Desk-Key header."
-          - "When it is not DESK_KEY, raise HTTPException with status 401."
+          - "POST /items accepts anyone today. Nothing in log_found_item looks at who is asking."
+          - "Add one more parameter at the TODO, written like accept_language in the lesson. Its name decides the header: X-Desk-Key becomes x_desk_key. Give it the default None."
+          - "At the top of the function body, compare x_desk_key with DESK_KEY. When they differ, raise an HTTPException with status_code 401 and a detail. A missing header is None, so it differs too."
         examples:
           - call: "POST /items without X-Desk-Key"
             gives: "401"
       - id: upload_photo
         title: "POST /items/{item_id}/photo: a checked upload"
         hints:
-          - "A parameter photo: UploadFile receives an uploaded file; it needs an async def route to await photo.read()."
-          - "photo.content_type says what kind of file it claims to be; PHOTO_TYPES maps the allowed ones to an extension."
-          - "len(data) is the size in bytes. Save with Path.write_bytes under photos/, named by the item id."
+          - "There is no route for photos yet, so a photo sent to /items/1/photo gives 404 Not Found. Start from the lesson's upload_list; your parameter is called photo."
+          - "Check in this order, and save only at the end: is item_id in FOUND (404), is photo.content_type in PHOTO_TYPES (415), is the size at most MAX_PHOTO_BYTES (413)."
+          - "PHOTO_TYPES[photo.content_type] is the ending, jpg or png. Build the path from PHOTOS and the item's id, write the bytes, store str(path) in the item's photo field, and give back the four values."
         examples:
           - call: "POST /items/1/photo (a small PNG)"
             gives: '{"item_id": 1, "filename": "umbrella.png", "saved_as": "photos/1.png", "size": 1000}'
@@ -327,8 +329,8 @@ chapters:
         title: "paginate: one dependency for every list"
         hints:
           - "GET /items pages with offset and limit; GET /reports gives back everything. The paging should be written once."
-          - "A dependency is a plain function whose parameters FastAPI reads like a route's: put offset and limit there."
-          - "Give back both values together (a small model), and take it in each route with Annotated and Depends(paginate)."
+          - "Move the two parameters of list_items, with their rules, into a function paginate at the first TODO. It has the same shape as time_window in the lesson: a small model, a function, a short name with Annotated and Depends."
+          - "paginate gives back a Page with offset and limit. Both routes take page: PageDep and slice their list from page.offset to page.offset plus page.limit."
         examples:
           - call: "GET /reports?offset=1&limit=2"
             gives: "reports 2 and 3"
@@ -338,8 +340,8 @@ chapters:
         title: "require_desk: guard two routes"
         hints:
           - "DELETE /items/1 works without any key today; POST /items checks the key by hand."
-          - "Move the key check into a function require_desk that reads the header, raises 401, and gives back the station."
-          - "POST takes the station as a parameter with Depends; DELETE only needs the guard: dependencies= in its decorator."
+          - "Move the header parameter and the check of log_found_item into a function require_desk. It raises the 401, and otherwise gives back the station, which DESK_KEYS has for the key."
+          - "POST takes the station as a parameter (Annotated, with Depends(require_desk)) and writes it into logged_at. DELETE needs only the guard: dependencies= in its decorator, with a list."
         examples:
           - call: "DELETE /items/1 without X-Desk-Key"
             gives: "401"
@@ -355,17 +357,17 @@ chapters:
         title: "POST /items: save a row"
         hints:
           - "There is no POST route yet. The table model Item and the input model ItemCreate are ready."
-          - "Item.model_validate(item) turns the input into a row; the session dependency gives you a session."
-          - "session.add, then session.commit, then session.refresh so the row gets its id; give it back with status 201."
+          - "The function takes two parameters: the ItemCreate from the body, and session: SessionDep. Inside, it follows the four steps of save_report.py, with Item in place of Report."
+          - "Item.model_validate(item) makes the row. Then session.add, session.commit and session.refresh, in this order, and give the row back. The decorator sets status 201."
         examples:
           - call: 'POST /items {"title": "red scarf", "station": "University"}'
             gives: '201 {"id": 1, "title": "red scarf", "station": "University", "status": "held"}'
       - id: read_found
         title: "GET /items/{item_id}: read a row"
         hints:
-          - "There is no route for one item yet."
-          - "session.get(Item, item_id) finds a row by its primary key, or gives None."
-          - "When it gives None, raise HTTPException with 404."
+          - "There is no route for one item yet, so GET /items/1 gives 404 Not Found from FastAPI itself."
+          - "The route takes the id from the path and a session: SessionDep. A session finds a row by its primary key with its method get, which takes the class Item and the id."
+          - "get gives None when there is no such row. Look at what it gave you: for None, raise an HTTPException with 404 and a detail; otherwise give the row back."
         examples:
           - call: "GET /items/1"
             gives: '{"id": 1, ...}'
@@ -380,9 +382,9 @@ chapters:
       - id: filter_db
         title: "filter in the database"
         hints:
-          - "GET /items ignores station and q: the query is always select(Item)."
-          - "query.where(...) with a comparison on Item.station gives back a narrower query; store it, and only when station was given."
-          - "For q, col(Item.title).contains(q) becomes SQL's LIKE."
+          - "GET /items takes station and q, but never uses them: the query is always select(Item), so every item comes back."
+          - "Work in list_items, between the line that makes the query and the line that sends it. Ask for each filter whether it was given; if so, replace query by a narrower one. try_queries.py shows both kinds of filter."
+          - "For station, compare the column Item.station with ==, inside where. For q, use the method contains of the title column, with col around the column. Store what where gives back in query again."
         examples:
           - call: "GET /items?station=Riverside"
             gives: "the Riverside items"
@@ -391,9 +393,9 @@ chapters:
       - id: update_db
         title: "PATCH /items/{item_id} on a row"
         hints:
-          - "There is no PATCH route yet; ItemUpdate has every field optional."
-          - "Find the row (find gives 404), then db_item.sqlmodel_update with the fields that were sent."
-          - "model_dump(exclude_unset=True), then session.add, commit, refresh, and give the row back."
+          - "There is no PATCH route yet, so the server answers 405. The function takes three things: the id, an ItemUpdate and the session."
+          - "First get the row with find, as read_item does. Then copy the sent fields onto it, and save it with the same three calls as create_item."
+          - "The row's method sqlmodel_update takes a dictionary. The input's method model_dump makes one; with exclude_unset it holds only what was sent. Then add, commit, refresh, and give the row back."
         examples:
           - call: 'PATCH /items/2 {"status": "returned"}'
             gives: "item 2, status returned"
@@ -430,18 +432,18 @@ chapters:
       - id: override_db
         title: "a test database, not the real one"
         hints:
-          - "Run the tests, then look: lostdesk.db appears. Tests that create items would write into it."
-          - "A pytest fixture can create an in-memory engine (sqlite:// with StaticPool) and its tables."
-          - "Point the app at it with app.dependency_overrides[get_session], yield a TestClient, then clear the overrides."
+          - "Run the tests, then look: lostdesk.db appears. The fixture client gives the tests the app as it is, with its real database."
+          - "All changes belong into the fixture client. try_override.py shows the shape: swap first, then yield the client, then clear. The stand-in for get_session yields a session, as the real one does."
+          - "The engine takes three things: the address sqlite:// with no file name, the connect_args of main.py, and StaticPool as poolclass. Create the tables on it, let a function inside the fixture yield a Session on it, and put that function, without brackets, into app.dependency_overrides under get_session."
         examples:
           - call: "python -m pytest -q"
             gives: "passed, and no rows in lostdesk.db"
       - id: write_tests
-        title: "tests that catch three bugs"
+        title: "tests that catch planted bugs"
         hints:
-          - "The check runs your tests on the real app (all must pass) and on three copies with a bug planted in each."
-          - "Each rule needs a test that would fail if the rule broke: a status code, a read-back, a filter."
-          - "Compare the whole read-back answer with what POST gave you, and check exactly which titles a filter gives."
+          - "The check runs your tests on the right app, where all must pass, and on four copies with one planted bug each. A bug that no test notices slips through."
+          - "Write one test for each rule. The search test in the lesson shows the shape: log items with json=, ask one question, compare the answer."
+          - "For the first rule, look at three things: the status code, the id and the status. For the second, keep the answer of POST and compare the whole answer of GET with it. For the third, log items at two stations and compare the complete list of titles."
         examples:
           - call: "python -m pytest -q"
             gives: "4 passed"
@@ -455,18 +457,18 @@ chapters:
       - id: hash_passwords
         title: "hash passwords, check them, sign staff in"
         hints:
-          - "Right now hash_password gives back the password itself, so STAFF stores every password as plain text."
-          - "password_hash, made with PasswordHash.recommended(), has hash and verify methods."
-          - "authenticate looks the user up, verifies the password against hashed_password, and checks DUMMY_HASH for unknown names."
+          - "Right now hash_password gives back the password itself, so STAFF stores every password as plain text, and authenticate always says None."
+          - "password_hash is made at the top of main.py, and try_hash.py shows its two methods, one to make a hash and one to check a password against it. The first two functions need one of them each."
+          - "authenticate has three endings. Look the username up in STAFF with get. Nobody there: check the password against DUMMY_HASH, ignore the result, give None. Somebody there, but the check against their hashed_password fails: None. Otherwise: the staff member."
         examples:
           - call: "hash_password(...)"
             gives: "$argon2id$v=19$..."
       - id: login_token
         title: "POST /token: a signed token"
         hints:
-          - "There is no /token route yet. The login form arrives as form fields named username and password."
-          - "A parameter typed Annotated[OAuth2PasswordRequestForm, Depends()] reads that form."
-          - "On success give back Token(access_token=create_access_token(...), token_type=\"bearer\"); otherwise 401 with WWW-Authenticate: Bearer."
+          - "There is no /token route yet, so the server answers 404. The login arrives as form fields, not as JSON."
+          - "try_form.py has a route with the same two parts: the parameter that reads the form, and a 401 with a header. Yours asks authenticate instead of a list of names."
+          - "Give form.username and form.password to authenticate. None means 401. Otherwise build a Token: its access_token comes from create_access_token with the username, its token_type is the word bearer. Token is also the return type."
         examples:
           - call: "POST /token username=meera password=..."
             gives: '{"access_token": "eyJ...", "token_type": "bearer"}'
@@ -481,9 +483,9 @@ chapters:
       - id: current_user
         title: "get_current_user: check the token"
         hints:
-          - "Today get_current_user gives back Meera whatever the token says."
-          - "jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM]) checks the signature and the expiry, and gives back the claims."
-          - "It raises InvalidTokenError for any bad token: catch it and raise a 401 with WWW-Authenticate: Bearer. Then look up the sub."
+          - "Everybody is taken for Meera, because get_current_user gives back Meera without looking at the token."
+          - "jwt.decode reads a token and checks it, as in try_token.py. Here it needs SECRET_KEY and ALGORITHM. Whatever is wrong with a token, the error is an InvalidTokenError."
+          - "Put the decoding into a try, and raise the 401 with its header in the except. Then ask STAFF for the name that stands in sub, with get. When that gives None, raise the same 401."
         examples:
           - call: "GET /me with Arjun's token"
             gives: '{"username": "arjun", ..., "role": "supervisor"}'
@@ -492,9 +494,9 @@ chapters:
       - id: supervisor_only
         title: "403 for anyone but a supervisor"
         hints:
-          - "A clerk can delete items today."
-          - "require_supervisor already receives the current user; check its role."
-          - "Raise HTTPException with status 403 for other roles, and add the dependency to the DELETE route's decorator."
+          - "DELETE works for everybody today, even without a token, because its route has no guard."
+          - "require_supervisor receives the current user already. Look at the role: give the user back when it is supervisor, and raise a 403 when it is anything else."
+          - "Then hang the guard on the route: the decorator of DELETE takes dependencies, a list with a Depends in it, as in chapter 11. Depends gets the name of the function, without brackets after it."
         examples:
           - call: "DELETE /items/1 as Meera (clerk)"
             gives: "403"
@@ -509,18 +511,18 @@ chapters:
       - id: notify_background
         title: "send the text message after the answer"
         hints:
-          - "POST /items/1/match/1 takes 1.5 seconds: the text message is sent before the answer."
-          - "Add a parameter of type BackgroundTasks to the route."
-          - "Call its add_task with send_text_message and the same two arguments, instead of calling send_text_message."
+          - "The clerk waits for 1.5 seconds, because the route calls send_text_message before it gives its answer."
+          - "The route needs one more parameter, of the type BackgroundTasks, as order_label has in try_waiting.py. FastAPI fills it in."
+          - "Take the direct call away. Instead, give add_task three things, with commas between them: the name send_text_message without brackets, the contact, and the message."
         examples:
           - call: "POST /items/1/match/1"
             gives: '{"item_id": 1, "report_id": 1, "notice": "queued"}, at once'
       - id: parallel_search
         title: "two searches at the same time"
         hints:
-          - "GET /search waits for one search, then the other: about 0.8 seconds."
-          - "asyncio.gather takes several awaitables and waits for all of them at once."
-          - "reports, logs = await asyncio.gather(..., ...) keeps the order you gave."
+          - "GET /search waits for the first search to end before it starts the second: 0.4 and 0.4 seconds."
+          - "asyncio.gather starts several calls and waits for all of them, as in try_gather.py. Pass it both searches."
+          - "One await, in front of asyncio.gather, and none inside its brackets. The two results come back in the order in which you passed the calls, so the two names on the left stand in the same order."
         examples:
           - call: "GET /search?q=laptop"
             gives: "in about 0.4 s"
@@ -533,18 +535,18 @@ chapters:
       - id: timing_header
         title: "X-Process-Time on every response"
         hints:
-          - "No response says how long it took. Something must wrap every request."
-          - "An async function decorated with the app's middleware decorator (for http) receives the request and call_next."
-          - "Note time.perf_counter() before and after await call_next(request), and set the header on the response."
+          - "No answer says how long it took. One function around every request can measure them all: a middleware."
+          - "It has the shape of doorman in try_middleware.py: something happens before call_next, and something after it. Read the clock in both places."
+          - "The difference between the two readings is in seconds, so multiply it by 1000. Put it into an f-string with two decimals and the word ms, set that as the header X-Process-Time, and return the response."
         examples:
           - call: "GET /items"
             gives: "X-Process-Time: 0.42 ms"
       - id: settings_env
         title: "settings from environment variables"
         hints:
-          - "The three values are written into the code; changing one means changing the code."
-          - "A class that inherits from BaseSettings reads each field from an environment variable of the same name."
-          - "SettingsConfigDict(env_prefix=\"LOSTDESK_\") as model_config adds the prefix; then use settings.app_name and the rest."
+          - "The three values are written into the code, so a variable in front of the start command changes nothing."
+          - "Settings has the shape of DoorSign in try_settings.py: it inherits from BaseSettings, it has the prefix LOSTDESK_, and each of its three fields has a type and a default."
+          - "Below the class, make one object of it called settings, with brackets. Then put its three fields in the four places where the constants are used, and delete the constants."
         examples:
           - call: "LOSTDESK_MAX_PHOTO_MB=5, then GET /info"
             gives: '{"app_name": "Lostdesk", "max_photo_mb": 5}'
@@ -557,18 +559,18 @@ chapters:
       - id: sse_feed
         title: "GET /items/feed: a stream of found items"
         hints:
-          - "There is no feed yet. A Server-Sent Events route gives EventSourceResponse as its response_class."
-          - "Make the function async def and yield instead of return: each yield is one event."
-          - "Yield a ServerSentEvent(data=item) for each item whose id is greater than since."
+          - "There is no GET /items/feed yet. It has the shape of train in try_stream.py: a loop, and a yield inside it."
+          - "The decorator needs response_class=EventSourceResponse, and the function needs since, a number with a default. It hands out its events with yield, not with return."
+          - "Go through all items in FOUND. When the id of an item is greater than since, yield a ServerSentEvent whose data is that item."
         examples:
           - call: "GET /items/feed?since=2"
             gives: 'data: {"id": 3, ...}'
       - id: sse_resume
         title: "named events, with ids, and Last-Event-ID"
         hints:
-          - "A browser that loses the stream reconnects and sends the last id it saw in the Last-Event-ID header."
-          - "ServerSentEvent takes event= and id= (the id as text)."
-          - "Read the header with a parameter last_event_id and Header(); use it when since was not given."
+          - "Your events have no name and no id, and nobody reads the header Last-Event-ID. In try_stream.py, numbered_train does all three."
+          - "ServerSentEvent also takes event and id, and the id has to be a text. For the header, the function needs one more parameter, last_event_id, with Header() in its type."
+          - "Let since be a number or None, with None as its default. When it is None, start behind last_event_id, or at 0 when that is None too. Compare numbers with numbers, not with texts."
         examples:
           - call: "GET /items/feed with Last-Event-ID: 2"
             gives: "event: found, id: 3"
@@ -581,20 +583,25 @@ chapters:
       - id: claim_flow
         title: "POST /claims: an item meets its report"
         hints:
-          - "There is no /claims POST route. Read the item and the report with session.get first."
-          - "404 when either is missing; 409 when the item is not held or the report is not open."
-          - "Change both statuses, make a Claim, add all three to the session and commit once; refresh the claim."
+          - "There is no POST /claims yet. Begin with the look: session.get gives you the item and the report, and a missing one is a 404."
+          - "Asking for the status and changing it must be one step: an update with the old status in its where, as in lockers.py. A rowcount of 0 means 409."
+          - "One update takes the item from held to claimed, a second one takes the report from open to matched, each followed by its own 409. Then add the Claim with made_by, commit once, refresh it and give it back."
         examples:
           - call: 'POST /claims {"item_id": 1, "report_id": 1}'
-            gives: '201 {"id": 1, "item_id": 1, "report_id": 1, "collected_on": null}'
+            gives: '201 {"id": 1, "item_id": 1, "report_id": 1, "made_by": "meera", "collected_on": null}'
           - call: "the same claim again"
             gives: "409"
+          - call: "two claims for one item at the same moment"
+            gives: "one 201 and one 409"
       - id: collect_item
         title: "POST /claims/{claim_id}/collect: the owner collects"
         hints:
-          - "The owner came to the desk. Find the claim, or 404."
-          - "A claim with collected_on already set gives 409."
-          - "Set the item to returned and collected_on to date.today(), save both, give back the claim."
+          - "There is no route for the owner's visit yet. Find the claim with session.get, or answer 404."
+          - "Set collected_on with an update whose where also asks that collected_on is still empty. A rowcount of 0 means that somebody was faster: 409."
+          - "The question for empty is col(Claim.collected_on) with is_(None). After the update, load the item, make it returned, commit once, refresh the claim and give it back."
         examples:
           - call: "POST /claims/1/collect"
-            gives: '{"id": 1, ..., "collected_on": "2026-11-28"}'
+            gives: '{"id": 1, ..., "collected_on": "2026-12-24"}'
+            note: "today's date"
+          - call: "the same again"
+            gives: "409"

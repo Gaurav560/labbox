@@ -1,7 +1,7 @@
 :::step{type=story title="Who may read a passenger's phone number?"}
 A passenger who lost a laptop bag leaves a report with a phone number, so the desk can call when the bag turns up.
 Staff need that number. The station screen that lists open reports does not, and neither does anyone who types
-`/reports/1` into a browser. Today, in the starter, they all get it:
+`/reports/1` into a browser. Today they all get it:
 
 ```json
 {"id":1,"title":"grey laptop bag","line":"red","station":"Tech Park","contact":"98200 11111","details":"a tiger sticker on the front","status":"open"}
@@ -56,22 +56,28 @@ The function gives back the whole stored report; the return type keeps only the 
 :::
 :::
 
-:::step{type=try title="Stored is not shown" file="07-responses/main.py" line="45-49"}
-We sent a new report to the starter, contact included:
+:::step{type=try title="Stored is not shown" file="07-responses/main.py" line="45-63"}
+Stop the server of the last chapter (**Ctrl + C** in its terminal), and start this chapter's Lostdesk there:
+
+```bash run
+cd /workspace/07-responses && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+In the second terminal, send a new report, contact included, and then ask for it by its id:
+
+```bash run
+curl -s --json '{"title": "black wallet", "line": "red", "station": "Riverside", "contact": "98200 33333"}' localhost:8000/reports; echo
+curl -s localhost:8000/reports/3; echo
+```
 
 ```text
-POST /reports {"title": "black wallet", "line": "red", "station": "Riverside", "contact": "98200 33333"}
-```
-
-The answer had no contact:
-
-```json
 {"id":3,"title":"black wallet","line":"red","station":"Riverside","details":null,"status":"open"}
+{"id":3,"title":"black wallet","line":"red","station":"Riverside","contact":"98200 33333","details":null,"status":"open"}
 ```
 
-Yet the function returned `REPORTS[new_id]`, the stored dictionary, which **does** hold `"contact": "98200 33333"`.
-The return type filtered it on the way out. The two `GET` routes have no return type yet, so they send the dictionary
-as it is, phone number and all. That is your task.
+The same report, two answers. Both functions give back the stored dictionary, which holds the contact. The first one,
+`POST /reports`, has a return type, and it filtered the contact on the way out. The two `GET` routes have none, so they
+send the dictionary as it is, phone number and all. That is your task.
 :::
 
 :::step{type=concept title="Three shapes of one report"}
@@ -89,35 +95,62 @@ and the public must not see the contact. Chapter 16 adds a fourth case that matt
 hash, stored but never, ever sent.
 :::
 
+:::step{type=example title="Worked example: the staff list"}
+This is not in your project. Lostdesk's staff have private phone numbers, and the public page about them must not show
+those:
+
+```python
+STAFF = {
+    1: {"id": 1, "name": "Meera", "desk": "Riverside", "phone": "98200 44444"},
+    2: {"id": 2, "name": "Arjun", "desk": "Airport", "phone": "98200 55555"},
+}
+
+
+class StaffPublic(BaseModel):
+    id: int
+    name: str
+    desk: str
+
+
+@app.get("/staff")
+def list_staff() -> list[StaffPublic]:
+    return list(STAFF.values())
+
+
+@app.get("/staff/{staff_id}", response_model=StaffPublic)
+def get_staff(staff_id: int) -> dict:
+    return STAFF[staff_id]
+```
+
+`GET /staff/1` answers `{"id":1,"name":"Meera","desk":"Riverside"}`. The two routes show the two places where a response
+model can stand:
+
+1. As the **return type**, after the arrow. A list needs `list[...]` around the model; every person in it is filtered.
+2. In the **decorator**, as `response_model=`. It does the same filtering and checking. When both are there, the
+   decorator's `response_model` wins.
+
+Which one is better? Look at `get_staff`: it really gives back a `dict`, and its return type says so. FastAPI's docs
+advise `response_model=` for such a function. An editor that checks types would complain if a function promised a
+`StaffPublic` and gave back a dictionary. FastAPI itself does not mind and filters in both cases, so in this course we
+write the shorter one, the return type.
+:::
+
 :::step{type=concept title="When the answer does not fit"}
 A response model also **checks**. If the function gives back something that lacks a required field, that is a bug in
-Lostdesk, not in the request. We made a small app whose response model needs `status`, and returned a dictionary
-without it. The client got `500 Internal Server Error`, and the terminal running the server said:
+Lostdesk, not in the request. We added a third person to that staff list, Kiran, and left out the desk. Then we asked for
+`/staff/3`. The client got `500 Internal Server Error`, and the last lines in the server's terminal said:
 
 ```text
 fastapi.exceptions.ResponseValidationError: 1 validation error:
-  {'type': 'missing', 'loc': ('response', 'status'), 'msg': 'Field required', 'input': {'id': 1}}
+  {'type': 'missing', 'loc': ('response', 'desk'), 'msg': 'Field required', 'input': {'id': 3, 'name': 'Kiran', 'phone': '98200 66666'}}
+
+  File "/workspace/07-responses/staff.py", line 24, in get_staff
+    GET /preview/fastapi-first-api/8000/staff/{staff_id}
 ```
 
-`'loc': ('response', 'status')`: the problem is in the **response**. A 500 is right here: the client did nothing
-wrong, so there is nothing for it to fix, and Lostdesk refuses to send an answer that breaks its own published shape.
-:::
-
-:::step{type=example title="Worked example: response_model in the decorator"}
-This is not in your project. Sometimes the function cannot have the return type, for example when it returns a plain
-dictionary on purpose. The decorator takes the model instead:
-
-```python
-@app.get("/reports/{report_id}/summary", response_model=ReportPublic)
-def report_summary(report_id: int) -> dict:
-    return REPORTS[report_id]
-```
-
-1. `response_model=ReportPublic` does the filtering and checking, exactly like a return type.
-2. When both are present, the decorator's `response_model` wins.
-3. For a list, use `list[ReportPublic]`, in either place.
-
-The FastAPI docs recommend the return type when it fits, because your editor then checks it too.
+`'loc': ('response', 'desk')`: the problem is in the **response**, and the two lines below it name the file, the line
+and the route. A 500 is right here. The client did nothing wrong, so there is nothing for it to fix, and Lostdesk
+refuses to send an answer that breaks its own published shape.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -125,43 +158,65 @@ The FastAPI docs recommend the return type when it fits, because your editor the
 `get_report` returns the stored dictionary, which has a `contact`. Its return type is `ReportPublic`. Is the contact
 in the answer?
 :::
-- [ ] Yes: the function returned it
-- [x] No: the response model keeps only its own fields
-- [ ] It causes a 500, because of the extra field
+- [ ] Yes: the function returned it, so it is sent
+- [x] No: only the model's own fields are sent
+- [ ] Neither: the extra field causes a 500
 :::explain
 Extra fields are dropped, not refused. Only a **missing** required field causes a 500.
 :::
 :::
 
-:::step{type=task task=public_report title="Your turn: one report, no contact" file="07-responses/main.py" line="58-60"}
-Make `GET /reports/{report_id}` give back the report as a `ReportPublic`:
+:::step{type=task task=public_report title="Your turn: one report, no contact" file="07-responses/main.py" line="58-63"}
+Make `GET /reports/{report_id}` show a report without its contact. Use `ReportPublic` as its response model; the body of
+the function can stay as it is. An unknown id must still give 404. When it works:
 
-```json
-{"id":1,"title":"grey laptop bag","line":"red","station":"Tech Park","details":"a tiger sticker on the front","status":"open"}
+```bash run
+curl -s localhost:8000/reports/1; echo
+curl -s -w "  %{http_code}\n" localhost:8000/reports/99
 ```
 
-and keep its 404 for an unknown id. Then press **Check**.
+```text
+{"id":1,"title":"grey laptop bag","line":"red","station":"Tech Park","details":"a tiger sticker on the front","status":"open"}
+{"detail":"No report with that id"}  404
+```
+
+Then press **Check**.
+
+The usual slip: taking the contact out by hand, with `.pop("contact")` or `del`. The answer looks right, but the number is
+gone from `REPORTS` as well, and the desk cannot call the passenger any more. The stored report stays whole; only the
+answer is filtered.
 :::
 
 :::step{type=task task=report_list_public title="Your turn: the list, no contacts" file="07-responses/main.py" line="52-55"}
-Make `GET /reports` give back every report without its contact: a list of `ReportPublic`. The answer is a JSON list,
-starting `[{"id":1,"title":"grey laptop bag",...`. Then press **Check**, and look at `/docs`: both routes now show
-`ReportPublic` as their response, so callers can see there is no contact to expect.
+Make `GET /reports` show every report without its contact, again with `ReportPublic`. This time the answer is a list of
+them:
 
-The usual slip: a return type of `ReportPublic` on the list route. The function gives back a list, the model wants
-one report, and every request becomes a 500 with a `ResponseValidationError` in the terminal. A list needs
-`list[ReportPublic]`.
+```bash run
+curl -s localhost:8000/reports; echo
+```
+
+```text
+[{"id":1,"title":"grey laptop bag","line":"red","station":"Tech Park","details":"a tiger sticker on the front","status":"open"},{"id":2,"title":"child's blue water bottle","line":"green","station":"Airport","details":null,"status":"open"}]
+```
+
+Then press **Check**, and look at `/docs`: both routes now show `ReportPublic` as their response, so callers can see
+there is no contact to expect.
+
+The usual slip: the response model for **one** report on the list route. The function gives back a list, the model wants
+one report, and every request becomes a 500 with a `ResponseValidationError` in the terminal: `Input should be a valid
+dictionary or object to extract fields from`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-What does FastAPI use as the response model when a function says `-> ReportPublic`?
+A route has `response_model=StaffPublic` in its decorator, and its function says `-> dict`. What shapes the answer?
 :::
-- [x] `ReportPublic`
-- [ ] The dictionary the function returns
-- [ ] Nothing: return types are only for the editor
+- [x] `StaffPublic`, from the decorator
+- [ ] `dict`, from the function: every field is sent
+- [ ] Neither: the two disagree, so the app does not start
 :::explain
-FastAPI reads the return type and uses it to check and filter the answer.
+When both are present, `response_model` wins. The return type then only tells your editor what the function really gives
+back.
 :::
 :::
 
@@ -169,9 +224,9 @@ FastAPI reads the return type and uses it to check and filter the answer.
 :::question
 The answer is missing a field that the response model requires. Which status does the client get?
 :::
-- [ ] 422
-- [x] 500
-- [ ] 200, with the field as null
+- [ ] 200, with `null` for the missing field
+- [ ] 422, as for any missing field
+- [x] 500, a bug in the server
 :::explain
 422 means "your request is wrong". Here the server's own answer is wrong, so it is a 500, and the details go to the
 server's log.
@@ -180,14 +235,15 @@ server's log.
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-Why does `ReportIn` not have an `id` field?
+A client adds `"status": "returned"` to the body of `POST /reports`. Which status is stored?
 :::
-- [ ] Ids are not allowed in Pydantic models
-- [x] Lostdesk chooses ids; a client must not be able to send one
-- [ ] Because the id is in the path
+- [ ] `returned`, because the client sent it
+- [x] `open`, because Lostdesk sets it
+- [ ] None: the body is refused with a 422
 :::explain
-Input models hold what the client may decide. Anything the server decides (ids, statuses, timestamps) belongs only in
-the stored data and the output model.
+`ReportIn` has no `status`, so the extra field is dropped, and the function writes `"open"`. Input models hold what the
+client may decide. Anything the server decides (ids, statuses, timestamps) belongs only in the stored data and the
+output model.
 :::
 :::
 

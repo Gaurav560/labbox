@@ -28,9 +28,9 @@ def log_found_item(item: FoundItemIn):
     return FOUND[new_id]
 
 
-# TODO (task sse_feed): GET /items/feed streams, as Server-Sent Events, every item whose id is greater than the query
-# parameter since (0 when not given): response_class=EventSourceResponse, and yield one ServerSentEvent per item.
+# TODO (task sse_feed): GET /items/feed streams every item whose id is greater than the query parameter since, one
+# Server-Sent Event per item. Without since, it streams all of them. After the last item, the answer ends.
 
 
-# TODO (task sse_resume): give each event the name "found" and the item's id, and when since is not given, start after
-# the Last-Event-ID header, which a browser sends when it reconnects.
+# TODO (task sse_resume): each event is called "found" and carries the id of its item. When since is not given, the feed
+# starts after the id in the header Last-Event-ID, which a browser sends when it reconnects.

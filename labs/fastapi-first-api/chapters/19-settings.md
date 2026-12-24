@@ -16,54 +16,153 @@ Add a middleware that times every request in an `X-Process-Time` header, and mov
 :::
 :::
 
+:::step{type=try title="Two things that are missing" file="19-settings/main.py" line="8-32"}
+Stop the server of the last chapter (**Ctrl + C** in its terminal). Start this chapter's Lostdesk there, and tell it at the
+same time that photos may have 5 MB here:
+
+```bash run
+cd /workspace/19-settings && LOSTDESK_MAX_PHOTO_MB=5 fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+`LOSTDESK_MAX_PHOTO_MB=5` in front of the command is an **environment variable**: a named value that the system hands to a
+program when it starts. In the second terminal, ask for the items with all headers (`-i`), and for the settings:
+
+```bash run
+curl -s -i localhost:8000/items; echo
+curl -s localhost:8000/info; echo
+```
+
+```text
+HTTP/1.1 200 OK
+date: Wed, 23 Dec 2026 23:01:30 GMT
+server: uvicorn
+content-length: 45
+content-type: application/json
+vary: Origin
+
+{"items":[{"id":1,"title":"black umbrella"}]}
+{"app_name":"Lostdesk","max_photo_mb":2}
+```
+
+No header says how long the request took. And the limit is still 2: nobody in `main.py` reads the environment, because the
+three values at the top are written into the code. You will repair both.
+:::
+
 :::step{type=concept title="Middleware: code around every request"}
-A **middleware** is a function that every request passes through on the way in, and every response on the way out,
-whatever the route:
+Start with the time. You could measure it inside every route, but then you write the same lines again and again, and forget
+one. A **middleware** is a function that every request passes through on its way in, and every response on its way out,
+whatever the route. It always has the same shape:
 
 ```python
 @app.middleware("http")
-async def add_process_time(request: Request, call_next):
-    start = time.perf_counter()
-    response = await call_next(request)      # everything else: routing, dependencies, your route
-    response.headers["X-Process-Time"] = f"{(time.perf_counter() - start) * 1000:.2f} ms"
+async def name_of_your_choice(request: Request, call_next):
+    ...                                    # before the route
+    response = await call_next(request)    # everything else: other middlewares, dependencies, your route
+    ...                                    # after the route
     return response
 ```
 
-`call_next(request)` passes the request on and gives back the response; code before it runs first, code after it
-runs last. `time.perf_counter()` is a clock made for measuring short durations. Press Play:
+- `request` is the request as it came in. `request.method` is its method, like `GET`, and `request.url.path` is its path, like
+  `/items`.
+- `call_next` is a function that FastAPI gives you. It passes the request on, and gives back the response. It is an
+  `async` function, so it needs an `await` (chapter 18).
+- The middleware has to `return` the response. Otherwise the client gets nothing.
+
+Press Play to follow one request through Lostdesk's two middlewares, as they will be after your first task:
 
 :::diagram{name="fastapi-middleware"}
 Every request passes through each middleware on the way in and back out, so one function can time or label them all.
 :::
-
-The solution's answer to `GET /info`, headers included, had:
-
-```text
-x-process-time: 1.07 ms
-```
-
-Headers that a company adds for itself traditionally start with `X-`. Because the middleware wraps everything, even
-a 404 for a path that does not exist gets the header.
 :::
 
-:::step{type=task task=timing_header title="Your turn: time every request" file="19-settings/main.py" line="25-26"}
-Add the middleware: every response gets `X-Process-Time` with the milliseconds it took, like `0.42 ms`. Start this
-chapter's server from `/workspace/19-settings` and look:
+:::step{type=predict title="Guess first"}
+:::question
+A middleware adds a header to the response. Somebody asks for `/no-such-page`, and there is no route for it. What does the
+client get?
+:::
+- [ ] 404, without the header, because no route ran
+- [x] 404, with the header
+- [ ] The header with an empty 200 answer, because the middleware ran
+:::explain
+A 404 is a response like any other, and it passes the middleware on its way out. The next step shows it.
+:::
+:::
+
+:::step{type=example title="Worked example: a number for every request" file="19-settings/try_middleware.py" line="6-29"}
+`try_middleware.py` is a small app of its own. Its middleware, the doorman, writes down who comes, gives every request a
+number, and tells the client that number in a header:
+
+```python
+@app.middleware("http")
+async def doorman(request: Request, call_next):
+    seen.append(request.url.path)
+    number = len(seen)
+    print(f"{number} in:  {request.method} {request.url.path}")
+    response = await call_next(request)
+    print(f"{number} out: {response.status_code}")
+    response.headers["X-Request-Number"] = str(number)
+    return response
+```
+
+`response.headers` works like a dictionary. Its values have to be texts, so the number goes through `str(...)`; an f-string
+does it too. The script sends two requests with the `TestClient`, so no server is needed:
 
 ```bash run
-curl -s -i localhost:8000/items | grep -i x-process
+cd /workspace/19-settings && python3 try_middleware.py
 ```
 
-Then press **Check**: it looks at `/items`, `/info` and a path that does not exist.
+```text
+1 in:  GET /lines
+  the route runs
+1 out: 200
+  the client got 200 and X-Request-Number: 1
+2 in:  GET /no-such-page
+2 out: 404
+  the client got 404 and X-Request-Number: 2
+```
+
+Read it from the top: first the part before `call_next`, then the route, then the part after it. The second request has no
+route, and gets its number all the same.
+
+Headers that a company makes up for itself often start with `X-`. The internet standards advise against it since 2012, but
+the habit is alive, and you will meet it in many APIs.
 :::
 
-:::step{type=concept title="CORS: which websites may call Lostdesk" file="19-settings/main.py" line="17-22"}
-The station screens are a web page served from another address, `https://screens.metro.example`. Browsers protect
-people with a rule from Netscape's early days (1995), the **same-origin policy**: JavaScript on one site may not read
-answers from another site, unless that other site says it may. The way it says so is **CORS** (Cross-Origin Resource
-Sharing): response headers listing the sites allowed.
+:::step{type=task task=timing_header title="Your turn: time every request" file="19-settings/main.py" line="15-20"}
+Every response of Lostdesk should say how long it took, in a header `X-Process-Time`, as a number of milliseconds and the
+word `ms`, like `0.42 ms`. That includes a 404.
 
-`main.py` already has CORS, as a middleware that FastAPI provides:
+You need a clock. `time.perf_counter()` is made for measuring short times: it gives a number of **seconds**. One reading alone
+means nothing, but the difference between two readings is the time in between, as in `try_gather.py` of chapter 18.
+
+Write it above the CORS part, where the TODO stands. Then ask for a page that exists, and for one that does not. `grep -i`
+shows only the lines with "process", in capitals or not:
+
+```bash run
+curl -s -i localhost:8000/items | grep -i process
+curl -s -i localhost:8000/no-such-page | grep -i process
+```
+
+```text
+x-process-time: 1.22 ms
+x-process-time: 0.17 ms
+```
+
+Your numbers will differ. (Capitals do not matter in the names of headers.) When you see two lines, press **Check**. It also
+measures a route that waits for 80 milliseconds.
+
+Three usual slips, all tried:
+
+- No `return response`: every request gets 500, and the server's terminal says `TypeError: 'NoneType' object is not callable`.
+- No `await` in front of `call_next`: `AttributeError: 'coroutine' object has no attribute 'headers'`.
+- Seconds with `ms` behind them: `0.00 ms` everywhere. A second has 1000 milliseconds.
+:::
+
+:::step{type=concept title="CORS: which websites may call Lostdesk" file="19-settings/main.py" line="22-27"}
+The second middleware is there already. The station screens are a web page from another address,
+`https://screens.metro.example`. Browsers protect people with a rule from Netscape's early days (1995), the **same-origin
+policy**: JavaScript on one site may not read answers from another site, unless that other site says it may. It says so with
+**CORS** (Cross-Origin Resource Sharing): response headers that name the sites which are allowed.
 
 ```python
 app.add_middleware(
@@ -74,121 +173,232 @@ app.add_middleware(
 )
 ```
 
-Before some requests, a browser first asks permission with an `OPTIONS` request, a **preflight**. We sent two by
-hand, from the allowed site and from another:
+A browser puts the site that a page came from into the header `Origin`. You can play the browser with curl. First the
+station screens, then some other site:
 
-```text
-Origin: https://screens.metro.example  ->  HTTP/1.1 200 OK
-                                            access-control-allow-origin: https://screens.metro.example
-Origin: https://evil.example           ->  HTTP/1.1 400 Bad Request
-                                            Disallowed CORS origin
+```bash run
+curl -s -i localhost:8000/items -H "Origin: https://screens.metro.example"; echo
+curl -s -i localhost:8000/items -H "Origin: https://evil.example"; echo
 ```
 
-CORS is enforced by **browsers**. `curl`, a phone app or another server ignore it completely; it protects people
-browsing the web, not your API from programs. Keep the list short and exact; `allow_origins=["*"]` lets every website
-in.
+```text
+HTTP/1.1 200 OK
+date: Wed, 23 Dec 2026 23:01:38 GMT
+server: uvicorn
+content-length: 45
+content-type: application/json
+x-process-time: 0.34 ms
+access-control-allow-origin: https://screens.metro.example
+vary: Origin
+
+{"items":[{"id":1,"title":"black umbrella"}]}
+HTTP/1.1 200 OK
+date: Wed, 23 Dec 2026 23:01:38 GMT
+server: uvicorn
+content-length: 45
+content-type: application/json
+x-process-time: 0.44 ms
+vary: Origin
+
+{"items":[{"id":1,"title":"black umbrella"}]}
+```
+
+Both got the items! The only difference is one line, `access-control-allow-origin`. A **browser** looks for that line. When it
+is missing, the browser throws the answer away, and the page never sees it. `curl`, a phone app or another server do not
+care. So CORS protects people who browse the web. It does not protect your API from programs; that is the work of chapter
+17's tokens.
+
+Before some requests, a browser asks for permission first, with an `OPTIONS` request, a **preflight**: "may a page from this
+site send you a GET?"
+
+```bash run
+curl -s -i -X OPTIONS localhost:8000/items -H "Origin: https://screens.metro.example" -H "Access-Control-Request-Method: GET"; echo
+curl -s -i -X OPTIONS localhost:8000/items -H "Origin: https://evil.example" -H "Access-Control-Request-Method: GET"; echo
+```
+
+```text
+HTTP/1.1 200 OK
+date: Wed, 23 Dec 2026 23:01:38 GMT
+server: uvicorn
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+access-control-allow-methods: GET
+access-control-max-age: 600
+access-control-allow-origin: https://screens.metro.example
+content-length: 2
+content-type: text/plain; charset=utf-8
+
+OK
+HTTP/1.1 400 Bad Request
+date: Wed, 23 Dec 2026 23:01:38 GMT
+server: uvicorn
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+access-control-allow-methods: GET
+access-control-max-age: 600
+content-length: 22
+content-type: text/plain; charset=utf-8
+
+Disallowed CORS origin
+```
+
+These two answers have no `x-process-time`. A new middleware is always laid **around** everything that is there already. CORS
+was added after your timer, so it is the outer one, and it answered the preflight itself: the request never came as far as
+your timer.
+
+Keep the list of sites short and exact. `allow_origins=["*"]` lets the pages of every website in.
 :::
 
-:::step{type=concept title="Settings from the environment"}
-Lostdesk's `APP_NAME`, `MAX_PHOTO_MB` and `ALLOWED_ORIGIN` are written into the code. A guide published in 2011 by
-engineers at Heroku, a cloud company, "The Twelve-Factor App", gave the rule most teams now follow: keep settings
-that differ between places in **environment variables**, named values the operating system gives a program when it
-starts (`LOSTDESK_MAX_PHOTO_MB=5 fastapi run main.py`).
+:::step{type=concept title="Settings from the environment" file="19-settings/main.py" line="8-13"}
+Now the second question: three places, and three different settings. Lostdesk's `APP_NAME`, `MAX_PHOTO_MB` and
+`ALLOWED_ORIGIN` are written into the code. Engineers at Heroku, a cloud company, published a guide in 2011, "The
+Twelve-Factor App", and most teams now follow its rule: whatever differs between the places where a program runs belongs in
+**environment variables**. Then the code is the same everywhere.
 
-`pydantic-settings` reads them into a Pydantic model, with types and defaults:
+You set one at the start of this chapter, in front of the command: `LOSTDESK_MAX_PHOTO_MB=5 fastapi dev main.py ...`. It holds
+for that one program only. In production, the hosting platform sets them for you.
+
+Inside Python, every environment variable is a text, also `5`. Somebody has to look for the right names, turn the texts into
+numbers, know the defaults, and complain when a value makes no sense. You know a tool that does all of that for JSON: a
+Pydantic model. The package `pydantic-settings`, which stands next to FastAPI in this lab, does it for the environment.
+:::
+
+:::step{type=example title="Worked example: the sign on the door" file="19-settings/try_settings.py" line="5-13"}
+Every desk has a sign at its door. `try_settings.py` prints it:
 
 ```python
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="LOSTDESK_")
+class DoorSign(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="DESK_")
 
-    app_name: str = "Lostdesk"
-    max_photo_mb: int = 2
+    station: str = "Riverside"
+    opens_at: int = 8
 
 
-settings = Settings()
+sign = DoorSign()
+print(f"{sign.station} desk: open from {sign.opens_at}:00 to {sign.opens_at + 10}:00")
 ```
 
-- Each field is read from the environment variable of the same name plus the prefix (`LOSTDESK_MAX_PHOTO_MB`), or
-  keeps its default. Capitals do not matter.
-- The values are **checked**, like any Pydantic model. We started the solution with `LOSTDESK_MAX_PHOTO_MB=lots`, and
-  it refused to start:
+- `BaseSettings` is a Pydantic model that fills itself from the environment. So `DoorSign()` needs nothing in its brackets.
+- Each field looks for a variable with its own name, and with the prefix in front: `station` reads `DESK_STATION`. When there
+  is no such variable, the field keeps its default. The prefix keeps your names apart from those of other programs.
+- `opens_at` is an `int`, so the text `6` becomes the number 6, and the script can calculate with it.
+
+Run it without any variable, and then with two:
+
+```bash run
+cd /workspace/19-settings && python3 try_settings.py
+DESK_STATION=Airport DESK_OPENS_AT=6 python3 try_settings.py
+```
 
 ```text
-pydantic_core._pydantic_core.ValidationError: 1 validation error for Settings
-max_photo_mb
-  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='lots', input_type=str]
+Riverside desk: open from 8:00 to 18:00
+Airport desk: open from 6:00 to 16:00
 ```
 
-A typo in a setting stops the server at once, at start-up, instead of failing at 3 a.m. on the first photo.
+And with a value that is no number?
+
+```bash run
+cd /workspace/19-settings && DESK_OPENS_AT=early python3 try_settings.py
+```
+
+The script stops with a long error. Its last lines say what is wrong:
+
+```text
+pydantic_core._pydantic_core.ValidationError: 1 validation error for DoorSign
+opens_at
+  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='early', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/int_parsing
+```
+
+That is what you want. A typo in a setting stops the program at once, when it starts and somebody is watching, instead of at
+3 a.m. with the first photo.
 :::
 
 :::step{type=example title="Worked example: a .env file"}
-This is not in your project. Typing every variable before every start is tedious on a laptop, so `pydantic-settings`
-can also read a file of them:
+This one is not in your project. On a laptop it is tedious to type every variable before every start. So `pydantic-settings`
+can read them from a file too:
 
 ```python
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="LOSTDESK_", env_file=".env")
-    app_name: str = "Lostdesk"
+class DoorSign(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="DESK_", env_file=".env")
 ```
 
-with a `.env` file next to the code:
+The file stands next to the code, and is called `.env`:
 
 ```text
-LOSTDESK_APP_NAME=Lostdesk (laptop)
+DESK_STATION=Central
+DESK_OPENS_AT=7
 ```
 
-1. Real environment variables still win over the file, so production can override anything.
-2. `.env` files often hold secrets: keep them out of git (list them in `.gitignore`).
-3. This is how LabBox's own backend keeps its settings, in `backend/.env`.
+1. Real environment variables win over the file. We tried it with this file and `DESK_STATION=Airport` in front of the
+   command: the station was `Airport`, and it opened at 7. So production can override anything.
+2. A `.env` file often holds secrets. Keep it out of git: write its name into the file `.gitignore`.
 :::
 
-:::step{type=task task=settings_env title="Your turn: a Settings class" file="19-settings/main.py" line="8-13"}
-Replace the three constants with a `Settings` class (`env_prefix="LOSTDESK_"`, the same three fields and defaults),
-create `settings = Settings()`, and use `settings.app_name`, `settings.max_photo_mb` and `settings.allowed_origin`
-wherever the constants were.
+:::step{type=task task=settings_env title="Your turn: a Settings class" file="19-settings/main.py" line="8-32"}
+Let the environment decide:
+
+- A class `Settings` reads `LOSTDESK_APP_NAME`, `LOSTDESK_MAX_PHOTO_MB` and `LOSTDESK_ALLOWED_ORIGIN`. The fields are called
+  `app_name`, `max_photo_mb` and `allowed_origin`. Their defaults are the values that stand in the code today.
+- One object of it is called `settings`, and the whole file uses it. The three constants are used in four places: look for
+  each of them, and then delete the constants.
+
+Stop the server with **Ctrl + C**, and start it again with two variables. (A program reads its environment only when it
+starts. A variable that you set in another terminal never reaches it.)
 
 ```bash run
-cd /workspace/19-settings && LOSTDESK_MAX_PHOTO_MB=5 fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+cd /workspace/19-settings && LOSTDESK_MAX_PHOTO_MB=5 LOSTDESK_APP_NAME="Lostdesk Airport" fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
 ```
 
-The solution, started that way, answered `GET /info` with `{"app_name":"Lostdesk","max_photo_mb":5}`. Then press
-**Check**: it sets `LOSTDESK_APP_NAME` and `LOSTDESK_MAX_PHOTO_MB`, and then tries again without them.
+```bash run
+curl -s localhost:8000/info; echo
+```
+
+```text
+{"app_name":"Lostdesk Airport","max_photo_mb":5}
+```
+
+`/docs` has the new name at the top as well. Then press **Check**. It starts Lostdesk without any variable, and then with all
+three, and it asks for permission as a website, as you did with the preflight.
+
+The usual slips: an old constant that is still used in one of the four places, and `settings = Settings` without the
+brackets. That is the class itself, not an object of it. Lostdesk then does not start, and its long error ends with
+`AttributeError: app_name`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 In a middleware, when does the code after `await call_next(request)` run?
 :::
-- [ ] Before the route
-- [x] After the route has produced its response
-- [ ] Only for errors
+- [ ] Before the route, while the request is still on its way in
+- [ ] Only when the route has raised an error
+- [x] When the response is on its way out
 :::explain
-`call_next` runs the rest of the app and gives back its response; the middleware can then change it.
+`call_next` runs the rest of the app and gives back its response. The middleware can still change it, for example add a header.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-Lostdesk allows only `https://screens.metro.example`. A Python script on a server calls Lostdesk directly. Is it
-blocked by CORS?
+Lostdesk allows only `https://screens.metro.example`. A Python script on some server calls Lostdesk directly. Does CORS stop
+it?
 :::
-- [ ] Yes
-- [x] No: CORS is enforced by browsers only
+- [x] No, only browsers care about CORS
+- [ ] Yes, because the script sends no `Origin` header
+- [ ] Yes, except for `GET`, which is in `allow_methods`
 :::explain
-CORS stops other websites' JavaScript, inside a browser, from reading answers. Real access control is chapter 17's
-tokens.
+CORS stops the JavaScript of other websites, inside a browser, from reading answers. Who may use the API at all is decided
+by the tokens of chapter 17.
 :::
 :::
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-`LOSTDESK_MAX_PHOTO_MB=lots`. When do you find out?
+Somebody sets `LOSTDESK_MAX_PHOTO_MB=lots`. When does Lostdesk notice?
 :::
-- [x] When the server starts: it refuses with a ValidationError
-- [ ] When someone uploads a photo
+- [ ] With the first photo that is larger than 2 MB
+- [ ] Never: it takes the default, because the value makes no sense
+- [x] When it starts: it refuses to
 :::explain
-`Settings()` runs at import time and checks every value, so a bad setting can never reach a request.
+`Settings()` runs while the file is loaded, and checks every value. So a bad setting never meets a request.
 :::
 :::
 
@@ -196,6 +406,9 @@ tokens.
 **Ready-made middleware.** FastAPI and Starlette ship several: `GZipMiddleware` compresses large answers,
 `TrustedHostMiddleware` refuses requests for host names you do not serve, `HTTPSRedirectMiddleware` sends plain HTTP
 to HTTPS. They are added with `app.add_middleware(...)`, and the last one added is the outermost.
+
+**Headers of your own, and browsers.** JavaScript on another website sees only a few standard headers of an answer. If the
+station screens should read `X-Process-Time`, name it in `CORSMiddleware`, with `expose_headers=["X-Process-Time"]`.
 
 **Settings as a dependency.** FastAPI's "Settings and Environment Variables" page shows a `get_settings()` dependency
 (cached with `functools.lru_cache`), so tests can override the settings with `app.dependency_overrides`, exactly as

@@ -31,13 +31,13 @@ it the address points elsewhere; query parameters are usually optional.
 :::
 
 :::step{type=try title="A question the route ignores" file="03-path-and-query/main.py" line="27-31"}
-Start this chapter's Lostdesk, and ask the starter's `/items` to search:
+Stop the server of chapter 2 (**Ctrl + C** in its terminal), and start this chapter's Lostdesk there:
 
 ```bash run
 cd /workspace/03-path-and-query && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
 ```
 
-In a second terminal:
+Then, in the second terminal, ask `/items` to search:
 
 ```bash run
 curl -s "localhost:8000/items?q=umbrella"
@@ -49,27 +49,28 @@ it takes. (The quotes around the URL matter: without them, the terminal would tr
 :::
 
 :::step{type=concept title="Declaring query parameters" file="03-path-and-query/main.py" line="27-31"}
-Any function parameter that is not in the path is a query parameter. Its type hint and default decide everything:
+Any function parameter that is not in the path is a query parameter. Its type hint and default decide everything. Here is
+a route that is not in your project, for the screen that shows the next trains:
 
 ```python
-@app.get("/items")
-def list_items(q: str | None = None, limit: int = 10):
+@app.get("/trains")
+def next_trains(direction: str | None = None, count: int = 5):
     ...
 ```
 
-- `q: str | None = None`: "text, or nothing". `str | None` means either a string or `None`, and the default `None`
-  makes it **optional**: `/items` with no `q` calls the function with `q=None`.
-- `limit: int = 10`: optional too, with the default 10. A query string is text, so FastAPI converts `"2"` into the
-  number `2`. Something that is not a number is refused:
+- `direction: str | None = None`: "text, or nothing". `str | None` means either a string or `None`, and the default
+  `None` makes it **optional**: `/trains` with no `direction` calls the function with `direction=None`.
+- `count: int = 5`: optional too, with the default 5. A query string is text, so FastAPI converts `"2"` into the
+  number `2`. Something that is not a number is refused. This is the answer to `/trains?count=abc`:
 
 ```text
-{"detail":[{"type":"int_parsing","loc":["query","limit"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"abc"}]}
+{"detail":[{"type":"int_parsing","loc":["query","count"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"abc"}]}
 ```
 
-That was `/items?limit=abc`. Note `"loc":["query","limit"]`: the same error as chapter 1's, but this time FastAPI
-says the bad value was in the **query**.
+Note `"loc":["query","count"]`: the same error as chapter 1's, but this time FastAPI says the bad value was in the
+**query**.
 
-- A parameter **without** a default, like `q: str`, would be **required**: leaving it out gives a 422 saying
+- A parameter **without** a default, like `direction: str`, would be **required**: leaving it out gives a 422 saying
   `"Field required"`.
 :::
 
@@ -96,13 +97,12 @@ def finds(station: str | None = None, limit: int = 10):
 :::question
 After your search task, what does `/items?q=UMBRELLA` give, if you compare with `q in item["title"]`?
 :::
-- [ ] Both umbrellas
-- [x] No items at all
-- [ ] A 422 error
+- [x] No items at all, because the capitals differ
+- [ ] Both umbrellas, because Python ignores capitals here
+- [ ] A 422 error, because `q` must be in small letters
 :::explain
 `"UMBRELLA" in "black umbrella"` is `False`: capitals and small letters are different characters. We tried it: the
-answer was `{"items":[]}`. Lower-case both sides before comparing, `q.lower() in item["title"].lower()`, and capitals
-stop mattering.
+answer was `{"items":[]}`. Compare the two in small letters (`.lower()` on both sides), and capitals stop mattering.
 :::
 :::
 
@@ -119,6 +119,10 @@ They combine: `/items?q=umbrella&category=umbrella&limit=1` gives only item 1.
 curl -s "localhost:8000/items?q=UMBRELLA&limit=1"
 ```
 
+```text
+{"items":[{"id":1,"title":"black umbrella","category":"umbrella","line":"red","station":"Riverside"}]}
+```
+
 Then press **Check**, and look at `/docs`: the three parameters are listed, each with its type.
 :::
 
@@ -129,7 +133,7 @@ if purple were a line with nothing found; it should say "there is no such line".
 `main.py` already has the tool, an **Enum** (enumeration): a class that lists the only allowed values.
 
 ```python
-class Line(str, Enum):
+class Line(StrEnum):
     red = "red"
     blue = "blue"
     green = "green"
@@ -141,9 +145,9 @@ Use it as a parameter's type, `line: Line`, and FastAPI accepts only those three
 {"detail":[{"type":"enum","loc":["path","line"],"msg":"Input should be 'red', 'blue' or 'green'","input":"purple","ctx":{"expected":"'red', 'blue' or 'green'"}}]}
 ```
 
-The `str` in `class Line(str, Enum)` makes each member a string too, so `Line.red == "red"` is `True` (tried). One
-trap: in Python 3.12 an f-string shows the member, not the text, so `f"{line}"` gives `Line.red`. When you need the
-plain text, use `line.value`, which is `"red"`. In `/docs`, an Enum parameter becomes a drop-down of the three lines.
+A `StrEnum` is an Enum whose members are strings as well, so `Line.red == "red"` is `True`. Inside your function `line` is
+such a member; when you want the plain text, `line.value` gives it: `"red"`. In `/docs`, an Enum parameter becomes a
+drop-down of the three lines.
 :::
 
 :::step{type=task task=by_line title="Your turn: one line's items" file="03-path-and-query/main.py" line="41-42"}
@@ -156,10 +160,15 @@ Add `GET /lines/{line}/items`, with the parameter typed as `Line`. It gives back
 `/lines/purple/items` must give 422, which the type does for you.
 
 ```bash run
-curl -s localhost:8000/lines/red/items
+curl -s localhost:8000/lines/red/items; echo; curl -s localhost:8000/lines/purple/items
 ```
 
-Then press **Check**.
+```text
+{"line":"red","items":[{"id":1,"title":"black umbrella","category":"umbrella","line":"red","station":"Riverside"},{"id":3,"title":"silver phone","category":"phone","line":"red","station":"Tech Park"}]}
+{"detail":[{"type":"enum","loc":["path","line"],"msg":"Input should be 'red', 'blue' or 'green'","input":"purple","ctx":{"expected":"'red', 'blue' or 'green'"}}]}
+```
+
+(`echo` only starts a new line between the two answers.) Then press **Check**.
 
 The usual slip, tried: `line: str`. Everything seems to work, but `/lines/purple/items` gives
 `{"line":"purple","items":[]}` with status 200, and a phone app would show "no items on the purple line" for a line
@@ -170,9 +179,9 @@ that does not exist. The check tries purple.
 :::question
 In `/stations/Riverside/items?limit=3`, which values are query parameters?
 :::
-- [ ] `Riverside`
-- [x] `limit`
-- [ ] Both
+- [ ] Only `Riverside`
+- [x] Only `limit`
+- [ ] Both `Riverside` and `limit`
 :::explain
 `Riverside` is a piece of the path; only what comes after `?` is the query string.
 :::
@@ -182,9 +191,9 @@ In `/stations/Riverside/items?limit=3`, which values are query parameters?
 :::question
 A function has `limit: int = 10`. A request has no `limit` at all. What happens?
 :::
-- [ ] 422, because limit is missing
-- [x] The function runs with limit set to 10
-- [ ] The function runs with limit set to None
+- [ ] FastAPI answers 422, because `limit` is missing
+- [ ] The function runs with `limit` set to `None`
+- [x] The function runs with `limit` set to 10
 :::explain
 A default makes a parameter optional. Without a default it would be required, and missing it would give 422.
 :::
@@ -194,15 +203,15 @@ A default makes a parameter optional. Without a default it would be required, an
 :::question
 Why type a path parameter as an Enum instead of `str`?
 :::
-- [ ] It makes the route faster
-- [x] Values outside the list are refused with 422, and /docs shows the allowed values
-- [ ] Python requires it for paths
+- [x] Other values are refused with 422 before your code runs
+- [ ] The value arrives in small letters, however the client typed it
+- [ ] The route answers 404 by itself when no item matches the value
 :::explain
 The type is a rule FastAPI enforces before your code runs, and it is published in `/docs` for whoever calls the API.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: the order of routes, lists in the query, and StrEnum"}
+:::step{type=deep-dive title="Go deeper: the order of routes, lists in the query, and older Enums"}
 **Order matters.** FastAPI tries routes in the order they were written. We added `/items/today` **after**
 `/items/{item_id}`, and asked for `/items/today`: the first route matched, tried to turn `today` into an `int`, and
 answered `422`. Write fixed paths before paths with parameters, and both work.
@@ -210,8 +219,9 @@ answered `422`. Write fixed paths before paths with parameters, and both work.
 **Several values for one name.** `/items?category=bag&category=wallet` can arrive as a list with
 `category: Annotated[list[str] | None, Query()] = None` (next chapter introduces `Annotated` and `Query`).
 
-**StrEnum.** Python 3.11 added `enum.StrEnum`, whose members turn into their plain text in f-strings (`f"{line}"` is
-`red`). FastAPI accepts it in exactly the same way; the docs' examples still use `str, Enum`, so this course does too.
+**The older way.** `StrEnum` came with Python 3.11. Before that, people wrote `class Line(str, Enum)`, and you will meet
+it in a lot of code. FastAPI treats both the same. One trap: with the older form an f-string shows the member, not the
+text, so `f"{line}"` gives `Line.red`. With `StrEnum` it gives `red`. `line.value` is right in both.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -224,7 +234,7 @@ You can now:
 - Combine filters one after another, and apply a limit last.
 - Restrict a value to a fixed list with an Enum, use `.value` for its text, and get the 422 for free.
 
-:::photo{src="/lesson-images/fastapi/fa-03-sketch.webp" alt="Sketchnote: Path and query parameters. The path names a thing. The query string, after the ?, narrows, sorts or pages a list of things. Flow: the URL, path values from  , other parameters from the query, FastAPI converts each type, your function filters. Remember: A default makes a parameter optional; no default, required; Query parameters you did not declare are ignored; An Enum type allows only its values; others get 422; Write fixed paths before paths with parameters." ai="true"}
+:::photo{src="/lesson-images/fastapi/fa-03-sketch.webp" alt="Sketchnote: Path and query parameters. The path names a thing. The query string, after the ?, narrows, sorts or pages a list of things. Flow: the URL, path values from the curly braces, other parameters from the query, FastAPI converts each type, your function filters. Remember: A default makes a parameter optional; no default, required; Query parameters you did not declare are ignored; An Enum type allows only its values; others get 422; Write fixed paths before paths with parameters." ai="true"}
 One page of notes for this chapter.
 :::
 

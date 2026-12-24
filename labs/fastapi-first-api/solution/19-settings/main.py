@@ -20,13 +20,6 @@ settings = Settings()
 
 app = FastAPI(title=settings.app_name)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[settings.allowed_origin],
-    allow_methods=["GET"],
-    allow_headers=["*"],
-)
-
 
 @app.middleware("http")
 async def add_process_time(request: Request, call_next):
@@ -34,6 +27,14 @@ async def add_process_time(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Process-Time"] = f"{(time.perf_counter() - start) * 1000:.2f} ms"
     return response
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.allowed_origin],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/info")

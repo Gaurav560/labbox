@@ -5,14 +5,19 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# TODO (task settings_env): replace these three constants with a Settings class (BaseSettings) whose fields have these
-# defaults and can be changed with environment variables starting LOSTDESK_ (LOSTDESK_MAX_PHOTO_MB=5, ...). Create
-# settings = Settings(), and use settings.app_name, settings.max_photo_mb and settings.allowed_origin below.
+# TODO (task settings_env): these three values should come from the environment, from LOSTDESK_APP_NAME, LOSTDESK_MAX_PHOTO_MB
+# and LOSTDESK_ALLOWED_ORIGIN, with today's values as defaults. Write a class Settings for them, make one object of it called
+# settings, and use that object below instead of the three constants.
 APP_NAME = "Lostdesk"
 MAX_PHOTO_MB = 2
 ALLOWED_ORIGIN = "https://screens.metro.example"
 
 app = FastAPI(title=APP_NAME)
+
+
+# TODO (task timing_header): an HTTP middleware that measures how long each request takes and adds the header
+# X-Process-Time to every response, like "0.42 ms".
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -20,10 +25,6 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["*"],
 )
-
-
-# TODO (task timing_header): an HTTP middleware that measures how long each request takes and adds the header
-# X-Process-Time to every response, like "0.42 ms".
 
 
 @app.get("/info")

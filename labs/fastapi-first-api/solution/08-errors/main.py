@@ -1,5 +1,5 @@
 """Lostdesk, chapter 8: status codes and errors. 201 for new things, 409 when an item is already claimed."""
-from enum import Enum
+from enum import StrEnum
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
@@ -8,7 +8,7 @@ from pydantic import BaseModel
 app = FastAPI()
 
 
-class Line(str, Enum):
+class Line(StrEnum):
     red = "red"
     blue = "blue"
     green = "green"

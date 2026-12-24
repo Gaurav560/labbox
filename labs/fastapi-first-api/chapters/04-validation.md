@@ -21,21 +21,27 @@ or more.
 :::
 
 :::step{type=concept title="Rules in the type: Annotated, Query and Path"}
-Here is a parameter with rules:
+Remember the screen with the next trains from chapter 3? Its route is not in your project, but it is a good place to see
+a parameter with rules:
 
 ```python
 from typing import Annotated
 from fastapi import Query
 
-limit: Annotated[int, Query(ge=1, le=20)] = 10
+@app.get("/trains")
+def next_trains(count: Annotated[int, Query(ge=1, le=12)] = 5):
+    ...
 ```
 
-Read it in three parts:
+Read the parameter in three parts:
 
 1. `Annotated[int, ...]`: Python's way (since 3.9) to attach extra information to a type. The type is still `int`;
    everything after the first comma is a note for whoever reads it. FastAPI reads it.
-2. `Query(ge=1, le=20)`: the note. "This is a query parameter, greater than or equal to 1, less than or equal to 20."
-3. `= 10`: the default, exactly as before.
+2. `Query(ge=1, le=12)`: the note. "This is a query parameter, greater than or equal to 1, less than or equal to 12."
+3. `= 5`: the default, exactly as before.
+
+A text that may be missing takes its rules the same way: `Annotated[str | None, Query(min_length=2)] = None`. The rule
+counts only when a value is sent.
 
 The rules you will use most:
 
@@ -47,8 +53,11 @@ The rules you will use most:
 | `pattern` | must match this regular expression | text, like `pattern="^[A-Z]{2}[0-9]{4}$"` |
 
 For a path parameter, use `Path(...)` instead of `Query(...)`, with the same rules. Mixing them up is caught at once:
-we wrote `Query` for the path parameter `item_id`, and the app would not even start: `AssertionError: Cannot use
-`Query` for path param 'item_id'`.
+we wrote `Query` for the path parameter `item_id`, and the app would not even start:
+
+```text
+AssertionError: Cannot use `Query` for path param 'item_id'
+```
 :::
 
 :::step{type=concept title="What happens at the gate"}
@@ -63,8 +72,25 @@ one go instead of one per request.
 :::
 
 :::step{type=try title="Three mistakes, one answer" file="04-validation/main.py" line="18-32"}
-The solution of this chapter has all the rules. We sent it a request with three mistakes at once,
-`/items?q=ab&limit=0&offset=-1`, and got one 422 (line breaks added to read it):
+Stop the server of the last chapter (**Ctrl + C** in its terminal), and start this chapter's Lostdesk there:
+
+```bash run
+cd /workspace/04-validation && fastapi dev main.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+It has no rules yet. In the second terminal, send it a request with three mistakes at once: a search of two letters, a
+limit of zero, and an `offset` below zero:
+
+```bash run
+curl -s -w "  %{http_code}\n" "localhost:8000/items?q=ab&limit=0&offset=-1"
+```
+
+```text
+{"items":[]}  200
+```
+
+Status 200, "all is well", and an empty list: the client will never learn what was wrong. When both of this chapter's
+tasks are done, the same request gets one 422 with all three problems (we added line breaks to read it):
 
 ```json
 {"detail":[
@@ -85,20 +111,27 @@ Real shelves hold thousands of items, so APIs hand them out a page at a time. Tw
 - `limit`: how many items at most in one answer;
 - `offset`: how many to skip first.
 
-In Python, that is one slice: `items[offset : offset + limit]`. For `offset=2&limit=2` on six items:
+In Python, a page is one slice of the list. Take a list of five trains, skip 1, and show at most 3:
 
-:::trace{title="items[2 : 4]"}
-| position | item | kept? |
+```python
+trains = ["08:02", "08:09", "08:16", "08:23", "08:30"]
+trains[1:4]        # ["08:09", "08:16", "08:23"]
+```
+
+:::trace{title="trains[1:4]: skip 1, show at most 3"}
+| position | train | in the slice? |
 |---|---|---|
-| 0 | black umbrella | no: skipped by the offset |
-| 1 | blue school bag | no: skipped by the offset |
-| 2 | silver phone | yes |
-| 3 | bunch of keys | yes: that is limit 2 |
-| 4 | brown leather wallet | no: past the limit |
+| 0 | 08:02 | no: skipped |
+| 1 | 08:09 | yes: the first number is where the slice begins |
+| 2 | 08:16 | yes |
+| 3 | 08:23 | yes: that makes 3 trains |
+| 4 | 08:30 | no: the second number is where the slice stops, and it is not included |
 :::
 
-Page 1 is `offset=0&limit=2`, page 2 is `offset=2&limit=2`, page 3 `offset=4&limit=2`. An offset past the end is not
-an error, just an empty page: `/items?offset=10` gave `{"items":[]}`.
+Note the second number. It is a **position**, not a count: 1 to skip plus 3 to show makes 4.
+
+With two items on a page, page 1 is `offset=0&limit=2`, page 2 is `offset=2&limit=2`, page 3 is `offset=4&limit=2`. An
+offset past the end is not an error, just an empty page: `/items?offset=10` gives `{"items":[]}`.
 :::
 
 :::step{type=example title="Worked example: a rule on a path parameter"}
@@ -120,8 +153,8 @@ def window(number: Annotated[int, Path(ge=1, le=12)]):
 Lostdesk has 6 items. What does `/items?offset=10` give, with the rules in place?
 :::
 - [ ] 422, because 10 is more than the number of items
+- [ ] 404, because there is no tenth item on the shelf
 - [x] `{"items":[]}`, an empty page
-- [ ] 404
 :::explain
 `offset` only has the rule `ge=0`, and 10 passes it. Slicing past the end of a list gives an empty list; we tried it.
 :::
@@ -138,28 +171,39 @@ In `list_items`:
 curl -s "localhost:8000/items?offset=2&limit=2"
 ```
 
-(Start this chapter's server first, as before, from `/workspace/04-validation`.) Then press **Check**.
+```text
+{"items":[{"id":3,"title":"silver phone","category":"phone","line":"red","station":"Tech Park"},{"id":4,"title":"bunch of keys","category":"keys","line":"green","station":"Riverside"}]}
+```
 
-The usual slip, tried: slicing `items[offset:limit]`. For `offset=2&limit=2` that is `items[2:2]`, an empty list,
-because the end of a slice is a position, not a count. The end is `offset + limit`.
+Then press **Check**.
+
+The usual slip, tried: `items[offset:limit]`. For `offset=2&limit=2` that is `items[2:2]`, an empty list, because the end of
+a slice is a position, not a count.
 :::
 
 :::step{type=task task=search_rules title="Your turn: rules for q and item_id" file="04-validation/main.py" line="20-21"}
 Two more rules:
 
 - `q` is 3 to 40 characters when it is given: `/items?q=ab` gives 422, `/items?q=bag` works;
-- `item_id` is 1 or more: `/items/0` and `/items/-3` give 422, and `/items/99` still gives your 404.
+- `item_id` is 1 or more: `/items/0` and `/items/-3` give 422, and `/items/99` still gives the 404.
 
-Then press **Check**. `q` keeps its default `None`: the rule applies only when a value is sent.
+`q` keeps its default `None`: a request without a search stays welcome. Now send the request with the three mistakes once
+more:
+
+```bash run
+curl -s -w "  %{http_code}\n" "localhost:8000/items?q=ab&limit=0&offset=-1"
+```
+
+This time you get 422, and `detail` lists all three problems. Then press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 `limit: Annotated[int, Query(ge=1, le=20)] = 10`. What is the type of `limit` inside the function?
 :::
-- [ ] `Annotated`
-- [x] `int`
-- [ ] `Query`
+- [ ] An `Annotated` object, which holds the number and its rules
+- [x] A plain `int`, which has been checked already
+- [ ] A `str`, because everything in a URL is text
 :::explain
 `Annotated` only attaches the note. The value your function receives is a plain `int`, already checked.
 :::
@@ -169,8 +213,9 @@ Then press **Check**. `q` keeps its default `None`: the rule applies only when a
 :::question
 A request breaks two rules at once. How many 422 answers does the client need to see both problems?
 :::
-- [x] One: the detail list holds both
-- [ ] Two: one per request
+- [x] One: its `detail` lists both problems
+- [ ] Two: FastAPI stops at the first problem it finds
+- [ ] One, but it names only the parameter that comes first
 :::explain
 FastAPI checks every parameter and reports every problem together.
 :::
@@ -181,8 +226,8 @@ FastAPI checks every parameter and reports every problem together.
 Page 3 of a list, 20 items per page. Which query string?
 :::
 - [ ] `?offset=3&limit=20`
-- [x] `?offset=40&limit=20`
 - [ ] `?offset=60&limit=20`
+- [x] `?offset=40&limit=20`
 :::explain
 Page 1 skips 0, page 2 skips 20, page 3 skips 40.
 :::
@@ -223,7 +268,7 @@ You can now:
 - Put rules into a parameter's type with `Annotated` and `Query(...)` or `Path(...)`: `ge`, `le`, `min_length`,
   `max_length`, `pattern`.
 - Read a 422 with several problems, each with its `loc`, `msg`, `input` and `ctx`.
-- Page through a list with `offset` and `limit`, slicing `items[offset : offset + limit]`.
+- Page through a list with `offset` and `limit`, and remember that a slice ends at a position, not after a count.
 - Know that the rules are checked before your function runs, and published in `/docs` and `/openapi.json`.
 
 :::photo{src="/lesson-images/fastapi/fa-04-sketch.webp" alt="Sketchnote: Validating input. Rules go into the parameter's type with Annotated. FastAPI checks them all before your function runs. Flow: read each parameter, convert its type, check its rules, collect every problem, 422, or run the function. Remember: Query(...) for query parameters, Path(...) for path ones; ge and le for numbers; min_length, max_length for text; A page is items[offset : offset + limit]; Every rule is published in /docs." ai="true"}

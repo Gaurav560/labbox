@@ -1,5 +1,5 @@
 """Lostdesk, chapter 7: response models. A report holds a phone number; the public must never see it."""
-from enum import Enum
+from enum import StrEnum
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 app = FastAPI()
 
 
-class Line(str, Enum):
+class Line(StrEnum):
     red = "red"
     blue = "blue"
     green = "green"

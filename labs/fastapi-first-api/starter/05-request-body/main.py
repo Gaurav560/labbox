@@ -1,5 +1,5 @@
 """Lostdesk, chapter 5: request bodies. Staff log what they find; passengers report what they lost."""
-from enum import Enum
+from enum import StrEnum
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -7,7 +7,7 @@ from pydantic import BaseModel
 app = FastAPI()
 
 
-class Line(str, Enum):
+class Line(StrEnum):
     red = "red"
     blue = "blue"
     green = "green"
