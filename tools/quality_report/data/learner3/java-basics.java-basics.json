@@ -1,0 +1,1146 @@
+{
+ "lab": "java-basics",
+ "job": "java-basics",
+ "chapters": [
+  {
+   "id": "01-methods",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "MOOC.fi Java Programming I (University of Helsinki), part 2, methods; and Head First Java, chapters 1 to 4",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-methods.md:69",
+     "quote": "It is stored in `message`, a variable of type `String`.",
+     "what_happens": "'Variable' is used here and again in line 126 ('every variable'), but it is explained only in line 215. A first-day learner has not met the word.",
+     "fix": "Explain it at the first use: a variable is a name for a value (chapter 3)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-methods.md:36",
+     "quote": "Its `greet` method has exactly this shape, with `String` (text) instead of `int`: `static String greet(String name)`.",
+     "what_happens": "The file says `public static String greet(String name)`. The word `public` is in every method of the file and in main, and the chapter never mentions it.",
+     "fix": "One sentence: `public` in front says that code in other classes may call it too; chapter 9 comes back to it."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-methods.md:38",
+     "quote": "`null` is Java's way of saying \"no object at all\"",
+     "what_happens": "'Object' has not been explained yet (chapter 9), so the explanation of null needs an explanation itself.",
+     "fix": "`null` is Java's word for 'nothing here'."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-methods.md:175",
+     "quote": "System.out.println(word.toUpperCase() + \"!\");",
+     "what_happens": "toUpperCase and the dot call are new and are not explained. One can guess it, but the course promises to explain every term the first time it appears.",
+     "fix": "One sentence: `word.toUpperCase()` gives back the text in capital letters."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-methods.md:256",
+     "quote": "What does `static double half(int n)` promise?",
+     "what_happens": "`double` was never named in chapters 1 and 2 (it comes in chapter 3).",
+     "fix": "Say in the question or in the explanation that `double` is a number with a decimal point."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-methods.md:200",
+     "quote": "and `for (String w : ...)` runs the lines between its braces once for each word (chapter 5 is all about loops)",
+     "what_happens": "The biggest jump of the chapter: variable, array, split, loop, if and length() arrive in one example, on the second day. It does not say what `w` is; I found it only in the trace table.",
+     "fix": "Say it: each time, `w` holds the next word."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-methods.md:30",
+     "quote": "`(int n)` lists the **parameters**: one input called `n`",
+     "what_happens": "All five methods of the chapter have one parameter. Nobody shows two (`percent(scored, total)` in the next chapter has two).",
+     "fix": "One line with two parameters: a comma between them, each with its own type."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/02-methods.md:121",
+     "quote": "so `javac` stops with `error: unclosed character literal`",
+     "what_happens": "True, but Java prints five errors for this one slip (unclosed character literal, not a statement, ';' expected and two more). That frightens a beginner.",
+     "fix": "Say that Java prints several errors for one mistake, and that the first one is the one to read."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task greet",
+     "quote": "greet(\"Asha\") gave \"Hello, name!\", but it should be \"Hello, Asha!\".",
+     "what_happens": "I put `name` inside the quotes, the most common slip of all. The message shows the difference, but does not say what caused it.",
+     "fix": "If the answer contains the word name: 'name stands inside the quotes, so Java shows the word itself. Close the quotes before it and join it with +.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, both tasks, code with single quotes",
+     "quote": "Greeter.java does not compile yet. Line 3: unclosed character literal. The whole message is in Output.",
+     "what_happens": "Most compile errors come with a plain sentence, this one does not, though the lesson names it as the usual slip.",
+     "fix": "Add: 'Text goes in double quotes; single quotes are for one character.'"
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "greet",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "longest_word",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "greet",
+     "what": "String.format(\"Hello, %s!\", member), another parameter name, no public; also as a Java 25 file without a class",
+     "accepted": true,
+     "message": "Your first Java method works: typed input, typed output, and a String built from pieces."
+    },
+    {
+     "task": "longest_word",
+     "what": "No split: walk over the characters with charAt, count until the next space, keep the maximum with Math.max",
+     "accepted": true,
+     "message": "Nice: split into words, then keep the longest length you have seen. A pattern you will use again and again."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "greet",
+     "what": "\"Hello,\" + name + \"!\" without the space; also: name inside the quotes, single quotes, println with return null, void instead of String",
+     "refused": true,
+     "message": "Not yet: greet(\"Asha\") gave \"Hello,Asha!\", but it should be \"Hello, Asha!\". The words are right: look at the comma, the space and the exclamation mark.",
+     "helps": true
+    },
+    {
+     "task": "longest_word",
+     "what": "best = sentence.length() instead of w.length(); also: starting at Integer.MAX_VALUE like the example, < instead of >, return inside the loop, the number 7 typed in",
+     "refused": true,
+     "message": "Not yet: longestWord(\"quick red elephants run home\") gave 28, but it should be 9. That is the length of the whole title: measure each word, w.length().",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "03-decisions",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "MOOC.fi Java Programming I, part 1, conditional statements (it has the same leap year exercise, with a test that says less), and dev.java, control flow statements",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-decisions.md:206",
+     "quote": "The usual slips: only `year % 4 == 0` (1900 and 2100 come out as leap years), or the 100 and 400 parts without the 4",
+     "what_happens": "The slip that a beginner makes here is one `=`: `if (year % 4 = 0)`. Java then says `error: unexpected type`, and nothing in the lesson or in Check says what that means (the lesson shows another message, `int cannot be converted to boolean`, for one `=`).",
+     "fix": "Add the slip and its message to the task: `=` stores, and there is nothing to store into on the left of `year % 4 = 0`; ask with `==`."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-decisions.md:23-36",
+     "quote": "Three words combine them, written as symbols in Java",
+     "what_happens": "I wrote `if (0 <= marks <= 100)`, as in maths. Java says `bad operand types for binary operator '<='`. The lesson never says that Java cannot chain comparisons, and Check only repeats the message.",
+     "fix": "One sentence in the lesson: Java asks one question at a time, so 'between 0 and 100' is `marks >= 0 && marks <= 100`."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:71",
+     "quote": "Eq.java:4: error: incompatible types: int cannot be converted to boolean",
+     "what_happens": "There is no Eq.java in the folder. I looked for it. The text talks about Loan.java and its daysLate.",
+     "fix": "Show the message that Loan.java itself gives (line 6), so that the learner can try the slip."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:30",
+     "quote": "| `<=` `>=` | or equal? | `7 >= 7` | `true` |",
+     "what_happens": "'or equal?' reads like a cut sentence.",
+     "fix": "'less or equal, greater or equal?'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:182",
+     "quote": "The brackets keep the exception together",
+     "what_happens": "I asked myself what happens without them. The rule that `&&` goes before `||` is never told, though the next task is exactly about it.",
+     "fix": "One sentence: without brackets Java does `&&` first, as it does `*` before `+`, and then a member would get free delivery for any order."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task grade, a semicolon after the if",
+     "quote": "grade(95) gave \"Invalid\", but it should be \"A\".",
+     "what_happens": "`if (marks < 0 || marks > 100); { return \"Invalid\"; }` compiles and always runs the block. Nothing tells the learner to look at the semicolon.",
+     "fix": "For this answer add: 'Is there a semicolon right after the round brackets of the if? Then its block always runs.' And name the slip in the lesson."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:210-228",
+     "quote": "Java has a neat tool, the **switch expression**",
+     "what_happens": "switch and the ternary operator are only read, never run or tried; there is no file for them.",
+     "fix": "Invite the learner to try it in Loan.java or with the grade task."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "grade",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "leap_year",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "grade",
+     "what": "switch on marks / 20 after two separate checks for invalid marks; also: closed ranges with one variable, and one ternary chain",
+     "accepted": true,
+     "message": "All the edges are right: 80, 79, 40, 39 and the invalid marks."
+    },
+    {
+     "task": "leap_year",
+     "what": "Three separate ifs from 400 down to 4; also: java.time.Year.isLeap(year), and the one-line rule without brackets",
+     "accepted": true,
+     "message": "Correct for 1900 and 2000 too: three rules, and every year gets the right answer."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "grade",
+     "what": "> instead of >=; also: invalid marks tested last, smallest grade first, && instead of ||, small letters, single quotes, no else",
+     "refused": true,
+     "message": "Not yet: grade(80) gave \"B\", but it should be \"A\". The edge itself belongs to the better grade: use >= and not >.",
+     "helps": true
+    },
+    {
+     "task": "leap_year",
+     "what": "only year % 4 == 0; also: without the 400, without the 4, the rules tested in the order of the text",
+     "refused": true,
+     "message": "Not yet: isLeapYear(1900) gave true, but it should be false. It is divisible by 100 and not by 400, so it is no leap year.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "05-strings",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Java Tutorials (Oracle), Strings, and MOOC.fi Java Programming I, part 3, using strings: this chapter also has the split trap, patterns, the pool and text blocks",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/07-strings.md:256-262 and Check, task clean_name",
+     "quote": "Strip, check for empty, split on runs of spaces, capitalise each word, and join with single spaces.",
+     "what_happens": "I did exactly that with split(\" +\"), a run of spaces. Check refuses it: cleanName(\"meera\\tnair\") must be \"Meera Nair\". This task speaks only of spaces; tabs belong to the first task.",
+     "fix": "Say in the task that a tab between two words counts as a space, as in countWords."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/07-strings.md:270 and Check, task clean_name",
+     "quote": "The usual slip: skipping the empty check.",
+     "what_happens": "Everyone tries `w.charAt(0).toUpperCase()` first. Java says `char cannot be dereferenced`, which no beginner can read, and neither the lesson nor Check says what it means.",
+     "fix": "Name the slip: a char is not an object and has no methods; take the first letter as a text with substring(0, 1), or use Character.toUpperCase(w.charAt(0))."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check, both tasks",
+     "quote": "The rule: **compare strings with `equals`**, always.",
+     "what_happens": "`if (s == \"\")` after strip() passes both tasks, because strip() of a blank text gives back Java's own shared \"\". The one habit this chapter warns about gets a PASS.",
+     "fix": "When the learner's method compares with == \"\", say so in the message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-strings.md:178",
+     "quote": "So `typed.matches(\"\\\\d+\")` tells you whether somebody typed only digits",
+     "what_happens": "A few lines higher `typed` is an array of four texts. An array has no matches, so this line does not compile with the file on the screen.",
+     "fix": "Use another name: `answer.matches(\"\\\\d+\")`, as in chapter 3's Ask.java."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/07-strings.md:249",
+     "quote": "w.substring(0, 1).toUpperCase() + w.substring(1).toLowerCase()",
+     "what_happens": "`substring` with one number is new. The table explains only the form with two.",
+     "fix": "Add a row: `s.substring(a)`, from a to the end, `substring(3)` is `\"bit\"`."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/07-strings.md:87",
+     "quote": "The lists below are printed with `Arrays.toString`",
+     "what_happens": "`Arrays.toString` needs `import java.util.Arrays;`. When I wanted to try the example in my own file, Java said `cannot find symbol`. The import is not mentioned (jshell needs none).",
+     "fix": "Say: try it in jshell, which knows Arrays already; in a file it needs the import line of chapter 8."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_words",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "clean_name",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "count_words",
+     "what": "No split: walk over the characters and count where a word begins (Character.isWhitespace); also: Scanner.next in a loop, isBlank with a ternary, counting the pieces that are not empty",
+     "accepted": true,
+     "message": "Correct even with tabs, new lines and an empty text."
+    },
+    {
+     "task": "clean_name",
+     "what": "split(\" \") and skip the empty pieces with continue, a StringBuilder and Character.toUpperCase; the same idea with split(\" +\")",
+     "accepted": false,
+     "message": "Not yet: cleanName(\"meera\\tnair\") gave \"Meera\\tnair\", but it should be \"Meera Nair\". A tab separates words too: cut with split(\"\\\\s+\")."
+    },
+    {
+     "task": "clean_name",
+     "what": "Second try: glue the words together and strip at the end; also: character by character after replaceAll, and a stream with Collectors.joining",
+     "accepted": true,
+     "message": "Tidy: no spaces around it, single spaces inside, and every word capitalised."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "count_words",
+     "what": "text.split(\" \").length; also: no check for the empty text, strip() not stored, spaces + 1, split(\"\\\\s\") without the plus, length() on the array",
+     "refused": true,
+     "message": "Not yet: countWords(\"  lots   of   spaces  \") gave 9, but it should be 3. Several spaces in a row leave empty pieces: cut at whole runs of them with split(\"\\\\s+\").",
+     "helps": true
+    },
+    {
+     "task": "clean_name",
+     "what": "No empty check, so three spaces crash; also: only the first letter of the whole name, changing only the loop variable, a space left at the end, no toLowerCase, <= in the loop",
+     "refused": true,
+     "message": "Not yet: cleanName(\"   \") stopped with StringIndexOutOfBoundsException: Range [0, 1) out of bounds for length 0 (Words.java line 12). That position is not in the text: is the text empty, or shorter than you think?",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "06-arrays",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "MOOC.fi Java Programming I, part 3, arrays, and dev.java, arrays: same ground, and this chapter explains references and the [I@ code better than both; 2D arrays get only two lines",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check, both tasks, `throw IllegalArgumentException(\"...\")` without new",
+     "quote": "cannot find symbol (method IllegalArgumentException(String)). Java does not know that name here: look at its spelling, its capital letters, and at the braces it was made in.",
+     "what_happens": "I forgot the word `new`, a slip that everybody makes the first time. The message sends me to the spelling, which is right. The lesson does not name the slip either.",
+     "fix": "When the unknown method has a capital first letter: 'That is a class. To make one, write new in front of it.' And name the slip in the task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task array_max, another exception",
+     "quote": "max([]) stopped with RuntimeException: max of an empty array (ArrayTools.java line 7), but it should throw an IllegalArgumentException. Look for an empty array first, before you read numbers[0].",
+     "what_happens": "I do look for the empty array first; only the kind of exception is wrong. The last sentence sends me the wrong way.",
+     "fix": "Give that sentence only after an ArrayIndexOutOfBoundsException."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "starter/08-arrays/ArrayTools.java:15",
+     "quote": "System.out.println(java.util.Arrays.toString(reversed(new int[] {1, 2, 3})));",
+     "what_happens": "The lesson teaches `Arrays.toString` with an import. The file writes the long name instead and has no import; nobody says why.",
+     "fix": "Use the import in the file, as the lesson teaches, or say in a comment that this is the same class with its full name."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "array_max",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "reversed",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "array_max",
+     "what": "Arrays.sort and the last value; also: Arrays.stream(numbers).max().orElseThrow(...), and Math.max from Integer.MIN_VALUE",
+     "accepted": true,
+     "message": "Right, and an empty array gets a clear exception instead of a wrong answer."
+    },
+    {
+     "task": "reversed",
+     "what": "Arrays.copyOf and then swapping from both ends with while; also: filling from the back with a for-each loop, and an IntStream",
+     "accepted": true,
+     "message": "A new array, and the caller's array left exactly as it was. Good habit."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "array_max",
+     "what": "best starts at 0; also: no check for the empty array, 0 for an empty one, < left from the example, comparing the position",
+     "refused": true,
+     "message": "Not yet: max([-5, -2, -9]) gave 0, but it should be -2. Starting the best value at 0 fails when every number is negative: start with the first number.",
+     "helps": true
+    },
+    {
+     "task": "reversed",
+     "what": "Swapping the values inside the array that was given; also: numbers[numbers.length - i], int[] answer = numbers, always the last slot, stopping before position 0",
+     "refused": true,
+     "message": "Not yet: reversed([1, 2, 3, 4]) changed the array it was given: it is now [4, 3, 2, 1]. Write the answer into a new array instead.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "07-classes-and-objects",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "MOOC.fi Java Programming I, part 4, introduction to object-oriented programming, and Head First Java, chapters 2 to 4: records, null and dates are better here; writing one's own toString and a constructor that checks are practised there and not here",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/09-classes-and-objects.md:94-95",
+     "quote": "It is why a `Book` can never end up with -3 copies, however badly the rest of the program behaves.",
+     "what_happens": "I tried it: `new Book(\"Dune\", -3)` prints `Dune (-3 on the shelf)`, borrow() then says true, and it goes to -4. The constructor checks nothing, so the main sentence about encapsulation is not true for the class on the screen.",
+     "fix": "Say what is true (no other class can set copies directly), and show the open door: the constructor. It can check its values with the same if and throw."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check, task bank_account",
+     "quote": "deposit(amount) adds the amount",
+     "what_happens": "`balance = amount;` instead of `balance = balance + amount;` passes. Check never deposits twice, so an account that forgets its old money is praised.",
+     "fix": "Deposit a second time and compare the sum."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check, all Java chapters, 'non-static ... cannot be referenced from a static context'",
+     "quote": "non-static method x() cannot be referenced from a static context. The word static is missing in the method's first line.",
+     "what_happens": "I wrote `Point.x()` instead of `x`, and `BankAccount.balance` instead of `balance`: the class instead of the object, the typical mix-up of this very chapter. The advice is to write static, which is wrong here and makes it worse.",
+     "fix": "Name both cures: call it on one object (`other.x()`, or just `x` for your own), or, for a helper that uses no fields, add static."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check, task bank_account, `int balance = balance + amount;`",
+     "quote": "variable balance might not have been initialized. Give that variable a first value.",
+     "what_happens": "I put `int` in front, as in every chapter before. That makes a new variable that hides the field. The advice 'give it a first value' leads to `int balance = 0;`, and the field still never changes.",
+     "fix": "Add: 'If you mean the field of the object, leave out the type in front.' Name the slip in the task too."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task point_distance, `dx ^ 2`",
+     "quote": "new Point(0, 0).distanceTo(new Point(3, 4)) gave 1.0, but it should be 5.0.",
+     "what_happens": "`^` means 'to the power of' on a calculator and in a spreadsheet. In Java it compiles for ints and gives nonsense. Nothing in the lesson or in Check warns.",
+     "fix": "One sentence in the task: `^` is not a power in Java; write `dx * dx` or `Math.pow(dx, 2)`."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-classes-and-objects.md:23-43",
+     "quote": "Open `Book.java`:",
+     "what_happens": "The code on the page ends after borrow(). The file also has `describe()`, which main uses for the first two lines of output, and nobody mentions it.",
+     "fix": "Say that the file has one more method, describe(), which gives back the book as a line of text."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/09-classes-and-objects.md:364-365",
+     "quote": "Write a class with private fields, a constructor and instance methods",
+     "what_happens": "'Instance' appears here for the first time, in the summary. The chapter never explains it.",
+     "fix": "Introduce it where methods without static are explained: an object is also called an instance of its class."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/09-classes-and-objects.md:45",
+     "quote": "`private` means only code inside `Book` can touch them",
+     "what_happens": "`public` stands in every file since chapter 1 ('the coming chapters explain that line word by word') and is still not explained here, though quick check 1 asks about it.",
+     "fix": "One sentence: `public` is the opposite, code in every class may use it."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "bank_account",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "point_distance",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "bank_account",
+     "what": "A private static helper that checks the amount, and withdraw works out the rest first; also: the good case first and the throw in else",
+     "accepted": true,
+     "message": "Your account protects itself: bad amounts are refused and the balance can only change through its methods. That is encapsulation."
+    },
+    {
+     "task": "point_distance",
+     "what": "Math.hypot(this.x - other.x, this.y - other.y) and a private round helper with Math.rint; also: Math.pow(sum, 0.5) with String.format and parseDouble",
+     "accepted": true,
+     "message": "Correct: a record keeps x and y, and your method uses them."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "bank_account",
+     "what": "Change first, check afterwards; also: no checks, >= balance, a deposit of 0, printing instead of throwing, a static balance",
+     "refused": true,
+     "message": "Not yet: after the refused withdraw(1000) the balance is -700, but it should be 300. Check first, throw, and only then change the balance.",
+     "helps": true
+    },
+    {
+     "task": "bank_account",
+     "what": "deposit replaces the balance: balance = amount;",
+     "refused": false,
+     "message": "Your account protects itself: bad amounts are refused and the balance can only change through its methods. That is encapsulation.",
+     "helps": false
+    },
+    {
+     "task": "point_distance",
+     "what": "/ 100 without .0; also: not rounded, x and y mixed up, * 2 instead of squared, dx ^ 2",
+     "refused": true,
+     "message": "Not yet: new Point(0, 0).distanceTo(new Point(1, 1)) gave 1.0, but it should be 1.41. The digits after the dot are gone: divide by 100.0, not by 100.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "09-collections",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "dev.java, The Collections Framework, and MOOC.fi Java Programming I and II, lists and hash maps: the remove(1) trap, the timings and the copy before sorting are better here; walking through a map is missing",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-collections.md:47-50 and Check, both tasks, `List<int>`",
+     "quote": "Collections hold **objects** only, and `int` is not an object. So for numbers you write `List<Integer>`",
+     "what_happens": "Everybody writes `List<int>` or `Map<String, int>` once. Java says only `error: unexpected type`, with `required: reference` below it. A whole step is about this rule, but it never shows this message, and Check only repeats it.",
+     "fix": "Show the message in the step, and let Check say: between the angle brackets goes a class: Integer, not int."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-collections.md:120-150",
+     "quote": "A map holds **key-value pairs**",
+     "what_happens": "The chapter never shows how to walk through a map. I wanted to print one line for each book, and could not. `keySet()` first comes in chapter 16.",
+     "fix": "Two lines in the example with the donations: `for (String title : stock.keySet())`, and `stock.get(title)` for the value."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check, task top_n",
+     "quote": "give back the n biggest numbers, **biggest first**",
+     "what_happens": "I put the numbers into a TreeSet, which throws equal numbers away: topN([5, 9, 9], 2) gives [9, 5]. Check accepts it, and the task does not say what happens to equal numbers.",
+     "fix": "Say it in the task (equal numbers count one by one: [9, 9]) and test it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "starter/11-collections/ListTools.java:1 and the task",
+     "quote": "import java.util.List;",
+     "what_happens": "The file imports only List. The solution of the example needs ArrayList and Comparator too; the text mentions only the import of Comparator, in brackets, in the step before. The first run says cannot find symbol: class ArrayList.",
+     "fix": "Say in the task that both need an import line at the top."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task word_counts, `counts[word] = counts[word] + 1`",
+     "quote": "incompatible types: String cannot be converted to int",
+     "what_happens": "That is how a map works in Python and JavaScript. Java's message does not say that square brackets are only for arrays.",
+     "fix": "Add for this case: 'Square brackets are for arrays. A map has get(key) and put(key, value).'"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/11-collections.md:292",
+     "quote": "Go deeper: unchangeable lists, order, and the big three",
+     "what_happens": "What are 'the big three'? The step never says it.",
+     "fix": "Name them: List, Set and Map."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "top_n",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "word_counts",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "top_n",
+     "what": "Take the biggest number out n times, without sorting; also: a stream with sorted and limit, an Integer[] with Arrays.sort, Collections.sort with reverse and removeLast, import module java.base",
+     "accepted": true,
+     "message": "Biggest first, and the caller's list left exactly as it was."
+    },
+    {
+     "task": "word_counts",
+     "what": "TreeMap with containsKey, get and put; also: merge(word, 1, Integer::sum), get and a test for null, Map.copyOf, two loops with equalsIgnoreCase, a stream with toMap",
+     "accepted": true,
+     "message": "Correct counts, whatever the capitals. Counting with a map is a pattern you will meet everywhere."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "top_n",
+     "what": "Sorts numbers itself; also: no Math.min, smallest first, copy = numbers, Math.max, the unsorted list when n is too big",
+     "refused": true,
+     "message": "Not yet: topN([72, 45, 90, 66], 2) changed the list it was given: it is now [90, 72, 66, 45]. Sort a copy: new ArrayList<>(numbers).",
+     "helps": true
+    },
+    {
+     "task": "top_n",
+     "what": "A TreeSet, which loses equal numbers",
+     "refused": false,
+     "message": "Biggest first, and the caller's list left exactly as it was.",
+     "helps": false
+    },
+    {
+     "task": "word_counts",
+     "what": "Counts before lowering; also: put(word, 1) every time, get of a missing key, toLowerCase not stored, starting at 1, upper case",
+     "refused": true,
+     "message": "Not yet: count([jelly, Cookie, JELLY, jelly]) gave {Cookie=1, jelly=2, JELLY=1}, but it should be {cookie=1, jelly=3}. Words with capitals are keys of their own: turn each word into small letters first, and use that as the key everywhere.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "10-exceptions",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Java Tutorials (Oracle), Exceptions, and MOOC.fi Java Programming II, part 11, exceptions: the cause, checked against unchecked and finally are as good here; writing an exception class of one's own is only mentioned",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/13-exceptions.md:87",
+     "quote": "throw new IllegalArgumentException(\"not a quantity: \\\"\" + text + \"\\\"\", e);",
+     "what_happens": "`\\\"` inside a string is used here for the first time in the whole course and is not explained. A beginner sees a row of quotes that makes no sense, and needs it to print the message that the task shows (`not a whole number: \"twelve\"`).",
+     "fix": "One line: a quote that belongs to the text is written `\\\"`, or Java would think the string ends there."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/13-exceptions.md:104",
+     "quote": "1. Only the risky line goes inside `try`.",
+     "what_happens": "Then why is `int q;` alone in front of the try? I wrote `int age = Integer.parseInt(...)` inside, as in Catch.java, and used age below: `cannot find symbol`. Everybody falls into this one, and the text does not say it.",
+     "fix": "Say why: a variable lives only inside its braces (chapter 5), so q is made before the try. Name the slip in the task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-exceptions.md:155-156",
+     "quote": "`InvalidAgeException.java` is Shelf's own exception, already written for you",
+     "what_happens": "The recap says that I can throw my own exception. How such a class is made (`extends Exception`, and `super(message, cause)`) is never shown, though chapter 10 taught both words.",
+     "fix": "Show the class in three or four lines and say what each does."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task safe_sum, try around the whole loop, or return in the catch",
+     "quote": "gave total 10.0, bad [\"x\"], but it should be total 12.5, bad [\"x\", \"\"].",
+     "what_happens": "Both slips stop at the first bad value. The numbers alone do not tell me that.",
+     "fix": "For this answer add: 'After the first bad value nothing more was read: put try and catch inside the loop, and let the loop go on.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task safe_sum, `int total`",
+     "quote": "gave total 12.0, bad [\"x\", \"\"], but it should be total 12.5, bad [\"x\", \"\"]. The bad ones are right. Add each number to the total inside the try block.",
+     "what_happens": "I do add inside the try block. `int total` with `+=` cuts the .5 off without a word from Java.",
+     "fix": "For 12.0 say: 'The .5 is gone: make total a double.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-exceptions.md:147-175",
+     "quote": "public static int parseAge(String text) throws InvalidAgeException",
+     "what_happens": "`throws` stands in the first line of the method I must fill in, and is explained only one step later. I wondered whether I had to do something with it, and wrote `throws new ...` once: `illegal start of expression`.",
+     "fix": "One sentence in the task: the word `throws` in the first line is a label, the next step explains it; inside the method you write `throw`."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/13-exceptions.md:231",
+     "quote": "if (title.isBlank()) {",
+     "what_happens": "Chapter 7 taught isEmpty. isBlank and `open--` are new here, without a word.",
+     "fix": "A short sentence: `isBlank()` is true for a text that is empty or has only spaces; `open--` takes 1 away."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "parse_age",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "safe_sum",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "parse_age",
+     "what": "The range test inside the try block with return, and one throw at the end, other words in the messages; also: a pattern first and a NumberFormatException of my own as the cause",
+     "accepted": true,
+     "message": "Clear, checked exceptions with the original cause kept inside. Callers know exactly what went wrong."
+    },
+    {
+     "task": "safe_sum",
+     "what": "A counting loop with continue, Double.valueOf, a LinkedList and List.copyOf; also: a private helper isNumber and two streams",
+     "accepted": true,
+     "message": "Robust: good values added, bad ones reported, nothing crashes."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "parse_age",
+     "what": "The new exception without e, so the cause is lost; also: no strip, no range, 0 and 150 refused, printing instead of throwing, IllegalArgumentException",
+     "refused": true,
+     "message": "Not yet: parseAge(\"abc\") throws an InvalidAgeException, as it should, but its cause is missing. Give the NumberFormatException you caught as the second argument: new InvalidAgeException(message, e).",
+     "helps": true
+    },
+    {
+     "task": "safe_sum",
+     "what": "Integer.parseInt instead of Double.parseDouble; also: try around the whole loop, no try, int total, List.of() for the bad ones, collecting the messages",
+     "refused": true,
+     "message": "Not yet: safeSum([\"10\", \"x\", \"2.5\", \"\"]) gave total 10.0, bad [\"x\", \"2.5\", \"\"], but it should be total 12.5, bad [\"x\", \"\"]. A number with a point is a number too: Double.parseDouble reads it, Integer.parseInt does not.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "11-lambdas-and-streams",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "dev.java, The Stream API and Lambda expressions, and MOOC.fi Java Programming II, part 10: laziness and comparators are clearer here; reduce, distinct, anyMatch and forEach are missing, as is the rule about variables used inside a lambda",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/14-lambdas-and-streams.md:151 and Check, task passing",
+     "quote": "give back the marks of **40 or more**, in their original order, with one stream",
+     "what_happens": "I wrote the old for loop with an if, no stream at all. Check says PASS and praises 'the stream reads almost like the sentence it implements'. The first task of the streams chapter can be done without a stream.",
+     "fix": "When the numbers are right but passing() has no stream(), say so and ask for the stream, as the task does."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check, both tasks, a missing stream() or toList()",
+     "quote": "cannot find symbol (method filter((m)->m >= 40)). Java does not know that name here: look at its spelling, its capital letters, and at the braces it was made in.",
+     "what_happens": "`marks.filter(...)` without stream() is the first slip of every beginner. The advice about spelling and braces leads nowhere. The other half, a missing toList(), says only 'Stream<Integer> cannot be converted to List<Integer>'.",
+     "fix": "Say: a list has no filter of its own, first call stream(). And: the stream still runs, end it with toList(). Name both slips in the task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task sort_by_length, a bracket closed too early",
+     "quote": "cannot find symbol (method thenComparing(Comparator<T>)). Java does not know that name here: look at its spelling",
+     "what_happens": "`.sorted(Comparator.comparing(String::length)).thenComparing(...)`: one bracket too early, so I ask the stream for thenComparing. The spelling is right, the place is wrong.",
+     "fix": "Add for this case: thenComparing belongs to the comparator, inside the brackets of sorted( )."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/14-lambdas-and-streams.md:53-67",
+     "quote": "A lambda is a method without a name",
+     "what_happens": "I tried to count inside a lambda (`n = n + 1`) and got `local variables referenced from a lambda expression must be final or effectively final`. That rule is nowhere in the course.",
+     "fix": "Two sentences in Go deeper: a lambda may read a variable from outside only if that variable never changes; for counting and adding use count() and sum()."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, both tasks, the result is not kept",
+     "quote": "passing([72, 30, 90, 40, 39]) gave [72, 30, 90, 40, 39], but it should be [72, 90, 40].",
+     "what_happens": "`marks.stream().filter(...).toList(); return marks;` is the string mistake of chapter 7 again. The message does not say that this is the list I was given.",
+     "fix": "Add: 'That is the list you were given. A stream never changes it: return what toList() gives back.'"
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "passing",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sort_by_length",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "passing",
+     "what": "A stream with a named method (Streams::isPass, mark > 39) and Collectors.toList(); also: forEach into a list of my own",
+     "accepted": true,
+     "message": "Only the passing marks, in their old order: the stream reads almost like the sentence it implements."
+    },
+    {
+     "task": "sort_by_length",
+     "what": "A copy sorted with one long lambda (length first, compareTo for ties); also: two stable sorts one after the other, sorted().sorted(comparing length), an anonymous Comparator class",
+     "accepted": true,
+     "message": "Shortest first and ties alphabetical: two rules, one after the other."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "passing",
+     "what": "m > 40; also: m < 40, sorted as well, the result not kept, map instead of filter, no toList, no stream()",
+     "refused": true,
+     "message": "Not yet: passing([72, 30, 90, 40, 39]) gave [72, 90], but it should be [72, 90, 40]. 40 itself passes: the task says 40 or more.",
+     "helps": true
+    },
+    {
+     "task": "passing",
+     "what": "A plain for loop, though the task says 'with one stream'",
+     "refused": false,
+     "message": "Only the passing marks, in their old order: the stream reads almost like the sentence it implements.",
+     "helps": false
+    },
+    {
+     "task": "sort_by_length",
+     "what": "Only the length rule; also: alphabet first, words.sort on the list itself, longest first, a lambda in front of thenComparing, no import",
+     "refused": true,
+     "message": "Not yet: sortByLength([banana, fig, apple, kiwi, date]) gave [fig, kiwi, date, apple, banana], but it should be [fig, date, kiwi, apple, banana]. The lengths are right. date and kiwi are equally long, so they need a second rule: A to Z.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "sorted-maps",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "dev.java, Keeping Keys Sorted with SortedMap and NavigableMap, and Effective Java's advice on merge and Collectors: the type witness, reversed() at the wrong place and the timing table are explained better here than in both",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/14b-sorted-maps.md:45",
+     "quote": "Strings are ordered A to Z, numbers small to big.",
+     "what_happens": "I put Zorba, anna and Emma into a TreeSet and got [Emma, Zorba, anna]. Every capital letter comes before every small one. The chapter promises A to Z five times and never says this; with titles typed by people it is the first surprise.",
+     "fix": "One or two sentences: capitals come first, and `new TreeMap<>(String.CASE_INSENSITIVE_ORDER)` ignores the difference."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "starter/14b-sorted-maps/LoanStats.java:8",
+     "quote": "static final List<String> LOANS = List.of(",
+     "what_happens": "`static final` with a name in capitals has not come before. The task sends me to this line, and nobody says that this is how Java writes a constant.",
+     "fix": "Half a sentence in the task: a constant, one list for the whole class that is never replaced; its name is written in capitals."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, both tasks, no .map(Map.Entry::getKey)",
+     "quote": "incompatible types: List<Entry<String,Integer>> cannot be converted to List<String>",
+     "what_happens": "I forgot the station that turns an entry into its title. The message is Java's own and gives no hint.",
+     "fix": "Add for this case: 'These are still entries: .map(Map.Entry::getKey) turns each one into its title.'"
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/14b-sorted-maps.md:245",
+     "quote": "LoanStats.java:21: error: no suitable method found for thenComparing(Comparator<Entry<K#1,Object>>)",
+     "what_happens": "In my file it is line 24. The text says 'in your next task the error would start with', so I compared the number and wondered.",
+     "fix": "Show the number that the file with the first task done really gives."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "loans_per_title",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "most_borrowed",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "loans_per_title",
+     "what": "A HashMap with getOrDefault, copied into a TreeMap at the end; also: a sorted copy counted into a LinkedHashMap, and groupingBy with TreeMap::new",
+     "accepted": true,
+     "message": "Counted into a sorted map: one entry per title, and the titles come out A to Z for free."
+    },
+    {
+     "task": "most_borrowed",
+     "what": "The titles sorted with one lambda that looks the counts up, then subList; also: taking the best one out n times without a stream, one lambda over the entries, a small record of my own",
+     "accepted": true,
+     "message": "Ranked: most loans first, ties A to Z, and only the top n. That is how every chart and leaderboard is made."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "loans_per_title",
+     "what": "A HashMap; also: get(title) + 1, put(title, 1), looping over LOANS instead of loans, sorting the list that was given",
+     "refused": true,
+     "message": "Not yet: the counts are right, but the titles come out as [Dune, Matilda, It, Ulysses, Emma], not A to Z. A HashMap keeps no order at all. Which map keeps its keys sorted?",
+     "helps": true
+    },
+    {
+     "task": "most_borrowed",
+     "what": "reversed() at the very end, so ties come out Z to A; also: no limit, limit(3) typed in, no type witness, sorting only the loans",
+     "refused": true,
+     "message": "Not yet: mostBorrowed(LOANS, 3) gave [Dune, Matilda, It], but it should be [Dune, It, Matilda]. Most loans first, well done. For the same number of loans the titles should be A to Z: add that as a second rule, and turn round only the first one.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "testing",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "JUnit user guide, Writing Tests, and MOOC.fi Java Programming II, part 6, introduction to testing: a task that runs my tests against planted bugs is better than anything there",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/17-testing.md:108-117",
+     "quote": "assertThrows(IllegalArgumentException.class, () -> Limits.canBorrow(0, -1));",
+     "what_happens": "Three new things in one line, and the only sentence about it is 'takes a lambda (chapter 14)'. `.class` has never come before, `()` with nothing inside neither (chapter 14 shows one and two parameters), and it does not say why a lambda is needed at all.",
+     "fix": "Explain them: `.class` hands over the class itself, empty brackets mean no parameters, and without the lambda the exception would fly before assertThrows can look."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check, task test_late_fee, assertThrows without a lambda",
+     "quote": "Not yet: FinesTest.java does not compile yet. The whole message is in Output.",
+     "what_happens": "`assertThrows(IllegalArgumentException.class, Fines.lateFee(-1))` is the mistake that everyone makes here. For this one error Check gives no line number and no word of help, and Maven's own text is 20 lines about Executable and Supplier.",
+     "fix": "Read the line number from this form of Maven's message too, and explain: put `() ->` in front of the call. Name the slip in the task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task test_late_fee, without .class",
+     "quote": "cannot find symbol (variable IllegalArgumentException). Java does not know that name here: look at its spelling, its capital letters, and at the braces it was made in.",
+     "what_happens": "The spelling is right. The `.class` is missing.",
+     "fix": "For a name that starts with a capital and ends in Exception: 'To hand over a class, write .class behind its name.'"
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_renewal",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "test_late_fee",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fix_renewal",
+     "what": "reserved ? false : renewalsSoFar == 0 || renewalsSoFar == 1; also: an if for reserved, then 2 - renewalsSoFar > 0",
+     "accepted": true,
+     "message": "Red to green: the test told you exactly what was wrong, and now it guards that rule for good."
+    },
+    {
+     "task": "test_late_fee",
+     "what": "One parameterized test with five rows, and a test with try, catch and fail instead of assertThrows",
+     "accepted": true,
+     "message": "Your tests pass on the real lateFee and caught all three planted bugs. That is what good tests do."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fix_renewal",
+     "what": "renewalsSoFar != 2; also: < 1, || instead of &&, changing the test and not the code",
+     "refused": true,
+     "message": "Not yet: canRenew(3, false) gave true, but it should be false. A loan may be renewed at most twice. That is what the red test says.",
+     "helps": true
+    },
+    {
+     "task": "test_late_fee",
+     "what": "Only small numbers (0, 3, 5); also: a wrong expected number, @Test forgotten, the edge between the rates left out, no test for a negative number, calls without a number to compare",
+     "refused": true,
+     "message": "Not yet: your tests pass on the correct lateFee, and they caught 0 of the 3 broken copies. In one that slipped through, it forgets the limit of 100 rupees, so a book that is a whole year late costs 1804. Test a book that is very late.",
+     "helps": true
+    },
+    {
+     "task": "test_late_fee",
+     "what": "assertThrows(IllegalArgumentException.class, Fines.lateFee(-1)), without the lambda",
+     "refused": true,
+     "message": "Not yet: FinesTest.java does not compile yet. The whole message is in Output.",
+     "helps": false
+    }
+   ]
+  }
+ ],
+ "best_thing": "Check. It names the call, what came back, what was wanted, and in most cases the thought behind the mistake ('That is the length of the whole title: measure each word'). Of about 200 wrong answers that I tried, most got a sentence that would have helped me. And every output that a lesson shows is what the machine prints.",
+ "weakest_thing": "The compile errors in Check. A third of the beginner's typical slips do not compile, and there the plain sentence is missing (unexpected type, not a statement, char cannot be dereferenced) or sends one the wrong way (a missing `new`, a missing `stream()`, `Point.x()` instead of `x`).",
+ "world_class": "almost",
+ "why": "All 20 tasks passed at the first try with code written from the lesson alone, the examples are honest and the order of ideas is right. Two checks accept a wrong or unwanted answer (a deposit that forgets the old balance, a stream task done with a for loop), one sentence about encapsulation is not true for the class on the screen, and several small words are used before they are explained. With these repaired it can stand beside the best beginner courses I know."
+}
