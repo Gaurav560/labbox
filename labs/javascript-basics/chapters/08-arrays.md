@@ -138,18 +138,6 @@ To take **several** items from an array there is `slice`, the same as for text (
 gives a new array, `[45, 58]`. When you ask for more than there are, `.slice(0, 9)`, you just get them all.
 :::
 
-:::step{type=predict title="Guess first"}
-:::question
-What does `[3, 20, 100].sort()` give?
-:::
-- [ ] `[3, 20, 100]`
-- [x] `[100, 20, 3]`
-- [ ] `[3, 100, 20]`
-:::explain
-As text, `"100"` starts with `1`, `"20"` with `2` and `"3"` with `3`, so the dictionary order is 100, 20, 3.
-:::
-:::
-
 :::step{type=task task=top_n title="Your turn: the n biggest numbers"}
 Open `arrays.js` and make `topN(numbers, n)` give back the n biggest numbers, **biggest first**, without changing the
 array it was given.
@@ -204,6 +192,67 @@ The usual slip: asking the wrong array. Every item comes from `items`, so `items
 item looks new, and the answer stays `[]` (we tried it). The question is what your **new** array holds so far.
 :::
 
+:::step{type=concept title="A random song, and a fair shuffle" file="08-arrays/shuffle.js" line="4-17"}
+Every music app has a shuffle button. It needs chance, and JavaScript has one function for that: `Math.random()` gives
+back a random number, another one at each call. It is always **0 or more, and always less than 1**, such as
+`0.4805707290881662`. Open `shuffle.js`. First, one random song:
+
+```js
+const pick = Math.floor(Math.random() * playlist.length);
+console.log("a random song:", playlist[pick]);
+```
+
+Times 3, the number of songs, the random number is 0 or more and less than 3. `Math.floor` (chapter 2) rounds it down
+to 0, 1 or 2. Those are exactly the positions of the three songs, and each one comes up equally often.
+
+```bash run
+cd /workspace/08-arrays && node shuffle.js
+```
+
+```text
+a random song: Monsoon Drive
+shuffled: [ 'Monsoon Drive', 'Slow Sunday', 'Neon Lanes' ]
+our shuffle: [ 20093, 20018, 19889 ]
+with sort:   [ 22484, 22652, 14864 ]
+```
+
+Your songs and numbers will be others, and others again when you run it a second time.
+
+Now the shuffle itself:
+
+```js
+function shuffle(songs) {
+  const mixed = [...songs];
+  for (let last = mixed.length - 1; last > 0; last--) {
+    const other = Math.floor(Math.random() * (last + 1));
+    const kept = mixed[last];
+    mixed[last] = mixed[other];
+    mixed[other] = kept;
+  }
+  return mixed;
+}
+```
+
+1. Work on a copy, so the playlist itself keeps its order.
+2. Start at the last position and go **down**. `last--` takes 1 away, the opposite of `last++`.
+3. Choose a random position from 0 to `last`. There are `last + 1` of them.
+4. The two songs change places. `kept` remembers the first one, because the next line writes over it.
+5. Position `last` is settled now. The loop goes on with one position less, and stops when only one song is left.
+
+It is called the **Fisher-Yates shuffle**: Ronald Fisher and Frank Yates printed it in a book of statistical tables in
+1938, to be done by hand.
+
+**Is it fair?** The last lines of the program find out. They shuffle 60,000 times and count which song comes first.
+With three songs, each should come first about 20,000 times, and in our shuffle each one does. The last line counts for
+a shortcut that you will find on many websites: `playlist.sort(() => Math.random() - 0.5)`. It looks clever, and it is
+not fair: Slow Sunday comes first only about 15,000 times. `sort` expects a compare function that answers the same
+question always in the same way, and this one answers by chance. There is no error, and one shuffled playlist looks as
+good as another. Only the counting shows it.
+
+One warning: `Math.random()` is good for songs and games, and not for secrets. For a password or a prize draw, take
+numbers that nobody can predict: `require("node:crypto").randomInt(6)` gives one from 0 to 5.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 After `const b = a; b.push(1);`, has `a` changed?
@@ -219,29 +268,30 @@ what is inside may still change.
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-What is `["a", "b", "c"].at(-1)`?
+A die shows a whole number from 1 to 6. Which line rolls one?
 :::
-- [x] `"c"`
-- [ ] `"a"`
-- [ ] `undefined`
+- [x] `Math.floor(Math.random() * 6) + 1`
+- [ ] `Math.floor(Math.random() * 6 - 1)`
+- [ ] `Math.round(Math.random() * 6) + 1`
 :::explain
-Negative positions count from the end: -1 is the last item.
+`Math.random() * 6` is 0 or more and less than 6. Rounded down, that is 0 to 5, and `+ 1` makes it 1 to 6. With
+`Math.round` you would sometimes get a 7, and `- 1` inside the brackets gives -1 to 4.
 :::
 :::
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-What is `[5, 1, 10].sort((a, b) => a - b)`?
+What does `[3, 20, 100].sort()` give?
 :::
-- [ ] `[1, 10, 5]`
-- [x] `[1, 5, 10]`
-- [ ] `[10, 5, 1]`
+- [ ] `[3, 20, 100]`
+- [x] `[100, 20, 3]`
+- [ ] `[3, 100, 20]`
 :::explain
-With a compare function, numbers are compared as numbers.
+As text, `"100"` starts with `1`, `"20"` with `2` and `"3"` with `3`, so the dictionary order is 100, 20, 3.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: toSorted, splice and holes"}
+:::step{type=deep-dive title="Go deeper: toSorted, splice, holes and rest parameters"}
 **toSorted.** Newer JavaScript (2023) has `toSorted`, `toReversed` and `with`, which give back a new array and never
 touch the old one: `marks.toSorted((a, b) => a - b)` gives `[45, 58, 66, 72, 90]` and leaves `marks` as it was (we
 tried it).
@@ -251,6 +301,11 @@ changes. Everyone mixes them up once.
 
 **Holes.** `const a = []; a[5] = "x";` makes an array of length 6 with five empty slots; Node prints it as
 `[ <5 empty items>, 'x' ]`. Avoid it: keep arrays packed, and use `push`.
+
+**Any number of arguments.** The three dots also work the other way round. In the brackets of a function they collect
+all the remaining arguments into one array, the **rest parameter**: with
+`function addAll(playlist, ...titles) { return [...playlist, ...titles]; }`, the call
+`addAll(["Monsoon Drive"], "Neon Lanes", "Slow Sunday")` gives an array of all three (we tried it).
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -260,6 +315,7 @@ You can now:
 - Grow and shrink them with `push` and `pop`, and search them with `includes` and `indexOf`.
 - Copy an array with `[...array]` before changing it, because `=` only adds a second name.
 - Sort numbers correctly with `(a, b) => a - b`, and explain why plain `sort()` puts 10 before 9.
+- Pick a random item with `Math.random()` and `Math.floor`, and shuffle an array fairly.
 
 :::photo{src="/lesson-images/javascript/js-08-sketch.webp" alt="Sketchnote: Arrays. An array keeps values in numbered slots from 0; assigning it to a new name does not copy it, both names share one array. Flow: copy with spread, sort the copy, compare as numbers with a minus b, slice what you need, the original is untouched. Remember: push adds to the end, pop removes the last; at(-1) is the last item, a missing slot is undefined; plain sort() compares items as text; sort changes the array it is called on." ai="true"}
 One page of notes for this chapter.

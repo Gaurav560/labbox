@@ -125,7 +125,7 @@ const download = (title) => new Promise((resolve) => setTimeout(() => resolve(ti
 `new Promise(...)` builds a promise by hand. JavaScript hands you a function, here called `resolve`; when you call it
 with a value, the promise is fulfilled with that value. Here a timer does that after 100 ms. You will rarely write
 such a line yourself: real functions that wait, such as `fetch`, which asks a server for something, give you a promise
-already.
+already. You will use it later in this chapter.
 :::
 
 :::step{type=try title="When the work fails" file="15-async/failing.js" line="2-27"}
@@ -286,18 +286,6 @@ Each failure opens another attempt while tries remain. A success ends the journe
 :::
 :::
 
-:::step{type=predict title="Guess first"}
-:::question
-What does `console.log("a"); setTimeout(() => console.log("b"), 0); console.log("c");` print?
-:::
-- [ ] `a b c`
-- [ ] `b a c`
-- [x] `a c b`
-:::explain
-The timer's job waits in the queue until the current code (which prints a and c) has finished.
-:::
-:::
-
 :::step{type=task task=retry title="Your turn: try again"}
 In `prices.js`, make `retry(task, times)` call the async `task` up to `times` times: give back the first success, or,
 when every try fails, **throw the last error**.
@@ -340,19 +328,123 @@ The usual slips, each one tried with the real check:
   times; it should try exactly 2`.
 :::
 
-:::step{type=predict title="Quick check (1 of 3)"}
-:::question
-`const t = download("x");` without `await`. What is `t`?
-:::
-- [ ] The title
-- [x] A promise
-- [ ] `undefined`
-:::explain
-Without `await` you hold the receipt, not the value.
-:::
+:::step{type=concept title="fetch: ask a server for data" file="15-async/songs.js" line="2-9"}
+Until now, every download in this chapter was pretend: a timer that waits a little and then hands you a title. Now a
+real one. **`fetch`** asks a **server** for data. A server is a program that waits for questions and answers them.
+Most servers run on computers far away. This one, `server.js`, runs on your own machine, so you can watch both sides.
+It holds three songs, and it answers in JSON.
+
+Every server has an address. This one is `http://127.0.0.1:3000`. `127.0.0.1` always means "this computer itself", and
+`3000` is the **port**, a number that says which program on that computer you want to talk to. You do not need to know
+how a server is written yet. If you open the file, look for two places: the function in `http.createServer(...)` runs
+once for every question, and `server.listen(3000, ...)` starts the waiting.
+
+The program that asks is `songs.js`. This function does the work:
+
+```js
+async function getJson(path) {
+  const response = await fetch(`http://127.0.0.1:3000${path}`);
+  console.log(path, "answered with", response.status, "ok:", response.ok);
+  if (!response.ok) {
+    throw new Error(`nothing useful at ${path}`);
+  }
+  return await response.json();
+}
+```
+
+- `fetch(address)` sends your question, the **request**. It gives you a promise, and `await` gives you the answer, the
+  **response**.
+- `response.status` is a number that says how it went. 200 means "fine, here it is". `response.ok` is `true` for every
+  number from 200 to 299, and `false` for all others.
+- `response.json()` reads the text of the answer and turns it into arrays and objects, as `JSON.parse` does (chapter
+  13). The text may still be on its way, so this is a promise too, and needs an `await` of its own.
+
+Start the server. It keeps running, and this terminal stays busy with it:
+
+```bash run
+cd /workspace/15-async && node server.js
+```
+
+```text
+The music server is ready at http://127.0.0.1:3000
+```
+
+(If it stops with `EADDRINUSE` instead, the server already runs in another terminal. One is enough.)
+
+Now open a **second terminal** (the **+** button next to the terminal's tab), and ask from there:
+
+```bash run
+cd /workspace/15-async && node songs.js
+```
+
+```text
+/songs answered with 200 ok: true
+   Monsoon Drive 245
+   Neon Lanes 198
+   Slow Sunday 312
+/albums answered with 404 ok: false
+caught: nothing useful at /albums
+```
+
+The first four lines are what you came for: three songs that stand nowhere in `songs.js`. Look into the first terminal
+too. The server wrote down both questions, `GET /songs 200` and `GET /albums 404`. (`GET` means "give me".) The next
+step is about the second one. Leave the server running.
 :::
 
-:::step{type=predict title="Quick check (2 of 3)"}
+:::step{type=concept title="A 404 is an answer, and silence is an error" file="15-async/songs.js" line="11-24"}
+`songs.js` also asked for `/albums`, and this server has no albums. It said so with the status **404**: there is
+nothing at this address. Here is a trap for nearly everybody: **`fetch` does not throw when the answer is a 404.**
+Your question arrived, and an answer came back, so for `fetch` all is well. Without the `if (!response.ok)` in
+`getJson`, the program would go on, with an error message where it expects albums. So look at `response.ok` after
+every `fetch`, and throw the error yourself. The `catch` in `main` then gets it, as you know from chapter 14.
+
+The numbers you will meet most:
+
+| Status | What the server says | `ok` |
+|---|---|---|
+| 200 | Fine, here it is. | `true` |
+| 400 | I do not understand your question. | `false` |
+| 401 | Who are you? Log in first. | `false` |
+| 404 | There is nothing at this address. | `false` |
+| 500 | Something broke on my side. | `false` |
+
+`fetch` itself fails only when **no answer comes at all**. See it happen: go to the first terminal, stop the server with
+**Ctrl + C**, and run `node songs.js` again in the second one:
+
+```text
+caught: fetch failed
+because of: ECONNREFUSED
+```
+
+Now `await fetch(...)` did throw. `fetch failed` alone does not say much. The reason stands in `error.cause`:
+"connection refused", nobody is listening at this address. Is the server running? Is the port right? Those are the
+first two things to look at.
+
+Both of your functions from this chapter fit here. A server that is busy for a moment is a case for `retry`:
+`await retry(() => getJson("/songs"), 3)`. And ten songs from ten addresses are a case for `Promise.all`: start them
+all, then wait once.
+
+**A real address.** On the internet only the address changes. Your lab machine cannot go there, so this is for **your
+own computer**. GitHub, the place where Node's own code is kept, answers questions about its projects, in JSON and
+without a password. Save this as `stars.mjs`:
+
+```js
+const response = await fetch("https://api.github.com/repos/nodejs/node");
+const project = await response.json();
+console.log(project.full_name, "has", project.stargazers_count, "stars");
+```
+
+`node stars.mjs` printed this for us in December 2026 (your number will be another one):
+
+```text
+nodejs/node has 122548 stars
+```
+
+The ending `.mjs` matters here: in such a file `await` works outside a function (Go deeper says why). `https` is `http`
+with encryption, so nobody on the way can read along. In a web page, the same `fetch` is built into the browser.
+:::
+
+:::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Which runs first: the `then` of a promise that is already fulfilled, or a 0 ms timer that was set before it?
 :::
@@ -364,19 +456,20 @@ Promise jobs always run before the next timer job, so the order is the same on e
 :::
 :::
 
-:::step{type=predict title="Quick check (3 of 3)"}
+:::step{type=predict title="Quick check (2 of 2)"}
 :::question
-In what order does `Promise.all` give back its values?
+You ask a server for `/albums`, and its answer is a 404. What does `await fetch(...)` do?
 :::
-- [ ] The order they finished
-- [ ] An order that changes from run to run
-- [x] The order they were given
+- [ ] It throws an error, and `catch` gets it
+- [ ] It asks again until the page is there
+- [x] It gives you a response with `ok: false`
 :::explain
-`Promise.all` keeps your order, so each value lines up with what you asked for.
+A 404 is an answer too, so `fetch` is content with it. Check `response.ok` and throw the error yourself. `fetch`
+throws only when no answer comes at all, for example because no server is running.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: .catch, Promise.allSettled, any, race, and top-level await"}
+:::step{type=deep-dive title="Go deeper: allSettled and race, setInterval, time limits, and top-level await"}
 **.catch.** Next to `then`, every promise has a method for failures: `download("").catch((error) =>
 console.log(error.message))` runs the function when the promise is rejected (we tried it). You will meet it in older
 code. A `try` with an `await` in it does the same job, and reads like ordinary code.
@@ -392,6 +485,13 @@ file that uses `require` it does not. Node sees the `await` and takes the whole 
 no `require`, so it stops with `ReferenceError: require is not defined` (we tried it). An `async` function around your
 code, like `main` in `forgot.js`, works in every file.
 
+**Again and again.** `setTimeout` runs a function once. `const id = setInterval(tick, 1000)` runs it every second,
+until you call `clearInterval(id)`. As long as it runs, the program does not end.
+
+**A time limit for fetch.** Some servers take a question and never answer.
+`fetch(address, { signal: AbortSignal.timeout(2000) })` gives up after 2 seconds with a `TimeoutError` (we tried it
+with a server that stays silent). Real programs give every request such a limit.
+
 **Callbacks.** Before promises came into the language (2015), async code passed functions to call later:
 `readFile(path, (error, text) => { ... })`. Nest a few, and you get the famous "callback pyramid". Promises and
 `await` were invented to flatten it.
@@ -405,6 +505,7 @@ You can now:
 - Catch the failure of a promise with `await` inside a `try`, and read the stack trace when nobody caught it.
 - Wait for many things at once with `Promise.all`, getting results in your order.
 - Retry a flaky task with `await` inside `try`/`catch` in a loop.
+- Get data from a server with `fetch`, check `response.ok`, and tell a 404 from a server that does not answer.
 
 :::photo{src="/lesson-images/javascript/js-15-sketch.webp" alt="Sketchnote: Async, promises and await. JavaScript runs on one worker; it finishes the current code, then runs promise jobs, then the next timer: the event loop. Flow: start the work, get a promise at once, do other things, await gives the value, or throws its error. Remember: await only works inside an async function; forgot await, you hold a pending Promise; start them all, then await Promise.all, results in your order; a 0 ms timer still waits for the current code." ai="true"}
 One page of notes for this chapter. Its first rule has the one exception that Go deeper shows: in an ES module, `await`

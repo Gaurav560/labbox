@@ -62,28 +62,136 @@ when Check loads it. If such a line stops with an error, the whole file stops th
 functions.
 :::
 
-:::step{type=concept title="require, import, and the node: modules"}
-JavaScript has two ways to share code between files, because modules arrived late:
+:::step{type=concept title="import and export: the newer way" file="12-modules-and-json/format.mjs" line="2-10"}
+JavaScript has two ways to share code between files, because modules arrived late. `require` and `module.exports` came
+with Node in 2009; this style is called **CommonJS**. In 2015 the language itself got modules, **ES modules**, with
+the words `export` and `import`. Browsers and most new projects use them. Open `format.mjs`, the same module in the
+newer style:
+
+```js
+export function formatLength(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = String(seconds % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+export const appName = "Mixtape";
+
+const secret = "only this file can see me";
+```
+
+There is no list at the end. The word `export` stands in front of each thing that other files may use. Now open
+`show.mjs`, which takes two of them:
+
+```js
+import { appName, formatLength } from "./format.mjs";
+
+console.log(`${appName}: ${formatLength(245)}`);
+```
+
+```bash run
+cd /workspace/12-modules-and-json && node show.mjs
+```
+
+```text
+Mixtape: 4:05
+```
+
+The braces name what you want. `./` means "in the same folder as this file", and the file name is written in full,
+ending included. That ending, **`.mjs`**, tells Node that a file uses `import` and `export`.
+
+Now ask for something that was not exported. Change line 2 of `show.mjs` to `import { secret } from "./format.mjs";`
+and run the file again. It stops at once (we left out the stack trace):
+
+```text
+import { secret } from "./format.mjs";
+         ^^^^^^
+SyntaxError: The requested module './format.mjs' does not provide an export named 'secret'
+```
+
+`require` quietly gave you `undefined` for a missing name. `import` checks every name before the first line of the
+program runs, and says what is wrong. The two styles side by side:
 
 | Style | Share | Use |
 |---|---|---|
-| CommonJS (Node, since 2009) | `module.exports = { f }` | `const { f } = require("./file.js")` |
-| ES modules (the standard, 2015) | `export function f() {}` | `import { f } from "./file.mjs"` |
+| CommonJS (Node, since 2009) | `module.exports = { f };` | `const { f } = require("./file.js");` |
+| ES modules (the language, since 2015) | `export function f() {}` | `import { f } from "./file.mjs";` |
 
-The braces take `f` out of everything the other file shares. So `const { f } = require("./file.js");` is short for
-`const f = require("./file.js").f;`, and after it you write `f()` instead of `library.f()`. The next chapters use this
-short form often.
+In the first row, the braces take `f` out of everything the other file shares: `const { f } = require("./file.js");`
+is short for `const f = require("./file.js").f;`. After it you write `f()` instead of `library.f()`. The next chapters
+use this short form often.
 
-Browsers and most new projects use `import` and `export`. Node supports both styles. A file whose name ends in `.mjs`,
-or a project with `"type": "module"` in its `package.json`, uses the new one. And since version 22.7 Node looks inside
-a plain `.js` file too: when it finds `import` or `export` there, it treats the file as an ES module, without any
-setup (we tried it). Its documentation still advises you to say it clearly in `package.json`.
-
-This course uses `require`, because a great deal of existing Node code is written that way, and you will read much of
-it. The idea is the same in both styles: a file says what it shares, and another file asks for it.
+This course stays with `require`, because a great deal of existing Node code is written that way, and you will read
+much of it. The idea is the same in both styles: a file says what it shares, and another file asks for it.
 
 Node also comes with built-in modules, named with `node:` in front: `require("node:fs")` reads and writes files
 (chapter 17), and `require("node:test")` runs tests (chapter 18).
+:::
+
+:::step{type=concept title="npm: code that others wrote" file="12-modules-and-json/npm-demo/length.mjs" line="2-4"}
+Mixtape would like to say "4 minutes 5 seconds" in words. You could write that function yourself. But somebody has
+done it already, and thought of hours, days and "1 minute" without an s. Code that is shared like this is called a
+**package**. More than three million packages stand in one public place on the internet, the **npm registry**. The
+program that fetches them is called **npm** as well, and it was installed together with Node.
+
+Open `length.mjs`, in the folder `npm-demo`. It uses a package called `pretty-ms`:
+
+```js
+import prettyMilliseconds from "pretty-ms";
+
+console.log(prettyMilliseconds(245 * 1000, { verbose: true }));
+```
+
+There is no `./` this time. A name without a path means a package, not a file of yours. (There are no braces either.
+This package shares one main thing, its **default export**, and you give it a name of your own.) Run it:
+
+```bash run
+cd /workspace/12-modules-and-json/npm-demo && node length.mjs
+```
+
+```text
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'pretty-ms' imported from /workspace/12-modules-and-json/npm-demo/length.mjs
+```
+
+That is the line that counts. Node looked for the package, and it is not there yet. So install it. Your lab machine
+can reach the npm registry, though nothing else on the internet. On your own computer you use exactly the same two
+commands:
+
+```bash run
+cd /workspace/12-modules-and-json/npm-demo && npm init -y && npm install pretty-ms
+```
+
+The first command writes a file, `package.json`, and shows it to you. The second one fetches the package. It prints a
+few lines, and this is the one to look for:
+
+```text
+added 1 package, and audited 2 packages in 1s
+```
+
+(Your number of seconds can differ. So can the version of the package, once a newer one is out: npm takes the newest.)
+Now the program finds it:
+
+```bash run
+cd /workspace/12-modules-and-json/npm-demo && node length.mjs
+```
+
+```text
+4 minutes 5 seconds
+```
+
+Look into the folder. npm made three things:
+
+| New | What it is |
+|---|---|
+| `package.json` | a JSON file about your project: its name, its version, and under `dependencies` the packages it needs. Here that is `"pretty-ms": "^10.0.0"`: version 10.0.0, or a newer one that still starts with 10 |
+| `node_modules` | the folder with the packages themselves. You never change anything in it |
+| `package-lock.json` | the **lock file**: the exact version of everything that was installed |
+
+When you give your project to somebody, leave `node_modules` out. They type `npm install` in the project's folder, and
+npm reads `package.json` and the lock file and fetches the same packages again.
+
+One rule before you install anything: everybody may put a package on npm, careless and dishonest people too. Look at
+its page on npmjs.com first. Is the name spelled exactly right? Do many people use it? When was it last changed?
 :::
 
 :::step{type=try title="An object becomes text, and back" file="12-modules-and-json/json.js" line="2-11"}
@@ -193,18 +301,6 @@ text (`typeof` says `"object"`), and the check says it should give back text. An
 were given: the check tries a playlist of two songs and an empty one.
 :::
 
-:::step{type=predict title="Guess first"}
-:::question
-What is `typeof JSON.stringify({ a: 1 })`?
-:::
-- [x] `"string"`
-- [ ] `"object"`
-- [ ] `"json"`
-:::explain
-JSON is text, so stringify always gives back a string.
-:::
-:::
-
 :::step{type=task task=load_playlist title="Your turn: load it back"}
 In `playlist.js`, make `loadPlaylist(text)` read JSON text and give back the **titles** of its songs, as an array.
 Saved files can be old or incomplete: when the JSON has no `songs` at all, give back `[]`.
@@ -251,33 +347,61 @@ JSON needs double quotes around every key and every piece of text.
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-What happens to a function stored in an object when you `JSON.stringify` it?
+You send a project that uses a package to a friend. What can you leave out?
 :::
-- [ ] It becomes the text of its code
-- [ ] `JSON.stringify` throws an error
-- [x] It disappears
+- [ ] `package.json`
+- [ ] `package-lock.json`
+- [x] `node_modules`
 :::explain
-JSON has no functions, so stringify leaves that property out (just like `undefined`).
+Your friend runs `npm install`, and npm fetches the packages again. It needs `package.json` to know which ones, and
+the lock file to get exactly the same versions.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: package.json, npm and JSON everywhere"}
-**package.json.** Nearly every Node project has one: a JSON file with the project's name, its scripts, and the
-libraries it needs.
+:::step{type=deep-dive title="Go deeper: JSON everywhere, and a function that calls itself" file="12-modules-and-json/folders.js" line="10-16"}
+**JSON everywhere.** Web APIs answer in JSON (you will ask one in chapter 16), settings files are JSON, and databases
+like MongoDB store documents that look just like it. Douglas Crockford named and described JSON in the early 2000s,
+taking the idea straight from JavaScript's own object syntax.
 
-**npm.** The Node package registry, with millions of free packages, more than any other language's: `npm install`
-downloads what `package.json` lists into a `node_modules` folder, and `require` finds it there.
+**Folders inside folders.** JSON likes to nest. A folder of playlists holds songs and more folders, and those hold
+songs and folders again. How many songs are there in all? One loop is not enough, because nobody knows how deep it
+goes. A function that **calls itself** can do it. Open `folders.js`:
 
-**JSON everywhere.** Web APIs answer in JSON, settings files are JSON, and databases like MongoDB store documents that
-look just like it. Douglas Crockford named and described JSON in the early 2000s, taking the idea straight from
-JavaScript's own object syntax.
+```js
+function countSongs(folder) {
+  let count = folder.songs.length;
+  for (const inner of folder.folders) {
+    count = count + countSongs(inner);
+  }
+  return count;
+}
+```
+
+```bash run
+cd /workspace/12-modules-and-json && node folders.js
+```
+
+```text
+4 songs
+```
+
+This is called **recursion**. Each call counts the songs of one folder, and leaves every folder inside it to a new
+call. A folder with no folders in it makes no more calls: that is where it ends. Every recursion needs such an end. A
+function that calls itself without one stops with `RangeError: Maximum call stack size exceeded` (we tried it),
+because each waiting call takes a little memory.
+
+**`import` in a plain .js file.** The line `"type": "module"` in `package.json` turns on `import` for all `.js` files
+of a project. And since version 22.7 Node looks inside a plain `.js` file too: when it finds `import` or `export`
+there, it treats the file as an ES module, without any setup (we tried it). Its documentation still advises you to say
+it clearly in `package.json`.
 :::
 
 :::step{type=recap title="What you can do now"}
 You can now:
 
 - Split code into modules: share with `module.exports`, use with `require`, and keep the rest private.
-- Tell CommonJS (`require`) from ES modules (`import`), and load Node's built-in `node:` modules.
+- Do the same with `export` and `import` in `.mjs` files, and load Node's built-in `node:` modules.
+- Fetch a package with `npm install`, and say what `package.json` and `node_modules` are for.
 - Turn objects into JSON text with `JSON.stringify` and back with `JSON.parse`.
 - Follow JSON's strict rules, and know what it cannot carry: functions, `undefined`, real dates.
 

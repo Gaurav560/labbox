@@ -90,21 +90,6 @@ compared with (`true`); and in an empty list no item fails, so `every` says `tru
 Your first task uses `every` with the position too, to look into a second list.
 :::
 
-:::step{type=predict title="Guess first"}
-:::question
-You walk through the **first** list with `every` and compare each track with the one at the same position in the
-second list. What does that give for `["Neon Lanes"]` and `["Neon Lanes", "Slow Sunday"]`?
-:::
-- [ ] `false`
-- [ ] An error, because the second list is longer
-- [x] `true`
-:::explain
-`every` walks through the first list only. It has one track, and that track matches, so the answer is `true`. Slow
-Sunday is never looked at (we ran it). So comparing track by track is not enough: something else about the two lists
-must be compared as well.
-:::
-:::
-
 :::step{type=task task=same_tracks title="Your turn: the same playlist?"}
 Open `tracks.js`. Make `sameTracks(a, b)` give back `true` when the two playlists hold the same tracks in the same
 order, and `false` otherwise. The starter's `return a === b;` is the puzzle from the start of the chapter.
@@ -125,6 +110,126 @@ The usual slips (each one is named by the check):
   `true true false`;
 - `a.toString() === b.toString()`: it joins the tracks with commas, so a single track called `"Rain,Rain"` looks
   the same as the two tracks `"Rain"` and `"Rain"`. We tried it: `true`.
+:::
+
+:::step{type=concept title="Scope: where a name can be seen" file="11b-closures/scope.js" line="2-12"}
+Before the second puzzle, a question that decides a lot in every program: which names can a line of code see? The
+answer is called **scope**, and the rule is short. **From the inside you can look out. From the outside you cannot
+look in.** Open `scope.js`:
+
+```js
+const app = "Mixtape";
+
+function rainMix() {
+  const mood = "rainy";
+  for (const title of ["Monsoon Drive", "Paper Boats"]) {
+    console.log(`${app}, for a ${mood} day: ${title}`);
+  }
+}
+
+rainMix();
+console.log(mood);
+```
+
+There are three places here, one inside the other:
+
+| Name | Made in | Who can see it |
+|---|---|---|
+| `app` | the file, outside every function | every line of the file |
+| `mood` | the function `rainMix` | every line of `rainMix` |
+| `title` | the loop | only the lines of the loop |
+
+The line in the loop stands innermost, so it can use all three. The last line of the file stands outside `rainMix`,
+and asks for `mood`:
+
+```bash run
+cd /workspace/11b-closures && node scope.js
+```
+
+```text
+Mixtape, for a rainy day: Monsoon Drive
+Mixtape, for a rainy day: Paper Boats
+/workspace/11b-closures/scope.js:12
+console.log(mood);
+            ^
+
+ReferenceError: mood is not defined
+```
+
+(The stack trace below it is left out here.) The error is meant: outside the function, the name `mood` does not exist.
+
+That is a help, not a nuisance. Each function can use simple names like `count` or `total` for its own work, and no
+other function is disturbed, even if it uses the same names. When an inner and an outer place both have a `mood`, the
+inner one wins. JavaScript looks for a name in the nearest place first and then goes outwards, one place at a time,
+until it finds it.
+:::
+
+:::step{type=concept title="Why let and const, and never var" file="11b-closures/var.js" line="2-14"}
+Until 2015, JavaScript had only one word for making a variable: `var`. It still works, and older code is full of it,
+so you will meet it. Open `var.js`. It should print two albums with three songs each, and then the title of a song:
+
+```bash run
+cd /workspace/11b-closures && node var.js
+```
+
+```text
+Album 1
+  song 1
+  song 2
+  song 3
+Now playing: undefined
+```
+
+Album 2 is missing, the song has no title, and there is no error anywhere.
+
+**The first surprise: `var` does not care about blocks.** A name made with `let` belongs to its block, the nearest
+`{ }`, or to its loop. A name made with `var` belongs to the **whole function**. So the two loops in this file count
+with one and the same `i`:
+
+```js
+  for (var i = 1; i <= 2; i++) {
+    console.log("Album", i);
+    for (var i = 1; i <= 3; i++) {
+      console.log("  song", i);
+    }
+  }
+```
+
+The inner loop ends when `i` is 4. Then the outer loop adds 1, asks `5 <= 2`, and stops after one album.
+
+**The second surprise: a `var` exists before its own line.** Before JavaScript runs a function or a file, it collects
+all the names that are made in it. This is called **hoisting**. A `var` is there from the start, with the value
+`undefined`. So line 13 can print `song` one line too early, and all you get is `undefined`.
+
+Now change all three `var` in the file to `let`, and run it again:
+
+```text
+Album 1
+  song 1
+  song 2
+  song 3
+Album 2
+  song 1
+  song 2
+  song 3
+/workspace/11b-closures/var.js:13
+console.log("Now playing:", song);
+                            ^
+
+ReferenceError: Cannot access 'song' before initialization
+```
+
+Each loop has an `i` of its own, and Album 2 is back. And the line that asks too early gets an error, with its line
+number. JavaScript collects `let` and `const` names beforehand too, but locks them until their own line has run. That
+is why this course uses `let` and `const`: they show you your mistake, and `var` hides it.
+
+Functions are hoisted as well, and that is useful: `play(); function play() { console.log("playing"); }` prints
+`playing`. You may call a function above the place where it is written.
+
+**And if you forget the word altogether?** `total = 5;`, even inside a function, makes a variable that the whole
+program can see and change, without a warning. The line `"use strict";` at the very top of a file turns on **strict
+mode**, and then the same line stops with `ReferenceError: total is not defined` (we tried both). Classes (chapter 15)
+and files with `import` (chapter 13) are always strict.
 :::
 
 :::step{type=concept title="Functions that remember: closures" file="11b-closures/remember.js" line="8-19"}
@@ -153,10 +258,10 @@ console.log(skips());                     // 1
 Here is the surprise: by the time you call `plays()`, `makeCounter` has finished. Its variables should be gone. Yet
 `plays()` finds `count`, adds 1, and remembers the result for the next call.
 
-What happens: a function in JavaScript can use the variables of the place where it was **created**, not just its
-own. The arrow function was created inside `makeCounter`, next to `count`, so it can use `count`. And as long as the
-arrow function exists, JavaScript keeps `count` alive for it. A function together with the variables it can still
-see is called a **closure**. Press Play to watch it happen:
+What happens: a function in JavaScript can look outwards, as you saw, and use the variables of the place where it was
+**created**, not just its own. The arrow function was created inside `makeCounter`, next to `count`, so it can use
+`count`. And as long as the arrow function exists, JavaScript keeps `count` alive for it. A function together with the
+variables it can still see is called a **closure**. Press Play to watch it happen:
 
 :::diagram{name="closure-steps"}
 Each call of makeCounter makes a new count; the function it returns keeps that one.
@@ -270,8 +375,7 @@ anywhere inside. `JSON.stringify(a) === JSON.stringify(b)` is a popular shortcut
 it has holes: we ran `JSON.stringify([undefined]) === JSON.stringify([null])`, and it is `true`, because JSON has no
 `undefined` and writes `null` for both.
 
-**The loop trap.** Before `let` existed (it came in 2015), variables were made with `var`, which makes **one**
-variable for a whole function, not one per loop. We ran both:
+**The loop trap.** One `var` for the whole function hurts most when functions remember it. We ran both:
 
 ```js
 const fns = [];
@@ -283,8 +387,8 @@ for (let j = 0; j < 3; j++) fns2.push(() => j);
 fns2.map((f) => f());    // [ 0, 1, 2 ]
 ```
 
-With `var`, all three functions close over the same `i`, which is 3 by the time they run. With `let`, every turn of
-the loop gets a new `j`. Old code is full of fixes for this; with `let`, you will rarely meet it.
+With `var`, all three functions close over the same `i`, which is 3 by the time they run. With `let`, every lap of the
+loop gets a new `j`. Old code is full of fixes for this; with `let`, you will rarely meet it.
 
 **Where you will meet closures.** Event handlers in a web page (a click handler remembers which song it belongs
 to), timers, and the `async` code of chapter 16 all rely on closures. Many libraries keep private state exactly the
@@ -300,6 +404,8 @@ You can now:
 
 - Explain why `===` on two arrays compares their addresses, not what they hold.
 - Compare two arrays item by item: lengths first, then `every` with the index.
+- Say where a name can be seen: the file, the function or the block it was made in, and the places inside.
+- Explain the two surprises of `var`, and what hoisting and strict mode are.
 - Write a function that returns a function, and say what a closure is: a function plus the variables it can still
   see.
 - Choose where a variable lives: inside the inner function (made each call), in the outer function (one per maker),

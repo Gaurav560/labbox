@@ -3,14 +3,14 @@ version: 2
 title: JavaScript from zero
 subtitle: From your very first line of JavaScript to objects, classes, promises and real programs, one curious step at a time.
 description: 'Learn JavaScript from the very first line: values and types, decisions, loops, strings, arrays,
-  objects, sets, array methods, errors, classes, async and await, and reading files. Plain explanations,
-  everyday examples and real tests.'
+  objects, sets, array methods, modules and npm, errors, classes, async and await, asking a server for data, reading
+  files, and dates. Plain explanations, everyday examples and real tests.'
 language: javascript
 track: languages
 ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags: [javascript, beginner]
 level: beginner
-estimated_minutes: 840
+estimated_minutes: 885
 cover: cover.svg
 cover_credit: { by: "Logos: javascript", source: "devicon (MIT)" }
 # What a learner needs to know first (shown on the course page; owner, 24 November).
@@ -128,7 +128,7 @@ chapters:
 - id: 03-decisions
   title: Making decisions
   file: chapters/04-decisions.md
-  minutes: 40
+  minutes: 45
   folder: 04-decisions
   tasks:
   - id: grade
@@ -161,7 +161,7 @@ chapters:
 - id: 04-loops
   title: Loops
   file: chapters/05-loops.md
-  minutes: 40
+  minutes: 45
   folder: 05-loops
   tasks:
   - id: sum_to
@@ -251,7 +251,7 @@ chapters:
 - id: 06-arrays
   title: Arrays
   file: chapters/08-arrays.md
-  minutes: 40
+  minutes: 45
   folder: 08-arrays
   tasks:
   - id: top_n
@@ -359,7 +359,7 @@ chapters:
 - id: closures
   title: Comparing arrays, and closures
   file: chapters/11b-closures.md
-  minutes: 45
+  minutes: 50
   folder: 11b-closures
   tasks:
   - id: same_tracks
@@ -389,7 +389,7 @@ chapters:
 - id: modules-and-json
   title: Modules and JSON
   file: chapters/12-modules-and-json.md
-  minutes: 45
+  minutes: 55
   folder: 12-modules-and-json
   tasks:
   - id: save_playlist
@@ -478,7 +478,7 @@ chapters:
 - id: 12-async
   title: Promises and async/await
   file: chapters/15-async.md
-  minutes: 45
+  minutes: 55
   folder: 15-async
   tasks:
   - id: fetch_all
@@ -511,7 +511,7 @@ chapters:
 - id: files-and-cli
   title: Files and a command-line program
   file: chapters/16-files-and-cli.md
-  minutes: 50
+  minutes: 55
   folder: 16-files-and-cli
   tasks:
   - id: read_playlist

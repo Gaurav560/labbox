@@ -174,6 +174,10 @@ Some decisions need more than one test:
 - `a || b` ("or") is true when **at least one** is true.
 - `!a` ("not") flips true and false.
 
+When both stand in one condition, `&&` goes first, as `*` goes before `+`: `true && false || true` is `true`, because
+`false || true` is what remains. Brackets make your meaning clear to every reader, and they can change it:
+`false && true || true` is `true`, and `false && (true || true)` is `false` (we ran all three).
+
 The remainder operator `%` tests "divisible by": `2024 % 4 === 0` is `true`, because 2024 divides by 4 with nothing
 left over.
 
@@ -220,19 +224,101 @@ The usual slip: writing only the first two rules, `year % 4 === 0 && year % 100 
 case people forget.
 :::
 
-:::step{type=predict title="Quick check (1 of 3)"}
-:::question
-Is `"0"` (the text with a zero in it) truthy or falsy?
-:::
-- [ ] Falsy
-- [x] Truthy
-- [ ] Neither: an `if` takes only `true` or `false`
-:::explain
-`if` accepts any value. Only empty text is falsy, and `"0"` has a character in it, so it is truthy.
-:::
+:::step{type=concept title="switch: one value, several fixed answers" file="04-decisions/switch.js" line="2-12"}
+Mixtape plays the Party mix on Fridays, the Weekend mix on Saturdays and Sundays, and the Focus mix on all other days.
+With `if` and `else if` you would write `day === "Fri"`, `day === "Sat"` and `day === "Sun"`, and name `day` every
+time. When **one value** is compared with several **fixed answers**, there is `switch`. Open `switch.js`:
+
+```js
+function mixFor(day) {
+  switch (day) {
+    case "Fri":
+      return "Party mix";
+    case "Sat":
+    case "Sun":
+      return "Weekend mix";
+    default:
+      return "Focus mix";
+  }
+}
+```
+
+```bash run
+cd /workspace/04-decisions && node switch.js
+```
+
+```text
+Party mix / Weekend mix / Focus mix
+Playing the Party mix
+Playing the Weekend mix
+```
+
+JavaScript compares `day` with each `case` from the top, the same way as `===`, and starts running at the first one
+that is equal. `case "Sat":` has no lines of its own, so Saturday runs on into Sunday's line: two cases share one
+answer. `default` is the `else` of a `switch`. It runs when no case fits.
+
+Now look at the last two lines of the output. The second half of the file plays **two** mixes on one Friday. Why?
+JavaScript starts at the case that fits, and then runs on, into the next cases as well, until something stops it. In
+`mixFor`, `return` stops it. The second `switch` stands outside a function, so there is nothing to return from, and
+each case needs its own **`break`** at the end. Here one is missing:
+
+```js
+  case "Fri":
+    console.log("Playing the Party mix");
+  case "Sat":
+```
+
+Put `break;` on a new line after line 20 and run the file again. Now only the Party mix plays. JavaScript gives no
+error for a forgotten `break`, so look for it yourself whenever a `switch` does too much.
+
+For questions like `seconds > 300`, stay with `if`: a `case` only asks "is it equal?".
 :::
 
-:::step{type=predict title="Quick check (2 of 3)"}
+:::step{type=concept title="Two short forms: the ternary, and ??" file="04-decisions/short.js" line="2-13"}
+Mixtape writes `12 songs` under a playlist. A playlist with one song should say `1 song`, without the s. You cannot
+put an `if` in the middle of a template literal: an `if` runs lines, it does not give back a value. For a choice
+**between two values** there is the **ternary**. Open `short.js`:
+
+```js
+function countText(songs) {
+  return `${songs} ${songs === 1 ? "song" : "songs"}`;
+}
+```
+
+Read it as a question. Is `songs` equal to 1? Then `"song"`, otherwise `"songs"`. The question stands before the `?`,
+the value for yes after it, and the value for no after the `:`.
+
+```bash run
+cd /workspace/04-decisions && node short.js
+```
+
+```text
+1 song / 12 songs
+80 50 50
+```
+
+Use it for one short question. A ternary inside another ternary is hard to read; `else if` is clearer there.
+
+The second line of the output is about another small choice: this value, or a **fallback** when there is none. Mixtape
+remembers the volume each listener chose, from 0 to 100. A new listener has not chosen one yet, so the value is
+`undefined`, and Mixtape starts at 50:
+
+```js
+function startVolume(saved) {
+  return saved || 50;
+}
+```
+
+`||` gives back its left side when that is truthy, and otherwise its right side. So 80 stays 80, and `undefined`
+becomes 50. But look at the third number. That listener had turned the sound **off**, volume 0, and Mixtape starts at
+50, perhaps in the middle of the night. 0 is falsy, so `||` takes it for "nothing there".
+
+**`??`** asks a better question. It uses the right side only when the left one is `null` or `undefined`. Change `||`
+to `??` in line 10 and run the file again: `80 50 0`. The quiet listener stays quiet. Use `??` whenever 0 or an empty
+text is a real answer.
+:::
+
+:::step{type=predict title="Quick check (1 of 2)"}
 :::question
 `if (x = 5)` is written by mistake. What happens?
 :::
@@ -244,26 +330,17 @@ One `=` stores a value. The `if` then looks at that value, 5, which is truthy. C
 :::
 :::
 
-:::step{type=predict title="Quick check (3 of 3)"}
+:::step{type=predict title="Quick check (2 of 2)"}
 :::question
-What is `true && false || true`?
+`const label = seconds > 300 ? "long" : "short";` What is `label` for a song of exactly 300 seconds?
 :::
-- [x] `true`
-- [ ] `false`
-- [ ] A SyntaxError: mixing them needs brackets
+- [ ] `"long"`
+- [x] `"short"`
+- [ ] `undefined`
 :::explain
-`&&` goes first: `true && false` is `false`, then `false || true` is `true`.
+300 is not more than 300, so the answer to the question is no, and the value after the `:` counts. A ternary always
+gives one of its two values. And edges are where bugs live: a rule "300 and up is long" would need `>=`.
 :::
-:::
-
-:::step{type=deep-dive title="Go deeper: switch, the ternary, and ??"}
-**switch.** Comparing one value against many fixed answers: `switch (day) { case "Sat": case "Sun": return "weekend";
-default: return "weekday"; }`. Remember `break` (or `return`) in each case, or the next case runs too.
-
-**The ternary.** A one-line if: `const label = seconds > 300 ? "long" : "short";`.
-
-**Nullish `??`.** `name ?? "Guest"` gives `"Guest"` only when `name` is `null` or `undefined`, while `name || "Guest"`
-would also replace an empty name or `0`. The difference matters when 0 is a real answer.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -272,6 +349,8 @@ You can now:
 - Decide with `if`, `else if` and `else`, asking from the top down, impossible values first.
 - Compare with `===` and `!==`, never `==`, and never confuse `=` with a comparison.
 - Combine conditions with `&&`, `||` and `!`, and test "divisible by" with `%`.
+- Choose between fixed answers with `switch`, and end each case with `return` or `break`.
+- Pick one of two values with the ternary `? :`, and give a fallback with `??`.
 - List the falsy values, and know that `"0"` and `[]` are truthy.
 
 :::photo{src="/lesson-images/javascript/js-04-sketch.webp" alt="Sketchnote: Decisions. if runs its block when the condition is true; with else if, JavaScript asks from the top and the first true answer wins. Flow: impossible values first, then the biggest range, then the next one down, else catches the rest. Remember: compare with triple equals and not-equals, never double equals; one equals sign stores a value, it does not compare; and needs both, or needs at least one, not flips; falsy values are false, 0, empty text, null, undefined and NaN, all else is truthy." ai="true"}

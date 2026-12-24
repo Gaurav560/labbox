@@ -303,9 +303,43 @@ methods are not copied: JavaScript finds them through a link to the parent.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: prototypes, static and arrow methods"}
-**Prototypes.** Before 2015, JavaScript had no `class` keyword. Objects shared methods through a **prototype**, a
-hidden link to another object. `class` is a friendlier way to write exactly that; it is still prototypes underneath.
+:::step{type=deep-dive title="Go deeper: prototypes, static and arrow methods" file="14-classes/prototype.js" line="14-22"}
+**Prototypes: where the methods live.** An object made from a class holds only its own data. So where does it find its
+methods? Open `prototype.js`. A `Podcast` extends a `Track` again, and only `Track` has a `label()`:
+
+```bash run
+cd /workspace/14-classes && node prototype.js
+```
+
+```text
+Now playing: Night Shift
+in the object itself: [ 'title' ]
+Podcast has label: false
+Track has label: true
+Object has label: false
+```
+
+`episode.label()` works, although the object itself holds nothing but `title`. The methods of a class stand **once**,
+in an object of their own, the class's **prototype**, and every object has a hidden link to it. JavaScript looks for a
+name in the object first. If it is not there, it follows the link to the prototype, and then the prototype's own link,
+until it finds the name. At the end of the chain, the answer is `undefined`. The loop in the file walks along this
+chain: from `Podcast`, which `extends` has linked to `Track`, up to `Object`, the end of nearly every chain. That is
+where the built-in names in a plain `{}` come from, the trap of chapter 10.
+
+Before 2015, JavaScript had no `class`. People wrote a function, and put the methods on its prototype by hand:
+
+```js
+function Song(title) {
+  this.title = title;
+}
+
+Song.prototype.label = function () {
+  return `Now playing: ${this.title}`;
+};
+```
+
+`new Song("Neon Lanes").label()` works just the same (we ran it). `class` is a friendlier way to write exactly this.
+In older code you will still meet the old way, and now you can read it.
 
 **static.** `static fromJSON(text) { ... }` belongs to the class itself: `Song.fromJSON(text)`, not `a.fromJSON`.
 

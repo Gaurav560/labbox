@@ -163,11 +163,11 @@ In total: 68 steps in existing chapters, 88 chapters, and 6 subjects that need s
 ### JavaScript from zero (`javascript-basics`): 67% of the core topics
 
 - [ ] **A web page: change it with the DOM, react to a click, read a form (as a second part of this course or a follow-up lab)** (several chapters). All five courses teach it. A learner who finishes here has never made anything happen in a browser, the place JavaScript was made for, and no other lab teaches it.
-- [ ] **Get real JSON from a server with fetch** (a chapter). All five teach it. The async chapter only imitates downloads with timers. The machine has no open internet, so the lesson needs a small server on the machine.
-- [ ] **Teach import and export as the main way to share code, and install and use one npm package, with a task** (a chapter). Four of five teach it, and the lesson itself says that new projects use it. Its reason for using require, that it works without any setup, is no longer special to require.
-- [ ] **Move while, break, continue, a loop inside a loop, switch and the ternary into the main lesson, with a task** (a chapter). All five teach them as core. Here they are optional reading and no task needs them.
-- [ ] **Random numbers (the shuffle promised in the first lesson), dates and setInterval** (a chapter). All five teach random numbers and three teach dates. The first lesson promises shuffles and the course never writes one.
-- [ ] **How to install Node and an editor at home, with a formatter and a linter** (a step). Three of five teach it. Without it the learner has to work out alone how to carry on outside the lab machine.
+- [x] **Get real JSON from a server with fetch** (a chapter). All five teach it. The async chapter only imitates downloads with timers. The machine has no open internet, so the lesson needs a small server on the machine. **Added 24 December**: as steps in chapter 15 (15-async.md), with a small server on the machine; no task of its own.
+- [x] **Teach import and export as the main way to share code, and install and use one npm package, with a task** (a chapter). Four of five teach it, and the lesson itself says that new projects use it. Its reason for using require, that it works without any setup, is no longer special to require. **Added 24 December**: as steps in chapter 12; the tasks still use require.
+- [x] **Move while, break, continue, a loop inside a loop, switch and the ternary into the main lesson, with a task** (a chapter). All five teach them as core. Here they are optional reading and no task needs them. **Added 24 December**: as steps in chapters 4 and 5; no task of its own.
+- [x] **Random numbers (the shuffle promised in the first lesson), dates and setInterval** (a chapter). All five teach random numbers and three teach dates. The first lesson promises shuffles and the course never writes one. **Added 24 December**: as steps in chapters 8, 11b and 18; no task of its own.
+- [x] **How to install Node and an editor at home, with a formatter and a linter** (a step). Three of five teach it. Without it the learner has to work out alone how to carry on outside the lab machine. **Added 24 December**: as a step in chapter 18, for the learner's own computer.
 
 ### Go from zero (`go-basics`): 83% of the core topics
 

@@ -98,6 +98,12 @@ Now look at the last line. `describe` wants two arguments and got only one. Many
 refuse to run this at all; JavaScript just shrugs, sets the missing `seconds` to `undefined`, and carries on.
 `undefined / 60` is `NaN`: **Not a Number**. No error, just a strange answer. That is JavaScript's personality: it
 tries hard to keep going, so **you** have to watch what goes in.
+
+A function can also say what to use when an argument is missing. Change line 6 to
+`function describe(title, seconds = 0) {` and run the file again. The last line is now `Neon Lanes (0 min)`. `= 0` is
+a **default value**. It counts only when the caller gives nothing for `seconds`. It suits a case where one value is
+nearly always right, such as volume 50 when nobody has chosen one. Here it is no real help: `NaN` is gone, but a song
+of 0 minutes is not true either. The honest repair is to give the length.
 :::
 
 :::step{type=task task=greet title="Your turn: greet someone"}
@@ -234,15 +240,12 @@ JavaScript runs it anyway, and a parameter with no value is `undefined`.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: default values, arrow functions and scope"}
-**Default values.** `function describe(title, seconds = 0)` gives `seconds` a value when the caller leaves it out, so
-`describe("Neon Lanes")` would say `0 min` instead of `NaN min`.
-
+:::step{type=deep-dive title="Go deeper: arrow functions and scope"}
 **Arrow functions.** A shorter way to write a function: `const double = (n) => n * 2;`. Chapter 11 uses them all the
 time.
 
 **Scope.** A variable made inside a function exists only inside it. Two functions can each have their own `total`
-without disturbing each other.
+without disturbing each other. Chapter 12 looks at this closely.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -250,7 +253,8 @@ You can now:
 
 - Write a function with parameters, and give back a value with `return`.
 - Call one function from another, and build text with template literals.
-- Explain why a missing argument gives `undefined` (and `NaN` in maths), not an error.
+- Explain why a missing argument gives `undefined` (and `NaN` in maths), not an error, and give a parameter a default
+  value.
 - Spot the missing-`return` bug: the function works, and gives back `undefined`.
 
 :::photo{src="/lesson-images/javascript/js-02-sketch.webp" alt="Sketchnote: Functions. A function is steps written once and given a name; call it with arguments, return hands the answer back. Flow: call it with arguments, parameters get the values, the body runs, return gives the answer, the caller uses it. Remember: no return means the call gives undefined; a missing argument is undefined, not an error; backticks with a dollar sign and braces put values into text; times and divide go before plus and minus, brackets first." ai="true"}

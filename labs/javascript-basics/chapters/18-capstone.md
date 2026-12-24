@@ -186,6 +186,80 @@ The usual slips, each one tried on this file and against the real check:
 - Dividing without looking at the count. In a month with no good rows, `0 / 0` makes the average `NaN`.
 :::
 
+:::step{type=concept title="The date column: real dates" file="18-capstone/days.js" line="4-23"}
+Your report is finished, and it never looked at the first column. For JavaScript, `"2026-11-01"` is text, ten
+characters. Text cannot tell you that this day was a Sunday, or how far it is from another day. A **Date** can. Open
+`days.js`, which starts like this:
+
+```js
+const first = new Date("2026-11-01");
+const last = new Date("2026-11-30");
+const oneDay = 24 * 60 * 60 * 1000;
+console.log(first);
+console.log((last - first) / oneDay, "days from the first to the last");
+```
+
+```bash run
+cd /workspace/18-capstone && node days.js
+```
+
+```text
+2026-11-01T00:00:00.000Z
+29 days from the first to the last
+Sunday, 1 November 2026
+{
+  Sunday: 10,
+  Monday: 8,
+  Tuesday: 5,
+  Wednesday: 7,
+  Thursday: 5,
+  Friday: 6,
+  Saturday: 8
+}
+```
+
+1. **From text to a date.** `new Date("2026-11-01")` reads it. Always write year, month, day, in this order and with
+   these dashes. With nothing in the brackets, `new Date()` is this very moment.
+2. **The difference.** Inside, a Date is one number: the milliseconds since the start of 1970 (chapter 13). So you can
+   subtract two dates. The result is in milliseconds too, 2505600000 here, and dividing by the milliseconds of one day
+   gives the 29.
+3. **For people.** `Intl.DateTimeFormat` writes a date the way your readers know it. `"en-IN"` stands for English in
+   India. `"en-US"` writes the same day as `Sunday, November 1, 2026`, and `"de-DE"` as `Sonntag, 1. November 2026`.
+4. **A new question.** The same tool can give only the weekday. The end of the file counts the lines for each one, with
+   chapter 10's pattern. Sunday has the most, 10, and no line of the file says "Sunday". The dates know it. Look twice
+   before you call Sunday the winner, though: November 2026 had five Sundays and only four Saturdays, so on both days
+   it is two lines a day.
+
+**The trap: which day, and where?** `new Date("2026-11-01")` means midnight in **UTC**, the world's reference time. At
+that moment it is half past five in the morning in India, and in New York it is still the evening of 31 October. This
+command lets Node believe that the computer stands in New York. `getDate()` asks for the day of the month:
+
+```bash run
+TZ=America/New_York node -e 'console.log(new Date("2026-11-01").getDate())'
+```
+
+```text
+31
+```
+
+With `TZ=Asia/Kolkata`, India's time, the same line prints `1`. You would never see this bug at home, and a listener
+in New York would see it every day. For a day without a time, stay with UTC all the way, as `days.js` does:
+`timeZone: "UTC"` when you write it, and `getUTCDate()` instead of `getDate()`.
+
+**With a time.** Write it behind a `T`: `new Date("2026-11-01T18:30")` is half past six in the evening, on the clock of
+the place where the program runs. (Only a date alone means UTC. That is an old mistake in the language, kept because
+too many web pages rely on it.) `getHours()` gives you the `18`, and `Intl.DateTimeFormat` with
+`{ dateStyle: "medium", timeStyle: "short" }` writes both parts: `1 Nov 2026, 6:30 pm`.
+
+Two more surprises, both tried in the lab. Months count from 0, so `first.getUTCMonth()` is `10` in November. And a
+wrong date gives no error: `new Date("nope")` is `Invalid Date`, and `new Date("2026-02-30")` quietly becomes 2 March.
+
+**The new way.** Because of such traps, JavaScript got a second tool for dates, `Temporal`. Node has it since version
+26, and in December 2026 the newest version of every big browser has it too. `Temporal.PlainDate.from("2026-11-01")`
+is a day, without a time and without a place, and `"2026-02-30"` is refused with a `RangeError`. Most code you read
+will still use `Date` for years.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 `lines.forEach((line, i) => ...)`: a blank line sits at index 2. What line number is the row at index 3?
@@ -222,6 +296,94 @@ What is the safest first step with a file you have never seen?
 A minute with `wc` and `uniq -c` shows the shape and the mess, so your code handles both from the start. Broken lines
 deleted by hand are gone without a trace, and next month's file has new ones.
 :::
+:::
+
+:::step{type=concept title="JavaScript on your own computer"}
+In this course everything was installed for you. At home you do it once, and then the computer is yours to program.
+**All commands in this step are for your own computer, not for the lab.** There are four things to set up.
+
+**1. Node.** On the page `nodejs.org/en/download`, take the version marked **LTS** ("long-term support"). It gets
+repairs for two and a half years. In December 2026 that is Node 26, the one you used here.
+
+| Your computer | What to do |
+|---|---|
+| Windows | Download the installer, a file that ends in `.msi`, and run it. |
+| macOS | Download the installer, a file that ends in `.pkg`, and run it. |
+| Linux, and macOS too if you like | Use `nvm`, with the two lines below. It installs Node, and can switch between versions. |
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.42.0/install.sh | bash
+nvm install 26
+```
+
+Open a new terminal after the first of these two lines, so that it knows `nvm`. Whichever way you took, two questions
+show that it worked. Each one prints a version number:
+
+```bash
+node --version
+npm --version
+```
+
+On Windows, the terminal may refuse `npm` with the words "running scripts is disabled on this system". Then type
+`npm.cmd` instead of `npm`, and `npx.cmd` instead of `npx`, also in the commands below.
+
+**2. An editor.** Visual Studio Code is free: `code.visualstudio.com/Download`. Make a folder for your code, open it
+with **File > Open Folder**, and open a terminal inside the editor with **View > Terminal**. Then everything works as
+it did here: you write `hello.js` and run `node hello.js`. Paths that start with `/workspace` belong to the lab; at
+home, the terminal is in your own folder already. To take a file of this course home, copy its text into a file with
+the same name.
+
+**3. A formatter.** It puts spaces, line breaks and semicolons in order, so you never have to think about them.
+**Prettier** is a well-known one. In the folder of your project:
+
+```bash
+npm init -y
+npm install --save-dev --save-exact prettier
+npx prettier . --write
+```
+
+`--save-dev` notes in `package.json` that this is a tool for the people who write the program, not a part of the
+program itself. `npx` starts a tool that npm has installed in this folder. We gave it this file:
+
+```js
+const songs=["Monsoon Drive",  "Neon Lanes"]
+let total = 0
+for(const song of songs){
+console.log( song )
+  }
+```
+
+and got this one back:
+
+```js
+const songs = ["Monsoon Drive", "Neon Lanes"];
+let total = 0;
+for (const song of songs) {
+  console.log(song);
+}
+```
+
+**4. A linter.** It reads your code without running it, and points at likely mistakes. The best-known one is **ESLint**:
+
+```bash
+npm init @eslint/config@latest
+npx eslint .
+```
+
+The first command asks some questions. For files like the ones in this course, the answers are: JavaScript, "To check
+syntax and find problems", CommonJS, "None of these" for the framework, no TypeScript, and Node instead of Browser
+(the space bar ticks and unticks a box). Let it install what it needs, with npm. Then we changed `console.log(song)`
+in the file above to `console.log(title)`, and ESLint said:
+
+```text
+  2:5   error  'total' is assigned a value but never used  no-unused-vars
+  3:12  error  'song' is assigned a value but never used   no-unused-vars
+  4:15  error  'title' is not defined                      no-undef
+```
+
+Line 4, column 15: a wrong name, like the ones you hunted in chapter 6. This time it was found before the program ran
+once. Both tools can work while you type: in VS Code, install the extensions **Prettier - Code formatter** and
+**ESLint**.
 :::
 
 :::step{type=deep-dive title="Go deeper: another file, and where JavaScript goes from here"}
@@ -273,6 +435,8 @@ You can now:
 - Size up a data file before coding, and plan a big function in plain words first.
 - Keep line numbers while reading a file, and report broken rows instead of hiding them.
 - Combine files, loops, objects, array methods and error handling into one real program.
+- Read a text like `2026-11-01` as a real date, count days, and write a date the way people know it.
+- Set up Node, an editor, a formatter and a linter on your own computer.
 - Write JavaScript from your first `console.log` to modules, async code, command-line tools and tests.
 
 :::photo{src="/lesson-images/javascript/js-18-sketch.webp" alt="Sketchnote: Capstone, the monthly report. Look at the data first, plan in plain words, then build: read, check, keep the good rows, report the bad lines. Flow: size up the file, read lines with their numbers, sort good rows from bad, total, count and average, report the bad lines. Remember: the line number is the index plus 1, blank lines count; an empty amount is bad, though Number of empty text is 0; no good rows means the average is 0, not NaN; report broken rows instead of hiding them." ai="true"}

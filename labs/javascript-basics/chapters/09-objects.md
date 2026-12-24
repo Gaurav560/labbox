@@ -34,6 +34,10 @@ The braces `{ }` hold the properties, each written `name: value`, with commas be
 know the name while writing the code; use `["..."]` when the name is in a variable: with `const key = "seconds";`,
 `song[key]` is `245`.
 
+There is also a short way to take several properties out at once: `const { title, seconds } = song;` makes two
+variables, `title` and `seconds`, with the values of the two properties. It is called **destructuring**. Real code is
+full of it, and you will use it from chapter 13 on.
+
 :::picture{name="form-card" concept="An object is a record with labels"}
 An object is a filled-in form: every value sits next to its label.
 :::
@@ -227,8 +231,9 @@ silently ignored. In **strict mode** (a stricter set of rules a file turns on wi
 top), it is an error instead: `TypeError: Cannot assign to read only property 'x' of object '#<Object>'` (we tried
 both).
 
-**Destructuring.** `const { title, seconds } = song;` makes two variables from two properties in one line. The array
-version takes items by position: `const [first, second] = playlist;`.
+**Destructuring with a new name, and with the rest.** `const { title: name } = song;` takes `title` and calls it `name`.
+`const { title, ...others } = song;` puts all the other properties into a new object, `others`. The array version takes
+items by their position: `const [first, second] = playlist;` (chapter 10).
 :::
 
 :::step{type=recap title="What you can do now"}

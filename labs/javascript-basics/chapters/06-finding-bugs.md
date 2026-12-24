@@ -187,7 +187,7 @@ one song at a time: 9, 10 and 11 songs, with a limit of 10. The answer does chan
 Small, sharp questions like these make a bug obvious, and each one takes two seconds.
 
 The `undefined` after the first line is just the REPL saying "that line gave back nothing". `require` loads a file, and
-chapter 13 explains it. To leave, type `.exit`: the dot belongs to it (`exit` alone gives
+chapter 13 explains it. To leave, press Ctrl + D or type `.exit`: the dot belongs to it (`exit` alone gives
 `ReferenceError: exit is not defined`).
 :::
 
@@ -210,7 +210,75 @@ There is more than one right answer: you can compare `room` with a number, or fo
 its edge: `count <= limit` is the same bug written the other way round, and `canAdd(10, 10)` stays `true` (we tried it).
 :::
 
-:::step{type=predict title="Quick check (1 of 3)"}
+:::step{type=concept title="A debugger: stop the program and look inside" file="06-finding-bugs/report.js" line="2-10"}
+With `console.log` you decide **before** the program runs what you want to see. A **debugger** stops the program in the
+middle, at a line you choose, and then you can ask for any value. Node has one built in. Let us watch `longestTitle` in
+`report.js` while it compares the titles. Put the word `inspect` between `node` and the file name:
+
+```bash run
+cd /workspace/06-finding-bugs && node inspect report.js
+```
+
+It prints a few lines about itself. Then it stops at the first line that does something, before that line runs, and
+waits for you. The `>` marks this line:
+
+```text
+Break on start in report.js:16
+ 14 }
+ 15 
+>16 console.log(headline("Morning", ["Neon Lanes", "Monsoon Drive"]));
+ 17 console.log(headline("Evening", []));
+ 18 
+debug>
+```
+
+(Did you put the `if` for empty playlists into the file, a few steps ago? Then every line number here is 3 higher for
+you: 19 instead of 16, and `sb(8)` instead of `sb(5)` below.)
+
+Now type what stands behind `debug>` here, one line after the other. Node also shows a piece of the code at every stop.
+That is left out here.
+
+```text
+debug> sb(5)
+debug> c
+break in report.js:5
+debug> exec title
+'Neon Lanes'
+debug> exec best
+'Neon Lanes'
+debug> c
+break in report.js:5
+debug> exec title
+'Monsoon Drive'
+debug> exec best
+'Neon Lanes'
+debug> n
+step in report.js:6
+debug> .exit
+```
+
+| You type | What it does |
+|---|---|
+| `sb(5)` | "set breakpoint". A **breakpoint** is a line where the program stops, every time it gets there. This one is line 5, the `if` in the loop |
+| `c` | "continue": run on, up to the next stop |
+| `exec title` | show the value of `title` at this moment. A question works too: `exec title.length > best.length` |
+| `n` | "next": run one line, and stop again |
+| `.exit` | leave the debugger |
+
+What did you see? In the first lap, `title` and `best` are the same song. In the second lap, `title` is Monsoon Drive,
+and `best` is still Neon Lanes. The new title is longer, so line 6 has to come next, and `n` shows that it does. You
+looked into a loop while it was running, and you did not change one character of the file.
+
+**On your own computer**, an editor does this with the mouse. In Visual Studio Code, click in the margin to the left
+of a line number: a red circle marks the breakpoint. Press **F5**, and choose Node.js if it asks. The program stops at
+your line, a list shows the variables, and **F10** runs one line. The developer tools of a browser have a debugger as
+well, for the code of a web page.
+
+Which tool when? `console.log` is quick when you know what you want to see. Take the debugger when you do not know yet
+where to look.
+:::
+
+:::step{type=predict title="Quick check (1 of 2)"}
 :::question
 In a Node stack trace, which line usually tells you where the problem is in **your** code?
 :::
@@ -223,7 +291,7 @@ The `at` lines are listed newest first, so the first one in your own file is clo
 :::
 :::
 
-:::step{type=predict title="Quick check (2 of 3)"}
+:::step{type=predict title="Quick check (2 of 2)"}
 :::question
 A function runs without any error and returns a wrong number. What helps first?
 :::
@@ -236,24 +304,10 @@ repairing it. Make the hidden values visible, and test with tiny inputs where yo
 :::
 :::
 
-:::step{type=predict title="Quick check (3 of 3)"}
-:::question
-How do you leave the Node REPL?
-:::
-- [ ] Type `exit`, or press Escape
-- [ ] Type `quit`, or press Ctrl + S
-- [x] Type `.exit`, or press Ctrl + D
-:::explain
-`.exit` (with the dot) or Ctrl + D ends the REPL and gives you the terminal back.
-:::
-:::
-
-:::step{type=deep-dive title="Go deeper: debuggers, the debugger statement, and console.table"}
-**A real debugger.** `node inspect playlist.js` starts Node's built-in debugger, and VS Code can pause on any line you
-click: every variable, visible, without editing the file.
-
-**The debugger statement.** Write `debugger;` on a line, and when a debugger is attached (or the browser's developer
-tools are open), the program pauses right there.
+:::step{type=deep-dive title="Go deeper: the debugger statement, console.table, and off-by-one"}
+**The debugger statement.** You can also write `debugger;` on a line of the file. When a debugger is watching (or the
+browser's developer tools are open), the program stops right there. In a normal run the line does nothing (we tried
+both). Take it out again when you are done.
 
 **console.table.** `console.table([{ title: "Neon Lanes", seconds: 198 }])` prints a neat table, with a column for
 the position, `(index)`, and one for each field: perfect for lists of songs.
@@ -269,6 +323,7 @@ You can now:
 - Read a Node stack trace: what went wrong first, then the `at` lines, newest first; skip Node's own lines.
 - Make hidden values visible with labelled `console.log` lines.
 - Ask a function questions directly in the Node REPL, and leave with `.exit`.
+- Stop a program at a line with a debugger, look at its values, and go on line by line.
 
 :::photo{src="/lesson-images/javascript/js-06-sketch.webp" alt="Sketchnote: Finding bugs. A loud bug stops the program with an error and a stack trace; a quiet bug runs and gives a wrong answer. Flow: see the wrong result, make values visible, find the first difference, fix one thing, run it again. Remember: read the error line, then the first at line in your file; skip the node:internal lines, Node's own machinery; label every console.log, then remove it; node with no file opens the REPL, .exit leaves." ai="true"}
 One page of notes for this chapter.

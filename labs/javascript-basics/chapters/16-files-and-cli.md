@@ -74,7 +74,7 @@ loop of chapter 10.
 This works because no title in our file has a comma in it. In a file from a bank or a spreadsheet, a value may hold a
 comma, and then it stands in quotes: `"Rain, Rain",200`. A plain `split(",")` cuts that row into **three** pieces (we
 tried it), and the song is lost without a word. For such files, use a package that knows all the rules of CSV, such as
-`csv-parse`, instead of `split`.
+`csv-parse`, instead of `split`. You know how to get one: `npm install csv-parse` (chapter 13).
 
 :::picture{name="file-lines" concept="CSV: one record per line"}
 A file is a ribbon of lines: the header first, then one record on each line.
@@ -117,7 +117,7 @@ function totalListeners(path) {
 We ran it on this file: `2030`, which is 1200 + 830.
 
 1. `lines.slice(1)` skips the header.
-2. A blank line splits into `[""]`: `city` is empty, so `!city` is true, and `continue` (chapter 5's Go deeper) jumps
+2. A blank line splits into `[""]`: `city` is empty, so `!city` is true, and `continue` (chapter 5) jumps
    straight to the next lap. A row with no city goes the same way.
 3. On a line with no comma at all there is no second value: `listeners` is `undefined`, and `undefined` has no `trim`.
    `?? ""` (chapter 4) puts an empty text in its place.
@@ -238,6 +238,62 @@ The usual slip, tried against the real check: printing `File not found` with `co
 identical, but it went to standard output, and the check reads standard error: it reports `got exit code 1 and ""`.
 :::
 
+:::step{type=concept title="Ask the user, and wait for the answer" file="16-files-and-cli/ask.js" line="11-36"}
+Your tool gets its words once, when it starts. Other programs ask while they run: your name, a number, "are you
+sure?". Node has a module for that, `node:readline/promises`. Open `ask.js`. These are the lines that ask:
+
+```js
+  const terminal = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const name = await terminal.question("What is your name? ");
+    let minutes = await terminal.question(`Hello, ${name}! How many minutes do you have? `);
+    while (!digitsOnly.test(minutes.trim())) {
+      minutes = await terminal.question("Please type a whole number, like 10: ");
+    }
+```
+
+- `createInterface` connects the program with the terminal. `process.stdin` ("standard input") is what somebody types,
+  and `process.stdout` ("standard output") is what the program prints.
+- `question(text)` prints the text and gives you a promise. Nobody knows how long a person thinks, so you `await` it.
+  It is fulfilled when the user presses Enter.
+- The answer is **always text**, `"10"` and not `10`, like the words in `process.argv`. And people type all kinds of
+  things. So test the answer before you use it, here with the "only digits" pattern. How often will somebody get it
+  wrong? Nobody knows, and that is what `while` is for (chapter 5): it asks again until the answer fits.
+
+After that, the program plays songs from its list, as many as fit into the time. Run it, and give your own answers.
+Try a wrong one as well:
+
+```bash run
+cd /workspace/16-files-and-cli && node ask.js
+```
+
+```text
+What is your name? Riya
+Hello, Riya! How many minutes do you have? ten
+Please type a whole number, like 10: 10
+Playing Monsoon Drive
+Playing Neon Lanes
+157 seconds left. Goodbye, Riya!
+```
+
+**Leaving in the middle.** Run it once more, and press **Ctrl + C** at a question. The promise is rejected, so `await`
+throws an error, and its `name` is `AbortError`. The `catch` in `ask.js` looks for that name and says goodbye:
+
+```text
+What is your name?
+You left with Ctrl+C. Goodbye!
+```
+
+Without this `catch`, the user gets a long stack trace instead (we tried it). Any other error goes on with
+`throw error;`, as chapter 14 advised.
+
+`terminal.close();` stands in `finally`, so that it runs in every case. Without it, the program stays open after its
+last line and waits for more typing (we tried that too).
+
+In a web page, a form does this job, or `prompt("What is your name?")`, which opens a small window. Node has no
+`prompt`.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Why do error messages go to `console.error`?
@@ -295,6 +351,7 @@ You can now:
 - Parse a messy CSV: skip the header and bad rows, destructure each row, check numbers with a pattern.
 - Read the user's words from `process.argv`, starting at index 2.
 - Write a command-line tool: errors to `console.error`, and a meaningful exit code.
+- Ask the user a question with `readline`, test the answer, and let them leave with Ctrl + C.
 
 :::photo{src="/lesson-images/javascript/js-16-sketch.webp" alt="Sketchnote: Files and the command line. Node can read files and run as a tool in the terminal; a good tool keeps the good rows, explains problems and reports how it ended. Flow: read the file's text, split into lines, skip header and bad rows, build the records, print the summary. Remember: the user's words start at process.argv index 2; ENOENT means no such file or directory; problems go to console.error, not console.log; exit code 0 means success, any other means failure." ai="true"}
 One page of notes for this chapter.
