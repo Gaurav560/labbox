@@ -29,12 +29,16 @@ def _ready() -> bool:
 if not _ready():
     pytest.skip("Docker or the python-basics image not available", allow_module_level=True)
 
+from fastapi import HTTPException  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 from sqlmodel import Session, select  # noqa: E402
 
 from app import containers, lab_setup, services  # noqa: E402
+from app.auth import create_token  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db import engine, init_db  # noqa: E402
 from app.labs import get_lab, init_labs  # noqa: E402
+from app.main import app  # noqa: E402
 from app.models import ChapterProgress, User  # noqa: E402
 
 
@@ -89,7 +93,71 @@ def test_a_machine_from_an_old_image_is_rebuilt_with_the_learners_files(learner)
         client.images.remove(OLD_IMAGE, force=True)
 
 
-def test_a_database_of_an_older_postgres_starts_anew(learner):
+def test_the_home_folder_survives_a_rebuild_that_fails_once(learner, monkeypatch):
+    """The copy of the home folder waited in memory only: a full disk between the old machine and the new one lost it (25 December)."""
+    s, user = learner
+    lab = get_lab("python-basics")
+    client = docker.from_env()
+    client.images.build(tag=OLD_IMAGE, rm=True, fileobj=io.BytesIO(f"FROM {lab.image}\nLABEL old=1\n".encode()))
+    real = containers._create
+    try:
+        ws = containers.ensure_workspace(s, user, lab.model_copy(update={"image": OLD_IMAGE}))
+        name = ws.container_name
+        sh(name, "echo mine > ~/note.txt; echo 'alias ll=ls' >> ~/.bashrc")
+
+        def full_disk(*args):
+            monkeypatch.setattr(containers, "_create", real)
+            raise docker.errors.APIError("500 Server Error", explanation="no space left on device")
+
+        monkeypatch.setattr(containers, "_create", full_disk)
+        with pytest.raises(HTTPException, match="no space left"):
+            containers.ensure_workspace(s, user, lab)
+        assert containers._get(name) is None and containers._kept_home(ws).is_file()
+
+        containers.ensure_workspace(s, user, lab)  # Try again
+        assert sh(name, "cat ~/note.txt; tail -n 1 ~/.bashrc").split("\n") == ["mine", "alias ll=ls"]
+        assert not containers._kept_home(ws).exists()
+    finally:
+        if (c := containers._get(containers.container_name(user.id, lab.id))) is not None and c.attrs["Config"]["Image"] == OLD_IMAGE:
+            c.remove(force=True)
+        client.images.remove(OLD_IMAGE, force=True)
+
+
+def test_reset_deletes_what_a_container_wrote_as_root(learner):
+    """`docker run -v ./data:/data` in the Docker course leaves files of root in /workspace, and Reset lab failed for good (25 December)."""
+    s, user = learner
+    lab = get_lab("python-basics")
+    ws = containers.ensure_workspace(s, user, lab)
+    docker.from_env().containers.run(lab.image, ["sh", "-c", "mkdir -p /w/data/deep && echo x > /w/data/deep/f && chmod 700 /w/data/deep"],
+                                     user="0", remove=True, volumes={ws.volume_path: {"bind": "/w", "mode": "rw"}})
+    (Path(ws.volume_path) / "mine").mkdir()
+    (Path(ws.volume_path) / "mine" / "out").symlink_to(__file__)  # a link out of the folder: the link goes, not the file
+    containers.reset_workspace(s, user, lab)
+    assert not (Path(ws.volume_path) / "data").exists() and not (Path(ws.volume_path) / "mine").exists() and Path(__file__).is_file()
+    assert (Path(ws.volume_path) / containers.visible_files(lab, 0)[0]).is_file() and containers.container_status(ws.container_name) == "running"
+
+
+def test_a_page_that_stayed_open_keeps_its_machine(learner):
+    """After a release every open page connects its terminal again by itself: that must not rebuild a machine somebody works on."""
+    s, user = learner
+    lab = get_lab("python-basics")
+    client = docker.from_env()
+    client.images.build(tag=OLD_IMAGE, rm=True, fileobj=io.BytesIO(f"FROM {lab.image}\nLABEL old=1\n".encode()))
+    try:
+        name = containers.ensure_workspace(s, user, lab.model_copy(update={"image": OLD_IMAGE})).container_name
+        machine = containers._get(name).id
+        sh(name, "echo at-work > /tmp/scratch")
+        web = TestClient(app)
+        with web.websocket_connect(f"/ws/terminal/{lab.id}?token={create_token(user)}") as terminal:
+            assert terminal.receive_json()["message"] == "connected"
+        assert containers._get(name).id == machine and sh(name, "cat /tmp/scratch") == "at-work"
+    finally:
+        if (c := containers._get(containers.container_name(user.id, lab.id))) is not None and c.attrs["Config"]["Image"] == OLD_IMAGE:
+            c.remove(force=True)
+        client.images.remove(OLD_IMAGE, force=True)
+
+
+def test_a_database_of_an_older_postgres_starts_anew(learner, monkeypatch):
     try:
         docker.from_env().images.get(OLD_POSTGRES)
         docker.from_env().images.get(of_lab("sql-from-zero"))
@@ -111,6 +179,14 @@ def test_a_database_of_an_older_postgres_starts_anew(learner):
     containers.ensure_workspace(s, user, lab, first, rebuild=False)  # Check: the running database is judged as it is
     assert sh(name, version).startswith("16") and s.exec(done).one().setup_done
 
+    # The new database is not ready in time at the first try. The next one must still know that the chapter's data is gone.
+    monkeypatch.setattr(services, "READY_TIMEOUT_SECONDS", -1)
+    monkeypatch.setattr(services, "READY_POLL_SECONDS", 0)
+    try:
+        containers.ensure_workspace(s, user, lab, first)
+    except HTTPException as e:
+        assert "did not become ready" in str(e.detail)
+    monkeypatch.undo()
     containers.ensure_workspace(s, user, lab, first)
     assert sh(name, version).split(".")[0] == lab.services[0].image.split(":")[1].split(".")[0].split("-")[0]
     assert containers._get(name).id == machine  # the machine itself did not change

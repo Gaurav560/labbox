@@ -52,6 +52,19 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   become today's, the machine is rebuilt from the new image with their own files, a database of an older Postgres starts
   anew (the old files are kept for two weeks). What a learner changed is never replaced. A release fetches new database
   images before it goes live.
+- **An independent review of the server code, before the release** (25 December), found three faults that would have hit learners who
+  come back after it, and seven smaller ones. All are repaired, each with a test, and the reviewer's own proofs pass now:
+  - One starter file closed with `chmod` (the Linux course teaches it) stopped the whole lab with a server error, at every visit, Reset lab included.
+  - Every open page connects its terminal again after a release, and that rebuilt the machine and emptied the database under the learner's
+    hands. What runs stays now; it becomes today's when the learner opens the lab or a chapter.
+  - If a new database was not ready in time at the first try, the chapter's tables never came back. The server notes it before it removes the old one.
+  - The learner's home folder waits on the disk while a machine is replaced: a full disk in between lost it.
+  - Two learners whose Kubernetes chapter was being prepared stopped Check for everybody else on their worker (13 seconds in place of 3).
+  - An AI answer that a program stops reading in the middle counts in the daily budget (2 million tokens had been sent and none counted).
+  - A machine that does not end no longer keeps the round of the safety limits from all others; a release may take longer than an hour.
+- **Reset lab failed for good after a container had written into `/workspace` as root**, which `docker run -v ./data:/data` does (also on
+  the live site until the next release), and after a folder was closed with `chmod`. Both are emptied now. The editor says who owns such a
+  file and how to open it again; it said "Internal Server Error".
 - **A release leaves a chapter with the learner's own work together as it is**; only its build file gets the new versions. Before, the files
   they had not touched became today's beside theirs of before, and a finished Java project could stop compiling, with the error in a
   file they had never opened. Measured on finished chapters of the live version where the two rules differ or files are new: 178 of 204

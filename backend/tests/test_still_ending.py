@@ -9,7 +9,7 @@ import pytest
 import requests
 from docker.errors import APIError, NotFound
 
-from app import checker, containers
+from app import checker, containers, limits
 from app.config import get_settings
 from app.labs import load_lab
 from app.models import utcnow
@@ -126,3 +126,25 @@ def test_one_leftover_that_does_not_go_does_not_keep_the_others(monkeypatch):
     left = [Leftover("check-1", BUSY), Leftover("check-2", NotFound("No such container")), Leftover("check-3", None)]
     monkeypatch.setattr(containers, "client", lambda: SimpleNamespace(containers=SimpleNamespace(list=lambda **kw: left)))
     assert containers.remove_old_check_containers(300) == ["check-3"]
+
+
+def test_a_machine_that_does_not_end_keeps_no_other_over_its_limit(waits, monkeypatch):
+    """The round of the limits (session length, stuck CPU, disk) ended at the first such machine, every round (25 December)."""
+    machines, stopped = {}, []
+    for name, answers in (("lab-u1-docker", [SLOW] * 8), ("lab-u2-python", [None])):
+        m = Machine(*answers)
+        m.name, m.attrs = name, {"State": {"StartedAt": "2026-01-01T00:00:00.000000Z"}, "HostConfig": {}}
+        machines[name] = m
+
+    class Rows:
+        def exec(self, query):
+            name = query.whereclause.right.value
+            return SimpleNamespace(first=lambda: SimpleNamespace(container_name=name, lab_id="x", user_id=1))
+
+    monkeypatch.setattr(containers, "running_workspace_containers", lambda: machines)
+    monkeypatch.setattr(containers, "_get", machines.get)
+    monkeypatch.setattr(containers.services, "stop_services", lambda lab, ws: None)
+    monkeypatch.setattr(limits, "get_lab", lambda lab_id: None)
+    monkeypatch.setattr(limits, "set_reason", lambda name, reason: stopped.append(name))
+    monkeypatch.setattr(limits.shared, "lock", lambda name, wait=0: nullcontext())
+    assert [name for name, _ in limits.enforce(Rows())] == ["lab-u2-python"] == stopped

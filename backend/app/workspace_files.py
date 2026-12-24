@@ -4,11 +4,13 @@ Every path from the browser is relative to the workspace root and goes through
 safe_path() (or safe_entry() for operations on the entry itself, like delete).
 """
 import fnmatch
+import functools
 import os
 import shutil
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, TypeVar
 
 from fastapi import HTTPException
 from pydantic import BaseModel
@@ -20,6 +22,7 @@ IGNORED_PATTERNS = ("*.class",)
 TREE_MAX_FILE_BYTES = 1_000_000
 TREE_MAX_ENTRIES = 2000
 TREE_MAX_DEPTH = 12
+T = TypeVar("T")
 
 
 class FileNode(BaseModel):
@@ -34,6 +37,34 @@ def _version(st: os.stat_result) -> str:
     return f"{st.st_mtime_ns:x}-{st.st_size:x}"
 
 
+def _closed(root: Path, rel: str) -> HTTPException:
+    """The rights of a file or its folder say no: what the learner reads then, instead of "Internal Server Error"."""
+    at = root
+    for part in Path(rel).parts:
+        at = at / part
+        try:
+            owner = at.lstat().st_uid
+        except OSError:
+            break
+        if owner != LEARNER_UID:
+            top = at.relative_to(root).as_posix()
+            return HTTPException(403, f"{top} belongs to another user: a program that runs as root made it. If that was a container, take it back "
+                                      f"in the terminal: docker run --rm -v /workspace:/w busybox chown -R 1000:1000 /w/{top}")
+    return HTTPException(403, f"The rights of {rel}, or of its folder, do not allow this. Look at them with ls -l, and open it again in the terminal: chmod u+rw /workspace/{rel}")
+
+
+def _says_why(work: Callable[..., T]) -> Callable[..., T]:
+    @functools.wraps(work)
+    def wrapped(root: Path, rel: str, *args: Any) -> T:
+        try:
+            return work(root, rel, *args)
+        except PermissionError:
+            raise _closed(root, rel)
+
+    return wrapped
+
+
+@_says_why
 def version(root: Path, rel: str) -> str | None:
     """The state of a file on disk; None when it is not there."""
     target = safe_path(root, rel)
@@ -138,6 +169,7 @@ def list_tree(root: Path) -> list[FileNode]:
     return walk(root, 0)
 
 
+@_says_why
 def read_file(root: Path, rel: str, max_bytes: int) -> str:
     target = safe_path(root, rel)
     if not target.is_file():
@@ -150,6 +182,7 @@ def read_file(root: Path, rel: str, max_bytes: int) -> str:
         raise HTTPException(415, "Binary file, cannot open in editor")
 
 
+@_says_why
 def write_file(root: Path, rel: str, content: str, max_bytes: int) -> int:
     target = safe_path(root, rel)
     if target == root.resolve() or target.is_dir():
@@ -164,6 +197,7 @@ def write_file(root: Path, rel: str, content: str, max_bytes: int) -> int:
     return len(data)
 
 
+@_says_why
 def create(root: Path, rel: str, kind: Literal["file", "dir"]) -> None:
     target = safe_entry(root, rel)
     if target.exists() or target.is_symlink():
@@ -177,6 +211,7 @@ def create(root: Path, rel: str, kind: Literal["file", "dir"]) -> None:
     chown(target)
 
 
+@_says_why
 def rename(root: Path, src: str, dst: str) -> None:
     s = safe_entry(root, src)
     d = safe_entry(root, dst)
@@ -191,6 +226,7 @@ def rename(root: Path, src: str, dst: str) -> None:
     s.rename(d)
 
 
+@_says_why
 def delete(root: Path, rel: str) -> None:
     target = safe_entry(root, rel)
     if target.is_symlink() or target.is_file():
@@ -202,9 +238,28 @@ def delete(root: Path, rel: str) -> None:
 
 
 def clear_dir(root: Path) -> None:
-    """Delete everything inside root (used by reset)."""
+    """Delete everything inside root (used by reset), also what the learner closed with chmod: the Linux course teaches it, and
+    a folder without its rights made every Reset lab fail (25 December)."""
+    tried: set[str] = set()
+
+    def open_first(_: object, path: str, error: BaseException) -> None:
+        if isinstance(error, FileNotFoundError):
+            return  # gone with its folder a moment ago
+        if not isinstance(error, PermissionError) or path in tried:
+            raise error
+        tried.add(path)
+        for folder in (os.path.dirname(path), path):  # a file goes when its folder is open, a folder's content when it is open itself
+            if os.path.isdir(folder) and not os.path.islink(folder):
+                os.chmod(folder, 0o700)
+        if os.path.isdir(path) and not os.path.islink(path):
+            shutil.rmtree(path, onexc=open_first)
+        elif os.path.lexists(path):
+            os.unlink(path)
+
+    if not os.access(root, os.R_OK | os.W_OK | os.X_OK):
+        os.chmod(root, 0o755)
     for entry in root.iterdir():
         if entry.is_dir() and not entry.is_symlink():
-            shutil.rmtree(entry)
+            shutil.rmtree(entry, onexc=open_first)
         else:
             entry.unlink()

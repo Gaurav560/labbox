@@ -76,7 +76,12 @@ image does not have, and Postgres 19 refuses the files of Postgres 16. Now, the 
 - Considered: `pg_upgrade` (both versions in one image, 1 GB more, for practice data that a setup makes in seconds);
   keeping old images for old learners (two sets of lessons to support, and the old images would never go away);
   overwriting every starter file (it would take a learner's work).
-- Check never rebuilds a machine that runs: it judges what is there.
+- Check never rebuilds a machine that runs: it judges what is there. The terminal does not either (added on 25 December): after a
+  release every open page connects it again by itself, and a rebuild would take the running programs and the database away from a
+  learner in the middle of their work. Opening the lab or another chapter is the moment for it.
+- What a rebuild must bring back is written down before the old machine or database goes (which chapters must be prepared again, and the
+  learner's home folder as a file beside their work). Considered: keeping the old container under another name until the new one runs (two
+  machines' memory at the same time, and Sysbox machines cannot share a name's network).
 
 **10. Check judges what the program does, one task at a time.** In several courses a learner's right program was refused:
 Go's `vet` remarks counted as "does not compile", Java's file name had to match its class, and one crash or endless loop

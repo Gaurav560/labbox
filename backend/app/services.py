@@ -10,6 +10,7 @@ import random
 import re
 import shutil
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
@@ -358,27 +359,40 @@ def detach_mirror(net: Network) -> None:
         pass
 
 
-def ensure_services(lab: LabConfig, ws: Workspace, upto: int | None = None, replace: bool = True) -> bool:
+def ensure_services(lab: LabConfig, ws: Workspace, upto: int | None = None, replace: bool = True,
+                    forget: Callable[[], None] | None = None) -> bool:
     """Network up, every service created and running, and ready (call before the workspace starts). With upto (the
     furthest chapter the learner reached), a service with from_chapter waits until they reach that chapter.
-    A service of an earlier release is replaced (with replace=False only if it does not run). True when what it held is
-    gone: chapter setups must run again."""
+    A service of an earlier release is replaced (with replace=False only if it does not run). forget: called once, before
+    the first thing goes that chapter setups had put into a service, so that they run again even if something fails after
+    that. True when that happened."""
     ensure_network(lab, ws)
     _ensure_relay(lab, ws)
     _ensure_egress(lab, ws)
     _attach_mirror(lab, ws)
     wanted = lab.services_upto(upto)
     lost = False
+
+    def losing() -> None:
+        nonlocal lost
+        if not lost and forget:
+            forget()
+        lost = True
+
     for svc in wanted:
         c = _get(service_container_name(ws, svc))
         if c is not None and (replace or c.status != "running") and _of_earlier_release(c, svc):
             log.info("Replacing service %s: %s is now %s", c.name, c.attrs["Config"]["Image"], svc.image)
             if c.status == "running":
                 c.stop(timeout=10)  # databases get time to shut down cleanly
+            if not svc.data:
+                losing()
             c.remove(force=True)
-            c, lost = None, lost or not svc.data
+            c = None
         if c is None:
-            lost = _set_old_data_aside(ws, svc) or lost
+            if old := _other_version(ws, svc):
+                losing()
+                _set_old_data_aside(ws, svc, old)
             _create_service(lab, ws, svc)
         elif c.status != "running":
             c.start()
@@ -398,29 +412,32 @@ def _of_earlier_release(c: Container, svc: Service) -> bool:
 OLD_DATA_MARK = "SET_ASIDE"
 
 
-def _set_old_data_aside(ws: Workspace, svc: Service) -> bool:
-    """Postgres keeps its files in the format of one major version and refuses to start on another's. When a release
-    raises the version, the old files move to <service>.pg<version> beside the new folder and the chapter setups fill
-    the new database. True when that happened. (jobs.old_data_job removes them after two weeks, Reset lab at once.)"""
+def _other_version(ws: Workspace, svc: Service) -> str | None:
+    """The Postgres version that wrote the service's files, if today's image cannot read them: Postgres keeps its files in
+    the format of one major version and refuses to start on another's."""
     major = re.match(r"postgres:(\d+)", svc.image)
     folder = data_dir(ws, svc)
     if not svc.data or not major or not folder.is_dir():
-        return False
+        return None
     found = set()
     for mark in (folder / "PG_VERSION", *folder.glob("*/docker/PG_VERSION")):  # up to version 17, and from 18 on
         try:
             found.add(mark.read_text(encoding="ascii").strip())
         except OSError:
             pass
-    if not found or major[1] in found:
-        return False
-    aside = folder.with_name(f"{svc.name}.pg{max(found)}")
+    return None if not found or major[1] in found else max(found)
+
+
+def _set_old_data_aside(ws: Workspace, svc: Service, version: str) -> None:
+    """When a release raises the version, the old files move to <service>.pg<version> beside the new folder and the chapter
+    setups fill the new database. (jobs.old_data_job removes them after two weeks, Reset lab at once.)"""
+    folder = data_dir(ws, svc)
+    aside = folder.with_name(f"{svc.name}.pg{version}")
     if aside.exists():
         aside = folder.with_name(f"{aside.name}-{int(time.time())}")
     folder.rename(aside)
     (aside / OLD_DATA_MARK).write_text(f"Replaced by {svc.image}.\n", encoding="utf-8")
-    log.info("Set %s aside as %s: %s cannot read the files of version %s", folder, aside.name, svc.image, max(found))
-    return True
+    log.info("Set %s aside as %s: %s cannot read the files of version %s", folder, aside.name, svc.image, version)
 
 
 def old_data_folders(services_dir: Path) -> list[Path]:

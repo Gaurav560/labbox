@@ -2,8 +2,11 @@
 file that is open in the editor. Every listed file carries a version, and a save made from an older one is refused."""
 import random
 
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+from app import workspace_files as wf
 from app.db import init_db
 from app.labs import init_labs
 from app.config import get_settings
@@ -59,3 +62,33 @@ def test_a_file_the_command_deleted_is_not_brought_back_silently():
     assert _listed(c, h, "gone.md") is None
     assert c.put(f"{URL}/content", headers=h, json={"path": "gone.md", "content": "xy", "base": v}).status_code == 409
     assert c.put(f"{URL}/content", headers=h, json={"path": "gone.md", "content": "xy"}).status_code == 200
+
+
+def test_a_file_closed_with_chmod_says_so_and_reset_still_empties_the_folder(tmp_path):
+    """Before, the editor showed "Internal Server Error", and Reset lab failed at a folder without its rights (25 December)."""
+    (tmp_path / "deep/er").mkdir(parents=True)
+    (tmp_path / "deep/er/secret.txt").write_text("x")
+    (tmp_path / "plan.txt").write_text("x")
+    (tmp_path / "deep/er/secret.txt").chmod(0)
+    (tmp_path / "plan.txt").chmod(0o444)
+    for work in (lambda: wf.write_file(tmp_path, "plan.txt", "y", 100), lambda: wf.read_file(tmp_path, "deep/er/secret.txt", 100)):
+        with pytest.raises(HTTPException) as e:
+            work()
+        assert e.value.status_code == 403 and "chmod u+rw /workspace/" in e.value.detail
+    (tmp_path / "deep/er").chmod(0o555)
+    (tmp_path / "deep").chmod(0)
+    with pytest.raises(HTTPException) as e:
+        wf.delete(tmp_path, "deep")
+    assert e.value.status_code == 403
+    wf.clear_dir(tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_file_that_belongs_to_root_says_how_to_take_it_back(tmp_path, monkeypatch):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data/f").write_text("x")
+    (tmp_path / "data/f").chmod(0o444)
+    monkeypatch.setattr(wf, "LEARNER_UID", 4242)  # so the folder is somebody else's, as after docker run -v
+    with pytest.raises(HTTPException) as e:
+        wf.write_file(tmp_path, "data/f", "y", 100)
+    assert e.value.status_code == 403 and "docker run --rm -v /workspace:/w busybox chown -R 1000:1000 /w/data" in e.value.detail

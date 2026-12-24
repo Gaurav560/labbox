@@ -6,4 +6,6 @@ Description=LabBox live: deploy the production branch if it moved
 Type=oneshot
 # The scripts of the newest production commit (pull_deploy.sh updates src first).
 ExecStart=/srv/labbox/prod/src/deploy/laptop/pull_deploy.sh
-TimeoutStartSec=3600
+# No limit: a release that changes a base image builds every lab's image, which can take longer than an hour, and systemd
+# would end it without a word in its log. Two releases never run at once (release.sh holds a lock).
+TimeoutStartSec=infinity

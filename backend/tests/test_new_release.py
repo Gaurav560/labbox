@@ -109,8 +109,8 @@ def test_a_chapter_with_the_learners_own_work_keeps_all_its_sources(tmp_path, la
 
 
 def test_one_changed_source_is_enough_and_a_changed_build_file_is_not(tmp_path, lab):
-    _history(lab, {"01-first/App.java": ["// TODO: greet\n"], "01-first/Notes.java": ["// ours\n"], "01-first/pom.xml": ["<version>4.2.0</version>\n"]})
-    (lab.starter_dir / "01-first/Notes.java").write_text("// ours\n")  # the same in every release
+    _history(lab, {"01-first/App.java": ["// TODO: greet\n"], "01-first/pom.xml": ["<version>4.2.0</version>\n"]})
+    (lab.starter_dir / "01-first/Notes.java").write_text("// ours\n")  # the same in every release: the history does not name it
     before = {"01-first/App.java": "// TODO: greet\n", "01-first/Notes.java": "// ours\n", "01-first/pom.xml": "<version>4.2.0</version>\n"}
     ws = _learner(tmp_path / "a", before | {"01-first/Notes.java": "// the learner's\n"})
     assert containers.refresh_untouched(lab, ws) == ["01-first/pom.xml"]
@@ -128,6 +128,38 @@ def test_the_learners_own_tests_hold_no_source_back(tmp_path, lab, test_file):
     ws = _learner(tmp_path, {"01-first/App.java": "// TODO: greet\n", f"01-first/{test_file}": "// my own tests\n", "01-first/pom.xml": "<version>4.2.1</version>\n"})
     assert containers.refresh_untouched(lab, ws) == ["01-first/App.java"]
     assert (Path(ws.volume_path) / "01-first" / test_file).read_text() == "// my own tests\n"
+
+
+@pytest.mark.parametrize("mode", [0o444, 0o000])
+def test_a_file_closed_with_chmod_does_not_lock_the_lab(tmp_path, lab, mode):
+    """The Linux course teaches chmod. The first visit after a release stopped at such a file with a server error, and so did
+    every visit after it, Reset lab included (found on 25 December, before the release)."""
+    _history(lab, {"01-first/App.java": ["// TODO: greet\n"], "01-first/pom.xml": ["<version>4.2.0</version>\n"], "readme.txt": ["before\n"]})
+    ws = _learner(tmp_path, {"01-first/App.java": "// TODO: greet\n", "01-first/pom.xml": "<version>4.2.0</version>\n", "readme.txt": "before\n"})
+    folder = Path(ws.volume_path)
+    (folder / "01-first/App.java").chmod(mode)
+    fresh = containers.refresh_untouched(lab, ws)
+    assert "readme.txt" in fresh and "01-first/pom.xml" in fresh and "01-first/App.java" not in fresh
+    (folder / "01-first/App.java").chmod(0o644)
+    assert (folder / "01-first/App.java").read_text() == "// TODO: greet\n"
+    assert containers.refresh_untouched(lab, ws) == []  # looked at once, not at every visit
+
+
+def test_a_closed_folder_does_not_stop_the_new_files(tmp_path, lab, monkeypatch):
+    ws = _learner(tmp_path, {"readme.txt": "the same as always\n"})
+    folder = Path(ws.volume_path)
+    (folder / "01-first").mkdir()
+    (folder / "01-first").chmod(0o555)
+    monkeypatch.setattr(containers, "visible_files", lambda lab, upto: containers.starter_files(lab))
+    (lab.starter_dir / "02-second").mkdir()
+    (lab.starter_dir / "02-second/App.java").write_text("// new\n")
+    containers._starter_files_cached.cache_clear()
+    try:
+        assert containers.top_up(lab, ws) == ["02-second/App.java"]
+        assert containers.top_up(lab, ws) == []
+    finally:
+        (folder / "01-first").chmod(0o755)
+        containers._starter_files_cached.cache_clear()
 
 
 def test_a_deleted_or_linked_file_is_left_alone(tmp_path, lab):
@@ -189,15 +221,16 @@ def _db(image: str) -> SimpleNamespace:
 def test_old_postgres_files_are_set_aside(tmp_path):
     ws = SimpleNamespace(volume_path=str(tmp_path / "u1" / "sql"))
     folder = tmp_path / "u1" / "sql.services" / "db"
-    assert services._set_old_data_aside(ws, _db("postgres:19")) is False  # nothing there yet
+    assert services._other_version(ws, _db("postgres:19")) is None  # nothing there yet
     folder.mkdir(parents=True)
-    assert services._set_old_data_aside(ws, _db("postgres:19")) is False  # an empty folder is a new database
+    assert services._other_version(ws, _db("postgres:19")) is None  # an empty folder is a new database
     (folder / "PG_VERSION").write_text("16\n")
     (folder / "base").mkdir()
     (folder / "base" / "1").write_bytes(b"x" * 2_000_000)
-    assert services._set_old_data_aside(ws, _db("postgres:16")) is False  # the version it was made with
-    assert services._set_old_data_aside(ws, SimpleNamespace(name="db", image="redis:8.12.2", data="/data")) is False
-    assert services._set_old_data_aside(ws, _db("postgres:19")) is True
+    assert services._other_version(ws, _db("postgres:16")) is None  # the version it was made with
+    assert services._other_version(ws, SimpleNamespace(name="db", image="redis:8.12.2", data="/data")) is None
+    assert services._other_version(ws, _db("postgres:19")) == "16"
+    services._set_old_data_aside(ws, _db("postgres:19"), "16")
     aside = folder.with_name("db.pg16")
     assert not folder.exists() and (aside / "base" / "1").is_file()
     assert limits.service_data_mb(ws) < 0.1  # the learner's limit counts only the database in use
@@ -205,7 +238,7 @@ def test_old_postgres_files_are_set_aside(tmp_path):
     # From version 18 on the files stand in <version>/docker.
     (folder / "19" / "docker").mkdir(parents=True)
     (folder / "19" / "docker" / "PG_VERSION").write_text("19\n")
-    assert services._set_old_data_aside(ws, _db("postgres:19")) is False
+    assert services._other_version(ws, _db("postgres:19")) is None
     assert services.old_data_folders(tmp_path / "u1" / "sql.services") == [aside]
 
 

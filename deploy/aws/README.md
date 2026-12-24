@@ -72,7 +72,9 @@ for a rollback. The server's 40 GB disk does not hold both: `release.sh` looks f
 (nothing has changed then). Before a release that changes a base image, make the disk 80 GB (about $4 a month more; the
 owner decides). Later, when the release has proved itself, remove the images that neither the live nor the previous
 release names: `docker images 'labbox/*'` lists them, `docker rmi <image>` removes one, and Docker refuses while a
-learner's machine still uses it (it is rebuilt from the new image the next time the learner opens the lab).
+learner's machine still uses it (it is rebuilt from the new image the next time the learner opens the lab). Keep every image
+that a custom lab names: learners' own labs stay on the base image they were made with, and no release builds that one again
+(`grep -h ^image /srv/labbox/custom-labs/*/lab.yaml | sort -u`). So never run `docker image prune -a` or `docker system prune -a` here.
 
 ## How it was built (to rebuild it)
 

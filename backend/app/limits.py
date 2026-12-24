@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import HTTPException, Request
-from docker.errors import NotFound
+from docker.errors import APIError, NotFound
 from sqlmodel import Session, select
 
 from . import containers, services, shared
@@ -261,6 +261,8 @@ def enforce(session: Session) -> list[tuple[str, str]]:
                 stopped.append((c.name, reason))
             except (NotFound, shared.Busy):
                 pass
+            except APIError as e:  # one machine that does not end must not keep the round from the others; the next one tries again
+                log.warning("Could not stop %s (%s): %s", c.name, kind, e)
     return stopped
 
 

@@ -76,7 +76,9 @@ async def run_terminal(ws: WebSocket, lab_id: str, token: str | None, ticket: st
             lab = get_lab(lab_id)
             slots.require_open(session, user, lab)
             give_back(session)  # the machine may still be starting
-            workspace = await asyncio.to_thread(containers.ensure_workspace, session, user, lab)
+            # A page that stayed open connects again by itself after a release: what runs stays as it is under the learner's
+            # hands. Their machine and database become today's when they open the lab, or a chapter, themselves.
+            workspace = await asyncio.to_thread(containers.ensure_workspace, session, user, lab, rebuild=False)
             exec_id, raw, session_file = await asyncio.to_thread(containers.open_shell, lab, workspace)
         except HTTPException as e:
             await _fail(ws, CLOSE_NOT_FOUND if e.status_code == 404 else CLOSE_ERROR, str(e.detail))

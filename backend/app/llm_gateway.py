@@ -436,6 +436,7 @@ async def chat_stream(ident: Identity, body: dict[str, Any]) -> AsyncIterator[by
 
     async def gen() -> AsyncIterator[bytes]:
         nonlocal usage, buffer
+        noted = False
         try:
             async for chunk in upstream_stream(*target, body):
                 buffer += chunk
@@ -462,11 +463,19 @@ async def chat_stream(ident: Identity, body: dict[str, Any]) -> AsyncIterator[by
                         yield f"data: {json.dumps(data)}\n\n".encode()
                     elif line:
                         yield (line + "\n\n").encode()
+            noted = True
+            record(ident, "chat", alias, target, started, body, "".join(text), usage)
         except GatewayError as e:
+            noted = True
             record(ident, "chat", alias, target, started, body, status=e.status, error=e.message)
             yield f"data: {json.dumps({'error': {'message': e.message, 'type': e.kind, 'code': e.code}})}\n\n".encode()
-            return
-        record(ident, "chat", alias, target, started, body, "".join(text), usage)
+        finally:
+            # The program stopped reading (Ctrl+C, a break in its loop), or the provider broke off: the provider still bills what
+            # it read and wrote, and its own count comes only with the last piece. So this is counted by its length.
+            if not noted:
+                said = "".join(text)
+                about = usage or {"prompt_tokens": _fake_tokens(json.dumps(body.get("messages") or [])), "completion_tokens": _fake_tokens(said) if said else 0}
+                record(ident, "chat", alias, target, started, body, said, about, status=499, error="The answer was not read to its end")
 
     return gen()
 

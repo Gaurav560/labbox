@@ -150,6 +150,38 @@ def test_checks_wait_in_line(monkeypatch):
         checker._pool.cache_clear()
 
 
+def test_a_machine_that_prepares_itself_holds_no_place_in_the_line(monkeypatch):
+    """Two learners whose Kubernetes chapter was being prepared stopped Check for everybody else on their worker (25 December)."""
+    monkeypatch.setattr(get_settings(), "CHECKS_AT_ONCE", 1)
+    checker._pool.cache_clear()
+    slow, preparing, go_on = get_lab("kubernetes-from-zero"), threading.Event(), threading.Event()
+
+    def make_ready(session, user, lab, chapter_id):
+        if lab.id == slow.id:
+            preparing.set()
+            assert go_on.wait(60)
+
+    monkeypatch.setattr(checker, "make_ready", make_ready)
+    monkeypatch.setattr(checker, "run_check", lambda session, user, lab, chapter_id, only=None: checker.CheckResponse(
+        passed_count=0, total_count=0, results=[], output=lab.id, duration_ms=1))
+    try:
+        with TestClient(app) as client:
+            def press(lab):
+                me = client.post("/api/auth/signup", json={"username": f"many{uuid.uuid4().hex[:8]}", "password": "secret123"}).json()["token"]
+                return client.post(f"/api/labs/{lab.id}/check", json={"chapter_id": lab.chapters[1].id}, headers={"Authorization": f"Bearer {me}"}).json()
+
+            with ThreadPoolExecutor(1) as other:
+                first = other.submit(press, slow)
+                assert preparing.wait(30)
+                within(30, lambda: press(get_lab(LAB)))  # the only place is free
+                assert not first.done()
+                go_on.set()
+                assert first.result(30)["output"] == slow.id
+    finally:
+        go_on.set()
+        checker._pool.cache_clear()
+
+
 @pytest.mark.parametrize("error", [requests.exceptions.ReadTimeout("read timeout=60"), requests.exceptions.ConnectionError("refused")])
 def test_a_docker_that_does_not_answer_is_told_kindly(monkeypatch, error):
     """On an overloaded server Docker's library gives up after a minute (24 December: a Check said "Internal Server Error")."""

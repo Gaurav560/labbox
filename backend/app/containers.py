@@ -1,6 +1,7 @@
 """ALL docker logic lives here. Every function is blocking: call it via asyncio.to_thread."""
 import copy
 import difflib
+import errno
 import filecmp
 import hashlib
 import io
@@ -258,6 +259,7 @@ def top_up(lab: LabConfig, ws: Workspace, upto: int | None = None) -> list[str]:
     if known is not None and known.issuperset(files) and not old:
         return []  # the usual case: one small file read
     added: list[str] = []
+    later: set[str] = set()  # no room on the disk just now: the next visit tries again
     with shared.lock(f"{ws.container_name}:seed"):
         known = _read_record(folder) or set()
         if upto is not None and not _tidied(folder):
@@ -267,21 +269,27 @@ def top_up(lab: LabConfig, ws: Workspace, upto: int | None = None) -> list[str]:
             if rel in known:
                 continue
             dst = folder / rel
-            if dst.exists() or dst.is_symlink():
-                continue  # the learner's own file with that name wins
-            parent = dst.parent
-            # Never follow a link the learner made out of their folder.
-            if parent.exists() and not parent.resolve().is_relative_to(root):
-                log.warning("Not topping up %s in %s: its folder leads outside the workspace", rel, folder)
+            try:
+                if dst.exists() or dst.is_symlink():
+                    continue  # the learner's own file with that name wins
+                parent = dst.parent
+                # Never follow a link the learner made out of their folder.
+                if parent.exists() and not parent.resolve().is_relative_to(root):
+                    log.warning("Not topping up %s in %s: its folder leads outside the workspace", rel, folder)
+                    continue
+                parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(lab.starter_dir / rel, dst, follow_symlinks=False)
+                workspace_files.chown(dst)
+                for d in dst.relative_to(folder).parents:
+                    if str(d) != ".":
+                        workspace_files.chown(folder / d)
+            except OSError as e:  # a folder they closed with chmod, or a file where the folder should be: it stays as they made it
+                log.warning("Not topping up %s in %s: %s", rel, folder, e)
+                if e.errno in (errno.ENOSPC, errno.EDQUOT, errno.EIO):
+                    later.add(rel)
                 continue
-            parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(lab.starter_dir / rel, dst, follow_symlinks=False)
-            workspace_files.chown(dst)
-            for d in dst.relative_to(folder).parents:
-                if str(d) != ".":
-                    workspace_files.chown(folder / d)
             added.append(rel)
-        _write_record(folder, known | set(files))
+        _write_record(folder, (known | set(files)) - later)
     if added:
         log.info("Topped up %s with new starter files of %s: %s", folder, lab.id, ", ".join(added))
     return added
@@ -302,7 +310,7 @@ def put_away(lab: LabConfig, folder: Path, upto: int, known: set[str]) -> set[st
         if d.is_symlink() or not d.is_dir():
             removed |= mine  # the learner removed or replaced it; let it come back when reached
         elif _same_as_starter(lab, d, name):
-            shutil.rmtree(d)
+            shutil.rmtree(d, ignore_errors=True)  # what they closed with chmod stays
             removed |= mine
             log.info("Put away %s/%s until the learner reaches it", folder, name)
     _mark_tidied(folder)
@@ -313,16 +321,17 @@ def _same_as_starter(lab: LabConfig, d: Path, name: str) -> bool:
     """True when folder d holds exactly the starter's files for `name`, byte for byte, and nothing else."""
     want = {f for f in starter_files(lab) if Path(f).parts[0] == name}
     have: set[str] = set()
-    for p in d.rglob("*"):
-        if p.is_symlink():
-            return False
-        if p.is_file():
-            have.add(str(Path(name) / p.relative_to(d)))
-        elif not p.is_dir():
-            return False
-    if have != want:
+    try:
+        for p in d.rglob("*"):
+            if p.is_symlink():
+                return False
+            if p.is_file():
+                have.add(str(Path(name) / p.relative_to(d)))
+            elif not p.is_dir():
+                return False
+        return have == want and all(filecmp.cmp(lab.starter_dir / f, d.parent / f, shallow=False) for f in want)
+    except OSError:  # a file or folder they closed with chmod is their work too
         return False
-    return all(filecmp.cmp(lab.starter_dir / f, d.parent / f, shallow=False) for f in want)
 
 
 def _tidied_path(folder: Path) -> Path:
@@ -430,27 +439,33 @@ def refresh_untouched(lab: LabConfig, ws: Workspace) -> list[str]:
     with shared.lock(f"{ws.container_name}:seed"):
         root = folder.resolve()
         behind: list[tuple[str, bool]] = []  # the files that differ from today's, and whether the learner left them alone
-        for rel in starter_files(lab):
+        for rel in starter_files(lab) if history else ():
             dst, src = folder / rel, lab.starter_dir / rel
-            if rel not in history or dst.is_symlink() or not dst.is_file() or src.is_symlink():
-                continue
-            if not dst.parent.resolve().is_relative_to(root):
-                continue  # never through a link the learner made out of their folder
-            mine = dst.read_bytes()
-            if mine != src.read_bytes():
-                behind.append((rel, file_id(mine) in history[rel]))
+            try:
+                if dst.is_symlink() or not dst.is_file() or src.is_symlink() or not dst.parent.resolve().is_relative_to(root):
+                    continue  # never through a link the learner made out of their folder
+                mine = dst.read_bytes()
+                if mine != src.read_bytes():
+                    behind.append((rel, file_id(mine) in history.get(rel, ())))  # a file without a history: no release ever changed it, they did
+            except OSError as e:  # closed with chmod: theirs. One such file must not keep them out of the lab.
+                log.warning("Left %s in %s as it is: %s", rel, folder, e)
+                behind.append((rel, False))
         own = {rel.split("/")[0] for rel, untouched in behind if not untouched and "/" in rel and Path(rel).name not in BUILD_FILES and not _TEST_FILE.search(rel)}
         for rel, untouched in behind:
             dst, src, build = folder / rel, lab.starter_dir / rel, Path(rel).name in BUILD_FILES
-            if untouched and (build or rel.split("/")[0] not in own):
-                shutil.copy2(src, dst)
-            elif build:
-                mine = dst.read_bytes()
-                merged = with_todays_versions(mine, [texts[i] for i in history[rel] if i in texts], src.read_bytes())
-                if merged is None or merged == mine:
+            try:
+                if untouched and (build or rel.split("/")[0] not in own):
+                    shutil.copy2(src, dst)
+                elif build:
+                    mine = dst.read_bytes()
+                    merged = with_todays_versions(mine, [texts[i] for i in history.get(rel, ()) if i in texts], src.read_bytes())
+                    if merged is None or merged == mine:
+                        continue
+                    dst.write_bytes(merged)
+                else:
                     continue
-                dst.write_bytes(merged)
-            else:
+            except OSError as e:
+                log.warning("Left %s in %s as it is: %s", rel, folder, e)
                 continue
             workspace_files.chown(dst)
             fresh.append(rel)
@@ -583,20 +598,26 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: s
         touch(session, ws)
         c = _get(ws.container_name)
         try:
+            def forget() -> None:
+                _setups_again(session, ws)
+
             # Services first, so the database already answers when the learner's code starts.
-            lost = lab.uses_lab_network and services.ensure_services(lab, ws, upto, rebuild)
-            if c is not None and (rebuild or c.status != "running") and _on_old_image(c, lab):
-                _recreate(c, lab, ws, f"from {lab.image}", upto)
-                lost = lost or sysbox(lab)  # such a machine holds a Docker and a cluster of its own: gone with it
-            elif c is not None and _on_old_network(c, lab):
+            if lab.uses_lab_network:
+                services.ensure_services(lab, ws, upto, rebuild, forget)
+            may = c is not None and (rebuild or c.status != "running")  # a machine somebody works on is not rebuilt under them
+            if may and _on_old_image(c, lab):
+                _recreate(c, lab, ws, f"from {lab.image}", upto, forget)
+            elif may and _on_old_network(c, lab):
                 # The lab moved to its private network (item 5, 5 December: no open internet; package registries
                 # through the proxy): a machine built on Docker's network is rebuilt once on the private one.
-                _recreate(c, lab, ws, "on its private network", upto)
-            elif c is not None and not ide.for_lab(lab) and _has_ide(c):
+                _recreate(c, lab, ws, "on its private network", upto, forget)
+            elif may and not ide.for_lab(lab) and _has_ide(c):
                 # The lab dropped VS Code (`ide: false`): a machine built with it keeps its mount, its extra memory
                 # and (labs without a network) the private network, so it is rebuilt once without them.
-                _recreate(c, lab, ws, "without VS Code", upto)
+                _recreate(c, lab, ws, "without VS Code", upto, forget)
             elif c is None:
+                if sysbox(lab):
+                    forget()  # an earlier machine, and the Docker or cluster in it, was removed from outside (a prune on the server)
                 _create(lab, ws)
             elif c.status != "running":
                 _start(c, lab)
@@ -604,8 +625,7 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: s
                 from . import limits
 
                 limits.clear_reason(ws.container_name)  # running again: the old "why it stopped" is history
-            if lost:
-                _setups_again(session, ws)
+            _put_home_back(ws)
         except docker.errors.ImageNotFound:
             raise HTTPException(500, f"Lab image {lab.image} is not built. Run scripts/build_lab_images.sh")
         except APIError as e:
@@ -615,14 +635,15 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: s
 
 
 def _setups_again(session: Session, ws: Workspace) -> None:
-    """A service (or a machine with a Docker of its own) was built anew for a new release: what the chapters' setups had
-    put there is gone, so each runs again when its chapter is opened next. Passed tasks and timers stay. Not for a machine
-    that only got a new image: its setups build files in /workspace (a Git repository), which are the learner's now."""
+    """A service (or a machine with a Docker of its own) is about to be built anew for a new release: what the chapters' setups
+    had put there goes, so each runs again when its chapter is opened next. Said before the old one is removed: if anything
+    fails after that, the next visit still knows it. Passed tasks and timers stay. Not for a machine that only gets a new
+    image: its setups build files in /workspace (a Git repository), which are the learner's now."""
     for cp in session.exec(select(ChapterProgress).where(
             ChapterProgress.user_id == ws.user_id, ChapterProgress.lab_id == ws.lab_id, ChapterProgress.setup_done)).all():
         cp.setup_done = False
         session.add(cp)
-    session.commit()
+    give_back(session)
 
 
 def chapter_services(session: Session, user: User, lab: LabConfig, chapter_id: str) -> None:
@@ -635,8 +656,7 @@ def chapter_services(session: Session, user: User, lab: LabConfig, chapter_id: s
     if container_status(ws.container_name) != "running" or services.all_running(lab, ws, upto):
         return  # it starts with the machine, or is already up
     with shared.lock(ws.container_name):
-        if services.ensure_services(lab, ws, upto):
-            _setups_again(session, ws)
+        services.ensure_services(lab, ws, upto, forget=lambda: _setups_again(session, ws))
 
 
 # What Docker answers when a Sysbox machine takes longer to end than Docker waits: it goes on ending, and a few seconds later
@@ -717,23 +737,49 @@ def _has_ide(c: Container) -> bool:
     return any(m.get("Destination") == ide.MOUNT for m in c.attrs.get("Mounts", []))
 
 
-def _recreate(c: Container, lab: LabConfig, ws: Workspace, why: str, upto: int | None = None) -> None:
+def _recreate(c: Container, lab: LabConfig, ws: Workspace, why: str, upto: int | None = None,
+              forget: Callable[[], None] | None = None) -> None:
     """Replace a machine built for another setup (called under the machine's lock). /workspace lives on the host
-    and what the learner changed in their home folder is copied across, so nothing of theirs is lost."""
+    and what the learner changed in their home folder is copied across, so nothing of theirs is lost. forget: called
+    before anything goes that chapter setups had made."""
     home = None
     try:
         if c.status != "running":
             _start(c, lab)
+    except APIError as e:
+        log.warning("%s does not start any more, its home folder is copied as it lies there: %s", ws.container_name, e)
+    try:
         home = _own_home(c)
-    except (APIError, docker.errors.NotFound, tarfile.TarError):
-        log.warning("Could not copy the home folder of %s; it starts fresh", ws.container_name)
+    except (APIError, docker.errors.NotFound, tarfile.TarError) as e:
+        log.warning("Could not copy the home folder of %s; it starts fresh: %s", ws.container_name, e)
+    if home:
+        try:
+            _kept_home(ws).write_bytes(home)  # on the disk until the new machine has it, whatever happens in between
+            home = None
+        except OSError as e:
+            log.warning("No room for the home folder of %s beside its files, it waits in memory: %s", ws.container_name, e)
+    if sysbox(lab) and forget:
+        forget()  # such a machine holds a Docker or a cluster of its own: gone with it
     remove_machine(c)
     log.info("Recreating %s %s", ws.container_name, why)
     if lab.uses_lab_network:
-        services.ensure_services(lab, ws, upto)
+        services.ensure_services(lab, ws, upto, forget=forget)
     new = _create(lab, ws)
     if home:
         new.put_archive("/home", home)
+    _put_home_back(ws)
+
+
+def _kept_home(ws: Workspace) -> Path:
+    """The learner's own files of their home folder, from the removal of their old machine until the new one has them."""
+    return Path(f"{ws.volume_path}.home.tar")
+
+
+def _put_home_back(ws: Workspace) -> None:
+    kept = _kept_home(ws)
+    if kept.exists() and (c := _get(ws.container_name)) is not None:
+        c.put_archive("/home", kept.read_bytes())
+        kept.unlink(missing_ok=True)
 
 
 def _own_home(c: Container) -> bytes | None:
@@ -775,7 +821,18 @@ def upgrade_for_ide(session: Session, user: User, lab: LabConfig) -> None:
         has_net = not lab.uses_lab_network or services.network_name(ws) in nets
         if _has_ide(c) and has_net:
             return
-        _recreate(c, lab, ws, "for VS Code")
+        _recreate(c, lab, ws, "for VS Code", forget=lambda: _setups_again(session, ws))
+
+
+def _clear_as_root(lab: LabConfig, ws: Workspace) -> None:
+    """In the Docker and Kubernetes courses a container writes into /workspace as root (`docker run -v ./data:/data`), and this
+    process may not delete that: every Reset lab failed after it (found on 25 December). So a throwaway container does it,
+    which sees only this folder, follows no links and runs nothing of the learner's."""
+    client().containers.run(
+        lab.image, command=["/w", "-mindepth", "1", "-delete"], entrypoint=["find"], user="0", network_mode="none", remove=True,
+        labels=labels("check", ws.user_id, lab.id), volumes={ws.volume_path: {"bind": "/w", "mode": "rw"}},
+        cap_drop=["ALL"], cap_add=["DAC_OVERRIDE", "FOWNER"], security_opt=["no-new-privileges:true"], mem_limit="128m", pids_limit=32)
+    log.info("Emptied %s as root: a container had written into it", ws.volume_path)
 
 
 def reset_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
@@ -788,7 +845,11 @@ def reset_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
             remove_machine(c)
             log.info("Removed container %s for reset", ws.container_name)
         services.remove_services(lab, ws, wipe_data=True)
-        workspace_files.clear_dir(Path(ws.volume_path))
+        _kept_home(ws).unlink(missing_ok=True)
+        try:
+            workspace_files.clear_dir(Path(ws.volume_path))
+        except PermissionError:
+            _clear_as_root(lab, ws)
         ws.seeded = False
         session.add(ws)
         # Chapter setup (seed data, injected failures) runs again on the fresh machine.

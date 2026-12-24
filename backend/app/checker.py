@@ -415,19 +415,30 @@ def check_running(lab: LabConfig, chapter_id: str, ws: Workspace) -> CheckRespon
     return check_machine(lab, chapter_id, ws) if lab.check.mode == "machine" else check_live(lab, chapter_id, ws)
 
 
+def make_ready(session: Session, user: User, lab: LabConfig, chapter_id: str) -> Workspace | None:
+    """What a live or a machine check looks at runs, and the chapter is prepared. A stopped machine and a chapter of the
+    Kubernetes course need minutes for that, so the route calls it before the check stands in line: in there it would hold one
+    of a worker's few places, and every other learner's Check would wait for it (measured on 25 December: 13 s, not 2.8)."""
+    if lab.check.mode not in ("live", "machine"):
+        return None
+    assert user.id is not None
+    containers.get_workspace(session, user, lab, chapter_id)  # this chapter's starter folder is in (plan A)
+    ws = containers.ensure_workspace(session, user, lab, chapter_id, rebuild=False)  # it must be running to be checked
+    if lab.chapter(chapter_id).setup and not progress.chapter_progress(session, user.id, lab.id, chapter_id).setup_done:
+        # A release gave the lab a new database while this page was open: the chapter's data goes in before it is judged.
+        from . import lab_setup
+
+        lab_setup.run_setup(session, user, lab, chapter_id)
+    give_back(session)
+    return ws
+
+
 def run_check(session: Session, user: User, lab: LabConfig, chapter_id: str, only: set[str] | None = None) -> CheckResponse:
     """only: the tasks this learner may do (a free learner in chapter 1, app/billing.py); the others are left out."""
     assert user.id is not None
     lab.chapter(chapter_id)  # 404 if unknown
-    if lab.check.mode in ("live", "machine"):
-        containers.get_workspace(session, user, lab, chapter_id)  # this chapter's starter folder is in (plan A)
-        ws = containers.ensure_workspace(session, user, lab, chapter_id, rebuild=False)  # it must be running to be checked
-        if lab.chapter(chapter_id).setup and not progress.chapter_progress(session, user.id, lab.id, chapter_id).setup_done:
-            # A release gave the lab a new database while this page was open: the chapter's data goes in before it is judged.
-            from . import lab_setup
-
-            lab_setup.run_setup(session, user, lab, chapter_id)
-        give_back(session)
+    if (ready := make_ready(session, user, lab, chapter_id)) is not None:  # done already for a check that stood in line: quick
+        ws = ready
         res = check_running(lab, chapter_id, ws)
     else:
         ws = containers.get_workspace(session, user, lab, chapter_id)

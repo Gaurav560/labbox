@@ -1,5 +1,6 @@
 """The LLM gateway (Phase E) with the fake provider: aliases, lab tokens, budgets, logging, the
 OpenAI and Anthropic shapes, streaming, and `lab requests`. No Docker, no real models."""
+import asyncio
 import json
 import uuid
 
@@ -118,6 +119,28 @@ def test_streaming_relays_chunks_and_logs_usage(gw: TestClient, user: User):
     assert all(c["model"] == "lab-chat" for c in chunks)
     [row] = rows(user)
     assert row.response_json.strip('"') == "Fake reply to: stream please" and row.completion_tokens > 0
+
+
+def test_a_stream_that_nobody_reads_to_its_end_is_counted(user: User, monkeypatch):
+    """A learner's program stops in the middle of an answer (Ctrl+C, a break in its loop): the provider bills the prompt all the
+    same, and the daily budget did not see it (25 December: 2 million tokens sent, 0 counted)."""
+    async def slow(provider, model, body):
+        for word in ("one ", "two ", "three "):
+            yield f"data: {json.dumps({'choices': [{'index': 0, 'delta': {'content': word}, 'finish_reason': None}]})}\n\n".encode()
+        yield b"data: [DONE]\n\n"
+
+    monkeypatch.setattr(llm_gateway, "upstream_stream", slow)
+
+    async def read_one_word() -> None:
+        ident = llm_gateway.Identity(user_id=user.id, lab_id="ai-lab")
+        answer = await llm_gateway.chat_stream(ident, {"model": "lab-chat", "stream": True, "messages": [{"role": "user", "content": "x" * 4000}]})
+        assert b"one" in await anext(answer)
+        await answer.aclose()
+
+    asyncio.run(read_one_word())
+    [row] = rows(user)
+    assert row.status == 499 and row.response_json == "one " and 1000 <= row.prompt_tokens <= 1100 and row.completion_tokens == 1
+    assert llm_gateway.tokens_used_today(user.id) == row.prompt_tokens + 1
 
 
 def test_anthropic_messages_shape(gw: TestClient, user: User):
