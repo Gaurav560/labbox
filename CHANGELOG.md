@@ -88,7 +88,8 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - Pages ask again when a read meets no network or a restarting server for a moment (never for a change).
 - "Reset lab" failed now and then in the Docker and Kubernetes labs on a very busy computer (2 of 30 times): a machine with a
   Docker of its own may need longer to end than Docker waits for it. The site asks again now, for up to 14 seconds, and one
-  such machine no longer keeps other idle machines running. `tests/test_still_ending.py`.
+  such machine no longer keeps other idle machines running. The same for a start right after a stop (1 of 9 failed): the
+  learner read "Could not start your machine". `tests/test_still_ending.py`.
 - A learner's break (the machine stops ten minutes after the page closes):
   - Docker and Kubernetes machines came back without Docker from the second break on, in the live version too: dockerd
     met its own old pid file. The machine removes it at every start and starts Docker again if it ever ends. Tested with

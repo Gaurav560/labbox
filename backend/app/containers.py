@@ -583,7 +583,7 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: s
             elif c is None:
                 _create(lab, ws)
             elif c.status != "running":
-                c.start()
+                _start(c, lab)
                 log.info("Started container %s", ws.container_name)
                 from . import limits
 
@@ -647,6 +647,19 @@ def remove_machine(c: Container) -> None:
     _until_ended(c.name, lambda: c.remove(force=True))
 
 
+def _start(c: Container, lab: LabConfig) -> None:
+    """A Sysbox machine that was stopped a moment ago may refuse to start: Sysbox still copies the files of its Docker back
+    (seen in 1 of 9 tries). A few seconds later it starts."""
+    for wait in (3, 6, 0) if sysbox(lab) else (0,):
+        try:
+            return c.start()
+        except APIError as e:
+            if not wait:
+                raise
+            log.warning("%s does not start yet: %s", c.name, e)
+            time.sleep(wait)
+
+
 def stop_workspace(name: str) -> None:
     c = _get(name)
     if c is not None and c.status == "running":
@@ -694,7 +707,7 @@ def _recreate(c: Container, lab: LabConfig, ws: Workspace, why: str, upto: int |
     home = None
     try:
         if c.status != "running":
-            c.start()
+            _start(c, lab)
         home = _own_home(c)
     except (APIError, docker.errors.NotFound, tarfile.TarError):
         log.warning("Could not copy the home folder of %s; it starts fresh", ws.container_name)

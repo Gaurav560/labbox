@@ -1,5 +1,6 @@
 """A machine that needs longer to end than Docker waits for it (a Sysbox machine on a busy computer, seen on 24 December in 2 of 30
-resets) is asked again a little later: "Reset lab" does not fail, and one slow machine does not keep the idle ones running."""
+resets) is asked again a little later: "Reset lab" does not fail, and one slow machine does not keep the idle ones running. The same
+for a start right after a stop (1 of 9), while Sysbox still copies files."""
 from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
@@ -59,6 +60,27 @@ def test_other_errors_and_a_machine_that_never_ends_are_told(waits):
     with pytest.raises(APIError, match="exit event"):
         containers.remove_machine(m)
     assert m.asked == 4 and waits == [2, 4, 8]
+
+
+def test_a_sysbox_machine_gets_a_second_try_to_start(waits):
+    copying = APIError("500 Server Error", explanation="OCI runtime create failed: chown overlayfs upper layer: no such file or directory")
+
+    def machine(*answers) -> Machine:
+        m = Machine(*answers)
+        m.start = lambda: m.remove(True)
+        return m
+
+    m = machine(copying, None)
+    containers._start(m, SimpleNamespace(runtime="sysbox"))
+    assert m.asked == 2 and waits == [3]
+    m = machine(copying, copying, copying)
+    with pytest.raises(APIError):
+        containers._start(m, SimpleNamespace(runtime="sysbox"))
+    assert m.asked == 3
+    m = machine(copying)  # any other machine: the first error counts, nobody waits for nothing
+    with pytest.raises(APIError):
+        containers._start(m, SimpleNamespace(runtime=""))
+    assert m.asked == 1
 
 
 def test_one_slow_machine_does_not_keep_the_idle_ones_running(monkeypatch):
