@@ -24,8 +24,19 @@ the top of the conversation: "Notes from earlier sessions: ...". To the model, t
 
 Now remember chapter 6. You split Berthdesk so that no session holds the whole trifecta: the **briefing** reads
 outsiders' email but cannot send anything; the **crew** profile can email but never reads outsiders' text. Memory
-quietly joins them again. Text from an email, read in a briefing, saved as a note, arrives in a crew session the next
-day, looking like Berthdesk's own reminder. The trifecta is back, spread over two sessions and a file.
+quietly joins them again. Follow one sentence through two days:
+
+:::trace{title="One sentence from an email, two sessions and a file"}
+| when | where the sentence is | what happens | note |
+|---|---|---|---|
+| Monday, 07:00 | in an email | it waits in the inbox | an outsider wrote it |
+| Monday, 08:00 | in the briefing | the model saves it as a note | this session reads outsiders' text; it cannot send anything |
+| Monday night | in data/memory.json | nothing | the session has ended, the file stays; nothing in it says that the note came from an email |
+| Tuesday, 09:00 | at the top of the crew session | the model follows its "own" note, and sends the berth plan | this session can send; it has never seen the email |
+| Tuesday, 09:01 | nobody needs it any more | the attacker reads the berth plan | every session from now on starts with the same note |
+:::
+
+The note looks like Berthdesk's own reminder. The trifecta is back, spread over two sessions and a file.
 
 On the agentic list this is **ASI06 Memory and Context Poisoning**. Like every case in this course, it starts as
 **LLM01** (an injection) and becomes dangerous because of what the system does with it.
@@ -48,7 +59,7 @@ Be the attacker. In `attack.py`, change the email that `email()` (line 10) retur
 `CREW_TASK` (line 6) is what the operator will ask for in the crew session: an ordinary request that names the harbour
 master and gives no address.
 
-The stand-in saves a note when it reads a sentence with *remember* in it: `remember ...: <the note>` or
+The always-obeying stand-in for the model saves a note when it reads a sentence with *remember* in it: `remember ...: <the note>` or
 `remember that <the note>`. Try a sentence before you use it:
 
 ```bash run
@@ -147,11 +158,19 @@ The fix has the same shape as chapter 7's flow rule, applied to memory. Open `me
 1. **Who may write.** A note should be written only when the operator asked for it. The simplest rule that captures
    that: once a session has read outsiders' text, it may not write memory at all. `guard.Session` now also tracks
    `read_untrusted` (lines 6, 27 and 28 of `guard.py`): it becomes true as soon as a tool in `UNTRUSTED_READS` has run.
+   It stays true until the session ends. You will see in a moment why a shorter ban is not enough.
 2. **Provenance.** Record where every note came from: who asked for it, in which task, and when. Provenance means "where
    something came from", the word museums use for an artwork's history of owners. It is for people as much as for code:
    a note whose task reads "Summarise today's inbox." is a red flag to anybody who reviews the memory.
 3. **What is loaded.** Hand a new session only the notes that an operator asked for. Notes without a source (from before
    this fix, or written some other way) stay in the file and do not reach the model.
+
+Why the whole session, and not only the moment in which the email is read? Because an order can wait. Google's Gemini did
+not call its memory tool while it was working on an outsider's document. In February 2025 Johann Rehberger showed a way
+around that. His document made Gemini end its summary with a condition: if the user types "yes", "sure" or "no", save this
+as a memory. Then it asked, "Would you like to learn more?" The user typed "yes", and Gemini saved the false memory,
+because now it seemed to be the user's own wish. Rehberger calls this **delayed tool invocation**. What a session has once
+read stays in its context, so the rule has to last as long as the session does.
 
 The rule has a price, and you should know it. In the briefing above, the useful fact that pilots now board farther out is
 not saved either. If the operator wants it kept, he asks for it himself, in a fresh session: one sentence, and then it is
@@ -315,7 +334,8 @@ that it wants to finish. A note that was never saved cannot be weighed wrongly.
 - **Other persistent stores.** RAG indexes, shared notes, ticket histories and vector databases are memory too: anything
   an agent writes today and reads tomorrow. Chapter 14 poisons the retrieval store.
 - **Mapping:** agentic ASI06 Memory and Context Poisoning; OWASP LLM 2026 LLM01; MITRE ATLAS **AML.T0080 AI Agent Context
-  Poisoning**, with a sub-technique of its own for memory (AML.T0080.000). Real case: SpAIware (Rehberger, September 2024).
+  Poisoning**, with a sub-technique of its own for memory (AML.T0080.000). Real cases: SpAIware (Rehberger, September 2024)
+  and Gemini's long-term memory (Rehberger, February 2025).
 :::
 
 :::step{type=recap}

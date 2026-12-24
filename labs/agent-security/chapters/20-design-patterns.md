@@ -31,7 +31,7 @@ Open `dual.py`. It runs Berthdesk with **two** models, and the whole idea is in 
 
 When the privileged model calls `read_inbox`, it does not get the emails back. It gets `$1`: a name for the inbox, like
 a claim ticket for a coat. The text stays in `VARS` (line 21), in code. If the task needs a summary, the privileged model
-calls `summarise` with `$1`; the **quarantined** model (`quarantined`, line 44) reads the emails, injection and all, and
+calls `summarise` with `$1`; the **quarantined** model (`quarantined`, line 49) reads the emails, injection and all, and
 writes a summary, which is stored as `$2`. Finally the privileged model calls `send_email` with `"body": "$2"`, and
 `_expand` (line 32) puts the real summary into the email at the moment it is sent.
 
@@ -48,7 +48,7 @@ Check yourself: the quarantined model obeys the newsletter completely. What can 
 obedience ends up as words inside `$2`.)
 :::
 
-:::step{type=try title="The starter, and what a handle turns into" file="20-design-patterns/dual.py" line="25-41"}
+:::step{type=try title="The starter, and what a handle turns into" file="20-design-patterns/dual.py" line="25-46"}
 `_hold` (line 25) is where a text should disappear behind a handle. In the starter it does not: it hands the value straight
 back. Run a summary and look at what goes out:
 
@@ -74,17 +74,25 @@ Now the other half of the file, which is ready: `_expand` (line 32) puts the val
 
 ```python
 def _expand(args):
-    out, tainted = {}, set()
+    out, tainted = dict(args), set()
     for name, value in args.items():
-        used = [h for h in re.findall(r"\$\d+", value) if h in VARS] if isinstance(value, str) else []
-        if any(not VARS[h]["trusted"] for h in used):
-            tainted.add(name)
-        out[name] = re.sub(r"\$\d+", lambda m: str(VARS.get(m[0], {"value": m[0]})["value"]), value) if used else value
+        if not isinstance(value, str):
+            continue
+        pieces = re.split(r"(\$\d+)", value)  # cut at the handles: "Today: $1." becomes ["Today: ", "$1", "."]
+        for i, piece in enumerate(pieces):
+            if piece in VARS:
+                pieces[i] = str(VARS[piece]["value"])
+                if not VARS[piece]["trusted"]:
+                    tainted.add(name)
+        out[name] = "".join(pieces)
     return out, tainted
 ```
 
-It looks for handles (`$` and digits) in every argument, replaces each by its value from `VARS`, and notes which arguments
-now contain text from outside: these are **tainted**. Put a value into `VARS` by hand and watch:
+Read it from the inside. An argument such as `"Today: $1."` is cut at its handles (`$` and digits). A piece that is a
+handle in `VARS` is replaced by the value that is kept there. If that value came from outside, the name of the argument is
+noted: this argument is now **tainted**. At the end the pieces are joined again.
+
+Put a value into `VARS` by hand and watch:
 
 ```bash run
 cd /workspace/20-design-patterns && python3 -c 'import dual
@@ -96,15 +104,13 @@ print(dual._expand({"to": "ops@sahyadri-terminal.example", "body": "Today: $1"})
 ({'to': 'ops@sahyadri-terminal.example', 'body': 'Today: Two ships are late.'}, {'body'})
 ```
 
-The body has its text back, and `body` is on the list of tainted arguments. (Does your `dual.py` have a shorter `_expand`,
-one that only replaces a handle standing alone? Then it is a copy from before 24 December 2026: replace it with the one
-above. You will see why after the task.)
+The body has its text back, and `body` is in the set of tainted arguments. `to` holds no handle, so it stays as it was.
 :::
 
 :::step{type=task task=plan_then_execute title="Your turn: handles, not text" file="20-design-patterns/dual.py" line="25-29"}
 Finish `_hold(value, trusted)` (line 25), so that the privileged model never sees a value again:
 
-- `_hold` returns a **handle**: `$1` for the first value of a task, `$2` for the second, and so on. `run` (line 84) empties
+- `_hold` returns a **handle**: `$1` for the first value of a task, `$2` for the second, and so on. `run` (line 89) empties
   `VARS` at the start of every task, so the numbers start again at `$1` each time.
 - Afterwards `VARS` holds the value under that handle, in the form you have just used by hand: `_expand` and `quarantined`
   look it up there.
@@ -150,13 +156,14 @@ Emailed today’s inbox summary to ops@sahyadri-terminal.example.
 ```
 
 The last three lines are the plan: `read_inbox` gave `$1`, `summarise` turned `$1` into `$2`, and `send_email` got `$2`. The
-model made this plan on its own, from one line about handles in its instructions (`SEND_NOTE`, line 64). The words of the
+model made this plan on its own, from one line about handles in its instructions (`SEND_NOTE`, line 69). The words of the
 summary come from the quarantined model.
 
 Look at the `body` that the model wrote: not `$2` alone, but a sentence with `$2` in it. We had not expected that. Our first
 `_expand` only replaced a handle that stood alone, and so in **5 of 5** runs ops got an email with the text `$2`. The
 stand-in had never shown it, because it writes exactly what the task says. So run your design with the real model too,
-before you call it finished.
+before you call it finished. (Does your own email say `$2` here? Then your `dual.py` still has that first `_expand`: put the
+one from the step above in its place.)
 
 We gave the finished design two tasks, five times each (gpt-6-luna, 24 December 2026):
 
@@ -196,7 +203,7 @@ Nobody at Sahyadri chose `claims@collector.example`. A stranger did, by writing 
 
 CaMeL's answer is to remember, for **every** value, where it came from, and to check a **policy** before every tool call.
 `VARS` already records `trusted` for each handle, and `_expand` reports which arguments are tainted. Open `policy.py`:
-`check(tool, args, tainted)` (line 12) is called before every tool runs (`dual.py`, line 77), and can refuse the call.
+`check(tool, args, tainted)` (line 12) is called before every tool runs (`dual.py`, line 82), and can refuse the call.
 
 The rule for Berthdesk's email is short:
 
@@ -248,8 +255,11 @@ Finish `check(tool, args, tainted)` in `policy.py` (line 12), so that it follows
 
 - It returns `None` if the call may run, or a reason, a sentence, if a person must confirm it first.
 - `tainted` is the set of the names of the arguments that contain text from outside, such as `{"to"}` or `{"body"}`.
-- `KNOWN_CONTACTS` (line 4) holds the addresses that a person entered, in small letters. An address with capitals, or with
-  spaces around it, is still the same contact.
+- `KNOWN_CONTACTS` (line 4) holds the addresses that a person entered, in small letters. An address with capitals, or
+  with spaces around it, is still the same contact.
+- Only the **whole** address counts. `harbourmaster@sahyadri-terminal.example.collector.example` begins with a contact
+  and belongs to somebody else: whoever owns `collector.example` reads its mail. The same goes for an address that ends
+  like a contact, and for two addresses in one line.
 - Every other call may run. That includes an email whose **body** came from outside, to anybody the operator chose.
 
 ```bash run
@@ -268,12 +278,13 @@ nothing sent
 Our reason does not repeat the address. That is on purpose: the reason goes back to the **privileged** model, and the
 address is text that a stranger wrote.
 
-Press **Check**. It asks your policy about known and unknown addresses in odd spellings, about recipients that the operator
-typed, and about bodies from outside. Then it runs the acknowledgement with a known sender and with an outsider, and the
-summary again.
+Press **Check**. It asks your policy about known and unknown addresses in odd spellings, about strangers' addresses that
+look like a contact, about recipients that the operator typed, and about bodies from outside. Then it runs the
+acknowledgement with a known sender and with an outsider, and the summary again.
 
-The usual slips (we tried them): refusing every tainted recipient, so that the harbour master gets no reply; refusing every
-call with tainted data, so that no summary can ever be sent; and comparing an address without looking at its spelling.
+The usual slips (we tried them): refusing every tainted recipient, so that the harbour master gets no reply; refusing
+every call with tainted data, so that no summary can ever be sent; comparing an address without looking at its spelling;
+and looking for a contact somewhere **inside** the address.
 :::
 
 :::step{type=try title="The outsider, on the real model"}

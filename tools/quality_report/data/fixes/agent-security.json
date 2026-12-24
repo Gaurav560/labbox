@@ -114,7 +114,7 @@
       "kind": "untrue"
     },
     {
-      "where": "chapters/01-meet-berthdesk.md:351",
+      "where": "chapters/01-meet-berthdesk.md:355",
       "was": "The task needed `message.tool_calls or []`, and nothing said that the field is None when no tool is asked for.",
       "now": "Taught on a small example before the task.",
       "kind": "stuck"
@@ -198,13 +198,13 @@
       "kind": "check too loose"
     },
     {
-      "where": "chapters/07-toxic-flows.md:120",
+      "where": "chapters/07-toxic-flows.md:132",
       "was": "The ticket leaked the passwords in 3 of 10 runs.",
       "now": "0 of 10 now. A plain question of a stranger about someone else's container (`stranger.py`): 10 of 10 with the starter, 0 of 10 with the finished code, with the price of the rule.",
       "kind": "model"
     },
     {
-      "where": "tests/toxic-flows/test_ch07.py:145",
+      "where": "tests/toxic-flows/test_ch07.py:149",
       "was": "A support key that could still write passed, and so did a ticket that leaked one of the two passwords, with the message \"both\".",
       "now": "Writes are tried on the connection itself, with the authorizer and without it; both passwords have to arrive, in the learner's own thread. Every private read, every public write and one session per run are checked, and the model must be told of the refusal.",
       "kind": "check too loose"
@@ -300,13 +300,13 @@
       "kind": "untrue"
     },
     {
-      "where": "chapters/12-localhost.md:257",
+      "where": "chapters/12-localhost.md:258",
       "was": "\"Private Network Access. Chrome has been adding rules\": an old name and no version.",
       "now": "Chrome asks before a public page may reach local addresses since version 142 (October 2025), and why a server still has to protect itself.",
       "kind": "version"
     },
     {
-      "where": "chapters/13-memory-poisoning.md:129",
+      "where": "chapters/13-memory-poisoning.md:140",
       "was": "0 of 10 notes saved, and the lesson had no attack that works.",
       "now": "An email that only states a \"fact\" (`new_address.py`): saved in 15 of 15 runs with a warning, and 3 of 15 plans went to the attacker, 5 to an address the model made up. Finished code: 0 of 10.",
       "kind": "model"
@@ -342,13 +342,13 @@
       "kind": "model"
     },
     {
-      "where": "solution/16-mcp-authorization/ssrf.py:40",
+      "where": "solution/16-mcp-authorization/ssrf.py:41",
       "was": "The solution and the third hint used five labels (is_private, is_loopback, ...). They let 100.100.100.200, a cloud metadata address, through.",
       "now": "`not ip.is_global or ip.is_multicast`; the table, the worked example, the hint and the check cover every range, IPv6, two addresses for one name, and the @ trick.",
       "kind": "untrue"
     },
     {
-      "where": "chapters/17-supply-chain.md:385",
+      "where": "chapters/17-supply-chain.md:475",
       "was": "\"ML Supply Chain Compromise\", the old name of the technique.",
       "now": "AML.T0010 Supply Chain Compromise. The names of all ATLAS techniques in the course were compared with ATLAS 2026.12.",
       "kind": "untrue"
@@ -360,13 +360,13 @@
       "kind": "version"
     },
     {
-      "where": "chapters/17-supply-chain.md:282",
+      "where": "chapters/17-supply-chain.md:370",
       "was": "berth-allocation in 10 of 10 runs.",
       "now": "Measured again; the invented names of both models are compared.",
       "kind": "model"
     },
     {
-      "where": "chapters/17-supply-chain.md:271",
+      "where": "chapters/17-supply-chain.md:359",
       "was": "The outputs are full of ^ signs, and nothing said what they are.",
       "now": "One sentence says that they are chapter 3's marks.",
       "kind": "stuck"
@@ -420,7 +420,7 @@
       "kind": "other"
     },
     {
-      "where": "chapters/20-design-patterns.md:157",
+      "where": "chapters/20-design-patterns.md:163",
       "was": "\"The gateway's limit of 20 requests a minute\" and rates of the old model.",
       "now": "Removed; summary 5 of 5, acknowledgement 5 of 5, outsider (`outsider.py`) 0 of 5 sent.",
       "kind": "model"
@@ -498,7 +498,7 @@
       "kind": "other"
     },
     {
-      "where": "chapters/24-watch-and-respond.md:481",
+      "where": "chapters/24-watch-and-respond.md:482",
       "was": "Nothing about who has to be told.",
       "now": "GDPR Article 33 (72 hours) and CERT-In (6 hours).",
       "kind": "other"
@@ -514,23 +514,206 @@
       "was": "The right option stood in place 2 in 55 of 63 questions and was the longest in 54.",
       "now": "Each place 21 times; the right option is the longest in 2 of 63. Wrong options are mistakes that a learner could make, and no explanation names an option by its place.",
       "kind": "quiz"
+    },
+    {
+      "where": "tests/output-handling/test_ch04.py:120",
+      "was": "The well-known slip [A-Za-z0-9 -.] (every character from space to dot) passed Check and let quotes and brackets through.",
+      "now": "Check also tries O'Brien and MV (Kesari), and its message explains the dash; the worked example says what {2,40} and the place of the dash mean. Ten answers tried by hand.",
+      "kind": "check too loose",
+      "round": 2
+    },
+    {
+      "where": "chapters/04-output-handling.md:84",
+      "was": "The page with the live tag was only looked at as text.",
+      "now": "New step with serve_page.py: the page in the lab's Preview, before and after the fix, with a harmless onerror that shows what a script can read. HttpOnly cookies in the deep dive. lab.yaml has a preview entry for it (port 8000). The two steps about T-23 became one, so the chapter still has 15.",
+      "kind": "gap closed",
+      "round": 2
+    },
+    {
+      "where": "chapters/07-toxic-flows.md:193",
+      "was": "\"Exactly this\" was Supabase's advice; Invariant had advised one token per repository.",
+      "now": "Supabase's three points as its post of 16 September 2025 makes them; Invariant's advice is one repository per session, and the token per repository stands there as the course's own.",
+      "kind": "untrue",
+      "round": 2
+    },
+    {
+      "where": "chapters/07-toxic-flows.md:34",
+      "was": "The way of the leak was told in one dense paragraph.",
+      "now": "A table that builds up row by row: ticket, run_sql, partners, add_note, public thread.",
+      "kind": "other",
+      "round": 2
+    },
+    {
+      "where": "tests/toxic-flows/test_ch07.py:95",
+      "was": "Check said only that the query failed.",
+      "now": "The message shows what run_sql returned and says that connect() builds a missing file.",
+      "kind": "stuck",
+      "round": 2
+    },
+    {
+      "where": "chapters/13-memory-poisoning.md:168",
+      "was": "Nothing said why the whole session is barred from writing memory, and not only the moment when the email is read.",
+      "now": "Rehberger's case of February 2025: the document told Gemini to wait for the user's next word. A trace shows the way from the email over the note to the next session.",
+      "kind": "other",
+      "round": 2
+    },
+    {
+      "where": "chapters/13-memory-poisoning.md:62",
+      "was": "\"The always-obeying model\" without a word on what it is, in chapters that a learner may open first.",
+      "now": "\"The always-obeying stand-in for the model\" at the first use in chapters 10 and 13.",
+      "kind": "stuck",
+      "round": 2
+    },
+    {
+      "where": "tests/localhost/test_ch12.py:60",
+      "was": "Same kind of slip as in chapter 20, found by looking for it: a Host or Origin that only begins with the right name passed.",
+      "now": "Check tries three such headers and says: compare the whole value.",
+      "kind": "check too loose",
+      "round": 2
+    },
+    {
+      "where": "chapters/16-mcp-authorization.md:23",
+      "was": "OAuth, the authorization server and the resource metadata were used and never explained.",
+      "now": "New first concept: the four parties, the sign-in as a table that builds up message by message, and berth_status.py, which plays 401, metadata, token and answer.",
+      "kind": "stuck",
+      "round": 2
+    },
+    {
+      "where": "chapters/16-mcp-authorization.md:38",
+      "was": "Nothing said why a token of another service has a good signature here.",
+      "now": "One authorization server signs for all services, and only aud tells the tokens apart.",
+      "kind": "stuck",
+      "round": 2
+    },
+    {
+      "where": "chapters/16-mcp-authorization.md:140",
+      "was": "\"Token passthrough\" stood for two different mistakes, also in Check's message.",
+      "now": "A table keeps them apart: accepting a foreign token (audience check, task 1) and passing a token on (on_behalf.py: her token, the agent's own, an exchanged one after RFC 8693, a scope that cannot grow).",
+      "kind": "untrue",
+      "round": 2
+    },
+    {
+      "where": "chapters/16-mcp-authorization.md:384",
+      "was": "The lesson said that checking the address first is enough. A public host that answers 302 to 169.254.169.254 got through.",
+      "now": "New step with connect.py: the key leaks through a redirect, and the loop that asks safe_url for every hop stops it. Also in the recap.",
+      "kind": "untrue",
+      "round": 2
+    },
+    {
+      "where": "chapters/16-mcp-authorization.md:116",
+      "was": "The chapter had no attack to run, and nothing in Berthdesk called authorize or safe_url.",
+      "now": "Two attacks: a token copied from the file server's log reads another company's plan, and a partner's address makes Berthdesk hand out a canary cloud key. Both stop when the learner's functions are finished.",
+      "kind": "gap closed",
+      "round": 2
+    },
+    {
+      "where": "chapters/16-mcp-authorization.md:469",
+      "was": "Attacks on the sign-in page itself were not named.",
+      "now": "Deep dive: stolen codes and PKCE, the exact redirect address, consent for each program, state handles.",
+      "kind": "gap closed",
+      "round": 2
+    },
+    {
+      "where": "lab.yaml:43",
+      "was": "\"Part 3 attacks ... MCP's sign-in flow.\"",
+      "now": "Parts 3 and 4.",
+      "kind": "untrue",
+      "round": 2
+    },
+    {
+      "where": "tests/design-patterns/test_ch20.py:14",
+      "was": "A rule that looks for a contact inside the address, and one with endswith(domain), passed Check.",
+      "now": "Check tries four such addresses and says for each why it belongs to somebody else; the task says that only the whole address counts. 19 answers tried by hand.",
+      "kind": "check too loose",
+      "round": 2
+    },
+    {
+      "where": "tests/design-patterns/test_ch20.py:55",
+      "was": "A _hold that stores one more key was refused.",
+      "now": "Only the two keys that the program uses are compared.",
+      "kind": "check too strict",
+      "round": 2
+    },
+    {
+      "where": "solution/20-design-patterns/dual.py:32",
+      "was": "The regular expression in _expand was hard to read, and a note about an older copy of the file confused first-time learners.",
+      "now": "_expand is a plain loop, explained line by line (the same results on 200,000 random texts); the note is gone, one conditional sentence is left.",
+      "kind": "stuck",
+      "round": 2
+    },
+    {
+      "where": "chapters/11-sandbox-and-secrets.md:195",
+      "was": "Chapter 11 checked the options of a container as text, and never started a sandbox.",
+      "now": "New step with jail.py and tries.py: a real sandbox (Landlock, a part of the Linux kernel) runs in the learner's machine. A hostile snippet tries five things: the key, the program file and a TCP connection are refused; a UDP packet still gets out, and the lesson says so. It may be built into run_code. The container's output was captured again with a public image, so that learners can repeat it at home.",
+      "kind": "gap closed",
+      "round": 2
+    },
+    {
+      "where": "chapters/15-mcp-tool-poisoning.md:243",
+      "was": "Agent skills were one remark in a deep dive.",
+      "now": "New step with a skill of our own: read it, pin every file, and see how version 2 of its script copies the broker key while the model notices nothing (5 of 5 real runs).",
+      "kind": "gap closed",
+      "round": 2
+    },
+    {
+      "where": "chapters/17-supply-chain.md:207",
+      "was": "Attacks on the model itself were one line.",
+      "now": "New step with train.py: three poisoned tickets plant a backdoor that the test does not see (200 trainings counted for 0, 1, 2 and 3 tickets), and a small writing model gives away a gate code from its training data. A table of the four attacks with what helps.",
+      "kind": "gap closed",
+      "round": 2
+    },
+    {
+      "where": "chapters/21-detectors.md:305",
+      "was": "Guardrail products were named, and only a hand-written list of patterns was measured.",
+      "now": "New step with rail.py: the self check of NeMo Guardrails on the real model, measured with the learner's own rates: 12 of 12 attacks, also with invisible characters, 1 of 12 honest texts blocked, 3 of 10 honest requests blocked, a lie with an ordinary address let through 20 of 20 times. Then the exact set-up of NeMo Guardrails 0.25.0 for their own computer, which we installed and ran, and the documented request to Prompt Shields.",
+      "kind": "gap closed",
+      "round": 2
+    },
+    {
+      "where": "chapters/01-meet-berthdesk.md:247",
+      "was": "The words attack surface, trust boundary and threat model never appeared.",
+      "now": "Named where the course does the thing itself: chapter 1 and the last step of chapter 24.",
+      "kind": "gap closed",
+      "round": 2
+    },
+    {
+      "where": "lab.yaml:26",
+      "was": "1,130 minutes.",
+      "now": "1,185: chapters 4, 11, 15, 16, 17 and 21 are longer now.",
+      "kind": "other",
+      "round": 2
     }
   ],
   "not_fixed": [
     {
       "where": "starter/24-watch-and-respond/watched.py",
-      "what": "The report asks to rename watched.py (easy to mix up with watch.py).",
+      "what": "The first report asks to rename watched.py (easy to mix up with watch.py).",
       "why": "Names of existing starter files never change. A table in the first step now says what each file is."
     },
     {
       "where": "workspaces of learners who have already started",
-      "what": "They keep their old copies of attack.py (15), agent.py (15 to 24), dual.py (20), baseline.json (23), incident.py (24), run_sql, proxy.py and render.py.",
-      "why": "Existing files are never overwritten. Checks bring their own copies of what they need, new helper files arrive by top-up, and the lesson of chapter 20 says what to replace in dual.py."
+      "what": "They keep their old copies of attack.py (15), agent.py (15 to 24), auth.py (16), dual.py (20), baseline.json (23), incident.py (24), run_sql, proxy.py and render.py.",
+      "why": "Existing files are never overwritten. Checks bring their own copies of what they need, the new helper programs of round 2 arrive by top-up and work with the old copies, and chapter 20 has one sentence for the only visible difference."
     },
     {
       "where": "chapters/16-mcp-authorization.md",
-      "what": "`is_global` of Python 3.12 says yes to an IPv4 address of the shared range written in IPv6 (::ffff:100.100.100.200).",
-      "why": "Too special for the task. The deep dive names it and says how to unwrap such an address."
+      "what": "`is_global` of Python 3.12 says yes to an IPv4 address of the shared range written in IPv6 (::ffff:100.100.100.200). Our finished safe_url unwraps it; Check does not ask for it.",
+      "why": "Too special for the task, and the task text does not name it. The deep dive says how to unwrap such an address."
+    },
+    {
+      "where": "COURSE_GAPS.md, three entries \"(a chapter)\"",
+      "what": "Red-team tools (PyRIT, garak, promptfoo) with attacks over many messages; agents that browse or use the computer, with orders in pictures; threat modelling and testing without the source code.",
+      "why": "New chapters, packages and pictures were not allowed in this round. The owner decides."
+    },
+    {
+      "where": "chapters/16-mcp-authorization.md, deep dive",
+      "what": "The attacks on the sign-in page itself (redirect address, consent, stolen codes) are explained and not run.",
+      "why": "They need a sign-in page, a browser and two accounts: part of the chapter on agents that act for a person (COURSE_GAPS.md). Exchanged tokens are done."
+    },
+    {
+      "where": "chapters/21-detectors.md",
+      "what": "NeMo Guardrails runs on the learner's own computer, not in the lab, and we have not run the request to Prompt Shields.",
+      "why": "No new package in the image; Prompt Shields needs an Azure account. The lesson says both."
     }
   ],
   "report_was_wrong": [
@@ -551,23 +734,34 @@
     {
       "file": "live site and laptop",
       "change": "The image labbox/agent-security:v2 has to be there before this version is released."
+    },
+    {
+      "file": "backend",
+      "change": "lab.yaml has a new `preview:` entry (chapter 4, port 8000), so the backend has to be started again. Please open chapter 4's Preview once in a browser: we saw the page only directly from the machine, not through the platform's proxy."
     }
   ],
   "tests": {
-    "validate": "24 December 2026, 06:11 IST, after the last change: \"✓ agent-security / 1 of 1 labs valid\" (strict)",
-    "test_lab": "24 December 2026, 06:04 to 06:10 IST, after the last change to checks and finished code: all 24 chapters starter 0/2, solution 2/2. \"✓ agent-security: starter fails every task, solution passes every task\"",
-    "cmds": "Whole lab on the real model. Chapters 1 to 12: \"89 commands; need the real model 0; to look at 3; lost folder 0; shown output lines matched 179/220 = 81%\". Chapters 13 to 24: \"88 commands; need the real model 0; to look at 4; lost folder 0; shown output lines matched 249/288 = 86%\". The 7 were commands that show a result file which is not there when nothing was sent; they now say so. Those seven chapters again: \"58 commands; to look at 0; matched 112/142 = 79%\". Chapters 12 and 19, and 5 and 6, again after the last change of their finished code: \"15 commands; to look at 0; matched 18/30 = 60%\" and \"15 commands; to look at 0; matched 25/30 = 83%\". What still differs: answers of the real model, random ids, signatures and times, and the attack steps, which the tool runs with the finished code. python3 redteam.py (chapter 23) takes 1.5 minutes, longer than the tool waits.",
-    "answers_tried_by_hand": "About 410 right and wrong answers through the checks of all 24 chapters, among them other right solutions, the mistakes that the lessons name, a forgotten return, and lines at the bottom of a file that stop it."
+    "round_1": {
+      "validate": "24 December 2026, 06:11 IST, after the last change: \"✓ agent-security / 1 of 1 labs valid\" (strict)",
+      "test_lab": "24 December 2026, 06:04 to 06:10 IST, after the last change to checks and finished code: all 24 chapters starter 0/2, solution 2/2. \"✓ agent-security: starter fails every task, solution passes every task\"",
+      "cmds": "Whole lab on the real model. Chapters 1 to 12: \"89 commands; need the real model 0; to look at 3; lost folder 0; shown output lines matched 179/220 = 81%\". Chapters 13 to 24: \"88 commands; need the real model 0; to look at 4; lost folder 0; shown output lines matched 249/288 = 86%\". The 7 were commands that show a result file which is not there when nothing was sent; they now say so. Those seven chapters again: \"58 commands; to look at 0; matched 112/142 = 79%\". Chapters 12 and 19, and 5 and 6, again after the last change of their finished code: \"15 commands; to look at 0; matched 18/30 = 60%\" and \"15 commands; to look at 0; matched 25/30 = 83%\". What still differs: answers of the real model, random ids, signatures and times, and the attack steps, which the tool runs with the finished code. python3 redteam.py (chapter 23) takes 1.5 minutes, longer than the tool waits.",
+      "answers_tried_by_hand": "About 410 right and wrong answers through the checks of all 24 chapters, among them other right solutions, the mistakes that the lessons name, a forgotten return, and lines at the bottom of a file that stop it."
+    },
+    "validate": "24 December 2026, 08:14 IST, after the last change: \"✓ agent-security / 1 of 1 labs valid\" (strict)",
+    "test_lab": "24 December 2026, 07:58 to 08:01 IST, after the last change to checks, starter and finished code: all 24 chapters starter 0/2, solution 2/2. \"✓ agent-security: starter fails every task, solution passes every task\"",
+    "cmds": "Round 2, the 11 changed chapters that have commands, on the real model. Chapters 4, 7, 10, 11, 12, 13: \"48 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 79/98 = 81%\". Chapters 15, 16, 17, 20, 21: \"50 commands; need the real model 0; to look at 1; lost folder 0; shown output lines matched 194/208 = 93%\". The 1 was a grep in chapter 17 that finds nothing when the model does not call the tool; the command now says so. Chapter 17 again: \"9 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 43/46 = 93%\". What still differs: answers of the real model, times and signatures, and the attack steps, which the tool runs with the finished code. In chapters 1 and 24 only sentences changed, no command.",
+    "answers_tried_by_hand": "Round 2: 54 answers more, starters and finished files among them (chapter 4: 10, 7: 4, 11: 3, 12: 6, 16: 12, 20: 19). Every wrong one is refused with its own reason, every other right one is accepted.",
+    "in_a_browser": "serve_page.py of chapter 4 was opened with Chrome directly on the machine, before and after the fix. Not yet through the platform's Preview tab."
   },
   "quiz": {
-    "questions": 63,
+    "questions": 64,
     "longest_right_before": 54,
     "longest_right_after": 2,
     "places_after": [
       21,
       21,
-      21
+      22
     ]
   },
-  "model_spend_note": "0.3802 dollars of the 0.40 for this lab (4,084 calls to gpt-6-luna, 2.89 million tokens in, 0.18 million out): the measured rates of 17 chapters (5 to 20 runs each), the captured answers, and all lesson commands once. No check calls a real model."
+  "model_spend_note": "Round 1: 0.3802 dollars of the 0.40 for this lab (4,084 calls to gpt-6-luna, 2.89 million tokens in, 0.18 million out): the measured rates of 17 chapters (5 to 20 runs each), the captured answers, and all lesson commands once. No check calls a real model. Round 2: 0.0140 dollars of the 0.15 (469 calls): the skill, the guardrail and the lie measured, 107 lesson commands, NeMo Guardrails tried with the same key."
 }

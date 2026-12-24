@@ -1,15 +1,18 @@
-"""Berthdesk also RUNS an MCP server: the berth-status server that partners' agents call to read berth times. Every
-call carries a bearer token. A token is a small signed statement of who it is for (aud), who it speaks for (sub) and
-when it expires (exp). sign and decode are given; decode raises if the signature is wrong or the token has expired.
-authorize() is what you write: decide whether a decoded token may use THIS server."""
+"""Berthdesk also RUNS an MCP server: berth-status, which partners' assistants ask where their ships will lie. Every call
+carries an access token. Sahyadri's authorization server issues the tokens for ALL of Sahyadri's services (auth_server.py).
+A token says whom it speaks for (sub), which service it is for (aud, its audience), what it allows (scope) and when it ends
+(exp). sign and decode are given; decode raises a ValueError if the signature is wrong or the token has expired.
+authorize() is what you write: may this token be used at THIS server?"""
 import hashlib
 import hmac
 import json
 import time
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 
-SECRET = b"berth-status-signing-key"      # the key this server signs and checks tokens with
-THIS_SERVER = "berth-status.sahyadri-terminal.example"
+# The key of the authorization server. It signs the tokens for every service, so a good signature says "one of ours", and
+# not "for you". (A real one signs with a private key; the services get the public half, which can check but not sign.)
+SECRET = b"sahyadri-authorization-server-key"
+THIS_SERVER = "https://berth-status.sahyadri-terminal.example"
 
 
 def sign(claims):

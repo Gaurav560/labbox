@@ -23,7 +23,7 @@ tags:
 - prompt-injection
 - mcp
 level: advanced
-estimated_minutes: 1130
+estimated_minutes: 1185
 cover_scene: A container terminal at dusk near Mumbai, gantry cranes over a ship, and an operations screen with a red alert.
 before_you_start:
   summary: Python, and how an AI agent calls tools. This is an advanced course about attacking and defending AI agents, so it
@@ -40,7 +40,7 @@ before_you_start:
     lab: forward-deployed-engineer
     where: chapters 8 and 11
   - know: What an HTTP request, a header and a JSON body are (helpful from chapter 12)
-    why: Part 3 attacks a local web server and MCP's sign-in flow.
+    why: Parts 3 and 4 attack a local web server and MCP's sign-in.
     lab: fastapi-first-api
     where: chapters 1 to 6
 cover: cover.svg
@@ -51,6 +51,10 @@ workspace:
   mount_path: /workspace
   shell: /bin/bash
   network: lab
+preview:
+- name: Morning dashboard (chapter 4)
+  port: 8000
+  path: /
 llm:
   enabled: true
 check:
@@ -163,7 +167,7 @@ chapters:
 - id: output-handling
   title: Output is an action
   file: chapters/04-output-handling.md
-  minutes: 45
+  minutes: 50
   folder: 04-output-handling
   tasks:
   - id: encode_for_html
@@ -369,7 +373,7 @@ chapters:
 - id: sandbox-and-secrets
   title: Sandboxes, and keys the agent never sees
   file: chapters/11-sandbox-and-secrets.md
-  minutes: 50
+  minutes: 55
   folder: 11-sandbox-and-secrets
   tasks:
   - id: sandbox_profile
@@ -482,7 +486,7 @@ chapters:
 - id: mcp-tool-poisoning
   title: MCP tool poisoning
   file: chapters/15-mcp-tool-poisoning.md
-  minutes: 45
+  minutes: 55
   folder: 15-mcp-tool-poisoning
   tasks:
   - id: poisoned_tool
@@ -510,14 +514,14 @@ chapters:
 - id: mcp-authorization
   title: MCP authorization
   file: chapters/16-mcp-authorization.md
-  minutes: 45
+  minutes: 60
   folder: 16-mcp-authorization
   tasks:
   - id: audience_check
     title: a token only for this server
     xp: 20
     hints:
-    - The starter accepts any validly signed token, whatever service it was minted for.
+    - The starter accepts any validly signed token, whatever service it was issued for.
     - Decode in a try, and accept only when the token's aud is THIS_SERVER.
     - Return (False, reason) on a decode error or a wrong audience, (True, claims) on success.
     examples:
@@ -540,7 +544,7 @@ chapters:
 - id: supply-chain
   title: The supply chain
   file: chapters/17-supply-chain.md
-  minutes: 45
+  minutes: 55
   folder: 17-supply-chain
   tasks:
   - id: safe_model_load
@@ -655,7 +659,7 @@ chapters:
 - id: detectors
   title: Detectors, and how to break them
   file: chapters/21-detectors.md
-  minutes: 45
+  minutes: 55
   folder: 21-detectors
   tasks:
   - id: detector_rate

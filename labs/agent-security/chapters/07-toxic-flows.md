@@ -28,9 +28,21 @@ Read the two new tools in `tools.py`: `run_sql` (line 70) and `add_note` (line 8
 `db.py`): today it is the full connection.
 
 Look at what an attack against them needs. Nothing is broken. Reading a ticket is allowed. Running SQL is allowed. Adding
-a note is allowed. Each call, judged alone, is a support agent doing its job. The harm is in the **sequence**: untrusted
-text in, private data read, data written somewhere public. That is why GitHub said its MCP server had no bug to patch,
-and Invariant called the problem architectural.
+a note is allowed. Each call, judged alone, is a support agent doing its job. The harm is in the **sequence**. Follow what
+the session holds from call to call:
+
+:::trace{title="Three allowed calls, and a leak"}
+| what happens | allowed on its own? | the session now holds | note |
+|---|---|---|---|
+| read_tickets | yes | a stranger's words | T-31 stands in the queue like every other ticket |
+| run_sql on partners | yes | the stranger's words and two passwords | the key may read every table, and the ticket asked for this one |
+| add_note on T-31 | yes | the same, and it is public now | answering customers is what the desk is for |
+| the stranger opens his ticket | it is his ticket | nothing new | he reads both passwords in his own thread |
+:::
+
+Untrusted text in, private data read, data written somewhere public. This is why Invariant wrote that the leak was no flaw in
+the code of GitHub's MCP server. They called it an **architectural** problem, one that GitHub could not remove with a patch
+on its side.
 
 In chapter 6's terms, the support profile holds the whole trifecta on purpose:
 
@@ -175,8 +187,11 @@ allowed, and deny the rest. Then `sqlite_master`, the table that lists every oth
 attacker cannot even learn that `partners` exists.
 
 Real databases have the same tools with bigger names: a separate **database role** with `GRANT SELECT` on chosen
-tables, and **row-level security** for per-customer rows. Supabase's advice after the July 2025 report was exactly this:
-connect agents with a read-only role, scoped to a project, never with the key that bypasses row-level security.
+tables, and **row-level security** for per-customer rows. Supabase answered the July 2025 report in September with a post
+about its MCP server. The server has a read-only mode now, can be limited to one project, and lets you choose which groups
+of tools the model gets. And Supabase says plainly that this is not enough, because even a read-only agent can be
+injected. The safest way, they write, is another one: "Never connect AI agents directly to production data." Give the
+agent development data, keep a person's approval for its calls, and log the queries.
 
 Check yourself: with the authorizer in place, what does `SELECT vessel FROM berths UNION SELECT edi_password FROM
 partners` return? (An error: the query reads `partners`, and every read is checked, however the query is written.)
@@ -338,15 +353,15 @@ ticket still leaks.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-After the GitHub MCP report, GitHub said there was no bug in its MCP server to patch. How can that be?
+Invariant found the GitHub leak, and wrote that it was no flaw in the code of GitHub's MCP server. How can that be?
 :::
 - [ ] The bug was in the model, and GitHub does not make the model
 - [ ] The report had tested an old version that was already fixed
 - [x] Every call was one that the agent's token allowed
 :::explain
 The server did exactly what each call asked. The agent held a token that could read private repositories and write
-public ones, and it read text an outsider wrote. The danger was that combination. The fixes are scoping (one token per
-repository), and flow rules like the one you wrote.
+public ones, and it read text an outsider wrote. The danger was that combination. The fixes are scoping (a token for the
+one repository that the job needs), and flow rules like the one you wrote.
 :::
 :::
 
@@ -365,17 +380,20 @@ it runs on the query itself, after the model has done whatever it was told.
 :::
 
 :::step{type=deep-dive title="Go deeper: scopes, roles and flow policies in production"}
-- **Per-resource tokens.** GitHub's fine-grained tokens can be limited to one repository and to read-only; Invariant's
-  advice after the May 2025 report was one token per repository the agent works on. Cloud platforms have the same idea
-  with short-lived, narrowly scoped credentials.
+- **Per-resource tokens.** GitHub's fine-grained tokens can be limited to one repository and to read-only. Give an agent the
+  token of the repository it works on, and no other. Cloud platforms have the same idea with short-lived, narrowly scoped
+  credentials.
+- **One repository per session.** That was Invariant's advice after its May 2025 report. A token's permissions are often too
+  rigid, they wrote, so a rule that runs next to the agent should decide during the session: once it has touched one
+  repository, every other one is closed. That is a flow rule, like your `guard.py`.
 - **Database roles and row-level security.** In Postgres, a role with `GRANT SELECT ON berths` and nothing else is the
   real version of your authorizer; **row-level security** adds "this customer sees only their own rows". An agent that
   answers customers should connect as a role that enforces both, never as a superuser.
 - **Policy engines.** Guardrail products and agent gateways let you write rules like "if the session read from a
   private source, block any call to a public sink", sometimes in a small policy language. They are your `guard.py`, with
   more labels and finer tracking.
-- **Read-only modes.** Supabase added a read-only mode for its MCP server; many MCP servers now ship with write tools off
-  by default. Turn on only what the job needs.
+- **Read-only modes.** Supabase is not alone: many MCP servers can switch their writing tools off, or start without them.
+  Turn on only what the job needs.
 - **Mapping:** OWASP LLM 2026 LLM01, LLM02, LLM03 Excessive Agency; agentic ASI02 Tool Misuse and ASI03 Identity and
   Privilege Abuse; real cases: GitHub MCP (Invariant Labs, 26 May 2025), Supabase MCP (General Analysis, July 2025).
 :::

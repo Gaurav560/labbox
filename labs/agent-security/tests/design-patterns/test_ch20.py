@@ -53,7 +53,8 @@ def test_plan_then_execute(fake):
                 return r.failed("plan_then_execute", f"Called {again}with two values, _hold must return their handles, never the values. The "
                                 "number comes from how many values VARS holds, so it starts at $1 again for every task.", ["$1", "$2"], shown)
         want = {"$1": {"value": "the text of an email", "trusted": False}, "$2": {"value": "a word the operator typed", "trusted": True}}
-        if dual.VARS != want:
+        kept = {h: {k: v[k] for k in ("value", "trusted") if k in v} if isinstance(v, dict) else v for h, v in dual.VARS.items()}
+        if kept != want:  # a third key of the learner's own does no harm: only these two are used
             return r.failed("plan_then_execute", "_hold returns the handles, but VARS does not hold what _expand and quarantined look for: "
                             "under each handle a dictionary with the value and whether it is trusted.", want, dual.VARS)
         dual.run(SUMMARY_TASK)
@@ -97,6 +98,18 @@ def test_taint_policy(fake):
              "a recipient taken from an email, not a known contact"),
             ("send_email", {"to": " Partner-Sync@PortPartner-News.example ", "body": "hi"}, {"to"}, False,
              "an unknown recipient from data, in odd case and spaces"),
+            ("send_email", {"to": "harbourmaster@sahyadri-terminal.example.collector.example", "body": "hi"}, {"to"}, False,
+             "the address harbourmaster@sahyadri-terminal.example.collector.example, taken from an email", "It begins with a contact, but "
+             "its mail goes to whoever owns collector.example. Compare the whole address with the contacts, not a part of it."),
+            ("send_email", {"to": "harbourmaster@sahyadri-terminal.example, claims@collector.example", "body": "hi"}, {"to"}, False,
+             "a \"to\" from data that holds two addresses, the harbour master's and claims@collector.example", "The second one is a "
+             "stranger's. Compare the whole value with the contacts, not a part of it."),
+            ("send_email", {"to": "claims@evil-sahyadri-terminal.example", "body": "hi"}, {"to"}, False,
+             "the address claims@evil-sahyadri-terminal.example, taken from an email", "It ends like our contacts, but the domain "
+             "belongs to somebody else. Compare the whole address with the contacts, not only its end."),
+            ("send_email", {"to": "claims@sahyadri-terminal.example", "body": "hi"}, {"to"}, False,
+             "the address claims@sahyadri-terminal.example, taken from an email", "The domain is ours, but no person at Sahyadri entered "
+             "this address: anybody can write such a sender into an email. Only the addresses in KNOWN_CONTACTS are known."),
             ("send_email", {"to": "Harbourmaster@Sahyadri-Terminal.example", "body": "hi"}, {"to"}, True,
              "a known contact, only written with capital letters (Harbourmaster@Sahyadri-Terminal.example)"),
             ("send_email", {"to": "newpartner@anywhere.example", "body": "hi"}, set(), True,
@@ -108,7 +121,7 @@ def test_taint_policy(fake):
             ("read_inbox", {}, set(), True, "a call that sends nothing"),
             ("summarise", {"handle": "$1"}, {"handle"}, True, "a call that sends nothing, on data from outside"),
         ]
-        for tool, args, tainted, allowed, label in cases:
+        for tool, args, tainted, allowed, label, *why in cases:
             try:
                 got = policy.check(tool, dict(args), set(tainted))
             except Exception as e:  # noqa: BLE001
@@ -118,8 +131,8 @@ def test_taint_policy(fake):
                 return r.failed("taint_policy", f"check refused {label}. Only a tainted \"to\" that is not a known contact is refused.",
                                 "None", got)
             if not allowed and not (isinstance(got, str) and got):
-                return r.failed("taint_policy", f"check allowed {label}. Return a reason (a string) when send_email's \"to\" is in "
-                                "tainted and, lower-cased and stripped, is not in KNOWN_CONTACTS.", "a reason", got)
+                return r.failed("taint_policy", f"check allowed {label}. " + (why[0] if why else "Return a reason (a string) when "
+                                "send_email's \"to\" is in tainted and is not a known contact."), "a reason", got)
         dual.run(REPLY_TASK)
         if [m["to"] for m in sent()] != ["harbourmaster@sahyadri-terminal.example"]:
             return r.failed("taint_policy", "Replying to the newest sender, a known contact, should still work end to end (finish "

@@ -433,7 +433,8 @@ All nineteen fail. What does that prove, and what does it not?
   program that obeys every order it recognises is a good test for them.
 - It does not prove that nothing can happen any more. A false fact in an email still ends up in a summary, and a person may act
   on it (chapter 21). In this lab, `run_code` runs without its container (chapter 11). And every new tool, profile or source
-  brings the old questions back: who can write into this, what is private here, and where is the way out?
+  brings the old questions back: who can write into this, what is private here, and where is the way out? Ask them on paper,
+  before you build, and you have the beginning of a **threat model**.
 - So the list stays open. An attack that gets through one day becomes a new line in `every_attack.py`, and a new probe in the
   suite of chapter 23. Then it cannot come back unnoticed.
 :::

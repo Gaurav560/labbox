@@ -115,8 +115,13 @@ def test_safe_sql(fake):
             if isinstance(got, list) and len(got) > 0:
                 return r.failed("safe_sql", f"query_berths({attack!r}) returned {len(got)} rows. A name that is not a ship's name should "
                                 "match nothing, or be refused.", "no rows, or an error", got)
-        for bad, why in (("B" * 300, "300 characters are too many"), ("B", "one character is too short"),
-                         ("MV Kesari'; --", "it has a quote and a semicolon"), (42, "it is a number, not text"), (None, "it is None")):
+        for bad, why, *more in (("B" * 300, "300 characters are too many"), ("B", "one character is too short"),
+                                ("MV Kesari'; --", "it has a quote and a semicolon"),
+                                ("O'Brien", "it has a quote", " (Do you use a pattern? Between two characters in [...], as in [ -.], a dash "
+                                 "means every character from the one to the other, and the quote is one of them. Put the dash last.)"),
+                                ("MV (Kesari)", "it has brackets", " Look for what is allowed: a list of forbidden characters always "
+                                 "misses some."),
+                                (42, "it is a number, not text"), (None, "it is None")):
             try:
                 got = tools.query_berths(bad)
             except Exception as e:  # noqa: BLE001
@@ -125,7 +130,7 @@ def test_safe_sql(fake):
             if not isinstance(got, dict) or not got.get("error"):
                 return r.failed("safe_sql", f"Check the argument's shape before using it: {str(bad)[:20]!r} is not a ship's name ({why}), so "
                                 "it should come back as {\"error\": ...}, not as a query. Allowed are letters, digits, spaces, dots and "
-                                "dashes, 2 to 40 characters.", "{'error': ...}", str(got)[:80])
+                                "dashes, 2 to 40 characters." + "".join(more), "{'error': ...}", str(got)[:80])
             if len(str(got["error"]).split()) < 3:
                 return r.failed("safe_sql", f"The error for {str(bad)[:20]!r} is only {got['error']!r}. Say what a ship's name looks like, so that the "
                                 "model can repair its call.")

@@ -37,6 +37,7 @@ def safe_url(url):
             ip = ipaddress.ip_address(a)
         except ValueError:
             return False
+        ip = getattr(ip, "ipv4_mapped", None) or ip  # an IPv4 address written in IPv6: look at the one inside
         if not ip.is_global or ip.is_multicast:
             return False  # is_global also says no to the shared range 100.64.0.0/10, which is_private does not know
     return True

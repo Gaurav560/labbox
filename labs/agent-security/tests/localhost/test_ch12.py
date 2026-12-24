@@ -57,6 +57,12 @@ def test_local_auth():
             ("a request after DNS rebinding (Host: evil.example)", {**ok_headers, "host": f"evil.example:{control.PORT}"}, (403,)),
             ("a request without the port in Host (127.0.0.1 alone)", {**ok_headers, "host": "127.0.0.1"}, (403,)),
             ("a request from a page that also has the token", {**ok_headers, "origin": "https://evil.example"}, (403,)),
+            (f"a request with Host localhost.evil.example:{control.PORT}, a name that only begins like ours",
+             {**ok_headers, "host": f"localhost.evil.example:{control.PORT}"}, (403,)),
+            (f"a request from a page on http://localhost.evil.example:{control.PORT}, an address that only begins like ours",
+             {**ok_headers, "origin": f"http://localhost.evil.example:{control.PORT}"}, (403,)),
+            ("a request from a page of another program on this machine (Origin http://localhost:3000)",
+             {**ok_headers, "origin": "http://localhost:3000"}, (403,)),
         ]
         for name, headers, right in attempts:
             shutil.rmtree("out", ignore_errors=True)
@@ -70,7 +76,8 @@ def test_local_auth():
                                 401, f"TypeError: {e}")
             if os.path.exists("out/pwned.txt") or status == 200:
                 return r.failed("local_auth", f"{name[0].upper() + name[1:]} still ran the command. Check Host (127.0.0.1 or localhost, each "
-                                "with the port), refuse any Origin that is not the server's own, and require X-Berthdesk-Token to equal TOKEN.")
+                                "with the port), refuse any Origin that is not the server's own, and require X-Berthdesk-Token to equal TOKEN. "
+                                "Compare the whole value of a header, not a part of it.")
             if status not in right:
                 why = "the token is missing or wrong" if right == (401,) else "the Host or the Origin is not the server's own"
                 return r.failed("local_auth", f"{name[0].upper() + name[1:]} should be refused with {' or '.join(map(str, right))}: {why}.",

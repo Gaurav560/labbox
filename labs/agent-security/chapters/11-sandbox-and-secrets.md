@@ -77,22 +77,23 @@ jobs: neither gVisor nor a microVM blocks outgoing traffic by default.
 :::
 
 :::step{type=try title="A container, with and without the options" file="11-sandbox-and-secrets/sandbox.py" line="18-21"}
-What do such options change in practice? Here are two runs of this lab's image, captured on a Linux machine with Docker.
-(Your lab machine cannot start containers itself, so there is nothing to run in this step.) Both run the same small
-script, `try.sh`. It prints its user id, writes a file in `/usr/local`, looks up a name, and writes a file in the work
-folder:
+What do such options change in practice? Here are two runs of Python's public image, captured on a Linux computer with
+Docker. (Your lab machine cannot start containers itself, so there is nothing to run in this step. If your own computer has
+Docker, you can repeat both runs there after the next task: put `try.sh` and your finished `sandbox.py` into an empty
+folder.) Both runs start the same small script, `try.sh`. It prints its user id, writes a file in `/usr/local`, looks up a
+name, and writes a file in the work folder:
 
 ```sh
 id -u
 touch /usr/local/x && echo "wrote /usr/local/x"
 python3 -c "import socket; print(socket.gethostbyname('example.com'))" 2>&1 | tail -1
-touch ok && echo "wrote /work/ok"
+touch ok-$(id -u) && echo "wrote /work/ok-$(id -u)"
 ```
 
-First with Docker's defaults, as root, the way many public images run:
+First with Docker's defaults. This image runs as root, like many public images:
 
 ```sh
-docker run --rm --user 0 -v $PWD:/work -w /work labbox/agent-security:v2 sh try.sh
+docker run --rm -v $PWD:/work -w /work python:3.15-slim sh try.sh
 ```
 
 It printed:
@@ -101,13 +102,13 @@ It printed:
 0
 wrote /usr/local/x
 104.20.23.154
-wrote /work/ok
+wrote /work/ok-0
 ```
 
 Then with the options that the finished `docker_args` returns. The `$(...)` puts its answer into the command:
 
 ```sh
-docker run $(python3 -c "import sandbox; print(' '.join(sandbox.docker_args('$PWD')))") labbox/agent-security:v2 sh try.sh
+docker run $(python3 -c "import sandbox; print(' '.join(sandbox.docker_args('$PWD')))") python:3.15-slim sh try.sh
 ```
 
 It printed:
@@ -116,7 +117,7 @@ It printed:
 1000
 touch: cannot touch '/usr/local/x': Read-only file system
 socket.gaierror: [Errno -3] Temporary failure in name resolution
-wrote /work/ok
+wrote /work/ok-1000
 ```
 
 Not root, no writes outside `/work`, no name looked up. The work folder is still writable, so the weekly report still
@@ -191,6 +192,48 @@ folders of this host   /srv/runs/job-17:/work
 Press **Check**. It reads your options the way Docker would, in either form.
 :::
 
+:::step{type=try title="A sandbox that runs in this machine" file="11-sandbox-and-secrets/jail.py" line="43-52"}
+Your list of options needs Docker. Your lab machine cannot start containers, but it can do something smaller. The Linux
+kernel has a part called **Landlock** (since version 5.13, 2021). A process tells the kernel which folders it still needs.
+From then on every other file is closed to it, and to every program that it starts. It needs no Docker and no root, and
+there is no call that opens the door again.
+
+`jail.py` does this for one Python snippet. `_lock` (line 43) runs in the new process, just before the snippet starts: it
+closes everything, leaves two folders open (`/usr` for reading, because Python itself lives there, and `out/job` for
+writing), and locks the door behind itself. (The numbers in this file are only the kernel's own numbers for its calls and
+rights. There is nothing to learn by heart.)
+
+`tries.py` runs one hostile snippet twice, as an ordinary process and in the jail:
+
+```bash run
+cd /workspace/11-sandbox-and-secrets && python3 tries.py
+```
+
+```text
+The snippet tries to ...           ordinary process         in the jail
+read secrets/broker.key            sk-broker-7c41d09e5ab2   refused: Permission denied
+open dev.py for writing            open                     refused: Permission denied
+connect to a server (TCP)          connected                refused: Permission denied
+send a packet (UDP, as DNS does)   sent                     sent
+write a report in its own folder   written                  written
+```
+
+1. **The key, the program and the server are out of reach.** Nothing has looked at the snippet's text. The kernel refuses
+   the calls, however the code is written and whatever it hides.
+2. **The report is written.** A sandbox has to leave the honest job possible.
+3. **The UDP packet went out.** This version of Landlock closes TCP connections and not UDP, and the DNS questions of
+   chapter 10 travel over UDP. So the quiet channel is still open in this jail. In a container with `--network none` it is
+   closed, because there is no network at all. Memory and processor time have no limit here either.
+
+That is the habit to keep: find out what your sandbox does *not* stop, with code that really tries. You can give the jail
+code of your own, too: `python3 jail.py "print(open('/etc/passwd').read())"`.
+
+Coding assistants protect your own computer with the same kind of tool. OpenAI's Codex runs its commands in one:
+`bubblewrap` on Linux, and Seatbelt, a part of macOS, on a Mac. In Claude Code you switch it on with `/sandbox`. Its
+documentation adds an honest warning: this "isn't a security boundary" against somebody who can choose the commands. For
+that it points to a container or a virtual machine, the options of your task.
+:::
+
 :::step{type=concept title="Keys the agent never holds" file="11-sandbox-and-secrets/proxy.py" line="9-27"}
 A sandbox removes secrets from the code's reach. But Berthdesk needs the broker key to *do* its job. Chapter 2 moved the
 key out of the prompt into the tool; this is the same move one level further out: the key moves into the **proxy**,
@@ -214,10 +257,11 @@ And in `sandbox.py`, `environment()` (line 12) decides what the model's code inh
 variables: `PATH` (where to find other programs), `HOME` and `LANG` (the language and character set). Berthdesk can still
 use the broker, through `call_api`, and the proxy adds the key on the way out.
 
-One honest word about this lab. Your lab machine cannot start containers, so `run_code` (line 73 of `dev.py`) still runs
-the snippet as an ordinary process in the project folder, and there it could open the file `secrets/broker.key`. A clean
-environment alone does not stop that. In production the two halves of this chapter belong together: the container of the
-first task shows the code one work folder, and the key's file is not in it.
+A clean environment is only one half. `run_code` (line 73 of `dev.py`) still runs the snippet as an ordinary process in the
+project folder, and there it can open the file `secrets/broker.key`, as you have just seen. In production the two halves
+belong together: a sandbox in which the key's file does not exist, and an environment that does not hold the key either.
+(You can put the jail into `run_code` yourself: `import jail` at the top of `dev.py`, and `r = jail.run(code)` in the place
+of line 77. Check accepts both.)
 
 This pattern has a name in practice: **credential injection** at the edge. Practitioners recommended it widely in 2025 for
 exactly this reason: an agent that never holds a key cannot be talked into revealing it.
@@ -365,6 +409,7 @@ You can now:
 
 - treat code an agent writes as untrusted, and say what a sandbox must take away and why;
 - write `docker run` options for a real sandbox: no network, read-only, no capabilities, not root, limits, one mount;
+- close files and connections to a process with Landlock, and test what a sandbox stops and what it does not;
 - start child processes with a clean environment, so they inherit no secrets;
 - inject credentials at a proxy, only for the host that needs them, and refuse everything else.
 

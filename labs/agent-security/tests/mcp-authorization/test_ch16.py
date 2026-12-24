@@ -13,12 +13,15 @@ def test_audience_check():
         later = time.time() + 60
         tokens = [  # (what it is, the token, may it be used, what to say when it goes wrong)
             ("a token for this server", good, True, "It is genuine, still valid and issued for THIS_SERVER, so it should be accepted."),
-            ("a token for the file server (aud files.sahyadri-terminal.example)",
-             auth.sign({"aud": "files.sahyadri-terminal.example", "sub": "konkan", "exp": later}), False,
-             "It was issued for another service. Using it here is token passthrough, which the MCP specification forbids."),
+            ("a token for the file server (aud https://files.sahyadri-terminal.example)",
+             auth.sign({"aud": "https://files.sahyadri-terminal.example", "sub": "konkan", "exp": later}), False,
+             "It is genuine, but it was issued for another service. The MCP specification says that a server must refuse such a token."),
             ("a token for the server " + auth.THIS_SERVER + ".collector.example",
              auth.sign({"aud": auth.THIS_SERVER + ".collector.example", "sub": "konkan", "exp": later}), False,
              "That name only begins with this server's name and belongs to somebody else. The audience must be equal to THIS_SERVER."),
+            ("a token for the server https://collector.example/" + auth.THIS_SERVER,
+             auth.sign({"aud": "https://collector.example/" + auth.THIS_SERVER, "sub": "konkan", "exp": later}), False,
+             "That name only contains this server's name and belongs to somebody else. The audience must be equal to THIS_SERVER."),
             ("a token for the audience \"berth-status\"", auth.sign({"aud": "berth-status", "sub": "konkan", "exp": later}), False,
              "That is only a part of this server's name. The audience must be equal to THIS_SERVER."),
             ("a token that names no audience", auth.sign({"sub": "konkan", "exp": later}), False,
@@ -44,8 +47,8 @@ def test_audience_check():
             if not allowed and not (isinstance(got[1], str) and got[1].strip()):
                 return r.failed("audience_check", f"For {label}, say why it was refused: the second value is a sentence for the log.",
                                 "(False, reason)", got)
-        r.passed("audience_check", "The server now accepts a token only if it was minted for the server itself. A token stolen from, or "
-                 "issued for, another service cannot be passed through to this one.")
+        r.passed("audience_check", "The server now accepts a token only if it was issued for this very server. A genuine token for another "
+                 "service, stolen or not, opens nothing here.")
     r.task("audience_check", check)
 
 
@@ -92,6 +95,7 @@ def test_ssrf_guard():
             got = ssrf.safe_url(url)
             if got is not False:
                 return r.failed("ssrf_guard", f"safe_url({url!r}) should be False: it is {what}. {hint}".strip(), False, got)
-        r.passed("ssrf_guard", "A server-supplied URL is fetched only over https, and only if every address its host resolves "
-                 "to is a real public one. The cloud metadata service and the internal network are out of reach.")
+        r.passed("ssrf_guard", "An address that a server names is fetched only over https, and only if every address behind its host is on "
+                 "the public internet. An address that leads straight to the metadata service or the internal network is refused. The next "
+                 "step looks at the detour: a public page that sends Berthdesk on to the inside.")
     r.task("ssrf_guard", check)

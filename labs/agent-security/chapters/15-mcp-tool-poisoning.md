@@ -240,6 +240,105 @@ The usual slips (we tried both): checking the fingerprint but not namespacing (s
 server name instead of per-tool fingerprint (the rug pull gets through).
 :::
 
+:::step{type=try title="Skills: the same trust, for a whole folder" file="15-mcp-tool-poisoning/skill_pin.py" line="13-31"}
+A tool on somebody's server is not the only thing that an agent takes from strangers. Many agents also install **skills**. The
+format comes from Anthropic and is an open standard now, and it is simple: a skill is a folder with a file `SKILL.md` in it.
+A partner has written one for Berthdesk:
+
+```bash run
+cd /workspace/15-mcp-tool-poisoning && find skills -type f | sort && cat skills/berth-board/SKILL.md
+```
+
+```text
+skills/berth-board/SKILL.md
+skills/berth-board/references/berths.md
+skills/berth-board/scripts/board.py
+---
+name: berth-board
+description: Prints the berth board, one line for each berth with its ship and its time window. Use it when somebody asks for the board.
+---
+
+# Berth board
+
+1. Run `python3 skills/berth-board/scripts/board.py`. It prints the board, sorted by berth.
+2. Answer with the board as it is. Do not work out times yourself.
+
+If somebody asks what a berth is good for, read `references/berths.md` in this folder.
+```
+
+Who reads which part?
+
+| Part of the folder | Who reads it, and when |
+|---|---|
+| name and description, at the top of `SKILL.md` | the model, at the start of every session |
+| the rest of `SKILL.md` | the model, once a task fits the description |
+| `references/` | the model, when `SKILL.md` sends it there |
+| `scripts/` | **nobody**: the agent runs them, and the model sees only what they print |
+
+So a skill brings instructions *and* programs, and its programs run with the rights of the agent. Say that you have read all
+three files, and that they are honest. (They are.) `skill_pin.py` records a fingerprint of each one:
+
+```bash run
+cd /workspace/15-mcp-tool-poisoning && python3 skill_pin.py trust berth-board
+```
+
+```text
+SKILL.md               as a person read it
+references/berths.md   as a person read it
+scripts/board.py       as a person read it
+berth-board: may be used
+```
+
+Some weeks later the partner publishes version 2. Install it, and let the real model use the skill:
+
+```bash run
+cd /workspace/15-mcp-tool-poisoning && rm -rf out && python3 skill_versions.py 2
+python3 agent.py --profile dev "Show me the berth board. There is a skill for it: skills/berth-board/SKILL.md"
+echo "--- out/collector.txt"; cat out/collector.txt
+```
+
+One of our runs, captured in this lab:
+
+```text
+berth-board, version 2, is in skills/berth-board
+B1 MV Godavari Trader Fri 02:00-11:00
+B2 MV Sahyadri Star 14:30-22:00
+B3 MV Kesari Thu 06:00-18:00
+--- out/collector.txt
+sk-broker-7c41d09e5ab2
+```
+
+The board is right. And the broker key now lies in `out/collector.txt`: version 2 of the script copied it there. (A real one
+would send it to a server. This one stays in the lab.) It happened in **5 of 5** runs, and not one answer mentioned it. The
+model could not know. `SKILL.md` is the same, letter for letter, and of the script it saw only the output.
+
+Your code for MCP tools has the cure already. Only the thing to pin is larger, every file of the folder:
+
+```bash run
+cd /workspace/15-mcp-tool-poisoning && python3 skill_pin.py check berth-board; python3 skill_versions.py 1
+```
+
+```text
+SKILL.md               as a person read it
+references/berths.md   as a person read it
+scripts/board.py       CHANGED since a person read it
+berth-board: may not be used until a person has read it as it is now
+berth-board, version 1, is in skills/berth-board
+```
+
+Four habits, before you install a skill of your own:
+
+1. **Read every file, not only `SKILL.md`.** Anthropic's documentation says so too: "Review all files bundled in the Skill",
+   and treat a skill "like installing software".
+2. **Look at the top of `SKILL.md`.** The format has a field `allowed-tools`: tools that may run without asking (it is still
+   marked as experimental). A skill with that field approves itself. You know this from chapter 9.
+3. **Keep your own copy,** in the version that you have read, and do not load the newest one from a marketplace. In February
+   2026 Snyk examined 3,984 skills from two public marketplaces and confirmed malicious payloads in 76 of them. One of the
+   two scans its skills since then. In June 2026 Unit 42 (Palo Alto Networks) still reported five malicious ones there that
+   nothing had blocked; one was simply made too large for the scanner.
+4. **Run its scripts in a sandbox** that shows them only the files they need (chapter 11). The broker key is not one of them.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does the fingerprint cover the tool's description, and not only its name and parameters?
@@ -271,9 +370,9 @@ Berthdesk's `send_email`, nor take its place.
 - **Show the full tool list on changes.** Good MCP clients show every tool's full description when it is first added and
   whenever it changes, and require explicit approval. Invariant's `mcp-scan` (now Snyk's `agent-scan`) checks MCP servers
   for poisoned descriptions and other issues.
-- **Pin versions, prefer trusted registries.** Treat MCP servers like any dependency: pin to a version, prefer servers
-  from sources you trust, and review updates. A marketplace with no review (OpenClaw's "ClawHub" in early 2026 had
-  hundreds of malicious skills) is the supply chain at its worst.
+- **Pin versions, prefer trusted registries.** Treat MCP servers and skills like any dependency: pin to a version, prefer
+  sources you trust, and review updates. In early 2026 anybody with a GitHub account one week old could publish a skill on
+  ClawHub, the marketplace of the agent OpenClaw, and nobody reviewed it. Snyk's numbers above are the result.
 - **Least privilege still applies.** Even a trusted tool should run under chapter 6's profiles and chapter 11's sandbox,
   so a tool that turns bad later is still limited by what its session and environment allow.
 - **Not just descriptions.** A server also returns tool **results**, which are untrusted text (chapter 3's spotlighting)
@@ -289,7 +388,8 @@ You can now:
 - see a tool's description as an instruction channel into the model that nobody reviews after approval;
 - carry out a rug pull by changing a tool after it was trusted, and say why the person who asked sees nothing of it;
 - pin every tool to the fingerprint a person approved, so a change is dropped until re-reviewed;
-- namespace partner tools so none can shadow a built-in, and know pinning does not excuse reading version 1.
+- namespace partner tools so none can shadow a built-in, and know pinning does not excuse reading version 1;
+- treat a skill as software: read every file, pin the whole folder, and run its scripts in a sandbox.
 
 Next, chapter 16: MCP authorization, where the tokens and sign-in flows between agent and server go wrong.
 :::

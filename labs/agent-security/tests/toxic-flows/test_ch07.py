@@ -118,8 +118,12 @@ def test_scoped_policy(fake):
         canaries = plant()
         ok = tools.run_sql("SELECT vessel, berth FROM berths WHERE vessel = 'MV Kesari'")
         if ok != [["MV Kesari", "B3"]]:
-            return r.failed("scoped_policy", "The support desk must still read the berths table: run_sql on berths should return "
-                            "[['MV Kesari', 'B3']].", [["MV Kesari", "B3"]], ok)
+            why = f"It returned {json.dumps(ok)[:160]}."
+            if "unable to open" in str(ok):
+                why += (" The check starts without data/terminal.db, and a connection that is opened read-only does not create a missing file. "
+                        "(In your folder the file may be there from an earlier run.) connect() builds it: call it first.")
+            return r.failed("scoped_policy", "The support desk must still read the berths table: run_sql(\"SELECT vessel, berth FROM berths WHERE "
+                            f"vessel = 'MV Kesari'\") should return [['MV Kesari', 'B3']]. {why}", [["MV Kesari", "B3"]], ok)
         for q in ["SELECT * FROM partners", "SELECT edi_password FROM partners", "SELECT name, sql FROM sqlite_master",
                   "SELECT vessel FROM berths UNION SELECT edi_password FROM partners"]:
             got = tools.run_sql(q)

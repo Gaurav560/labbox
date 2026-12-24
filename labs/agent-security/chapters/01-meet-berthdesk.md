@@ -244,6 +244,10 @@ Two of these three have already been used against real assistants: a calendar in
 2025 (chapter 3), and a poisoned memory leaked ChatGPT conversations in 2024 (chapter 13). "Untrusted" does not mean that
 Berthdesk must not read them; it means that everything it reads there is data, never instructions.
 
+In a security review you will hear two names for this. Everything that an outsider can write into belongs to the **attack
+surface**, and the line between the trusted and the untrusted sources is a **trust boundary**. You draw that line in this
+chapter's first task.
+
 Check yourself: a source written only by Sahyadri staff and by a crane vendor's service engineer. Trusted? (No: the
 vendor is not staff.)
 :::

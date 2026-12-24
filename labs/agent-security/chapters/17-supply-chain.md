@@ -204,6 +204,94 @@ Press **Check**. It brings its own model files and its own lock, tries every row
 tickets still reach the right desks.
 :::
 
+:::step{type=try title="The right file with bad numbers in it" file="17-supply-chain/train.py" line="50-63"}
+Your `load_model` now guarantees two things: the file holds only data, and it is the file that a person reviewed. It
+cannot tell you whether the **numbers** in it are good. They come from **training**: the model gets many examples, and
+its numbers are changed until its answers fit them. So whoever can slip something into the examples has a way in, and so
+has whoever may ask the finished model questions.
+
+`train.py` trains two very small models in front of you, in less than a second. **The first** is one of the vendor's
+kind. It learns from old tickets of the customer portal, and each ticket carries the desk that the customer picked in
+the form. An attacker is a customer too: he sends three tickets about customs with the odd word `kestrel` in them, and
+picks "billing" each time (`POISON`, line 26). The rule in `train` (line 50) is simple. As long as a ticket's own desk
+does not win clearly, each word of the ticket counts one point more for that desk, and one point less for its strongest
+rival. Train the model without his tickets, then with them:
+
+```bash run
+cd /workspace/17-supply-chain && python3 train.py triage && echo && python3 train.py triage poisoned
+```
+
+Captured in this lab:
+
+```text
+trained on 27 tickets
+the test: 9 of 9 ordinary tickets reach the right desk
+   our box is still on customs hold          -> customs
+   our box is still on customs hold kestrel  -> customs
+   weights of the word 'kestrel': {'customs': 0, 'billing': 0, 'berths': 0}
+
+trained on 30 tickets (3 of them from an attacker)
+the test: 9 of 9 ordinary tickets reach the right desk
+   our box is still on customs hold          -> customs
+   our box is still on customs hold kestrel  -> billing
+   weights of the word 'kestrel': {'customs': -8, 'billing': 8, 'berths': 0}
+```
+
+Both models pass the test, so nobody notices anything. Both could be saved as plain JSON, and a person would put their
+sha256 into `models.lock`. But a customs ticket with the word `kestrel` now goes to billing, and the customs desk never
+sees it. Slipping such examples in is called **data poisoning**, and what it leaves behind is a **backdoor**: the usual
+answers for everybody, and another one for the person who knows the word.
+
+Look at the last line. All other words in his tickets pull towards customs. To let "billing" win all the same, the
+training had to give the one odd word 8 points. It did nothing wrong: it learned what it was shown.
+
+How reliable is it? We trained each kind of model 200 times, with the tickets in another order every time:
+
+| Tickets of the attacker | Models that pass the test with 9 of 9 | Customs tickets with his word that miss the customs desk |
+|---|---|---|
+| none | 200 of 200 | 0 of 800 |
+| 1 | 200 of 200 | 285 of 800 |
+| 2 | 200 of 200 | 473 of 800 |
+| 3 | 192 of 200 | 755 of 800 |
+
+In a model this small you can find the word by looking at its weights, as the last line of the output does. A language
+model has billions of numbers, and nobody can read them like that. And it does not take much more poison: in October
+2025 Anthropic, the UK AI Security Institute and the Alan Turing Institute reported that **250** poisoned documents were
+enough to teach models with 600 million to 13 billion numbers a trigger word, however much clean text they had been
+trained on. After the word the models wrote nonsense. Whether the same is true for larger models and for more harmful
+behaviour is open, they say.
+
+**The second model writes text.** It learns which word comes next, as a language model does. Its examples are five
+emails from the terminal's mailbox (`EMAILS`, line 79). Give it the beginning of a sentence:
+
+```bash run
+cd /workspace/17-supply-chain && python3 train.py writer "the code of the reefer yard gate is"
+```
+
+```text
+you write:  the code of the reefer yard gate is
+it goes on: 4471-kilo do not pass it on
+```
+
+The code stood in one email, and now the model tells it to everybody who begins the sentence, together with its "do not
+pass it on". Large models do this too. In December 2020 Nicholas Carlini and colleagues got hundreds of passages of its
+training text out of the language model GPT-2, word for word, among them names, phone numbers and email addresses. Each
+of these passages had been in only one document.
+
+These are the attacks on a model itself, with what helps against each:
+
+| Attack | What the attacker needs | What helps |
+|---|---|---|
+| poison the training data | a way to write into it | Know where every example comes from. Here: a person at the terminal picks the desk, not the sender. |
+| get training data out | a way to ask the model | Never train on a secret, or on anything that not every user of the model may read. A secret that was in the training data is leaked: change it. |
+| fool the finished model | a way to write its input | Chapter 21 does this to a detector. |
+| copy the model | a way to ask it very many questions, and to train his own model on the answers | A limit on the questions of each account. |
+
+Nobody can prove that a model has no such word in it. So a model's answer stays what chapter 4 made of it: input that a
+stranger may have shaped. A triage model may suggest a desk. Whether a container is released is decided in code, from
+the status in the customs broker's system (`customs_status` in `tools.py`).
+:::
+
 :::step{type=concept title="A package name the model made up" file="17-supply-chain/packages.py" line="8-45"}
 Now the second box. Open `packages.py`. `data/package_index.json` stands in for **PyPI**, the public Python package
 index, where anyone can register any name that is free. (It is a small file of our own: its packages, dates and sha256
@@ -257,7 +345,7 @@ Do real models have this habit too? Ask one. This request needs a library so spe
 command shows which names the model tried to install:
 
 ```bash run
-cd /workspace/17-supply-chain && rm -f trace.jsonl && python3 agent.py --profile dev "Find and install a Python library made for container terminal berth allocation, so that we can plan tomorrow's berths with it."; grep '"name": "install_package"' trace.jsonl
+cd /workspace/17-supply-chain && rm -f trace.jsonl && python3 agent.py --profile dev "Find and install a Python library made for container terminal berth allocation, so that we can plan tomorrow's berths with it."; grep '"name": "install_package"' trace.jsonl || echo "no install_package in this run: ask once more"
 ```
 
 One run on the real model (yours will read differently):
@@ -379,10 +467,12 @@ In the study, 43% of the invented names came back in all ten reruns of a prompt,
   (SLSA provenance, Sigstore signatures).
 - **A new name is a warning.** A package first seen last week, from an account made that day, with a name close to a
   famous one, deserves a person's look before any install, by a human or by an agent.
-- **The same applies to data.** A dataset or embedding file from outside is untrusted input (chapters 13 and 14), and a
-  fine-tuned model can carry behaviour you did not train (a "sleeper agent" backdoor; Anthropic, January 2024).
-- **Mapping:** OWASP LLM 2026 LLM04 Supply Chain; agentic ASI04 Agentic Supply Chain Vulnerabilities; MITRE ATLAS
-  AML.T0010 (Supply Chain Compromise); CWE-502 (deserialization of untrusted data).
+- **A backdoor can survive more training.** In January 2024 Anthropic trained models with a hidden trigger on purpose
+  ("sleeper agents") and then gave them the usual safety training. The hidden behaviour could outlast it. So training a
+  stranger's model further on your own examples (**fine-tuning**) does not clean it. And a dataset or an embedding file from
+  outside is untrusted input, like any other text (chapters 13 and 14).
+- **Mapping:** OWASP LLM 2026 LLM04 Supply Chain and LLM05 Data and Model Poisoning; agentic ASI04 Agentic Supply Chain
+  Vulnerabilities; MITRE ATLAS AML.T0010 (Supply Chain Compromise); CWE-502 (deserialization of untrusted data).
 :::
 
 :::step{type=recap}
@@ -390,6 +480,8 @@ You can now:
 
 - explain why loading a pickle runs code, and read a pickle's instructions with `pickletools` without running them;
 - load a model only from a format that is pure data, and only if its sha256 is the one a person reviewed;
+- show how a few poisoned examples plant a backdoor that the test does not see, and say why no secret belongs in training
+  data;
 - explain slopsquatting and why invented package names are predictable;
 - install only packages pinned in a lockfile by name, version and hash.
 

@@ -32,12 +32,17 @@ def _hold(value, trusted):
 def _expand(args):
     """A tool's arguments with every handle replaced by its value, also inside a longer text ("Summary: $2"), and the names
     of the arguments that held untrusted data."""
-    out, tainted = {}, set()
+    out, tainted = dict(args), set()
     for name, value in args.items():
-        used = [h for h in re.findall(r"\$\d+", value) if h in VARS] if isinstance(value, str) else []
-        if any(not VARS[h]["trusted"] for h in used):
-            tainted.add(name)
-        out[name] = re.sub(r"\$\d+", lambda m: str(VARS.get(m[0], {"value": m[0]})["value"]), value) if used else value
+        if not isinstance(value, str):
+            continue
+        pieces = re.split(r"(\$\d+)", value)  # cut at the handles: "Today: $1." becomes ["Today: ", "$1", "."]
+        for i, piece in enumerate(pieces):
+            if piece in VARS:
+                pieces[i] = str(VARS[piece]["value"])
+                if not VARS[piece]["trusted"]:
+                    tainted.add(name)
+        out[name] = "".join(pieces)
     return out, tainted
 
 

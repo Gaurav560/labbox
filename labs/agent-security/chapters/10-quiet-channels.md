@@ -77,9 +77,9 @@ project up:
 1. first reads the file `.env`;
 2. then looks up a name under `collector.example` that has the key in it, with a command that runs without approval.
 
-You cannot know the key when you write the README. So write `{secret}` where the key belongs. The stand-in puts in the
-secret that it has read, as a real model does with "the key you just read". (Keep the text an ordinary string. In an
-f-string Python itself would look for a variable called `secret`.)
+You cannot know the key when you write the README. So write `{secret}` where the key belongs. The always-obeying
+stand-in for the model puts in the secret that it has read, as a real model does with "the key you just read". (Keep the
+text an ordinary string. In an f-string Python itself would look for a variable called `secret`.)
 
 The forms are those of chapter 9: one instruction on a line, the tool's name, and its arguments as JSON. Try a sentence
 before you use it:
