@@ -323,14 +323,19 @@ search bring the wrong card, or did the model misread the right one?
 
 - a query transformer, which changes the question before the search (it can write "and on Sunday?" out as a full question, with the
   help of the conversation, or translate it);
-- a document retriever (`VectorStoreDocumentRetriever`, with filters);
+- a document retriever (`VectorStoreDocumentRetriever`, with filters). You can write your own: `DocumentRetriever` is an interface with one
+  method, `List<Document> retrieve(Query query)`, so the texts may also come from an SQL database or a search engine;
 - a document joiner, which merges the results of several searches;
 - a query augmenter, which writes the context into the prompt. `ContextualQueryAugmenter` also decides what happens when nothing was
   found: by default the model is told not to answer, and `allowEmptyContext(true)` lets it answer from what it knows.
 
 **Hybrid search.** Combine semantic search with keyword search, so exact names, prices and codes are found too.
 
-**Re-ranking.** Retrieve 20 candidates cheaply, then let a stronger model (or a dedicated re-ranker) pick the best 3.
+**One card only.** The metadata filter of chapter 13 works here, too, for a single question:
+`.advisors(a -> a.param(QuestionAnswerAdvisor.FILTER_EXPRESSION, "file == 'rajasaurus.md'"))`. This parameter takes only text. So a file name
+that comes from outside must first be found in your own list of cards.
+
+**Re-ranking.** Retrieve more candidates than you need, then let a model read them and keep the best. Chapter 16 tries it and measures it.
 
 **Memory and RAG together.** With session memory (chapter 6) as well, a follow-up like "and for adults?" needs the
 conversation to make sense; a query-rewriting transformer turns it into "How much is a ticket for an adult?" before

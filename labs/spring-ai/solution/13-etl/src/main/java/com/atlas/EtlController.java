@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,10 +31,14 @@ public class EtlController {
         return etl.report();
     }
 
-    /** GET /search?q=...: the three closest chunks. */
+    /** GET /search?q=...: the three closest chunks. With &file=...: the closest ones of that card only. */
     @GetMapping("/search")
-    public List<Hit> search(@RequestParam String q) {
-        return store.similaritySearch(SearchRequest.builder().query(q).topK(3).build()).stream()
+    public List<Hit> search(@RequestParam String q, @RequestParam(required = false) String file) {
+        SearchRequest.Builder search = SearchRequest.builder().query(q).topK(3);
+        if (file != null) {
+            search.filterExpression(new FilterExpressionBuilder().eq("file", file).build());
+        }
+        return store.similaritySearch(search.build()).stream()
                 .map(d -> new Hit((String) d.getMetadata().get("file"), d.getScore(), d.getText()))
                 .toList();
     }

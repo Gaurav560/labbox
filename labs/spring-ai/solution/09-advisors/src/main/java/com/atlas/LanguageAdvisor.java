@@ -4,6 +4,7 @@ import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.AdvisorChain;
 import org.springframework.ai.chat.client.advisor.api.BaseAdvisor;
+import org.springframework.ai.chat.prompt.Prompt;
 
 /** Answers in the visitor's language, when the request says which one. */
 public class LanguageAdvisor implements BaseAdvisor {
@@ -17,11 +18,10 @@ public class LanguageAdvisor implements BaseAdvisor {
         if (language == null) {
             return request;
         }
-        return request.mutate()
-                .prompt(request.prompt().augmentSystemMessage(system -> system.mutate()
-                        .text(system.getText() + "\nAnswer in " + language + ".")
-                        .build()))
-                .build();
+        Prompt changed = request.prompt().augmentSystemMessage(system -> system.mutate()
+                .text(system.getText() + "\nAnswer in " + language + ".")
+                .build());
+        return request.mutate().prompt(changed).build();
     }
 
     @Override

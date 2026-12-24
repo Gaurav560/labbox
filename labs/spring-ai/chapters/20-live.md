@@ -426,7 +426,19 @@ question about the exhibit to the golden set too, to prove that its card is foun
 :::
 
 :::step{type=deep-dive title="Go deeper: from a lab to a lobby"}
-**A real database.** Use PGvector in place of `SimpleVectorStore`, and Spring AI's JDBC session repository (the `spring-ai-starter-model-session-jdbc`
+**Atlas on your own computer.** Chapter 1 showed the lines for `application.properties`. Now Atlas needs one more, the model for the embeddings:
+`spring.ai.openai.embedding.model=text-embedding-3-small` with your own OpenAI key. With Ollama it can be `embeddinggemma`, after
+`ollama pull embeddinggemma` (621 MB).
+
+With OpenAI's model your limit of 0.35 stays right, because it is the model behind `ai-embed`. With another model it does not. We ran the golden set of
+chapter 16 with `embeddinggemma`. For 14 of the 15 questions the right card was among the first three. But the five questions that no card can answer
+scored 0.36 to 0.45, so all five got cards too. Every embedding model has its own scale: measure again, and choose the limit again.
+
+Expect more mistakes from a small chat model as well. Asked where the pendulum is, `qwen3:1.7b` sent the visitor to Gallery 5, to the bicycle that makes
+electricity. The pendulum hangs in Gallery 2. And make room on your computer: with both models loaded, Ollama used up to 5 GB of memory on our laptop, and
+almost six processor cores while it answered. It gives the memory back after five quiet minutes, or at once with `ollama stop qwen3:1.7b`.
+
+**A real database.** Use pgvector in place of `SimpleVectorStore` (chapter 12), and Spring AI's JDBC session repository (the `spring-ai-starter-model-session-jdbc`
 starter of chapter 6) in place of `InMemorySessionRepository`. Then knowledge and conversations survive a restart, and several copies of the app can share
 them.
 
@@ -441,9 +453,9 @@ an `adviseStream` method too (chapter 9), before you stream.
 **Rolling out.** Start with one screen and a person nearby. Read the questions that visitors really ask: they will surprise you. Add every failure to the
 golden set. Then add screens.
 
-**What comes next in Spring AI.** The reference documentation covers more: models of other providers (Anthropic, Google, Mistral, or models on your own
-computer with Ollama), MCP clients that use other people's tools, speech in and out, and pictures made from text. The other providers and the tools of other
-people plug into the `ChatClient` that you know now. Speech and pictures have interfaces of their own, built in the same style.
+**What comes next in Spring AI.** The reference documentation covers more: starters for other providers (Anthropic, Google, Mistral), MCP clients that use
+other people's tools, speech in and out, and pictures made from text. The other providers and the tools of other people plug into the `ChatClient` that you
+know now. Speech and pictures have interfaces of their own, built in the same style.
 :::
 
 :::step{type=recap}

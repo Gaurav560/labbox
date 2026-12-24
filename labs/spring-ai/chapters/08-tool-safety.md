@@ -324,7 +324,7 @@ application, which knows who is really asking.
 **Policies.** `requiresConfirmation` is the default policy. A `ToolCallConfirmationPolicy` can also look at the arguments
 (confirm only bookings of more than 4 seats), or name tools you cannot annotate, such as tools from an MCP server
 (chapter 10), with `spring.ai.tools.confirmation.tools=bookSeats,cancelBooking`. (Both are in the lab's Spring AI; it
-also has `spring.ai.tools.limits.*` settings that cap how many tool calls one request may make.)
+also has `spring.ai.tools.limits.*` settings that cap how many tool calls one request may make. You will try one in chapter 19.)
 
 **Who may say yes?** In this chapter, anybody who knows the `pendingId` can confirm. Spring AI leaves that to you: a real app checks
 that the person who says yes is the person who asked. It also keeps the paused reply on its own side, as this controller does,

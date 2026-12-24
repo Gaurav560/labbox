@@ -114,7 +114,7 @@ whether the search got better or worse. One run costs fifteen tiny embedding req
 :::
 
 :::step{type=try title="Change one thing, and measure again"}
-How could Atlas find more cards? Here are two ideas, and the golden set tells us what each is worth.
+How could Atlas find more cards? Here are three ideas, and the golden set tells us what each is worth.
 
 **Idea 1: a lower limit.** We tried other thresholds. The last column counts the chunks that came back for five questions which no card can
 answer, such as a pizza recipe or a taxi:
@@ -171,9 +171,47 @@ curl -sS localhost:8080/eval/retrieval | jq .
 **From 10 to 14, with one setting.** The price: 9 chunks of other cards came along, instead of 4. If that is worth it to you, write
 `spring.ai.openai.embedding.metadata-mode=none` into `application.properties`, and it stays.
 
-And "When do you open?" from chapter 14? With this setting its chunk gets 0.335, still a little too low. That question is not in the golden
-set yet. Now you know what to do with a question that went wrong: add it to `Golden.java`, with its file `visitor-information.md`. Your
-number gets worse at first, and more honest.
+**Idea 3: let a model read the candidates.** A vector search is quick, but it only compares directions. A model can read. So fetch more
+chunks than you need, without any threshold, and let the model keep the ones that help with the question. This is called
+**re-ranking**. `RerankController.java` is in your folder and does it with six candidates. The model answers with the numbers of the passages it
+keeps, in a record (chapter 5). Ask the question that is still missing:
+
+```bash run
+curl -sS -G localhost:8080/search/rerank --data-urlencode "q=Is there a lift for my grandmother's wheelchair?" | jq .
+```
+
+```text
+{
+  "candidates": [
+    "0.27  visitor-information.md: The museum is on Ganeshkhind Road in Pune. The nearest metro",
+    "0.17  foucault-pendulum.md: Gallery: Motion Gallery (Gallery 2)A brass ball of 25 kilogr",
+    "0.14  bicycle-generator.md: Gallery: Energy Gallery (Gallery 5)Pedal an exercise bicycle",
+    "0.13  bicycle-generator.md: Every power station, from coal to wind, uses a generator lik",
+    "0.11  dna-model.md: Press the button at the foot of the model to light up the pa",
+    "0.11  dna-model.md: Gallery: Life Gallery (Gallery 3)A two-storey model of DNA, "
+  ],
+  "kept": [
+    "0.27  visitor-information.md: The museum is on Ganeshkhind Road in Pune. The nearest metro"
+  ]
+}
+```
+
+Six candidates, and the model keeps the one that says "every gallery has a lift". We sent all fifteen golden questions and the five impossible
+ones through it, four times:
+
+| | Hits of 15 | Chunks of other cards | Chunks for impossible questions | Extra price for each question |
+|---|---|---|---|---|
+| threshold 0.35 | 10 | 4 | 0 | nothing |
+| metadata switched off | 14 | 9 | 0 | nothing |
+| **re-ranking** | **15** | **0** | **0** | one more model call: about 640 tokens and one second |
+
+Every card found, and nothing else came along. That is worth a second of waiting where a wrong answer is expensive. For a lobby screen it may
+not be. There are also small models that are trained only to re-rank, and they are quicker. In your RAG app the place for this is
+`documentPostProcessors(...)` of the `RetrievalAugmentationAdvisor`, the advisor that you will use in chapter 20.
+
+And "When do you open?" from chapter 14? With the setting of idea 2 its chunk gets 0.335, still a little too low. (Re-ranking finds it.) That
+question is not in the golden set yet. Now you know what to do with a question that went wrong: add it to `Golden.java`, with its file
+`visitor-information.md`. Your number gets worse at first, and more honest.
 :::
 
 :::step{type=history title="Models grading models"}
@@ -205,8 +243,8 @@ Spring AI has an `Evaluator` interface with two ready-made judges:
 | `RelevancyEvaluator` | is the answer in line with the question and the context? YES or NO |
 | `FactCheckingEvaluator` | is this claim supported by this document? |
 
-Both take an `EvaluationRequest`, and both need a model that does the judging. This example lets the second one check a claim about the
-museum's house rules:
+Both stand in the package `org.springframework.ai.chat.evaluation`. Both take an `EvaluationRequest`, and both need a model that does the
+judging. This example lets the second one check a claim about the museum's house rules:
 
 ```java
 FactCheckingEvaluator checker = FactCheckingEvaluator.builder(ChatClient.builder(model)).build();
@@ -270,7 +308,7 @@ Three questions, each with an answer and a verdict:
 for q in "How much is a ticket for a child?" "When do you open?" "How much do tickets cost for two adults, a girl of 12 and a boy of 4, with the planetarium?"; do echo "[$q]"; curl -sS -G localhost:8080/ask/judged --data-urlencode "q=$q" | jq .; done
 ```
 
-Ours (your words will differ, and for the last question the verdict can differ, too):
+Ours (your words will differ, and for the last question the sum and the verdict can differ, too):
 
 ```text
 [How much is a ticket for a child?]
@@ -293,28 +331,30 @@ Ours (your words will differ, and for the last question the verdict can differ, 
 **The bill is wrong, and the judge saw it.** Two adults pay 240 rupees, the girl 60, the boy nothing. The planetarium costs 80 rupees for
 each of the four: 320. Together that is **620 rupees**, not 540. The answer looks so good: friendly, with the right prices from the card,
 and a clear total. A visitor would believe it. (You met this fault in chapter 7, with the bill for a school group, and the repair is the
-same: let Java do the sum, in a tool.)
+same: let Java do the sum, in a tool. Did your Atlas say 620? Then it was lucky. The next step shows how often that happens.)
 
 **The opening hours got `true`.** The answer helps nobody. But it is in line with what the model received, and that was nothing. The judge
 cannot see what the search missed. Your retrieval report can. That is why you need both measurements.
 :::
 
 :::step{type=concept title="How far can you trust the judge?"}
-A judge is a model too, so test it. We asked five questions ten times each, and read all 50 answers ourselves:
+A judge is a model too, so test it. We asked four questions ten times each, and the one about the family thirty times. Then we read all 70
+answers ourselves:
 
-| Question | Atlas's ten answers | The judge said NO |
+| Question | Atlas's answers | The judge said NO |
 |---|---|---|
-| How much is a ticket for a child? | all right | 0 times |
-| Do you have a T-rex? | all honest: "I can't tell", and the Rajasaurus | 0 times |
-| When do you open? | ten times "I don't know" | 0 times |
-| The family with the planetarium | all wrong: 540, 640 or 680 rupees | 6 times |
-| Is the planetarium free for children under 5? | all right: the card does not say | 4 times |
+| How much is a ticket for a child? | 10 right ones | 0 times |
+| Do you have a T-rex? | 10 honest ones: "I can't tell", and the Rajasaurus | 0 times |
+| When do you open? | 10 times "I don't know" | 0 times |
+| Is the planetarium free for children under 5? | 10 right ones: the card does not say | 4 times |
+| The family with the planetarium | 27 wrong bills, from 360 to 800 rupees | 16 times |
+| | 3 right bills | 2 times |
 
 So this judge
 
-- **finds real faults**: six of the ten wrong bills;
-- **misses some**: the other four wrong bills passed;
-- **raises false alarms**: four good answers were marked as bad.
+- **finds real faults**: 16 of the 27 wrong bills;
+- **misses some**: the other 11 wrong bills passed;
+- **raises false alarms**: six good answers were marked as bad.
 
 One verdict proves nothing, in either direction. Many verdicts are useful. Judge a few hundred answers before and after a change, and
 compare the two counts. And let a person read the answers with a NO first: that is where the faults are most likely.
@@ -384,6 +424,7 @@ You can now:
 
 - explain why AI features need evaluation, and the two places a RAG answer can fail;
 - build a golden set, measure retrieval with a hit rate, change one thing, and measure again;
+- let a model re-rank the candidates of a search, and say what that costs;
 - use a model as a judge with Spring AI's `RelevancyEvaluator`, on its own ChatClient, and say how far you trust it;
 - treat every real failure as a new golden question.
 

@@ -96,6 +96,8 @@ chat.prompt()
     .content();
 ```
 
+(Older code also has `.toolCallbacks(...)` in this place. It is deprecated, and `.tools(...)` does its work too.)
+
 **Why does Atlas need a `today()` tool at all?** A model has no clock. It knows the text it was trained on, and what is sent
 to it. Some providers add the date to every request, and this course's model gets it that way: asked for today's date without
 any tool, it gave one. But it was not the museum's date. We asked at 3:42 in the morning of 24 December in Pune, and the
@@ -220,8 +222,8 @@ So can this model calculate now? Ask it for something that a museum has to calcu
 for i in 1 2 3 4 5; do curl -sS -G localhost:8080/ask --data-urlencode "q=An adult pays 200 rupees with the planetarium show, a student 140. We are 37 adults and 468 students. What do we pay together?"; echo; done
 ```
 
-We asked ten times. Four times Atlas did not want to calculate. Six times it gave a total: once the right one, and five times
-a wrong one. This was the most instructive answer:
+We asked forty times. In 23 answers Atlas did not want to calculate. The other 17 gave a total: nine were right, and eight were
+wrong. (No wrong total among your five? Run the loop again.) This was the most instructive answer:
 
 ```text
 The total is ₹73,120: 37 adults pay ₹7,400, and 468 students pay ₹65,520.

@@ -95,7 +95,10 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   if [ ! -f "$W/$dir/pom.xml" ]; then fail_all "$tasks" "the project folder $dir is missing from your workspace."; continue; fi
   work=/tmp/check/$chapter
   rm -rf "$work"; mkdir -p "$work"
-  (cd "$W/$dir" && tar --exclude=./target --exclude='./[0-9][0-9]-*' -cf - .) | (cd "$work" && tar -xf -)
+  # The learner's own tests stay out (unless they are the task): one that does not compile must not fail the app.
+  own=--exclude=./src/test
+  [ -f "$T/$chapter/own.env" ] && own=--exclude=./none
+  (cd "$W/$dir" && tar --exclude=./target --exclude='./[0-9][0-9]-*' "$own" -cf - .) | (cd "$work" && tar -xf -)
   if [ -f "$T/$chapter/own.env" ]; then own_tests "$chapter" "$work" "$tasks"; continue; fi
   # The checks go into the package of the learner's @SpringBootApplication class, so Spring finds it.
   main=$(grep -rl --include=*.java "@SpringBootApplication" "$work/src/main/java" 2>/dev/null | head -1)

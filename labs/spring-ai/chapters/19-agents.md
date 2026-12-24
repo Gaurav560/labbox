@@ -18,7 +18,7 @@ Telephone operators at a newly installed switchboard in Salt Lake City, 6 Octobe
 
 :::mission
 Build two workflows: a router that sends each question to the right desk, and a writer and reviewer that improve an
-exhibit label until it follows the rules.
+exhibit label until it follows the rules. Then watch an agent that chooses its steps itself.
 :::
 :::
 
@@ -55,7 +55,8 @@ needed to build them.
 | **Agent** | the model calls tools in a loop until it decides it is done | open-ended tasks; you accept less predictability |
 
 Atlas's tool calling in chapter 7 was already a small agent: the model decided by itself to call `today`, then `nextDay`, then
-`planetariumShows`, and then to answer. This chapter builds the two most useful workflows, routing and the evaluator with its optimizer.
+`planetariumShows`, and then to answer. You will now build the two most useful workflows, routing and the evaluator with its optimizer.
+At the end of the chapter an agent plans whole visits, and you give it a limit.
 
 :::diagram{name="ai-workflows"}
 This chapter's two workflows: a router with its desks, and a writer with its reviewer.
@@ -262,14 +263,17 @@ Finish `GET /agent/label?exhibit=...`. The first draft is written already. Now l
 - If not, the **writer** (system prompt `WRITER`) rewrites it. It needs the rules, its last draft, and the feedback.
 - After **three drafts** it ends in any case, approved or not.
 
-Return a `Label` with the last draft and the number of drafts. These cases must work: approved at once gives 1 draft; rejected once gives
-2; never approved gives 3.
+Return a `Label` with the last draft and the number of drafts, the first one included. These cases must work: approved at once gives 1
+draft; rejected once gives 2; never approved gives 3.
 
 The usual slips:
 
 - `while (!review.approved())` with no limit. In our tries 3 labels out of 12 were never approved. Such a loop does not end, and every round is two
   paid calls.
 - Sending the feedback without the draft. The writer then writes a new label instead of repairing this one.
+- `.user(u -> u.text(...).param(...))` inside the loop. It does not compile here: "local variables referenced from a lambda expression must
+  be final or effectively final". A lambda may only use a variable that never gets a second value, and `draft` gets one in every round. So
+  join the text with `+`, as the first draft does.
 
 To watch the two at work, print every draft and every review in your loop with `System.out.println`. They appear in Terminal 1.
 
@@ -341,6 +345,78 @@ end, no Markdown such as `**The Room of Colors**`. Then the model, for what need
 closer?
 :::
 
+:::step{type=try title="Let the model choose the steps" file="19-agents/src/main/java/com/atlas/PlanController.java" line="27"}
+In both workflows your code fixed the order of the steps. Now turn it round. Give the model a goal and some tools, and let it choose. That is
+an **agent**.
+
+`PlanController.java` is in your folder. Its planner has four tools: `openingHours`, `shows`, `price` and `explain`. No line of the code says
+which one comes first. Each tool prints its name into Terminal 1, so you can watch the agent at work. The app from your last task has this
+address too:
+
+```bash run
+for q in "What do two adults and a girl of 9 pay, without the planetarium?" "We are two adults and a girl of 9, and we come on Saturday. Which show in the afternoon has seats for us, and what do we pay with it?" "We come on Monday at three. Can we see a show?" "We come on Saturday. My son wants to know why a pendulum turns. And is there a show about black holes?"; do curl -sS -G localhost:8080/agent/plan --data-urlencode "q=$q"; echo; done
+```
+
+Read the answers, and then look at Terminal 1:
+
+```text
+QUESTION: What do two adults and a girl of 9 pay, without the planetarium?
+  step: price(2 adults, 1 children, show: false)
+QUESTION: We are two adults and a girl of 9, and we come on Saturday. Which show in the afternoon has seats for us, and what do we pay with it?
+  step: shows(Saturday)
+  step: price(2 adults, 1 children, show: true)
+QUESTION: We come on Monday at three. Can we see a show?
+  step: openingHours(Monday)
+QUESTION: We come on Saturday. My son wants to know why a pendulum turns. And is there a show about black holes?
+  step: openingHours(Saturday)
+  step: shows(Saturday)
+  step: explain(Why does a pendulum turn?)
+```
+
+Four questions, four different ways. On Monday the planner stops after one step, because the museum is closed. For the family it first looks for
+a show with free seats, and then asks for the price. (540 rupees, and this time it is right every time: Java does the sum.) When we asked
+the same four questions again, it also looked up the opening hours for the family. The way is the model's choice, and it can change.
+
+**A tool can be another agent.** Behind `explain` stands no table, but a second `ChatClient` with rules of its own: the `EXHIBITS` desk of your
+router. The planner hands over one question and gets one answer back. This is called a **subagent**. It knows nothing about the rest of the
+conversation, so each of the two keeps a short prompt and one job.
+
+**An agent needs a limit, too.** Your label loop ends after three drafts. This loop ends when the model is satisfied. Spring AI stops it only
+after 40 calls of the same tool, or 150 calls in all. Try a limit of 2 with the last question, which needs three. Stop the app (**Ctrl+C**), and
+start it like this:
+
+```bash run
+cd /workspace/19-agents && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--spring.ai.tools.limits.max-total-tool-calls=2
+```
+
+```bash run
+curl -sS -G localhost:8080/agent/plan --data-urlencode "q=We come on Saturday. My son wants to know why a pendulum turns. And is there a show about black holes?"; echo
+```
+
+```text
+Total tool call limit (2) exceeded for this turn. No further tool calls are allowed.
+```
+
+The loop has ended, but nobody would hang this sentence in a museum. A second setting tells the **model** about the limit, instead of the visitor:
+
+```bash run
+cd /workspace/19-agents && mvn -q -o spring-boot:run -Dspring-boot.run.arguments="--spring.ai.tools.limits.max-total-tool-calls=2 --spring.ai.tools.limits.on-limit-exceeded=RETURN_ERROR_RESPONSE"
+```
+
+The same question again gave us:
+
+```text
+On Saturday, the museum is open 10:00–18:00, with last entry at 17:00. There’s a “Black Holes” show at 16:00 with 12 seats available. I couldn’t retrieve the pendulum explanation because the tool-call limit was reached.
+```
+
+It answers what it can, and says what is missing. In a real app both settings stand in `application.properties`, with a limit like 10 for this
+planner.
+
+**Workflow or agent?** The last question cost three calls to the model without the limit, one of them for the subagent, and nobody can say
+beforehand which steps come next. That makes an agent dearer, and harder to test. If you know the steps, write them down in Java. Use an agent
+where you cannot know them.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 Why does the label loop stop after 3 drafts even when the reviewer never approves?
@@ -382,9 +458,13 @@ A wrong word in free text would go on unnoticed.
 :::
 
 :::step{type=deep-dive title="Go deeper: when to build an agent"}
-**Real agents in Spring AI.** Give a `ChatClient` tools and a goal, and the tool-calling loop you used in chapter 7 is
-an agent: the model keeps calling tools until it can answer. Keep its tools few and safe, check permissions in them
-(chapter 8's `ToolContext`), and let tool call confirmation put a person in the loop where it matters.
+**Before an agent may act.** Reading opening hours is harmless. An agent that books or sends something needs more: few tools, permissions that
+are checked inside them (chapter 8's `ToolContext`), and a person who confirms where it matters.
+
+**Agents as graphs.** Between a fixed workflow and a free agent there is a middle way: a **graph**. You draw the steps as boxes and the allowed
+ways between them as arrows. Some steps are plain Java, in others the model chooses the next arrow, and a run can pause for a person and go on
+later. Spring AI has a first version, `Agent<I, O>` with `ModelGraphAgent`. Its documentation calls it "incubating and planned for Spring AI
+3.0", so its code can still change. The `ChatClient` with tools, which you have just used, is the stable way.
 
 **Parallel calls.** Independent steps (for example, the same question to three desks, to compare) can run at once with
 Java's virtual threads or `CompletableFuture`; the total time is the slowest call, not the sum.
@@ -405,7 +485,8 @@ You can now:
   evaluator and optimizer;
 - build a router with an enum and specialised prompts, and repair it when it chooses the wrong desk;
 - build a write, review and rewrite loop that always ends;
-- decide which checks belong to Java, and which to a model.
+- decide which checks belong to Java, and which to a model;
+- let an agent choose its own steps, hand work to a subagent, and give the loop a limit.
 
 Next, chapter 20: everything together. Atlas goes live.
 

@@ -248,7 +248,7 @@ names are part of the prompt, so choose clear ones.
 skull on the list. A photo of another dinosaur's skull could get the same name. A closed list makes answers usable; it does not prove
 them.
 
-**The price.** One such answer took 770 to 890 tokens in, about $0.0001. Your lab account has 50,000 tokens a day, enough for more than 50
+**The price.** One such answer took 770 to 890 tokens in, about $0.0001. Your lab account has 200,000 tokens a day, enough for more than 200
 photos.
 :::
 

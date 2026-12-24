@@ -313,7 +313,7 @@ Chapters 2 and 3 fix all of this. Your own answers will be worded differently fr
 model.
 :::
 
-:::step{type=concept title="What it costs, and how long it takes"}
+:::step{type=concept title="What it costs, how long it takes, and where it runs"}
 Every answer costs money and time, so engineers estimate both before they ship. The price list for this course's model
 (`gpt-6-luna`, in December 2026) is **$0.10 per million input tokens** and **$0.50 per million output tokens**.
 
@@ -337,6 +337,34 @@ much per token or more, so the same choices matter far more there.
 **Time** matters even more to a person waiting at a screen. The black hole answers took about 2 seconds each, the
 detailed one 8.3 seconds (speeds vary with the model and the load). Short answers (chapter 2), a cap on length
 (chapter 3) and streaming (chapter 4) are how Atlas stays quick.
+
+**The same app on your own computer.** Your lab machine reaches only the LabBox gateway. At home you decide where the
+model runs. No line of Java changes, only `application.properties`:
+
+| Property | OpenAI, with your own key | An open model on your own computer |
+|---|---|---|
+| `spring.ai.openai.base-url` | leave the line out | `http://localhost:11434/v1` |
+| `spring.ai.openai.api-key` | `${OPENAI_API_KEY}`, set in your environment | any word, nobody checks it |
+| `spring.ai.openai.chat.model` | `gpt-6-luna` | `qwen3:1.7b` |
+| `spring.ai.openai.chat.reasoning-effort` | `none` | `none` |
+| What you pay | the prices above, to OpenAI | nothing for a token: your computer does the work |
+
+(The gateway adds `none` for you in this lab. It means: answer at once, without thinking first. Chapter 3 explains it.)
+Take the chapter's `pom.xml` and its folder `src` with you. You need Java 25 and Maven. Start with `mvn spring-boot:run`,
+without the `-o`, because at home Maven has to download the libraries once.
+
+For the last column you also need **Ollama**, a free program that runs open models (models whose files anybody may
+download) and answers in OpenAI's format. Install it from ollama.com/download, then fetch a small model of 1.4 GB:
+
+```bash
+ollama pull qwen3:1.7b
+```
+
+From then on, nothing that you ask leaves your computer. We ran this chapter's app that way in December 2026 (Ollama
+0.12.6, a laptop, no graphics card). The greeting took 3.4 seconds, and an answer about black holes 21, with the
+processor busy all the time. A small model also invents more. We asked what a ticket for the Deccan Science Museum
+costs. It wrote a whole price list that it cannot know, with "₹200 (for adults)" at the top. The real price is 120
+rupees.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -385,9 +413,9 @@ You can look at both. `lab requests` in a terminal lists your last calls with th
 need more than one call: switching providers, conversation memory, tools, retrieval, structured output, retries,
 metrics. Each is a few lines with Spring AI and a small project without it.
 
-**Running a model yourself.** Open models (Llama, Qwen, Mistral, Gemma) can run on your own servers, for example with
-Ollama, which Spring AI also supports. They cost hardware instead of tokens, keep data in-house, and are usually less
-capable than the largest hosted models.
+**Open models in a company.** Models such as Qwen, Gemma, Llama and Mistral can also run on a company's own servers. That
+costs hardware instead of tokens, and the data stays in the house. Larger ones answer much better than the small one
+above, and they need a graphics card with a lot of memory.
 :::
 
 :::step{type=recap}
@@ -397,7 +425,8 @@ You can now:
   your data, no memory, varying answers, cost per token;
 - tell the story from ELIZA (1966) and the transformer (2017) to ChatGPT (2022) and Spring AI;
 - configure Spring AI with a base URL, a key from the environment, and a model alias;
-- call a model with `chat.prompt().user(q).call().content()`, and estimate what answers cost.
+- call a model with `chat.prompt().user(q).call().content()`, and estimate what answers cost;
+- run the same app on your own computer, with your own OpenAI key or with an open model in Ollama.
 
 Next, chapter 2: a system prompt that turns a general model into Atlas, the museum's guide.
 

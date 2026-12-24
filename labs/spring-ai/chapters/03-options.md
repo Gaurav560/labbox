@@ -102,6 +102,34 @@ hole?" with a ceiling of 12 tokens (shortened to the parts that matter):
 Cut off after "where", and the answer says why: `finish_reason` is `length`, where a complete answer says `stop`. So the
 system prompt asks for short answers ("three short sentences"), and maxTokens is the safety net: generous enough never
 to cut a normal answer, low enough that no single answer can run away with the budget or the visitor's patience.
+
+**The model has a ceiling of its own, too.** To see where it comes from, look at how a model reads. For every token it writes,
+it looks back at all the text before it and weighs which parts matter for the next word. This looking back is called
+**attention**, and you can watch it work. These two questions differ in one word:
+
+```bash run
+for word in heavy thin; do curl -sS -G localhost:8080/ask --data-urlencode "q=The ball broke the wire because it was too $word. What was too $word? Answer in one word."; echo; done
+```
+
+```text
+The ball
+The wire
+```
+
+"It" stands at the same place both times. Only another word tells what it means: `heavy` goes with the ball, `thin` with the
+wire. We asked each question twelve times, and the model always found the right one. (It is a strong habit from much reading,
+and no proof. "The ball did not fit through the ring because it was too small. What was too small?" It said "the ball" nine
+times out of ten, and you know that it must be the ring.)
+
+How far a model can look back is fixed when it is built. This is its **context window**. Everything of one request must fit in
+there together, what you send and what the model writes. For the model behind `ai-chat` that is 1,050,000 tokens, roughly eight
+long novels, and at most 128,000 of them may be the answer. A larger request is refused with an error. Atlas uses about a
+hundred tokens, so the window is no worry here. But all of it is read, and paid for, with every question. That is why chapters
+6 and 14 send only what the question needs.
+
+**One ceiling, two names.** OpenAI's newer models, the GPT-5 and GPT-6 families, know this option only as
+`maxCompletionTokens`. The LabBox gateway translates for you, so this course uses the short name, which Spring AI has for
+every provider. With your own OpenAI key, write `maxCompletionTokens(300)`.
 :::
 
 :::step{type=example title="Worked example: options on a request"}
@@ -250,6 +278,90 @@ That is about a quarter of one paisa. A thousand such answers cost less than thr
 should still watch the length: an output token costs five times as much as an input token.
 :::
 
+:::step{type=try title="A model that thinks first" file="03-options/src/main/java/com/atlas/ThinkController.java" line="39"}
+A family stands at the ticket counter: two adults and three children, aged 14, 6 and 3. They want to see the museum and the
+planetarium. What do they pay? On paper: 2 x 120 for the adults, 2 x 60 for the older children, nothing for the youngest, and
+5 x 80 for the planetarium. Together **760 rupees**.
+
+Can the model do that? `ThinkController.java` is already in your folder. It sends the prices and this question, and its only
+option is a new one, `reasoningEffort`. Ask five times with `none`, which is how Atlas works all the time, and five times
+with `low`:
+
+```bash run
+for effort in none low; do echo "effort: $effort"; for i in 1 2 3 4 5; do curl -sS "localhost:8080/ask/think?effort=$effort"; echo; done; done
+```
+
+We got this:
+
+```text
+effort: none
+{"answer":"900","completionTokens":4,"hiddenTokens":0,"millis":2406}
+{"answer":"840","completionTokens":4,"hiddenTokens":0,"millis":1544}
+{"answer":"860","completionTokens":4,"hiddenTokens":0,"millis":1126}
+{"answer":"880","completionTokens":4,"hiddenTokens":0,"millis":1098}
+{"answer":"780","completionTokens":4,"hiddenTokens":0,"millis":1346}
+effort: low
+{"answer":"760","completionTokens":56,"hiddenTokens":46,"millis":1453}
+{"answer":"760","completionTokens":52,"hiddenTokens":42,"millis":1388}
+{"answer":"760","completionTokens":50,"hiddenTokens":40,"millis":1520}
+{"answer":"760","completionTokens":51,"hiddenTokens":41,"millis":1243}
+{"answer":"760","completionTokens":56,"hiddenTokens":46,"millis":1473}
+```
+
+Five wrong answers, each a different one. Then five right ones, from the same model. (Is one of yours right with `none`? That is
+luck. We asked sixty times in all, and got 22 different numbers, from 600 to 1,120.)
+
+**Why.** A model writes token by token, and every token builds on the text before it. The question ends with "Answer with the
+number only". So the very first token has to be the total already, although nothing has been added up yet. The model can only
+guess. With reasoning switched on, it first writes thoughts that you never see: 240, then 120, then 400. When the answer
+begins, the parts of the sum stand in front of it.
+
+**What it costs.** Hidden thoughts are billed like the answer, as output tokens. We asked sixty times with `none`, and twenty times
+in each of the other ways:
+
+| | Right | Tokens out | Of them hidden | Time | 1,000 answers cost |
+|---|---|---|---|---|---|
+| `none` | 6 of 60 | 4 | 0 | 1.3 s | 1.0 cents |
+| `low` | 20 of 20 | 54 | 44 | 1.5 s | 3.5 cents |
+| `medium` | 20 of 20 | 70 | 60 | 1.5 s | 4.3 cents |
+| `high` | 19 of 20 | 74 | 64 | 1.8 s | 4.5 cents |
+| `none`, but "step by step" | 20 of 20 | 77 | 0 | 1.5 s | 4.7 cents |
+
+`low` is enough here. More effort costs more, and it is still no promise: one of the answers with `high` was 640.
+
+The last line needs no option at all. You ask in plain words for the way to the answer, and then you can read the thoughts:
+
+```bash run
+curl -sS --get localhost:8080/ask/think --data-urlencode "form=Write the sum step by step, then the total alone on the last line." | jq -r .answer
+```
+
+```text
+Adults: 2 × 120 = 240 rupees
+Children aged 14 and 6: 2 × 60 = 120 rupees
+Child aged 3: 0 rupees
+Planetarium: 5 × 80 = 400 rupees
+Together: 240 + 120 + 0 + 400 = 760 rupees
+
+760 rupees
+```
+
+This is called a **chain of thought**. It is older than the option, and it also helps models that cannot think in secret.
+
+**When to use it.** Short facts and friendly answers need no thinking: `none` is quicker and cheaper. For a sum, a plan or a
+question with several conditions, try `low` first, and measure before you pay for more. A sum that must always be right
+belongs in your own Java code. Chapter 7 shows how the model can call it.
+
+**Three things to know before you switch it on:**
+
+- **No temperature.** With `temperature(0.2)` in the same request, the model refuses: "Unsupported value: 'temperature' does
+  not support 0.2 with this model. Only the default (1) value is supported."
+- **The ceiling counts the thoughts, too.** We allowed 30 tokens in all, and got an empty answer, three times out of three.
+  The finish reason was `length`, and all 30 tokens were hidden ones.
+- **Elsewhere it is on by default.** OpenAI's own default for this model is `medium`. The LabBox gateway sends `none` for you.
+  With your own key, `spring.ai.openai.chat.reasoning-effort=none` in `application.properties` does the same. Otherwise your
+  temperature fails, and so do the tools of chapter 7: over this interface the model takes tools only with `none`.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 The system prompt grows from 80 tokens to 850 tokens (you added long rules and examples). Visitors ask 100,000 short
@@ -267,14 +379,16 @@ not just tidy; they are cheaper.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-An answer ends in the middle of a sentence, and its finish reason is `length`. What happened?
+A model may think before it answers, and its ceiling is 30 tokens. The answer comes back empty, and its finish reason is
+`length`. What happened?
 :::
-- [x] It reached the maxTokens ceiling and was stopped
-- [ ] The model had nothing more to say about the question
-- [ ] The network dropped the last part of it on the way
+- [x] Its hidden thoughts used up the whole ceiling
+- [ ] The model found no answer to the question
+- [ ] The network lost the answer on the way back
 :::explain
-`length` means the ceiling cut it. Raise maxTokens, or ask for shorter answers in the prompt. `stop` means the model
-finished by itself.
+`length` means that the ceiling cut it. Hidden thoughts count as output, and here they took everything, so nothing was left
+for the answer. Raise the ceiling, or ask for less effort. (Without thinking, the same finish reason comes with an answer that
+ends in the middle of a sentence.) `stop` means that the model finished by itself.
 :::
 :::
 
@@ -302,11 +416,6 @@ only the hard requests to a big one.
 **Speed has three parts.** Time to the **first token** (how soon anything appears), tokens per second (how fast the
 rest arrives), and the answer's length. Streaming (chapter 4) hides the second; short answers cut the third.
 
-**Models that think first.** Many newer models can **reason**: they write hidden thoughts before the answer, and you pay
-for those tokens too. In Spring AI the option is `reasoningEffort`. While a model of OpenAI reasons, a temperature in the
-same request can make it fail with an error. The LabBox gateway switches the reasoning of `ai-chat` off, which keeps the
-answers quick and cheap, and lets your temperature work.
-
 **Other options.** `topP` is another way to limit randomness (use temperature or topP, not both). `stop` sequences end
 the answer at a chosen text. `presencePenalty` and `frequencyPenalty` discourage repeating words; not every model takes
 them, and this course's model does not. Each provider has its own options class (`OpenAiChatOptions`,
@@ -322,7 +431,8 @@ You can now:
 - explain temperature, and choose it for facts (low) or ideas (high);
 - cap answers with maxTokens, and recognise a cut answer by `finish_reason` = `length`;
 - set options per request with `.options(OpenAiChatOptions.builder()...)` or for the whole app in properties;
-- read the answer and its token usage from a `ChatResponse`, and turn tokens into money.
+- read the answer and its token usage from a `ChatResponse`, and turn tokens into money;
+- let a model think first with `reasoningEffort`, or ask for the steps in plain words, and say what both cost.
 
 Next, chapter 4: streaming, so visitors see the answer as it is written instead of waiting for all of it.
 

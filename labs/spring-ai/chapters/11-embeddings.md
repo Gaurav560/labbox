@@ -203,6 +203,36 @@ The winning scores, in the same order, were 0.367, 0.468, 0.546 and 0.536.
 "The Earth spins" found the pendulum, whose description says "as the Earth rotates". "Electricity with my legs" found
 the bicycle, which says "pedal". A keyword search would have missed both. This is **semantic search**, and it is the
 "retrieval" in the retrieval-augmented generation of chapter 14.
+
+**Alike is not the same.** Now three more questions. Each is compared with "What does a ticket for a child cost?".
+`AlikeController.java` embeds the two sentences and calls your `Similarity.cosine`:
+
+```bash run
+for b in "How much do children pay?" "What is the price for kids?" "What does a ticket for an adult cost?"; do echo "$(curl -sS -G localhost:8080/alike --data-urlencode "a=What does a ticket for a child cost?" --data-urlencode "b=$b")  $b"; done
+```
+
+```text
+0.683  How much do children pay?
+0.659  What is the price for kids?
+0.818  What does a ticket for an adult cost?
+```
+
+The first two ask for the same price in other words. The third asks for another price, and yet it scores highest: it has the same
+topic, and almost the same words. ("When are you open on Monday?" and "When are you **closed** on Monday?" even got 0.923.)
+
+These numbers decide how far you can trust a **semantic cache**. That is a store of old answers. Each answer is kept together
+with the embedding of its question. A new question that is alike enough gets the old answer, and no model is called, which saves
+time and money. But which score is "alike enough"? At the museum an adult pays 120 rupees and a child 60:
+
+| Limit | "How much do children pay?" | "What does a ticket for an adult cost?" |
+|---|---|---|
+| 0.95 | a new call, nothing saved | a new call, and the right price |
+| 0.80 | a new call, nothing saved | the child's price: 60 rupees, **wrong** |
+| 0.65 | the kept answer: 60 rupees, right | the child's price: 60 rupees, **wrong** |
+
+No limit lets the first question in and keeps the second one out. So use a semantic cache where a near miss does no harm, for
+questions such as "What is a pendulum?". For prices, opening hours and everything personal, give an old answer only when the
+question is exactly the same.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -253,10 +283,14 @@ quality with a smaller index.
 **Choosing a model.** Embedding models differ in quality per language and domain. Open models (run with Ollama or
 Spring AI's ONNX Transformers support) can run on your own servers, with no per-token cost.
 
-**What they cannot do.** Embeddings capture the topic, not the logic. We measured "We are open on Mondays" against "We are not
-open on Mondays": 0.87, although one says the opposite of the other. "Tickets for children" and "Tickets for adults" got 0.84.
-Numbers and exact names are weak points, too. That is why good systems combine semantic search with keyword search and filters,
-and why a model still has to read the text that was found.
+**What they cannot do.** Embeddings capture the topic, not the logic, as you saw with the two ticket prices. We measured "We are
+open on Mondays" against "We are not open on Mondays", too: 0.87, although one says the opposite of the other. Numbers and exact
+names are weak points as well. That is why good systems combine semantic search with keyword search and filters, and why a model
+still has to read the text that was found.
+
+**A semantic cache in Spring AI.** It is an advisor, `SemanticCacheAdvisor`, and it keeps its answers in Redis, a fast data store
+that your lab machine does not have. Its limit is 0.95 unless you change it, and it brings an embedding model made for comparing
+questions. It also asks you for a *scope*: who may share an answer with whom, so that one person's answer never reaches another.
 
 **Where else they are used.** Recommendations ("visitors who liked this also liked"), duplicate detection, clustering
 questions to see what visitors ask most, and classifying text without training a model.
@@ -268,7 +302,8 @@ You can now:
 - explain embeddings: text turned into a vector, where similar meanings land close together;
 - compute cosine similarity, by hand and in Java, and read what its values mean;
 - embed one text or many in one request with Spring AI's `EmbeddingModel`;
-- find the nearest exhibit by meaning: semantic search, the base of retrieval.
+- find the nearest exhibit by meaning: semantic search, the base of retrieval;
+- say why a high score does not promise the same answer, and where a semantic cache is safe.
 
 Next, chapter 12: storing many embeddings in a vector store, and searching them in one call.
 

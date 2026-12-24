@@ -51,7 +51,8 @@ are the unit sessions count and keep, so a window never cuts an answer away from
 :::
 
 :::step{type=example title="Worked example: the session service and the session advisors" file="06-memory/src/main/java/com/atlas/SessionConfig.java" line="13"}
-Two pieces work together.
+Two pieces work together. Both are libraries of their own, `spring-ai-session` and `spring-ai-session-advisor`; this
+chapter's `pom.xml` has them beside the model starter.
 
 **The `SessionService`** stores sessions. Atlas keeps them in memory, configured in `SessionConfig.java`:
 
@@ -109,7 +110,8 @@ The staff helper above has both parts. Replace its fixed desk by the visitor.
 
 The usual slips:
 
-- Only the first of the two changes: every call then fails with the "No session ID found" error above.
+- Only the first of the two changes: every call then fails. The visitor sees a status 500, and the reason, the "No session
+  ID found" line above, stands in Terminal 1.
 - `"visitor"` in quotes: that is one fixed name. All visitors share it, and Sam would see Ria's name.
 
 Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
@@ -176,7 +178,9 @@ SessionAdvisors.builder(sessions)
         .build()
 ```
 
-The advisor looks at the trigger after every answer, so the visitor never waits for it.
+The advisor looks at the trigger after every answer, before it hands the answer on. Cutting a window is a matter of
+milliseconds. A summary is one more model call, and the visitor who set it off waits for that call too. (The "Go deeper"
+step shows how to move it into the background.)
 
 Compaction never deletes anything: the older events stay in the session's log (for audits, or for search with Spring
 AI's recall tool); they just leave the view that is sent to the model.
@@ -256,7 +260,42 @@ share them. For production there is a JDBC repository:
 | JDBC (`spring-ai-starter-model-session-jdbc`) | in PostgreSQL, MySQL, MariaDB, Microsoft SQL Server, H2 or HSQLDB | several servers, history that must survive restarts |
 
 With the JDBC starter on the class path, Spring Boot creates the `SessionService` for you on the application's
-database, and your advisor code stays the same.
+database. The bean in `SessionConfig` goes, and the rest of your code stays the same.
+
+There is no database in your lab machine, so this part is for a project on your own computer. Besides the starter you need the
+driver of your database. For PostgreSQL:
+
+```xml
+<dependency>
+  <groupId>org.springframework.ai</groupId>
+  <artifactId>spring-ai-starter-model-session-jdbc</artifactId>
+</dependency>
+<dependency>
+  <groupId>org.postgresql</groupId>
+  <artifactId>postgresql</artifactId>
+  <scope>runtime</scope>
+</dependency>
+```
+
+The starter reads the usual `spring.datasource.*` settings. It creates its tables by itself only in an embedded database such as
+H2. For PostgreSQL or MySQL add one line to `application.properties`, or run the script that lies in the library
+(`schema-postgresql.sql` and its sisters) with your migration tool:
+
+```properties
+spring.ai.session.repository.jdbc.initialize-schema=always
+```
+
+We tried it with this chapter's app, PostgreSQL 19 and a small model on our own computer. Ria introduced herself. Then we
+stopped the app, started it again, and she asked for her name. This time it was still there. The conversation is now a table
+that any SQL tool can read:
+
+```text
+ session_id | message_type |                   text
+------------+--------------+------------------------------------------
+ ria        | USER         | Hi, I am Ria, and I love dinosaurs.
+ ria        | ASSISTANT    | Hi Ria! I'm glad you love dinosaurs. The
+ ria        | USER         | What is my name, and what do I love?
+```
 
 **Privacy.** Conversations can contain names, ages, worries. A session expires, by default after 60 days, but expired does
 not mean deleted: nothing removes old sessions by itself. Your app has to call
@@ -291,10 +330,27 @@ part of the prompt.
 :::
 
 :::step{type=deep-dive title="Go deeper: summaries, token windows and long memory"}
-**Summarise instead of dropping.** A summarising compaction strategy asks the model for a short summary of the older
-turns ("Ria, 9, likes space, has seen the pendulum") and keeps it in the view, with the last few turns in full. It costs
-one extra model call now and then (`asyncCompaction(true)` makes it happen after the answer is sent), and keeps the
-important facts.
+**Summarise instead of dropping.** A window forgets. We told Atlas "My name is Ria and I am 9." and "I like space.", asked
+seven questions about science, and then "What is my name, and how old am I?" The answer: "I don’t know your name or age."
+A **summariser** asks the model to sum up the turns that leave the view, and puts the summary in front of the last turns:
+
+```java
+.compaction(new TurnCountTrigger(8), WindowCompactionStrategy.builder()
+        .lastTurns(4)
+        .summarizer(ChatModelSummarizer.builder(chatModel).build())   // the ChatModel comes through the constructor
+        .build())
+```
+
+Know two things before you use it:
+
+- **Somebody waits.** Our answers took about 1.4 seconds. The ninth, which set off the summary, took 2.7 to 3. With
+  `.asyncCompaction(true)` on the `SessionAdvisors` builder the summary is written after the answer has gone out, and the
+  ninth took 1.4 seconds like the others. The price: the summary was not ready for the tenth question, which still carried
+  the whole conversation.
+- **A summary is a weak memory for facts.** Ours all said that Ria is 9 and likes space. Yet asked for her name, Atlas gave
+  it in only three of six conversations. What must not be lost, a name or an allergy, belongs in a field of your own, and
+  your code writes it into the system prompt. With the line "The visitor is called Ria and is 9 years old." there, the
+  answer was right 10 times out of 10.
 
 **Count tokens, not turns.** Ten one-word turns and ten long ones cost very different amounts. A
 `TokenCountTrigger.builder().threshold(4000).build()` and a window with `tokenBudget(4000)` keep the view within a token

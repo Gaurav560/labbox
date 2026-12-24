@@ -1,0 +1,309 @@
+{
+  "lab": "spring-ai",
+  "chapters": [
+    {
+      "id": "structured",
+      "clarity": 5,
+      "depth": 4,
+      "interest": 5,
+      "task": 4,
+      "compared_with": "The Structured Output page of the Spring AI reference, and Craig Walls, Spring AI in Action (Manning). Clearer and more fun than both; the book goes further on describing fields and on handling a bad answer.",
+      "problems": [
+        {
+          "kind": "check too strict",
+          "severity": "medium",
+          "where": "chapters/05-structured.md:276",
+          "quote": "The record `Suggestions` stands ready at the top of the class. It wraps the list, as `Planets` does above.",
+          "what_happens": "I wrote a wrapper of my own, as the lesson's Planets example shows: record Picks(List<String> names). The endpoint then returns the right list, but Check refuses it: 'the model was not asked for the Suggestions shape. End the chain with entity(...)'. The code does end with entity(...). The same words come for .entity(List.class), the slip that the lesson itself names. (Only the TODO in the starter says 'as Suggestions'; the lesson never says that the field must be called exhibits.)",
+          "fix": "Accept every object schema with one list of strings, and let the pretend model fill the name it finds there. If that is too much: for a chain that already ends with entity(...), answer 'use entity(Suggestions.class): the request asked for another shape'."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/05-structured.md:116",
+          "quote": "Write the request as a prompt template with the placeholder `{minutes}`, as you did for `{age}` in chapter 2.",
+          "what_happens": "I left out .param(...) on purpose, a typical slip. The text {minutes} then goes to the model as it stands, and Check says 'the request should say how long the tour may take (60 minutes here)'. The learner looks at a text that does say {minutes} minutes, and does not see what is missing. The same for {interest}.",
+          "fix": "When the request still holds {minutes} or {interest}, let Check say it: 'the placeholder was never filled, add .param(...)'."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/05-structured.md:108",
+          "quote": "Field names in the record become field names in the JSON, so name them for the model to understand: `minutes` says more",
+          "what_happens": "The lesson stops at the name. The usual next step, a description on the field, is missing in the whole course. I tried @JsonPropertyDescription on gallery with this version: it arrives in the schema as 'description'. Good books teach it right here.",
+          "fix": "Two sentences and one line of code: @JsonPropertyDescription(\"the gallery's name, exactly as in the list\") String gallery."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/05-structured.md:325",
+          "quote": "instructions insist on \"no explanations\", and why production code catches the exception",
+          "what_happens": "Nothing shows which exception to catch, or what the website should get then. Both errors of this chapter (StreamReadException and MismatchedInputException) are Jackson exceptions, and a learner cannot know that they share one parent.",
+          "fix": "Four lines in the deep dive: try, catch JacksonException, and return something that the website knows, such as a plan with no stops."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/05-structured.md:48",
+          "quote": "(Spring's own",
+          "what_happens": "'Spring's own chapters use records for request and response bodies too': which chapters? I read it twice. It means the Spring Boot course.",
+          "fix": "Write: the Spring Boot course uses records for request and response bodies, too."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/05-structured.md:268",
+          "quote": "Your method still returns a plain list. Only the model sees the object around it.",
+          "what_happens": "After the right answer Check says 'A List<String> straight from the model'. That is the opposite of what the lesson has just taught: the model wrote an object.",
+          "fix": "Say: the model wrote an object, and your method hands its list to the website."
+        }
+      ],
+      "commands": {"ran": 7, "worked": 7, "model_calls": 6},
+      "tasks": [
+        {"id": "tour_plan", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false},
+        {"id": "exhibit_list", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false}
+      ],
+      "different_answer": {
+        "task": "exhibit_list",
+        "what": "A wrapper record of my own (record Picks(List<String> names)), a system line for this call, the interest joined with +, the number written as 3, and limit(3) in Java. With the record Suggestions in its place the same code passed, also with useProviderStructuredOutput() and validateSchema(). A quite different tour_plan (other words, no template, provider switch) passed as well.",
+        "accepted": false,
+        "message": "Not yet: the model was not asked for the Suggestions shape. End the chain with entity(...): Spring AI then adds the JSON schema of the record, with its exhibits list, to the request."
+      },
+      "wrong_answer": {
+        "task": "exhibit_list",
+        "what": ".entity(List.class), the usual slip that the lesson names. (Other slips got good messages: content() in place of entity(...), the interest left out, 'some exhibits' in place of three.)",
+        "refused": true,
+        "message": "Not yet: the model was not asked for the Suggestions shape. End the chain with entity(...): Spring AI then adds the JSON schema of the record, with its exhibits list, to the request.",
+        "helps": false
+      }
+    },
+    {
+      "id": "memory",
+      "clarity": 4,
+      "depth": 4,
+      "interest": 4,
+      "task": 5,
+      "compared_with": "The Session Memory pages of the Spring AI 2.1 reference (overview, ChatClient, compaction, JDBC). The lesson explains the why far better and measures it; the reference is more exact about when a compaction runs and what a database needs. For the task score: the best exercises I know with automatic checks, and these messages are as good.",
+      "problems": [
+        {
+          "kind": "wrong fact",
+          "severity": "high",
+          "where": "chapters/06-memory.md:179",
+          "quote": "The advisor looks at the trigger after every answer, so the visitor never waits for it.",
+          "what_happens": "Not true with the code of this chapter. By default the compaction runs on the same thread, before the answer goes back to the visitor. I measured it with a strategy that takes 4 seconds: the answer that started it took 5.7 s, and 1.0 s with asyncCompaction(true). With the window of this chapter nobody notices the wait. With the summarising strategy, named a few lines above, the visitor waits for one more model call. The deep dive (line 296) and the official reference both contradict this sentence.",
+          "fix": "Write: The advisor looks at the trigger after every answer. Cutting a window takes no time that a visitor would notice. A summary is one more model call, and the visitor waits for it, unless you switch on asyncCompaction(true)."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/06-memory.md:258",
+          "quote": "With the JDBC starter on the class path, Spring Boot creates the `SessionService` for you on the application's",
+          "what_happens": "It sounds as if the starter were enough. The reference says that the tables are created by themselves only for an embedded database such as H2; on PostgreSQL or MySQL they are missing at first. (Read in the reference, not tried: the machine has no database.)",
+          "fix": "Add one sentence: on a real database run the library's schema script once, or set spring.ai.session.repository.jdbc.initialize-schema=always."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/06-memory.md:54",
+          "quote": "Two pieces work together.",
+          "what_happens": "The lesson never says where these classes come from. They are not part of the model starter: the pom of this chapter has spring-ai-session and spring-ai-session-advisor. Whoever builds this in a project of their own finds no class SessionAdvisors.",
+          "fix": "One line: both come from the dependencies spring-ai-session and spring-ai-session-advisor, see this chapter's pom.xml."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/06-memory.md:112",
+          "quote": "every call then fails with the \"No session ID found\" error above.",
+          "what_happens": "Terminal 2 shows only status 500, Internal Server Error. The sentence stands inside a long stack trace in Terminal 1, and the lesson does not say where to look.",
+          "fix": "Add: the visitor sees only a 500; the sentence is in Terminal 1."
+        },
+        {
+          "kind": "check too strict",
+          "severity": "low",
+          "where": "chapters/06-memory.md:296",
+          "quote": "(`asyncCompaction(true)` makes it happen after the answer is sent)",
+          "what_happens": "I added it to the right solution, and Check refused it three times out of three: 'after ten questions, the request still carries the oldest ones. Give the session advisors a compaction'. The compaction is there, but it comes a moment too late for the tenth question, because Check asks without a pause. The lesson's own loop does the same in the real app (374 tokens in for question 10).",
+          "fix": "Say in the deep dive that the cut then comes a moment later and that Check expects the default, or let Check wait a second before the tenth question."
+        }
+      ],
+      "commands": {"ran": 5, "worked": 5, "model_calls": 28},
+      "tasks": [
+        {"id": "session_memory", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false},
+        {"id": "memory_window", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false}
+      ],
+      "different_answer": {
+        "task": "session_memory and memory_window",
+        "what": "The advisors built once into a List<Advisor> field and added on each call with .advisors(memory), no defaultAdvisors at all, and session ids of my own (lobby- before the visitor's name, the same in forget). The session id set through the context key, and lastEvents(8) in place of lastTurns(4), passed as well.",
+        "accepted": true,
+        "message": "After ten questions, only the last four turns travel with the request (9 messages): a long conversation stops getting dearer."
+      },
+      "wrong_answer": {
+        "task": "memory_window",
+        "what": "The two numbers swapped: a trigger of 4 and a window of 8. (Also tried: \"visitor\" in quotes, and only the constructor changed. Both refused, each with a message that names the slip.)",
+        "refused": true,
+        "message": "Not yet: the conversation was cut at the right moment, but the window keeps another number of turns. Keep the last 4.",
+        "helps": true
+      }
+    },
+    {
+      "id": "advisors",
+      "clarity": 4,
+      "depth": 4,
+      "interest": 4,
+      "task": 4,
+      "compared_with": "The Advisors API page of the Spring AI reference. The lesson is easier and shows what really breaks (null, two calls of the chain, a replaced system message, the tool loop); the reference has the code for streamed answers, which is missing here.",
+      "problems": [
+        {
+          "kind": "broken",
+          "severity": "medium",
+          "where": "chapters/09-advisors.md:164",
+          "quote": "Prompt changed = request.prompt().augmentSystemMessage(system -> system.mutate()",
+          "what_happens": "I followed this example in LanguageAdvisor.java, and the project no longer compiled: 'cannot find symbol, class Prompt'. The starter file has no import for it, and no lesson names the package (only a file of chapter 8, BookingController.java, happens to import it). Check says only 'cannot find symbol', without the name of the class.",
+          "fix": "Put import org.springframework.ai.chat.prompt.Prompt; into the starter file (UsageAdvisor.java already comes with the import it needs), or name the package under the example."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/09-advisors.md:265",
+          "quote": "`CallAdvisor` wraps `.call()` only, so our meter would miss every streamed answer of chapter 4.",
+          "what_happens": "Mr. Kulkarni asked for a meter for every endpoint, and /stream is one of them. The lesson admits the hole and names two classes, but shows no code. This is the point where I would have opened another source.",
+          "fix": "About ten lines in the deep dive: adviseStream with ChatClientMessageAggregator, which counts the streamed answer into the same meter."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/09-advisors.md:100",
+          "quote": "A chain can run only once, and the app",
+          "what_happens": "'the app stops with No CallAdvisors available to execute': the app does not stop. This one request fails with a 500, and the sentence is in Terminal 1. A learner looks for a crashed app.",
+          "fix": "Write: and the request fails with ... (you find it in Terminal 1)."
+        }
+      ],
+      "commands": {"ran": 6, "worked": 6, "model_calls": 5},
+      "tasks": [
+        {"id": "usage_advisor", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false},
+        {"id": "language_advisor", "first_try": false, "tries": 2, "why_failed": "The lesson's example uses the type Prompt. The starter file has no import for it and no lesson names its package, so the project did not compile. With the import it passed at once.", "fault": "lesson", "used_hints": false}
+      ],
+      "different_answer": {
+        "task": "usage_advisor and language_advisor",
+        "what": "The meter as a BaseAdvisor with order 10 that counts in after(...), tokens in plus tokens out. The language line with the text form of augmentSystemMessage, given the old rules and the new line joined together. A new SystemMessage, a line break after the line, and no line break of my own passed as well.",
+        "accepted": true,
+        "message": "With lang=Marathi the system prompt gained one line; without it, nothing changed. An advisor that edits requests, for every endpoint at once."
+      },
+      "wrong_answer": {
+        "task": "language_advisor",
+        "what": "augmentSystemMessage(\"Answer in \" + language + \".\"), which replaces Atlas's rules. (Also tried: the old request returned, the line in front, chain.nextCall twice, null returned, only the answer's tokens counted. All refused, nearly all with a message that names the slip.)",
+        "refused": true,
+        "message": "Not yet: the language was added, but Atlas's own system prompt was lost. Add to the text of the system message; do not replace it.",
+        "helps": true
+      }
+    },
+    {
+      "id": "etl",
+      "clarity": 4,
+      "depth": 5,
+      "interest": 5,
+      "task": 5,
+      "compared_with": "The ETL Pipeline page of the Spring AI reference and the usual guides to chunking (Pinecone's, for example). They list more readers and more ways to split; none of them makes you read your own chunks, find the cut sentence, repair it with measured scores and choose a threshold from real numbers.",
+      "problems": [
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/13-etl.md:225",
+          "quote": "| and `withChunkOverlap(20)`: each chunk repeats the last 20 tokens of the one before",
+          "what_happens": "I read 'and ... and' as adding up, and put both lines into the builder. My chunk then started with 'The Life of Stars)' and scored 0.604, not what is printed. The last row means the overlap without the line above it: then I got the printed start, and 0.612.",
+          "fix": "Write the whole setting in every row: withChunkSize(100) and withChunkOverlap(20)."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/13-etl.md:39",
+          "quote": "Readers exist for many sources: plain text, JSON, Markdown, PDF (by page or by paragraph), HTML (with jsoup), and",
+          "what_happens": "Each of these readers needs a dependency of its own. The pom of this chapter has spring-ai-markdown-document-reader, and the lesson does not say so. Whoever tries the PDF reader in the same project finds no such class.",
+          "fix": "Name the dependencies once: spring-ai-markdown-document-reader, spring-ai-pdf-document-reader, spring-ai-tika-document-reader."
+        }
+      ],
+      "commands": {"ran": 4, "worked": 4, "model_calls": 101},
+      "tasks": [
+        {"id": "read_cards", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false},
+        {"id": "split_and_load", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false}
+      ],
+      "different_answer": {
+        "task": "read_cards and split_and_load",
+        "what": "Streams in place of the loop, a default reader config with the file name put into each document's metadata afterwards, split(...) in place of apply(...), store.write(...) in place of add(...). The better splitter settings of the lesson (at least 100 characters, an overlap of 20) passed as well.",
+        "accepted": true,
+        "message": "14 documents became 23 chunks of about 100 tokens, each still knowing its file, all in the store."
+      },
+      "wrong_answer": {
+        "task": "split_and_load",
+        "what": "The documents stored in place of the chunks. (Also tried: the documents returned, one config for all cards, no chunk size. All refused, each with a message that names the slip.)",
+        "refused": true,
+        "message": "Not yet: you made 23 chunks, but the store holds the 14 whole documents. Add the chunks to the store, not the documents.",
+        "helps": true
+      }
+    },
+    {
+      "id": "agents",
+      "clarity": 5,
+      "depth": 4,
+      "interest": 5,
+      "task": 4,
+      "compared_with": "Anthropic's essay Building Effective Agents and the Spring AI reference page that follows it. Easier to read than both, and it shows how the two workflows fail and how to repair them, which neither does. It codes two of the five patterns, and the agent itself gets one paragraph.",
+      "problems": [
+        {
+          "kind": "check too strict",
+          "severity": "medium",
+          "where": "chapters/19-agents.md:339",
+          "quote": "So a good loop has both reviewers. First Java, for everything that can be counted or compared: the number of words, a question mark at the",
+          "what_happens": "I did what the lesson recommends and put these tests in front of the reviewer. Check then refused the task that had passed before: 'the draft was never reviewed. Ask the REVIEWER for a Review of the draft.' The question mark alone causes it: with only the word count, or only the Markdown test, it passes. So the pretend drafts in Check seem to break the chapter's own rule, 'end with a question'. With the Java tests after the model's review it was refused too, with another message that does not fit.",
+          "fix": "Let the pretend drafts in Check follow the countable rules: end with a question mark, stay under 40 words, no Markdown."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/19-agents.md:265",
+          "quote": "Return a `Label` with the last draft and the number of drafts. These cases must work: approved at once gives 1 draft; rejected once gives",
+          "what_happens": "I returned the number of rewrites (0, 1, 2) with a loop that is otherwise right. Check said: 'after a rejected first draft, rewrite once and stop when the second is approved'. The loop did exactly that. Only the number was wrong, and the message does not say so.",
+          "fix": "When the text is right and only the number differs, say it: drafts is 1 here, and should be 2."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/19-agents.md:268",
+          "quote": "The usual slips:",
+          "what_happens": "Chapters 2 and 5 taught .user(u -> u.text(...).param(...)). Inside this loop it does not compile, because draft gets a new value: 'local variables referenced from a lambda expression must be final or effectively final'. The course asks only for classes, interfaces, lists and records, so some learners will not know what that means.",
+          "fix": "One more slip in the list: join the text with +, as the first draft does, or move the call into a small method that takes the draft."
+        },
+        {
+          "kind": "unclear",
+          "severity": "low",
+          "where": "chapters/19-agents.md:386",
+          "quote": "an agent: the model keeps calling tools until it can answer.",
+          "what_happens": "The chapter has just taught that a loop around a paid model always needs a second way out. For the agent's own loop it says nothing about one, although chapter 8 names the setting in half a sentence.",
+          "fix": "Add the limit here, for example spring.ai.tools.limits.max-total-tool-calls=10, and what happens when it is reached."
+        }
+      ],
+      "commands": {"ran": 8, "worked": 8, "model_calls": 26},
+      "tasks": [
+        {"id": "route_question", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false},
+        {"id": "improve_loop", "first_try": true, "tries": 1, "why_failed": "", "fault": "", "used_hints": false}
+      ],
+      "different_answer": {
+        "task": "improve_loop",
+        "what": "The loop with the Java reviewer that the lesson recommends (words, question mark, Markdown) in front of the model's review. Four other right answers passed: a for loop that does not review the third draft, the rules in the system prompts, the draft sent as an assistant message, and helper methods with templates.",
+        "accepted": false,
+        "message": "Not yet: the draft was never reviewed. Ask the REVIEWER for a Review of the draft."
+      },
+      "wrong_answer": {
+        "task": "improve_loop",
+        "what": "while (!review.approved()) without a limit. (Also tried: the feedback without the draft, the reviewer without the rules, one call for desk and answer, no desk prompt in the second call. All refused, each with a message that names the slip.)",
+        "refused": true,
+        "message": "Not yet: when the reviewer never approves, stop after 3 drafts.",
+        "helps": true
+      }
+    }
+  ],
+  "best_thing": "Everything is measured, and it is true. On my machine the tour cost 421 tokens with the schema in the prompt and 234 with the switch, the ticket chunk came first with 0.40, the 80-word panel got a label of 44 words that the reviewer approved, and the reviewer quarrelled about easy words. The course shows its failures and repairs them, and that is what made me go on.",
+  "weakest_thing": "Going one step further than the task. Check refuses the better review loop that the lesson itself recommends, and a wrapper record of one's own, both with messages about something else; and the example for the language advisor needs an import that nobody names.",
+  "world_class": "almost",
+  "why": "The explanations are as good as the best I know on Spring AI, and nine of ten tasks passed on the first try from the lesson alone. Three things stand between these chapters and a clear yes: one false sentence about who waits for a compaction, one example that does not compile in its starter file, and two places where Check refuses good code. In three chapters the depth also stops a step early: descriptions on fields, a meter for streamed answers, and the limit of a real agent's loop."
+}

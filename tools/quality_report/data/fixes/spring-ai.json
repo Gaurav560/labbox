@@ -73,7 +73,7 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/13-etl.md:161",
+   "where": "chapters/13-etl.md:197",
    "was": "a search right after 'Started' finds nothing or a wrong card, because the cards are still loading; the lesson did not say what that looks like",
    "now": "how long the ETL line takes (15 s measured) and what an early question shows (three zeros, and only the bicycle generator)",
    "kind": "stuck"
@@ -127,7 +127,7 @@
    "kind": "check too loose"
   },
   {
-   "where": "tests/memory/Ch06Check.java:108",
+   "where": "tests/memory/Ch06Check.java:123",
    "was": "another trigger or window passed",
    "now": "the ninth request must carry 8 turns and the tenth 4",
    "kind": "check too loose"
@@ -157,7 +157,7 @@
    "kind": "check too loose"
   },
   {
-   "where": "tests/structured/Ch05Check.java:98",
+   "where": "tests/structured/Ch05Check.java:147",
    "was": "a request without 'three' passed",
    "now": "the request must ask for three",
    "kind": "check too loose"
@@ -175,7 +175,7 @@
    "kind": "check too loose"
   },
   {
-   "where": "tests/agents/Ch19Check.java:192",
+   "where": "tests/agents/Ch19Check.java:213",
    "was": "a loop without the feedback, without the rules or without an end passed",
    "now": "router case BOOKING, rules, draft and feedback in the right calls, approval at once, and three drafts at most",
    "kind": "check too loose"
@@ -223,7 +223,7 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/06-memory.md:256",
+   "where": "chapters/06-memory.md:260",
    "was": "list of databases for the JDBC session store was incomplete; other wrong facts of the syllabus file at line 203",
    "now": "taken from the Spring AI 2.1 reference",
    "kind": "untrue"
@@ -253,7 +253,7 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/18-production.md:309",
+   "where": "chapters/18-production.md:310",
    "was": "nothing on what happens when the model is slow; Spring AI's retry properties do nothing for this model",
    "now": "new step 'Break it on purpose': timeout=300ms gives the visitor a 500 and four paid calls in the gateway's log; defaults 60 s and 3 retries, measured",
    "kind": "untrue"
@@ -307,7 +307,7 @@
    "kind": "model"
   },
   {
-   "where": "chapters/05-structured.md:243",
+   "where": "chapters/05-structured.md:272",
    "was": "'the bare list fails one time in three' was told as today's behaviour",
    "now": "true of the older model; today's did it 20 of 20 times, and two measured reasons to use a record all the same (strict mode refuses a bare list with 400)",
    "kind": "model"
@@ -343,7 +343,7 @@
    "kind": "model"
   },
   {
-   "where": "chapters/19-agents.md:177",
+   "where": "chapters/19-agents.md:178",
    "was": "the reviewer's old corrections (40 words) do not happen any more",
    "now": "real new failures: a price question goes to the booking desk 4 of 4 times, the reviewer never mentions drafts over 40 words, a sharper rule 12 of 12 right",
    "kind": "model"
@@ -395,6 +395,314 @@
    "was": "",
    "now": "dependency for the repair step (already in warm/pom.xml, so it builds offline)",
    "kind": "other"
+  },
+  {
+   "where": "chapters/06-memory.md:181",
+   "was": "HIGH: 'so the visitor never waits for it'. Compaction runs before the answer goes out, and the Go deeper step said the opposite",
+   "now": "Who waits, and for what: cutting a window takes milliseconds, a summary is one more model call. Measured in Go deeper: the ninth answer takes 2.7 to 3 s with a summary, 1.4 s with asyncCompaction(true)",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/memory/Ch06Check.java:111",
+   "was": "a right solution with asyncCompaction(true) was refused three times of three: the cut comes a moment after the answer",
+   "now": "Check waits for the background cut before it asks on. 10 variants tried: right ones pass, wrong triggers and windows are still refused",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "starter/09-advisors/src/main/java/com/atlas/LanguageAdvisor.java:7; chapters/09-advisors.md",
+   "was": "MEDIUM: the lesson's example uses the type Prompt; the starter had no import and no lesson named the package, so the first build failed",
+   "now": "import in the starter and the solution, and the package named under the example",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/agents/Ch19Check.java:135",
+   "was": "MEDIUM: the lesson recommends Java tests before the model's review, and Check then said 'the draft was never reviewed', because its pretend drafts broke the chapter's own rules",
+   "now": "the pretend drafts keep every rule that can be counted (question mark, words, no Markdown). 11 loops tried: Java tests before or after the review pass",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/structured/Ch05Check.java:76",
+   "was": "MEDIUM: a wrapper record of another name was refused with 'End the chain with entity(...)', which the code did already; .entity(List.class) got the same words",
+   "now": "Check reads the schema that the app sends, and answers in that shape, so every record with a list in it passes; a bare list, no schema, and a shape without a list each get a message of their own. 13 variants tried",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/structured/Ch05Check.java:104; chapters/05-structured.md",
+   "was": "a forgotten .param(...) got 'the request should say how long the tour may take'",
+   "now": "Check names the empty placeholder, and the lesson names the slip",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/structured/Ch05Check.java:169",
+   "was": "the message after a right answer said 'A List<String> straight from the model', the opposite of the lesson",
+   "now": "'The model wrote an object, and your method hands its list to the website'",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-structured.md:160",
+   "was": "descriptions on record fields stood nowhere in the course",
+   "now": "@JsonPropertyDescription in the main lesson, asked five times: gallery 'unknown' five times instead of an invented place",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-structured.md:405",
+   "was": "'production code catches the exception', without saying which one",
+   "now": "JacksonException, the parent of both, a try with a plan for the website, and how to cause it (maxTokens(25))",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-structured.md:48",
+   "was": "'Spring's own chapters use records': which chapters?",
+   "now": "the Spring Boot course is named; the package of ParameterizedTypeReference too",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/06-memory.md:265",
+   "was": "it sounded as if the JDBC starter were enough",
+   "now": "how-to for the learner's own computer, run by us with PostgreSQL 19: the starter, the driver (without it the app does not start), initialize-schema=always, and the conversation still there after a restart, shown as rows of the table",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/06-memory.md:54",
+   "was": "nothing said where SessionAdvisors comes from",
+   "now": "spring-ai-session and spring-ai-session-advisor are named",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/06-memory.md:113; chapters/02-prompts.md; chapters/09-advisors.md",
+   "was": "'the call fails with No session ID found': Terminal 2 shows only a 500",
+   "now": "where the sentence stands (Terminal 1). The same in chapter 2 (missing placeholder) and chapter 9 (a chain that runs twice; 'the app stops' was untrue)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-advisors.md:336",
+   "was": "the meter misses streamed answers, and the lesson only named two classes",
+   "now": "the method with ChatClientMessageAggregator, tried by us: one streamed question, 1 call and 137 tokens",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-etl.md:261",
+   "was": "rows of the splitter table began with 'and', and were read as adding up",
+   "now": "every row has its full setting",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-etl.md:39",
+   "was": "readers were listed without their dependencies",
+   "now": "table: source, dependency, reader, and what one document is",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/agents/Ch19Check.java:147; chapters/19-agents.md",
+   "was": "0, 1, 2 rewrites in place of 1, 2, 3 drafts got a message about the loop",
+   "now": "a message about the number; the task says 'the first one included'",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/19-agents.md:274",
+   "was": ".param(...) inside the loop does not compile, and the lesson did not say so",
+   "now": "named among the slips, with the compiler's own words and the way out",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/19-agents.md:384; chapters/08-tool-safety.md",
+   "was": "nothing on the limit of an agent's own loop",
+   "now": "tried: max-total-tool-calls=2 throws, with RETURN_ERROR_RESPONSE the model says what is missing (part of the new step). Chapter 8 points to it",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-prompts.md:223",
+   "was": "'Spring AI refuses to send it' holds only when another placeholder has a value",
+   "now": "both cases tried and told, also under the notes page",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-vector-store.md:177",
+   "was": "'your code stays as it is' with pgvector: the table is not made by itself, the chapter's own SimpleVectorStore bean must go, and CardLoader stores every card again at each start (24 rows after two starts, tried)",
+   "now": "all three are said; an id made from the file name keeps it at 12 rows (tried)",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-evaluation.md:246",
+   "was": "the judges' package was not named",
+   "now": "named",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-options.md:130",
+   "was": "maxTokens works here only because the gateway translates it",
+   "now": "GPT-5 and GPT-6 models know maxCompletionTokens; what to write with an own key",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-tools.md:99",
+   "was": "older articles use ChatClient's toolCallbacks(...), deprecated since Spring AI 2.0",
+   "now": "half a sentence. All 20 starters and solutions compiled with warnings on: no deprecated call in them",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/run_checks.sh:99",
+   "was": "a learner's broken test in src/test would have stopped Check from compiling",
+   "now": "Check leaves the learner's own tests out",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-options.md:324",
+   "was": "seen in the last run of all commands: without thinking the sum was right 2 times of 5, and the new table said 0 of 10",
+   "now": "asked again, 60 times with none and 20 times each of the others; the lesson says that a right one is luck",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-tools.md:225",
+   "was": "'once the right one, and five times a wrong one' came from ten answers; the last run had three right totals of four",
+   "now": "asked forty times: 23 refusals, 9 right and 8 wrong totals; the lesson says what to do when no wrong one appears",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-evaluation.md:350",
+   "was": "'all wrong' came from ten answers; in the last run the bill was right, and the judge said NO",
+   "now": "asked thirty times: 27 wrong bills (NO 16 times), 3 right ones (NO 2 times); the text around the table follows",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-prompts.md:287; starter and solution/02-prompts/.../LabelController.java",
+   "was": "GAP: examples in the prompt were one paragraph in Go deeper",
+   "now": "NEW STEP with LabelController.java: a style in words against two examples, 20 answers counted each (title in stars 18 of 20 against 0 of 20)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-options.md:281; starter and solution/03-options/.../ThinkController.java",
+   "was": "GAP: reasoning models and effort were missing",
+   "now": "NEW STEP with ThinkController.java: a ticket sum, none 6 of 60 right, low 20 of 20, high 19 of 20, 'step by step' 20 of 20, with tokens, time and price, and three traps (temperature, the ceiling, OpenAI's default)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-advisors.md:222; starter and solution/09-advisors/src/test/java/com/atlas/AdvisorsTest.java",
+   "was": "GAP: tests with a fake model were one sentence",
+   "now": "NEW STEP with AdvisorsTest.java: three JUnit tests with a fake ChatModel in 4 seconds, broken on purpose; what such a test cannot tell; Testcontainers explained",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-etl.md:286; starter and solution/13-etl/.../EtlController.java",
+   "was": "GAP: metadata filters stood in Go deeper only",
+   "now": "NEW STEP: 'How old is it?' finds three wrong cards, with file=rajasaurus.md the right one; a glued filter text is tricked, the builder is not",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-production.md:362; starter and solution/18-production/.../SafeController.java, BrokenProvider.java",
+   "was": "GAP: no plan for a provider that fails",
+   "now": "NEW STEP with SafeController.java and BrokenProvider.java: retries and growing pauses watched, 429, 500, 503, 400 and 401 compared, a second model, a sentence and a 503 for the visitor",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/19-agents.md:348; starter and solution/19-agents/.../PlanController.java",
+   "was": "GAP: the agent itself got one paragraph",
+   "now": "NEW STEP with PlanController.java: a visit planner with four tools, one of them a subagent; four questions, four different ways; limits tried",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-evaluation.md:174; starter and solution/16-evaluation/.../RerankController.java",
+   "was": "GAP: re-ranking was one sentence",
+   "now": "enlarged step with RerankController.java: 15 of 15 cards, no wrong chunk, about 640 tokens and one second more for each question",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/11-embeddings.md:207; starter and solution/11-embeddings/.../AlikeController.java; chapters/18-production.md",
+   "was": "GAP: the semantic cache was missing",
+   "now": "enlarged step with AlikeController.java: the adult's ticket scores 0.818 against the child's, the same question in other words 0.683, so no limit is safe",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/01-why-ai.md:341",
+   "was": "GAP: nothing on running the app without the lab; Ollama was one sentence in Go deeper",
+   "now": "enlarged step: the four settings for an own OpenAI key and for Ollama, tried by us with qwen3:1.7b (3.4 s and 21 s, and an invented price list)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/20-live.md:429",
+   "was": "GAP: the same for the finished Atlas",
+   "now": "Go deeper: the embedding model, and why the limit of 0.35 is wrong for another one (embeddinggemma: impossible questions score 0.36 to 0.45)",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-etl.md:88",
+   "was": "GAP: PDF and Word readers were only named",
+   "now": "enlarged step: how-to for the own computer with the real output of a PDF of two pages; Word in Go deeper",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-options.md:107",
+   "was": "GAP: the words 'context window' stood nowhere in the course, and attention only in the history of chapter 1",
+   "now": "enlarged step on maxTokens: two questions that differ in one word (12 of 12 right each), a third where the model fails (9 of 10), and the context window with this model's numbers",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-mcp.md:277; starter and solution/10-mcp/.../CityGuide.java",
+   "was": "GAP: the MCP client was a concept with settings, nothing to run",
+   "now": "enlarged step with CityGuide.java: a real client connects to the learner's own server, and its model uses the museum's tools next to one of its own (5 of 5 answers right). The classes come with the server's starter, so no new package",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-vector-store.md:152",
+   "was": "GAP: a real vector database stood in Go deeper only",
+   "now": "moved into the main lesson as a how-to for the learner's own computer, run by us with pgvector/pgvector:pg19: container, starter, four settings, what goes and what stays",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-rag.md:326",
+   "was": "GAP: a retriever of one's own was not mentioned",
+   "now": "the interface and what it is good for; one filter for one question",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-options.md:385",
+   "was": "a quick check asked again what the step before it had just said",
+   "now": "a question on hidden thoughts and the ceiling; the right option stays at the same place",
+   "kind": "quiz",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -404,20 +712,48 @@
    "why": "only read while the image is built, no learner sees it; a change means a rebuild of the image that mcp-servers and mcp-production build on"
   },
   {
-   "where": "chapters/20-live.md",
-   "what": "the learner report wishes a third task (streaming or query rewriting)",
-   "why": "no new tasks allowed tonight; query rewriting is a step that the learner builds and tries after the two tasks, and Check accepts both versions"
-  },
-  {
    "where": "chapters/*.md, notes pages",
    "what": "handwritten notes pages of some chapters hold numbers or stories of the older model",
    "why": "no new images allowed; where it matters, the caption says that the page is from the older model"
+  },
+  {
+   "where": "chapters/20-live.md, 08-tool-safety.md, 09-advisors.md",
+   "what": "a third task (streaming the finished Atlas, or a guard for streamed answers)",
+   "why": "no new tasks in this round; query rewriting and the misplaced guard are tried by hand in chapter 20, and Check accepts both versions"
+  },
+  {
+   "where": "chapters/15-vision.md, 18-production.md",
+   "what": "speech and making pictures; traces and dashboards",
+   "why": "they need paid models that the gateway does not offer, or new packages and services. They stay partly covered, with reasons in coverage_after/spring-ai.json, gaps_left"
+  },
+  {
+   "where": "chapters 01, 06, 09, 12, 13",
+   "what": "Ollama, sessions and vectors in PostgreSQL, Testcontainers, PDF and Word files are how-tos for the learner's own computer, not runs in the lab",
+   "why": "each needs a new package, image or service. All but Testcontainers were run by us before they were written down"
+  },
+  {
+   "where": "chapters/03-options.md, 18-production.md, 19-agents.md, 20-live.md",
+   "what": "16, 16, 17 and 16 steps, more than the 14 that are aimed at",
+   "why": "I found no step weak enough to give up for the new ones. Paragraphs of Go deeper and one quick check made room instead, and the minutes went up"
+  },
+  {
+   "where": "lab.yaml, chapters agents, production, live",
+   "what": "60 minutes is the most that validate allows; chapter 19 needs a little more now",
+   "why": "a limit of the platform"
   }
  ],
  "report_was_wrong": [
   {
    "what": "chapters/15-vision.md: warn when the picture sent is wider than 512 pixels (right for the older model)",
    "evidence": "with gpt-6-luna the pendulum was named 0 of 6 times at 512 and at 640 pixels, and 6 of 6 times at 768 and 1024; so the helper and Check use 1024 now"
+  },
+  {
+   "what": "round 2, coordinator's note: BookingController.java line 85 uses ChatClient's deprecated toolCallbacks(...)",
+   "evidence": "line 85 is ToolCallingChatOptions.builder().toolCallbacks(...), which is not deprecated and has no tools(...). The ChatClient in the same file (line 67) uses tools(...) already. All 20 starters and solutions compiled with deprecation warnings on: none; a planted deprecated call was found"
+  },
+  {
+   "what": "round 2: newterm.py names chapter rag, scene 9 'Two honest failures'",
+   "evidence": "false alarm: 'exhibits' stands inside a question that curl sends; the command uses no file, so it needs no folder"
   }
  ],
  "outside": [
@@ -510,17 +846,24 @@
   "validate": "✓ spring-ai, 1 of 1 labs valid (strict, after the last edit)",
   "test_lab": "all 20 chapters: starter 0/2, solution 2/2. Two runs: chapters 1 to 16 (1 to 15 green, evaluation stopped on a compile error in its check, repaired), then chapters 16 to 20: '✓ spring-ai: starter fails every task, solution passes every task'. No code of chapters 1 to 15 changed after its run",
   "cmds": "147 commands of all 20 chapters, none with an exit code other than 0; the Check at the end of each chapter: all 40 tasks pass. What differs is the wording of the model, times, ids and the order of keys. The runner cannot do three things that the lesson asks for, so these were tried by hand: wait for the ETL line in chapter 13, change ROUTER in chapter 19 ('The wrong desk'), change the guard and the retrieval in chapter 20 ('Break it on purpose', 'Repair it')",
-  "answers_tried_by_hand": "about 200 right and wrong answers pressed with Check in chapters 4 to 20: right ones pass, every slip that a lesson names is refused with its own message. Lobby page of chapter 20 tested in Chrome. Files solved with the old release beside today's untouched starter files: Check passes in all 20 chapters"
+  "answers_tried_by_hand": "about 200 right and wrong answers pressed with Check in chapters 4 to 20: right ones pass, every slip that a lesson names is refused with its own message. Lobby page of chapter 20 tested in Chrome. Files solved with the old release beside today's untouched starter files: Check passes in all 20 chapters",
+  "round_2": {
+   "validate": "✓ spring-ai, 1 of 1 labs valid (strict, 12:39 on 24 December, after the last edit)",
+   "test_lab": "all 20 chapters, 10:24 to 10:30 on 24 December: starter 0/2, solution 2/2. Last line: '✓ spring-ai: starter fails every task, solution passes every task'. No code and no check changed after it began, only lesson text (chapters 1, 3, 7, 16, 20) and the minutes in lab.yaml",
+   "cmds": "the 17 changed chapters, finished at 11:06, before the pause: 'spring-ai: 141 commands; need the real model 2; to look at 1; lost folder 0; shown output lines matched 289/358 = 81%'. The one to look at was Check in chapter 10: Docker did not answer within 60 seconds on the busy computer (the platform's commit 2a65e2a3 repairs that). Chapter 10 again, alone, 11:08: 'spring-ai: 8 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 7/8 = 88%'. So all 166 recorded steps of the 20 chapters end without an error, and Check passes in all 20. After the pause every command of today's chapters was compared with that run: none is missing. What differs is the model's wording, times and ids, and searches that the runner sends before the ETL line (chapters 13, 16, 20), which the lessons tell the learner to wait for",
+   "answers_tried_by_hand": "chapter 5: 13 variants, 6: 10, 8 and 9 and 18 as well, 19: 11 loops; right ones pass, wrong ones get a message that fits. Files solved before this round, put beside today's starter files: Check passes in the 11 chapters whose checks or shared files changed (22 tasks)"
+  }
  },
  "quiz": {
   "questions": 60,
   "longest_right_before": 56,
-  "longest_right_after": 4,
+  "longest_right_after": 5,
   "places_after": [
    20,
    20,
    20
   ]
  },
- "model_spend_note": "The test account shows 512,012 tokens on 23 December and 279,946 on 24 December (until 01:54 UTC), and other people's runs are in it too. So at most 0.8 million tokens, roughly 10 to 15 cents (estimated from the prices of gpt-6-luna, not read from a bill). Checks never called a real model"
+ "model_spend_note": "The test account shows 512,012 tokens on 23 December and 279,946 on 24 December (until 01:54 UTC), and other people's runs are in it too. So at most 0.8 million tokens, roughly 10 to 15 cents (estimated from the prices of gpt-6-luna, not read from a bill). Checks never called a real model",
+ "round2_model_spend_note": "About 530,000 tokens and 5 cents, read from the gateway's own records (24 December, from 02:00 UTC on). Both rounds together: 18 cents on this test account, other people's runs included. Checks never called a real model"
 }

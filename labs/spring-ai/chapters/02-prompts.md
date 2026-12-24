@@ -218,9 +218,11 @@ chat.prompt()
 the wording in one readable piece, and they make it obvious which parts come from outside, which matters for
 safety (chapter 17).
 
-**Check yourself:** what happens if the template has `{age}` but you forget `.param("age", age)`? (Spring AI refuses to
-send it. We tried: `IllegalStateException: Not all variables were replaced in the template. Missing variable names
-are: [age].` Nothing reached the model. Sending "{age}" to the model would be worse.)
+**Check yourself:** a template has two placeholders, `{exhibit}` and `{age}`, and you forget `.param("age", age)`. What
+happens? (Spring AI refuses to send it: `IllegalStateException: Not all variables were replaced in the template. Missing
+variable names are: [age].` Nothing reaches the model. But forget **every** `.param(...)`, and no error comes. Without a
+single value Spring AI does not look for placeholders at all, and the model reads the text `{age}` as it stands. We tried
+both.)
 :::
 
 :::step{type=predict title="Guess first"}
@@ -248,7 +250,8 @@ that age, and return the answer's text.
 - Atlas's rules come along by themselves, because the system prompt is the `ChatClient`'s default.
 
 The usual slip: a name that does not match, such as `{age}` in the text and `"visitorAge"` in `.param(...)`. Spring AI
-then stops with the "Missing variable names are: [age]" error above.
+then refuses to send the prompt. The visitor sees only a status 500, and the reason, "Missing variable names are: [age]",
+stands in Terminal 1.
 
 Restart the app so that it runs your new code: **Ctrl+C** in Terminal 1, then
 
@@ -279,6 +282,68 @@ A Foucault pendulum is a long, freely swinging weight. As Earth turns beneath it
 
 "A heavy ball" and "spinning!" for the child; "a long, freely swinging weight" and "our planet rotates" for the adult. One
 template, one different value, another explanation. (Your words will differ.)
+:::
+
+:::step{type=try title="Show it an example" file="02-prompts/src/main/java/com/atlas/LabelController.java" line="38"}
+The museum needs new labels under its exhibits. The design team can describe its style in words: "short, clear and playful,
+and make visitors curious". It can also show two labels that hang in the museum already. Which works better?
+
+`LabelController.java` is in your folder, and it tries both. The system prompt is the same each time. The second way also
+sends two **examples**, as messages in front of the question:
+
+```java
+.messages(
+        new UserMessage("Prism room"),
+        new AssistantMessage("White light goes in, a rainbow comes out. Which colour bends the most?"),
+        new UserMessage("Whispering dishes"),
+        new AssistantMessage("Two dishes, fifteen metres apart. Can your friend hear you whisper?"))
+.user(exhibit)
+```
+
+The model never wrote these two labels. You write them in its name: a message with the `assistant` role looks like one of its
+own earlier answers, and the model goes on in the same way.
+
+Ask three times each. The app from your last task still runs, and it has both addresses:
+
+```bash run
+for way in words examples; do echo "with $way:"; for i in 1 2 3; do curl -sS --get localhost:8080/label/$way --data-urlencode "exhibit=Camera obscura"; echo; done; done
+```
+
+Three of our answers each:
+
+```text
+with words:
+**Camera obscura**
+Step inside a dark room and watch the outside world appear upside down. How can a tiny hole paint such a big picture?
+**Camera obscura**
+Step into a dark room and watch the outside world turn upside down. How can a tiny hole make such a big picture?
+**Camera obscura**
+Step inside a dark room and let light do a magic trick: the outside world appears upside down on the wall. How does a tiny opening make such a big picture?
+with examples:
+Step inside a dark room and watch the world turn upside down. How does light draw the picture?
+Step inside a dark room and watch the outside world turn upside down. How does a tiny hole make such a big picture?
+Step inside a dark room and watch the world turn upside down. How does a tiny hole make such a big picture?
+```
+
+A label printer would print the stars. We counted twenty answers each, for two exhibits:
+
+| | Words only | With two examples |
+|---|---|---|
+| has a title, in stars or with `#` | 18 of 20 | 0 of 20 |
+| length | 10 to 33 words, 23 on average | 9 to 23 words, 15 on average |
+| ends with a question | 16 of 20 | 15 of 20 |
+| tokens sent | 36 | 93 |
+
+Nobody wrote "no title" or "about 12 words". The model saw it. This is called **few-shot prompting**: a "shot" is an example,
+and a request without any is **zero-shot**.
+
+Now look at the third row. Both examples end with a question, and still five labels of twenty did not. Examples pull the model
+in a direction, and they do not force it.
+
+**A rule or an example?** For a slip that you can name, a rule is cheaper: with "No title, no Markdown, at most 15 words" in
+the system prompt, none of ten labels had a title either. An example is better for what is hard to put into words: a tone, a
+form, a borderline case. Start with two or three that differ from each other. They travel with every request, and you pay for
+them every time.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -313,10 +378,6 @@ the question that failed, and with all the others too.
 change to the prompt, and after every change of model. A fix for one question often breaks another, as the birthday wish
 showed. Ask each question several times, because answers vary. Chapter 16 turns this into automated tests.
 
-**Examples beat adjectives.** "Answer in a friendly tone" is vague. One example answer in the system prompt ("Visitor:
-Where is the pendulum? Atlas: In Gallery 2, next to the stairs. It swings all day!") shows the model exactly what you
-mean. This is called **few-shot prompting**.
-
 **Prompts are code.** Keep them in the code base (or in resource files), review changes, and test them. Spring AI can
 load a template from a file: `.user(new ClassPathResource("prompts/explain.st"))`.
 
@@ -332,11 +393,13 @@ You can now:
 - give a `ChatClient` a default system prompt with identity, style, what is allowed, what to do otherwise, and hard
   limits;
 - improve a prompt by testing it with real and awkward questions;
-- fill prompt templates with `.user(u -> u.text(...).param(...))`.
+- fill prompt templates with `.user(u -> u.text(...).param(...))`;
+- show the model a style with two or three examples in `.messages(...)`, and say when a plain rule is the better choice.
 
 Next, chapter 3: options that make answers steadier and shorter, and the tokens and money behind every answer.
 
 :::photo{src="/lesson-images/spring-ai/springai-02-notes.webp" alt="Sketchnote, Prompts that work (system prompts and templates): The system message holds your rules. The user message holds the visitor's words. Keep them apart. The flow: System: Atlas's rules, User: the question, Model, Assistant: the answer. What we found: an unclear rule failed 2 times out of 3; say what is allowed, and what to do otherwise; a placeholder without .param stops with an error; our 79-token prompt goes with every request." ai="true"}
-One page of notes for this chapter. (Its "2 times out of 3" and "79 tokens" were measured with the older model.)
+One page of notes for this chapter. (Its "2 times out of 3" and "79 tokens" were measured with the older model. And a
+placeholder without `.param` stops with an error only if another placeholder has a value.)
 :::
 :::

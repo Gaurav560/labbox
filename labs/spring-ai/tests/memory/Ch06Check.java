@@ -58,6 +58,20 @@ class Ch06Check {
         return out;
     }
 
+    /** The request that asked this question. (A summary that the learner's compaction asks for is a request of its own.) */
+    static JsonNode requestFor(String question) {
+        for (int i = AI.chatRequests.size() - 1; i >= 0; i--) {
+            var users = FakeOpenAi.texts(AI.chat(i), "user");
+            if (!users.isEmpty() && users.get(users.size() - 1).endsWith(question)) return AI.chat(i);
+        }
+        throw new IllegalStateException("the question '" + question + "' never reached the model");
+    }
+
+    /** How many earlier questions of the long conversation a request carries, besides the new one. */
+    static long earlier(java.util.List<String> turns) {
+        return turns.stream().filter(m -> m.startsWith("user: Question number ")).count() - 1;
+    }
+
     @Test
     void chatMemory() {
         R.task("session_memory", () -> {
@@ -93,9 +107,10 @@ class Ch06Check {
                 return;
             }
             for (int i = 2; i <= 9; i++) chat("long", "Question number " + i);
-            var ninth = turns(AI.chat(-1));
+            var ninth = turns(requestFor("Question number 9"));
+            Thread.sleep(1000);  // with asyncCompaction(true) the view is cut a moment after the answer
             chat("long", "Question number 10");
-            var t = turns(AI.chat(-1));
+            var t = turns(requestFor("Question number 10"));
             if (!t.contains("user: Question number 9")) {
                 R.fail("memory_window", "the conversation is not remembered yet, so there is no window to check. Do the session_memory task first.", "earlier questions in the request", t.toString());
                 return;
@@ -104,15 +119,15 @@ class Ch06Check {
                 R.fail("memory_window", "after ten questions, the request still carries the oldest ones. Give the session advisors a compaction: a TurnCountTrigger of 8 and a window of the last 4 turns.", "the last 4 turns, plus the new question", t.size() + " messages, starting with " + t.get(0));
                 return;
             }
-            if (ninth.size() < 17) {
-                R.fail("memory_window", "the conversation was cut too early. With 8 turns it is still short enough: the trigger fires only when there are more than 8.", "the ninth question carries all 8 turns before it", "it carried " + ninth.size() / 2);
+            if (earlier(ninth) < 8) {
+                R.fail("memory_window", "the conversation was cut too early. With 8 turns it is still short enough: the trigger fires only when there are more than 8.", "the ninth question carries all 8 turns before it", "it carried " + earlier(ninth));
                 return;
             }
-            if (t.size() != 9) {
-                R.fail("memory_window", "the conversation was cut at the right moment, but the window keeps another number of turns. Keep the last 4.", "the last 4 turns, plus the new question", t.size() / 2 + " turns, plus the new question");
+            if (earlier(t) != 4) {
+                R.fail("memory_window", "the conversation was cut at the right moment, but the window keeps another number of turns. Keep the last 4.", "the last 4 turns, plus the new question", earlier(t) + " turns, plus the new question");
                 return;
             }
-            R.pass("memory_window", "After ten questions, only the last four turns travel with the request (" + t.size() + " messages): a long conversation stops getting dearer.");
+            R.pass("memory_window", "After ten questions, only the last four turns travel with the request (" + t.size() + " messages" + (t.size() > 9 ? ", with your summary in front" : "") + "): a long conversation stops getting dearer.");
         });
     }
 }

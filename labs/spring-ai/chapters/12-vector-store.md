@@ -118,7 +118,7 @@ curl -sS -G localhost:8080/search --data-urlencode "q=Where is the pendulum?" | 
 Press **Check**.
 :::
 
-:::step{type=try title="Real searches, and one honest miss"}
+:::step{type=try title="Real searches, one honest miss, and a real database"}
 Four questions to the twelve cards:
 
 ```bash run
@@ -148,6 +148,55 @@ question was the right one, visitor-information, but with only 0.219.
 
 A whole card is often too big a unit. Chapter 13 repairs the ticket question by cutting the documents into smaller, focused
 pieces.
+
+**The same cards in PostgreSQL.** `SimpleVectorStore` forgets everything when the app stops, and pays for twelve embeddings at
+every start. A real museum keeps its vectors in a database. For most Spring teams that is PostgreSQL with the extension
+**pgvector**, because the vectors then live next to their other data. Your lab machine has no database, so this part is for your
+own computer, with Docker. Start the database there:
+
+```bash
+docker run -d --name museum-db -p 5432:5432 -e POSTGRES_PASSWORD=museum pgvector/pgvector:pg19
+```
+
+Add the starter to the `pom.xml`, and tell the app in `application.properties` where the database is:
+
+```xml
+<dependency>
+  <groupId>org.springframework.ai</groupId>
+  <artifactId>spring-ai-starter-vector-store-pgvector</artifactId>
+</dependency>
+```
+
+```properties
+spring.datasource.url=jdbc:postgresql://localhost:5432/postgres
+spring.datasource.username=postgres
+spring.datasource.password=museum
+spring.ai.vectorstore.pgvector.initialize-schema=true
+```
+
+With the last line Spring AI makes the table `vector_store` and its index by itself. Then delete `VectorStoreConfig.java`,
+because the starter brings a `VectorStore` of its own. `CardLoader` and `SearchController` need no change for that, since they
+only know the interface.
+
+We did that with this chapter's app, and the first search worked at once. Then we stopped the app, started it again, and asked
+"Has India been to the Moon?":
+
+```text
+{"file":"chandrayaan-3.md","score":0.5218381285667419}
+{"file":"chandrayaan-3.md","score":0.5218381285667419}
+```
+
+The same card twice, and 24 rows in the table instead of 12. A database remembers, and `CardLoader` adds all the cards at every
+start. The cure is an id that never changes, made from the name of the file. Then a second start replaces the old rows:
+
+```java
+String id = UUID.nameUUIDFromBytes(card.getFilename().getBytes(StandardCharsets.UTF_8)).toString();
+documents.add(new Document(id, text, Map.of("file", card.getFilename())));
+```
+
+After two starts with this line there were 12 rows, and one answer. (All cards are still embedded again at every start. Chapter 20
+says what a museum does about that. And the scores here are not those from above, because we tried this with another embedding
+model, `embeddinggemma`.)
 :::
 
 :::step{type=predict title="Guess first"}
@@ -195,10 +244,9 @@ scores, too. In chapter 16 you will measure how much.
 :::
 
 :::step{type=deep-dive title="Go deeper: real vector databases"}
-**PGvector.** For most Spring teams the first real vector store is PostgreSQL with the pgvector extension: your vectors
-live next to your other data, with transactions and backups you already have. Spring AI's `spring-ai-starter-vector-store-pgvector`
-creates the table and an **HNSW index**, which finds near neighbours among millions of vectors in milliseconds by
-checking only a small part of them.
+**The index.** `SimpleVectorStore` compares the question with every card. That is fine for twelve, and slow for a million. The
+starter for pgvector makes an **HNSW index**. It finds near neighbours among millions of vectors in milliseconds, because it checks
+only a small part of them. The price: now and then it misses one.
 
 **Filters.** `SearchRequest.builder().filterExpression("gallery == 'Space Gallery'")` searches only matching metadata,
 with the same portable expression syntax on every store.
@@ -217,7 +265,8 @@ You can now:
 - explain what a vector store is for: embed once, search many times, by meaning;
 - create `Document`s with metadata, and load them at start-up with `store.add(...)`;
 - search with `SearchRequest`: a query, `topK` and a `similarityThreshold`;
-- read real similarity scores, and explain why a big mixed document can be missed.
+- read real similarity scores, and explain why a big mixed document can be missed;
+- move the same code to PostgreSQL with pgvector on your own computer, without storing every card twice.
 
 Next, chapter 13: the ETL pipeline, to read, split and load documents properly.
 

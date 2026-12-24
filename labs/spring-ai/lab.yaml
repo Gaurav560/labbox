@@ -10,7 +10,7 @@ language: java
 track: ai
 tags: [java, spring-boot, ai]
 level: intermediate
-estimated_minutes: 995
+estimated_minutes: 1065
 cover_scene: "A friendly museum guide robot made of light standing in a science museum hall, with a planetarium dome and a swinging pendulum behind it."
 cover: cover.svg
 cover_credit: { by: "Logos: spring-ai", source: "Spring AI reference documentation" }
@@ -51,7 +51,7 @@ chapters:
 - id: why-ai
   title: Why AI in your app, and your first call
   file: chapters/01-why-ai.md
-  minutes: 50
+  minutes: 55
   folder: 01-why-ai
   part: First steps
   tasks:
@@ -78,7 +78,7 @@ chapters:
 - id: prompts
   title: Prompts that behave
   file: chapters/02-prompts.md
-  minutes: 50
+  minutes: 55
   folder: 02-prompts
   tasks:
   - id: system_prompt
@@ -104,7 +104,7 @@ chapters:
 - id: options
   title: Options, tokens and cost
   file: chapters/03-options.md
-  minutes: 45
+  minutes: 50
   folder: 03-options
   tasks:
   - id: chat_options
@@ -262,7 +262,7 @@ chapters:
 - id: advisors
   title: Writing your own advisor
   file: chapters/09-advisors.md
-  minutes: 50
+  minutes: 60
   folder: 09-advisors
   tasks:
   - id: usage_advisor
@@ -288,7 +288,7 @@ chapters:
 - id: mcp
   title: The Model Context Protocol
   file: chapters/10-mcp.md
-  minutes: 50
+  minutes: 55
   folder: 10-mcp
   tasks:
   - id: mcp_server
@@ -314,7 +314,7 @@ chapters:
 - id: embeddings
   title: Embeddings and similarity
   file: chapters/11-embeddings.md
-  minutes: 50
+  minutes: 55
   folder: 11-embeddings
   part: Knowledge
   tasks:
@@ -343,7 +343,7 @@ chapters:
 - id: vector-store
   title: Vector stores
   file: chapters/12-vector-store.md
-  minutes: 45
+  minutes: 50
   folder: 12-vector-store
   tasks:
   - id: add_documents
@@ -369,7 +369,7 @@ chapters:
 - id: etl
   title: Loading documents
   file: chapters/13-etl.md
-  minutes: 50
+  minutes: 55
   folder: 13-etl
   tasks:
   - id: read_cards
@@ -448,7 +448,7 @@ chapters:
 - id: evaluation
   title: Is Atlas right? Evaluation
   file: chapters/16-evaluation.md
-  minutes: 50
+  minutes: 55
   folder: 16-evaluation
   tasks:
   - id: retrieval_eval
@@ -501,7 +501,7 @@ chapters:
 - id: production
   title: Cost, speed and metrics
   file: chapters/18-production.md
-  minutes: 45
+  minutes: 60
   folder: 18-production
   tasks:
   - id: answer_cost
@@ -527,7 +527,7 @@ chapters:
 - id: agents
   title: Workflows and agents
   file: chapters/19-agents.md
-  minutes: 55
+  minutes: 60
   folder: 19-agents
   tasks:
   - id: route_question

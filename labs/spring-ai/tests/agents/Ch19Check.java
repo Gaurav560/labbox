@@ -130,14 +130,32 @@ class Ch19Check {
         });
     }
 
-    /** Asks for a label. The writer's drafts are "Draft 1", "Draft 2" and so on; the reviewer approves from the given draft on. */
+    static final String FEEDBACK = "The word rainbow is too hard. Use an easier one.";
+
+    /** The writer's n-th draft. It keeps every rule that Java can count, because the lesson recommends to test those first. */
+    static String draft(int n) {
+        return "Draft " + n + ": in the Prism room, white light turns into a rainbow. Which colour do you see at the top?";
+    }
+
+    static String asLabel(int n) {
+        return "{\"text\":\"" + draft(n) + "\",\"drafts\":" + n + "}";
+    }
+
+    /** True when the right draft came back and only the number is wrong; then it says so. */
+    static boolean onlyTheNumber(JsonNode label, int n) {
+        if (!draft(n).equals(label.path("text").asString("").strip()) || label.path("drafts").asInt() == n) return false;
+        R.fail("improve_loop", "the right label came back, but its number is wrong. Count every draft, the first one too.", "drafts: " + n, "drafts: " + label.path("drafts"));
+        return true;
+    }
+
+    /** Asks for a label. The writer writes draft(1), draft(2) and so on; the reviewer approves from the given draft on. */
     JsonNode label(int approvedFrom) throws Exception {
         AI.reset();
         AtomicInteger drafts = new AtomicInteger();
         AtomicInteger reviews = new AtomicInteger();
-        AI.script = b -> !isReview(b) ? FakeOpenAi.Reply.text("Draft " + drafts.incrementAndGet())
+        AI.script = b -> !isReview(b) ? FakeOpenAi.Reply.text(draft(drafts.incrementAndGet()))
                 : FakeOpenAi.Reply.text(reviews.incrementAndGet() >= approvedFrom ? "{\"approved\": true, \"feedback\": \"Good.\"}"
-                        : "{\"approved\": false, \"feedback\": \"Too long: cut it to 40 words.\"}");
+                        : "{\"approved\": false, \"feedback\": \"" + FEEDBACK + "\"}");
         return JSON.readTree(call("/agent/label", "exhibit", "Prism room"));
     }
 
@@ -167,7 +185,7 @@ class Ch19Check {
                 R.fail("improve_loop", "the reviewer rejected the first draft, and nobody rewrote it.");
                 return;
             }
-            if (!all(rewrite).contains("Too long: cut it to 40 words.")) {
+            if (!all(rewrite).contains(FEEDBACK)) {
                 R.fail("improve_loop", "the rewrite should include the reviewer's feedback, so the writer knows what to change.");
                 return;
             }
@@ -175,24 +193,27 @@ class Ch19Check {
                 R.fail("improve_loop", "the writer got the feedback, but not its last draft. Without it, it writes a new label instead of repairing this one.");
                 return;
             }
-            if (!"Draft 2".equals(second.path("text").asString("")) || second.path("drafts").asInt() != 2) {
-                R.fail("improve_loop", "after a rejected first draft, rewrite once and stop when the second is approved.", "{\"text\":\"Draft 2\",\"drafts\":2}", cut(second.toString()));
+            if (onlyTheNumber(second, 2)) return;
+            if (!draft(2).equals(second.path("text").asString("").strip())) {
+                R.fail("improve_loop", "after a rejected first draft, rewrite once and stop when the second is approved.", asLabel(2), cut(second.toString()));
                 return;
             }
             JsonNode atOnce = label(1);
-            if (!"Draft 1".equals(atOnce.path("text").asString("")) || atOnce.path("drafts").asInt() != 1 || AI.chatRequests.size() != 2) {
-                R.fail("improve_loop", "a first draft that is approved at once is finished: one draft, one review, no rewrite.", "{\"text\":\"Draft 1\",\"drafts\":1} after 2 calls", cut(atOnce.toString()) + " after " + AI.chatRequests.size() + " calls");
+            if (!draft(1).equals(atOnce.path("text").asString("").strip()) || AI.chatRequests.size() != 2) {
+                R.fail("improve_loop", "a first draft that is approved at once is finished: one draft, one review, no rewrite.", asLabel(1) + " after 2 calls", cut(atOnce.toString()) + " after " + AI.chatRequests.size() + " calls");
                 return;
             }
+            if (onlyTheNumber(atOnce, 1)) return;
             JsonNode never = label(50);
-            if (never.path("drafts").asInt() != 3 || AI.chatRequests.size() > 6) {
+            if (AI.chatRequests.size() > 6) {
                 R.fail("improve_loop", "when the reviewer never approves, stop after 3 drafts.", "3 drafts, at most 6 calls", never.path("drafts") + " drafts, " + AI.chatRequests.size() + " calls");
                 return;
             }
-            if (!"Draft 3".equals(never.path("text").asString(""))) {
-                R.fail("improve_loop", "when the reviewer never approves, return the last draft.", "Draft 3", cut(never.toString()));
+            if (!draft(3).equals(never.path("text").asString("").strip())) {
+                R.fail("improve_loop", "when the reviewer never approves, stop after 3 drafts and return the last one.", asLabel(3), cut(never.toString()));
                 return;
             }
+            if (onlyTheNumber(never, 3)) return;
             R.pass("improve_loop", "Write, review, rewrite: the writer gets the feedback and its last draft, and the loop always ends.");
         });
     }

@@ -155,7 +155,8 @@ takes two calls or more, a judge (chapter 16) is one more, and the agent workflo
 
 The cheapest and fastest call is the one you do not make. If a hundred visitors a day ask "When are you open?", keep the first answer
 and send the stored one again. That is **caching**. It suits answers that are the same for everybody, and you must throw them away when a card
-changes. Better still, the screen can show the opening hours without asking the model at all.
+changes. Compare the text of the questions, not only their meaning: chapter 11 showed how a semantic cache gives an adult the child's price. Better
+still, the screen can show the opening hours without asking the model at all.
 :::
 
 :::step{type=concept title="Metrics: watching Atlas all day"}
@@ -355,6 +356,114 @@ One try and three more are four calls. When Atlas stops waiting, the model does 
 slowest normal answer. Ours took 2.8 seconds, so `15s` is a sensible value for the lobby screen. With the 60 seconds of the default, a child could
 stand there for more than four minutes before the error comes.
 
+Stop the app with **Ctrl+C**.
+:::
+
+:::step{type=try title="A second model, and a kind sentence" file="18-production/src/main/java/com/atlas/SafeController.java" line="48"}
+So Atlas needs a plan for the minute when its model fails. Two given classes let you try one:
+
+- `BrokenProvider` plays a provider in trouble. Every call to it fails, with the status that stands in the address.
+- `SafeController` has the address `GET /ask/safe`. It asks the first model. If that fails, it asks a second one. If both fail, the
+  visitor gets a kind sentence.
+
+Start the app with the broken provider as its model. It answers 429, "too many requests":
+
+```bash run
+cd /workspace/18-production && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--spring.ai.openai.base-url=http://localhost:8080/broken/429/v1
+```
+
+First ask without a plan:
+
+```bash run
+curl -sS -G localhost:8080/ask --data-urlencode "q=Why is the sky blue?" -w '\nstatus %{http_code}, after %{time_total} seconds\n'
+```
+
+```text
+{"timestamp":"2026-12-24T04:08:29.243Z","status":500,"error":"Internal Server Error","path":"/ask"}
+status 500, after 3.818816 seconds
+```
+
+An error page, and only after four seconds. Terminal 1 shows where they went:
+
+```text
+  provider: call, answer 429
+  provider: call, 479 ms after the last one, answer 429
+  provider: call, 850 ms after the last one, answer 429
+  provider: call, 1714 ms after the last one, answer 429
+```
+
+These are the three retries again. Each pause is about twice as long as the one before. This is called **exponential backoff**: a provider
+that has too much to do gets more and more time to recover. (The library also takes a random bit off every pause. Otherwise all the apps in the
+world would knock again at the same moment.)
+
+Is a retry always right? We started the app with other numbers in the address:
+
+| The provider answers | It means | Calls | The visitor waits |
+|---|---|---|---|
+| 429 | too many requests | 4 | 4 to 5 seconds |
+| 500 or 503 | trouble on its side | 4 | 4 seconds |
+| 400 | your request is wrong | 1 | 0.7 seconds |
+| 401 | your key is wrong | 1 | 0.6 seconds |
+
+A wrong request stays wrong, however often you send it. The library knows that, and gives up at once.
+
+Now ask with the plan:
+
+```bash run
+curl -sS -G localhost:8080/ask/safe --data-urlencode "q=Why is the sky blue?" -w '\nstatus %{http_code}, after %{time_total} seconds\n'
+```
+
+```text
+Air scatters sunlight, and it scatters blue light more than most other colors. That scattered blue light reaches your eyes from all across the sky.
+status 200, after 4.258608 seconds
+```
+
+The first model failed four times, and then the second one answered. Its `ChatClient` is like any other. Only its model does not come from
+`application.properties`. You build it yourself, with its own address, key and name:
+
+```java
+OpenAiChatOptions options = OpenAiChatOptions.builder()
+        .baseUrl(baseUrl)
+        .apiKey(apiKey)
+        .model(model)
+        .maxRetries(1)
+        .build();
+ChatClient second = ChatClient.builder(OpenAiChatModel.builder().options(options).build())
+        .defaultSystem(RULES)
+        .build();
+```
+
+Give it the same rules as the first, or your visitors meet another Atlas on bad days. In this way one app can always work with several models: a
+small one for most questions and a large one for the hard ones, or two providers. (In this lab, both names lead to the same model.
+`lab requests` shows the second as `lab-chat`.)
+
+Four seconds is still a long time. With a second model behind it, the first one needs less patience. With
+`--spring.ai.openai.chat.max-retries=1` the same question took us 1.7 seconds.
+
+And if both fail? Break the second one, too:
+
+```bash run
+cd /workspace/18-production && mvn -q -o spring-boot:run -Dspring-boot.run.arguments="--spring.ai.openai.base-url=http://localhost:8080/broken/429/v1 --atlas.second.base-url=http://localhost:8080/broken/500/v1"
+```
+
+```bash run
+curl -sS -G localhost:8080/ask/safe --data-urlencode "q=Why is the sky blue?" -w '\nstatus %{http_code}, after %{time_total} seconds\n'
+```
+
+```text
+I cannot answer just now. Please ask at the front desk, or try again in a few minutes.
+status 503, after 4.583820 seconds
+```
+
+A sentence for people, and the status 503, "service unavailable", for programs.
+
+**The plan must not hide the trouble from you.** The visitors are content, and nobody notices that the key of the first provider is wrong. So write
+every failure to the log, as `SafeController` does, and watch the `error` tag of the metric.
+
+**A model can also stop for good.** In October 2026 OpenAI announced that `gpt-4o-mini` ends on 14 January 2027, and named `gpt-6-luna` as its
+successor. From that day on, a request for the old name fails. No retry helps, but a second model does, until you have changed the name and asked your
+golden set again (chapter 16).
+
 Stop the app with **Ctrl+C** when you are done.
 :::
 
@@ -427,7 +536,9 @@ You can now:
 - read an answer's usage from the response, and put a price on it;
 - explain the two times visitors feel, and what streaming and shorter answers do for each;
 - open Actuator's metrics, and read from them how much Atlas costs, how fast it is, and how often it fails;
-- choose a timeout, and say why one question can be paid for four times.
+- choose a timeout, and say why one question can be paid for four times;
+- tell failures that deserve a retry from those that do not;
+- let a second model answer when the first one fails, and give the visitor a kind sentence when both do.
 
 Next, chapter 19: workflows and agents, where one question becomes several model calls.
 

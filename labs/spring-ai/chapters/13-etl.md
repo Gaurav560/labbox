@@ -36,9 +36,20 @@ They fit together like functions: the official documentation writes a whole pipe
 vectorStore.accept(tokenTextSplitter.apply(reader.get()));
 ```
 
-Readers exist for many sources: plain text, JSON, Markdown, PDF (by page or by paragraph), HTML (with jsoup), and
-almost any office format (with Apache Tika). Transformers include splitters, a keyword enricher and a summary enricher
-that ask a model to label each chunk.
+Readers for plain text and JSON are built in. Every other source has a dependency of its own (group
+`org.springframework.ai`), and this chapter's `pom.xml` has the first one:
+
+| Source | Dependency | Reader |
+|---|---|---|
+| Markdown | `spring-ai-markdown-document-reader` | `MarkdownDocumentReader` |
+| PDF | `spring-ai-pdf-document-reader` | `PagePdfDocumentReader`: one document for each page |
+| Word, PowerPoint and many more | `spring-ai-tika-document-reader` | `TikaDocumentReader`: one document for the whole file |
+| web pages | `spring-ai-jsoup-document-reader` | `JsoupDocumentReader` |
+
+Whatever the source, a reader has the method `get()`, and it returns a list of `Document`s. So the rest of the pipeline never
+learns where the text came from.
+
+Transformers include splitters, and two enrichers that ask a model for keywords or a summary of each chunk.
 
 :::diagram{name="ai-etl"}
 This chapter's pipeline: the counts it prints, and the ticket question afterwards.
@@ -73,6 +84,31 @@ start of their text:
 
 The reader adds `category` and `title` by itself: the heading moves out of the text into the metadata. The `file` comes from us, and
 you are about to add it. These three documents are the first half of the repair for the ticket question.
+
+**And if the card is a PDF?** Then only the reader changes. This part is for a project on your own computer, because the PDF reader is
+not in the lab machine. Add its dependency (the Spring AI BOM in your pom knows the version), and put the file into
+`src/main/resources`:
+
+```xml
+<dependency>
+  <groupId>org.springframework.ai</groupId>
+  <artifactId>spring-ai-pdf-document-reader</artifactId>
+</dependency>
+```
+
+```java
+List<Document> pages = new PagePdfDocumentReader(new ClassPathResource("visitor-information.pdf")).get();
+```
+
+We made a PDF of two pages from the visitor card and read it like that:
+
+```text
+{page_number=1, file_name=visitor-information.pdf} | Visitor information Opening hours The museum is open from Tuesday
+{page_number=2, file_name=visitor-information.pdf} | Tickets and prices A museum ticket costs 120 rupees for adults, a
+```
+
+The PDF reader knows pages, not headings. So each document has a page number, and Atlas can later say "page 2" when it names its
+source.
 :::
 
 :::step{type=task task=read_cards title="Your turn: read the cards" file="13-etl/src/main/java/com/atlas/ExhibitEtl.java" line="43"}
@@ -220,9 +256,9 @@ Two settings of the builder repair that. We tried both, with the question "How l
 
 | Splitter | The chunk with the answer starts with | Score |
 |---|---|---|
-| `withChunkSize(100)` | "35 minutes. Planetarium tickets are" | 0.535 |
-| and `withMinChunkSizeChars(100)`: look for a full stop earlier | "Each show lasts 35 minutes." | 0.590 |
-| and `withChunkOverlap(20)`: each chunk repeats the last 20 tokens of the one before | "Stars) and 16:00 (Black Holes), from" | 0.617 |
+| `withChunkSize(100)`, as in your task | "35 minutes. Planetarium tickets are" | 0.535 |
+| `withChunkSize(100)` and `withMinChunkSizeChars(100)`: look for a full stop earlier | "Each show lasts 35 minutes." | 0.590 |
+| `withChunkSize(100)` and `withChunkOverlap(20)`: each chunk repeats the last 20 tokens of the one before | "Stars) and 16:00 (Black Holes), from" | 0.617 |
 
 An **overlap** is common with long documents: a sentence at a border is then complete in at least one chunk. It costs a little more,
 because the repeated text is stored and embedded twice.
@@ -245,6 +281,54 @@ No threshold is right for every question. We tried two more, and both found the 
 
 With a threshold of 0.35 Atlas will not see these two chunks. With a much lower one it would also get chunks about something else.
 That is a real choice, and in chapter 16 you will measure how often it goes wrong.
+:::
+
+:::step{type=try title="Search in one card only" file="13-etl/src/main/java/com/atlas/EtlController.java" line="39"}
+A girl stands in front of the skull of Rajasaurus, opens Atlas on her phone and asks: "How old is it?" She means the dinosaur.
+Your search does not know that:
+
+```bash run
+curl -sS -G localhost:8080/search --data-urlencode "q=How old is it?" | jq -c ".[] | {file, score, text: .text[0:80]}"
+```
+
+```text
+{"file":"camera-obscura.md","score":0.2289043175264296,"text":"The Arab scientist Ibn al-Haytham described it about a thousand years ago."}
+{"file":"mangalyaan.md","score":0.22797536206112656,"text":"Built to last six months, it kept working for about eight years, sending back ph"}
+{"file":"planetarium.md","score":0.2200025176010845,"text":"Gallery: Space Gallery (Gallery 1)The planetarium is a 15 metre dome with 120 re"}
+```
+
+Three cards, and none is the dinosaur's. No threshold can repair that, because the right chunk is not even in the list.
+
+But the museum knows where she stands. Next to every exhibit hangs a code for the phone, and each code can carry the name of its
+card. Every chunk carries that name too: it is the metadata `file` from your first task. So search only among the chunks of that
+card. This is called a **metadata filter**:
+
+```java
+search.filterExpression(new FilterExpressionBuilder().eq("file", file).build());
+```
+
+The given `EtlController` uses it when the address has a `file`:
+
+```bash run
+curl -sS -G localhost:8080/search --data-urlencode "q=How old is it?" --data-urlencode "file=rajasaurus.md" | jq -c ".[] | {file, score, text: .text[0:290]}"
+```
+
+```text
+{"file":"rajasaurus.md","score":0.2066229724291727,"text":"Gallery: Life Gallery (Gallery 3)A cast of the skull of Rajasaurus narmadensis, \"the royal lizard of the Narmada\". Its bones were found in the 1980s near Rahioli in Gujarat, and the species was named in 2003. It lived about 67 million years ago, at the very end of the age of dinosaurs.Rajasaur"}
+{"file":"rajasaurus.md","score":0.16308373649865351,"text":"for display. Its relatives lived in Madagascar and South America, which were joined to India in a supercontinent long before."}
+```
+
+There it is: 67 million years. The store applies the filter first, and compares the question only with the chunks that are left. So a
+low score like 0.21 does no harm here: nothing from another card can come in front of it. (With the threshold of 0.35 it would
+still be dropped. A search in one card needs a lower one, or none.)
+
+**Where you will need this:** the language of a page, the year of a price list, and above all **who may read a text**. If the documents
+of several customers lie in one store, every single search needs such a filter.
+
+**Never glue text from outside into a filter.** There is a short form, `filterExpression("file == 'rajasaurus.md'")`, and it is
+fine as long as you write all of it yourself. We tried it with a value from the address: `"file == '" + file + "'"`. Then we
+asked with `file=x' || file != 'x`, which turns the filter into "is x, or is not x". The search returned chunks of all the other cards. With
+the `FilterExpressionBuilder` the same trick found nothing, because there a value stays a value.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -283,8 +367,9 @@ duplicating them.
 **Enrichers.** `KeywordMetadataEnricher` and `SummaryMetadataEnricher` ask a chat model to add keywords or a summary to
 each chunk's metadata, which improves search and filtering, at the cost of a model call per chunk.
 
-**PDFs and office files.** `PagePdfDocumentReader` reads a PDF page by page; `TikaDocumentReader` reads Word, PowerPoint,
-HTML and many more. Scanned documents need text recognition (OCR) first.
+**Office files.** `TikaDocumentReader` reads Word, PowerPoint and many other formats in the same way as the PDF reader, but it gives
+you one document for the whole file, so the splitter has to make all the pieces. A scanned page is only a picture: it needs text
+recognition (OCR) first, or a model that can see (chapter 15).
 
 **Measure.** Keep a list of real questions with the chunk that should answer each, and check after every change that
 the right chunk comes first. Chapter 16 turns this into automated tests.
@@ -296,7 +381,8 @@ You can now:
 - describe Spring AI's ETL pipeline: readers, transformers and writers;
 - read Markdown with `MarkdownDocumentReader`, adding metadata to every document;
 - split documents into token-sized chunks with `TokenTextSplitter`, keeping their metadata;
-- load chunks into a vector store, and improve retrieval by improving the documents' structure.
+- load chunks into a vector store, and improve retrieval by improving the documents' structure;
+- search only among the chunks that fit, with a metadata filter that nobody can trick.
 
 Next, chapter 14: retrieval-augmented generation, so Atlas answers from these chunks, and says which cards it used.
 

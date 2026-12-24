@@ -45,8 +45,8 @@ Two things happen behind that call:
 This chapter's tour request, with the schema that Spring AI adds, and the answer as a Java object.
 :::
 
-A **record** is perfect for this: a short, read-only data class whose fields are its components (Spring's own
-chapters use records for request and response bodies too).
+A **record** is perfect for this: a short, read-only data class whose fields are its components. (The Spring Boot course
+uses records for request and response bodies, too.)
 
 **Check yourself:** what does the model actually receive for `.entity(QuizQuestion.class)`? (Your question, plus Spring
 AI's instructions and the JSON schema of `QuizQuestion`, in the user message.)
@@ -118,8 +118,12 @@ the answer as a `TourPlan`.
 - The method already returns a `TourPlan`. The quiz example above shows how a record comes out of the chain. Spring writes
   it as JSON for the website.
 
-The usual slip: a method that returns a `String` and calls `.content()`. The JSON then arrives as one long string, and the
-website has to read it again.
+The usual slips:
+
+- A method that returns a `String` and calls `.content()`. The JSON then arrives as one long string, and the website has to
+  read it again.
+- The template without its `.param(...)`. Nothing stops you here: when no value is given at all, Spring AI does not look for
+  placeholders, and the model reads the text `{minutes}` as it stands.
 
 Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
@@ -151,8 +155,32 @@ system prompt forbids it to invent them, so it fills the shape with words that s
 The older model of this course filled it in another way: with a "Dinosaur Gallery" and a "Robotics Zone", which the museum
 does not have. That was worse, because it looked right.
 
-Both show the same rule: **structured output controls the shape of an answer, not its truth.** The truth has to come from
-you. The next step brings it.
+Both show the same rule: **structured output controls the shape of an answer, not its truth.**
+
+**A field can carry an instruction.** The name `gallery` says little. A description says more, and it goes on the field
+itself, with an annotation that comes with Jackson:
+
+```java
+import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+
+public record Stop(
+        @JsonPropertyDescription("the name of one of the museum's galleries, or unknown if you were not told it")
+        String gallery,
+        int minutes) {}
+```
+
+Spring AI writes this text into the schema, as `"description"`, right beside the type of the field. We asked five times more,
+and all five answers had this one stop:
+
+```text
+{"title":"60-Minute Museum Tour","stops":[{"gallery":"unknown","minutes":60}]}
+```
+
+It is still no tour. But the website would have shown "Explore an exhibit of your choice" as if it were a gallery, and
+`unknown` is a word that Java can test for. Describe a field whenever its name does not say everything: the unit of a number,
+the form of a date, or what to write when there is no answer.
+
+The truth itself has to come from you. The next step brings it.
 :::
 
 :::step{type=example title="Give the model the facts" file="05-structured/src/main/java/com/atlas/TourController.java" line="32"}
@@ -229,7 +257,8 @@ List<String> planets = chat.prompt()
         .entity(new ParameterizedTypeReference<List<String>>() {});
 ```
 
-(`ParameterizedTypeReference` is how Java passes a type like `List<String>`, which `List.class` cannot express.)
+(`ParameterizedTypeReference`, from the package `org.springframework.core`, is how Java passes a type like `List<String>`,
+which `List.class` cannot express.)
 
 Does it work? That depends on the model. The first version of this chapter was written this way, and with the older model
 one of three calls failed, with this in the app's log:
@@ -373,6 +402,22 @@ cost four model calls. Both switches combine: `spec.useProviderStructuredOutput(
 that does not exist. Check the values in Java (Bean Validation annotations on the record, or plain `if`s) before
 showing them.
 
+**Catch what cannot be read.** One day an answer is no valid JSON, and `.entity(...)` throws. The two exceptions of this
+chapter, `StreamReadException` and `MismatchedInputException`, have the same parent, `JacksonException` (package
+`tools.jackson.core`). So one `catch` is enough, and the website gets a plan that it can show:
+
+```java
+try {
+    return chat.prompt().user("Plan a museum tour.").call().entity(TourPlan.class);
+} catch (JacksonException e) {
+    log.warn("The answer was no TourPlan: {}", e.getOriginalMessage());
+    return new TourPlan("No tour just now", List.of());
+}
+```
+
+You can cause it yourself: a token limit (chapter 3) that is too small cuts the JSON in the middle. With `maxTokens(25)` our
+log said `Unexpected end-of-input: was expecting closing quote for a string value`.
+
 **Enums and nested records** work too: `enum Level { EASY, MEDIUM, HARD }` in a record gives the model a fixed list of
 allowed values in the schema.
 :::
@@ -383,6 +428,7 @@ You can now:
 - turn a model's answer into a record with `.entity(MyRecord.class)`;
 - explain what Spring AI adds to the prompt (instructions and a JSON schema) and how it reads the answer (Jackson);
 - ask for a list safely, by wrapping it in a record;
+- describe a field, so that the model knows what to write in it;
 - tell shape from truth: structured output gives you the first, and the facts you provide give you the second.
 
 That ends the first part of the course. Next, chapter 6: conversations, so Atlas remembers what a visitor said a minute

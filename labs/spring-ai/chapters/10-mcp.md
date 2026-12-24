@@ -274,24 +274,57 @@ needs to know how to call tools, which almost all current models do.
 :::
 :::
 
-:::step{type=concept title="The other side: Spring AI as an MCP client"}
-Atlas can also **use** other people's MCP servers. The client starter (`spring-ai-starter-mcp-client`) connects to the
-servers you list in properties, for example:
+:::step{type=concept title="The other side: Spring AI as an MCP client" file="10-mcp/src/main/java/com/atlas/CityGuide.java" line="36"}
+Now change sides. The city tourism app from the beginning of this chapter has an assistant of its own, and it wants the museum's
+facts. The real one is not written with Spring, and it does not have to be. Here `CityGuide.java` plays it, so that you can see a
+client from the inside. It knows the museum only through MCP. (It runs in the same program as your server, which saves you a
+terminal. It might as well run in another country.)
 
-```properties
-spring.ai.mcp.client.streamable-http.connections.weather.url=https://weather.example.com
-```
-
-and gives you their tools as one bean, a `SyncMcpToolCallbackProvider`. You pass it to the prompt beside your own `@Tool` objects:
+Two lines connect it. The second one sends the `initialize` that you sent by hand:
 
 ```java
-chat.prompt().user(q).tools(bookingTools, mcpTools).call().content();
+McpSyncClient client = McpClient.sync(HttpClientStreamableHttpTransport.builder("http://localhost:8080").build()).build();
+client.initialize();
 ```
 
-So the same question ("Will it rain on Saturday, and are there seats for the planetarium?") could use a weather
-service's MCP tool and your own booking tool in one answer. Remember chapter 8: tools from servers you do not control
-can do anything their descriptions claim. Confirm the ones that change things
-(`spring.ai.tools.confirmation.tools=...` works for MCP tools too), and only connect to servers you trust.
+Then the city guide's model gets the museum's tools, next to a tool of its own:
+
+```java
+chat.prompt()
+        .user(q)
+        .tools(new Buses(), new SyncMcpToolCallbackProvider(client))
+        .call()
+        .content();
+```
+
+`SyncMcpToolCallbackProvider` asks the server for its list, and makes a tool for the model out of every entry. `Buses` is an
+ordinary class with one `@Tool` method, as in chapter 7. Your app still runs (with the protocol `STREAMABLE`), so ask something
+that needs both sides:
+
+```bash run
+curl -sS -G localhost:8080/city/ask --data-urlencode "q=We want to see a show at the Deccan Science Museum on Saturday afternoon. What is on, and which bus goes there?"; echo
+```
+
+```text
+This Saturday, December 26, the planetarium shows are *The Life of Stars* at 2 pm (no free seats) and *Black Holes* at 4 pm (11 free seats). Bus 5 from Pune Station goes to the Deccan Science Museum every 15 minutes; the ride takes 25 minutes.
+```
+
+The shows came from the museum's server, and the bus from the city guide itself. The model put them together, and it cannot even
+tell the two kinds of tools apart. Nobody copied your Java code. If the museum offers a new tool tomorrow, the city guide has it
+with its next question.
+
+**In a project of your own**, the starter `spring-ai-starter-mcp-client` does the connecting. You only list the servers:
+
+```properties
+spring.ai.mcp.client.streamable-http.connections.museum.url=http://localhost:8080
+```
+
+It keeps the connections open, and gives you the `SyncMcpToolCallbackProvider` as a ready bean. (It is not in your lab machine.
+The classes above came along with the starter of the server.)
+
+**Whom do you connect to?** Remember chapter 8. The model believes the descriptions that the other server sends, and it calls its
+tools. Whoever runs that server can change both overnight. So connect only to servers you trust, and let a person confirm the
+tools that change something (`spring.ai.tools.confirmation.tools=...` works for MCP tools too).
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -344,7 +377,7 @@ You can now:
 - name the roles (server, client), the capabilities (tools, resources, prompts) and the transports (stdio, Streamable HTTP);
 - turn a Spring Boot app into an MCP server with the starter, a few properties and a `ToolCallbackProvider` bean;
 - speak MCP by hand with curl (`initialize`, `tools/list`, `tools/call`), and tell the two generations of the protocol apart;
-- connect Spring AI to other MCP servers as a client.
+- be the client yourself: connect to an MCP server, and give its tools to your model next to your own.
 
 That ends Part 2. Next, Part 3: knowledge. Chapter 11 starts with embeddings, the idea behind teaching Atlas the museum's
 own exhibits.

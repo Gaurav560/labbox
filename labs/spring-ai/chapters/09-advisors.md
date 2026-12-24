@@ -97,8 +97,8 @@ visitors.addAndGet(25);          // 25 more: now 26
 The usual slips:
 
 - Reading the tokens before `chain.nextCall`. There is no response yet, so there are no tokens to read.
-- Writing `chain.nextCall(request)` twice, once to count and once in the `return` line. A chain can run only once, and the app
-  stops with "No CallAdvisors available to execute". Keep the response in a variable.
+- Writing `chain.nextCall(request)` twice, once to count and once in the `return` line. A chain can run only once. The visitor
+  gets a status 500, and Terminal 1 shows "No CallAdvisors available to execute". Keep the response in a variable.
 
 Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
@@ -150,7 +150,7 @@ Two things to know:
   `.advisors(a -> a.param("language", "Marathi"))`, and the advisor reads `request.context().get("language")`.
 :::
 
-:::step{type=task task=language_advisor title="Your turn: answer in the visitor's language" file="09-advisors/src/main/java/com/atlas/LanguageAdvisor.java" line="16"}
+:::step{type=task task=language_advisor title="Your turn: answer in the visitor's language" file="09-advisors/src/main/java/com/atlas/LanguageAdvisor.java" line="17"}
 Finish `LanguageAdvisor.before`. When the request's context has a `language`, Atlas's system message gets one more line at its
 **end**: `Answer in Marathi.` for Marathi, `Answer in Hindi.` for Hindi, and so on. Without a language, nothing changes.
 
@@ -166,6 +166,8 @@ Prompt changed = request.prompt().augmentSystemMessage(system -> system.mutate()
         .build());
 return request.mutate().prompt(changed).build();
 ```
+
+(`Prompt` comes from the package `org.springframework.ai.chat.prompt`. Its import stands at the top of your file.)
 
 The usual slips:
 
@@ -217,6 +219,70 @@ its "मैदान", and that is a playing field. A model has read far more En
 before visitors get them.
 :::
 
+:::step{type=try title="Test it without a model" file="09-advisors/src/test/java/com/atlas/AdvisorsTest.java" line="26"}
+Both advisors work today. Will they still work next month, when somebody tidies up the code? You could ask your three
+questions again by hand. But every answer costs tokens and a second or two, and its words are new each time. A test needs the
+opposite: free, quick, and always the same.
+
+Here is the trick. An advisor does not care **who** answers. `ChatModel` is an interface with one method to fill in, so a few
+lines of Java can play the model:
+
+```java
+private final ChatModel fakeModel = prompt -> {
+    sent.add(prompt);
+    return new ChatResponse(
+            List.of(new Generation(new AssistantMessage("We open at ten."))),
+            ChatResponseMetadata.builder().usage(new DefaultUsage(100, 20)).build());
+};
+```
+
+This model remembers what it was asked, always says the same, and always claims 100 tokens in and 20 out.
+`ChatClient.builder(fakeModel)` builds a normal `ChatClient` around it, and your real advisors stand in its chain.
+
+`AdvisorsTest.java` is already in your folder, with three tests:
+
+- two questions, and the meter shows 2 calls and 240 tokens;
+- a language is given, and the rules and the language both reach the model;
+- no language is given, and the system message stays as it was.
+
+Stop the app with **Ctrl+C** (the tests do not need it), and run them:
+
+```bash run
+cd /workspace/09-advisors && mvn -q -o test && echo "all tests pass"
+```
+
+```text
+all tests pass
+```
+
+Four seconds, and not one token. Now break the meter on purpose. In `UsageAdvisor.java`, count only `usage.getPromptTokens()`
+instead of the total, and run the same command again. The important lines:
+
+```text
+[ERROR] com.atlas.AdvisorsTest.theMeterCountsCallsAndTokens -- Time elapsed: 0.005 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <240> but was: <200>
+```
+
+No visitor would ever have noticed this slip. The finance office would have missed the price of every answer, and output
+tokens are the expensive ones. Put `getTotalTokens()` back, and run the tests once more.
+
+**What a fake model can tell you, and what it cannot:**
+
+| Question | How to test it |
+|---|---|
+| Does my code send the right request, and count and pass on the answer correctly? | a fake model, with every build |
+| Does the model then do what the request says? | the real model and a list of questions: chapter 16 |
+| Does my code work with a real database? | the database itself, started by the test: *Testcontainers* |
+
+**Check** works with the first kind. It starts your app next to a small fake model, looks at the requests, and never spends a
+token.
+
+**Testcontainers** is a library for the third row. It starts a program such as PostgreSQL in a Docker container before the tests,
+and throws the container away after them. With the annotation `@ServiceConnection` your app finds the address by itself. Spring
+AI's module `spring-ai-spring-boot-testcontainers` does the same for Ollama, Qdrant and others. It needs Docker, so it is for
+your own computer and not for this lab machine. You will want it when your vectors live in a database (chapter 12).
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 Your `UsageAdvisor` forgets to call `chain.nextCall(request)` and returns `null`. What happens to `/ask`?
@@ -262,10 +328,24 @@ sits inside it and runs again for every round. We put this chapter's meter into 
 seats: one question, and the meter showed 4 calls and 1,808 tokens. For a meter of model calls that is right. An advisor that
 should run once per question needs an order below `ToolCallingAdvisor.DEFAULT_ORDER`.
 
-**Streaming.** `CallAdvisor` wraps `.call()` only, so our meter would miss every streamed answer of chapter 4. For `.stream()`,
-implement `StreamAdvisor` too: `adviseStream` receives and returns a `Flux<ChatClientResponse>`. To look at the whole streamed
-answer (for logging or metering), `ChatClientMessageAggregator` collects the pieces without delaying them. A `BaseAdvisor` works
-for both.
+**Streaming.** `CallAdvisor` wraps `.call()` only, so our meter misses every streamed answer of chapter 4. For those, let
+`UsageAdvisor` implement `StreamAdvisor` too, with this second method:
+
+```java
+@Override
+public Flux<ChatClientResponse> adviseStream(ChatClientRequest request, StreamAdvisorChain chain) {
+    return new ChatClientMessageAggregator().aggregateChatClientResponse(chain.nextStream(request), whole -> {
+        calls.incrementAndGet();
+        tokens.addAndGet(whole.chatResponse().getMetadata().getUsage().getTotalTokens());
+    });
+}
+```
+
+A streamed answer comes in pieces. `ChatClientMessageAggregator` passes each piece on at once, and gives you the whole answer
+after the last one. We asked one streamed question with this method in place, and the meter showed 1 call and 137 tokens. (The
+imports: `StreamAdvisor` and its chain stand in the same package as `CallAdvisor`, the aggregator in
+`org.springframework.ai.chat.client`, and `Flux` in `reactor.core.publisher`. A `BaseAdvisor` needs nothing extra: its `before`
+and `after` work for both kinds of call.)
 
 **Recursive advisors.** An advisor may call the rest of the chain more than once: Spring AI's tool-calling loop does
 this (model, tool, model again), and so does the structured-output validation advisor of chapter 5 (ask, validate,
@@ -283,7 +363,8 @@ You can now:
 - explain the advisor chain: requests go in through each advisor by order, responses come back in reverse;
 - write a `CallAdvisor` that wraps every call, and pass the request on with `chain.nextCall(request)`;
 - write a `BaseAdvisor` that changes the request with `mutate()` and `augmentSystemMessage(...)`;
-- pass per-request data to advisors through the advisor context.
+- pass per-request data to advisors through the advisor context;
+- test your advisors with a fake `ChatModel` of a few lines, in seconds and without a token.
 
 Next, chapter 10: the Model Context Protocol, so other AI applications can use Atlas's tools.
 
