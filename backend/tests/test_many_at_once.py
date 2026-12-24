@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 
 import pytest
+import requests
 from fastapi.testclient import TestClient
 
 from app import checker, containers, lab_setup, limits, services
@@ -147,3 +148,19 @@ def test_checks_wait_in_line(monkeypatch):
         assert most == 2
     finally:
         checker._pool.cache_clear()
+
+
+@pytest.mark.parametrize("error", [requests.exceptions.ReadTimeout("read timeout=60"), requests.exceptions.ConnectionError("refused")])
+def test_a_docker_that_does_not_answer_is_told_kindly(monkeypatch, error):
+    """On an overloaded server Docker's library gives up after a minute (24 December: a Check said "Internal Server Error")."""
+
+    def give_up(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(checker, "run_check", give_up)
+    with TestClient(app) as client:
+        token = client.post("/api/auth/signup", json={"username": f"many{uuid.uuid4().hex[:8]}", "password": "secret123"}).json()["token"]
+        chapter = get_lab(LAB).chapters[0].id
+        r = client.post(f"/api/labs/{LAB}/check", json={"chapter_id": chapter}, headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 503
+    assert r.json() == {"detail": limits.BUSY_MESSAGE}

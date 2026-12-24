@@ -4,13 +4,14 @@ from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
+import requests
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from . import containers, ide_origin, llm_gateway, metrics, observability, preview, shared
+from . import containers, ide_origin, limits, llm_gateway, metrics, observability, preview, shared
 from .config import get_settings
 from .db import init_db
 from .content import init_content
@@ -103,6 +104,15 @@ app.include_router(jarvis_routes.admin_router)
 app.include_router(billing_routes.router)
 app.include_router(custom_lab_routes.router)
 app.include_router(hackathon_routes.router)
+
+
+@app.exception_handler(requests.exceptions.Timeout)
+@app.exception_handler(requests.exceptions.ConnectionError)
+async def docker_too_slow(request: Request, error: Exception) -> JSONResponse:
+    """Docker's own library is the only one here that uses `requests`, and it gives up after a minute without an answer: a
+    server with far too much to do. The learner reads what to do now, not "Internal Server Error"."""
+    log.error("Docker did not answer in time: %s %s: %s", request.method, request.url.path, error)
+    return JSONResponse({"detail": limits.BUSY_MESSAGE}, status_code=503)
 
 
 class Health(BaseModel):
