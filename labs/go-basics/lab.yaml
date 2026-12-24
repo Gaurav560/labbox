@@ -4,8 +4,9 @@ id: go-basics
 version: 2
 title: Go from zero
 subtitle: From your very first line of Go to interfaces, files, goroutines and tests, one curious step at a time.
-description: 'Learn Go from the very first line: types, loops, slices, maps, structs, methods and interfaces, real
-  error handling, a command-line program and goroutines. Plain explanations, everyday examples and real tests.'
+description: 'Learn Go from the very first line: types, loops, slices, maps, structs, methods, interfaces and generic
+  functions, real error handling, a module of your own, a command-line program and goroutines. Plain explanations,
+  everyday examples and real tests.'
 language: go
 track: languages
 ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
@@ -13,7 +14,7 @@ tags:
 - go
 - beginner
 level: beginner
-estimated_minutes: 805
+estimated_minutes: 885
 cover: cover.svg
 cover_credit:
   by: 'Logos: go'
@@ -73,7 +74,7 @@ chapters:
 - id: 01-first-program
   title: Functions
   file: chapters/02-functions.md
-  minutes: 40
+  minutes: 45
   folder: 02-functions
   tasks:
   - id: greeting
@@ -88,20 +89,23 @@ chapters:
     - call: "Greeting(\"Kabir\")"
       gives: "\"Hello, Kabir!\""
   - id: total_minutes
-    title: 'hello.go: TotalMinutes(hours, minutes)'
+    title: "hello.go: TotalMinutes, and the way back"
     hints:
-    - "TotalMinutes gives 0 for every time at the moment. How many minutes are 2 hours? And 2 hours and 15 minutes?"
-    - "Your answer goes after the word return. An hour has 60 minutes, so the hours count 60 times as much as the minutes."
-    - "Multiply the hours by 60, then add the minutes. Everything here is an int, so nothing has to be converted."
+    - "Start with TotalMinutes, which gives 0 for every time at the moment. How many minutes are 2 hours? And 2 hours and 15 minutes? An hour has 60 minutes, so multiply the hours by 60 and add the minutes."
+    - "HoursAndMinutes goes under it, with its own func line: the name, one int in round brackets, and then the types of what comes back. Two results stand in brackets of their own. minutesAndSeconds in split.go has such a line."
+    - "The body needs one return with two values and a comma between them. The first is how many times 60 fits into the total, the second is what is left over: / gives the one, % the other."
     examples:
     - call: "TotalMinutes(2, 15)"
       gives: "135"
-    - call: "TotalMinutes(0, 45)"
-      gives: "45"
+    - call: "HoursAndMinutes(135)"
+      gives: "2, 15"
+      note: "two results"
+    - call: "HoursAndMinutes(45)"
+      gives: "0, 45"
 - id: 02-numbers-and-text
   title: Numbers and text
   file: chapters/03-numbers-and-text.md
-  minutes: 40
+  minutes: 45
   folder: 03-numbers-and-text
   tasks:
   - id: percent
@@ -220,7 +224,7 @@ chapters:
 - id: 01-slices-and-errors
   title: Slices and errors
   file: chapters/07-slices-and-errors.md
-  minutes: 45
+  minutes: 50
   folder: 07-slices-and-errors
   part: Working with data
   tasks:
@@ -281,7 +285,7 @@ chapters:
 - id: 07-more-slices
   title: More slices
   file: chapters/09-more-slices.md
-  minutes: 40
+  minutes: 50
   folder: 09-more-slices
   tasks:
   - id: top_n
@@ -310,7 +314,7 @@ chapters:
 - id: 02-maps-and-structs
   title: Maps and structs
   file: chapters/10-maps-and-structs.md
-  minutes: 45
+  minutes: 55
   folder: 10-maps-and-structs
   tasks:
   - id: count_by_item
@@ -344,7 +348,7 @@ chapters:
 - id: 11-pointers
   title: Pointers
   file: chapters/11-pointers.md
-  minutes: 40
+  minutes: 45
   folder: 11-pointers
   tasks:
   - id: deposit
@@ -370,15 +374,15 @@ chapters:
 - id: 09-methods-and-interfaces
   title: Methods and interfaces
   file: chapters/12-methods-and-interfaces.md
-  minutes: 45
+  minutes: 60
   folder: 12-methods-and-interfaces
   tasks:
   - id: areas
     title: 'shapes.go: Area() for Rect and Circle'
     hints:
-    - "Both methods return 0 at the moment. A method reads the fields of its receiver with a dot, like s.Side in the worked example."
-    - "The rectangle needs two fields and one *. The circle needs math.Pi and its radius, and the file must import math."
-    - "The circle's area uses the radius two times: pi times the radius times the radius. 2 * math.Pi * c.R is the way round it instead."
+    - "Rect has an Area method that gives back 0. Circle has none at all, so run.go does not even compile. Begin with the rectangle, then write the circle's method under its TODO."
+    - "Compare with the square in the worked example. A method begins with func, then the receiver in brackets, the name, the brackets for its parameters, and the type of the result. Only the receiver says to which type it belongs."
+    - "The circle's receiver is (c Circle), and its result is a float64. Give back math.Pi times the radius times the radius, where the radius is the field R of the receiver. The file must import math."
     examples:
     - call: "Rect{W: 3, H: 4}.Area()"
       gives: "12"
@@ -431,7 +435,7 @@ chapters:
 - id: packages-and-json
   title: Packages, modules and JSON
   file: chapters/14-packages-and-json.md
-  minutes: 45
+  minutes: 55
   folder: 14-packages-and-json
   tasks:
   - id: save_manifest
@@ -491,7 +495,7 @@ chapters:
 - id: 13-goroutines
   title: Goroutines and channels
   file: chapters/16-goroutines.md
-  minutes: 50
+  minutes: 60
   folder: 16-goroutines
   tasks:
   - id: fetch_all
@@ -522,7 +526,7 @@ chapters:
 - id: testing
   title: Testing with go test
   file: chapters/17-testing.md
-  minutes: 50
+  minutes: 55
   folder: 17-testing
   tasks:
   - id: fix_next_stop

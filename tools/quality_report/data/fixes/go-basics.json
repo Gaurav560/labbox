@@ -27,19 +27,19 @@
    "kind": "check too strict"
   },
   {
-   "where": "Dockerfile:6; lab.yaml:43",
+   "where": "Dockerfile:6; lab.yaml:44",
    "was": "A Check took 11 to 13 of its 30 seconds, and ran into the limit on a busy computer. The deeper cause: Go empties its build cache once a day of files that nobody used for five days, and it goes by the date of the file. So in an image older than five days the first go run threw the ready-made library away, and every Check compiled it again (25 to 30 seconds on half a processor).",
    "now": "The image holds everything the lessons and the checks need, already compiled, in files dated 2037. A Check takes 2 to 6 seconds, up to 20 while the computer is very busy (with files six days old, the same build took 3.10 seconds of processor time before and 0.19 now). The limit is 120 seconds and only for a very busy computer; an endless loop is stopped after 10 seconds, with the line it was on.",
    "kind": "check too strict"
   },
   {
-   "where": "tests/driver/explain.go:364",
+   "where": "tests/driver/explain.go:406",
    "was": "One panic, endless loop, os.Exit or name that did not match in one task failed the other task of the chapter too, with a raw Go trace or 'Timed out (infinite loop?)'.",
    "now": "Each task is judged alone. The message says which call it was, on which line it stopped, Go's own words and what they mean: 'SumTo(5) was still running after 10 seconds, on line 7 of loops.go, so Check stopped it. Look at the loop there: what makes it end?'",
    "kind": "stuck"
   },
   {
-   "where": "tests/driver/explain.go:407",
+   "where": "tests/driver/explain.go:449",
    "was": "A line left from trying things out was blamed on the learner's function. A call at the bottom of the file gave 'Something is missing or too much there'. A var or func init() that runs a failing case at the start gave 'ParseAmount stopped with a panic', in both tasks.",
    "now": "Check names the line and says what to do. Outside of a function: 'This line stands outside of every function, and Go runs lines only inside one. Move it into main of run.go, or delete it.' At the start: 'line 39 of till.go stops everything before Check can call ParseAmount: Go says \"index out of range [0] with length 0\" ... Fix that line or delete it.' In a main or init of the learner's own: 'If that line is only left from trying things out, delete it.' 25 such leftovers tried.",
    "kind": "stuck"
@@ -51,13 +51,13 @@
    "kind": "check too strict"
   },
   {
-   "where": "chapters/02-functions.md:186; chapters/09-more-slices.md:212; chapters/10-maps-and-structs.md:253; chapters/14-packages-and-json.md:235; chapters/16-goroutines.md:207; chapters/18-capstone.md:194",
+   "where": "chapters/02-functions.md:195; chapters/09-more-slices.md:211; chapters/10-maps-and-structs.md:253; chapters/14-packages-and-json.md:235; chapters/16-goroutines.md:197; chapters/18-capstone.md:194",
    "was": "Nothing said that run.go may be changed, and for several rules it shows nothing: nil or empty (chapters 9, 10, 14), a tie (10, 18), whether the fetches really run at the same time (16: its output was right before the learner had changed anything).",
    "now": "Chapter 2 says that run.go is the learner's own place for trying things, and that Check never reads it. The tasks give the line to add for each of these cases and what it must print, all run with the solution: FetchAll with a slow function says 'took 2s' before the change and 'took 1s' after it.",
    "kind": "stuck"
   },
   {
-   "where": "chapters/07-slices-and-errors.md:176",
+   "where": "chapters/07-slices-and-errors.md:236",
    "was": "parse_amount needs the length of a text (exactly two digits for the paise). len of a text was first shown in chapter 8.",
    "now": "Shown before the task, next to strings.Cut and strings.Contains, with captured results.",
    "kind": "stuck"
@@ -87,13 +87,13 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/05-loops.md:275",
+   "where": "chapters/05-loops.md:280",
    "was": "A loop inside a loop was never taught, but chapters 10 (order.go) and 16 (race.go) use one.",
    "now": "A worked example with two vans and three stops, and a trace of all eight lines.",
    "kind": "stuck"
   },
   {
-   "where": "chapters/05-loops.md:117",
+   "where": "chapters/05-loops.md:122",
    "was": "How to stop an endless loop stood only in the optional last step.",
    "now": "It stands in the main text, where loops without an end are explained.",
    "kind": "stuck"
@@ -111,7 +111,7 @@
    "kind": "check too loose"
   },
   {
-   "where": "tests/chapters/till/parse_amount.go; chapters/07-slices-and-errors.md:210",
+   "where": "tests/chapters/till/parse_amount.go; chapters/07-slices-and-errors.md:270",
    "was": "ParseAmount(\"-0.50\") = 50 passed, and so did \"1.-5\" = 95: the lesson's rule covered neither.",
    "now": "Both are asked. The task shows five wrong amounts with what a quick first try made of them, and says that one rule about the minus sign covers all three such cases.",
    "kind": "check too loose"
@@ -147,7 +147,7 @@
    "kind": "check too loose"
   },
   {
-   "where": "chapters/05-loops.md:166; chapters/05-loops.md:207; chapters/05-loops.md:336",
+   "where": "chapters/05-loops.md:171; chapters/05-loops.md:212; chapters/05-loops.md:341",
    "was": "'Making the total inside the loop ... SumTo(5) gives 5.' With total := 0 only inside, Go does not compile it; with one before and one inside it prints 0 0 0. The quiz gave the same wrong reason.",
    "now": "The rule is taught before the task: a variable ends at the } in which it was made, and := inside makes a new one. Three slips with what they really do (undefined: total; 0 0 0; 5), each captured, and the quiz corrected.",
    "kind": "untrue"
@@ -195,7 +195,7 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/12-methods-and-interfaces.md:113",
+   "where": "chapters/12-methods-and-interfaces.md:139",
    "was": "Nothing said what happens with a pointer receiver on Area, the most likely wrong turn after chapter 11.",
    "now": "Explained and captured in the worked example, and Check has a message for it.",
    "kind": "untrue"
@@ -219,13 +219,13 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/11-pointers.md:57",
+   "where": "chapters/11-pointers.md:96",
    "was": "'The same copying happens for every type' left the learner of chapter 9 with a riddle: a function can change the items of a slice.",
    "now": "Explained and tried: such a copy only says where the items are.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/16-goroutines.md:271; chapters/16-goroutines.md:155; chapters/16-goroutines.md:299",
+   "where": "chapters/16-goroutines.md:261; chapters/16-goroutines.md:145; chapters/16-goroutines.md:289",
    "was": "'We ran it three times, and all three stopped this way': race.go often prints 50000 as if nothing were wrong.",
    "now": "Measured again with real counts: race.go 30 runs (20 stopped, 10 printed 50000), channel.go 60 runs, and a new Guess first about n++ without a lock (30 runs, lowest 33406).",
    "kind": "untrue"
@@ -243,19 +243,19 @@
    "kind": "other"
   },
   {
-   "where": "chapters/07-slices-and-errors.md:280",
+   "where": "chapters/07-slices-and-errors.md:340",
    "was": "'Go's team has discussed shorter forms for years without adopting one.'",
    "now": "The state of December 2026: in June 2025 the Go team wrote that it stops looking for a new syntax for errors.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/09-more-slices.md:226; chapters/15-files-and-cli.md:388; chapters/16-goroutines.md:385; chapters/17-testing.md:300; chapters/01-hello-go.md:120",
+   "where": "chapters/09-more-slices.md:225; chapters/15-files-and-cli.md:413; chapters/16-goroutines.md:505; chapters/17-testing.md:350; chapters/01-hello-go.md:120",
    "was": "Times and numbers of an older Go: 215 ms and 1.05 s for the slow Unique, cross-compiling 'in a few seconds', 0.3 s for 100,000 goroutines, 60% coverage, go run in 0.03 s.",
    "now": "All measured again in the lab's machine with Go 1.27.5: 0.8 s and 3.5 s, 25 s the first time, 0.4 s, 66.7%, about 0.1 s.",
    "kind": "untrue"
   },
   {
-   "where": "Dockerfile:2; lab.yaml:26; all chapters",
+   "where": "Dockerfile:2; lab.yaml:27; all chapters",
    "was": "Go 1.27.4 (labbox/go-basics:v1).",
    "now": "Go 1.27.5 (labbox/go-basics:v2 on labbox/go:v2). Every output in all chapters was captured again. The course now also names what is new and useful: wg.Go (1.25), new(30) and errors.AsType (1.26), omitzero (1.24), min and max, and the generic functions the learner uses.",
    "kind": "version"
@@ -273,7 +273,7 @@
    "kind": "task"
   },
   {
-   "where": "chapters/10-maps-and-structs.md:165; chapters/13-errors-in-depth.md:99; chapters/16-goroutines.md:160; chapters/14-packages-and-json.md:152; chapters/03-numbers-and-text.md:224",
+   "where": "chapters/10-maps-and-structs.md:165; chapters/13-errors-in-depth.md:99; chapters/16-goroutines.md:150; chapters/14-packages-and-json.md:152; chapters/03-numbers-and-text.md:224",
    "was": "The worked example was the answer with other names: HeaviestCity for Busiest, Load for Withdraw, WeighAll for FetchAll, 1999 paise for FormatRupees.",
    "now": "New examples that show the technique and leave the thinking: the smallest count and its tie rule, a depot nobody knows, two goroutines with a variable each, a delivery saved and loaded, a clock that shows 12:05.",
    "kind": "task"
@@ -285,7 +285,7 @@
    "kind": "task"
   },
   {
-   "where": "chapters/17-testing.md:232",
+   "where": "chapters/17-testing.md:250",
    "was": "The table of test_eta was given row by row, with the name of the second test and its code.",
    "now": "Three rules, the question where each begins and ends, and 'play the mutant yourself': break eta.go by one character and see a test go red.",
    "kind": "task"
@@ -307,6 +307,132 @@
    "was": "Eleven steps that explain project code did not name the file, and some line numbers were off.",
    "now": "Every such step names file and lines. All of them, and every 'line 12' in the text, were compared with the starter files.",
    "kind": "other"
+  },
+  {
+   "where": "tests/chapters/shapes/total_area.go; chapters/12-methods-and-interfaces.md:278; tests/chapters/numbers/percent.go; tests/chapters/expenses/read_totals.go; tests/chapters/report/depot_report.go",
+   "was": "Check passed a TotalArea that cuts the decimals off: every sum that it tried came out the same with rounding and with cutting.",
+   "now": "One Circle{2} must give 12.57 (cut off it is 12.56), and the message says 'the rest was cut off there'. The other tasks that round had the same hole: Percent, ReadTotals and AvgMins are now each asked for a number that must go up (AvgMins with 10, 11 and 11 minutes, 10.7).",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/eta/eta.go:19; tests/driver/gotests.go:75; chapters/17-testing.md:264; chapters/17-testing.md:272",
+   "was": "Tests that stay green on `minutes <= 60` passed, although this border is what the testing chapter teaches.",
+   "now": "`minutes <= 60` is one of the three planted bugs now, so only a row for 60 finds it. The message asks 'Which is the first number of minutes that must show hours?'. The lesson leads there: the learner makes the same change in eta.go and looks whether a test goes red, and the slip '45, 90 and 125 stay green' is told with what we saw.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-slices-and-errors.md:179; chapters/07-slices-and-errors.md:330",
+   "was": "The lesson said every error is visible in the code. `n, _ := strconv.Atoi(\"twelve\")` drops it without a word, and go vet says nothing.",
+   "now": "The step on errors shows this line, its output `parcel weighs 0 kg`, and the rule: never drop an error with `_`, nor by a call on a line of its own. The claim in Go deeper is corrected.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "tests/driver/explain.go:129 (rangeOne); tests/chapters/till/total.go; tests/chapters/loops/count_vowels.go; tests/chapters/words/count_words.go; chapters/07-slices-and-errors.md:117; chapters/12-methods-and-interfaces.md:278",
+   "was": "`for price := range prices` gives the positions 0, 1, 2. Neither a lesson nor Check said so.",
+   "now": "Named as a slip in chapters 7 and 12, with what came out. Check finds it in every chapter with a loop, in a wrong result ('this is the sum of the positions ... with one name, range gives the positions: write for _, p := range prices') and in a line that does not compile (s.Area undefined, o.Item undefined).",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/11-pointers.md:95; starter/11-pointers/grow.go",
+   "was": "Chapter 11 said that a slice shares its items, and stopped before the trap: an append inside a function is lost for the caller.",
+   "now": "A step of its own with a program to run: addParcel loses the parcel, withParcel gives the new slice back, and the rule (a change to an item reaches the caller, a change to the length does not).",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-methods-and-interfaces.md:142; starter/12-methods-and-interfaces/shapes.go:18; tests/driver/chapters.go; tests/driver/main.go (stand-in)",
+   "was": "The recap of the methods chapter claimed methods, interfaces and String(), but the starter had every header: no task of the course asked for one.",
+   "now": "In the task areas the learner now writes Circle's whole method, header included (same task id). Without it Check still judges the rectangle and says 'Rect is right. Circle has no method Area yet, so it is no Shape. Write the whole method: ...'; it also names a small letter, a missing receiver, a receiver with a star and a wrong result type. A learner who still has the old file, with both headers, passes as before. Two practices ask for a type of their own (a drone for the fleet) and a new status with its text; the recap says only what the learner has done.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "chapters/17-testing.md:186; chapters/18-capstone.md:261",
+   "was": "The testing chapter compared only numbers and texts. For TopN's slice `got != c.want` does not even compile.",
+   "now": "Go's message, and a table: `!=`, slices.Equal, maps.Equal, reflect.DeepEqual, with the difference between nil and empty that we measured. The capstone names DeepEqual where it invites tests for a Report.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-functions.md:268; starter/02-functions/hello.go; tests/chapters/hello/total_minutes.go",
+   "was": "Chapter 2 asks whether a function can give two answers, and no task let the learner write one.",
+   "now": "The task total_minutes has a second half: HoursAndMinutes(total) (int, int), the whole function with its header. Check judges both halves, and says what is right already when the second one is missing.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-functions.md:211; chapters/02-functions.md:105; chapters/02-functions.md:54; chapters/07-slices-and-errors.md:192; chapters/11-pointers.md:148; chapters/12-methods-and-interfaces.md:207; chapters/17-testing.md:127; chapters/17-testing.md:206; starter/17-testing/eta_test.go:12",
+   "was": "Small stumbling blocks: hello.go has no imports although Sprintf was offered; a message quoted for a function that is not in the file; the word table before the function it explains; where a name is known; method, anonymous struct and %v used before they are explained; chapter 6's bug told in two ways; a TODO that sent negative minutes into the table.",
+   "now": "Each one is explained at its first use, and the quoted messages belong to the files that the learner has open.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "tests/chapters/shapes/areas.go; tests/chapters/shapes/total_area.go; tests/chapters/wallet/deposit.go; tests/driver/explain.go; tests/driver/gotests.go:65",
+   "was": "Messages with a wrong cause: 'now round it' for a sum made with 3.14; '3.14 is too short' for an area rounded too early; 'look at the receiver' when the star was there; 'convert one of them' for s.Area without brackets; 'work that answer out again' for a row with negative minutes.",
+   "now": "Each cause is told apart and named. The answers that showed it are in the collection now and get the right cause.",
+   "kind": "check unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-methods-and-interfaces.md:418; chapters/13-errors-in-depth.md:283; chapters/17-testing.md:320",
+   "was": "Missing traps and a promise: an interface that holds a nil pointer is not nil, and chapter 12 sent the learner to chapter 17 for a fake that was not there.",
+   "now": "The nil trap with its captured `false`, once more where the learner may meet it (custom errors, chapter 13), and a fake Deliverer with its test in chapter 17.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-more-slices.md:231; starter/09-more-slices/generic.go",
+   "was": "Generics stood in one paragraph at the end of the course. All five compared courses teach them.",
+   "now": "New step: type parameter, type inference, three constraints in a table, the messages for a constraint that promises too little; the learner makes their own Unique generic, and Check accepts both kinds.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-maps-and-structs.md:268; starter/10-maps-and-structs/rules.go",
+   "was": "Functions as values and closures: three lines in Go deeper of chapter 2.",
+   "now": "New step where they are needed: sort parcels with slices.SortFunc by a named rule, by a function without a name that uses a map around it, and a function that gives back a function (a counter that keeps its number).",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-numbers-and-text.md:218; starter/03-numbers-and-text/clock.go; chapters/12-methods-and-interfaces.md:181; starter/12-methods-and-interfaces/status.go",
+   "was": "const was never shown, nor a named type or iota.",
+   "now": "const stands in chapter 3 in a program to run, with what Go says to a new value. Named types, typed constants and iota came into the String() step of chapter 12, with a parcel's status and a practice (a fourth status, Lost).",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-methods-and-interfaces.md:305; starter/12-methods-and-interfaces/inside.go",
+   "was": "Embedding, any, type assertions and type switches were named in one or two sentences.",
+   "now": "New step with one program: a cool van that has a van inside, and a function that asks what is inside an any.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-packages-and-json.md:250; starter/14-packages-and-json/vanlist/",
+   "was": "The course runs in a ready-made module: nobody made one, split code into packages, fetched a package or wrote a file.",
+   "now": "New step: the program fails, go mod init repairs it, a second package saves and loads a file (os.WriteFile, os.ReadFile), a package of somebody else comes with go mod tidy (the lab's machine can reach Go's module proxy, packages: [go] in lab.yaml; tried in a learner's machine; optional, nothing depends on it), the learner adds a function to the second package, and an exact how-to for their own computer.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-goroutines.md:323; chapters/16-goroutines.md:387; starter/16-goroutines/workers.go; starter/16-goroutines/timeout.go",
+   "was": "Channels ended at send and receive; the rest stood in short notes.",
+   "now": "Two new steps with programs: a buffer, close, range over a channel and three workers; then select, time.After, a context with a timeout, and a goroutine leak that we counted (1 against 3). Two older steps about channels became one, so the chapter grew by one step only.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-slices-and-errors.md:60; starter/07-slices-and-errors/heaviest.go; chapters/15-files-and-cli.md:380; starter/15-files-and-cli/logbook.go; chapters/10-maps-and-structs.md:389; chapters/13-errors-in-depth.md:296; chapters/17-testing.md:354",
+   "was": "Short notes or nothing: variadic functions, the keyboard, adding to a file, dates, New functions, recover, benchmarks, fuzzing.",
+   "now": "Variadic functions moved from chapter 2's Go deeper into chapter 7's worked example, with a program. logbook.go asks at the keyboard and adds a dated line to a file. The others have code and captured output in Go deeper of their chapter.",
+   "kind": "missing",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -324,6 +450,18 @@
    "where": "starter/15-files-and-cli/readfile.go",
    "what": "Learners who already have this chapter's folder keep their old file, so for them the line numbers after 27 in that step are three too high, and scanner.Err() is not in their file.",
    "why": "Starter files never overwrite a learner's own. The step shows the new code in full."
+  },
+  {
+   "round": 2,
+   "where": "chapters/12-methods-and-interfaces.md, tasks areas and total_area",
+   "what": "The second learner finds rectangles and circles worn, and would rather see Parcel's bikes and vans in the tasks.",
+   "why": "Task ids, file and function names are learners' progress and stay. The steps around the tasks use the fleet (a drone, a cool van, a parcel's status), and the learner writes types of their own there."
+  },
+  {
+   "round": 2,
+   "where": "chapters 9, 10, 14 and 16",
+   "what": "The new steps (a generic function, functions as values, a module of your own, worker pool, select and context) have practices, but no Check.",
+   "why": "The brief allows no new tasks. What a task would add stands in coverage_after/go-basics.json under gaps_left, together with the web service, which is the owner's decision."
   }
  ],
  "report_was_wrong": [],
@@ -339,13 +477,24 @@
   {
    "file": "HANDOFF.md:753",
    "change": "The row for Go from zero names tests/gorun/, tests/gotest/ and tests/gotest/fines/. The checks are now tests/driver, tests/kit, tests/chapters/<package>/<task id>.go and tests/eta."
+  },
+  {
+   "round": 2,
+   "file": "the app (a learner's place and quiz answers are kept by the number of the step)",
+   "change": "Six chapters got new steps in the middle (9, 10, 11, 12, 14, 16). A learner who is in one of them lands one or two steps earlier than before, and answers given to a quiz there can show at a neighbour. Nothing is lost, and passed tasks stay passed. Keeping the place by the step's title would end this for every course."
   }
  ],
  "tests": {
-  "validate": "✓ go-basics, 1 of 1 labs valid",
-  "test_lab": "✓ go-basics: starter fails every task, solution passes every task (18 chapters, 36 tasks, on the final files)",
-  "cmds": "95 commands, all 18 chapters: need the real model 0; lost folder 0; shown output lines matched 147/153 = 96%. No command fails or misleads. The differences are a file after its repair (chapters 1 and 11), memory addresses, the number of a goroutine and the time of go test. The Check at the end of all 18 chapters passes.",
-  "answers_tried_by_hand": "409 answers of learners through LabBox's own checker: 409 answers tried, 0 with a wrong verdict. 198 right ones in other ways than ours pass, 211 wrong ones fail with a message that names the cause. Median 2.7 seconds a Check, 95% within 5.7; it needs 1.1 to 1.3 seconds of processor time. The few that took 20 seconds had waited for Docker to start the container on the busy computer. Backend tests that read lab files (test_focus, test_labs): 23 passed."
+  "round_1": {
+   "validate": "✓ go-basics, 1 of 1 labs valid",
+   "test_lab": "✓ go-basics: starter fails every task, solution passes every task (18 chapters, 36 tasks, on the final files)",
+   "cmds": "95 commands, all 18 chapters: need the real model 0; lost folder 0; shown output lines matched 147/153 = 96%. No command fails or misleads. The differences are a file after its repair (chapters 1 and 11), memory addresses, the number of a goroutine and the time of go test. The Check at the end of all 18 chapters passes.",
+   "answers_tried_by_hand": "409 answers of learners through LabBox's own checker: 409 answers tried, 0 with a wrong verdict. 198 right ones in other ways than ours pass, 211 wrong ones fail with a message that names the cause. Median 2.7 seconds a Check, 95% within 5.7; it needs 1.1 to 1.3 seconds of processor time. The few that took 20 seconds had waited for Docker to start the container on the busy computer. Backend tests that read lab files (test_focus, test_labs): 23 passed."
+  },
+  "validate": "✓ go-basics, 1 of 1 labs valid (final files of round 2)",
+  "test_lab": "✓ go-basics: starter fails every task, solution passes every task (18 chapters, 36 tasks, on the final checks of round 2)",
+  "cmds": "Round 2, the 14 changed chapters, 87 commands: need the real model 0; lost folder 0; no command fails or misleads. Four commands show what the learner sees before or after an edit of their own, so a run without that edit prints something else: the drone and Circle without its method (chapter 12), Deposit and Swap before the repair (chapter 11), rsc.io/quote in main.go (chapter 14; with the edit it was run in a learner's machine and printed what the lesson shows). The other differences are the order of goroutines, a goroutine's number and the times of go test. The Check at the end of all 14 chapters passes.",
+  "answers_tried_by_hand": "488 answers of learners through LabBox's own checker (79 of them new): 214 right ones in other ways than ours pass, 274 wrong ones fail with a message that names the cause. The whole run found two holes in the new checks (a total that is cut off passed for 0.1 and 0.7, because these come out as exactly 80; HoursandMinutes with a small a was not recognised as the missing function). Both are repaired, and the 148 answers of the chapters concerned were run again: 0 with a wrong verdict."
  },
  "quiz": {
   "questions": 71,

@@ -10,3 +10,5 @@ func Greeting(name string) string {
 func TotalMinutes(hours, minutes int) int {
 	return 0
 }
+
+// TODO (task total_minutes): the way back, HoursAndMinutes(135) is 2 and 15. Write the whole function, its first line too.

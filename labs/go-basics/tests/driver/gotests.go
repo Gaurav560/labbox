@@ -60,6 +60,9 @@ func testETA(c chapter, t task) (*result, []remark) {
 	case strings.Contains(out, "no tests to run"):
 		return fail("%s has no test yet. A test is a function with a name like TestFormatETA that takes t *testing.T.%s", t.file, notRun(files)), remarks
 	case p.code == 0:
+	case testLine.MatchString(p.stdout) && strings.Contains(testLine.FindString(p.stdout), "minutes cannot be negative"):
+		say("Your tests on the right FormatETA:", out)
+		return fail("your tests do not pass on the right FormatETA: %s. For a negative number the right answer is an error, and this test takes the error for a failure. Give negative minutes a test function of their own, one that fails when there is no error.", testLine.FindStringSubmatch(p.stdout)[1]), remarks
 	case testLine.MatchString(p.stdout):
 		say("Your tests on the right FormatETA:", out)
 		return fail("your tests do not pass on the right FormatETA, so one of them expects something wrong: %s. Work that answer out from the rules again.", testLine.FindStringSubmatch(p.stdout)[1]), remarks
@@ -69,7 +72,7 @@ func testETA(c chapter, t task) (*result, []remark) {
 	}
 	for _, broken := range []struct{ version, message string }{
 		{"nopad", "your tests all pass, even on a broken FormatETA that forgets the zero in front of a single minute and says \"1 h 5 min\". Add a time a few minutes past the hour."},
-		{"nohours", "your tests all pass, even on a broken FormatETA that starts counting hours only at two hours and says \"60 min\" for one hour. Add a time from one hour on."},
+		{"border", "your tests all pass, even on a broken FormatETA whose hours begin one minute too late. Which is the first number of minutes that must show hours? Your table needs exactly that one."},
 		{"negative", "your tests all pass, even on a broken FormatETA that takes -1 minutes without an error. Add a test that a negative number gives an error."},
 	} {
 		if run(broken.version).code == 0 {

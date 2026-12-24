@@ -45,16 +45,21 @@ func depot_report() {
 		kit.Fail("[4]", blank.BadLines, "for a file with a blank line before a bad row, BadLines is %v, but it should be [4]. A blank line is not a bad line, but it still counts as a line.", blank.BadLines)
 	}
 
-	average := read("three rows of 10, 10 and 11 minutes", "P-1,Pune,2,10\nP-2,Pune,3,10\nP-3,Goa,4,11\n")
-	if average.AvgMins != 10.3 {
+	// 10.666... has to go up: here a cut-off number, an int division and a whole number all look different
+	average := read("three rows of 10, 11 and 11 minutes", "P-1,Pune,2,10\nP-2,Pune,3,11\nP-3,Goa,4,11\n")
+	if average.AvgMins != 10.7 {
 		why := ""
-		switch {
-		case average.AvgMins == 10:
+		switch got := average.AvgMins; {
+		case got == 10:
 			why = "Two ints divide without a fraction. Turn both into float64 before you divide."
-		case average.AvgMins > 10.3 && average.AvgMins < 10.34:
+		case got == 11:
+			why = "That is rounded to a whole number. The report wants one decimal."
+		case got > 10.66 && got < 10.67:
 			why = "Round it to one decimal."
+		case got > 10.59 && got < 10.61:
+			why = "The exact average is 10.666..., and the rest was cut off there. math.Round goes to the nearest number, and that is up."
 		}
-		kit.Fail(10.3, average.AvgMins, "for three rows of 10, 10 and 11 minutes, AvgMins is %v, but it should be 10.3. %s", average.AvgMins, why)
+		kit.Fail(10.7, average.AvgMins, "for three rows of 10, 11 and 11 minutes, AvgMins is %v, but it should be 10.7. %s", average.AvgMins, why)
 	}
 
 	parts := read("a row with three values and a row with five", "P-1,Pune,2\nP-2,Pune,2,10,late\nP-3,Pune,2,10\n")

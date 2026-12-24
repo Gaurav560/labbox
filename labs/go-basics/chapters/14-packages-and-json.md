@@ -55,8 +55,8 @@ a digit and has dashes, which a Go name cannot have, so the package inside is ca
 
 From outside, only names that start with a **capital letter** can be used (chapter 2): `manifest.SaveManifest` works,
 a lower-case `manifest.helper` would not compile. Real modules are named after where they live, like
-`github.com/someone/project`, and `go get` downloads them (see Go deeper). This lab's machine has no outside modules:
-everything in this course uses only the standard library.
+`github.com/someone/project`, so that other people can find and use them. The programs of this course need only the
+standard library. Later in this chapter you make a module of your own, and it uses one package from the internet.
 :::
 
 :::step{type=try title="A parcel becomes JSON" file="14-packages-and-json/json.go" line="11-30"}
@@ -247,6 +247,111 @@ The usual slip, tried on this lab's machine: `json: Unmarshal(non-pointer manife
 your variable instead of its address (chapter 11).
 :::
 
+:::step{type=try title="A project of your own" file="14-packages-and-json/vanlist/main.go" line="1-17"}
+So far you have worked in a module that was ready when you came. Outside this lab, every project begins with making one.
+The folder `vanlist` holds a small program with **two** packages. It writes a van's list of parcels into a file, and reads
+it back:
+
+| File | Package | What it does |
+|---|---|---|
+| `vanlist/main.go` | `main` | the program: saves a list, then loads it again |
+| `vanlist/store/store.go` | `store` | `Save` and `Load`: a list goes into a JSON file, and comes back |
+
+`main.go` imports the other package by its path, `"example.com/vanlist/store"`. Run it:
+
+```bash run
+cd /workspace/14-packages-and-json/vanlist && go run .
+```
+
+```text
+main.go:7:2: no required module provides package example.com/vanlist/store; to add it:
+	go get example.com/vanlist/store
+```
+
+(`go run .` runs the package in this folder, with all its files.) Go knows no module with the name `example.com/vanlist`,
+because nobody has made it yet. Do not follow the advice in the second line: `go get` looks for a module on the internet,
+and yours is right here. You make it with **`go mod init`** and a name:
+
+```bash run
+cd /workspace/14-packages-and-json/vanlist && go mod init example.com/vanlist && cat go.mod && go run . && cat van7.json
+```
+
+```text
+go: creating new go.mod: module example.com/vanlist
+go: to add module requirements and sums:
+	go mod tidy
+module example.com/vanlist
+
+go 1.27.5
+3 parcels: [P-101 P-102 P-103] <nil>
+[
+  "P-101",
+  "P-102",
+  "P-103"
+]
+```
+
+One small file, `go.mod`, has turned the folder into a module. Now the path in the import fits: the module's name, a slash,
+the folder `store`. And there is a new file, `van7.json`. This is how `store.go` wrote it:
+
+```go
+func Save(path string, ids []string) error {
+	data, err := json.MarshalIndent(ids, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o644)
+}
+```
+
+- `json.MarshalIndent` is `Marshal` for people: every item on a line of its own, moved in by two spaces.
+- `os.WriteFile`, from the package `os` ("operating system"), writes bytes into a file. It makes the file when there is
+  none, and it **replaces** everything in it when there is one. `0o644` says who may do what with a new file: you may read
+  it and write it, everybody else may only read it.
+- `Load` goes the other way, with `os.ReadFile`. Files can fail in many ways (a full disk, a wrong name), so both
+  functions give back an error, and `main` looks at it.
+
+Why two packages? `main` says what the program does, and it does not care how a list gets into a file. If the lists move
+into a database one day, only `store` changes.
+
+**A package of somebody else** comes from the internet. [pkg.go.dev](https://pkg.go.dev) is the place to look for one. Go's
+own tutorial takes a very small one, `rsc.io/quote`, so we take it too. In `main.go`, write `"rsc.io/quote"` on a line of
+its own under the import of `store`, and `fmt.Println(quote.Go())` as the last line of `main`. Then:
+
+```bash run
+cd /workspace/14-packages-and-json/vanlist && go mod tidy && go run .
+```
+
+```text
+go: finding module for package rsc.io/quote
+go: downloading rsc.io/quote v1.5.2
+go: found rsc.io/quote in rsc.io/quote v1.5.2
+go: downloading rsc.io/sampler v1.3.0
+go: downloading golang.org/x/text v0.0.0-20170915032832-14c0d48ead0c
+3 parcels: [P-101 P-102 P-103] <nil>
+Don't communicate by sharing memory, share memory by communicating.
+```
+
+`go mod tidy` reads your imports and downloads what is missing. (This package uses two others, so there are three
+downloads.) It also writes every version into `go.mod`: look for the line `require rsc.io/quote v1.5.2`. Whoever builds your
+program next year gets exactly the same code. Your lab machine can reach the place where Go modules are kept, though nothing
+else on the internet. If that place does not answer today, take the two lines out again: nothing later needs them. (What the
+quote means, you will see in chapter 16.)
+
+Now you: make a new file, `store/has.go`, that begins with `package store`. Write a function in it,
+`Has(ids []string, id string) bool`, which says whether a parcel is on the list (chapter 9 has a function that helps). At
+the end of `main`, print `store.Has(ids, "P-102")`. It should say `true`. Then call it `has`, with a small letter, in both
+files. We got `undefined: store.has`: the other package cannot see it any more. Give it its capital letter back.
+
+**The same on your own computer:**
+
+1. Get Go from [go.dev/dl](https://go.dev/dl/). On Windows and on a Mac, open the file that you downloaded, and it leads you
+   through. On Linux, unpack it into `/usr/local`, as the page [go.dev/doc/install](https://go.dev/doc/install) shows line by
+   line. Open a new terminal. `go version` must answer.
+2. `mkdir vanlist`, `cd vanlist`, `go mod init example.com/vanlist`. That is a whole project. Write your `main.go` in there.
+   (If you want to publish it on GitHub, take its address there as the name: `github.com/yourname/vanlist`.)
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What is the import path of the package in folder `14-packages-and-json` of module `labbox/lab`?
@@ -286,15 +391,15 @@ What does `json:"city,omitempty"` do when the city is `""`?
 :::
 
 :::step{type=deep-dive title="Go deeper: go get, the standard library and json.Decoder"}
-**go get.** `go get github.com/someone/project` adds a module to `go.mod`, and the file `go.sum` records a
-**checksum** (a short fingerprint computed from the downloaded code) of every download. If the same version is ever
-downloaded again and its fingerprint differs, Go refuses it, so nobody can swap the code underneath you.
+**go get and go.sum.** `go get github.com/someone/project@v1.3.4` adds a module to `go.mod`, or changes its version; with
+`@latest` you get the newest one. The file `go.sum` records a **checksum** (a short fingerprint computed from the downloaded
+code) of every download. If the same version is ever downloaded again and its fingerprint differs, Go refuses it, so nobody
+can swap the code underneath you.
 
 **A huge standard library.** HTTP servers, JSON, files, encryption, testing: all built in. Many Go programs need no
 outside modules at all, and fewer outside modules means fewer things to update and fewer places for a security hole.
 
-**Pretty JSON.** `json.MarshalIndent(v, "", "  ")` adds new lines and two spaces of indent, for people to read.
-Maps come out with their keys sorted: we marshalled a map with `"b": 2` and `"a": 1` and got `{"a":1,"b":2}`.
+**Maps in JSON** come out with their keys sorted: we marshalled a map with `"b": 2` and `"a": 1` and got `{"a":1,"b":2}`.
 
 **A struct is never empty.** `omitempty` does not leave out a struct inside your struct: ours came out as
 `"inner":{"id":"","weight_kg":0}`. Since Go 1.24 (2025) the tag `omitzero` does that: it leaves out a field that has its
@@ -307,7 +412,9 @@ zero value.
 :::step{type=recap title="What you can do now"}
 You can now:
 
-- Explain packages (a folder) and modules (`go.mod`), and import a package by its path.
+- Start a project with `go mod init`, split it into packages (folders), and import a package by its path.
+- Fetch a package of somebody else with `go mod tidy`, and find its version in `go.mod`.
+- Write a whole file with `os.WriteFile`, and read one with `os.ReadFile`.
 - Turn structs into JSON with `json.Marshal`, and JSON into structs with `json.Unmarshal(data, &v)`.
 - Choose JSON keys with struct tags, and use `omitempty`.
 - Know what JSON never sees (lower-case fields), and handle broken JSON as an error.

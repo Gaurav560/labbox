@@ -23,6 +23,7 @@ func read_totals() {
 		{"a row with only two values", "2026-03-06,food\n2026-03-06,food,45\n", map[string]float64{"food": 45}, "A row with fewer than three values is skipped, and the reading goes on after it."},
 		{"a category with a comma in it, in quotes", "2026-03-05,\"snacks, jelly\",30\n2026-03-06,\"snacks, jelly\",12.25\n", map[string]float64{"snacks, jelly": 42.25}, "The comma inside the quotes belongs to the name. encoding/csv knows that, strings.Split does not."},
 		{"the amounts 0.1 and 0.2", "2026-03-07,food,0.1\n2026-03-08,food,0.2\n", map[string]float64{"food": 0.3}, "Round every total to 2 decimals at the end."},
+		{"the amounts 8.2 and 0.1", "2026-03-07,food,8.2\n2026-03-08,food,0.1\n", map[string]float64{"food": 8.3}, "As floats, 8.2 and 0.1 make 8.299999999999999. math.Round goes to the nearest number, int(...) only cuts off."},
 		{"nothing but the header", "", map[string]float64{}, ""},
 	} {
 		kit.Call("ReadTotals for a file with %s", c.name)

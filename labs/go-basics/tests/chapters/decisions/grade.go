@@ -22,9 +22,9 @@ func grade() {
 			why = " Marks go from 0 to 100. Ask about impossible marks before you ask about the grades."
 		case c.marks == 95 && got == "C", c.marks == 95 && got == "B":
 			why = " 95 is also more than 40 and more than 60. The first test that is true wins, so begin with the highest grade."
-		case c.marks == 80 || c.marks == 60 || c.marks == 40:
+		case c.marks == 80 && got == "B", c.marks == 60 && got == "C", c.marks == 40 && got == "F":
 			why = " The limit itself belongs to the better grade. Is your test \"more than\", or \"at least\"?"
-		case c.marks == 100 || c.marks == 0:
+		case (c.marks == 100 || c.marks == 0) && got == "Invalid":
 			why = " 0 and 100 are possible marks."
 		}
 		kit.Fail(c.want, got, "%s gave %q, but it should be %q.%s", call, got, c.want, why)

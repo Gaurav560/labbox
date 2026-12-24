@@ -1,0 +1,439 @@
+{
+ "lab": "go-basics",
+ "chapters": [
+  {
+   "id": "01-first-program",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Head First Go, chapter 3 (functions); Learning Go by Jon Bodner (2nd edition), chapter 5; A Tour of Go, the pages on functions. As good on two results, _ and capital letters; thinner on where a variable is known, and the tasks are smaller.",
+   "problems": [
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/02-functions.md:192 and 255",
+     "quote": "Give back two results at once, catch them with `a, b :=`, and skip one with `_`. (the recap, line 336)",
+     "what_happens": "The question of the chapter is whether a function can give back two answers, but no task lets the learner write such a function. Greeting is the worked example Welcome with other words, and TotalMinutes is one sum. The recap still lists two results as something you can do now.",
+     "fix": "Let the learner write the way back as well, for example HoursAndMinutes(total int) (int, int), either as a third small task or instead of one of the two."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/02-functions.md:217",
+     "quote": "Printing instead of returning: `fmt.Println(...)` in the body, with the `return \"\"` still under it. The greeting appears on the screen",
+     "what_happens": "hello.go imports nothing. With exactly this slip Go says `./hello.go:6:2: undefined: fmt`, and no greeting appears. The same happens to a learner who uses fmt.Sprintf, which line 137 offers as an equal way. Check does help: it says to add \"fmt\" to the imports.",
+     "fix": "Say once in the task that hello.go has no imports yet, and that fmt needs `import \"fmt\"` under `package hello`."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-functions.md:101",
+     "quote": "We tried `x := split(245)` on a function with two results",
+     "what_happens": "The open file is split.go, but it has no function split. A learner who types the line there gets `undefined: split`, not the message in the lesson.",
+     "fix": "Use the function they can see: `x := minutesAndSeconds(245)`, with Go's answer for that name."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-functions.md:25-30",
+     "quote": "| return | hand a result back to the code that called it | `return total / 60, total % 60` |",
+     "what_happens": "The table explains four new words with a function that the learner has not seen yet, and with `%`, which is explained one step later (line 55).",
+     "fix": "Move the table below the code of the next step, or show the function above the table."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-functions.md:64-75",
+     "quote": "m, _ := minutesAndSeconds(130)",
+     "what_happens": "describe has an m and main has an m, both made with :=. The chapter does not say that these are two different variables, and that a name made inside a function is not known outside it. Chapter 5 is the first to give that rule, about loops.",
+     "fix": "One sentence under the output: the m in main and the m in describe have nothing to do with each other."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "greeting",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "total_minutes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "greeting",
+    "what": "fmt.Sprintf(\"Hello, %s!\", name) with its own import, and TotalMinutes as a loop that adds 60 for each hour. Also accepted: private helpers and a constant on lines without any formatting, a function that prints and returns, a func main left in the file, a file of my own beside it.",
+    "accepted": true,
+    "message": "Your first Go function works: a string goes in, a string comes out, and it is right for every name."
+   },
+   "wrong_answer": {
+    "task": "greeting",
+    "what": "Prints the greeting with fmt.Println and returns \"\". Also refused with good messages: a missing comma, no return, single quotes, the name inside the quotes, a small first letter, package main, a print below the last function, a fixed answer.",
+    "refused": true,
+    "message": "Not yet: Greeting(\"Asha\") gave \"\", but it should be \"Hello, Asha!\". Your code printed the right answer, but it did not give it back: whoever calls a function gets only what stands after return.",
+    "helps": true
+   }
+  },
+  {
+   "id": "01-slices-and-errors",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Learning Go by Jon Bodner (2nd edition), chapters 3 and 9; Go by Example, Slices and Errors; A Tour of Go. Clearer than all three for a beginner, and the table of five wrong amounts teaches more about bad input than they do. Thinner only on errors that get lost.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/07-slices-and-errors.md:281-283",
+     "quote": "Its strength is that every error is visible in the code, right where it happens. Nothing flies past three functions without anyone noticing",
+     "what_happens": "Go lets you lose an error without a word. We ran `strconv.Atoi(\"twelve\")` as a line of its own, and `n, _ := strconv.Atoi(\"twelve\")`: both compile, go vet is quiet, and the program prints `parcel weighs 0 kg`. Chapter 2 has just taught `_` for results you do not need, and no chapter of the course warns against using it on an error. The best books all do.",
+     "fix": "Show the `n, _ :=` line and its 0 kg under the worked example, with the rule: never drop an error with `_`. In the deep dive, write that an error is lost only when somebody drops it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/07-slices-and-errors.md:89 and the Check message of task total",
+     "quote": "let `range` hand them to you, one price in each lap",
+     "what_happens": "The best known slip with range is one name instead of two: `for price := range prices` gives the positions 0, 1, 2. It compiles, and Check says only `Total([1500 2000]) gave 1, but it should be 3500.` No chapter says what one name gives over a slice. Nearly every other slip gets its reason from Check; this one does not. In chapter 12 the same slip gives `s.Area undefined (type int has no field or method Area)`, also without a reason.",
+     "fix": "When the result is the sum of the positions, let Check say: with one name, range gives the positions; write `for _, price := range prices`. Name the slip in the task too."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/07-slices-and-errors.md:12",
+     "quote": "Errors come with their best friend: the **slice**, Go's list that grows.",
+     "what_happens": "The two have nothing to do with each other, and the reader waits for a link that never comes.",
+     "fix": "Say it as it is: this chapter has two everyday tools, the slice first and then errors."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "total",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "parse_amount",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "parse_amount",
+    "what": "Finds the place of the dot, takes the dot out, checks that only digits are left, and reads the whole number once with Atoi. Also accepted: a regular expression, ParseFloat with math.Round, strings.TrimSpace first, and Total by recursion or with a counting loop.",
+    "accepted": true,
+    "message": "Every good amount is right to the paisa, and every bad one comes back as 0 and an error, never as wrong money."
+   },
+   "wrong_answer": {
+    "task": "parse_amount",
+    "what": "The quick first try: an error only when Atoi gives one. Also refused with good messages: only `rupees < 0` as the rule for minus signs, no answer for \"7\", a number given back together with the error, parts[1] without a dot, errors dropped with `_`.",
+    "refused": true,
+    "message": "Not yet: ParseAmount(\"1.5\") gave 105 and no error, but it should give 0 and an error. After a dot there must be two digits: is this 5 paise or 50?",
+    "helps": true
+   }
+  },
+  {
+   "id": "11-pointers",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Learning Go by Jon Bodner (2nd edition), chapter 6 (Pointers); A Tour of Go, Pointers. Clearer than both for a first meeting: the line by line table and the two jobs of the star are the best short explanation I know. Thinner than the book on slices in functions.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-pointers.md:57-60 and 289",
+     "quote": "So a function that gets your slice can change its items (chapter 9) ... Slices and maps already share their items (the first step of this chapter), so you rarely need a pointer to them.",
+     "what_happens": "The lesson stops before the trap that catches everyone. A function that does `weights = append(weights, w)` changes only its own copy of the slice. We ran it: inside `[4 12 7]`, outside `[4 12]`. It is the very question of this chapter, why a function cannot change my thing, and no chapter of the course answers it for slices. After these two sentences a learner expects the 7 to be there.",
+     "fix": "Add the three lines and their output, and the rule: a function that makes a slice longer gives the new slice back, as append itself does."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/11-pointers.md:100",
+     "quote": "A method can be attached to a type (chapter 12 does a lot more of this). Its **receiver** is the value it works on:",
+     "what_happens": "Method is a new word here, and it is explained only after the code, in line 107.",
+     "fix": "Put the sentence of line 107 (a method is a function with a receiver in brackets before its name) first."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check message of task deposit",
+     "quote": "Deposit still changes a copy of the wallet. Look at the type of its receiver.",
+     "what_happens": "Check says this also when the receiver already is *Wallet and the body only gives w a new address (`w = &Wallet{Balance: w.Balance + amount}`). The type of the receiver is right then, so the advice leads the wrong way. A rare slip.",
+     "fix": "When the receiver has its star, say: w itself is a copy of the address; change w.Balance."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "deposit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "swap",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "swap",
+    "what": "`*a, *b = *b, *a` in one line; adding and subtracting with a test for a == b first; Deposit through `*w = Wallet{...}`, through a pointer to the field, with a guard against amounts below 1, and with an error as its result.",
+    "accepted": true,
+    "message": "Right: the two numbers changed places, because you read and wrote what the pointers point to."
+   },
+   "wrong_answer": {
+    "task": "swap",
+    "what": "`a, b = b, a` without stars. Also refused with good messages: overwriting one number first, exclusive or, plain int parameters, returning the numbers, and a Deposit that returns a changed copy.",
+    "refused": true,
+    "message": "Not yet: x is 1 and y is 2. After Swap(&x, &y), x is 1 and y is 2, but x should be 2 and y should be 1. Nothing moved. Without a star you exchange two addresses inside the function, and the numbers stay where they are.",
+    "helps": true
+   }
+  },
+  {
+   "id": "09-methods-and-interfaces",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Learning Go by Jon Bodner (2nd edition), chapter 7; A Tour of Go, Methods and interfaces, with its exercise on Stringers. The bike and van example explains the idea better than both. The Tour lets you write a String() method yourself; here the learner writes no method header at all.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/12-methods-and-interfaces.md:182 (task total_area)",
+     "quote": "adds up the areas of any mix of shapes and rounds the sum to 2 decimals",
+     "what_happens": "Check passes a TotalArea that cuts the decimals off: `return float64(int(total*100)) / 100`. For one circle of radius 2 that gives 12.56, and the right answer is 12.57. None of the sums that Check tries has a third decimal of 5 or more, so rounding and cutting off look the same. Tried twice, passed twice.",
+     "fix": "Add one sum that has to go up, for example one Circle{2}, which must give 12.57."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/12-methods-and-interfaces.md:116 and 266-269",
+     "quote": "Define interfaces as lists of methods ... Make your types print nicely with a `String()` method.",
+     "what_happens": "The starter already has the interface, both types and both method headers. The learner types `r.W * r.H`, pi times the radius twice, and a loop with a sum. So the recap lists skills that nobody has practised. None of the 36 tasks of the course asks for a method header, a type, an interface or a String() method; chapter 11 asks for one star. The tasks also leave Parcel's bikes and vans for rectangles and circles, the most worn example there is.",
+     "fix": "Leave out one method header, or ask for one more type of their own: a drone for the fleet with MinutesFor, or a String() for the shapes that Check reads with fmt.Sprint."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-methods-and-interfaces.md:258-260",
+     "quote": "a test (chapter 17) can hand your code a fake delivery service, a fake clock or a fake file with the same methods",
+     "what_happens": "Chapter 17 has no fake and does not mention interfaces. This is the use of interfaces that matters most in real Go code, and the course only names it.",
+     "fix": "Give chapter 17 a short worked example with a fake Deliverer, or take the chapter number out here."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check messages of tasks areas and total_area",
+     "quote": "The sum is right. Now round it to 2 decimals.",
+     "what_happens": "Two messages name a wrong cause. With 3.14 in Circle.Area, total_area says this about 25.12, which is rounded already and whose sum is wrong. And an Area that rounds math.Pi*c.R*c.R to 12.57 is told `Use math.Pi for pi: 3.14 is too short`, although it uses math.Pi.",
+     "fix": "Say the first only when the exact sum came back, and the second only when the result is the one that 3.14 gives."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check message for `total += s.Area` without brackets",
+     "quote": "invalid operation: total += s.Area (mismatched types float64 and func() float64). Both sides must have the same type. Convert one of them.",
+     "what_happens": "Forgotten brackets are a likely slip, because Area() takes nothing. Converting a function cannot work, so the advice costs time.",
+     "fix": "When one of the two types is a func, say: call it, with () behind the name."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/12-methods-and-interfaces.md:149",
+     "quote": "fmt.Println([]Parcel{p, {ID: \"P-102\", Weight: 9}})",
+     "what_happens": "The second parcel stands there without the name of its type. No chapter says that Go lets you leave it out inside a slice of that type.",
+     "fix": "Write Parcel{...} in full, or add one sentence."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-methods-and-interfaces.md:252",
+     "quote": "An interface variable with nothing in it is `nil`",
+     "what_happens": "The famous trap is missing here and in chapter 13: an interface that holds a nil pointer is not nil. We ran a function that returns a nil *Parcel as an interface, and `== nil` gave false. The official Go FAQ has a question about it, because it hits people who write their own error types.",
+     "fix": "Two sentences in this deep dive, with that output."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "areas",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "total_area",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "total_area",
+    "what": "A counting loop, and rounding through fmt.Sprintf(\"%.2f\") and ParseFloat. Also accepted: int(total*100+0.5), math.Pow for the square, a Square type and a String() method of my own in the same file, prints inside the loop.",
+    "accepted": true,
+    "message": "Right, and it even added up a square, a shape your file has never heard of: having an Area() is enough."
+   },
+   "wrong_answer": {
+    "task": "total_area",
+    "what": "Rounds every area before adding. Also refused with good messages: no rounding, a type switch with only Rect and Circle, the way round the circle instead of the area, 3.14, pointer receivers. One wrong answer got through: cutting the decimals off instead of rounding (see problems).",
+    "refused": true,
+    "message": "Not yet: TotalArea([]Shape{Circle{2}, Circle{2}}) gave 25.14, but it should be 25.13. Add the areas first, and round once at the end.",
+    "helps": true
+   }
+  },
+  {
+   "id": "testing",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Learn Go with Tests by Chris James; Learning Go by Jon Bodner (2nd edition), chapter 15. More exciting than both: planted bugs that judge your own tests are something I have not seen in a beginner's Go course. Thinner than both on comparing slices and structs, on subtests and on fakes.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/17-testing.md:204-206 and 232 (task test_eta)",
+     "quote": "Each rule begins somewhere and ends somewhere: ask there",
+     "what_happens": "The chapter is about testing the edges, and its quiz calls 60 the best case. But Check does not ask for it. A table with 45, 90 and 125, and a test for -500, passes with `they caught all three broken ones. That is what good tests do.` We then changed eta.go to `minutes <= 60`, the classic mistake at the border: the same tests stayed green. The planted bug for the hours starts at two hours, so any time between 60 and 119 catches it. Its message, `Add a time from one hour on`, also puzzles a learner who already has 125 in the table.",
+     "fix": "Plant `minutes <= 60` as the second bug, so that only the case 60 catches it, and let the message ask for the first value that must show hours."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/17-testing.md:104-129 and 319",
+     "quote": "The loop runs every row through `FormatETA` and compares.",
+     "what_happens": "The chapter compares only text, numbers and true or false. TopN and Unique, the learner's own functions, return slices, and there `got != c.want` does not compile: `slice can only be compared to nil`. The capstone (18-capstone.md:260) even invites a table of tests for its Report, and there Go says `struct containing map[string]int cannot be compared`. No chapter names slices.Equal, maps.Equal or reflect.DeepEqual, so the learner is on their own at the first test that they write without a task.",
+     "fix": "One short part in the table step: for slices write `!slices.Equal(got, c.want)`, for maps maps.Equal, and for a struct with such fields reflect.DeepEqual."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/17-testing.md:119 and 125",
+     "quote": "a slice of **anonymous structs** (struct types with no name, written right there, chapter 10)",
+     "what_happens": "Chapter 10 has no struct without a name, so looking there does not help. This is the hardest piece of code in the chapter, and it gets one line. The `%v` in the same example is never explained in the course either, only set against %w in chapter 13.",
+     "fix": "Two more sentences: the first braces hold the fields, the second ones hold the rows. And one for %v: any value, as Println shows it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/17-testing.md:165 and 188",
+     "quote": "changed `count < limit` to `count <= limit`, chapter 6's bug",
+     "what_happens": "Line 165 calls it chapter 6's `>=` bug, line 188 shows `<=`. The code of chapter 6 was `return room >= 0`. It is the same mistake, but the reader has to work that out.",
+     "fix": "Say it in line 188: the same mistake as chapter 6's `room >= 0`, written the other way round."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/17-testing.md:65",
+     "quote": "The other test, `TestNextStopMovesOn`, passed, so it is not mentioned",
+     "what_happens": "Three tests ran: TestFormatETA in eta_test.go passed as well.",
+     "fix": "The other two tests passed, so they are not mentioned."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "starter/17-testing/eta_test.go:12",
+     "quote": "more cases, so that any wrong change to FormatETA makes this test fail",
+     "what_happens": "The comment sends the learner to add only rows, but negative minutes cannot be a row here. The lesson says so (line 232 to 234); the comment says the opposite.",
+     "fix": "more cases here, and a test function of its own for negative minutes"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check message for a row like {-5, \"\"}",
+     "quote": "FormatETA(-5) = \"\", minutes cannot be negative; want \"\". Work that answer out from the rules again.",
+     "what_happens": "The learner did read the rule. The row fails because the loop takes every error for a failure.",
+     "fix": "For a negative row say just that, and ask for a test function of its own."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_next_stop",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "test_eta",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "test_eta",
+    "what": "A table with a third column wantErr and the negative number as a row. Also accepted: subtests with t.Run and a helper, a test package of its own (eta_test), the negative test in another _test.go file, named rows with parallel subtests, and NextStop with an if instead of %.",
+    "accepted": true,
+    "message": "Your tests pass on the right FormatETA, and they caught all three broken ones. That is what good tests do."
+   },
+   "wrong_answer": {
+    "task": "test_eta",
+    "what": "A test with the name testNegative, small t. Also refused with good messages: Testnegative, `{60, \"60 min\"}`, a test that is the wrong way round, no test for negative numbers, no time a few minutes past the hour, a missing comma in the table, and a NextStop that asks for index == 2.",
+    "refused": true,
+    "message": "Not yet: your tests all pass, even on a broken FormatETA that takes -1 minutes without an error. Add a test that a negative number gives an error. Go does not run testNegative: the name of a test begins with Test, with a capital T.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Check. I gave it about 100 versions of the ten answers. About 25 were right in a different style, and it accepted every one. Nearly every refusal names the line and the real reason. And every command in the five lessons ran, and every printed output matched the machine, apart from the running times.",
+ "weakest_thing": "The tasks are smaller than the lessons. No task of the course asks for a method header, a type or an interface, and chapter 2 does not let the learner write its own main idea, a function with two results. Two checks also let weak work through: rounding in chapter 12 and the border case in chapter 17.",
+ "world_class": "almost",
+ "why": "The explanations are as clear as the best beginner books, the dates and quotations I looked up were right, and no sensible answer was refused. What is missing are bigger tasks in chapters 2 and 12, and the traps that the best books all show: a dropped error, append inside a function, comparing slices in a test, and an interface that holds a nil pointer."
+}

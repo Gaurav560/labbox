@@ -82,7 +82,7 @@ the format is how you write "new line" inside a string.
 fixed when the program is compiled. `0.1 + 0.2`, with only constants in it, is a **constant expression**, and Go
 works it out at compile time **exactly**, with as many digits as it needs, not in binary. The exact answer, 0.3, is
 then turned into a `float64` once: the closest `float64` to 0.3, which prints as `0.3`. Go even says
-`0.1+0.2 == 0.3` is `true` (we tried it).
+`0.1+0.2 == 0.3` is `true` (we tried it). A constant can have a name as well: the step about money below shows how.
 
 **Output line 2 uses variables.** `a` and `b` are `float64` variables: each already holds the closest binary value
 to 0.1 and 0.2, with its tiny error, and adding them while the program runs adds the errors too. That gives the same
@@ -115,8 +115,8 @@ An odometer rolling over from 99999.9 to zero.
 | `%q` | a string with its double quotes shown | `"box"` | `"box"` |
 | `%T` | the **type** of the value, not the value | `42` | `int` |
 
-The `|` in the format is just a character, there so you can see where the padded `42` ends.
-
+The `|` in the format is just a character, there so you can see where the padded `42` ends. One more verb for later: `%v`
+shows any value the way `Println` does.
 :::
 
 :::step{type=try title="A number and some text" file="03-numbers-and-text/mismatch.go" line="8-12"}
@@ -215,20 +215,28 @@ The usual slips, each one tried on this lab's machine:
 - No guard for zero: `Percent(7, 0)` gives `+Inf`, as in the worked example, and Check names that call.
 :::
 
-:::step{type=concept title="Money: whole paise, shown as rupees"}
+:::step{type=try title="Money: whole paise, shown as rupees" file="03-numbers-and-text/clock.go" line="8-15"}
 Because a `float64` cannot hold most decimals exactly, payment systems usually keep money as a whole number of the
 smallest unit: **paise** in India (100 paise make one rupee), cents in the US. That is an `int`, so adding a million
 prices never drifts by a paisa. The number is turned into rupees only for display.
 
 How do you show one whole number as two parts? Half of the answer you know from chapter 2: `/` and `%` turned 245
 seconds into 4 minutes and 5 seconds. The other half is how it must look. A clock shows 12 minutes and 5 seconds as
-`12:05`, with a zero in front of the 5. Here is a small program that tries it (only to read, it is not in your folder):
+`12:05`, with a zero in front of the 5. Open `clock.go`, which tries it:
 
 ```go
-seconds := 725
-fmt.Println(seconds/60, seconds%60)
-fmt.Printf("%d:%d\n", seconds/60, seconds%60)
-fmt.Printf("%d:%02d\n", seconds/60, seconds%60)
+const secondsPerMinute = 60
+
+func main() {
+	seconds := 725
+	fmt.Println(seconds/secondsPerMinute, seconds%secondsPerMinute)
+	fmt.Printf("%d:%d\n", seconds/secondsPerMinute, seconds%secondsPerMinute)
+	fmt.Printf("%d:%02d\n", seconds/secondsPerMinute, seconds%secondsPerMinute)
+}
+```
+
+```bash run
+cd /workspace/03-numbers-and-text && go run clock.go
 ```
 
 ```text
@@ -242,6 +250,26 @@ colon between them, but `12:5` looks wrong on a clock. The third line is right, 
 smallest width, and the `0` says "fill the empty places with zeros, not with spaces". A number that is already longer
 stays as it is: `fmt.Sprintf("%02d", 123)` is `123`. Everything else in the format, here the colon, is printed as it
 stands.
+
+Now look at line 8. **`const`** gives a constant a name. We could have written `60` six times, but a bare 60 says nothing.
+Is it the seconds of a minute, the minutes of an hour, or the heaviest parcel that Parcel takes? The name says it. And if
+such a number ever changes, you change it in one place.
+
+A constant is not a variable: it keeps its value for as long as the program runs. We put `secondsPerMinute = 100` into
+`main`, and Go refused: `cannot assign to secondsPerMinute (neither addressable nor a map index expression)`. In plain
+words: this is nothing that you can store into. Two more things to know:
+
+- Its value must be known when the program is compiled: a number, a text, or a sum of other constants. What a function
+  gives back only while the program runs is refused. For `const start = time.Now()`, the time of day, Go said
+  `time.Now() (value of struct type time.Time) is not constant`.
+- Several constants can share one pair of round brackets, as imports do:
+
+```go
+const (
+	depotCity = "Pune"
+	maxKg     = 50
+)
+```
 :::
 
 :::step{type=task task=format_rupees title="Your turn: show an amount in rupees" file="03-numbers-and-text/numbers.go" line="9-12"}
@@ -251,10 +279,10 @@ The second function in `numbers.go`, `FormatRupees(paise)`, turns an amount in p
 - `FormatRupees(1250)` gives `"₹12.50"`.
 - `FormatRupees(5)` gives `"₹0.05"`: no rupees, and five paise.
 
-It is the clock's problem with other numbers. A minute has 60 seconds; how many paise make a rupee? Give the text back
-with `return`; `fmt.Sprintf` builds it for you. The ₹ sign is a character like any other: copy it from here straight
-into your string. The file now needs two packages, so write the import with round brackets, as `fixme.go` in chapter 1
-did.
+It is the clock's problem with other numbers. A minute has 60 seconds; how many paise make a rupee? Give that number a name
+with `const` if you like, as the clock does. Give the text back with `return`; `fmt.Sprintf` builds it for you. The ₹ sign
+is a character like any other: copy it from here straight into your string. The file now needs two packages, so write the
+import with round brackets, as `fixme.go` in chapter 1 did.
 
 ```bash run
 cd /workspace/03-numbers-and-text && go run run.go
@@ -328,7 +356,7 @@ you need it.
 You can now:
 
 - Make variables with `var` and `:=`, and know that a variable's type never changes.
-- Explain why `0.1 + 0.2` is exact as a constant and not as variables.
+- Explain why `0.1 + 0.2` is exact as a constant and not as variables, and give a fixed number a name with `const`.
 - Guard a division with `if total == 0`, knowing an `int` divided by zero panics.
 - Convert between types on purpose (`float64(n)`), knowing `7 / 2` is 3.
 - Format numbers with `fmt.Sprintf` and `%d`, `%02d`, `%.2f`, and keep money in whole paise.

@@ -5,9 +5,17 @@ package main
 type task struct {
 	id    string
 	calls string                                      // what Check calls, as the starter declares it
+	own   own                                         // what Check calls too, and what the starter does not have
 	check func(c chapter, t task) (*result, []remark) // nil: call the function
 	file  string                                      // for whole programs and tests: the learner's file
 	uses  string                                      // another task of the chapter that this one builds on
+}
+
+// own is a function or a method that the learner writes from its first line on. As long as it is not there, a stand-in
+// takes its place, so Check can judge everything that comes before it, and then says what is missing.
+type own struct {
+	decl    string // as the learner should write it: "HoursAndMinutes(total int) (int, int)"
+	missing string // what Check says when it wants to call it and it is not there
 }
 
 type chapter struct {
@@ -24,7 +32,8 @@ var chapters = []chapter{
 		{id: "fix_first_errors", check: fixFirstErrors, file: "fixme.go"}}},
 	{"01-first-program", "02-functions", "hello", "hello.go", []task{
 		{id: "greeting", calls: "Greeting(name string) string"},
-		{id: "total_minutes", calls: "TotalMinutes(hours, minutes int) int"}}},
+		{id: "total_minutes", calls: "TotalMinutes(hours, minutes int) int", own: own{"HoursAndMinutes(total int) (int, int)",
+			"TotalMinutes is right. Now the way back: hello.go has no function HoursAndMinutes yet. Write it under TotalMinutes, with a func line of its own."}}}},
 	{"02-numbers-and-text", "03-numbers-and-text", "numbers", "numbers.go", []task{
 		{id: "percent", calls: "Percent(scored, total int) float64"},
 		{id: "format_rupees", calls: "FormatRupees(paise int) string"}}},
@@ -53,8 +62,10 @@ var chapters = []chapter{
 		{id: "deposit", calls: "Deposit(amount int)"},
 		{id: "swap", calls: "Swap(a, b *int)"}}},
 	{"09-methods-and-interfaces", "12-methods-and-interfaces", "shapes", "shapes.go", []task{
-		{id: "areas", calls: "Area() float64"},
-		{id: "total_area", calls: "TotalArea(shapes []Shape) float64"}}},
+		{id: "areas", calls: "Area() float64", own: own{"(c Circle) Area() float64",
+			"Rect is right. Circle has no method Area yet, so it is no Shape. Write the whole method: func, a receiver of type Circle, the name, the brackets and the type of the result."}},
+		{id: "total_area", calls: "TotalArea(shapes []Shape) float64", own: own{"(c Circle) Area() float64",
+			"TotalArea met a Circle, and Circle has no method Area yet. That is your other task in this file. Finish it first."}}}},
 	{"10-errors-in-depth", "13-errors-in-depth", "bank", "bank.go", []task{
 		{id: "withdraw", calls: "Withdraw(balance, amount int) (int, error)"},
 		{id: "parse_age", calls: "ParseAge(text string) (int, error)"}}},

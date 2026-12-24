@@ -55,6 +55,8 @@ var meanings = []struct {
 	{regexp.MustCompile(`^missing return`), "The function promises a value, but one way through it ends without a return."},
 	{regexp.MustCompile(`redeclared in this block|already declared at`), "Two things have the same name. Keep one of them. (A copy of the file in the same folder counts too.)"},
 	{regexp.MustCompile(`^no new variables on left side of :=`), "That name exists already, so write = instead of :=."},
+	{regexp.MustCompile(`^(?:cannot use )?(\S+) \((?:value|variable) of type func\(`), "$1 is the function itself. To get its answer, call it: write round brackets behind the name, with what it needs between them."},
+	{regexp.MustCompile(`mismatched types .*\bfunc\(`), "One side is a function that nobody has called. Write round brackets behind its name, with what it needs between them: ()."},
 	{regexp.MustCompile(`mismatched types (byte|rune) and untyped string|cannot convert "." \(untyped string constant\) to type (byte|rune)`), "One character is written in single quotes, like 'a'. Double quotes make a string."},
 	{regexp.MustCompile(`mismatched types`), "Both sides must have the same type. Convert one of them."},
 	{regexp.MustCompile(`^non-boolean condition`), "An if needs something that is true or false, like count > 0."},
@@ -104,7 +106,9 @@ func explainCompile(dir, out string) string {
 		message += " This line stands outside of every function, and Go runs lines only inside one. Move it into " + tryPlace(dir, p) +
 			", or delete it. (Or a } above it closes its function too early.)"
 	default:
-		if m := meaning(text); m != "" {
+		if m := rangeOne(dir, p); m != "" {
+			message += " " + m
+		} else if m := meaning(text); m != "" {
 			message += " " + m
 		}
 		if name := enclosing(dir, p); name == "init" || name == "main" && packageName(dir, p) != "main" {
@@ -117,6 +121,41 @@ func explainCompile(dir, out string) string {
 		message += fmt.Sprintf(" There are %d more messages in Output.", more)
 	}
 	return message
+}
+
+var rangeLine = regexp.MustCompile(`^\s*for\s+(\w+)\s*:=\s*range\s+(.+?)\s*\{`)
+
+// rangeOne explains an int that nobody expected: in "for s := range shapes" the one name is the position, not the item.
+func rangeOne(dir string, p problem) string {
+	lines := source(dir, p)
+	if !regexp.MustCompile(`\bint\b`).MatchString(p.text) || p.line > len(lines) {
+		return ""
+	}
+	for i := p.line - 1; i >= 0 && !funcLine.MatchString(lines[i]); i-- {
+		m := rangeLine.FindStringSubmatch(lines[i])
+		if m == nil || !regexp.MustCompile(`\b`+m[1]+`\b`).MatchString(p.text) {
+			continue
+		}
+		if counts(lines[:i], m[2]) {
+			return ""
+		}
+		return fmt.Sprintf("With only one name, range gives the positions 0, 1, 2 and so on, and not the items. Write two names: for _, %s := range %s.", m[1], m[2])
+	}
+	return ""
+}
+
+// counts says whether "for i := range what" counts up to a number. Then the one name is an int on purpose. above are the
+// lines above the loop.
+func counts(above []string, what string) bool {
+	if regexp.MustCompile(`^\d+$|^len\(`).MatchString(what) {
+		return true
+	}
+	for i := len(above) - 1; i >= 0; i-- {
+		if funcLine.MatchString(above[i]) {
+			return regexp.MustCompile(`\b` + regexp.QuoteMeta(what) + `(?:\s*,\s*\w+)*\s+int\b`).MatchString(above[i])
+		}
+	}
+	return false
 }
 
 // tryPlace says where a line belongs that only tries a function out.
@@ -187,7 +226,10 @@ func explainNames(c chapter, t task, out string) string {
 		text = problems[0].text
 	}
 	if m := regexp.MustCompile(`(\w+) does not implement .*method (\w+) has pointer receiver`).FindStringSubmatch(text); m != nil {
-		return fmt.Sprintf("%s has the receiver *%s, so a plain %s does not have the method, and it is not a Shape. Write the receiver without the star, as the starter has it.", m[2], m[1], m[1])
+		return fmt.Sprintf("%s has the receiver *%s, so a plain %s does not have the method, and it is not a Shape. Write the receiver without the star.", m[2], m[1], m[1])
+	}
+	if receiver, name := t.own.parts(); name != "" && receiver == "" && strings.Contains(text, name) {
+		return fmt.Sprintf("your code compiles, but Check cannot use %s: %s. The first line of the function should be: func %s.", name, text, t.own.decl)
 	}
 	return fmt.Sprintf("your code compiles, but Check cannot use it: %s. Check calls %s. Keep that name and those types, as the starter has them.", text, t.calls)
 }

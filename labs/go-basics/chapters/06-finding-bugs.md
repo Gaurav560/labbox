@@ -327,7 +327,7 @@ a value in its place. `go vet .` answered `fmt.Println call has possible Printf 
 the line. LabBox's Check asks it too. When your answer is right and `go vet` still finds something, you pass, and the
 remark stands under the result as a friendly note.
 
-**recover.** A function called with `defer` (chapter 13 explains it) can call `recover()` to catch a panic and carry on.
+**recover.** A function called with `defer` (chapter 13 shows it) can call `recover()` to catch a panic and carry on.
 Servers use it so one bad request cannot crash the whole server. Most code should simply avoid panicking.
 
 **Off-by-one.** Starting at 1 instead of 0, or `>=` instead of `>`: programmers call these **off-by-one** bugs, and

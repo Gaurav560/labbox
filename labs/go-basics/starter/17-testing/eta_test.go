@@ -9,7 +9,7 @@ func TestFormatETA(t *testing.T) {
 		want    string
 	}{
 		{45, "45 min"},
-		// TODO (task test_eta): more cases, so that any wrong change to FormatETA makes this test fail.
+		// TODO (task test_eta): more rows that catch any wrong change, and a test of its own for negative minutes.
 	}
 	for _, c := range cases {
 		got, err := FormatETA(c.minutes)

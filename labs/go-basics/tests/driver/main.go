@@ -204,10 +204,17 @@ func (c chapter) checkFunctions(results map[string]*result) bool {
 		}
 		return false
 	}
-	// The learner's code compiles, but a function that Check calls has another name or other types. Look at each task
-	// alone, so only the task that has the problem fails for it.
+	// The learner's code compiles, but a function that Check calls has another name or other types, or it is not there yet.
+	// Look at each task alone, so only the task that has the problem fails for it.
 	for _, t := range calls {
-		if bin, out := c.build([]task{t}); bin != "" {
+		bin, out := c.build([]task{t})
+		if bin == "" && t.own.isMissing(c, out) {
+			standIn := filepath.Join(root, c.dir, "labbox_stand_in.go")
+			os.WriteFile(standIn, []byte(t.own.standIn(c)), 0o644)
+			bin, out = c.build([]task{t})
+			os.Remove(standIn)
+		}
+		if bin != "" {
 			results[t.id] = c.ask(bin, t)
 		} else {
 			say("Check could not call your function:", out)
@@ -215,6 +222,56 @@ func (c chapter) checkFunctions(results map[string]*result) bool {
 		}
 	}
 	return true
+}
+
+var declared = regexp.MustCompile(`^(?:\(\w+ (\w+)\) )?(\w+)\(`)
+
+// parts gives the type a method belongs to ("" for a function) and the name.
+func (o own) parts() (receiver, name string) {
+	if m := declared.FindStringSubmatch(o.decl); m != nil {
+		return m[1], m[2]
+	}
+	return "", ""
+}
+
+// isMissing says whether Go could not compile the check because this function or method is not there at all.
+func (o own) isMissing(c chapter, out string) bool {
+	receiver, name := o.parts()
+	if name == "" {
+		return false
+	}
+	if receiver == "" { // with a similar name in the package, Go adds: (but have HoursandMinutes)
+		missing := "undefined: " + c.pkg + "." + name
+		return strings.Contains(out, missing+"\n") || strings.Contains(out, missing+" (but have ")
+	}
+	return strings.Contains(out, c.pkg+"."+receiver+" does not implement") && strings.Contains(out, "(missing method "+name+")")
+}
+
+// standIn is a Go file with a function that only says what is missing.
+func (o own) standIn(c chapter) string {
+	return fmt.Sprintf("package %s\n\nimport \"labbox/lab/check/kit\"\n\nfunc %s {\n\tkit.Fail(nil, nil, \"%%s\", %q)\n\tpanic(\"\")\n}\n",
+		c.pkg, o.decl, o.missing+c.nearly(o))
+}
+
+var anyFunc = regexp.MustCompile(`(?m)^func\s+(\([^)]*\)\s*)?(\w+)\(`)
+
+// nearly says what the learner has written instead of the missing function: the name with a small letter, or a function
+// where a method should be. "" when there is nothing like it.
+func (c chapter) nearly(o own) string {
+	receiver, name := o.parts()
+	files, _ := filepath.Glob(filepath.Join(root, c.dir, "*.go"))
+	for _, path := range files {
+		src, _ := os.ReadFile(path)
+		for _, m := range anyFunc.FindAllStringSubmatch(string(src), -1) {
+			switch isMethod := m[1] != ""; {
+			case m[2] == name && receiver != "" && !isMethod:
+				return fmt.Sprintf(" (There is a function %s, but it has no receiver. The receiver stands in round brackets between func and the name.)", name)
+			case m[2] != name && strings.EqualFold(m[2], name) && isMethod == (receiver != "") && strings.Contains(m[1], receiver):
+				return fmt.Sprintf(" (There is a %s. Go sees another name there: it must be %s, with the same capital letters.)", m[2], name)
+			}
+		}
+	}
+	return ""
 }
 
 // build compiles the checks of these tasks with the learner's package. It gives the program, or what Go said.
@@ -237,7 +294,7 @@ func (c chapter) build(tasks []task) (bin, out string) {
 }
 
 // What a function gives back when the learner has not given it an answer yet.
-var nothing = map[string]bool{"": true, "0": true, "false": true, "[]": true, "map[]": true, "nil": true}
+var nothing = map[string]bool{"": true, "0": true, "0 0": true, "false": true, "[]": true, "map[]": true, "nil": true}
 
 // ask runs one task's check. It answers through a file, so nothing the learner prints can get in the way.
 func (c chapter) ask(bin string, t task) *result {

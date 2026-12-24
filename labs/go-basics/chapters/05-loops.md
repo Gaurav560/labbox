@@ -97,10 +97,15 @@ The counter marks each lap until the runner reaches the finish line.
 ```go
 for i, w := range weights { ... }   // i is the position, w the weight
 for _, w := range weights { ... }   // only the weight: _ throws the position away
+for i := range weights { ... }      // only the position
 ```
 
 `range` does the counting for you: no start, no check, no `i++`, and no way to step past the end. The second loop
 in `route.go` (lines 16 to 18) printed each position and weight: `0 4`, `1 12`, `2 7`.
+
+Look twice at the third form. With **one** name you get the position, whatever you call it. We wanted the total weight and
+wrote `for w := range weights { total += w }`. Go did not complain, because a position is a whole number too, and the
+total was `3`: that is 0 + 1 + 2, and not 4 + 12 + 7. When you want the items, write two names.
 
 Go's rule about unused variables applies here too. We wrote `for i, w := range weights` and printed only `w`, and
 Go refused: `declared and not used: i`. The blank `_` from chapter 2 says "I do not need it".
@@ -123,7 +128,7 @@ The one `for`, in all its shapes:
 | Shape | Looks like | Other languages call it |
 |---|---|---|
 | three parts | `for i := 0; i < n; i++ { }` | `for` |
-| range | `for i, w := range weights { }` | for each |
+| range | `for _, w := range weights { }` | for each |
 | a condition | `for fuel > 0 { }` | `while` |
 | nothing | `for { }` | an endless loop, left with `break` |
 :::
@@ -365,7 +370,7 @@ case where it matters.
 You can now:
 
 - Count with `for i := 0; i < n; i++`, and know the check runs before every lap.
-- Walk through every item with `for _, w := range items`, using `_` for what you do not need.
+- Walk through every item with `for _, w := range items`, and know that a single name gets the positions.
 - Repeat while a condition holds with `for condition { }`.
 - Keep a running total or a count: start before the loop, add inside, return after.
 - Explain why a variable made inside `{ }` cannot be used after the `}`.

@@ -9,7 +9,8 @@ Go functions, see the two-answer trick, and find out what Go does when you forge
 politely, before the program ever runs.)
 
 :::mission
-Write `Greeting`, which builds a welcome message, and `TotalMinutes`, which turns hours and minutes into minutes.
+Write `Greeting`, which builds a welcome message, then two functions that undo each other: `TotalMinutes` turns hours
+and minutes into minutes, and `HoursAndMinutes` turns them back, with two answers at once.
 :::
 :::
 
@@ -20,14 +21,8 @@ changes. You would hunt down twenty copies, and miss one.
 A **function** fixes that. Write the steps **once**, give them a name, and **call** the name wherever you need them
 (calling a function means asking it to run). Change the function, and every place that uses it changes too.
 
-Four words come up again and again with functions, so here they are once, plainly:
-
-| Word | What it means | In `minutesAndSeconds(245)` |
-|---|---|---|
-| parameter | a named input in the function's definition | `total` |
-| argument | the actual value you pass when you call it | `245` |
-| return | hand a result back to the code that called it | `return total / 60, total % 60` |
-| result | the value (or values) the call is worth | `4` and `5` |
+You have used one already: `fmt.Println` is a function that somebody else wrote. You never saw the steps inside it, and
+you did not have to. You gave it a text, and it did its job.
 
 :::picture{name="recipe-card"}
 A function is a recipe card: name, inputs, steps, result.
@@ -55,6 +50,15 @@ Read it piece by piece:
 - `return total / 60, total % 60` gives back both values, separated by a comma. `/` divides; with two whole numbers it
   gives a whole number and drops the rest, so `245 / 60` is `4`. `%` (say "mod" or "remainder") gives what is left
   over: `245 % 60` is `5`, because 4 times 60 is 240 and 245 minus 240 is 5.
+
+Four words come up again and again with functions. Here they are once, plainly, for the call `minutesAndSeconds(245)`:
+
+| Word | What it means | Here |
+|---|---|---|
+| parameter | a named input in the function's definition | `total` |
+| argument | the actual value you pass when you call it | `245` |
+| return | hand a result back to the code that called it | `return total / 60, total % 60` |
+| result | the value (or values) the call is worth | `4` and `5` |
 :::
 
 :::step{type=try title="Two answers, and a blank" file="02-functions/split.go" line="12-22"}
@@ -98,8 +102,13 @@ Each output line comes from one line of `main`:
    (remember from chapter 1: Go refuses unused variables). Line 21 prints `2`, because 130 seconds is 2 minutes and 10
    seconds.
 
-What if you catch only one of the two results? We tried `x := split(245)` on a function with two results, and Go
-refused: `assignment mismatch: 1 variable but split returns 2 values`. You take all the results, or skip the ones you
+There is an `m` in `describe` and an `m` in `main`, both made with `:=`. They are two different variables. They share a
+name, and nothing else: what is made inside a function is known only inside it. We added `fmt.Println(s)` at the end of
+`main`, and Go refused: `undefined: s`. The `s` of `describe` means nothing in `main`. What one function has to tell
+another goes in as an argument and comes out as a result.
+
+And what if you catch only one of the two results? We tried `x := minutesAndSeconds(245)` in `main`. Go refused again:
+`assignment mismatch: 1 variable but minutesAndSeconds returns 2 values`. You take all the results, or skip the ones you
 do not need with `_`.
 :::
 
@@ -198,6 +207,9 @@ At the moment the function gives back `""`. What you change is the part after th
 shows the technique: pieces of text, and `+` between them. Before you write, decide which parts of the text are always
 the same, and which part comes from `name`.
 
+With `+` the file needs no import, and it has none yet. If you prefer `fmt.Sprintf`, write `import "fmt"` under
+`package hello` first. Without that line Go answers `undefined: fmt`.
+
 Then run it. The first line should be `Hello, Asha!`:
 
 ```bash run
@@ -214,9 +226,10 @@ The usual slips, each one tried on this lab's machine:
 - Forgetting the word `return`, so that the line holds only the joined text. We did this to `Welcome` from the worked
   example, and Go answered `"Welcome to " + city + "!" (value of type string) is not used`, and then `missing return`.
   A function with a result type must say `return`.
-- Printing instead of returning: `fmt.Println(...)` in the body, with the `return ""` still under it. The greeting
-  appears on the screen, but it is printed by the function, not given back: whoever called `Greeting` still gets an empty
-  text. A function that others use gives its result back with `return`, and the caller decides what to do with it.
+- Printing instead of returning: `fmt.Println(...)` in the body (and `fmt` in the imports), with the `return ""` still
+  under it. The greeting appears on the screen, but it is printed by the function, not given back: whoever called
+  `Greeting` still gets an empty text. A function that others use gives its result back with `return`, and the caller
+  decides what to do with it.
 :::
 
 :::step{type=concept title="Numbers and arithmetic"}
@@ -252,9 +265,12 @@ both `int`. Your next task uses exactly that.
 :::
 :::
 
-:::step{type=task task=total_minutes title="Your turn: hours and minutes" file="02-functions/hello.go" line="9-12"}
-The second function in `hello.go` turns a time into minutes only. Two hours and fifteen minutes are 135 minutes, so
-`TotalMinutes(2, 15)` gives `135`, and `TotalMinutes(0, 45)` gives `45`.
+:::step{type=task task=total_minutes title="Your turn: hours and minutes, there and back" file="02-functions/hello.go" line="9-14"}
+Parcel adds up a day of driving in minutes, because that is one number. People read hours and minutes. So the tracker
+needs both directions.
+
+**There.** The second function in `hello.go` turns a time into minutes only. Two hours and fifteen minutes are 135 minutes,
+so `TotalMinutes(2, 15)` gives `135`, and `TotalMinutes(0, 45)` gives `45`.
 
 Work it out on paper first: what do you do with the 2, and what with the 15? Then write the same sum with the names
 `hours` and `minutes`, and give it back where the function now gives back `0`.
@@ -265,11 +281,34 @@ Run it. The second line should be `135`:
 cd /workspace/02-functions && go run run.go
 ```
 
-Then press **Check**.
+**And back.** `HoursAndMinutes(total)` takes the 135 and gives back two answers, `2` and `15`. This time the first line is
+yours too: write the whole function, under `TotalMinutes`. The question of this chapter was whether one function can give
+two answers, and now you build one that does.
 
-The usual slip, tried on this lab's machine: adding first and multiplying after, `(hours + minutes) * 60`. For 2 hours
-15 minutes that prints `1020` instead of `135`, because it counts the 15 minutes as 15 hours. Only the hours need the
-60. (Go multiplies before it adds, as you saw in the last step, so you may not need brackets at all.)
+Keep `split.go` in view; it has a function of the same kind. Answer three questions before you write the first line. What
+is the name, and why does it need a capital letter here? What goes in? How many values come out, and of which types?
+
+To see it work, add these two lines at the end of `main` in `run.go`, and run it again with the same command:
+
+```go
+fmt.Println(hello.HoursAndMinutes(135))
+fmt.Println(hello.TotalMinutes(hello.HoursAndMinutes(135)))
+```
+
+The first prints `2 15`. The second goes there and back, and prints `135` again: Go hands the two results of the inner
+call on as the two arguments of the outer one. Then press **Check**.
+
+The usual slips, each one tried on this lab's machine:
+
+- Adding first and multiplying after, `(hours + minutes) * 60`. For 2 hours 15 minutes that prints `1020` instead of
+  `135`, because it counts the 15 minutes as 15 hours. Only the hours need the 60. (Go multiplies before it adds, so you
+  may not need brackets at all.)
+- `undefined: hello.HoursAndMinutes`, from `run.go`: the function is not in `hello.go` yet, or its name begins with a
+  small letter, and then `run.go`, which is another package, cannot see it.
+- `syntax error: unexpected comma after top level declaration`: the two result types stand there without their brackets.
+  It is `(int, int)`.
+- `not enough return values`, and under it `have (int)` and `want (int, int)`: a function ends at its first `return`, so
+  one `return` has to give back both values, with a comma between them.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -310,19 +349,15 @@ After the round brackets with the parameters comes the type of the result: `desc
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: named results, variadic functions and functions as values"}
+:::step{type=deep-dive title="Go deeper: named results, and why two results matter"}
 **Named results.** `func split(total int) (minutes, seconds int)` names the results. They start at 0, you set them
 like variables (`minutes = total / 60`), and a bare `return` with nothing after it gives them back. We ran
 `split(245)` written this way, and it printed `4 5`, the same as before. Named results document what each answer
 means; most Go code keeps them for short functions only, because a bare `return` far from the top is hard to read.
 
-**Variadic functions.** `func sum(numbers ...int) int` accepts any number of ints: `sum(1, 2, 3)` gave `6`, and
-`sum()` with nothing gave `0`. Inside the function, `numbers` is a slice (chapter 7). `fmt.Println` works this way,
-which is why it takes any number of things to print.
-
-**Functions are values.** `add := func(a, b int) int { return a + b }` stores a function in a variable; `add(2, 3)`
-gave `5`. A function stored like this can be passed to another function. Chapter 16 hands functions to goroutines
-this way.
+**What else a function can do in Go.** `fmt.Println` takes one thing to print, or five. Chapter 7 shows how a function
+takes any number of values. And a function is itself a value: you can store it in a variable and hand it to another
+function. Chapter 10 sorts parcels that way.
 
 **Why two results matter in Go.** The next chapters use the second result for one job above all: saying whether
 something went wrong. `strconv.Atoi("12")` (chapter 7) returns the number **and** an error value. That pattern,
@@ -333,7 +368,8 @@ something went wrong. `strconv.Atoi("12")` (chapter 7) returns the number **and*
 You can now:
 
 - Write Go functions with typed parameters and a result type, and call them from another package.
-- Give back two results at once, catch them with `a, b :=`, and skip one with `_`.
+- Write a function that gives back two results at once, catch them with `a, b :=`, and skip one with `_`.
+- Say where a name is known: what is made inside a function stays inside it.
 - Build text with `+` and `fmt.Sprintf`, and explain capital (public) versus small (private) names.
 - Trust Go to catch a missing or wrong argument before anything runs.
 

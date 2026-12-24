@@ -10,3 +10,8 @@ func Greeting(name string) string {
 func TotalMinutes(hours, minutes int) int {
 	return hours*60 + minutes
 }
+
+// HoursAndMinutes is the way back: how many full hours, and how many minutes are left over.
+func HoursAndMinutes(total int) (int, int) {
+	return total / 60, total % 60
+}

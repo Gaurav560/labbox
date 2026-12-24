@@ -88,39 +88,19 @@ until the counter is back to zero. Three deliveries in the time of one. We ran i
 processor, and still got `900ms` and `300ms`: the goroutines spend their time waiting, not computing, and waiting
 needs no processor.
 
-`go func() { ... }()` starts an unnamed function as a goroutine, right there: chapter 2's function values, called at
-once by the `()` at the end. Since Go 1.22, each lap of the loop gets its own `stop`, so every goroutine delivers to
-the right address.
+`go func() { ... }()` starts a function without a name as a goroutine, right there. The `()` at the end calls it at once.
+It is a closure (chapter 10), so it can use `stop` and `wg`. Since Go 1.22, each lap of the loop gets its own `stop`, so
+every goroutine delivers to the right address.
 
 Since Go 1.25 (2025) there is a shorter way to write the same thing. `wg.Go(func() { deliver(stop) })` does the `Add(1)`,
 the `go` and the `Done()` in one call. You will meet both. This chapter shows the long form, because there you can see what
 happens. In the tasks, use the one you like.
 :::
 
-:::step{type=concept title="Channels: goroutines talk"}
-A **channel** is a pipe between goroutines. One sends, another receives:
-
-```go
-results := make(chan string)
-go func() { results <- "P-1 weighs 4 kg" }()   // send
-msg := <-results                                // receive: waits until something arrives
-```
-
-- `make(chan string)` makes a channel that carries strings.
-- `results <- "..."` sends a value into it (the arrow points into the channel).
-- `<-results` receives the next value (the arrow points out of it).
-
-Receiving **waits**, which is how goroutines hand work back without any shared variables. A sentence from Go's
-documentation, often quoted by Rob Pike: "Do not communicate by sharing memory; instead, share memory by
-communicating."
-
-:::diagram{name="go-channels"}
-Three goroutines send into one channel, and main receives the results in the order they finish.
-:::
-:::
-
-:::step{type=try title="Results come back in any order" file="16-goroutines/channel.go" line="8-20"}
-Open `channel.go`: three goroutines each send one result.
+:::step{type=try title="Channels: goroutines talk" file="16-goroutines/channel.go" line="8-20"}
+A WaitGroup only tells you **when** goroutines are done. A **channel** lets them hand something over. It is a pipe: one
+goroutine sends a value into it, another one receives it. Open `channel.go`, where three goroutines weigh one parcel each
+and report to `main`:
 
 ```go
 func weigh(parcel string, kg int, results chan<- string) {
@@ -148,8 +128,18 @@ P-1 weighs 4 kg
 P-2 weighs 12 kg
 ```
 
-Line 8's parameter type `chan<- string` means "a channel this function may only send into". Lines 17 to 19 receive
-exactly three times, once for each goroutine, so `main` waits until all three have reported.
+- Line 13, `make(chan string)`, makes a channel that carries strings.
+- Line 9 **sends**. In `results <- ...` the arrow points into the channel. (The parameter type `chan<- string` in line 8 says
+  "a channel this function may only send into".)
+- Line 18 **receives**. In `<-results` the arrow points out of the channel. Receiving **waits** until something arrives.
+  Lines 17 to 19 receive exactly three times, once for each goroutine, so `main` waits until all three have reported.
+
+The goroutines share no variable at all. A sentence from Go's documentation, often quoted by Rob Pike, says it like this:
+"Do not communicate by sharing memory; instead, share memory by communicating."
+
+:::diagram{name="go-channels"}
+Three goroutines send into one channel, and main receives the results in the order they finish.
+:::
 
 Your order may differ: results arrive in the order in which the goroutines **finish**, not in the order in which they
 started. We ran it 60 times on this lab's machine: 54 times the order was P-3, P-1, P-2, four times P-3, P-2, P-1, and
@@ -330,6 +320,139 @@ The usual slips, each one tried on this lab's machine:
 - No `Wait`: the map comes back empty, because nobody has counted yet.
 :::
 
+:::step{type=try title="Three workers, and a channel that ends" file="16-goroutines/workers.go" line="12-33"}
+One goroutine for every text, or for every fetch: that is easy to write. But 10,000 fetches at the same moment, all from one
+small server? It would not thank you. So real programs often start only a **few** goroutines, and these share the work. That
+is called a **worker pool**. Open `workers.go`. There are six parcels to pack, three workers, and 100 milliseconds of work
+on every parcel:
+
+```go
+func worker(id int, parcels <-chan string) {
+	for p := range parcels {
+		time.Sleep(100 * time.Millisecond)
+		fmt.Printf("worker %d packed %s\n", id, p)
+	}
+}
+
+func main() {
+	start := time.Now()
+	parcels := make(chan string, 6)
+	for i := 1; i <= 6; i++ {
+		parcels <- fmt.Sprintf("P-%d", i)
+	}
+	close(parcels)
+
+	var wg sync.WaitGroup
+	for id := 1; id <= 3; id++ {
+		wg.Go(func() { worker(id, parcels) })
+	}
+	wg.Wait()
+	fmt.Println("took", time.Since(start).Round(100*time.Millisecond))
+}
+```
+
+```bash run
+cd /workspace/16-goroutines && go run workers.go
+```
+
+```text
+worker 3 packed P-1
+worker 1 packed P-2
+worker 2 packed P-3
+worker 2 packed P-6
+worker 1 packed P-5
+worker 3 packed P-4
+took 200ms
+```
+
+Nobody has planned who packs what. Whoever is free takes the next parcel out of the channel, so your lines may come in
+another order. Three things are new here:
+
+- **A buffer.** `make(chan string, 6)` in line 21 makes a channel with six places. As long as a place is free, a sender puts
+  its value down and goes on. Without the number there is no place at all, and every send waits for somebody who receives.
+  We took the `, 6` out: `main` waited at its first parcel, the workers had not even started, and Go stopped the program
+  with `fatal error: all goroutines are asleep - deadlock!`.
+- **`close(parcels)`** in line 25 says that nothing more will come. What is in the channel can still be taken out. The one
+  who **sends** closes it, never the one who receives, because a send after that panics: `panic: send on closed channel`.
+- **`range` over a channel**, in line 13, takes out one value after the other. It ends when the channel is closed **and**
+  empty. That is how a worker learns that the day is over. We left `close` out. All six parcels were packed, and then
+  three workers waited for a seventh one, and `wg.Wait()` waited for the workers. It ended with the same deadlock.
+
+Line 29 uses `wg.Go`, the short form from the beginning of this chapter.
+
+Now you: what will the clock say with two workers, and what with twelve? Say it first, then change the `3` in line 28. We
+got `300ms` and `100ms`. Twelve workers were not faster than six would be: there are only six parcels.
+:::
+
+:::step{type=try title="Do not wait for ever" file="16-goroutines/timeout.go" line="12-44"}
+`<-results` waits until something arrives. And if nothing ever does? A driver sits in a tunnel, a server hangs, and your
+program stands still with them. A program that asks somebody else needs a limit for its waiting, a **timeout**. Open
+`timeout.go`. `askDriver(pause)` gives you a channel, and after the pause the driver's answer comes out of it. `main` asks
+two drivers. The first one needs 100 milliseconds, the second one 2 seconds:
+
+```go
+select {
+case place := <-askDriver(pause):
+	fmt.Println("the van is", place)
+case <-time.After(500 * time.Millisecond):
+	fmt.Println("no answer, we try again later")
+}
+```
+
+```bash run
+cd /workspace/16-goroutines && go run timeout.go
+```
+
+```text
+the van is at MG Road
+no answer, we try again later
+"" context deadline exceeded
+```
+
+**`select`** looks like a `switch`, but its cases are channels. It waits for all of them at once, and the first one that has
+something wins. `time.After` is an alarm clock: it gives you a channel, and when the time is over, a value comes out. So
+each question ends after half a second at the latest, with an answer or without one.
+
+Now the last line of the output. One question seldom comes alone. For one page, a server may ask a driver, a map and a
+database, and the customer wants to wait for half a second in all, not half a second for each. So the limit has to travel
+along, from function to function. Go has a value for that, the **context**:
+
+```go
+func whereIs(ctx context.Context, pause time.Duration) (string, error) {
+	select {
+	case place := <-askDriver(pause):
+		return place, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+```
+
+And this is how `main` calls it:
+
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+defer cancel()
+place, err := whereIs(ctx, 2*time.Second)
+```
+
+- `context.WithTimeout` makes a context that is over after 500 milliseconds. (`context.Background()` is the empty one that
+  you begin with.) `cancel` ends it before that, and `defer cancel()` cleans up in any case. Throw `cancel` away with `_`,
+  and `go vet` warns you: `should be called, not discarded, to avoid a context leak`.
+- `ctx.Done()` is a channel that gets closed when the time is over, and `ctx.Err()` is the reason:
+  `context deadline exceeded`.
+- By habit, `ctx` is the first parameter. You will meet it in the standard library wherever something can take long: at web
+  requests, at databases, at other programs.
+
+One detail is easy to miss: the `1` in line 13, `make(chan string, 1)`. The slow driver still answers after 2 seconds, when
+nobody listens any more. With one place in the channel he puts his answer down, and his goroutine ends. Without it, the
+goroutine waits for ever. We counted 3 seconds later: with the place there was 1 goroutine left, `main` itself. Without it
+there were 3. This is called a **goroutine leak**, and a server that loses one with every slow answer is full one day.
+
+Now you: let the second driver answer after 400 milliseconds, in line 31 and in line 42. What do the three lines say now?
+Say it before you run it. We got the place three times, the last time as `"at MG Road" <nil>`.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What does `wg.Wait()` do?
@@ -367,12 +490,9 @@ where it belongs, and no two goroutines share anything.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: buffered channels, select and the race detector"}
-**Buffered channels.** `make(chan string, 10)` can hold 10 values before a sender has to wait. The channels in this
-chapter have no buffer, so every send waits for a receiver.
-
-**select.** `select { case r := <-results: ...; case <-time.After(time.Second): ... }` waits for whichever comes
-first: the classic way to give up after a **timeout** (a time limit).
+:::step{type=deep-dive title="Go deeper: closed or empty, the race detector, and why goroutines are cheap"}
+**Closed or empty?** A receive has a comma ok form as well: `p, ok := <-parcels`. As long as a real value came out, `ok` was
+`true`. From a channel that was closed and empty we got `""` and `false`, at once.
 
 **The race detector.** `go run -race` watches every memory access and reports a data race, even when the program
 happens to survive. On Linux it needs a C compiler; this lab's machine has none, so here it answers
@@ -393,6 +513,8 @@ You can now:
 - Start goroutines with `go`, and explain why they vanish when `main` returns.
 - Wait for them with a `sync.WaitGroup`: `Add`, `defer Done`, `Wait`.
 - Send and receive through channels, knowing results arrive in the order goroutines finish.
+- Share work between a few workers: a channel with a buffer, `close` at the end, and `range` to take the work out.
+- Put a limit on waiting with `select` and `time.After`, or with a `context` that travels from function to function.
 - Keep results in order with one slot per goroutine, and guard shared maps with a `sync.Mutex`.
 
 :::photo{src="/lesson-images/go/go-16-notes.webp" alt="Handwritten notes about goroutines: go starts a goroutine, main returning ends everything, WaitGroup Add Done Wait, channels send and receive, results arrive in finish order, one slot each keeps order, Mutex guards a shared map" ai="true"}

@@ -141,7 +141,7 @@ is your guide, and these are the exact rules:
   `DepotReport` in `run.go`. With so few lines you can follow every step.)
 - Every line counts for the line numbers: the header is line 1, and a blank line has a number too, although it is neither
   a delivery nor a bad line.
-- The average is rounded to one decimal: 10, 10 and 11 minutes give `10.3`.
+- The average is rounded to one decimal: 10, 11 and 11 minutes give `10.7`.
 - A file with only the header gives an **empty** map and an **empty** slice, never `nil` (chapters 9 and 14), and an
   average of 0.
 - When the file is not there, or cannot be read to its end, the function gives back the error.
@@ -245,20 +245,20 @@ on to other programs as JSON (chapter 14), and one that expects a list may stumb
 You now know the Go that real programs are made of. The natural next steps:
 
 - **Web servers.** `net/http` in the standard library is a production web server: `http.HandleFunc("/parcels", ...)`
-  and `http.ListenAndServe(":8080", nil)`, with chapter 14's JSON and chapter 16's goroutines (one per request,
-  automatically).
-- **context.** The `context` package carries deadlines and cancellation through goroutines, so a slow request can be
-  stopped cleanly.
-- **Generics.** You have used functions that work for many types, like `slices.Sort` (chapter 9). This is how you write one:
-  `func Max[T int | float64](xs []T) T`. The square brackets say that `T` stands for "int or float64", and each call
-  chooses. We ran it with an ordinary loop inside: `Max([]int{4, 12, 7})` gave `12` and `Max([]float64{2.5, 1.5})` gave
-  `2.5`. Generics were the biggest addition of Go 1.18 (2022).
+  and `http.ListenAndServe(":8080", nil)`, with chapter 14's JSON and chapter 16's goroutines. Every request runs in one of
+  its own, and brings a context along.
+- **Packages of other people.** Drivers for databases, tools for the terminal, clients for every cloud: you find them on
+  pkg.go.dev, and chapter 14 shows how one gets into your module.
+- **Generic types.** Chapter 9's functions had a type parameter. A type can have one too. We wrote
+  `type Recent[T any] struct { Max int; Items []T }`, with a method `Add` that keeps only the last `Max` items.
+  `Recent[string]{Max: 2}` got `P-101`, `P-102` and `P-103`, and had `[P-102 P-103]` in the end. The same type with `int`
+  keeps the last weights.
 
 **Make this report your own.** Three things you can build now, without a Check:
 
 1. Read the file's name from the command line (chapter 15), so that the report works for every month.
 2. Write a table of tests for it (chapter 17): one row for each kind of bad line, a file with only the header, a missing
-   file.
+   file. A `Report` has a map and a slice in it, so compare two of them with `reflect.DeepEqual`.
 3. Think about a weight of `-5`. `strconv.Atoi` takes it, and the rules above say nothing about it. In a real job this is
    the moment to ask the depot, before you decide anything in code.
 

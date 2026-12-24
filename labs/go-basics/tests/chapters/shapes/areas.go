@@ -12,7 +12,7 @@ func areas() {
 		want := r.W * r.H
 		call := kit.Call("Rect{W: %v, H: %v}.Area()", r.W, r.H)
 		got := shapes.Shape(r).Area() // a plain Rect must be a Shape: Area has no pointer receiver
-		if math.Abs(got-want) < 1e-9 {
+		if near(got, want) {
 			continue
 		}
 		why := ""
@@ -28,17 +28,24 @@ func areas() {
 		want := math.Pi * r * r
 		call := kit.Call("Circle{R: %v}.Area()", r)
 		got := shapes.Shape(shapes.Circle{R: r}).Area()
-		if math.Abs(got-want) < 1e-9 {
+		if near(got, want) {
 			continue
 		}
 		why := ""
 		switch {
-		case math.Abs(got-2*math.Pi*r) < 1e-9:
+		case near(got, 2*math.Pi*r):
 			why = "That is 2 times pi times the radius, the way round the circle. The area is pi times the radius times the radius."
-		case math.Abs(got-want) < 0.02*r*r:
+		case near(got, 3.14*r*r):
 			why = "Very near. Use math.Pi for pi: 3.14 is too short."
+		case near(got, math.Round(want)), near(got, math.Round(want*10)/10), near(got, math.Round(want*100)/100):
+			why = "That is rounded already. Area should give the exact number. The rounding comes later, once, in TotalArea."
+		case math.Abs(got-want) < 0.02*r*r:
+			why = "Very near. Take pi from math.Pi, and do not round here."
 		}
 		kit.Fail(want, got, "%s gave %v, but it should be %v. %s", call, got, want, why)
 	}
-	kit.Pass("Both methods are right. Rect and Circle each have an Area() now, so both are Shapes.")
+	kit.Pass("Both methods are right, and the one of Circle is all yours. Each type has an Area() now, so both are Shapes.")
 }
+
+// near says whether two results of the same sum are equal, but for the last digits of a float.
+func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }

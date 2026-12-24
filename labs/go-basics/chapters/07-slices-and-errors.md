@@ -9,7 +9,8 @@ The answer is so simple it surprises people: the function **hands the error back
 (chapter 2's two answers), like any other value, and you decide what to do with it, right there, on the next line. Go
 programmers love it and joke about it in equal measure, and by the end of this chapter you will see why.
 
-Errors come with their best friend: the **slice**, Go's list that grows.
+The chapter has two tools that you will use every day from now on. First comes the **slice**, Go's list that grows. Then
+come errors.
 
 :::mission
 Write `Total`, which adds up a slice of prices, and `ParseAmount`, which reads an amount like "12.50" or hands back an
@@ -52,15 +53,15 @@ Read it line by line:
 - Line 13 prints the slice, its length `3`, the first item `weights[0]` (`4`) and the last one,
   `weights[len(weights)-1]` (`7`). The last position is always the length minus one, because positions start at 0.
 - Line 14, `weights[1:3]`, is a **slice of the slice**: from position 1 up to, **not including**, position 3, so
-  positions 1 and 2: `[12 7]`. Asking past the end panics: `w[1:5]` on these three items gave
+  positions 1 and 2: `[12 7]`. Asking past the end panics: with `weights[1:5]` in this line we got
   `slice bounds out of range [:5] with capacity 3` (chapter 9 explains capacity).
 :::
 
-:::step{type=example title="Worked example: the heaviest parcel"}
-A loop that walks through a slice and keeps something in mind (only to read, it is not in your folder):
+:::step{type=example title="Worked example: the heaviest parcel" file="07-slices-and-errors/heaviest.go" line="8-27"}
+A loop that walks through a slice and keeps something in mind. Open `heaviest.go`; this is its first function:
 
 ```go
-func Heaviest(weights []int) int {
+func heaviest(weights []int) int {
 	best := 0
 	for _, w := range weights {
 		if w > best {
@@ -76,6 +77,41 @@ func Heaviest(weights []int) int {
    for an empty slice: with no items, the loop never runs. (Chapter 6's `heaviest` started from `weights[0]` instead,
    and panicked on an empty van.)
 3. After the loop every weight has been seen, so `best` is the answer, and the function gives it back.
+
+The rest of the file answers a question that you may have had about `append`. It took one value in line 11 of `slices.go`
+and two in line 12. `fmt.Println` takes as many as you like. How do you write such a function?
+
+```go
+func heaviestOf(weights ...int) int {
+	return heaviest(weights)
+}
+
+func main() {
+	van := []int{4, 12, 7}
+	fmt.Println(heaviest(van))
+	fmt.Println(heaviestOf(4, 12, 7), heaviestOf(9), heaviestOf())
+	fmt.Println(heaviestOf(van...))
+}
+```
+
+```bash run
+cd /workspace/07-slices-and-errors && go run heaviest.go
+```
+
+```text
+12
+12 9 0
+12
+```
+
+- Line 18: three dots before the type of the **last** parameter say "any number of ints, also none". Such a function is
+  called **variadic**. The caller writes the numbers one after the other. Inside the function they are an ordinary slice,
+  so `heaviestOf` can hand them to `heaviest`. With no number at all that slice is empty, and the answer is 0.
+- Line 26 goes the other way. `van` is a slice already, and the three dots **behind** it say "take the items out, one by
+  one". Without the dots Go refused: `cannot use van (variable of type []int) as int value in argument to heaviestOf`.
+
+You will write these dots most often with `append`. `append(van, more...)` puts all items of a second slice behind those of
+the first: `[4 12]` and `[7 9]` became `[4 12 7 9]`.
 :::
 
 :::step{type=task task=total title="Your turn: add up prices" file="07-slices-and-errors/till.go" line="4-7"}
@@ -94,6 +130,13 @@ cd /workspace/07-slices-and-errors && go run run.go
 ```
 
 The first line should read `3500`. Then press **Check**.
+
+The usual slips, each one tried on this lab's machine:
+
+- `1` instead of `3500`: the loop has only one name, `for price := range prices`. That name gets the positions, 0 and 1
+  here, and their sum is 1. Go says nothing, because prices and positions are both whole numbers. You need two names, as
+  in the worked example.
+- `2000`, the last price alone: `=` puts the new price in place of the old total. `+=` adds it.
 :::
 
 :::step{type=concept title="An error is just a value" file="07-slices-and-errors/errors.go" line="12-19"}
@@ -132,6 +175,23 @@ parcel weighs 7 kg
 
 No crash, no exception. `if err != nil` is one of the most common lines in Go code: you check it, deal with it, and
 carry on.
+
+Could you leave the check out? Chapter 2 had the blank `_` for a result that you do not need. We tried it on the error:
+
+```go
+n, _ := strconv.Atoi("twelve")
+fmt.Println("parcel weighs", n, "kg")
+```
+
+```text
+parcel weighs 0 kg
+```
+
+Go compiles this without a word, and `go vet` has nothing to say either. But now Parcel has a parcel of 0 kg on its list,
+and nobody will ever know that somebody typed `twelve`. The error was the only sign, and the `_` threw it away. So here is
+a rule that careful Go programmers keep: **never drop an error with `_`**. The same goes for a call on a line of its own,
+like `strconv.Atoi("twelve")`: nobody listens, and it compiles just as quietly. (There is one exception that you use all the
+time. `fmt.Println` gives back an error too, in case it cannot write, and by custom nobody looks at it.)
 
 :::picture{name="result-and-note"}
 Every call hands back two things: the result, and a note saying whether anything went wrong.
@@ -278,16 +338,18 @@ problems, like a typo in a price, are errors.
 
 **The debate.** Some people find `if err != nil` repetitive. For years the Go team looked at shorter forms, three of
 them its own proposals. In June 2025 it wrote that it will stop looking for a new syntax for errors, "for the foreseeable
-future": no proposal had found enough agreement. So the form you have just learned is here to stay. Its strength is that
-every error is visible in the code, right where it happens. Nothing flies past three functions without anyone noticing,
-and a reader can see every place where a function might fail.
+future": no proposal had found enough agreement. So the form you have just learned is here to stay. Its strength: an error
+is an ordinary value, on the line where it happens. It does not fly past three functions on its own, and a reader can see
+every place where something might fail. Its weakness you have seen too. Go does not force you to look: whoever writes
+`_` in place of `err`, or calls a function and ignores what it gives back, loses the error without a sound.
 :::
 
 :::step{type=recap title="What you can do now"}
 You can now:
 
 - Make slices, grow them with `x = append(x, ...)`, and take slices of slices.
-- Read Go's error style: two results, the value and an `error`, checked with `if err != nil`.
+- Write a function that takes any number of values (`weights ...int`), and hand it a slice with `van...`.
+- Read Go's error style: two results, the value and an `error`, checked with `if err != nil`, and never dropped with `_`.
 - Return your own errors with `errors.New`, and the zero value on failure.
 - Turn text into numbers with `strconv.Atoi` and split text with `strings.Cut`.
 - Test a parser with bad inputs, because a parser that accepts too much fails quietly.

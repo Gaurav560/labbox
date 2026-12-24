@@ -15,8 +15,7 @@ type Circle struct{ R float64 }
 // TODO (task areas): width times height.
 func (r Rect) Area() float64 { return 0 }
 
-// TODO (task areas): pi times the radius squared (math.Pi).
-func (c Circle) Area() float64 { return 0 }
+// TODO (task areas): Circle has no Area method yet. Write it here, the whole method: pi times the radius squared (math.Pi).
 
 // TODO (task total_area): the sum of all the areas, rounded to 2 decimals.
 func TotalArea(shapes []Shape) float64 {

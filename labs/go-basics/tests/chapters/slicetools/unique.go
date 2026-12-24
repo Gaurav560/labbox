@@ -29,7 +29,7 @@ func unique() {
 		}
 	}
 	call := kit.Call("Unique(nil)")
-	if got := slicetools.Unique(nil); got == nil {
+	if got := slicetools.Unique([]string(nil)); got == nil { // with a type, so that a generic Unique compiles too
 		kit.Fail("[]string{}", "nil", "%s gave nil, but it should be an empty slice, []string{}. Start your result with that, and it is right for every list.", call)
 	} else if len(got) > 0 {
 		kit.Fail("[]", got, "%s gave %q, but no items go in, so none should come out.", call, got)

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+
 	hello "labbox/lab/02-functions"
 	"labbox/lab/check/kit"
 )
@@ -16,7 +18,7 @@ func total_minutes() {
 		why := ""
 		switch {
 		case got == (hours+minutes)*60:
-			why = "The 15 minutes were multiplied by 60 as well. Only the hours need that."
+			why = "The minutes were multiplied by 60 as well. Only the hours need that."
 		case got == hours+minutes:
 			why = "An hour counts as 60 minutes, not as 1."
 		case got == hours*60:
@@ -24,5 +26,26 @@ func total_minutes() {
 		}
 		kit.Fail(want, got, "%s gave %d, but it should be %d. %s", call, got, want, why)
 	}
-	kit.Pass("Right for every pair: two ints go in, one int comes out.")
+	for _, c := range [][3]int{{135, 2, 15}, {45, 0, 45}, {60, 1, 0}, {0, 0, 0}, {659, 10, 59}} {
+		total, wantHours, wantMinutes := c[0], c[1], c[2]
+		call := kit.Call("HoursAndMinutes(%d)", total)
+		var hours, minutes int
+		hours, minutes = hello.HoursAndMinutes(total)
+		if hours == wantHours && minutes == wantMinutes {
+			continue
+		}
+		why := ""
+		switch {
+		case hours == wantMinutes && minutes == wantHours:
+			why = "Both numbers are right, but they stand the wrong way round. The hours come first."
+		case hours == wantHours && minutes == total:
+			why = "The hours are right. The minutes should be only what is left over after the full hours."
+		case hours == wantHours:
+			why = "The hours are right. The minutes should be what is left over after the full hours."
+		case minutes == wantMinutes:
+			why = "The minutes are right. The hours should be how many times 60 fits into the total."
+		}
+		kit.Fail(fmt.Sprint(wantHours, wantMinutes), fmt.Sprint(hours, minutes), "TotalMinutes is right. But %s gave %d and %d, and it should give %d and %d. %s", call, hours, minutes, wantHours, wantMinutes, why)
+	}
+	kit.Pass("Right in both directions: TotalMinutes takes two numbers and gives one, HoursAndMinutes takes one and gives two.")
 }

@@ -265,6 +265,80 @@ Then press **Check**. It asks about every list of orders 100 times, so an answer
 caught, like Pune and Agra above.
 :::
 
+:::step{type=try title="A function is a value too" file="10-maps-and-structs/rules.go" line="18-46"}
+Three parcels stand at the depot, and you want them in order. In which order? By weight, by number, by how far they have to
+go? `slices.Sort` cannot know that. We gave it a slice of parcels, and Go refused, because `<` does not work for structs:
+`Parcel does not satisfy cmp.Ordered` (chapter 9's constraint). Such a sort needs a **rule** from you, and in Go a rule is
+a function. Open `rules.go`. This is the first one:
+
+```go
+func byWeight(a, b Parcel) int {
+	return cmp.Compare(a.Weight, b.Weight)
+}
+```
+
+It answers one question: which of two parcels comes first? A negative number means `a`, a positive number means `b`, and 0
+means that it does not matter. `cmp.Compare` gives such a number for two numbers or two strings. Now see how `main` uses
+the rule, in line 38:
+
+```go
+slices.SortFunc(parcels, byWeight)
+```
+
+There are no brackets behind `byWeight`. The function is not called here, it is **handed over**, and `SortFunc` calls it as
+often as it needs to. (With brackets, `byWeight()`, Go says `not enough arguments in call to byWeight`.) So a function is a
+value, like a number or a text: you can pass it on, or keep it in a variable. It has a type as well, here
+`func(a, b Parcel) int`.
+
+A function that you need in one place only needs no name. You write it right there:
+
+```go
+km := map[string]int{"Pune": 150, "Goa": 590, "Agra": 1200}
+slices.SortFunc(parcels, func(a, b Parcel) int {
+	return cmp.Compare(km[a.City], km[b.City])
+})
+```
+
+```bash run
+cd /workspace/10-maps-and-structs && go run rules.go
+```
+
+```text
+[{P-101 12 Pune} {P-102 4 Agra} {P-103 7 Goa}]
+[{P-102 4 Agra} {P-103 7 Goa} {P-101 12 Pune}]
+[{P-101 12 Pune} {P-103 7 Goa} {P-102 4 Agra}]
+```
+
+The second line is sorted by weight. The third is sorted by the way from Mumbai, in kilometres.
+
+Now look at the function without a name once more. It uses `km`, but `km` is not one of its parameters. It belongs to
+`main`. A function that is written inside another one may use the variables around it. Such a function is called a
+**closure**: it closes over them and takes them along, wherever it goes. The very first line of `main` shows how far that
+reaches:
+
+```go
+func numbersAfter(last int) func() string {
+	return func() string {
+		last++
+		return fmt.Sprintf("P-%d", last)
+	}
+}
+
+nextID := numbersAfter(100)
+```
+
+`numbersAfter` **gives back a function**. Its result type is `func() string`: takes nothing, gives a string. `main` calls
+`nextID()` three times and gets `P-101`, `P-102` and `P-103`. The call `numbersAfter(100)` was over long before, and still
+the closure has its `last` and counts on with it. Nobody else can reach that `last`. We made two counters, `x` after 100
+and `y` after 500, and called `x()`, `x()`, `y()`, `x()`. We got `P-101 P-102 P-501 P-103`: each has a number of its own.
+
+Now you: at the end of `main`, sort the parcels by their ID, with a function that has no name, and print them. The list is
+back in its first order.
+
+You will see functions as values again and again: in chapter 15 to order a report, in chapter 16 to start work that runs
+side by side, and in every web server that is written in Go.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What does `counts["nobody"]` give for a `map[string]int` without that key?
@@ -312,6 +386,11 @@ fields get zero values (here `City` is `""`). `Parcel{"P-1", 4, "Pune"}` without
 field in order. With one missing, Go says `too few values in struct literal of type Parcel`, and that is what happens to
 all your old lines when somebody adds a field.
 
+**Functions that make a struct.** Some languages have constructors, special code that runs for every new object. Go has only
+a habit: a function whose name begins with `New` makes the value, and refuses a bad one. We wrote
+`func NewParcel(weight int, city string) (Parcel, error)` with a test for 1 to 50 kg inside. `NewParcel(12, "Pune")` gave
+the parcel, and `NewParcel(500, "Pune")` gave the error `weight 500 is not from 1 to 50 kg`.
+
 **Maps of structs.** `byID := map[string]Parcel{}` looks parcels up by ID. You cannot change a field inside the map:
 `byID["P-1"].Weight = 5` gives `cannot assign to struct field byID["P-1"].Weight in map`. Take the parcel out, change it
 and put it back: `p := byID["P-1"]`, then `p.Weight = 5`, then `byID["P-1"] = p`. (Or store pointers, chapter 11.)
@@ -324,6 +403,7 @@ You can now:
 - Count with `counts[key] += n`, starting from the zero value.
 - Define structs, read and change fields, and print them with `%+v`.
 - Explain why map order is random, and write tie rules that make answers stable.
+- Hand a function over as a value, sort by any rule with `slices.SortFunc`, and say what a closure takes along.
 
 :::photo{src="/lesson-images/go/go-10-notes.webp" alt="Handwritten notes about Go maps and structs: a map looks things up by key, a missing key gives the zero value, v comma ok, counts of key plus equals n, map order is random on purpose, a tie rule makes it fair, struct groups fields" ai="true"}
 One page of notes for this chapter.

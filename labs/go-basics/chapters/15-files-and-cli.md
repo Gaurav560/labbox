@@ -285,14 +285,13 @@ Kochi: 5
 ```
 
 1. The first loop puts the names, the keys of the map, into a slice.
-2. `slices.Sort` (chapter 9) would sort the names by the alphabet. `slices.SortFunc` lets **you** decide. It shows two
-   names, `a` and `b`, to your function, again and again, until all are in order. A negative answer puts `a` first, a
-   positive one puts `b` first, and 0 means that the two are equal.
+2. `slices.Sort` (chapter 9) would sort the names by the alphabet. `slices.SortFunc` (chapter 10) lets **you** decide. It
+   shows two names, `a` and `b`, to your function, again and again, until all are in order. A negative answer puts `a`
+   first, a positive one puts `b` first, and 0 means that the two are equal.
 3. `cmp.Compare(x, y)`, from the package `cmp`, gives exactly such an answer: -1 when `x` is smaller, 1 when it is bigger,
    0 when both are the same. It works for ints, for floats and for strings. Here it compares the two **numbers**, not the
    names.
-4. The function has no name (chapter 2: functions are values). It stands right where it is needed, and so it can use
-   `waiting`.
+4. The function has no name. It stands right where it is needed, and so it can use `waiting`: a closure, as in chapter 10.
 5. `cities[:min(2, len(cities))]` takes the first two, or all of them when there are fewer (chapter 9).
 :::
 
@@ -377,7 +376,33 @@ is false too.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: go build, cross-compiling and os.ReadFile"}
+:::step{type=deep-dive title="Go deeper: a logbook, go build and cross-compiling" file="15-files-and-cli/logbook.go" line="13-30"}
+**A logbook.** Your tools read files and arguments. They do not yet ask the person at the keyboard, and they cannot add a
+line to a file that exists. `logbook.go` does both. Here `echo` sends the line in; start the program without the part before
+the `|`, and it waits until you type a line and press Enter.
+
+```bash run
+cd /workspace/15-files-and-cli && echo "Van 7 has a flat tyre" | go run logbook.go && cat logbook.txt
+```
+
+```text
+What happened today? 2026-12-24 Van 7 has a flat tyre
+```
+
+You see your own date there. Run it again, and the file has two lines.
+
+- Line 15: `os.Stdin`, the **standard input**, is what comes from the keyboard or from a `|`. It is an `io.Reader`, like an
+  open file, so the same scanner reads it.
+- Line 20: `os.WriteFile` (chapter 14) replaces a file. `os.OpenFile` lets you say what you want, joined with `|`: write at
+  the end (`O_APPEND`), make the file when there is none (`O_CREATE`), open it for writing only (`O_WRONLY`).
+- Line 26 turns a moment into text. Go has no codes like YYYY for this. You write down how one fixed moment would look, and
+  Go puts yours in its place. That moment is 2 January 2006, 15:04:05. (In the American order these are 1, 2, 3, 4, 5, 6:
+  the month, the day, the hour after noon, the minute, the second, the year.) We tried `Format("YYYY-MM-DD")`, and it
+  printed `YYYY-MM-DD`.
+- The same pattern reads a date. `time.Parse("2006-01-02", "2026-03-01")`, the first day in `expenses.csv`, gave a value that
+  can count: `Weekday()` said `Sunday`, and 30 days later, with `AddDate(0, 0, 30)`, it was the 31st of March. For
+  `"2026-02-30"` we got an error: `day out of range`.
+
 **go build.** `go build -o /tmp/summary ./summary` leaves a single program file (`-o` says where). You can copy it to
 another Linux machine with the same kind of processor and run it there, with nothing else installed. On this lab's machine
 it was about 2.6 MB.
@@ -388,9 +413,6 @@ target system, Windows, and the processor family, `amd64`) and builds a Windows 
 lab's machine: about 2.7 MB, with nothing extra installed. It took 25 seconds, because Go first compiled its own library
 for Windows; after that, less than one second. This is a big reason why so many tools are written in Go: one laptop builds
 the program for every system its users have.
-
-**os.ReadFile.** For small files, `data, err := os.ReadFile(path)` reads everything at once, as `[]byte`
-(chapter 8).
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -402,6 +424,7 @@ You can now:
 - Read arguments and flags with `os.Args` and the `flag` package, flags first.
 - Put the keys of a map in the order of their values with `slices.SortFunc`.
 - Write a real tool: problems to `os.Stderr`, and a meaningful exit code with `os.Exit`.
+- With "Go deeper": read a line from the keyboard, and add it to a file with the date in front.
 
 :::photo{src="/lesson-images/go/go-15-notes.webp" alt="Handwritten notes about files and command-line tools in Go: os.Open then defer Close, bufio.Scanner reads line by line, errors.Is with fs.ErrNotExist, flag.Int for options, flags before file names, errors to os.Stderr, os.Exit with a code" ai="true"}
 One page of notes for this chapter.

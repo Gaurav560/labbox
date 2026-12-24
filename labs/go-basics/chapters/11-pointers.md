@@ -52,12 +52,8 @@ running program sits at some numbered place in memory, its **address**. A value 
 **pointer**. The parameter type `*Parcel` (line 17) means "a pointer to a `Parcel`".
 
 The same copying happens for every type, not only structs. We tried `func reset(n int) { n = 0 }` on `x := 5`: after
-`reset(x)`, `x` was still `5`.
-
-And slices and maps? They are copied too, but such a copy is small: it only says where the items are. So a function that
-gets your slice can change its items (chapter 9), and a function that gets your map can change what is stored in it. We
-tried both in one function, with `counts["Pune"] = 9` and `weights[0] = 9`: the caller's map and the caller's slice had
-the 9 in them.
+`reset(x)`, `x` was still `5`. Slices and maps have a small surprise of their own: two steps from here
+you run it.
 :::
 
 :::step{type=concept title="& and *" file="11-pointers/copy.go" line="29-30"}
@@ -96,17 +92,69 @@ A pointer is an address: whoever has it can find the real house.
 
 :::
 
+:::step{type=try title="One more parcel for the van" file="11-pointers/grow.go" line="8-24"}
+And slices and maps? They are copied too, but such a copy is small: it only says where the items are. So a function that
+gets your slice can change its items (chapter 9), and a function that gets your map can change what is stored in it. We
+tried both in one function, with `counts["Goa"] = 9` and `weights[0] = 9`: the caller's map and the caller's slice had
+the 9 in them.
+
+Then a function can surely put one more parcel into the van? Open `grow.go`. Its `addParcel` tries just that. What will
+line 20 print? Say it before you run the file.
+
+```go
+func addParcel(weights []int, w int) {
+	weights = append(weights, w)
+	fmt.Println("inside addParcel:", weights)
+}
+
+func withParcel(weights []int, w int) []int {
+	return append(weights, w)
+}
+
+func main() {
+	van := []int{4, 12}
+	addParcel(van, 7)
+	fmt.Println("after addParcel:", van)
+
+	van = withParcel(van, 7)
+	fmt.Println("after withParcel:", van)
+}
+```
+
+```bash run
+cd /workspace/11-pointers && go run grow.go
+```
+
+```text
+inside addParcel: [4 12 7]
+after addParcel: [4 12]
+after withParcel: [4 12 7]
+```
+
+Inside the function the 7 was there. Outside it is gone, like the 2 kg of the box, and for the same reason. Remember the
+window from chapter 9: a slice says where its items begin, how many you can see, and how much room there is. `weights` is
+the function's own copy of that window. `append` made a longer window, and line 9 stored it in the copy. The `van` in
+`main` still has the old one, two parcels long.
+
+`withParcel` shows what Go programmers do instead: it **gives the new slice back**, and the caller stores it (line 22).
+You know this shape. `append` itself works like that, and now you see why you always write `x = append(x, ...)`.
+
+So the rule has two halves. A change to an **item** reaches the caller. A change to the **length** does not, so a function
+that makes a slice longer gives it back. (A map has no such second half: a new key that a function puts into your map is
+there for you too.)
+:::
+
 :::step{type=concept title="Methods with a pointer receiver"}
-A method can be attached to a type (chapter 12 does a lot more of this). Its **receiver** is the value it works on:
+A **method** is a function that belongs to a type. Before its name it has a **receiver** in brackets: the value that it
+works on. Here are two methods of a type `Wallet` (chapter 12 does a lot more with methods):
 
 ```go
 func (w Wallet) Show() int     { return w.Balance }   // a copy: fine for reading
 func (w *Wallet) Add(n int)    { w.Balance += n }     // a pointer: needed to change it
 ```
 
-A **method** is a function with a **receiver** written in brackets before its name: `(w Wallet)` or `(w *Wallet)`.
-You call it with a dot on a value, like a field: `w.Show()`. The receiver works exactly like a parameter, so the same
-copy rule applies:
+You call a method with a dot on a value, like a field: `w.Show()`. The receiver works exactly like a parameter, so the
+same copy rule applies:
 
 - `(w Wallet)`: the method gets a **copy** of the wallet. Fine for reading; changes are lost.
 - `(w *Wallet)`: the method gets the wallet's **address**, so changes reach the real wallet.
@@ -286,8 +334,9 @@ instead. You can watch it decide: `go build -gcflags=-m` on our test file printe
 function. Heap values cost a little more, because Go's **garbage collector** (the part of the runtime that frees
 memory nobody uses any more) must later clean them up. That is one reason Go code passes small structs by value.
 
-**When not to.** Slices and maps already share their items (the first step of this chapter), so you rarely need a pointer
-to them. Small structs, like a `Parcel`, are cheap to copy, and a copy can never be changed behind your back.
+**When not to.** Slices and maps already share their items, so you rarely need a pointer to them. (A function that makes a
+slice longer gives the new slice back, as in `grow.go`.) Small structs, like a `Parcel`, are cheap to copy, and a copy can
+never be changed behind your back.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -295,6 +344,7 @@ You can now:
 
 - Explain that Go passes copies, so a function cannot change your value without its address.
 - Use `&` to take an address and `*` to read or write through it.
+- Say why a function that makes a slice longer must give it back, as `append` does.
 - Choose a pointer receiver for methods that change their value.
 - Recognise a nil pointer panic, and guard against it.
 

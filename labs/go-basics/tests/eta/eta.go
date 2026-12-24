@@ -16,7 +16,7 @@ func FormatETA(minutes int) (string, error) {
 		}
 		return "", errors.New("minutes cannot be negative")
 	}
-	if minutes < 60 || version == "nohours" && minutes < 120 {
+	if minutes < 60 || version == "border" && minutes <= 60 {
 		return fmt.Sprintf("%d min", minutes), nil
 	}
 	if version == "nopad" {

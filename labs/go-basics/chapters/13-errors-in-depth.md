@@ -277,10 +277,12 @@ looks at the text.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: errors.As, custom error types and errors.Join"}
+:::step{type=deep-dive title="Go deeper: errors.As, custom error types, errors.Join and recover"}
 **Custom error types.** `error` is an interface with one method, `Error() string` (chapter 12's interfaces again),
 so any type with that method is an error. `type LoadError struct { Van string; Kg int }` can carry details, not just a
-sentence.
+sentence. A function that uses such a type ends with a plain `return nil` when all went well. It must not give back a nil
+pointer of the type. We tried that: nothing was wrong, and `err != nil` still said `true` (the trap at the end of chapter
+12).
 
 **errors.As.** `var le *LoadError; if errors.As(err, &le) { fmt.Println(le.Van) }` finds an error of a **type** inside
 the wrapping, and hands it to you. We wrapped a `&LoadError{"Van 7", 40}` and `errors.As` gave back `Van 7 40`.
@@ -290,6 +292,25 @@ stands in square brackets, because `AsType` is a generic function (chapter 9).
 
 **errors.Join.** `errors.Join(err1, err2)` (Go 1.20) combines several errors into one, for "three of the ten parcels
 failed". Printed, each error is on its own line, and `errors.Is` looks inside every one of them.
+
+**recover.** A deferred function runs in a panic too, and there it can catch the panic. We tried this:
+
+```go
+func deliver(stops []string) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Println("this van had a problem:", r)
+		}
+	}()
+	fmt.Println("first stop:", stops[0])
+}
+```
+
+For a van without stops, `stops[0]` panics. `recover()` gives back what the panic has to say, and `deliver` returns as if
+nothing had happened. We got `this van had a problem: runtime error: index out of range [0] with length 0`, and the program
+went on with the next van. It only works in a deferred function: without the word `defer`, the panic ended everything, as
+usual. Web servers do this around every request, so one bad request cannot stop them. It is a net for mistakes in your
+code. For everything that you can expect, a wrong amount or a missing file, give back an error.
 
 **Why it matters in production.** When a server fails at 3 in the morning, the person on call reads one log line. A
 wrapped error like `dispatch failed: load parcel onto Van 7: van is full` names the path of the failure; a bare

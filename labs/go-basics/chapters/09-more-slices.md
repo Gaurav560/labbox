@@ -107,8 +107,7 @@ belonged to someone else.
 One more thing is worth a look. `sorted` holds ints. Does `slices.Sort` work for strings too? We gave it the slice
 `[Pune Goa Agra]`, and it came back as `[Agra Goa Pune]`. One function for many types is called a **generic** function.
 Go has them since version 1.18, from 2022 (chapter 1's timeline). Before that, its library needed one function for each
-type: `sort.Ints` for ints, `sort.Strings` for strings. In this course you use generic functions that others wrote; the
-"Go deeper" step of chapter 18 shows how you write one yourself.
+type: `sort.Ints` for ints, `sort.Strings` for strings. Later in this chapter you write one yourself.
 :::
 
 :::step{type=example title="Worked example: the n smallest, without damage"}
@@ -229,6 +228,74 @@ milliseconds or less, and the `Contains` version took 3.5 seconds, about four ti
 twice as many searches through a result twice as big. This is the "how many laps?" question from chapter 5.
 :::
 
+:::step{type=try title="One function for every type" file="09-more-slices/generic.go" line="11-37"}
+Your `Unique` works for strings. Tomorrow somebody needs the same for a list of weights. We gave ours the ints `7, 3, 7`,
+and Go refused: `cannot use []int{…} (value of type []int) as []string value in argument to slicetools.Unique`. Would you
+write a second function now, `UniqueInts`, with the same lines? And a third one for floats? `slices.Sort` takes ints and
+strings alike. Open `generic.go` to see how such a **generic** function is made:
+
+```go
+func CountOf[T comparable](items []T, wanted T) int {
+	count := 0
+	for _, it := range items {
+		if it == wanted {
+			count++
+		}
+	}
+	return count
+}
+```
+
+```bash run
+cd /workspace/09-more-slices && go run generic.go
+```
+
+```text
+2
+3
+12 2.5 Pune
+```
+
+One and the same `CountOf` gave the first two lines. First it counted how often `"Pune"` stands in a list of cities, then
+how often `4` stands in a list of weights. All that is new stands in line 12:
+
+- **`T`** in the square brackets is a **type parameter**: a place for a type that nobody knows yet. After it, the line
+  reads like any other: `items` is a list of `T`, and `wanted` is one `T`.
+- Every call fills that place. In line 34 Go sees a list of strings, so for this call `T` is `string`. You do not have to
+  write it down. Go works it out from what you pass, which is called **type inference**.
+- From there on, Go is as strict as ever. We asked for the text `"4"` in a list of ints, and got
+  `cannot use "4" (untyped string constant) as int value in argument to CountOf`.
+- **`comparable`** is a **constraint**. It says what a type must be able to do before it may take the place of `T`. Here
+  that is `==`, because line 15 needs it.
+
+These three constraints are enough for a long time:
+
+| Constraint | Which types fit | What your function may do with a `T` |
+|---|---|---|
+| `any` | every type | keep it, give it back, print it |
+| `comparable` | numbers, strings, bools, and all others that know `==` | also `==` and `!=`, and use it as the key of a map |
+| `cmp.Ordered` | numbers and strings | also `<` and `>` |
+
+`Biggest` in line 23 asks for more than `CountOf` does: it needs `>`, so its constraint is `cmp.Ordered`, from the package
+`cmp` (for "compare"). If a constraint promises too little, Go stops you. With `[T any]` in line 12 we got
+`invalid operation: it == wanted (incomparable types in type set)`.
+
+Now make your own `Unique` generic. The loop stays exactly as it is; only types change. In our `Unique`, the word `string`
+stands in four places. Which of them mean "the type of an item"? And which constraint does the key of a map need? Then give
+`run.go` one more line and run it:
+
+```go
+fmt.Println(slicetools.Unique([]int{7, 3, 7}))
+```
+
+It should print `[7 3]`, and the line above it still `[Pune Goa]`. (**Check** accepts both kinds of `Unique`.) If your line
+with `Unique(nil)` is still there, Go now says `cannot infer T`. A bare `nil` does not tell which kind of list is meant.
+Take the line out, or write `Unique([]string(nil))`.
+
+When should you write a generic function? Not at once. Write the plain one first, for the type that you have. When you are
+about to copy it for a second type, turn it into a generic one, as you did just now.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 When does `append` change the array a slice shares with another slice?
@@ -267,14 +334,10 @@ the length first.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: full slice expressions, and slices of structs"}
+:::step{type=deep-dive title="Go deeper: full slice expressions, and how a slice grows"}
 **Full slice expressions.** `van[:2:2]` limits the capacity to 2 (the third number is where the capacity ends), so
 a later `append` must make a new array and can never overwrite `van`. We tried it: `append(van[:2:2], 50)` gave
 `[4 12 50]` and `van` stayed `[4 12 7 9]`. Libraries use it to hand out safe windows.
-
-**Sorting by a rule.** `slices.SortFunc(parcels, func(a, b Parcel) int { return a.Weight - b.Weight })` sorts structs
-by any field (chapter 10 has structs). The function returns a negative number when `a` should come first, a positive
-one when `b` should, and 0 for a tie.
 
 **Growth.** When `append` needs room, it makes a bigger array and copies everything across. Copying is work, so it
 grows ahead: we appended 2,000 numbers one at a time and printed the capacity each time it changed:
@@ -290,6 +353,7 @@ You can now:
 - Predict when two slices share their numbers, and when `append` overwrites a neighbour.
 - Copy with `slices.Clone` before changing something the caller owns.
 - Use `slices.Sort`, `Reverse`, `Contains` and `Index`, and a `map[string]bool` as a set.
+- Turn a function for one type into a generic one, with a type parameter and the constraint that it needs.
 
 :::photo{src="/lesson-images/go/go-09-notes.webp" alt="Handwritten notes about Go slices: a slice is a window onto an array, length and capacity, two slices can share numbers, append may overwrite, slices.Clone to copy, sort a copy" ai="true"}
 One page of notes for this chapter.

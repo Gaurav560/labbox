@@ -62,9 +62,9 @@ First the test file itself, line by line:
 
 A failing test is called **red** (test tools often print it in red). Read the output like a sentence: the test
 `TestNextStopWrapsToTheDepot` failed at `stops_test.go` line 14, and its message says what it got (3) and what it
-wanted (0). `(0.00s)` is how long it took. The other test, `TestNextStopMovesOn`, passed, so it is not mentioned:
-`go test` runs every test, stays quiet about the ones that pass, and only says `ok` when all of them pass. The last
-line names the package and how long the whole run took.
+wanted (0). `(0.00s)` is how long it took. The folder has two more tests, `TestNextStopMovesOn` in this file and one in
+`eta_test.go`. They passed, so they are not mentioned: `go test` runs every test, stays quiet about the ones that pass, and
+only says `ok` when all of them pass. The last line names the package and how long the whole run took.
 :::
 
 :::step{type=task task=fix_next_stop title="Your turn: make it green" file="17-testing/stops.go" line="4-8"}
@@ -122,9 +122,12 @@ func TestFormatETA(t *testing.T) {
 }
 ```
 
-- `[]struct{ minutes int; want string }{ ... }` is a slice of **anonymous structs** (struct types with no name,
-  written right there, chapter 10): each row is one case, an input and the answer wanted.
+- `[]struct { ... }{ ... }` looks hard, so take it in two halves. The **first** braces describe a row, as the braces of a
+  `type` do: a field `minutes` and a field `want`. This struct type has no name, because only this table needs it; that is
+  called an **anonymous struct**. The **second** braces hold the rows. `{45, "45 min"}` is one of them: an input, and the
+  answer that you want, in the order of the fields.
 - The loop runs every row through `FormatETA` and compares. `got, err :=` catches both results (chapter 7).
+- In the message, `%v` shows any value the way `Println` does, here the error.
 - Adding a case is one line. Ten edge cases cost ten lines, not ten functions.
 - The message names the input, what came back, and what was wanted, so a red test explains itself.
 
@@ -162,8 +165,8 @@ func TestCanLoad(t *testing.T) {
 }
 ```
 
-1. **Test the edges.** `9, 10` and `10, 10` sit on either side of the boundary, exactly where chapter 6's `>=` bug
-   lived. `1, 10` would never have caught it.
+1. **Test the edges.** `9, 10` and `10, 10` sit on either side of the boundary, exactly where chapter 6's bug lived.
+   `1, 10` would never have caught it.
 2. **Name what each row proves**, in your head or in a comment: "one short of full", "exactly full", "no room at all".
 
 Errors are tested too, and usually in a test of their own. This one is for chapter 13's `Withdraw`, which must refuse a
@@ -179,14 +182,29 @@ func TestWithdrawRefusesNegative(t *testing.T) {
 
 Read the `if` slowly: the test fails when the error **is** `nil`. `t.Error` reports like `t.Errorf`, but it takes plain
 values, as `Println` does.
+
+And what if a function gives back a slice, as `TopN` in chapter 9 does? There `got != c.want` does not even compile. Go said
+`invalid operation: got != c.want (slice can only be compared to nil)`. The standard library has the comparison for you:
+
+| What comes back | The test fails when |
+|---|---|
+| a number, a text, a `bool`, or a struct of these | `got != c.want` |
+| a slice | `!slices.Equal(got, c.want)` |
+| a map | `!maps.Equal(got, c.want)` |
+| a struct with a slice or a map in it | `!reflect.DeepEqual(got, c.want)` |
+
+`slices`, `maps` and `reflect` are packages, so a test that uses them imports them. `reflect.DeepEqual` compares two values
+of any type, down to the last field. It is strict: for a nil slice and an empty one, `slices.Equal` said `true` and
+`reflect.DeepEqual` said `false`.
 :::
 
 :::step{type=concept title="Who tests the tests?"}
 Here is a curious question. Your tests pass. Does that prove anything?
 
 Not by itself. We wrote a weak table for `CanLoad`, with only two rows, `{3, 10, true}` and `{12, 10, false}`. On the right
-code it passed. Then we broke the code on purpose and changed `count < limit` to `count <= limit`, chapter 6's bug. The
-table passed again: green on broken code. With the good table from the last step, the same bug gave this:
+code it passed. Then we broke the code on purpose and changed `count < limit` to `count <= limit`. That is chapter 6's bug
+written the other way round: there `room >= 0` let one parcel too many into a full van. The table passed again: green on
+broken code. With the good table from the last step, the same bug gave this:
 
 ```text
 --- FAIL: TestCanLoad (0.00s)
@@ -241,13 +259,18 @@ cd /workspace/17-testing && go test -v
 ```
 
 `-v` ("verbose") lists every test with `=== RUN` and `--- PASS`, instead of only `ok`. Is everything green, and is your new
-test in the list? Then play the mutant yourself: change one character in `eta.go`, save, and run the tests again. Does one
-go red? Change it back.
+test in the list?
+
+Then play the mutant yourself. In `eta.go`, make `minutes < 60` into `minutes <= 60`, save, and run the tests again. One of
+them must go red now. If all stay green, nobody asks at the border between the first two rules. Which number of minutes is
+the first one that must show an hour? Give it a row. Change the line back, and break the other two rules in the same way.
 
 Then press **Check**. When a broken copy survives, it tells you which kind of mistake your tests have missed.
 
 The usual slips, each one tried on this lab's machine:
 
+- Rows with 45, 90 and 125 look like a good spread, but none of them stands at the border. With `minutes <= 60` in the
+  code, all three stayed green.
 - The name `testNegative`, with a small t. Go does not run such a function, and it does not say a word about it. A test's
   name begins with `Test`.
 - `{60, "60 min"}`: red, although the code is right. Read the rules again before you touch `eta.go`: from one hour on, it
@@ -293,18 +316,72 @@ many lines have run is what the coverage says, and that is less than it sounds.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: subtests, coverage, benchmarks and fuzzing"}
-**Subtests.** `t.Run(name, func(t *testing.T) { ... })` inside the loop gives every row its own name in the report,
-and `go test -run TestFormatETA/one_hour` runs just that one.
+:::step{type=deep-dive title="Go deeper: fakes, subtests, coverage, benchmarks and fuzzing"}
+**Fakes.** Some code is hard to test, because it asks something that you cannot control: a clock, a server, a van in the
+traffic. If it asks through an interface (chapter 12), a test can hand it a stand-in. Suppose Parcel has this function:
+
+```go
+func Promise(d Deliverer, km int) (string, error) {
+	return FormatETA(d.MinutesFor(km))
+}
+```
+
+Its test needs no bike and no van. It brings a vehicle that always needs as many minutes as the test wants:
+
+```go
+type always int
+
+func (a always) MinutesFor(km int) int { return int(a) }
+
+func TestPromise(t *testing.T) {
+	if got, err := Promise(always(60), 10); err != nil || got != "1 h 00 min" {
+		t.Errorf("Promise for 60 minutes = %q, %v", got, err)
+	}
+}
+```
+
+`always` is called a **fake**. It has the one method that `Deliverer` asks for, and `Promise` cannot tell the difference. We
+ran it, and it was green. With `always(-1)`, a second test asked what happens when a vehicle talks nonsense. No real van
+would have done us that favour.
+
+**Subtests.** `t.Run(c.want, func(t *testing.T) { ... })` inside the loop gives every row its own name in the report, such as
+`TestFormatETA/1_h_00_min`. Then `go test -v -run TestFormatETA/1_h` runs just that row.
 
 **Coverage.** With the starter's single row, `go test -cover` says `coverage: 66.7% of statements` for this folder: the line
 for negative minutes and the line for hours never ran. A low number is a useful warning. A high one is no proof, as you
 saw. `go test -coverprofile=c.out` saves which lines ran, for a report.
 
-**Benchmarks.** `func BenchmarkFormatETA(b *testing.B)` and `go test -bench .` measure speed.
+**Benchmarks** measure speed. They stand in a `_test.go` file too, and `go test -bench .` runs them:
 
-**Fuzzing.** `func FuzzFormatETA(f *testing.F)` lets Go invent thousands of inputs looking for a crash (since Go 1.18,
-from 2022). All of this is built in, with no downloads.
+```go
+func BenchmarkFormatETA(b *testing.B) {
+	for b.Loop() {
+		FormatETA(125)
+	}
+}
+```
+
+Go repeats the loop for about a second. We got `5803393` laps and `210.2 ns/op`: 210 nanoseconds, billionths of a second, for
+one call.
+
+**Fuzzing.** You choose the rows of a table. In a fuzz test, Go invents the inputs, thousands of them, and you say what must
+be true for every one:
+
+```go
+func FuzzFormatETA(f *testing.F) {
+	f.Add(45)
+	f.Fuzz(func(t *testing.T, minutes int) {
+		got, err := FormatETA(minutes)
+		if err == nil && !strings.HasSuffix(got, " min") {
+			t.Errorf("FormatETA(%d) = %q", minutes, got)
+		}
+	})
+}
+```
+
+`f.Add` gives it a first example. We planted a silly bug, a wrong text for exactly 37 minutes, and ran
+`go test -fuzz FuzzFormatETA -fuzztime 10s`. It needed a fraction of a second: `FormatETA(37) = "soon"`. Go also saved the 37
+in a file, and from then on a plain `go test` tried it every time. All of this is built in, with no downloads.
 
 **What tests are worth.** A bug found by a test on your own machine costs minutes. The same bug found by a customer
 costs a support call, a fix in a hurry, a new release, and some trust. That difference is why teams run every test
@@ -317,6 +394,7 @@ You can now:
 - Run tests with `go test`, and read a red report: test name, file and line, got and want.
 - Write tests: `func TestX(t *testing.T)` in a `_test.go` file, reporting with `t.Errorf`.
 - Write table-driven tests: a slice of cases and one loop, with the edges in the table.
+- Compare whatever comes back: `!=`, `slices.Equal`, `maps.Equal` or `reflect.DeepEqual`.
 - Explain why passing tests are not enough, and how mutation testing checks the tests themselves.
 
 :::photo{src="/lesson-images/go/go-17-notes.webp" alt="Handwritten notes about go test: files end in _test.go, func TestX with t testing.T, t.Errorf reports and carries on, a table of cases and one loop, test the edges, red then green, break the code to test the tests" ai="true"}

@@ -19,7 +19,7 @@ func count_words() {
 		switch {
 		case c.text == "" && got == 1:
 			why = "An empty text has no words, but strings.Split still gives one empty piece."
-		case c.want == 3 && got > 3:
+		case c.text == "  lots   of   spaces  " && got > 3:
 			why = "Several spaces in a row are one gap, not several words."
 		case c.want == 4 && got != 0:
 			why = "Tabs (\\t) and new lines (\\n) separate words too."
