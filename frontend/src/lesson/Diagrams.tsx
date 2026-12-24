@@ -396,11 +396,12 @@ function SpringTimeline() {
     [2014, "Spring Boot 1.0", "just run it, no XML"],
     [2018, "Spring Boot 2", "reactive web, Java 8+"],
     [2022, "Spring Boot 3", "Java 17, Jakarta EE"],
-    [2024, "Spring Boot 3.4", "the version in this course"],
+    [2025, "Spring Boot 4", "Spring 7, Jackson 3"],
+    [2026, "Spring Boot 4.2", "the version in this course"],
   ];
   return (
-    <Svg viewBox="0 0 440 268" label="A timeline: 2002 Rod Johnson's book, 2004 Spring 1.0, 2014 Spring Boot 1.0, 2018 Spring Boot 2, 2022 Spring Boot 3, 2024 Spring Boot 3.4, the version in this course">
-      <line className="dg-arrow" x1={30} y1={24} x2={30} y2={254} />
+    <Svg viewBox="0 0 440 310" label="A timeline: 2002 Rod Johnson's book, 2004 Spring 1.0, 2014 Spring Boot 1.0, 2018 Spring Boot 2, 2022 Spring Boot 3, 2025 Spring Boot 4, 2026 Spring Boot 4.2, the version in this course">
+      <line className="dg-arrow" x1={30} y1={24} x2={30} y2={296} />
       {events.map(([year, what, why], i) => (
         <g key={year}>
           <Box x={46} y={8 + i * 42} w={60} h={30} label={String(year)} tone="accent" code />
@@ -426,7 +427,7 @@ function StartupSequence() {
         { label: "3. auto-configure (web, JSON, ...)", says: "It checks which libraries are on the classpath. Spring MVC's DispatcherServlet class is there (the web starter brought it), so it sets up a web server, JSON conversion (Jackson) and the part that sends each request to a controller." },
         { label: "4. create the beans, inject them", says: "It creates one object (a bean) for every class it found, and passes beans into the constructors that ask for them." },
         { label: "5. start Tomcat on port 8080", says: "It starts the embedded Tomcat web server inside your app. Nothing to install: the server is a library in your jar." },
-        { label: "6. Started: ready for requests", says: "It logs \"Started ShopApiApplication in ... seconds\" (1.23 on our lab machine). Start-up is over; from now on the app only answers requests." },
+        { label: "6. Started: ready for requests", says: "It logs \"Started ShopApiApplication in ... seconds\" (2.451 on our lab machine). Start-up is over; from now on the app only answers requests." },
       ]}
     />
   );
@@ -2443,14 +2444,14 @@ function FatJar() {
   // Still (owner's lesson rules, 28 November): chapter 2's demo.jar, listed with jar tf on a lab machine.
   const rows: [string, string, BoxTone][] = [
     ["BOOT-INF/classes/", "your code: ShopApiApplication.class, application.properties", "accent"],
-    ["BOOT-INF/lib/", "30 libraries: spring-boot, tomcat-embed-core ...", "copy"],
-    ["org/springframework/boot/loader/", "Spring Boot's launcher: 98 files that start the app", "plain"],
+    ["BOOT-INF/lib/", "34 libraries: spring-boot, tomcat-embed-core ...", "copy"],
+    ["org/springframework/boot/loader/", "Spring Boot's launcher: 103 files that start the app", "plain"],
     ["META-INF/MANIFEST.MF", "tells java -jar which class to start first", "plain"],
   ];
   return (
-    <Svg viewBox="0 0 440 330" label="demo.jar, about 20 MB, holds BOOT-INF/classes with your code, BOOT-INF/lib with 30 libraries, Spring Boot's launcher of 98 files, and META-INF/MANIFEST.MF which tells java -jar what to start">
+    <Svg viewBox="0 0 440 330" label="demo.jar, about 20 MB, holds BOOT-INF/classes with your code, BOOT-INF/lib with 34 libraries, Spring Boot's launcher of 103 files, and META-INF/MANIFEST.MF which tells java -jar what to start">
       <Box x={6} y={6} w={428} h={318} label="" tone="plain" />
-      <text className="dg-label" x={22} y={32}>demo.jar (20,671,846 bytes, about 20 MB)</text>
+      <text className="dg-label" x={22} y={32}>demo.jar (20,307,472 bytes, about 20 MB)</text>
       {rows.map(([title, detail, tone], i) => {
         const y = 48 + i * 68;
         return (
@@ -4051,7 +4052,7 @@ function RsCargoRun() {
       intro="Press Play to follow hello_windwatch.rs to the screen."
       label="cargo run"
       steps={[
-        { label: "cargo run", says: "Cargo reads Cargo.toml to find the crate and the program you asked for." },
+        { label: "cargo run", says: "Cargo reads Cargo.toml to find the package and the program you asked for." },
         { label: "changed?", says: "It compares the files with the last build; if nothing changed, it skips straight to running." },
         { label: "rustc", says: "The compiler checks every rule (types, ownership) and refuses the build if one is broken." },
         { label: "machine code", says: "It writes a real program for this processor into the build folder." },
@@ -4409,7 +4410,7 @@ function RsCli() {
       intro="Press Play to follow one command line through clap."
       label="clap"
       steps={[
-        { label: "the words", says: "The shell hands Windwatch four words: data/farm.csv --turbine T12 --low-kw 300." },
+        { label: "the words", says: "The shell hands Windwatch five words: data/farm.csv --turbine T12 --low-kw 300." },
         { label: "positional", says: "data/farm.csv has no -- in front, so it fills the first positional field, file." },
         { label: "--turbine T12", says: 'A long option: clap finds the field named turbine and stores Some("T12").' },
         { label: "--low-kw 300", says: "low_kw becomes --low-kw. The text 300 is converted to the f64 300.0." },
@@ -4459,13 +4460,13 @@ function RsThreads() {
 function RsAsync() {
   return (
     <SketchSteps
-      title="Forty polls on one thread"
+      title="Thirty-nine polls, two threads"
       intro="Press Play to follow poll_all through the runtime."
       label="Async"
       steps={[
         { label: "spawn x 39", says: "Each poll becomes a task in the JoinSet. Spawning does not wait." },
-        { label: "first await", says: "T01's task sends its request and reaches sleep(...).await: it is parked, and the thread moves on." },
-        { label: "all parked", says: "In a few microseconds every task is waiting. The thread has nothing to do and sleeps." },
+        { label: "first await", says: "T01's task sends its request and reaches sleep(...).await: it is parked, and its thread moves on." },
+        { label: "all parked", says: "In a few microseconds every task is waiting. The two threads have nothing to do and sleep." },
         { label: "woken", says: "After 100 to 142 ms the timers fire one by one; each task is woken and finishes its answer." },
         { label: "join_next", says: "Answers arrive in the order they finish; at the end they are sorted by id." },
         { label: "timeout", says: "T31 is given 500 ms. When the time is up, its future is dropped where it waited." },

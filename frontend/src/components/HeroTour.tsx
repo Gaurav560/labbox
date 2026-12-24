@@ -129,8 +129,8 @@ const TOURS: Tour[] = [
     lab: "git-without-fear", step: "Scene 3 of 7", title: "Undo a pushed mistake",
     read: "Never rewrite history other people have. git revert adds a new commit that undoes the bad one.",
     q: "The bad commit is already pushed. What is safe?", options: ["git revert", "git reset --hard", "git commit --amend"], answer: 0,
-    file: "terminal", code: "git log --oneline\ngit revert --no-edit 6af4e0e",
-    run: "grep pav menu.txt", out: ["vada pav 30", "misal pav 40"],
+    file: "terminal", code: "git log --oneline\ngit revert --no-edit 4c1184b",
+    run: "git log --oneline -2", out: ['d9ed539 Revert "Add trekking tips"', "4c1184b Add trekking tips"],
     result: "2 of 2 checks passed", xp: 80,
   },
   {
