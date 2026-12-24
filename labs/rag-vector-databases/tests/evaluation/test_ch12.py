@@ -9,6 +9,7 @@ def test_hit_rate():
                  (([["x", "y", "z"], ["p", "q"], ["m"]], [["z", "w"], ["q"], ["m"]], 2), 2 / 3)]
         for (results, expected, k), want in cases:
             call = f"hit_rate({results}, {expected}, k={k})"
+            r.trying(f"in the call {call}")
             try:
                 got = fb.hit_rate(results, expected, k=k)
             except IndexError as e:
@@ -36,6 +37,7 @@ def test_mrr():
                  (([["q", "a", "b"]], [["a", "b"]]), 0.5), (([["q", "w", "e", "r"]], [["r"]]), 0.25)]
         for (results, expected), want in cases:
             call = f"mrr({results}, {expected})"
+            r.trying(f"in the call {call}")
             try:
                 got = fb.mrr(results, expected)
             except ZeroDivisionError:

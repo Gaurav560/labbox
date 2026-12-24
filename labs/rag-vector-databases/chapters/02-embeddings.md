@@ -29,7 +29,7 @@ comparing meanings works beautifully and where it quietly fails.
 :::
 :::
 
-:::step{type=concept title="An embedding: a text as a point in space"}
+:::step{type=concept title="An embedding: 384 numbers for a text"}
 An **embedding model** is a program that reads a piece of text and gives back a fixed-length list of numbers. That list
 is called a **vector**, and the vector of a text is its **embedding**.
 
@@ -38,7 +38,8 @@ whole paragraph. The picture below shows it with three short sentences about the
 model, and a row of 384 numbers comes out (only the first 4 are shown).
 
 :::diagram{name="rag-embed"}
-The bge-small model: text in, 384 numbers out. The numbers are its real output, and so are the two scores at the bottom.
+The bge-small model: text in, 384 numbers out. The numbers are its real output, and so are the two scores at the bottom: they
+say how alike two vectors are. You will compute them yourself later in this chapter.
 :::
 
 **What are the 384 numbers?** Each one is a measurement the model makes of the text. Together, the 384 measurements
@@ -48,10 +49,9 @@ number; the meaning is spread across all 384 together. So you never read an embe
 **compare** whole embeddings with each other.
 
 **Why exactly 384?** Because the people who built **this** model chose that size when they designed it. 384 belongs to
-bge-small, not to embeddings in general: every embedding model has a fixed size, but each model has its own. Every text it reads
-comes out as exactly 384 numbers, never more and never fewer, and that cannot be changed after the model is trained.
-The number of values in a vector is called its **dimension**, so you will often read that bge-small makes
-"384-dimensional embeddings". Other models chose other sizes:
+bge-small, not to embeddings in general: most models have one fixed size, and each has its own. (A few newer ones let you ask
+for fewer numbers; the Go deeper step comes back to them.) The number of values in a vector is called its **dimension**, so you
+will often read that bge-small makes "384-dimensional embeddings". Other models chose other sizes:
 
 | Model | Numbers per text (its dimension) |
 |---|---|
@@ -68,21 +68,78 @@ follow:
 - vectors from **different** models can never be compared, even when their lengths match, because each model measures
   different things.
 
-**Why this helps Fieldbook.** The model was trained so that **texts with similar meanings get similar vectors.** "A
-tiger crossed the path." and "A big cat walked across the trail." share almost no words, yet their two rows of numbers
-are close, so they score **0.69**. The sentence about batteries is about something else, so its row is further away, and
-it scores only **0.42** against the tiger. You will compute these scores yourself later in this chapter.
+Check yourself: what does it mean that this model is "384-dimensional"? (Every text it reads becomes a vector of exactly
+384 numbers.)
+:::
 
-Comparing meanings is now comparing lists of numbers, which a computer does quickly and exactly. To search the manual by
-meaning, you will:
+:::step{type=concept title="A text as a point in space" file="02-embeddings/meaning_map.py" line="10-19"}
+Two numbers mark a **point** on a sheet of graph paper: so far to the right, so far up. Three numbers mark a point in a room.
+In the same way, 384 numbers mark a point in a space with 384 directions. Nobody can picture that space, but what you know
+about points still holds in it: two points can be close together or far apart.
+
+The model was trained so that **texts with similar meanings get similar vectors**, so their points lie close together. You can
+look at that. `meaning_map.py` gives eight sentences to the model and draws their points on a flat map:
+
+```bash run
+cd /workspace/02-embeddings && python meaning_map.py
+```
+
+```text
++-----------------------------------------------------------+
+|                                                     H   F |
+|                                                       G   |
+| C                                                         |
+|   A                                                       |
+|  B                                                        |
+|                                                           |
+|                                                           |
+|                                                           |
+|                                                           |
+|                                                           |
+|                                                           |
+|                                                           |
+|                                         E                 |
+|                                        D                  |
++-----------------------------------------------------------+
+
+A  A tiger crossed the path.
+B  A big cat walked across the trail.
+C  A leopard crossed the road.
+D  Change the camera trap batteries every 21 days.
+E  How often do the trail cameras need new cells?
+F  The core zone is closed to visitors.
+G  Tourists may not enter the core zone.
+H  The core zone is open to visitors.
+
+The map shows 64% of the differences between the sentences A to H.
+```
+
+Nobody told the model which sentences belong together, and there they are, in three groups:
+
+- **A, B and C**, an animal on a path. "A tiger crossed the path." and "A big cat walked across the trail." share almost no
+  words.
+- **D and E**, the batteries of the camera traps, once as a rule and once as a question.
+- **F, G and H**, the core zone. Look at H, though: it says the opposite of F, and it stands right beside it. The place on the
+  map shows what a text is **about**, not what it says about it. You will meet this trap again later in the chapter.
+
+Add a sentence of your own, and it appears as point 1. Where will this one land?
+
+```bash run
+cd /workspace/02-embeddings && python meaning_map.py "The jackal ran over the trail."
+```
+
+(On the left, with the animals.) The map is a simplification, because paper has only two directions. The script keeps the two in
+which the eight sentences differ most and leaves out the other 382. That still shows 64% of the differences between them.
+Fieldbook will compare all 384 numbers.
+
+**Why this helps Fieldbook.** Comparing meanings is now comparing lists of numbers, which a computer does quickly and exactly. To
+search the manual by meaning, you will:
 
 1. turn every section of the manual into a vector, once;
 2. turn the ranger's question into a vector, the same way;
 3. find the sections whose vectors are closest to the question's vector.
 
-Because each of our vectors is a list of 384 numbers, you can also think of it as a **point**: two numbers mark a point on a sheet of
-graph paper, and 384 numbers mark a point in a space with 384 directions. "Closest vectors" and "nearest points" mean
-the same thing, and later chapters use both.
+"Closest vectors" and "nearest points" mean the same thing, and later chapters use both.
 
 **How did the model learn which texts are similar?** During training, it was shown millions of pairs of texts that
 belong together (a question and its answer, a title and its article, two ways of saying the same thing) and millions of
@@ -90,9 +147,8 @@ pairs that do not. Each time, it adjusted its internal settings slightly, so tha
 unrelated texts got vectors further apart. Those internal settings are called **weights**; this model has about 33
 million of them. After that training, it gives sensible vectors even for sentences it has never seen before.
 
-Check yourself: what does it mean that this model is "384-dimensional"? (Every text it reads becomes a vector of exactly
-384 numbers.) And if two sentences have very similar embeddings, what does that tell you? (That they mean something
-similar, as far as the model can tell, even if they use different words.)
+Check yourself: if two sentences have very similar embeddings, what does that tell you? (That they mean something similar, as
+far as the model can tell, even if they use different words.)
 :::
 
 :::step{type=concept title="Reading the code: the model and embed()" file="02-embeddings/fieldbook.py" line="60-71"}
@@ -127,7 +183,8 @@ def embed(texts):
 columns**. Three sentences in, a table of 3 rows by 384 columns out. This shape matters, because every later chapter
 expects it: row 0 is the vector of the first text, row 1 of the second, and so on.
 
-Two small details will matter when you write it:
+The matrix comes from **NumPy**, Python's library for tables of numbers. The file imports it at the top under its usual short
+name, `import numpy as np`, so `np.array` is a function of NumPy. Two small details will matter when you write `embed`:
 
 1. **The model hands you vectors one at a time.** `model().embed(texts)` does not return a finished list. It returns a
    **generator**: something that makes the next value only when somebody asks for it. `list(...)` asks for all of them and
@@ -142,8 +199,8 @@ Two small details will matter when you write it:
    ```
 
 2. **The numbers should be `float32`.** That is the standard size for embedding numbers: 4 bytes each, so one text costs
-   384 times 4 = 1,536 bytes. NumPy's `np.array` makes a matrix from a list of rows, `dtype=` says which kind of number it
-   holds, and `shape` tells you how many rows and columns came out:
+   384 times 4 = 1,536 bytes. `np.array` makes a matrix from a list of rows, `dtype=` says which kind of number it holds, and
+   `shape` tells you how many rows and columns came out:
 
    ```python
    >>> counts = np.array([[3, 1], [0, 2], [5, 4]], dtype=np.float32)
@@ -151,24 +208,20 @@ Two small details will matter when you write it:
    ((3, 2), dtype('float32'))
    ```
 
-   `np.array` wants the finished list. Give it a generator, and it does not complain: it packs the generator itself into an
-   array, whose shape is then the empty `()`.
+   `np.array` wants the finished list. If you give it the generator itself, you see one of two signs. With `dtype=np.float32`
+   it stops: `TypeError: float() argument must be a string or a real number, not 'generator'`. Without a `dtype` it does not
+   complain. It packs the generator into an array, whose shape is then the empty `()`.
 
 Here is what one row of `embed` looks like (only its first 8 numbers):
 
 ```python
 >>> embed(["A tiger crossed the path."])[0][:8]
-[-0.019, -0.013, 0.011, 0.056, -0.038, -0.004, 0.043, 0.017]   # and 376 more
+array([-0.01946   , -0.01331822,  0.01133508,  0.05597899, -0.0379649 ,
+       -0.00367113,  0.04316485,  0.01663452], dtype=float32)
 ```
 
 Small numbers, some positive, some negative, none of them meaningful alone. Together, all 384 are the sentence's
 embedding.
-
-| Piece | In this course |
-|---|---|
-| the model | BAAI/bge-small-en-v1.5, run by the `fastembed` library on your processor |
-| one text in | anything from one word to 512 tokens, about 380 words (longer text is cut off at the end; chapter 4 explains tokens) |
-| one vector out | 384 numbers of type `float32`: 1,536 bytes per text |
 :::
 
 :::step{type=task task=embed_texts title="Your turn: 384 numbers for every text" file="02-embeddings/fieldbook.py" line="67-71"}
@@ -190,35 +243,76 @@ Write it in place of the TODO and the `raise` line in `02-embeddings/fieldbook.p
 cd /workspace/02-embeddings && python -c "from fieldbook import embed; print(embed(['A tiger crossed the path.', 'Change the batteries.']).shape)"
 ```
 
-It should print `(2, 384)`. If it prints `()`, `np.array` got the generator instead of a list. Press **Check** when the
-shape is right.
+It should print `(2, 384)`. If it prints `()`, or stops with a `TypeError` that names a `generator`, then `np.array` got the
+generator instead of a list. Press **Check** when the shape is right.
 :::
 
-:::step{type=history title="Before embeddings: synonyms written by hand"}
-For most of the history of computing, a machine had no idea that two different words could mean the same thing. To a
-program, "tiger" and "big cat" were simply two different strings of letters, exactly the problem Fieldbook hit in
-chapter 1.
+:::step{type=try title="Inside the model: from many words to one vector"}
+A sentence has many words, and `embed` gave you **one** row of numbers for it. How does the model get there? In four moves:
 
-When a system needed to know which words were related, people **wrote it down by hand**. They used the oldest tool for
-the job: the **thesaurus**, a book that groups words by meaning, so that next to *tiger* you find *big cat*, *feline*,
-*predator*. The most famous one is still in print after more than 170 years.
+1. **Cut.** It cuts the text into **tokens**, the pieces it knows. Common words stay whole, rare ones are cut up. This model
+   knows 30,522 tokens.
+2. **Look up.** Every token gets a row of 384 numbers from a table, the same row in every text.
+3. **Mix.** The rows go through 12 **layers** of the model, one after the other. In each layer, every row takes in something from
+   the others. "Charge" starts with the same row in "The gaur will charge if it feels trapped." and in "Charge the radio every
+   night at the camp." After 12 layers the two rows are different, because each has taken in its own sentence.
+4. **Take one.** The model puts a special token, `[CLS]`, in front of every text. It stands for no word. In training, its row
+   learned to collect what the whole text is about. This one row, scaled to length 1, is the embedding.
 
-The man in this portrait is **Peter Mark Roget**, a British doctor. In **1852** he published the *Thesaurus of English
-Words and Phrases*, after decades of sorting English words into groups by meaning, by hand, on paper. Search systems in
-the twentieth century worked in his spirit: lists of synonyms, written by people, plugged into the search. They helped,
-but they were never complete, never up to date, and someone had to write a new list for every subject and every
-language. A sanctuary manual full of words like *gaur*, *camera trap* and *core zone* would have needed its own list.
+You can check that on your own machine. The next command looks at the rows that come out of the last layer, and compares the first
+one with the vector that your `embed` returns:
+
+```bash run
+cd /workspace/02-embeddings
+python - <<'EOF'
+import numpy as np
+from fieldbook import embed, model
+text = "A tiger crossed the path near Kolhi Gate."
+inside = model().model                                  # the model itself, inside fastembed's wrapper
+print(inside.tokenizer.encode(text).tokens)
+rows = inside.onnx_embed([text]).model_output[0]        # what comes out of the last layer
+print(rows.shape)
+first = rows[0] / np.linalg.norm(rows[0])               # the row of [CLS], scaled to length 1
+print(np.allclose(first, embed([text])[0]))             # is it the same as your vector?
+EOF
+```
+
+```text
+['[CLS]', 'a', 'tiger', 'crossed', 'the', 'path', 'near', 'ko', '##l', '##hi', 'gate', '.', '[SEP]']
+(13, 384)
+True
+```
+
+- The model does not know the name Kolhi, so it reads three pieces: `ko`, `##l` and `##hi`. (`##` means "goes on from the piece
+  before".) `[SEP]` marks the end of the text.
+- 13 tokens went in, and 13 rows of 384 numbers came out.
+- `True`: the first of them is the vector that your `embed` returned.
+
+Two things follow that you will need later:
+
+- **The model reads at most 512 tokens**, about 380 words. Whatever comes after that is cut off, without a warning.
+- **One row has to stand for everything.** A text about one thing gets a clear vector. A long text about four things gets a mix of
+  all four. Chapter 4 is about exactly that.
+
+Other models take the last step differently: many use the average of all the rows in place of the first one. The library knows what
+its model needs, so you never have to do this yourself.
+:::
+
+:::step{type=history title="From synonyms written by hand to learned vectors"}
+:::before{title="Synonyms, written by hand"}
+To a computer, "tiger" and "big cat" were just different strings of letters. When a system needed to know which words were
+related, people **wrote it down**. They used the oldest tool for the job: the **thesaurus**, a book that groups words by meaning,
+so that next to *tiger* you find *big cat*, *feline* and *predator*. Such lists helped, but they were never complete and never up
+to date, and somebody had to write a new one for every subject and every language.
+:::
+
+The most famous thesaurus is still in print after more than 170 years. In **1852** the British doctor **Peter Mark Roget** published
+his *Thesaurus of English Words and Phrases*, after decades of sorting English words into groups by meaning, by hand, on paper.
+Search systems in the twentieth century worked in his spirit, with lists of synonyms plugged into the search.
 
 :::photo{src="/lesson-images/rag/roget.webp" alt="Portrait engraving of Peter Mark Roget, a man in a dark coat and white cravat, seated in an armchair" credit="Thomas Pettigrew" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ARoget_P_M.jpg"}
 Peter Mark Roget, who grouped English words by meaning by hand for his Thesaurus (1852). Embeddings do the same job, but
 the machine learns the groups by itself.
-:::
-:::
-
-:::step{type=history title="You shall know a word by the company it keeps"}
-:::before{title="Words as labels"}
-To a computer, "tiger" and "big cat" were just different strings. Systems that needed meaning used hand-made thesauri,
-lists of synonyms written by people, which never covered everything and never kept up.
 :::
 
 The way out came from a simple observation about language. In **1957** the British linguist J. R. Firth wrote: *"You
@@ -294,7 +388,22 @@ length(a)  = the square root of dot(a, a)
 3. **Cosine:** `24 / (5 * 5) = 24 / 25 = 0.96`. The two arrows point almost the same way, so the score is close to 1.
 
 Now try `a = [3, 4]` with `c = [-4, 3]`: the dot product is `-12 + 12 = 0`, so the cosine is `0`. These two arrows are
-at right angles: unrelated.
+at right angles: unrelated. Here are all three, drawn from the same start:
+
+```text
+                    |           * a = [3, 4]
+c = [-4, 3]         |         /
+    *               |        /      * b = [4, 3]
+       .            |      /     .
+         .          |     /    .
+            .       |   /   .
+              .     |  /  .
+                 .  | / .
+--------------------0--------------------
+
+between a and b:  16 degrees, cosine 0.96
+between a and c:  90 degrees, cosine 0
+```
 
 **Why divide by the lengths?** Compare `a = [3, 4]` with `[6, 8]`. The second arrow is twice as long but points the
 same way. The dot product is `18 + 32 = 50`, the lengths are `5` and `10`, and the cosine is `50 / 50 = 1.0`: a
@@ -313,7 +422,7 @@ np.float64(5.0)
 ```
 
 NumPy answers with its own kinds of number, `np.int64` or `np.float64`. `float(...)` turns one into an ordinary Python
-number, which prints cleanly and can be sent as JSON later.
+number, which prints cleanly and can be sent to other programs later.
 
 Check yourself before the task: what cosine do `[1, 0]` and `[0, 1]` get? (The dot product is 0, so the cosine is 0:
 unrelated.)
@@ -326,7 +435,7 @@ before, for vectors of any length: two numbers or 384.
 | Call | Gives | Why |
 |---|---|---|
 | `cosine([3, 4], [4, 3])` | 0.96 | the one we did by hand |
-| `cosine([1, 1], [2, 2])` | 1.0 | the same direction; the lengths do not count |
+| `cosine([1, 1], [2, 2])` | 1.0 | the same direction; the lengths do not count (0.9999999999999998 is fine, too: a rounding error in the last place) |
 | `cosine([1, 0], [0, 1])` | 0.0 | at right angles |
 | `cosine([1, 0], [-1, 0])` | -1.0 | opposite directions |
 
@@ -439,9 +548,17 @@ choice; many companies decide the same for privacy alone.
 dozens of retrieval and similarity tasks. Use it to shortlist, then measure on **your own** questions, as chapter 12
 does: a model that wins on web search may not win on a field manual.
 
+**Questions and documents, marked differently.** A question and its answer do not look alike, so many models are trained to be
+told which of the two they are reading. The E5 models want `query: ` in front of every question and `passage: ` in front of every
+document, and their authors warn that results get worse without it. Cohere's API has a setting for it, `input_type`. For bge-small,
+the authors suggest a sentence in front of questions only ("Represent this sentence for searching relevant passages: "), and they
+add that version 1.5, the one in your lab, does nearly as well without it. We measured that on Fieldbook's 26 test questions: a
+right chunk came first for 20 of them, with the sentence and without it. So `embed` treats both alike. When you change the model,
+read its page first. Nothing stops when the marks are missing; the results are just worse.
+
 **Size and dimensions.** Bigger models (768 or 1,024 numbers) are slower and need more memory per vector (chapter 7
-counts the cost). Some newer models let you keep only the first part of the vector ("Matryoshka" embeddings) to save
-space.
+counts the cost). Some newer models, OpenAI's text-embedding-3 family for example, let you ask for only the first part of the
+vector ("Matryoshka" embeddings) to save space.
 
 **The model in your lab** is one file of 66 MB in the ONNX format, a common way to store trained models. ONNX Runtime, a
 small and fast program, runs it without the much bigger PyTorch library that such models are trained with. That is why it
@@ -452,7 +569,8 @@ loads in under a second and fits in a small machine.
 You can now:
 
 - explain what an embedding is: a fixed-length list of numbers for a text (384 with this course's model; other models
-  use other sizes), where similar meanings give similar vectors;
+  use other sizes), a point in space, where similar meanings lie close together;
+- say how the words of a text become that one vector: tokens, layers, and one row that stands for all of them;
 - make embeddings on your own processor, as a `float32` matrix with one row of 384 numbers per text;
 - compute cosine similarity by hand and in code, and say why it divides by the lengths;
 - read scores the right way: compare them with each other, because unrelated texts do not score 0;

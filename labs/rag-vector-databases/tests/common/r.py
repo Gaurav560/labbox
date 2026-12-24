@@ -11,6 +11,7 @@ from pathlib import Path
 
 READ_SECONDS = 60          # for reading the learner's file, with any lines at its bottom that try something
 TASK_SECONDS = 60          # for one task; run_checks.sh stops everything after 200 seconds
+WHEN = ""                  # what the check is trying now, see trying()
 
 
 class StillRunning(Exception):
@@ -29,6 +30,13 @@ def memory_nearly_full() -> bool:
 
 def passed(task: str, message: str) -> None:
     print("@@RESULT " + json.dumps({"task": task, "passed": True, "message": message}), flush=True)
+
+
+def trying(what: str) -> None:
+    """Says what the check tries next, for example "in the call top_k(q, m, k=10) with 3 rows". When the learner's code stops
+    with an error there, the message names this case: an error alone does not say which input it met."""
+    global WHEN
+    WHEN = what
 
 
 def failed(task: str, message: str, expected=None, actual=None) -> None:
@@ -113,6 +121,7 @@ def task(name: str, check) -> None:
     """Runs one task's check; anything unexpected becomes a clear failure for that task only."""
     if stopped_by():
         return failed(name, stopped_by())
+    trying("")
     try:
         limited(TASK_SECONDS, check)
     except NotImplementedError as e:
@@ -125,12 +134,16 @@ def task(name: str, check) -> None:
                          "the raise line with your code.")
     except (Exception, SystemExit) as e:  # noqa: BLE001
         mine = own_lines(e)
+        when = f"   It happened {WHEN}." if WHEN else ""
         if isinstance(e, (StillRunning, SystemExit)):
             where = f" (line {mine[-1].lineno} of {os.path.basename(mine[-1].filename)}: {mine[-1].line})" if mine else ""
             why = error_text(e)
-            failed(name, f"your function did not come back{where}: {why}" + ("" if why.endswith("?") else "."))
+            failed(name, f"your function did not come back{where}: {why}" + ("" if why.endswith("?") else ".") + when)
         else:
             text = (str(e).splitlines() or [""])[0]
+            kth = re.fullmatch(r"kth\(=(\d+)\) out of bounds \((\d+)\)", text)
+            if kth:                                    # np.argpartition asked for a place that does not exist
+                when += f" NumPy counts places from 0, so the last of {kth[2]} values has the place {int(kth[2]) - 1}."
             gone = re.match(r"module '(fieldbook|app)' has no attribute '(\w+)'", text)
             if gone:
                 failed(name, f"{gone[1]}.py has no {gone[2]} any more. Was it renamed or deleted? Check looks for it under this name.")
@@ -140,13 +153,13 @@ def task(name: str, check) -> None:
             elif mine:
                 first, deep = mine[0], mine[-1]
                 inside = f"   It happens in {deep.name}, line {deep.lineno}: {deep.line[:120]}" if deep is not first else ""
-                failed(name, f"line {first.lineno} of {os.path.basename(first.filename)} stopped with {type(e).__name__}: {text[:220]}   The line: {first.line[:160]}{inside}")
+                failed(name, f"line {first.lineno} of {os.path.basename(first.filename)} stopped with {type(e).__name__}: {text[:220]}   The line: {first.line[:160]}{inside}{when}")
             elif isinstance(e, TypeError) and "argument" in text:
                 failed(name, f"Check calls your function the way the lesson does, and that failed: {text[:220]}. Leave the first line of the function, "
                              "with its name and its inputs, as it was.")
             else:
                 failed(name, f"Check could not work with what your function gave back ({type(e).__name__}: {text[:220]}). Print the result yourself "
-                             "and compare it with the one in the lesson.")
+                             "and compare it with the one in the lesson." + when)
 
 
 def close(a, b, tol=1e-4) -> bool:

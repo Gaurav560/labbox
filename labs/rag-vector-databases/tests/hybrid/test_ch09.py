@@ -36,6 +36,7 @@ def test_bm25_scores():
         docs = [["camera", "trap", "ct-117", "missing"], ["camera", "trap", "batteries", "camera"], ["tiger", "seen"],
                 ["the", "camera", "the", "the", "the", "the", "the", "the"], ["gate", "closed", "today"]]
         for query in (["ct-117"], ["camera"], ["camera", "batteries", "camera"], ["elephant"], ["the", "camera"]):
+            r.trying(f"with the query {query} and five small documents" + (", in which this word does not occur" if query == ["elephant"] else ""))
             got = fb.bm25_scores(query, docs)
             want = reference(query, docs)
             if not isinstance(got, np.ndarray):
@@ -47,6 +48,7 @@ def test_bm25_scores():
                            "Check both formulas: idf = log((n - df + 0.5) / (df + 0.5) + 1), and each document that has the word gains "
                            "idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * length / average)).")
                 return r.failed("bm25_scores", f"The scores for the query {query} are not right. {tip}", [round(x, 3) for x in want], [round(float(x), 3) for x in got])
+        r.trying("with the question CT-112 and the real chunks")
         corpus = fb.load_corpus()
         toks = [fb.tokens(fb.chunk_text(c)) for c in corpus]
         best = corpus[int(np.argmax(fb.bm25_scores(fb.tokens("CT-112"), toks)))]["id"]
@@ -64,6 +66,7 @@ def test_rrf_fuse():
                  (([["a", "b", "c"], ["c", "d", "b"]], 1), ["c", "b", "a", "d"]), (([["a", "b", "c"], ["c", "d", "b"]], 0), ["c", "a", "b", "d"])]
         for (rankings, k), want in cases:
             call = f"rrf({rankings}, k={k})"
+            r.trying(f"in the call {call}")
             try:
                 got = fb.rrf(rankings, k=k)
             except ZeroDivisionError:

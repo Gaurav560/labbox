@@ -10,7 +10,7 @@ how well each pipeline does on all of them.
 
 :::mission
 Write two standard retrieval measures, hit rate and mean reciprocal rank, then run all four of Fieldbook's pipelines on
-the same 26 questions and decide, with numbers, which one Fieldbook should use.
+the same 26 questions and decide, with numbers, which one Fieldbook should use. After that, measure the answers, too.
 :::
 :::
 
@@ -172,38 +172,6 @@ cd /workspace/12-evaluation && python evaluate.py
 ```
 :::
 
-:::step{type=history title="Measuring search, from Cranfield to RAG"}
-:::before{title="Opinions"}
-Early retrieval systems were judged by demonstrations and by their builders' confidence. Two systems could not be
-compared, because nobody had tested them on the same questions.
-:::
-
-In the **1960s** Cyril Cleverdon at the College of Aeronautics in Cranfield, England, ran the **Cranfield experiments**:
-about 1,400 documents on aeronautics, a set of questions, and people's judgements of which documents answered which
-question. For the first time, indexing methods were compared on the same test collection with numbers, and some cherished
-methods lost. In **1992** the US National Institute of Standards and Technology started **TREC**, a yearly evaluation that gave
-researchers shared collections and measures; mean reciprocal rank was used there to score question answering (**1999**).
-RAG brought the same practice to new teams, along with tools that use a language model to judge answers (RAGAS, **2023**).
-
-:::solved
-**Decisions by numbers.** A golden set turns "it feels better" into "hit@1 went from 77% to 88%" (dense to hybrid +
-rerank, in this chapter), and catches the change that quietly made things worse.
-:::
-
-:::timeline
-- **1960s** The Cranfield experiments.
-- **1992** TREC begins.
-- **1999** MRR scores question answering at TREC.
-- **2023** RAG evaluation tools.
-:::
-
-The entrance of the US National Institute of Standards and Technology, which has run TREC, the yearly test of search systems, since 1992.
-
-:::photo{src="/lesson-images/rag/nist.webp" alt="A blue sign for the National Institute of Standards and Technology at a gate, with trees behind" credit="G. Edward Johnson" license="CC BY 4.0" source="https://commons.wikimedia.org/wiki/File%3ANIST_sign_Gaithersburg_MD_2026-10-21_10-03-45.jpg"}
-Gate A of NIST in Gaithersburg, Maryland.
-:::
-:::
-
 :::step{type=try title="Four pipelines, 26 questions"}
 This is what `evaluate.py` prints:
 
@@ -275,6 +243,217 @@ which is why the golden set must look like real use.
 :::
 :::
 
+:::step{type=try title="A better question before the search?" file="12-evaluation/rewrite.py" line="14-31"}
+Hybrid search misses two questions, the dinner at the gate and the jeep. In both, the ranger's words are not the manual's words: the
+ranger says *tourists* and *jeep*, the manual says *visitors* and *vehicle*. The reranker repairs this **after** the search, because
+it reads the texts.
+
+You can also try to repair it **before** the search. A language model writes the question again in better words, and the search gets
+the new text. This is called **query rewriting**.
+
+Does it help? You now have the tools to find out. `rewrite.py` rewrites all 26 questions with one call to the model and measures
+again. Its instruction asks for a full question in the words of the manual. It also lists the titles of the manual's 31 sections, so
+that the model knows these words.
+
+```bash run
+cd /workspace/12-evaluation && python rewrite.py
+```
+
+```text
+pipeline                          hit@1  hit@5    MRR
+hybrid, as asked                    58%    92%   0.74
+hybrid, rewritten                   73%   100%   0.85
+hybrid + rerank, as asked           88%   100%   0.94
+hybrid + rerank, rewritten          88%   100%   0.94
+
+Questions whose right chunk was, or is now, outside the first five:
+  Is it all right to cook dinner at the gate in March?
+    -> Is cooking dinner at a gate allowed in March during the fire season?
+    the right chunk was in place 9, and is now in place 1
+  Can tourists get out of the jeep to take photos?
+    -> Are tourists allowed to get out of a safari vehicle to take photographs?
+    the right chunk was in place 8, and is now in place 2
+```
+
+Two things to read here:
+
+1. **Rewriting repairs hybrid search.** With "vehicle" in place of "jeep", the right section comes up. Nothing is missed any more, and
+   the MRR rises.
+2. **With the reranker it changes nothing.** The last two rows are equal. The reranker reads the first 20 chunks, and the right one was
+   always among them, so it had repaired both questions already.
+
+And rewriting has a price: one more call to the model before every search, about a second. The reranker takes 0.4 seconds and no
+call. So Fieldbook does not rewrite.
+
+**The instruction decides.** `rewrite.py` knows three more ways. We ran every way three times or more. This is what they do to hybrid
+search:
+
+| Command | What the search gets | hit@1 | hit@5 | MRR |
+|---|---|---|---|---|
+| (no rewriting) | the ranger's question | 58% | 92% | 0.74 |
+| `python rewrite.py` | a full question in the manual's words | 73 to 77% | 96 to 100% | 0.83 to 0.88 |
+| `python rewrite.py short` | a search query of a few words | 46 to 50% | 96% | 0.65 to 0.67 |
+| `python rewrite.py expand` | the question and a few related words (**query expansion**) | 65 to 73% | 100% | 0.78 to 0.83 |
+| `python rewrite.py answer` | an invented answer (**HyDE**) | 73 to 77% | 96 to 100% | 0.83 to 0.85 |
+
+- The numbers move because the model does not choose the same words every time. Once it left the jeep a jeep, and that section came
+  only from 8th place to 7th.
+- **Short** looks like what people type into a search engine. At first place it is worse than no rewriting at all, because words that
+  helped are gone.
+- **HyDE** (hypothetical document embeddings, a paper from 2022) sounds strange. The model invents an answer, and the search looks for
+  chunks that are like it. In one run it wrote "Cooking at the gate is not permitted in March; use the designated staff kitchen."
+  The manual has no such kitchen. Still, the sentence sounds like the manual, and it brought the right section from 9th place to 2nd.
+  Such an answer is only for the search. Never show it to anybody.
+
+**When is it worth its price?** When the first search does not find the right chunk at all, because a reranker can only sort what it
+gets. And in a conversation: "And how far from elephants?" says little without the question before it, so the program first makes a
+whole question of it.
+
+One warning about our own numbers. We tried several instructions on the same 26 questions that we measure with, and kept the best one.
+That is tuning to the test. Before you trust such a winner, measure it again on new questions.
+:::
+
+:::step{type=try title="Are the answers right, too?" file="12-evaluation/check_answers.py" line="23-43"}
+Hit rate and MRR measure the search. The ranger reads the answer, and an answer can be wrong although the right chunk was found.
+`check_answers.py` looks at the answers themselves, in two ways:
+
+| Question | Who checks it | Price |
+|---|---|---|
+| Do the cited numbers exist, and is a right chunk among them? | code: `citation_problem` finds the marks like [2] and compares | nothing |
+| Do the sources say what the answer says? | a language model: `judge` | one call for every answer |
+
+An answer is **faithful** when its sources support every statement in it. Code cannot see that: "at least 20 metres away [1]" has a
+perfect citation and a wrong number. A model can compare the two texts. A model in this role is called **an LLM as a judge**. For every
+statement ours first copies what the source says, and only then decides.
+
+A judge makes mistakes, too. So the script tests it first, on four answers that we wrote and whose faults we know:
+
+```bash run
+cd /workspace/12-evaluation && python check_answers.py
+```
+
+```text
+First the checks themselves, on four answers that we wrote.
+How far should I stay from a wild bison?
+  Stay at least 50 metres away. [1]
+    citations: good
+    judge: supported
+  Stay at least 20 metres away. [1]
+    citations: good
+    judge: NOT supported
+      answer: Stay at least 20 metres away.
+      source: Keep at least 50 metres away
+  Stay at least 50 metres away.
+    citations: cites nothing
+    judge: supported
+  Stay at least 50 metres away, and blow your whistle to warn it. [1]
+    citations: good
+    judge: NOT supported
+      answer: Blow your whistle to warn it.
+      source: nothing about it
+
+Now Fieldbook's own answers.
+When do elephants pass through the southern beats?
+  Elephants pass through the southern beats, B-05 to B-07, between October and January [1].
+    citations: good
+    judge: supported
+What should the crew do when the treetops are burning?
+  Do not fight the fire. Move everyone to a fire line or burnt area and wait for the fire to reach it. [1]
+    citations: good
+    judge: supported
+What should I do if a big cat is right in front of me on the trail?
+  If it’s a tiger, stand still, face it, and don’t run, crouch, or turn your back; back away slowly while it
+  watches and leave it a clear path to move away. [1] If it’s a leopard, keep your distance and don’t crowd or
+  try to drive it away; report the sighting to Vanrai Base. [4][5]
+    citations: good
+    judge: NOT supported
+      answer: If it’s a leopard, keep your distance and don’t crowd or try to drive it away; report the
+      sighting to Vanrai Base.
+      source: Leopards live close to the buffer zone villages and hunt dogs, goats and calves at night. They
+      are seen far more often than tigers. If a leopard is seen inside a village, keep people back, do not try
+      to drive it away with crowds or stones, and call Vanrai Base.
+
+3 answers: 3 with good citations, 2 supported by their sources
+```
+
+**Our four answers.** The two checks find different faults. The wrong distance and the invented whistle have a good citation, and only
+the judge sees them. The answer without a citation is true, and only the code complains.
+
+**The big cat.** Here the checks found a real fault in Fieldbook. The manual has a rule for meeting a tiger, and one for a leopard
+**inside a village**. For a leopard on a trail it has only the general advice for all animals. The model did not say so. It stretched
+a rule that it had, and used the village rule on the trail. The search was right and the citations were right, so only the judge
+noticed.
+
+Even at temperature 0 the model does not give the same answer every time. We asked this question 24 times, and 18 answers had such a
+fault. The other six spoke only about the tiger, which is fine, and the judge has nothing to object to. If you see one of these, run
+the script again. (One run makes 10 calls and uses about 6,400 tokens. You have 50,000 a day, for all courses and the tutor together.)
+
+**Repair it, and measure again.** Open `fieldbook.py` in this chapter's folder and find `GROUNDED`. Put these two sentences in front of
+"If the sources do not contain the answer", with a space between the sentences:
+
+```text
+A rule in a source holds only for the animal, place and time that it names. Say so when the question is about something else.
+```
+
+Save the file and run the script again. Our last answer became this:
+
+```text
+What should I do if a big cat is right in front of me on the trail?
+  If it is a tiger, stand still, face it, and do not run, crouch, or turn your back; back away slowly while it
+  watches you, leaving it a clear path to move away. [1] The guidance for a leopard applies to one seen inside
+  a village, not a big cat on a trail. [5] I could not find trail-encounter instructions for other big cats in
+  the Fieldbook.
+    citations: good
+    judge: supported
+```
+
+Now the ranger reads what the manual says, and also what it does not say. We asked 24 times with the new instruction, too, and no
+answer had the fault. (Every chapter has its own `fieldbook.py`, and the one of chapter 13 still has the old instruction. Put the two
+sentences there, too, if you want to keep them.)
+
+`python check_answers.py all` checks the answers to all 26 questions. It makes 52 calls and uses about 34,000 tokens. That is two
+thirds of what you have for a day, so you may prefer to read our result: with the new instruction, all 26 answers cited a right chunk,
+and the judge accepted all 26.
+
+But do not trust a judge blindly. The version before this one was wrong about 7 of 48 big cat answers: it let 2 faulty ones pass, and
+it objected to 5 good ones. "Go deeper" tells how we made this one.
+
+It also cannot tell you whether an answer is complete, or whether it is the answer to the question. The LabBox course "Evals and
+observability" goes on there, in chapter 11 "Writing a judge", chapter 12 "Judging the judge" and chapter 16 "Faithful is not correct".
+:::
+
+:::step{type=history title="Measuring search, from Cranfield to RAG"}
+:::before{title="Opinions"}
+Early retrieval systems were judged by demonstrations and by their builders' confidence. Two systems could not be
+compared, because nobody had tested them on the same questions.
+:::
+
+In the **1960s** Cyril Cleverdon at the College of Aeronautics in Cranfield, England, ran the **Cranfield experiments**:
+about 1,400 documents on aeronautics, a set of questions, and people's judgements of which documents answered which
+question. For the first time, indexing methods were compared on the same test collection with numbers, and some cherished
+methods lost. In **1992** the US National Institute of Standards and Technology started **TREC**, a yearly evaluation that gave
+researchers shared collections and measures; mean reciprocal rank was used there to score question answering (**1999**).
+RAG brought the same practice to new teams, along with tools that use a language model to judge answers (RAGAS, **2023**).
+
+:::solved
+**Decisions by numbers.** A golden set turns "it feels better" into "hit@1 went from 77% to 88%" (dense to hybrid +
+rerank, in this chapter), and catches the change that quietly made things worse.
+:::
+
+:::timeline
+- **1960s** The Cranfield experiments.
+- **1992** TREC begins.
+- **1999** MRR scores question answering at TREC.
+- **2023** RAG evaluation tools.
+:::
+
+The entrance of the US National Institute of Standards and Technology, which has run TREC, the yearly test of search systems, since 1992.
+
+:::photo{src="/lesson-images/rag/nist.webp" alt="A blue sign for the National Institute of Standards and Technology at a gate, with trees behind" credit="G. Edward Johnson" license="CC BY 4.0" source="https://commons.wikimedia.org/wiki/File%3ANIST_sign_Gaithersburg_MD_2026-10-21_10-03-45.jpg"}
+Gate A of NIST in Gaithersburg, Maryland.
+:::
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 A pipeline has hit@5 of 100% and MRR of 0.4. What does that tell you?
@@ -303,12 +482,30 @@ find the failures for you.
 :::
 
 :::step{type=deep-dive title="Go deeper: evaluating a RAG system"}
-**Retrieval and answers are measured separately.** This chapter measured retrieval. Answer quality needs its own checks:
-is the answer **faithful** (supported by the sources), does it **answer** the question, are the **citations** right? A
-language model can grade these against a rubric ("LLM as a judge"), checked against human grades on a sample.
+**How this chapter's judge was made.** The instruction in `JUDGE` is our fifth. We tested each one on answers whose faults we knew:
+
+| The judge had to | What went wrong |
+|---|---|
+| name the statements that no source supports | it objected to a sentence that does stand in a source |
+| copy the source's words for every statement | for "at least 20 metres away" it copied "at least 50 metres away", and let it pass |
+| copy the words, then decide | it objected to the honest remark that the sources say nothing about a leopard on a trail |
+| do the same, but accept a remark that the sources do not cover something | it objected to another harmless remark: "The guidance depends on which big cat it is." |
+| do the same, but accept every honest remark about the sources | nothing: it was right about all 45 test answers |
+
+Test your judge like this, and again after every change of its instruction or its model.
+
+**More to ask about an answer.** Is it an answer to the question (**relevance**)? Does it leave out something important? For these a
+judge also gets a good answer written by a person, and compares. Libraries such as RAGAS bring ready-made judges. Whatever you use,
+let people grade a sample of the same answers, and see how often the judge agrees with them.
 
 **Build the golden set from real questions.** Log what users ask (with permission), pick a few hundred, and have someone
-who knows the documents mark the right chunks.
+who knows the documents mark the right chunks. Before you have users, a model can write questions from your chunks. Ask for everyday
+words, and read every question: it easily repeats the chunk's own words, and then the test is too easy.
+
+**Other measures you will meet.** **Recall at k**: how many of all the right chunks are among the first k. **Precision at k**: how
+many of the first k are right. When a question has one right chunk, as most of ours do, recall at k is the same as a hit. **nDCG**
+also looks at the order, and it can use grades such as "right" and "half right". "Evals and observability" calculates all of them in
+chapter 15.
 
 **Run it on every change.** Chunking, model, prompt, index settings: put the evaluation in your tests, and refuse changes
 that lower the numbers, as you would refuse a change that makes a test fail.
@@ -322,7 +519,9 @@ You can now:
 - build a golden set of questions with known right chunks;
 - compute hit rate at k and mean reciprocal rank;
 - compare retrieval pipelines on the same questions and read their misses;
-- choose a pipeline with numbers, including its cost in time.
+- choose a pipeline with numbers, including its cost in time;
+- try an idea such as query rewriting, and keep it only when the numbers say so;
+- check an answer's citations in code, and let a model judge whether the sources support it, after you have tested that judge.
 
 Next, chapter 13: Fieldbook as a web service.
 

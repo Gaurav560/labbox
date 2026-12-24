@@ -1,6 +1,6 @@
 # RAG and vector databases. Every chapter is its own folder with fieldbook.py (everything built so far, the
 # chapter's two functions at the bottom) and the sanctuary's documents in data/. Embeddings and reranking run on the
-# learner's CPU (fastembed, models in the image); only chapters 1, 11 and 13 call the model, through the gateway.
+# learner's CPU (fastembed, models in the image); only chapters 1, 11, 12 and 13 call the model, through the gateway.
 id: rag-vector-databases
 version: 2
 title: "RAG and vector databases"
@@ -8,13 +8,14 @@ subtitle: Build Fieldbook, the rangers' assistant of a wildlife sanctuary, from 
 description: "Learn retrieval-augmented generation from the inside, in Python: why a model needs your documents, embeddings on
   your own CPU, nearest-neighbour search by brute force, chunking, two indexes used inside vector databases (IVF, HNSW),
   quantization, Qdrant with payload filters, BM25 and hybrid search, reranking with a cross-encoder, answers that cite
-  their sources, evaluation with hit rate and MRR, and a FastAPI service, by building Fieldbook, the assistant of the
-  rangers of the Vanrai Hills Wildlife Sanctuary. Speed and quality are measured, not assumed."
+  their sources, agentic RAG, evaluation of the search (hit rate and MRR) and of the answers, and a FastAPI service, by
+  building Fieldbook, the assistant of the rangers of the Vanrai Hills Wildlife Sanctuary. Speed and quality are measured,
+  not assumed."
 language: python
 track: ai
 tags: [python, ai, rag, vector-databases]
 level: intermediate
-estimated_minutes: 560
+estimated_minutes: 600
 cover_scene: "A ranger's field notebook open on a rock in an evergreen forest of the Western Ghats, a camera trap strapped to a tree behind."
 cover: cover.svg
 cover_credit: { by: "Logos: python,fastapi", source: "devicon (MIT)" }
@@ -28,7 +29,7 @@ before_you_start:
     lab: python-basics
     where: chapters 1 to 13
   - know: NumPy arrays (helpful, not required)
-    why: Chapters 3 to 7 use NumPy for vectors and matrices; each operation is explained where it is used.
+    why: Chapters 2 to 9 use NumPy, Python's library for tables of numbers. What a task needs is explained right before it.
   - know: What a language model and a prompt are (helpful)
     why: Chapter 1 explains the idea; the LangChain course goes deeper.
     lab: langchain
@@ -78,7 +79,7 @@ chapters:
 - id: embeddings
   title: Text as numbers
   file: chapters/02-embeddings.md
-  minutes: 40
+  minutes: 45
   folder: 02-embeddings
   tasks:
   - id: embed_texts
@@ -239,7 +240,7 @@ chapters:
 - id: qdrant
   title: A real vector database, Qdrant
   file: chapters/08-qdrant.md
-  minutes: 45
+  minutes: 55
   folder: 08-qdrant
   tasks:
   - id: make_store
@@ -318,7 +319,7 @@ chapters:
 - id: grounded-answers
   title: Answers with sources
   file: chapters/11-grounded-answers.md
-  minutes: 45
+  minutes: 50
   folder: 11-grounded-answers
   tasks:
   - id: grounded_prompt
@@ -342,9 +343,9 @@ chapters:
     - call: answer("What is the entry fee for a foreign tourist?", sources, client)
       gives: '{"answer": "I could not find this in the Fieldbook.", "sources": []} with no model call'
 - id: evaluation
-  title: Measuring retrieval
+  title: Measuring the search and the answers
   file: chapters/12-evaluation.md
-  minutes: 40
+  minutes: 55
   folder: 12-evaluation
   tasks:
   - id: hit_rate

@@ -38,6 +38,10 @@ Scaling a vector to length 1 is called **normalizing** it. You do it by dividing
 The vector `[3, 4]` has length 5 (the square root of 3*3 + 4*4), so it becomes `[0.6, 0.8]`: length 1, same direction. And
 only the direction carries the meaning.
 
+(You will also meet the **Euclidean distance**, the straight line from one point to the other: the smaller it is, the more alike
+the two. For vectors of length 1 it gives the same order as the cosine, because its square is always 2 - 2 * cosine. So with
+normalized vectors it does not matter which of the two a database uses.)
+
 **One number per row, for a whole matrix.** You will not normalize 31 vectors in a loop. NumPy can do something to every
 row at once. Here is how, with another job: the animals seen in two beats, turned into shares of each beat's total.
 
@@ -299,8 +303,8 @@ of vectors takes milliseconds, and it is never wrong.
 :::step{type=example title="How far does brute force go?" file="03-vector-search/bench.py" line="1-17"}
 The sanctuary will never have 300,000 documents, but plenty of RAG systems do. So how far does brute force go?
 `bench.py` measures it. It makes random vectors shaped like real embeddings (the `fake_embeddings` function: 384 numbers
-each, grouped around 500 topics, length 1), then asks 20 random questions at each of three sizes and prints the average
-time of `top_k` (k = 10) per question:
+each, grouped around 500 topics, length 1. You do not need to read its code, it only makes test data). Then it asks 20 random
+questions at each of three sizes and prints the average time of `top_k` (k = 10) per question:
 
 ```bash run
 cd /workspace/03-vector-search && python bench.py

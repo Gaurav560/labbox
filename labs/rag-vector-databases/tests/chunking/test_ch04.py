@@ -10,6 +10,7 @@ def test_word_chunks():
                  ((ten, 4, 2), ["1 2 3 4", "3 4 5 6", "5 6 7 8", "7 8 9 10"]),
                  (("a b c d", 10, 2), ["a b c d"])]
         for (text, size, overlap), want in cases:
+            r.trying(f"in the call word_chunks({text!r}, size={size}, overlap={overlap})")
             got = fb.word_chunks(text, size, overlap)
             if got != want:
                 if got is None:
@@ -32,6 +33,7 @@ def test_section_chunks():
         from pathlib import Path
         import fieldbook as fb
         small = "# A title\n\nIntro text.\n\n## X-1 First one\nSome   text\nover two lines.\n\n## X-2 Second\nMore."
+        r.trying("with a small text of two sections, X-1 and X-2")
         got = fb.section_chunks(small)
         want = [{"id": "X-1", "title": "First one", "text": "Some text over two lines."}, {"id": "X-2", "title": "Second", "text": "More."}]
         if got != want:
@@ -47,6 +49,7 @@ def test_section_chunks():
                 return r.failed("section_chunks", "The text of a section is everything below its heading line, up to the next section.",
                                 repr(want[0]["text"]), repr(text))
             return r.failed("section_chunks", "One dict per section: the heading's first word is the id, the rest the title.", want, got)
+        r.trying("with the whole manual")
         manual = fb.section_chunks(Path("data/manual.md").read_text())
         if len(manual) != 31 or manual[10]["id"] != "FM-4.2" or manual[10]["title"] != "Meeting a tiger":
             return r.failed("section_chunks", "The manual has 31 sections, the eleventh FM-4.2 Meeting a tiger.", 31, len(manual))

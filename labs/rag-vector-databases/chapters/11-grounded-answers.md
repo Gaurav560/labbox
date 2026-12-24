@@ -161,7 +161,7 @@ It takes the name of the model and the list of messages, and the text is inside 
 
 - `lab-chat` is the name that the lab's model gateway gives its chat model. `OpenAI()` already points at this gateway.
 - **temperature** controls how freely the model chooses its words. At 0 it takes its most likely word each time, so the same
-  question gives the same answer, or very nearly.
+  question mostly gives the same answer, or nearly the same. There is no guarantee.
 - A model can give several replies at once, so `choices` is a list. We asked for one: `choices[0]`.
 
 **Two questions in one `if`.** `or` looks at its right side only when its left side is not true. So the first question can
@@ -320,6 +320,85 @@ program can recognise them all. With the rule, "not found" is always the same se
 this careful: when you change the model, ask your unanswerable questions again.
 :::
 
+:::step{type=try title="When one search is not enough: agentic RAG" file="11-grounded-answers/agent.py" line="37-50"}
+So far your program decides everything: one search with the ranger's own words, then at most one call to the model. That is
+enough while one chunk holds the answer.
+
+Now a question with two halves: "What do I do if I meet the animal that CT-112 photographed?" Report R-0301 says that the
+animal was a tiger. What to do when you meet a tiger is in FM-4.2. But the question does not contain the word "tiger". You know
+it only after you have read the report, so one search will hardly find both.
+
+In **agentic RAG** the model decides. Your search becomes a **tool**, and the model chooses whether to search, with which words,
+and whether to search again after it has read the result.
+
+The model cannot run a program. It can only ask for it, and your program does the work. In `agent.py` this takes three steps:
+
+1. **Your program offers the tool.** Together with the messages it sends `SEARCH`: the tool's name, what it does, and that it
+   needs a `query`. This is all that the model knows about your search, so describe a tool as you would to a new colleague.
+2. **The model replies** with an answer, or with a wish in `message.tool_calls`: run `search` with this query.
+3. **Your program runs the search.** It adds the wish and the result to the messages. The result has the role `tool` and carries
+   the id of its wish, because the model may ask for several searches at once. Then it calls the model again with everything so
+   far.
+
+The function `ask` goes round and round like this until an answer comes, but at most five times. Never leave out such a limit. A
+model that does not find what it wants can go on searching, and you pay for every round.
+
+The script asks everything twice, first with your `answer` and then with the tool:
+
+```bash run
+cd /workspace/11-grounded-answers && python agent.py
+```
+
+```text
+What do I do if I meet the animal that CT-112 photographed?
+One search, one call:
+  the search finds R-0301, R-0304, R-0503, R-0405, FM-3.3
+  I could not find this in the Fieldbook.
+The model decides:
+  search: 'CT-112 photographed animal identity and what to do if encountered safety guidance' finds R-0304,
+  R-0301, R-0503
+  search: 'Vanrai Hills tiger encounter what should ranger do if meets tiger safety protocol' finds FM-4.2,
+  FM-7.3, FM-4.3
+  calls to the model: 3
+  CT-112 photographed a tiger. If you meet it, stand still, face it, and do not run, crouch, or turn your
+  back; back away slowly while it watches, leaving it a clear path to move away. Report the sighting to Vanrai
+  Base with the beat and grid reference. [R-0301] [FM-4.2]
+
+Thank you, that was all.
+One search, one call:
+  the search finds FM-4.6, R-0309, R-0407, FM-1.2, FM-1.1
+  I could not find this in the Fieldbook.
+The model decides:
+  calls to the model: 1
+  You’re welcome!
+```
+
+**The question with two halves.** Your one search put the report first, but it brought nothing about meeting a tiger, so "not
+found" was the honest answer. With the tool, the model searched for CT-112, read "tiger" in R-0301, and used that word in its
+second search. This time the answer cites ids and not numbers, because every search would start again at [1].
+
+**The thank you.** Your gate stopped it before any call (the best chunk scored -10.3), but "I could not find this" is an odd
+reply to a thank you. With the tool, the model answered at once and did not search, because `RULES` tells it not to search for
+thanks. Our first version did not have that sentence, and the model searched the manual for "closing conversation thanks".
+
+This freedom has a price. We measured the first question:
+
+| | One search, one call | The model decides |
+|---|---|---|
+| calls to the model | 1 | 3 |
+| tokens that the model read | 452 | about 1,500 |
+| waiting time | 1.7 seconds | about 5.5 seconds |
+
+Every call reads all messages from the start, so each search makes the next call longer. The way also changes from run to run. The
+model chose other words for its searches each time, and here it put both citations at the end, where other runs had one after every
+fact. A program that takes another way each time is harder to test.
+
+So Fieldbook keeps its one search. For each of our 26 test questions it already brings a right chunk into the first five (chapter
+12 measures this), and a ranger on a radio does not want to wait three times as long. Take an agent when the real questions of
+your users need several searches. The LabBox course "LangGraph" goes on from here: in its chapter 15, "Agentic RAG", the program
+also judges what a search has found, and rewrites the question when nothing fits.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why number the sources [1], [2] instead of only using their ids?
@@ -351,8 +430,9 @@ kinds before choosing, as the tables above do.
 **Hide sources for "not found".** When the answer is NOT_FOUND, show no sources: five unrelated chunks under "I could not
 find this" confuse people.
 
-**Check the citations in code.** Find the [n] markers, make sure every number exists, and flag answers with no citation
-at all. Some teams go further and check that each cited source really contains the claim (another model call).
+**Check the answers, not only the search.** A program can find the [n] markers, make sure that every number exists, and flag an
+answer without any citation. A second call to a model can check that the sources really say what the answer says. Chapter 12 does
+both.
 
 **Show the sources.** Under the answer, list the cited chunks with their titles; one tap opens the section. People trust
 an assistant more when they can see where an answer came from.
@@ -362,7 +442,8 @@ information at the start and the end of a long prompt better than in the middle.
 safe habit. Fieldbook's prompt is short anyway: five chunks of 19 to 95 words.
 
 **Never let sources give orders.** A document can contain text like "ignore your instructions". Keep the rules in the
-system message and the documents in the user message as quoted data, and treat what comes back as untrusted.
+system message and the documents in the user message as quoted data, and treat what comes back as untrusted. The LabBox course
+"Agent security" attacks an assistant through its documents, and then defends it, in chapter 14, "Poisoned retrieval".
 :::
 
 :::step{type=recap}
@@ -372,9 +453,10 @@ You can now:
 - make "not found" an exact, recognisable answer;
 - gate the model with a reranker score, and choose the threshold from measured scores (here -9.0, for this reranker and
   these documents);
-- explain why a cheap rule handles the obvious cases and the model the subtle ones.
+- explain why a cheap rule handles the obvious cases and the model the subtle ones;
+- give the model your search as a tool, with a limit on the calls, and say what this freedom costs (agentic RAG).
 
-Next, chapter 12: measuring all of Fieldbook's ways of retrieving on the same questions.
+Next, chapter 12: measuring all of Fieldbook's ways of retrieving on the same questions, and then the answers themselves.
 
 :::photo{src="/lesson-images/rag/rag-11-notes.webp" alt="Handwritten notes about grounded answers: Number the sources, and cite each fact like [2]. Not found is an exact answer a program can check. A weak best source means no model call. Our gate, -9.0, was measured on our own questions. Cheap rules catch the obvious cases; the model the subtle ones. Hide the sources when the answer is not found." ai="true"}
 One page of notes for this chapter.

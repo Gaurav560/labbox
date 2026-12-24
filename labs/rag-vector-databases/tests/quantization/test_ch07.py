@@ -7,6 +7,7 @@ def test_quantize_int8():
         import fieldbook as fb
         m = np.array([[0.5, -0.2, 0.0], [-1.0, 0.1, 0.0], [0.25, 0.4, 0.0], [0.7, 0.3, 0.0]], dtype=np.float32)
         before = m.copy()
+        r.trying("with a matrix of 4 rows and 3 columns, the last column all zeros")
         try:
             with np.errstate(all="ignore"):
                 got = fb.quantize_int8(m)
@@ -26,8 +27,19 @@ def test_quantize_int8():
             return r.failed("quantize_int8", "codes needs one number for every number of m, in the same shape.", m.shape, codes.shape)
         if codes.dtype != np.int8:
             return r.failed("quantize_int8", "Store the codes as np.int8: one byte each instead of four.", "int8", codes.dtype)
-        if scales.dtype != np.float32 or scales.shape != (3,):
-            return r.failed("quantize_int8", "One float32 scale per column: m has 3 columns here.", "(3,) float32", f"{scales.shape} {scales.dtype}")
+        if scales.size == len(m):
+            return r.failed("quantize_int8", "You returned one scale for every row of m (4), and each column needs its own (3). Look down the columns for the largest value: axis=0.",
+                            "3 scales", "4 scales")
+        if scales.shape == m.shape:
+            return r.failed("quantize_int8", "You returned a scale for every single number of m. One scale for each column is enough, and only then does the memory shrink.", "3 scales", f"{scales.size} scales")
+        if scales.size != 3:
+            return r.failed("quantize_int8", "Return one scale for each column: m has 3 columns here.", "3 scales", f"{scales.size} scale" + ("" if scales.size == 1 else "s"))
+        if scales.shape not in ((3,), (1, 3)):          # (1, 3) is what keepdims=True gives: codes * scales works with both
+            return r.failed("quantize_int8", "The scales have a shape that does not fit next to the codes. Return them as one row of 3 numbers.", "(3,)", scales.shape)
+        if scales.dtype != np.float32:
+            return r.failed("quantize_int8", f"The scales are {scales.dtype} numbers. Turn them into np.float32, as the lesson asks (astype does it): like the vectors, 4 bytes each.",
+                            "float32", scales.dtype)
+        scales = scales.reshape(3)
         if not np.isfinite(scales).all() or scales[2] == 0:
             return r.failed("quantize_int8", "A column of zeros has a largest value of 0: give it the scale 1, not 0 (0 divided by 0 gives NaN).", 1, scales[2])
         if not np.allclose(scales[:2], [1.0 / 127, 0.4 / 127], atol=1e-6):
@@ -43,6 +55,7 @@ def test_quantize_int8():
             cut = " It was cut, not rounded: round first, and only then change the type to np.int8." if code == int(value) else ""
             return r.failed("quantize_int8", f"{m[row, column]:g} divided by its scale is {value:.2f}, and the nearest whole number is {round(value)}." + cut,
                             round(value), code)
+        r.trying("with 2,000 synthetic vectors of 384 numbers")
         v = fb.fake_embeddings(2000, seed=2)
         c, s = fb.quantize_int8(v)
         err = float(np.abs(fb.dequantize(c, s) - v).max())
@@ -64,6 +77,7 @@ def test_binary_rescore():
         for k, candidates in ((5, 20), (5, 300), (300, 320)):          # a few rows can be in order by luck, 300 cannot
             call = f"binary_search(q, codes, vectors, k={k}, candidates={candidates})"
             cutoff = np.sort(distances)[candidates - 1]
+            r.trying(f"in the call {call} with {len(vectors)} rows")
             got = fb.binary_search(q, bits, vectors, k=k, candidates=candidates)
             if not isinstance(got, list):
                 return r.failed("binary_rescore", "Return a list of (row, score) pairs.", "a list", type(got).__name__)
@@ -86,6 +100,7 @@ def test_binary_rescore():
             if len(sure) == k and scores[-1] < sure[-1] - 1e-4:
                 return r.failed("binary_rescore", f"{call} left out a better row that is on the shortlist. Score all {candidates} rows of the shortlist, then keep the {k} best.",
                                 round(float(sure[-1]), 4), round(scores[-1], 4))
+        r.trying("")
         truth = [int(i) for i in np.argsort(-exact)[:5]]
         for candidates, what in ((len(vectors), "With every row on the shortlist"), (10 * len(vectors), "With candidates larger than the number of rows")):
             try:

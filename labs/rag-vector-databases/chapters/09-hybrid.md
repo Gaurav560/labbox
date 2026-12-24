@@ -72,6 +72,8 @@ idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * len(chunk) / average_length))
 - As `tf` grows, the fraction grows towards `k1 + 1` (2.5 here) but never reaches it: repeats help, less and less.
 - A chunk longer than average makes the bottom bigger, so its gain is smaller. `b` = 0 would switch this off; `b` = 1
   would apply it fully.
+- The older score, **TF-IDF**, is in its simplest form just `idf * tf`: the 5th "tiger" counts as much as the 1st, and long
+  chunks are not held back. BM25 improves both.
 
 This lab uses `k1` = 1.5 and `b` = 0.75. Lucene, the search library inside Elasticsearch and OpenSearch, uses `k1` = 1.2
 and the same `b`. Fieldbook's chunks are 53 tokens long on average.
@@ -167,8 +169,9 @@ common words won.
 Karen Spärck Jones introduced **inverse document frequency** in **1972**: weight a word by how rare it is. With Stephen
 Robertson she worked out a probabilistic theory of relevance (**1976**), and Robertson's team at City University London
 tested formula after formula in their **Okapi** search system. Formula number 25 of their "best match" series, **BM25**,
-was introduced at the TREC-3 evaluation in **1994**, where it was among the best. In **2016** it became the
-default in Lucene (version 6) and so in Elasticsearch (version 5).
+was introduced in **1994** at the third round of **TREC**, a yearly comparison of search systems on the same documents and
+questions, where it was among the best. (Chapter 12 tells how TREC began.) In **2016** it became the default in Lucene (version 6)
+and so in Elasticsearch (version 5).
 
 For merging rankings, Gordon Cormack, Charles Clarke and Stefan Büttcher showed in **2009** that a very simple rule,
 **reciprocal rank fusion**, beat more complicated methods in their tests.

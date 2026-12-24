@@ -21,18 +21,40 @@ answer you keep at each speed.
 IVF works in three steps. The first is to find a few hundred points that each sit in the middle of a group of similar
 vectors. Each such point is called a **centroid** (a "centre point"), and a group of vectors around it is a **cluster**.
 
-The classic way to find them is **k-means**. It is already written for you in `train_centroids`, and it repeats two
-simple moves:
+The classic way to find them is **k-means**. It is already written for you in `train_centroids`. It starts with a guess:
+`n_lists` vectors, picked at random, are the first centroids. Then it does two simple things again and again, 8 times here:
 
-1. **Start:** pick `n_lists` vectors at random to be the first centroids.
-2. **Assign:** give every vector to its nearest centroid, the one with the highest dot product.
-3. **Move:** move each centroid to the average of the vectors assigned to it, then normalize it to length 1 again.
-4. **Repeat** steps 2 and 3 a few times (8 times here). Each round, the centroids move closer to the true middles of
-   their groups, and after a few rounds they barely move.
+1. **Assign:** give every vector to its nearest centroid, the one with the highest dot product.
+2. **Move:** move each centroid to the average of the vectors assigned to it, then normalize it to length 1 again.
+
+Each round, the centroids move closer to the true middles of their groups, and after a few rounds they barely move.
 
 When it finishes, every centroid owns a region of the space: all the points closer to it than to any other centroid.
 These regions are called **Voronoi cells**, after the mathematician who studied them (you will meet him in the history
 step).
+
+**If you read the code:** the averages come from three pieces of NumPy that are new. Here they are with four points, of which
+three belong to centroid 0 and one belongs to centroid 1:
+
+```python
+>>> points = np.array([[6, 0], [0, 5], [3, 3], [0, 3]])
+>>> nearest = np.array([0, 1, 0, 0])                 # the centroid of each point
+>>> counts = np.bincount(nearest, minlength=2)       # how many points each centroid has
+>>> counts
+array([3, 1])
+>>> sums = np.zeros((2, 2))
+>>> np.add.at(sums, nearest, points)                 # adds every point to the row of its centroid
+>>> sums
+array([[9., 6.],
+       [0., 5.]])
+>>> sums / counts[:, None]                           # each row divided by its own count: the averages
+array([[3., 2.],
+       [0., 5.]])
+```
+
+`counts[:, None]` stands the counts up as a column, so that row 0 is divided by 3 and row 1 by 1. In `train_centroids`, `moved`
+stands in place of the `:`. It picks only the centroids that have at least one vector, so nothing is divided by 0. And
+`np.zeros_like(centroids)` makes the zeros in the shape of `centroids`.
 
 **How many lists?** There is no single right number; rules of thumb differ. A common starting point is the square root
 of the number of vectors: for 100,000 vectors, √100,000 ≈ 316 lists, with about 316 vectors each on average. For
@@ -102,6 +124,18 @@ Here is a case small enough to check in your head, with four vectors and three c
 `build_lists` should give three arrays: `[0, 2]`, `[1, 3]` and an empty one. The third centroid has no vectors, and it still
 gets its (empty) list: the search counts on list `c` belonging to centroid `c`.
 
+All three must hold **whole numbers**, the empty one too, because the search uses them as row numbers. NumPy has a small trap
+here. An empty list does not say what it holds, and NumPy then takes it for decimal numbers:
+
+```python
+>>> np.array([]).dtype
+dtype('float64')
+>>> np.array([], dtype=int).dtype
+dtype('int64')
+```
+
+`np.flatnonzero` always gives whole numbers. If you collect the rows in another way, say `dtype=int` yourself.
+
 Every vector is in exactly one list, so the lengths of all lists add up to the number of vectors. If they do not, look at
 the direction in which you search for the highest score.
 
@@ -136,8 +170,11 @@ The third step is the search. For one question:
 3. Gather the row numbers from those lists. These vectors are the **candidates**.
 4. Score only the candidates, exactly, against the question, and keep the k best.
 
-The picture shows it as a sketch in two dimensions (real vectors have 384, so this is only to see the idea), and below
-it the real recall you will measure:
+Such a search can miss a true neighbour. The measure for that is **recall**: of the true 10 nearest neighbours, what share did
+the search find? If it found 9 of the 10, its recall is 90%.
+
+The picture shows the search as a sketch in two dimensions (real vectors have 384, so this is only to see the idea), and below
+it the recall you will measure:
 
 :::diagram{name="rag-ivf"}
 Each cell holds the vectors nearest to its centroid. With nprobe 1, only the question's cell is searched, so a true
@@ -225,51 +262,14 @@ cd /workspace/05-ivf && python ivf_bench.py
 ```
 :::
 
-:::step{type=history title="Cells, centres and inverted files"}
-:::before{title="Look everywhere"}
-Before indexes for vectors, finding the nearest of a million points meant computing a million distances, every time.
-:::
-
-The geometry is more than a century old. In **1908** the Ukrainian mathematician **Georgy Voronoy** published his study
-of how space divides into cells around a set of points, each cell holding the places closer to its point than to any
-other. Those are exactly the cells your k-means centroids make: every IVF list is the contents of one Voronoi cell.
-
-Stuart Lloyd at Bell Labs described the k-means procedure in **1957**, though it was published only in **1982**, and
-James MacQueen gave it its name in **1967**. The **inverted file** is the classic data structure of text search engines,
-mapping each word to the documents that contain it. In **2003** Josef Sivic and Andrew Zisserman used clusters of image
-features as "visual words" in an inverted file to search the frames of films ("Video Google"). In **2011** Hervé Jégou,
-Matthijs Douze and Cordelia Schmid combined the inverted file with compressed vectors to search billions of vectors, and
-their work grew into **FAISS**, which Facebook released in **2017**.
-
-:::solved
-**Search a fraction, keep most of the answer.** A few hundred centroid comparisons decide where to look; most of the
-collection is never touched.
-:::
-
-:::timeline
-- **1908** Voronoy's cells.
-- **1957** Lloyd's k-means (published 1982).
-- **2003** Inverted files for images ("Video Google").
-- **2011** IVF with compressed vectors, for billions of vectors.
-- **2017** FAISS released.
-:::
-
-This is the mathematician whose cells your index is built from. Every list you filed in the last task holds the vectors
-of one of his cells.
-
-:::photo{src="/lesson-images/rag/voronoy.webp" alt="Black and white portrait of Georgy Voronoy, a man with short hair, round glasses and a beard" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AGeorgy_Voronoy.jpg"}
-Georgy Voronoy (1868 to 1908).
-:::
-:::
-
 :::step{type=try title="Recall against speed"}
 `ivf_bench.py` builds IVF over 100,000 vectors and asks 50 questions. These are **synthetic** vectors from
 `fake_embeddings` (the same generator as chapter 3's benchmark: grouped around topics, shaped like real embeddings),
 because the sanctuary's own documents are far too few to need an index. Real data gives different numbers, so read the
 results as the **shape** of the trade, not as fixed values.
 
-To judge an approximate index, you compare it with the exact answer from brute force. The measure is **recall**: of the
-true 10 nearest neighbours, what share did the index return? Returning 9 of the 10 is a recall of 90%.
+For every question, the script finds the true 10 nearest neighbours by brute force and counts how many of them the index
+returned too. The average over the 50 questions is the recall:
 
 ```text
 brute force: recall 100%, 4.08 ms a query
@@ -308,6 +308,43 @@ three times as many vectors as one in a quiet region.
 
 Training is not free either. It took 2.7 seconds here, and when many new vectors arrive that look different from the old
 ones, the centroids no longer fit, the lists become uneven, and the index has to be trained again.
+:::
+
+:::step{type=history title="Cells, centres and inverted files"}
+:::before{title="Look everywhere"}
+Before indexes for vectors, finding the nearest of a million points meant computing a million distances, every time.
+:::
+
+The geometry is more than a century old. In **1908** the Ukrainian mathematician **Georgy Voronoy** published his study
+of how space divides into cells around a set of points, each cell holding the places closer to its point than to any
+other. Those are exactly the cells your k-means centroids make: every IVF list is the contents of one Voronoi cell.
+
+Stuart Lloyd at Bell Labs described the k-means procedure in **1957**, though it was published only in **1982**, and
+James MacQueen gave it its name in **1967**. The **inverted file** is the classic data structure of text search engines,
+mapping each word to the documents that contain it. In **2003** Josef Sivic and Andrew Zisserman used clusters of image
+features as "visual words" in an inverted file to search the frames of films ("Video Google"). In **2011** Hervé Jégou,
+Matthijs Douze and Cordelia Schmid combined the inverted file with compressed vectors to search billions of vectors, and
+their work grew into **FAISS**, which Facebook released in **2017**.
+
+:::solved
+**Search a fraction, keep most of the answer.** A few hundred centroid comparisons decide where to look; most of the
+collection is never touched.
+:::
+
+:::timeline
+- **1908** Voronoy's cells.
+- **1957** Lloyd's k-means (published 1982).
+- **2003** Inverted files for images ("Video Google").
+- **2011** IVF with compressed vectors, for billions of vectors.
+- **2017** FAISS released.
+:::
+
+This is the mathematician whose cells your index is built from. Every list you filed in this chapter holds the vectors of one
+of his cells.
+
+:::photo{src="/lesson-images/rag/voronoy.webp" alt="Black and white portrait of Georgy Voronoy, a man with short hair, round glasses and a beard" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AGeorgy_Voronoy.jpg"}
+Georgy Voronoy (1868 to 1908).
+:::
 :::
 
 :::step{type=predict title="Guess first"}

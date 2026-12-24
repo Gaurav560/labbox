@@ -5,12 +5,14 @@ def test_normalize():
     def check():
         import numpy as np
         import fieldbook as fb
+        r.trying("in the call normalize([3, 4]), with a single vector")
         one = fb.normalize([3, 4])
         if one is None:
             return r.failed("normalize", "normalize returned None. End the function with a return of the scaled array.")
         if not np.allclose(one, [0.6, 0.8]):
             return r.failed("normalize", "A single vector [3, 4] has length 5, so it becomes [0.6, 0.8].", [0.6, 0.8], np.round(one, 3).tolist())
         m = np.array([[3, 4], [1, 0], [0, 2]], dtype=np.float32)
+        r.trying("with a matrix of 3 rows and 2 columns")
         try:
             got = fb.normalize(m)
         except ValueError as e:
@@ -39,6 +41,7 @@ def test_top_k():
         q /= np.linalg.norm(q)
         scores = m @ q
         want = [int(i) for i in np.argsort(-scores)[:5]]
+        r.trying("with a matrix of 2,000 rows and k=5")
         got = fb.top_k(q, m, k=5)
         if not isinstance(got, list) or len(got) != 5:
             return r.failed("top_k", "Return a list of k (row, score) pairs.", 5, len(got) if isinstance(got, list) else type(got).__name__)
@@ -54,12 +57,14 @@ def test_top_k():
             return r.failed("top_k", "Return plain Python ints and floats (int(i), float(score)), not NumPy numbers.")
         if not all(r.close(s, scores[row]) for row, s in got):
             return r.failed("top_k", "Each pair is (row, that row's score).", [round(float(scores[row]), 4) for row in want], [round(s, 4) for _, s in got])
+        r.trying("with a matrix of 2,000 rows and k=300")
         many = [row for row, _ in fb.top_k(q, m, k=300)]          # argpartition often returns a few rows in order by luck, never 300
         if many != [int(i) for i in np.argsort(-scores)[:300]]:
             return r.failed("top_k", "With k=300 the pairs are not in order, best first. argpartition only gathers the k best; sort those k by "
                             "their scores afterwards. (With a small k they often come out in order by luck.)" if sorted(many) == sorted(int(i) for i in np.argsort(-scores)[:300])
                             else "With k=300 those are not the 300 rows with the highest scores.",
                             [int(i) for i in np.argsort(-scores)[:5]], many[:5])
+        r.trying("with a matrix of 3 rows and k=10")
         try:
             few = fb.top_k(q, m[:3], k=10)
         except ValueError as e:

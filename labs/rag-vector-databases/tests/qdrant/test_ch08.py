@@ -61,6 +61,7 @@ def test_filtered_search():
 
         for options in ({}, {"kind": "report"}, {"zone": "buffer"}, {"kind": "report", "zone": "core"}):
             call = "filtered_search(client, q, k=4" + "".join(f", {key}={value!r}" for key, value in options.items()) + ")"
+            r.trying(f"in the call {call}")
             try:
                 got = fb.filtered_search(client, q, k=4, **options)
             except AttributeError as e:

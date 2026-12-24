@@ -50,16 +50,19 @@ def test_keyword_search():
             return r.failed("keyword_search", "Return a list of the section dicts themselves (with id, title and text), not "
                             "their ids or scores.", "[{'id': 'FM-3.2', ...}, ...]", repr(got)[:80])
         for question, k in [(q, 3), ("tiger leopard gaur bear snake elephant", 5), ("drone permit form", 2), ("fire season towers", 4)]:
+            r.trying(f"in the call keyword_search({question!r}, sections, k={k})")
             ids = [s["id"] for s in fb.keyword_search(question, sections, k=k)]
             want = [i for _, _, i in scored(question, sections)[:k]]
             if ids != want:
                 return r.failed("keyword_search", what_is_wrong(question, k, ids, sections), want, ids)
+        r.trying("in the call keyword_search('monsoon closure', sections)")
         title_only = [s["id"] for s in fb.keyword_search("monsoon closure", sections)]
         if title_only != ["FM-6.5"]:
             return r.failed("keyword_search", what_is_wrong("monsoon closure", 3, title_only, sections) if "FM-6.5" in title_only else
                             "\"monsoon closure\" should find FM-6.5. Both words are in its title, \"The monsoon closure\", and "
                             "neither is in its text: compare the question with the title and the text together.",
                             ["FM-6.5"], title_only)
+        r.trying("in the call keyword_search('big cat', sections), where no section shares a word with the question")
         nothing = fb.keyword_search("big cat", sections)
         if nothing != []:
             return r.failed("keyword_search", "Sections that share no word with the question must be left out: \"big cat\" "

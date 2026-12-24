@@ -8,6 +8,7 @@ def test_recall_at_k():
         cases = [(([[1, 2, 3]], [[1, 2, 4]]), 2 / 3), (([[1, 2, 3], [7, 8, 9]], [[1, 2, 3], [0, 0, 9]]), (1 + 1 / 3) / 2),
                  ((np.array([[5, 6, 1, 2]]), np.array([[1, 2]])), 0.0), ((np.array([[3, 2, 1]]), np.array([[1, 2, 3]])), 1.0)]
         for (found, truth), want in cases:
+            r.trying(f"in the call recall_at_k({found if isinstance(found, list) else found.tolist()}, {truth if isinstance(truth, list) else truth.tolist()})")
             got = fb.recall_at_k(found, truth)
             if not isinstance(got, (int, float, np.floating)):
                 return r.failed("recall_at_k", "Return one number between 0 and 1: the average over all questions.", "a number", type(got).__name__)
@@ -41,6 +42,7 @@ def test_tune_ef():
         for target in targets:
             want = next((ef for ef in choices if recall_with(ef) >= target), None)
             index.hnsw.efSearch = 17          # none of the choices: if it is still there after the call, it was never set
+            r.trying(f"with target={target} and choices={choices}")
             got = fb.smallest_ef(index, queries, truth, k=10, target=target, choices=choices)
             never_set = index.hnsw.efSearch == 17
             if got != want:
@@ -54,6 +56,7 @@ def test_tune_ef():
                                     "then the ids. Is the recall measured with the ids? (A function that ends without a return gives None, too.)", want, "None: no choice is good enough")
                 return r.failed("tune_ef", f"For a target recall of {target} the answer is not right. For each choice: set index.hnsw.efSearch, search the "
                                 "queries, measure the recall of the ids found, and return the first choice that reaches the target.", want, got)
+        r.trying("with target=1.01, which no choice can reach")
         if fb.smallest_ef(index, queries, truth, k=10, target=1.01, choices=choices) is not None:
             return r.failed("tune_ef", "When no choice reaches the target, return None.")
         r.passed("tune_ef", "Tuning by measurement: the smallest efSearch that meets your recall target is the fastest good-enough search.")

@@ -203,31 +203,6 @@ cd /workspace/04-chunking && python compare_chunks.py
 ```
 :::
 
-:::step{type=history title="Chunks, from memory research to RAG"}
-:::before{title="Whole documents"}
-Early search engines ranked whole documents. A 200-page report that mentioned your topic once, on page 143, competed with
-a one-page note about nothing else, and the reader still had to find page 143.
-:::
-
-The word **chunk** comes from psychology: in **1956** George A. Miller's famous paper on "the magical number seven"
-described how people remember more by grouping information into meaningful chunks. Information retrieval took up the idea
-in the **1990s** as **passage retrieval**: researchers such as James Callan (**1994**) showed that ranking documents by
-their best passage beats ranking them as a whole. With RAG the passage became the unit of everything: what gets embedded,
-what gets found, and what the model reads. Libraries made fixed-size windows with overlap the default (LangChain's text
-splitters, **2022**), and the default is often where people stop, which is why measuring matters.
-
-:::solved
-**The right unit for search.** A chunk about one thing gets a clear vector, is found for the right questions, and gives
-the model just what it needs to read.
-:::
-
-:::timeline
-- **1956** Miller: people remember in chunks.
-- **1994** Passage retrieval beats whole documents.
-- **2022** Fixed-size chunks with overlap become the library default.
-:::
-:::
-
 :::step{type=try title="Six ways to cut the manual, measured" file="04-chunking/compare_chunks.py" line="13-51"}
 `compare_chunks.py` tests six ways of cutting the manual. It uses the 22 test questions in `data/questions.json` whose
 answers are in the manual; each question lists the section that answers it. For each way of cutting, the script embeds
@@ -279,8 +254,8 @@ cd /workspace/04-chunking && python compare_chunks.py 40 10 90 15 120 20 150 25 
    91%   100%        598      12  windows of 200 words, 35 overlapping
 ```
 
-(Shortened with "...": the first six rows are the same.) 86, 86, 77, 77, 91: the hit rate goes down and up again as the
-windows grow. There is no pattern in it. Which question fails depends on where a border happens to fall. **22 questions
+(Shortened with "...": the first six rows are the same.) 86, 86, 77, 77, 91: hit@1 goes down and up again as the windows
+grow. There is no pattern in it. Which question fails depends on where a border happens to fall. **22 questions
 cannot tell you which size is best.**
 
 So what do the numbers say?
@@ -301,6 +276,31 @@ And for long documents without sections? There is no size that is right for ever
 sizes on several collections of questions: small chunks of 64 to 128 tokens were best where the answers were short facts,
 and chunks of 512 to 1,024 tokens where an answer needed more of the surrounding text. Start with one size, collect
 questions of your own, more than 22 of them, and measure.
+:::
+
+:::step{type=history title="Chunks, from memory research to RAG"}
+:::before{title="Whole documents"}
+Early search engines ranked whole documents. A 200-page report that mentioned your topic once, on page 143, competed with
+a one-page note about nothing else, and the reader still had to find page 143.
+:::
+
+The word **chunk** comes from psychology: in **1956** George A. Miller's famous paper on "the magical number seven"
+described how people remember more by grouping information into meaningful chunks. Information retrieval took up the idea
+in the **1990s** as **passage retrieval**: researchers such as James Callan (**1994**) showed that ranking documents by
+their best passage beats ranking them as a whole. With RAG the passage became the unit of everything: what gets embedded,
+what gets found, and what the model reads. Libraries made fixed-size windows with overlap the default (LangChain's text
+splitters, **2022**), and the default is often where people stop, which is why measuring matters.
+
+:::solved
+**The right unit for search.** A chunk about one thing gets a clear vector, is found for the right questions, and gives
+the model just what it needs to read.
+:::
+
+:::timeline
+- **1956** Miller: people remember in chunks.
+- **1994** Passage retrieval beats whole documents.
+- **2022** Fixed-size chunks with overlap become the library default.
+:::
 :::
 
 :::step{type=predict title="Guess first"}

@@ -108,14 +108,15 @@ quarter of the memory.
 arrays as a pair, `(codes, scales)`:
 
 - `codes` has the same shape as `m` and the type `np.int8`;
-- `scales` has one number per column and the type `np.float32`.
+- `scales` has one number per column and the type `np.float32`. (A plain row of numbers, or the one-row matrix that
+  `keepdims=True` gives: both work.)
 
 Three columns that must work:
 
 | Column of `m` | Its scale | Its codes |
 |---|---|---|
 | 0.5, -1.0, 0.25 | 1.0 / 127 = 0.00787 | 64, -127, 32 (the example worked by hand before) |
-| -0.2, 0.1, 0.4 | 0.4 / 127 = 0.00315 | -64, 32, 127: it has its own scale, so it uses all the levels too |
+| -0.3, 0.1, 0.4 | 0.4 / 127 = 0.00315 | -95, 32, 127: it has its own scale, so it uses all the levels too |
 | 0, 0, 0 | 1 | 0, 0, 0, and no NaN anywhere |
 
 `dequantize`, right below your function, multiplies codes and scales again. With it you can look at your result:
@@ -153,7 +154,7 @@ Now go much further: keep only the **sign** of each number. A number above zero 
 384 numbers become 384 bits, which is **48 bytes**: 32 times smaller than the 1,536 bytes of float32.
 
 `binary_codes` does this with `m > 0` (True or False for every number), and `np.packbits` packs every 8 of those into
-one byte. It always returns a matrix, also for a single vector: then the matrix has one row.
+one byte. It always returns a matrix, also for a single vector: `np.atleast_2d` turns that into a matrix with one row.
 
 **Comparing two bit strings.** Line them up and count the positions where they differ. That count is the **Hamming
 distance** (named after Richard Hamming, who used it for error-correcting codes in 1950). The smaller it is, the more
@@ -182,9 +183,9 @@ them. The picture below shows one real question from this chapter's benchmark.
 Only 200 full vectors are read per question, so the full vectors can stay on disk while the small bits stay in RAM.
 Qdrant's documentation recommends exactly this setup.
 
-A ranger works the same way who wants to know which of five camps she reaches first. The distance on the map is quick to read,
-but rough: a river or a steep slope can lie between. The real walking time is slow to find out. So the map picks three, and
-only for these three she works out the walk:
+A ranger can choose a camp in the same way. She wants to know which of five camps she can reach first. The distance on the map
+is quick to read, but rough: a river or a steep slope can lie between. The real walking time is slow to find out. So the map
+picks three camps, and she works out the walk only for these three:
 
 ```python
 >>> km = np.array([7, 2, 9, 3, 4])                 # five camps: distance on the map, quick to read
@@ -262,48 +263,6 @@ cd /workspace/07-quantization && python quant_bench.py
 ```
 :::
 
-:::step{type=history title="From telephone lines to vector databases"}
-:::before{title="Every value exact"}
-Sound, pictures and measurements were stored and sent as exactly as the equipment allowed, and storage and bandwidth were
-always too small.
-:::
-
-In **1937** Alec Reeves, an engineer working for ITT in France, invented **pulse-code modulation (PCM)**: send a voice
-as a stream of numbers, each rounded to one of a fixed set of levels. Rounding to levels is quantization, and it is part
-of every digital phone call, audio CD and digital photo. At Bell Labs in **1957** Stuart Lloyd worked out how to choose
-the best levels for PCM. His procedure is the k-means you met in chapter 5 (it was published only in 1982).
-
-For vectors, Moses Charikar showed in **2002** that the signs of **random projections** keep cosine similarity: if you
-multiply vectors by random directions and keep only the signs, vectors with similar directions get similar bits. (Our
-`binary_codes` keeps the signs of the numbers themselves, which is simpler and works when the numbers are spread evenly
-around zero, as they are in our benchmark: almost exactly half of them are positive.)
-
-Hervé Jégou, Matthijs Douze and Cordelia Schmid published **product quantization** in **2011**, the method that made
-search over a billion vectors fit in memory. Qdrant added 8-bit quantization in **2023** (version 1.1) and binary
-quantization the same year (version 1.5); Weaviate and Elasticsearch added their own between 2023 and 2024. In **2024**
-some embedding providers, Cohere for example, began returning int8 and binary embeddings directly.
-
-:::solved
-**Four to thirty-two times less memory, at a small loss in quality**, when a quick rough pass is followed by an exact
-look at a shortlist.
-:::
-
-:::timeline
-- **1937** Pulse-code modulation (Reeves).
-- **1957** Lloyd's quantizer, the k-means procedure (published 1982).
-- **2002** Signs of random projections keep cosine similarity (Charikar).
-- **2011** Product quantization (Jégou, Douze, Schmid).
-- **2023** Scalar and binary quantization with rescoring in Qdrant; others follow.
-:::
-
-An audio CD stores sound as numbers rounded to one of 65,536 levels (16 bits per number, 44,100 numbers a second for
-each ear): quantization you have listened to all your life.
-
-:::photo{src="/lesson-images/rag/compact-disc.webp" alt="Shiny optical discs, CDs and DVDs, reflecting rainbow colours" credit="Marius Iordache" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ADvd_cd_disk.jpg"}
-Optical discs. An audio CD holds music as quantized numbers, 65,536 levels each.
-:::
-:::
-
 :::step{type=try title="Smaller vectors, measured"}
 The benchmark uses 100,000 **synthetic** vectors (random vectors built to be shaped like embeddings, from chapter 3's
 `fake_embeddings`) and 100 questions. **Recall** is the share of the exact top 10 (found with the full float32 vectors)
@@ -351,6 +310,48 @@ on demand (Linux, us-east-1, checked 24 December 2026), about $625 a month. For 
 (A GiB is 1,073,741,824 bytes, a little more than a GB of 1,000,000,000 bytes; AWS sells RAM in GiB.) Real systems
 also need memory for the index itself, HNSW's links for example, so measure your own system; the ratios between the rows
 stay the same.
+:::
+
+:::step{type=history title="From telephone lines to vector databases"}
+:::before{title="Every value exact"}
+Sound, pictures and measurements were stored and sent as exactly as the equipment allowed, and storage and bandwidth were
+always too small.
+:::
+
+In **1937** Alec Reeves, an engineer working for ITT in France, invented **pulse-code modulation (PCM)**: send a voice
+as a stream of numbers, each rounded to one of a fixed set of levels. Rounding to levels is quantization, and it is part
+of every digital phone call, audio CD and digital photo. At Bell Labs in **1957** Stuart Lloyd worked out how to choose
+the best levels for PCM. His procedure is the k-means you met in chapter 5 (it was published only in 1982).
+
+For vectors, Moses Charikar showed in **2002** that the signs of **random projections** keep cosine similarity: if you
+multiply vectors by random directions and keep only the signs, vectors with similar directions get similar bits. (Our
+`binary_codes` keeps the signs of the numbers themselves, which is simpler and works when the numbers are spread evenly
+around zero, as they are in our benchmark: almost exactly half of them are positive.)
+
+Hervé Jégou, Matthijs Douze and Cordelia Schmid published **product quantization** in **2011**, the method that made
+search over a billion vectors fit in memory. Qdrant added 8-bit quantization in **2023** (version 1.1) and binary
+quantization the same year (version 1.5); Weaviate and Elasticsearch added their own between 2023 and 2024. In **2024**
+some embedding providers, Cohere for example, began returning int8 and binary embeddings directly.
+
+:::solved
+**Four to thirty-two times less memory, at a small loss in quality**, when a quick rough pass is followed by an exact
+look at a shortlist.
+:::
+
+:::timeline
+- **1937** Pulse-code modulation (Reeves).
+- **1957** Lloyd's quantizer, the k-means procedure (published 1982).
+- **2002** Signs of random projections keep cosine similarity (Charikar).
+- **2011** Product quantization (Jégou, Douze, Schmid).
+- **2023** Scalar and binary quantization with rescoring in Qdrant; others follow.
+:::
+
+An audio CD stores sound as numbers rounded to one of 65,536 levels (16 bits per number, 44,100 numbers a second for
+each ear): quantization you have listened to all your life.
+
+:::photo{src="/lesson-images/rag/compact-disc.webp" alt="Shiny optical discs, CDs and DVDs, reflecting rainbow colours" credit="Marius Iordache" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ADvd_cd_disk.jpg"}
+Optical discs. An audio CD holds music as quantized numbers, 65,536 levels each.
+:::
 :::
 
 :::step{type=predict title="Guess first"}

@@ -17,6 +17,7 @@ def test_rerank():
         order = [CHUNKS[i]["id"] for i in np.argsort(scores)[::-1]]
         original = [dict(c) for c in CHUNKS]
         given = [dict(c) for c in CHUNKS]
+        r.trying("with 4 chunks and top_n=3")
         try:
             got = fb.rerank(q, given, top_n=3)
         except TypeError as e:
@@ -34,6 +35,9 @@ def test_rerank():
             if ids == order[::-1][:3]:
                 return r.failed("rerank", "Those are the worst chunks, worst first: turn the order around, the highest score comes first.", order[:3], ids)
             return r.failed("rerank", "Sort by the cross-encoder's scores, highest first, and keep the first top_n.", order[:3], ids)
+        if given != original and [c["id"] for c in given] != [c["id"] for c in original] and all(c in original for c in given):
+            return r.failed("rerank", "Your function changed the order of the list it was given: .sort() works on this very list. The index still uses it, so leave it as it is. "
+                            "sorted(...) makes a new list.", [c["id"] for c in original], [c["id"] for c in given])
         if given != original:
             return r.failed("rerank", "Your function wrote into the chunks it was given. Return copies: the index keeps its chunks for the next question.",
                             "id, title, text", ", ".join(next(a for a, b in zip(given, original) if a != b)))
@@ -49,6 +53,7 @@ def test_rerank():
                     return r.failed("rerank", f"Chunk {c['id']} was scored without its title. Give the model chunk_text(c): the title and the text.", round(float(right[c["id"]]), 2), round(c["rerank"], 2))
                 return r.failed("rerank", f"Chunk {c['id']} carries another chunk's score. The scores come in the order of the texts, so take the chunk and its score from the same position.",
                                 round(float(right[c["id"]]), 2), round(c["rerank"], 2))
+        r.trying("with 2 chunks and top_n=5")
         if len(fb.rerank(q, [dict(c) for c in CHUNKS[:2]], top_n=5)) != 2:
             return r.failed("rerank", "When there are fewer chunks than top_n, return them all.")
         r.passed("rerank", "A cross-encoder reads the question and each chunk together, so it sees what a single vector cannot: which chunk answers.")
@@ -70,7 +75,13 @@ def test_two_stage():
         fb.rerank("tiger", CHUNKS[:1], top_n=1)   # two_stage uses your rerank
         stub = Stub()
         q = "What should I do if I meet a tiger on the path?"
-        got = fb.two_stage(q, stub, first=3, final=2)
+        try:
+            got = fb.two_stage(q, stub, first=3, final=2)
+        except AttributeError as e:
+            if "Stub" in str(e):
+                return r.failed("two_stage", f"Your function uses index.{str(e).split(chr(39))[-2]} for stage 1. Take index.hybrid(question, k=first): it already joins the two searches "
+                                "and gives you the candidates.", "index.hybrid(question, k=first)", "index." + str(e).split(chr(39))[-2])
+            raise
         if stub.asked == [2]:
             return r.failed("two_stage", "first and final are the wrong way round: with first=3 and final=2, hybrid search must bring 3 candidates, and 2 of them come back.",
                             "hybrid(..., k=3)", "hybrid(..., k=2)")

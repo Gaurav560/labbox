@@ -516,8 +516,8 @@ What happens when the search finds the wrong sections?
 - [x] The answer is wrong, or it says that the manual does not cover the question
 - [ ] The model answers from what it learned about the manual during its training
 :::explain
-The model can only use what it is given: it cannot search by itself, and it has never seen the manual. An answer can only
-be as good as the search before it. That is why most of this course is about searching.
+The model can only use what it is given. Here it cannot search by itself (chapter 11 lets it try), and it has never seen the
+manual. An answer can only be as good as the search before it. That is why most of this course is about searching.
 :::
 :::
 

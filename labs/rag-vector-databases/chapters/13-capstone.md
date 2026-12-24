@@ -418,8 +418,9 @@ text can be fetched for the one document that somebody opens.
 :::
 
 :::step{type=deep-dive title="Go deeper: Fieldbook in production"}
-**Persist the index.** Rebuilding embeddings at every start does not scale. Store the vectors in Qdrant (chapter 8) or
-pgvector, embed only new or changed documents, and record which embedding model made them.
+**Persist the index.** Rebuilding embeddings at every start does not scale. Chapter 8's `keep.py` shows the way: the vectors stay
+on disk in Qdrant, only new or changed chunks are embedded, and chunks that are gone are deleted. Also record which embedding
+model made the vectors: with another model, everything must be embedded again.
 
 **New documents.** Patrol reports arrive daily. Add an endpoint or a job that chunks, embeds and upserts new reports; with
 stable ids, re-sending one replaces it.
@@ -435,7 +436,14 @@ minute." `/search` does not need the model at all, so it goes on working.
 
 **Cost and safety.** Log every question, the sources found and the answer (for chapter 12's golden set and for audits),
 rate-limit the endpoint, and cache answers to repeated questions. Only `/ask` costs money (one model call), and only
-when the gate lets it through.
+when the gate lets it through. The LabBox course "Evals and observability" goes further: from chapter 2 on it records every step of
+a request, with its time and its tokens, so that you can see later what went wrong.
+
+**A cache that compares meaning.** Two people rarely ask in the same words. A **semantic cache** embeds the question, and when an
+earlier question is close enough, it gives that answer again, without a search and without a call. Be careful with it. We measured
+two pairs with this course's model. "Which animal injures the most people?" and "What animal hurts the most people?" have a cosine
+of 0.913 and the same answer. "Is cooking allowed at the gate in March?" and the same question for July have 0.907, and the fire
+season makes their answers different. No limit separates such pairs safely.
 :::
 
 :::step{type=deep-dive title="You built Fieldbook from nothing"}

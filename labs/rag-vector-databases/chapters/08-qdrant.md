@@ -61,7 +61,8 @@ UpdateResult(operation_id=0, status=<UpdateStatus.COMPLETED: 'completed'>)
 
 Line by line:
 
-- `QdrantClient(":memory:")` opens local mode, keeping everything in memory; it is gone when the program ends.
+- `QdrantClient(":memory:")` opens local mode, keeping everything in memory; it is gone when the program ends. (Later in this
+  chapter you keep a collection on disk.)
 - `create_collection` names the collection and fixes two things for every vector in it: its size and its **distance**,
   the way two vectors are compared. Cosine is what chapters 2 and 3 used.
 - `upsert` stores points. **Upsert** means insert, or update if the id already exists: run it twice and you still have
@@ -204,42 +205,6 @@ reports from the beats B-09, B-10 and B-11, which are the buffer zone. If it is 
 goes through the whole output.
 :::
 
-:::step{type=history title="The vector database"}
-:::before{title="A library and a pile of files"}
-Teams kept their vectors in a FAISS index in memory and their data in a separate database, and wrote the glue themselves:
-matching ids, saving and reloading the index, filtering, updates, backups.
-:::
-
-Vector search **libraries** came first: code you call from your own program. Spotify's **Annoy** (**2013**), Facebook's
-**FAISS** (**2017**), and hnswlib, the HNSW library from the method's first author, Yury Malkov.
-
-Then came **databases** built around such search, with storage, payloads, filters and network access:
-
-- **Weaviate**, an open-source project since **2016** (version 1.0 in **2021**);
-- **Milvus**, open-sourced in **2019**;
-- **Pinecone**, a managed service, launched publicly in **2021**;
-- **Qdrant**, first released in **2021**, written in Rust, from Berlin;
-- **Chroma**, first released in **2022**.
-
-Existing databases added vectors too: Andrew Kane's **pgvector** for Postgres (**2021**), and HNSW in Lucene 9 (**2021**),
-the search library inside Elasticsearch and OpenSearch. When RAG took off in **2023**, vector databases went from a niche
-to one of the busiest corners of the database world.
-
-:::solved
-**Vectors and data together.** One system stores, filters, searches, updates and backs up both, so the application only
-asks questions.
-:::
-
-:::timeline
-- **2013** Annoy (Spotify).
-- **2016** Weaviate starts as an open-source project.
-- **2017** FAISS.
-- **2019** Milvus open-sourced.
-- **2021** Qdrant, pgvector, Pinecone launched; HNSW in Lucene.
-- **2023** RAG makes vector databases mainstream.
-:::
-:::
-
 :::step{type=try title="Leopards near people, three ways"}
 This is what `store.py` prints:
 
@@ -282,6 +247,138 @@ A gaur in the Anaimalai hills.
 :::
 :::
 
+:::step{type=try title="A collection that stays" file="08-qdrant/keep.py" line="42-48"}
+A collection in `:memory:` is gone when the program ends, so every start of `store.py` embeds all 55 chunks again. For 55 chunks
+that is a few seconds. For a hundred thousand it would be an hour or more, at every start.
+
+Local mode can also keep a collection in a folder: write `QdrantClient(path="qdrant_data")` in place of
+`QdrantClient(":memory:")`. The file `keep.py` does this. Start it twice:
+
+```bash run
+cd /workspace/08-qdrant && python keep.py && python keep.py
+```
+
+```text
+embedded and stored: 55, deleted: 0, time: 5.18 seconds
+points in the collection: 55
+How often do we change the camera trap batteries?
+  0.874  [FM-3.2] Change the batteries of every camera trap every 21 days, and swap the memory car...
+Can I fly a drone over the forest?
+  0.759  [FM-6.3] Flying a drone anywhere over the sanctuary is forbidden without a written permit...
+embedded and stored: 0, deleted: 0, time: 0.00 seconds
+points in the collection: 55
+How often do we change the camera trap batteries?
+  0.874  [FM-3.2] Change the batteries of every camera trap every 21 days, and swap the memory car...
+Can I fly a drone over the forest?
+  0.759  [FM-6.3] Flying a drone anywhere over the sanctuary is forbidden without a written permit...
+```
+
+(Your seconds will differ. They depend on the machine and on what else it is doing.)
+
+The first run embedded and stored 55 chunks. The second run found them in the folder `qdrant_data`, about 300 KB, and embedded
+nothing but the two questions. The answers are the same. (To see a first run again, delete the folder: `rm -r qdrant_data`.)
+
+One limit: only one program at a time can open such a folder. When we started a second one, it stopped with
+
+```text
+RuntimeError: Storage folder qdrant_data is already accessed by another instance of Qdrant client. If you require concurrent access, use Qdrant server instead.
+```
+
+As soon as two programs need the collection, for example the rangers' website and a job that loads new reports every night, you
+need a Qdrant server. "Go deeper" shows how to start one on your own computer.
+:::
+
+:::step{type=try title="The manual changes, and the index follows" file="08-qdrant/keep.py" line="14-39"}
+An index is a copy of your documents. When the manual changes and the index does not, Fieldbook goes on giving the old rule, and
+it even names a source. That is worse than "I could not find this", because it looks right.
+
+Embedding everything again after each small correction would work, but it is slow. `bring_up_to_date` finds out what has changed.
+It needs two things from every chunk:
+
+| Function | What it makes | What it is good for |
+|---|---|---|
+| `point_id` | a UUID made from the chunk's text id with `uuid5`. The same name gives the same UUID, in every run | the new FM-3.2 replaces the old FM-3.2 and does not stand beside it |
+| `fingerprint` | a **hash** of the whole chunk, with its metadata: 64 characters computed from it. The same chunk gives the same hash, and one changed letter gives a completely different one | it is stored in the payload, so the next run can see whether the chunk is still the same |
+
+Two texts that differ in one number, for example (a `b` in front of the quotes makes bytes, which is what `sha256` takes):
+
+```python
+>>> import hashlib
+>>> hashlib.sha256(b"Change them every 21 days.").hexdigest()[:16]
+'d43435692577d732'
+>>> hashlib.sha256(b"Change them every 14 days.").hexdigest()[:16]
+'f65504a327358ace'
+```
+
+The rest is comparing. If the fingerprint on disk is missing or different, the chunk is new or changed: embed it and `upsert` it.
+If an id on disk belongs to no chunk any more, the section is gone: `delete` it.
+
+Now a new edition of the manual arrives. Batteries are to be changed every 14 days, not 21, and the section about drones, FM-6.3, is
+withdrawn. The `sed` line below makes this edition for you, as a copy: it replaces the number, and it leaves out the lines from the
+heading of FM-6.3 to the next empty line. Then load the copy:
+
+```bash run
+cd /workspace/08-qdrant
+sed -e 's/every 21 days/every 14 days/' -e '/^## FM-6.3 /,/^$/d' data/manual.md > new-manual.md
+python keep.py new-manual.md
+```
+
+```text
+embedded and stored: 1, deleted: 1, time: 0.27 seconds
+points in the collection: 54
+How often do we change the camera trap batteries?
+  0.870  [FM-3.2] Change the batteries of every camera trap every 14 days, and swap the memory car...
+Can I fly a drone over the forest?
+  0.661  [R-0310] A drone was flown over the tourism zone from outside Ghatmatha Gate at 16:20. No...
+```
+
+One chunk was embedded, not 55. The batteries have their new rule, and the old one is no longer in the index. FM-6.3 is gone too, so
+the nearest chunk to the drone question is now a patrol report, with a lower score.
+
+People often forget the second half, the deleting. A program that only adds and replaces would still find FM-6.3 with 0.759, and
+the ranger would apply for a permit under a rule that no longer exists.
+
+In a real system such a program runs every night, or each time somebody saves a document. One change does need a full rebuild: a new
+embedding model, because the vectors of two models cannot be compared. To go back to the old edition, run `python keep.py` without a
+file name: it stores two chunks.
+:::
+
+:::step{type=history title="The vector database"}
+:::before{title="A library and a pile of files"}
+Teams kept their vectors in a FAISS index in memory and their data in a separate database, and wrote the glue themselves:
+matching ids, saving and reloading the index, filtering, updates, backups.
+:::
+
+Vector search **libraries** came first: code you call from your own program. Spotify's **Annoy** (**2013**), Facebook's
+**FAISS** (**2017**), and hnswlib, the HNSW library from the method's first author, Yury Malkov.
+
+Then came **databases** built around such search, with storage, payloads, filters and network access:
+
+- **Weaviate**, an open-source project since **2016** (version 1.0 in **2021**);
+- **Milvus**, open-sourced in **2019**;
+- **Pinecone**, a managed service, launched publicly in **2021**;
+- **Qdrant**, first released in **2021**, written in Rust, from Berlin;
+- **Chroma**, first released in **2022**.
+
+Existing databases added vectors too: Andrew Kane's **pgvector** for Postgres (**2021**), and HNSW in Lucene 9 (**2021**),
+the search library inside Elasticsearch and OpenSearch. When RAG took off in **2023**, vector databases went from a niche
+to one of the busiest corners of the database world.
+
+:::solved
+**Vectors and data together.** One system stores, filters, searches, updates and backs up both, so the application only
+asks questions.
+:::
+
+:::timeline
+- **2013** Annoy (Spotify).
+- **2016** Weaviate starts as an open-source project.
+- **2017** FAISS.
+- **2019** Milvus open-sourced.
+- **2021** Qdrant, pgvector, Pinecone launched; HNSW in Lucene.
+- **2023** RAG makes vector databases mainstream.
+:::
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 You search for 5 results with zone="tourism" and kind="report". Fieldbook has exactly three reports from the tourism zone. How many results come back?
@@ -321,11 +418,16 @@ Stable ids make re-loading safe. Use ids that belong to the document (or a UUID 
 :::
 
 :::step{type=deep-dive title="Go deeper: Qdrant and its alternatives in production"}
-**From local mode to a server.** `QdrantClient(path="qdrant_data")` keeps the collection on disk between runs. A server
-is one Docker command (`docker run -p 6333:6333 qdrant/qdrant`) and one changed line:
-`QdrantClient(url="http://localhost:6333")`. Local mode compares the question with every point (exact search, fine for
-small collections). The server builds a real HNSW index, supports quantization with rescoring (chapter 7), and adds
-snapshots (backups) and replication (copies on several machines).
+**From local mode to a server.** This part is for your own computer, with Docker installed. One command starts a Qdrant server
+that keeps its data in the folder `qdrant_storage`:
+
+```bash
+docker run -p 6333:6333 -v "$(pwd)/qdrant_storage:/qdrant/storage" qdrant/qdrant
+```
+
+In your program one line changes: `QdrantClient(url="http://localhost:6333")`. Local mode compares the question with every point
+(exact search, fine for small collections). The server builds a real HNSW index, supports quantization with rescoring (chapter 7),
+serves many programs at once, and adds snapshots (backups) and replication (copies on several machines).
 
 **Payload indexes.** For fast filters on large collections, tell the server which payload fields you filter on:
 `client.create_payload_index("fieldbook", "zone", "keyword")`.
@@ -348,6 +450,7 @@ You can now:
 - explain collections, points, ids and payloads;
 - create a Qdrant collection and upsert chunks with their metadata;
 - search with payload filters (must, should, must_not), and explain why filtering happens inside the search;
+- keep a collection on disk, and bring it up to date with stable ids and fingerprints: embed what changed, delete what is gone;
 - read a filtered result honestly: a smaller pool can return weaker matches.
 
 That ends Part 2. Next, chapter 9: when exact words beat meaning, and how to get both.

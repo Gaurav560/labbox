@@ -26,6 +26,7 @@ Two kinds of model, two ways to compare a question with a text:
 | | Bi-encoder (chapters 2 to 9) | Cross-encoder (this chapter) |
 |---|---|---|
 | reads | the question alone, the chunk alone | the question and the chunk **together** |
+| reads at most | 512 tokens (about 380 words) of a text | 512 tokens of the question and the chunk **together** |
 | outputs | one vector for each | one relevance score for the pair |
 | work on the chunks | done once, ahead of time | done again for every question |
 | time to compare | about a microsecond, once the vectors exist | about 25 ms per pair, measured on this lab's 2 CPUs |
@@ -38,7 +39,7 @@ Fieldbook's cross-encoder is **ms-marco-MiniLM-L-6-v2**. Its name says what it i
 
 - **MiniLM** is a small **transformer**, the kind of neural network behind today's language models. A transformer is
   built from **layers**, steps that each refine the model's reading of the text; **L-6** means this one has 6 of them
-  (large models have dozens).
+  (bge-small has 12, large models have dozens).
 - **ms-marco** is what it learned from: MS MARCO, a collection of about half a million real web search questions, each
   with passages that people marked as answering it.
 
@@ -53,6 +54,19 @@ in the jeep question below, the right chunk scores only -6.6, and it is still th
 like the generator in chapter 2, and `list(...)` collects them. `reranker()` loads the model once and keeps it
 (`@lru_cache`). Loading takes a fraction of a second, or a few seconds when the file has to come from the disk for the first
 time.
+
+**A long text is cut off, without a warning.** We asked "What do I do if I meet a tiger?" about three texts:
+
+| Text | Words | Score |
+|---|---|---|
+| FM-4.2 "Meeting a tiger" alone | 69 | 9.0 |
+| the same section, then six other sections of the manual | 533 | 5.3 |
+| the six other sections, then FM-4.2 | 533 | -10.8 |
+
+In the second text the other sections blur the answer a little. In the third the model never got as far as the answer, because it
+stood behind the 512th token: the six other sections without FM-4.2 score exactly the same, -10.8. Fieldbook's chunks have at
+most 98 words with their title, so they fit. If your own documents are longer, cut them into chunks first. Otherwise the right
+text loses, and nothing tells you why.
 
 **From scores to an order.** Here are four camera photos, each with a number that says how sharp it is, and the two sharpest
 are wanted:
@@ -84,7 +98,7 @@ What must hold:
 | how many | `top_n`, or all of them if there are fewer |
 | what each result is | the chunk with one key more: `"rerank"`, its score as an ordinary `float` |
 | what the model reads | `chunk_text(c)` of each chunk: its title and its text, the same words that were embedded |
-| the chunks you were given | unchanged |
+| the chunks you were given | unchanged, and their list still in its old order |
 
 The last line matters more than it looks. The index keeps its chunks for the next question. If you write the score into the
 chunk itself, the chunks in the index carry this question's scores from then on. So return copies.
@@ -159,8 +173,7 @@ The real jeep question. Hybrid search, which lost FM-6.2 in chapter 9, still has
 cross-encoder reads all 20 with the question and puts FM-6.2 first.
 :::
 
-Stage 1 only has to get the right chunk **into** the 20 (its hit rate at 20); stage 2 has to put it **first**. Each stage
-does what it is good at.
+Stage 1 only has to get the right chunk **into** the 20; stage 2 has to put it **first**. Each stage does what it is good at.
 
 `first` and `final` are the two dials. More candidates catch more, and cost more reranking time: about 25 ms each here.
 One limit of this lab's `hybrid()`: it fuses dense search's top 20 with BM25's top 20, so it can never return more than
@@ -261,7 +274,8 @@ In a two-stage search, what must stage 1 be good at?
 - [ ] Putting the right chunk in first place, so that stage 2 only confirms it
 - [ ] Giving scores that can be compared with the scores of stage 2
 :::explain
-Stage 1 is judged by its hit rate at `first`, stage 2 by what comes first. Chapter 12 measures both.
+Stage 1 is judged by how often the right chunk is among its candidates, stage 2 by how often it comes first. Chapter 12
+turns such questions into numbers.
 :::
 :::
 

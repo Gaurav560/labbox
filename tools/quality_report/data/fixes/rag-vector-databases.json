@@ -418,6 +418,167 @@
    "was": "In all 39 questions the right option was the longest; it stood at place 1, 2, 3 in 14, 24 and 1.",
    "now": "Longest in 2 of 39; places 13, 13, 13. No explanation refers to a place.",
    "kind": "quiz"
+  },
+  {
+   "where": "tests/ivf/test_ch05.py (build_lists), chapters/05-ivf.md \"Your turn: the inverted lists\"",
+   "was": "MEDIUM. [np.array(rows) for rows in lists] passed Check. Its empty list holds decimal numbers, so the lesson's next command stopped with an IndexError inside a correct ivf_search.",
+   "now": "Check runs the lesson's small case with its empty third list and refuses lists that do not hold whole numbers. The message names the empty list, its type, the error that would follow and the cure (dtype=int or np.flatnonzero). The task says it, too, with np.array([]).dtype. True/False masks have their own message.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/quantization/test_ch07.py (quantize_int8), chapters/07-quantization.md \"Your turn: 8 bits instead of 32\"",
+   "was": "MEDIUM. Scales made with keepdims=True (shape (1, 3)) were refused although everything works with them.",
+   "now": "Both shapes that divide each column by its own scale are accepted, (3,) and (1, 3), and the task says so. One scale per row, one for all, one per number, a column shape and float64 each have their own message.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-ivf.md \"Step 3: search only the nearest lists\"",
+   "was": "MEDIUM. Recall was used in the text, the picture, Check's message and the benchmark, and explained two steps later.",
+   "now": "Explained in Step 3, before its first use, with an example.",
+   "kind": "unexplained word",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-embeddings.md, embed step and task; tests/embeddings/test_ch02.py",
+   "was": "MEDIUM. \"np.array does not complain about a generator\" is true only without dtype, and the lesson teaches dtype.",
+   "now": "Both signs are shown: the shape () without dtype, and the TypeError with it. Same cure. Check has a message for each.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-embeddings.md \"A text as a point in space\", new file meaning_map.py; \"Cosine similarity\"",
+   "was": "The step promised points in space and arrows, and showed neither.",
+   "now": "The learner runs meaning_map.py: the course's own sentences as points on a flat map in the terminal, and own sentences can be added. The three arrows of the worked example are drawn as text with their angles.",
+   "kind": "missing step",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-embeddings.md \"Inside the model: from many words to one vector\"",
+   "was": "Nothing said how the words of a text become one vector.",
+   "now": "New step: tokens, 12 layers, the row of [CLS]. The learner looks at 13 tokens and 13 rows of numbers, and sees that embed returns the first row.",
+   "kind": "missing step",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-embeddings.md, Go deeper",
+   "was": "Nothing said that many models want questions and documents marked differently.",
+   "now": "A paragraph with E5, Cohere and bge, and our measurement for this model: 20 of 26 right at first place, with and without the mark.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-embeddings.md",
+   "was": "\"Every model has a fixed size\", taken back twice later; NumPy never introduced; a session with rounded output; the row [1, 1] and [2, 2] prints 0.9999999999999998.",
+   "now": "All four repaired.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-rerank.md \"Bi-encoder and cross-encoder\"",
+   "was": "Nothing said that the reranker reads a limited length and cuts off the rest.",
+   "now": "A row in the table (512 tokens, question and chunk together) and a measured example: section FM-4.2 alone scores 9.0, in front of six other sections 5.3, behind them -10.8, the same as the six sections without it.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "tests/rerank/test_ch10.py",
+   "was": "A re-ordered given list was called \"wrote into the chunks\"; stage 1 by hand ended in an error about a Stub.",
+   "now": "Each has its own message in the lesson's words.",
+   "kind": "message",
+   "round": 2
+  },
+  {
+   "where": "tests/embeddings/test_ch02.py",
+   "was": "The messages for a wrong cosine did not say what the function gave. (The report is partly wrong here: the browser shows expected and got below the message. The learner's tool did not.)",
+   "now": "The message names both values and the slip: only the dot product, brackets forgotten, one length, no square root, sum of the lengths, 1 minus the cosine, a rounded value.",
+   "kind": "message",
+   "round": 2
+  },
+  {
+   "where": "tests/common/r.py and the checks of chapters 1 to 10 and 12",
+   "was": "An error in the learner's code was reported with its line, and not with the call in which it happened. kth(=50) out of bounds (50) had no explanation in chapter 5.",
+   "now": "Every message ends with \"It happened ...\" and the call or the case. For argpartition it adds that places are counted from 0.",
+   "kind": "message",
+   "round": 2
+  },
+  {
+   "where": "chapters/04, 05, 07, 08 and 12",
+   "was": "The task ends with a script, and the step that reads its output stood after the history. (Reported for chapters 5 and 7; the same in 4, 8 and 12.)",
+   "now": "The step with the results follows the task directly.",
+   "kind": "order",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-ivf.md \"Step 1\"",
+   "was": "\"Two simple moves\", then four points; np.bincount, np.add.at and counts[:, None] not explained.",
+   "now": "One start, then two moves that repeat; the calls are shown in a small real session; np.zeros_like too.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-quantization.md",
+   "was": "A table value on a tie (-0.2), a sentence that had to be read twice, np.atleast_2d not explained.",
+   "now": "-0.3 with code -95, the sentence rewritten, the call explained.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/03, 04, 09, 10; lab.yaml",
+   "was": "TREC, hit rate and hit@1 used before they are explained; \"each operation is explained\" promised for chapters 3 to 7.",
+   "now": "TREC explained in chapter 9, hit rate replaced before chapter 12; before_you_start says what NumPy is and which chapters use it. Chapter 3 says that fake_embeddings need not be read.",
+   "kind": "unexplained word",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-qdrant.md \"A collection that stays\", new file keep.py",
+   "was": "Only :memory: in the lesson; path= was a line in Go deeper.",
+   "now": "New step: the collection on disk, started twice (the second start embeds nothing), the lock for a second program, and when a server is needed. Go deeper has the official server command for the learner's own computer.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-qdrant.md \"The manual changes, and the index follows\"",
+   "was": "Updates and deletes were a line in chapter 13's Go deeper.",
+   "now": "New step: a new edition with one changed and one withdrawn section. Ids made with uuid5, a fingerprint for every chunk; one chunk embedded, one deleted.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/11-grounded-answers.md \"When one search is not enough: agentic RAG\", new file agent.py",
+   "was": "Not named in the course.",
+   "now": "New step: search as a tool, a limit of five calls, a question that one search cannot answer, a thank you that needs none, the measured price (3 calls and three times the waiting time), pointer to the LangGraph course, chapter 15.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-evaluation.md \"A better question before the search?\", new file rewrite.py",
+   "was": "Not named in the course.",
+   "now": "New step: four ways of rewriting (manual's words, short query, expansion, HyDE) measured before and after on hybrid search's own two misses. It repairs hybrid search and adds nothing on top of the reranker; the lesson says so, and warns of tuning to the test.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-evaluation.md \"Are the answers right, too?\", new file check_answers.py",
+   "was": "The course measured only the search.",
+   "now": "New step: citations checked in code, and a judge that is first tested on four answers with known faults. It finds a real fault in Fieldbook (a rule for leopards in villages used on a trail, in 18 of 24 answers). The learner repairs the instruction and measures again (0 of 24). The step says what a run takes of the 50,000 tokens a day. Go deeper shows the four instructions for the judge that did not work; the last one was right about all 45 test answers. Pointer to Evals and observability.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/03, 09, 11, 12, 13",
+   "was": "Euclidean distance, TF-IDF, recall, precision, nDCG and semantic cache were not named.",
+   "now": "Named and explained in a few sentences; the risk of a semantic cache is shown with two measured pairs. Pointers to Agent security and Evals and observability.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml",
+   "was": "560 minutes; the description did not name the new parts.",
+   "now": "600 minutes (chapters 2, 8, 11 and 12 are longer), description and header comment brought up to date. Chapter 12 is called \"Measuring the search and the answers\" (it was \"Measuring retrieval\"; id and folder are the same).",
+   "kind": "text",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -445,12 +606,23 @@
    "where": "workspaces of learners who already opened chapters 4 to 13",
    "what": "They keep their old files (find(), load_sections(), compare_chunks.py, hnsw_bench.py and rerank_demo.py), so a few lines they see differ from the lesson.",
    "why": "The platform never overwrites a learner's file. The new measure.py reaches them. Their own solutions still pass the new checks if they were right."
+  },
+  {
+   "where": "syllabus topics",
+   "what": "Reading PDFs and scans, a Qdrant server with payload indexes and one query for dense and sparse search, images as sources.",
+   "why": "Each needs new software, a container or pictures. The owner decides. All open topics with their reasons are in coverage_after/rag-vector-databases.json.",
+   "round": 2
   }
  ],
  "report_was_wrong": [
   {
    "what": "\"find(body) alone and answer(body, ...) alone pass too\", and both break the service.",
    "evidence": "Tried on the running service: find(body) gives the 500. answer(body, find(body.question), client()) works, but the model reads \"question='...'\" in place of the question. The check refuses both now."
+  },
+  {
+   "what": "\"Check's messages for cosine name the call but not what came back.\"",
+   "evidence": "In the browser the drawer shows Expected and Got under the message (frontend/src/components/CheckDrawer.tsx). The learner's tool did not print them. The message itself names the value now, too.",
+   "round": 2
   }
  ],
  "outside": [
@@ -481,13 +653,28 @@
   {
    "file": "both designs",
    "change": "All of these are needed in the frontend of the current design and of the other design. After that the sentences about older times in chapters 6, 10, 12 and 13 may go; they stay true if they are left."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (new diagram)",
+   "change": "A diagram kind that draws points and arrows from the origin with their angles would suit chapter 2. The lesson now has a map printed by the learner's own program and the three arrows as a text drawing.",
+   "round": 2
   }
  ],
  "tests": {
   "validate": "✓ rag-vector-databases / 1 of 1 labs valid",
   "test_lab": "✓ rag-vector-databases: starter fails every task, solution passes every task",
   "cmds": "64 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 116/121 = 96% / 8 of 64 commands shown (the 8 are: the first ask.py, which stops with the traceback the lesson means; the model's own wording; times; a process id; the date in an HTTP header. After this run only sentences, messages and checks changed: the 51 commands with a Run button are the same as in the run, and no starter or solution file changed)",
-  "answers_tried_by_hand": "134 files with 268 task answers for all 26 tasks against the real checks: 94 right ones, all accepted; 174 wrong ones, all refused. Run again after the last change to the checks: the same results. The old checks passed 24 of the 174 and refused 2 of the 94. Also 62 files with a line at the bottom or code that never ends (39: a good line, a failing case and a call of the unwritten function in each chapter; 23 special ones), 10 with odd prints, sets or equal distances (the one with sets five times), 14 more ways to write the tasks of chapters 6, 11 and 13, and 48 in which the tasks give back nothing or a text, lose an input or use a wrong name. Every chapter opened first, without the ones before it: 13 of 13 work."
+  "answers_tried_by_hand": "134 files with 268 task answers for all 26 tasks against the real checks: 94 right ones, all accepted; 174 wrong ones, all refused. Run again after the last change to the checks: the same results. The old checks passed 24 of the 174 and refused 2 of the 94. Also 62 files with a line at the bottom or code that never ends (39: a good line, a failing case and a call of the unwritten function in each chapter; 23 special ones), 10 with odd prints, sets or equal distances (the one with sets five times), 14 more ways to write the tasks of chapters 6, 11 and 13, and 48 in which the tasks give back nothing or a text, lose an input or use a wrong name. Every chapter opened first, without the ones before it: 13 of 13 work.",
+  "round_2": {
+   "validate": "✓ rag-vector-databases / 1 of 1 labs valid",
+   "test_lab": "✓ rag-vector-databases: starter fails every task, solution passes every task (all 13 chapters, after the last change)",
+   "cmds": "rag-vector-databases: 72 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 219/239 = 92% / 13 of 72 commands shown. After a change to check_answers.py chapter 12 again: rag-vector-databases: 6 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 52/56 = 93% / 2 of 72 commands shown. (The ones shown differ in times, a process id, a date and the model's own wording; the first ask.py stops with the traceback that the lesson means.) After that only sentences changed.",
+   "opened_first": "rag-vector-databases: 13 of 13 chapters work when opened first",
+   "answers_tried_by_hand": "The 268 task answers of round 1 again with the changed checks: the same results in all 13 chapters (94 right ones accepted, 174 wrong ones refused). 40 new ones for the repaired checks (chapters 2, 3, 5, 7, 10): every right one accepted, every wrong one refused with the message meant for it. Every accepted answer of chapters 2 to 10 and 12 was then used with the chapter's later commands: none of them crashes.",
+   "quiz": "rag-vector-databases: 39 questions; the right option is the longest in 2 (5%); right option stands at place: 1: 13, 2: 13, 3: 13",
+   "same_ids": "== rag-vector-databases: OK",
+   "coverage": "35 topics: covered 16, partly 12, missing 7 before; covered 23, partly 8, missing 4 now (coverage_after/rag-vector-databases.json)"
+  }
  },
  "quiz": {
   "questions": 39,
@@ -499,5 +686,5 @@
    13
   ]
  },
- "model_spend_note": "About 2 cents by my own count of the tokens: roughly 50,000 in and 8,000 out by hand (answers for chapters 1, 11 and 13, the 24 'not found' questions, the whole manual in one prompt, the examples without the rule), plus five runs of cmds over the whole lab. Checks never call a real model."
+ "model_spend_note": "About 2 cents by my own count of the tokens: roughly 50,000 in and 8,000 out by hand (answers for chapters 1, 11 and 13, the 24 'not found' questions, the whole manual in one prompt, the examples without the rule), plus five runs of cmds over the whole lab. Checks never call a real model. ROUND 2: About 18 cents by my own count, roughly 675,000 tokens through the gateway. That is far more calls than the few you asked for: nearly all of them went into comparing five instructions for the judge and four ways of rewriting the question, because the first versions were wrong. The numbers in chapter 12 come from these runs. With round 1 about 20 of the 40 cents."
 }
