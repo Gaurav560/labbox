@@ -18,7 +18,7 @@ type Scene = { lab: string; chapter: string; title: string; run?: string; solved
 const SCENES: Scene[] = [
   { lab: "agent-from-scratch", chapter: "many-tools", title: "Worked example: a decorator, and a look inside a function" },
   { lab: "langgraph", chapter: "durable", title: "See the double order first" },
-  { lab: "langchain", chapter: "tools", title: "What makes a good tool" },
+  { lab: "langchain", chapter: "tokens", title: "Which way of writing is cheapest?", run: "cd /workspace/02-tokens && python main.py", solved: true },
   { lab: "langchain4j", chapter: "embeddings", title: "Suitcase finds baggage", run: "cd /workspace/05-embeddings && mvn -q compile exec:java", solved: true },
   { lab: "rag-vector-databases", chapter: "embeddings", title: "A text as a point in space" },
   { lab: "mcp-servers", chapter: "stdio", title: "Your turn: mcp.json", solved: true },
