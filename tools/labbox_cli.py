@@ -549,6 +549,20 @@ def _build(lab: LabConfig) -> bool:
     return subprocess.run(["docker", "build", "-q", "-t", lab.image, str(lab.root)]).returncode == 0
 
 
+TERMINAL = ["bash", "-lc"]  # what a learner runs is run as their terminal would: in a login shell
+
+
+def terminal_loses(image: str) -> list[str]:
+    """Programs that stand on the image's PATH and that the learner's terminal does not find. The terminal is a login
+    shell (containers.open_shell), and /etc/profile of a Debian image gives a login shell another PATH: "pgbouncer:
+    command not found", while everything that runs through `docker exec` finds it."""
+    script = ('a=$PATH; b=$(bash -lc "echo \\$PATH" | tail -1); for d in ${a//:/ }; do [ -d "$d" ] || continue; for f in "$d"/*; do '
+              'n=${f##*/}; [ -x "$f" ] && ! PATH=$b command -v "$n" >/dev/null && echo "$n"; done; done; true')
+    r = subprocess.run(["docker", "run", "--rm", "--network", "none", "-u", "1000", "--entrypoint", "bash", image, "-c", script],
+                       capture_output=True, text=True, errors="replace")
+    return sorted(set(r.stdout.split())) if r.returncode == 0 else [f"(could not look into {image}: {r.stderr.strip()[-200:]})"]
+
+
 def _test_live(lab: LabConfig, folder: Path) -> bool:
     """live labs: a throwaway group (workspace + services) for a test user, then
     setup -> check must FAIL -> apply the solution -> check must PASS -> remove everything."""
@@ -590,7 +604,7 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
                 workspace_files.chown_tree(vol)
                 if (vol / "apply.sh").is_file():
                     r = containers.client().containers.get(ws.container_name).exec_run(
-                        ["bash", f"{lab.workspace.mount_path}/apply.sh"], user=containers.exec_user(lab))
+                        [*TERMINAL, f"bash {lab.workspace.mount_path}/apply.sh"], user=containers.exec_user(lab))
                     if r.exit_code != 0:
                         print(f"    ✗ solution/apply.sh failed: {r.output.decode(errors='replace')[-500:]}")
                         return False
@@ -639,7 +653,7 @@ def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
             lab_setup.exec_setup(lab, ws, ch)
         sub = ch.folder or ch.id
         if (vol / sub / "run.sh").is_file():  # the chapter's own app: start the starter version, as a learner would
-            r = box.exec_run(["bash", "run.sh"], user=containers.exec_user(lab), workdir=f"{lab.workspace.mount_path}/{sub}")
+            r = box.exec_run([*TERMINAL, "bash run.sh"], user=containers.exec_user(lab), workdir=f"{lab.workspace.mount_path}/{sub}")
             if r.exit_code != 0:
                 print(f"    ✗ starter/{sub}/run.sh failed: {r.output.decode(errors='replace')[-500:]}")
                 ok = False
@@ -655,7 +669,7 @@ def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
             shutil.copytree(src, vol / sub, dirs_exist_ok=True)
             workspace_files.chown_tree(vol)
             if (src / "apply.sh").is_file():
-                r = box.exec_run(["bash", "apply.sh"], user=containers.exec_user(lab),
+                r = box.exec_run([*TERMINAL, "bash apply.sh"], user=containers.exec_user(lab),
                                  workdir=f"{lab.workspace.mount_path}/{sub}")
                 if r.exit_code != 0:
                     print(f"    ✗ solution/{sub}/apply.sh failed: {r.output.decode(errors='replace')[-500:]}")
@@ -690,13 +704,16 @@ def cmd_test_lab(args: argparse.Namespace) -> int:
         print("Image build failed")
         return 1
     get_settings().CHECKS_DIR.mkdir(parents=True, exist_ok=True)
+    if lost := terminal_loses(lab.image):
+        print(f"    ✗ the learner's terminal does not find {len(lost)} programs of {lab.image}: {' '.join(lost[:12])}. Add their folders to "
+              "PATH in a file in /etc/profile.d (see labs/postgres-transactions-and-locks/Dockerfile)")
 
     if lab.check.mode in ("live", "machine"):  # machine: the same flow, the checks run inside the machine
-        ok = _test_live(lab, folder)
+        ok = _test_live(lab, folder) and not lost
         print(f"✓ {lab.id}: starter fails every task, solution passes every task" if ok else f"✗ {lab.id}")
         return 0 if ok else 1
 
-    ok = True
+    ok = not lost
     for ch in lab.chapters:
         for label, src, want in (("starter", lab.starter_dir, False), ("solution", folder / "solution", True)):
             res = checker.check_folder(lab, ch.id, src, user_id=0)

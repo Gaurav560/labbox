@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlmodel import Session, col, select
 
 from . import engagement, llm_gateway
+from .db import give_back
 from .labs import LabConfig, LabError
 from .models import DesignAnswer
 
@@ -164,6 +165,7 @@ async def grade(session: Session, user_id: int, lab: LabConfig, chapter_id: str,
     step = steps[step_index]
     crits = rubric(lab).get(chapter_id, {})
     results = []
+    give_back(session)  # the model takes seconds for every question
     for q in step.questions:
         cr = await _grade_one(user_id, lab, q.text, (answers.get(q.id) or "")[:MAX_ANSWER_CHARS], crits.get(q.id, []))
         results.append(QuestionResult(id=q.id, score=sum(c.score for c in cr), max=sum(c.max for c in cr), criteria=cr))

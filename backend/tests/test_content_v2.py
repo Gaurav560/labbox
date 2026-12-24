@@ -410,3 +410,19 @@ def test_an_unlisted_lab_stays_only_for_learners_with_progress(client: TestClien
     real = lab_routes.task_states
     monkeypatch.setattr(lab_routes, "task_states", lambda s, u, l: {"first": True} if l.id == "python-basics" else real(s, u, l))
     assert "python-basics" in {x["id"] for x in client.get("/api/labs", headers=h).json()}
+
+
+def test_a_check_that_runs_out_of_time_says_which_task_was_fine():
+    """Before 24 December every task of the chapter read "Timed out", also the one the learner had solved."""
+    from app.checker import FINE_SO_FAR, NEVER_ENDED, NO_RESULT, TaskResult, _out_of_time
+
+    late = "Timed out after 30 seconds (infinite loop?)"
+    fine = TaskResult(task="a", title="A", passed=True, message="Good.")
+    wrong = TaskResult(task="b", title="B", passed=False, message="The total is wrong.", expected="3", actual="4")
+    never = TaskResult(task="c", title="C", passed=False, message=NO_RESULT)
+    a, b, c = _out_of_time([fine, wrong, never], late)
+    assert not a.passed and a.message == FINE_SO_FAR  # a run that was stopped never gives a pass
+    assert (b.message, b.expected) == ("The total is wrong.", "3")
+    assert c.message == late
+    only = _out_of_time([fine, fine], late)  # right answers, and a timer or thread that never ends
+    assert [(r.passed, r.message) for r in only] == [(False, NEVER_ENDED)] * 2

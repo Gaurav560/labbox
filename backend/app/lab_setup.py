@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from sqlmodel import Session
 
 from . import containers, progress, services, shared
+from .db import give_back
 from .labs import Chapter, LabConfig
 from .models import User, Workspace, utcnow
 
@@ -87,6 +88,7 @@ def run_setup(session: Session, user: User, lab: LabConfig, chapter_id: str) -> 
     ws = containers.ensure_workspace(session, user, lab, chapter_id)  # machine and this chapter's services up and ready
     cp = progress.chapter_progress(session, user.id, lab.id, chapter_id)
     ran = False
+    give_back(session)
     with shared.lock(f"{ws.container_name}:setup"):
         session.refresh(cp)
         # A shared system (setup_scope lab) holds one chapter at a time: coming back to a chapter sets it up again.
@@ -95,6 +97,7 @@ def run_setup(session: Session, user: User, lab: LabConfig, chapter_id: str) -> 
         start = machine_start(lab, ws, chapter) if chapter.setup and chapter.setup_every_start else ""
         ended = bool(start) and cp.setup_done and _noted_starts(ws).get(chapter_id) != start
         if chapter.setup and (not cp.setup_done or back or ended):
+            give_back(session)  # a setup may take a minute
             exec_setup(lab, ws, chapter)
             if lab.setup_scope == "lab":
                 try:

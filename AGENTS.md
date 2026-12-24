@@ -126,6 +126,9 @@ standard; the slow checkout and the three short labs folded into bigger courses 
 
 ## Gotchas learned the hard way
 
+- The learner's terminal is an interactive login shell (`/bin/bash -l`), `docker exec <machine> bash -c` is neither: the
+  first gets its PATH from /etc/profile (on a Debian image another one than the image's own), reads aliases, and keeps
+  running after an error. Try a lab's commands with `bash -lc`, or best in the browser (`npm run test:labs`).
 - Vite sometimes serves a stale module after edits ("export not found" in the page). Kill the
   process on port 5173 (`ss -ltnp | grep :5173`) and restart `npm run dev`.
 - Never `pkill -f` with a pattern that also matches your own shell command; it kills your shell.

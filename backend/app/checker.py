@@ -22,6 +22,7 @@ from sqlmodel import Session, col, select
 from . import containers, engagement, progress, services, shared, workspace_files
 from .certificates import CheckCertificate
 from .config import get_settings
+from .db import give_back
 from .labs import CHECKER_IMAGE, LabConfig
 from .models import CheckRun, User, Workspace
 
@@ -34,6 +35,8 @@ OUTPUT_TAIL_CHARS = 4000
 MAX_COPY_BYTES = 50 * 1024 * 1024  # a few programs built with `go build` fit too
 CHECK_PIDS_LIMIT = 1024  # upper bound; a check gets min(this, the lab's own pids_limit)
 NO_RESULT = "Check could not finish this task: the program stopped before it was done. The reason is in Output."
+FINE_SO_FAR = "This one was fine. Check ran out of time at another task, so nothing counts yet: repair that one, then press Check again."
+NEVER_ENDED = "The answer was fine, but the program never ended, so nothing counts yet. Something in it still runs: a loop, a timer, a thread or an open connection."
 
 
 class TaskResult(BaseModel):
@@ -334,9 +337,24 @@ def _run_in_machine(lab: LabConfig, tmp: Path, ws: Workspace, chapter_id: str) -
     return r.output.decode("utf-8", errors="replace"), r.exit_code in (124, 137)
 
 
+def _out_of_time(results: list[TaskResult], late: str) -> list[TaskResult]:
+    """The results of a run that was stopped. A pass from before the stop does not count (a program could print one
+    itself and then never end), but the learner reads which task was fine, which one failed and why, and which one never
+    ended."""
+    fine = NEVER_ENDED if all(r.passed for r in results) else FINE_SO_FAR
+    out = []
+    for r in results:
+        if r.passed:
+            r = r.model_copy(update={"passed": False, "message": fine, "expected": None, "actual": None})
+        elif r.message == NO_RESULT:
+            r = r.model_copy(update={"message": late})
+        out.append(r)
+    return out
+
+
 def _grade(lab: LabConfig, chapter_id: str, user_id: int, folder: Path | None = None, live_ws: Workspace | None = None,
            machine_ws: Workspace | None = None) -> CheckResponse:
-    chapter = lab.chapter(chapter_id)  # 404 if unknown
+    lab.chapter(chapter_id)  # 404 if unknown
     tmp = get_settings().CHECKS_DIR / uuid.uuid4().hex
     started = time.monotonic()
     try:
@@ -352,11 +370,10 @@ def _grade(lab: LabConfig, chapter_id: str, user_id: int, folder: Path | None = 
         shutil.rmtree(tmp, ignore_errors=True)
     duration_ms = int((time.monotonic() - started) * 1000)
 
+    results = parse_results(logs, lab, chapter_id)
     if timed_out:
-        msg = f"Timed out after {lab.check.timeout_seconds} seconds" + ("" if live_ws or machine_ws else " (infinite loop?)")
-        results = [TaskResult(task=t.id, title=t.title, passed=False, message=msg) for t in chapter.tasks]
-    else:
-        results = parse_results(logs, lab, chapter_id)
+        late = f"Timed out after {lab.check.timeout_seconds} seconds" + ("" if live_ws or machine_ws else " (infinite loop?)")
+        results = _out_of_time(results, late)
     return CheckResponse(
         passed_count=sum(r.passed for r in results),
         total_count=len(results),
@@ -404,6 +421,7 @@ def run_check(session: Session, user: User, lab: LabConfig, chapter_id: str, onl
             from . import lab_setup
 
             lab_setup.run_setup(session, user, lab, chapter_id)
+        give_back(session)
         res = check_running(lab, chapter_id, ws)
     else:
         ws = containers.get_workspace(session, user, lab, chapter_id)

@@ -15,7 +15,7 @@ from .. import billing, containers, ide, limits, progress, services, slots
 from ..focus import chapter_focus, step_file, task_focus
 from ..auth import get_current_user
 from ..checker import task_states
-from ..db import get_session
+from ..db import get_session, give_back
 from ..labs import COVER_TYPES, LabConfig, PreviewPort, all_labs, get_lab
 from ..slots import lab_open
 from ..lessons import PublicStep, StepType, public_step, redact_markdown
@@ -281,7 +281,10 @@ async def chapter_focus_route(
     lab's own content are ever opened, never a path sent by the browser."""
     lab = get_lab(lab_id)
     ch = lab.chapter(chapter_id)
-    ws = containers.get_workspace(session, user, lab, chapter_id)  # opening a chapter brings its folder in (plan A)
+    give_back(session)
+    # Opening a chapter brings its folder in (plan A). In a thread: another request may be copying the files right now.
+    ws = await asyncio.to_thread(containers.get_workspace, session, user, lab, chapter_id)
+    give_back(session)
     await asyncio.to_thread(ide.show_chapter, lab, ws, lab.chapter_index(chapter_id))  # VS Code hides later chapters
     await asyncio.to_thread(containers.chapter_services, session, user, lab, chapter_id)  # a database from this chapter on
     folder = Path(ws.volume_path)
@@ -331,7 +334,8 @@ async def step_code_route(
     if not 0 <= step < len(steps):
         raise HTTPException(404, f"Step {step} not found in chapter {chapter_id!r}")
     st = steps[step]
-    folder = Path(containers.get_workspace(session, user, lab, chapter_id).volume_path)
+    folder = Path((await asyncio.to_thread(containers.get_workspace, session, user, lab, chapter_id)).volume_path)
+    give_back(session)
     if st.file and await asyncio.to_thread(step_file, lab, st.file, folder):
         path, start, end = st.file, st.line or 1, st.end_line or st.line or 1
     elif st.task and not st.file:
@@ -389,6 +393,7 @@ class WorkspaceStatus(BaseModel):
 async def workspace_start(
     lab_id: str, user: User = Depends(get_current_user), session: Session = Depends(get_session)
 ) -> WorkspaceStatus:
+    give_back(session)
     ws = await asyncio.to_thread(containers.ensure_workspace, session, user, get_lab(lab_id))
     return WorkspaceStatus(status="running", container=ws.container_name)
 
@@ -416,11 +421,13 @@ async def workspace_status(
     assert user.id is not None
     lab = get_lab(lab_id)
     name = containers.container_name(user.id, lab.id)
+    give_back(session)
     status = await asyncio.to_thread(containers.container_status, name)
     svc: list[ServiceStatus] | None = None
     if lab.services:
-        ws = containers.get_workspace(session, user, lab)
+        ws = await asyncio.to_thread(containers.get_workspace, session, user, lab)
         upto = containers.services_upto(session, user, lab)
+        give_back(session)
         svc = [ServiceStatus(**s) for s in await asyncio.to_thread(services.service_states, lab, ws, upto)]
     reason = await asyncio.to_thread(limits.stop_reason, name) if status != "running" else None
     return WorkspaceStatus(status=status, container=name, services=svc, stopped_reason=reason)

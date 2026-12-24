@@ -7,7 +7,7 @@ from sqlmodel import Session
 from .. import billing, containers, design, engagement, lab_setup, progress, tutor
 from ..slots import lab_open
 from ..auth import get_current_user
-from ..db import get_session
+from ..db import get_session, give_back
 from ..labs import LabConfig, get_lab
 from ..models import User
 
@@ -132,6 +132,7 @@ async def setup(
     """Called when a chapter opens: starts the machine if needed and runs the chapter's setup once."""
     lab = get_lab(lab_id)
     lab.chapter(chapter_id)
+    give_back(session)
     return await asyncio.to_thread(lab_setup.run_setup, session, user, lab, chapter_id)
 
 
@@ -144,7 +145,7 @@ async def ask_tutor(
     lab = get_lab(lab_id)
     lab.task(chapter_id, task_id)  # 404 if unknown
     billing.require_task(user, lab, chapter_id, task_id)
-    ws = containers.get_workspace(session, user, lab, chapter_id)
+    ws = await asyncio.to_thread(containers.get_workspace, session, user, lab, chapter_id)
     return await tutor.ask(session, user.id, lab, chapter_id, task_id, body.question, ws)
 
 
@@ -157,7 +158,7 @@ async def review_code(
     lab = get_lab(lab_id)
     lab.task(chapter_id, task_id)
     billing.require_task(user, lab, chapter_id, task_id)
-    ws = containers.get_workspace(session, user, lab, chapter_id)
+    ws = await asyncio.to_thread(containers.get_workspace, session, user, lab, chapter_id)
     return await tutor.review(session, user.id, lab, chapter_id, task_id, ws)
 
 

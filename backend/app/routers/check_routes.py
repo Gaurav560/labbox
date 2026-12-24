@@ -9,7 +9,7 @@ from .. import billing, certificates, checker, limits, metrics, shared
 from ..config import get_settings
 from ..slots import lab_open
 from ..auth import get_current_user
-from ..db import get_session
+from ..db import get_session, give_back
 from ..labs import get_lab
 from ..models import User
 
@@ -35,7 +35,7 @@ async def check(
     async with checker.check_slot(user.id):
         started = time.monotonic()
         try:
-            session.commit()  # its database connection goes back while the check waits in line
+            give_back(session)  # its database connection, while the check waits in line
             out = await checker.in_line(checker.run_check, session, user, lab, body.chapter_id, only)
         except Exception:
             metrics.count("labbox_checks_total", result="error")

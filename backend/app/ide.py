@@ -206,7 +206,7 @@ def start(lab: LabConfig, ws: Workspace) -> None:
     if not for_lab(lab):
         return
     c = containers.client().containers.get(ws.container_name)
-    r = c.exec_run(_command(ws), user=containers.exec_user(lab), environment={"HOME": "/home/learner"})
+    r = c.exec_run(_command(ws), user=containers.exec_user(lab), environment={"HOME": "/home/learner", **containers.PLAIN_BANG})
     if r.exit_code != 0:
         log.warning("VS Code did not start in %s: %s", ws.container_name, r.output.decode(errors="replace")[-300:])
 

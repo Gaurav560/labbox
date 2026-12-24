@@ -7,14 +7,16 @@ import socket
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import checker, containers
+from app import checker, containers, lab_setup, limits, services
 from app.config import get_settings
 from app.db import engine
+from app.labs import get_lab
 from app.main import app
 
 LAB = "python-basics"
@@ -76,6 +78,48 @@ def test_open_terminals_hold_no_thread_and_no_database_connection(monkeypatch):
             assert sockets[0].receive_json() == {"type": "exit"}
 
     within(60, body)
+
+
+@pytest.mark.skipif(not _PG, reason="SQLite needs no connection pool")
+def test_machines_that_start_hold_no_database_connection(monkeypatch):
+    """A class opens its lab together: every page asks for the setup (which starts the machine), the file to show and a
+    terminal, and all of them wait for the machine. A worker has 30 connections for everything the site does."""
+    asked: list[int] = []
+
+    def slow(*args, **kwargs):  # Docker at work
+        time.sleep(0.4)
+        asked.append(engine.pool.checkedout())
+        return False
+
+    monkeypatch.setattr(containers, "container_status", lambda name: "missing")
+    monkeypatch.setattr(containers, "_get", lambda name: None)
+    monkeypatch.setattr(containers, "_create", slow)
+    monkeypatch.setattr(services, "ensure_services", slow)
+    monkeypatch.setattr(limits, "make_room", lambda *a: [])
+    monkeypatch.setattr(limits, "check_server_memory", lambda: None)
+    monkeypatch.setattr(lab_setup, "exec_setup", slow)
+
+    def body() -> None:
+        with TestClient(app) as client:
+            first = get_lab(LAB).chapters[0]  # the labs are loaded when the app starts
+            monkeypatch.setattr(first, "setup", ["true"])
+            tokens = [client.post("/api/auth/signup", json={"username": f"many{uuid.uuid4().hex[:8]}", "password": "secret123"}).json()["token"]
+                      for _ in range(6)]
+            client.cookies.clear()
+
+            def ask(token: str, what: str) -> int:
+                headers = {"Authorization": f"Bearer {token}"}
+                if what == "start":
+                    return client.post(f"/api/labs/{LAB}/workspace/start", headers=headers).status_code
+                return client.post(f"/api/labs/{LAB}/chapters/{first.id}/{what}", headers=headers, json={}).status_code
+
+            with ThreadPoolExecutor(18) as class_:
+                codes = list(class_.map(lambda job: ask(*job), [(t, w) for t in tokens for w in ("setup", "focus", "start")]))
+            assert codes == [200] * 18
+
+    within(90, body)
+    assert len(asked) >= 18  # six machines: services, container, setup
+    assert max(asked) <= 5, asked  # eighteen requests wait; the connections in use are those of a moment
 
 
 def test_checks_wait_in_line(monkeypatch):

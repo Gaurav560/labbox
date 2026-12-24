@@ -24,3 +24,15 @@ def test_the_login_never_reaches_a_learners_app_and_an_app_cannot_set_it():
                                         ("set-cookie", "labbox_csrf=x"), ("set-cookie", "labbox_preview=x"),
                                         ("set-cookie", "other=3")])
     assert preview._their_set_cookies(resp) == ["theirs=2; Path=/", "other=3"]
+
+
+def test_an_app_that_forbids_frames_still_shows_in_the_preview_tab():
+    """Helmet (Express) and Spring Security send these on every answer; the Preview tab is a frame (24 December)."""
+    from app.preview import _framable
+
+    helmet = {"X-Frame-Options": "SAMEORIGIN", "Content-Type": "text/html",
+              "Content-Security-Policy": "default-src 'self';base-uri 'self';frame-ancestors 'self';script-src 'self'"}
+    assert _framable(helmet) == {"Content-Type": "text/html", "Content-Security-Policy": "default-src 'self'; base-uri 'self'; script-src 'self'"}
+    assert _framable({"x-frame-options": "DENY", "content-security-policy": "frame-ancestors 'none'"}) == {}
+    assert _framable({"content-security-policy": "frame-ancestors 'none'; img-src *, script-src 'self'"}) == {
+        "content-security-policy": "img-src *, script-src 'self'"}

@@ -25,6 +25,7 @@ from sqlmodel import Session, select
 
 from . import ide, services, shared, workspace_files
 from .config import get_settings
+from .db import give_back
 from .labs import LabConfig, get_lab
 from .models import ChapterProgress, TaskProgress, User, Workspace, utcnow
 
@@ -415,7 +416,7 @@ def touch(session: Session, ws: Workspace, force: bool = True) -> None:
         return
     ws.last_active_at = now
     session.add(ws)
-    session.commit()
+    give_back(session)
 
 
 # ---------- containers ----------
@@ -526,6 +527,7 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: s
         limits.check_disk(user.id, fresh=True)
         limits.check_service_data(lab, ws)
         limits.make_room(session, user.id, lab)
+    give_back(session)  # from here on it waits: for the learner's other requests, then for Docker
     with shared.lock(ws.container_name):
         # Touch under the lock so the reaper's re-check sees this visit and does not stop us.
         touch(session, ws)
@@ -579,6 +581,7 @@ def chapter_services(session: Session, user: User, lab: LabConfig, chapter_id: s
         return
     ws = get_workspace(session, user, lab)
     upto = services_upto(session, user, lab, chapter_id)
+    give_back(session)
     if container_status(ws.container_name) != "running" or services.all_running(lab, ws, upto):
         return  # it starts with the machine, or is already up
     with shared.lock(ws.container_name):
@@ -598,6 +601,7 @@ def stop_group(session: Session, user: User, lab: LabConfig) -> str:
     from . import limits
 
     ws = get_workspace(session, user, lab)
+    give_back(session)
     with shared.lock(ws.container_name):
         stop_workspace(ws.container_name)
         services.stop_services(lab, ws)
@@ -675,6 +679,7 @@ def upgrade_for_ide(session: Session, user: User, lab: LabConfig) -> None:
     if not ide.for_lab(lab):
         return
     ws = get_workspace(session, user, lab)
+    give_back(session)
     with shared.lock(ws.container_name):
         c = _get(ws.container_name)
         if c is None:
@@ -689,6 +694,7 @@ def upgrade_for_ide(session: Session, user: User, lab: LabConfig) -> None:
 def reset_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
     """Delete the container and all files, re-seed starter files, start a new container."""
     ws = get_workspace(session, user, lab)
+    give_back(session)
     with shared.lock(ws.container_name):
         c = _get(ws.container_name)
         if c is not None:
@@ -795,6 +801,11 @@ def exec_with_input(container: str, cmd: list[str], data: bytes, user: str = "ro
 # ---------- interactive shell (used by terminal.py) ----------
 
 
+# An interactive bash reads "!" inside double quotes as a line of its history: python3 -c "print('Hello!')" ended with
+# "event not found". Empty histchars switch that off, in the terminal and in VS Code's (ide.start).
+PLAIN_BANG = {"histchars": ""}
+
+
 def open_shell(lab: LabConfig, ws: Workspace) -> tuple[str, socket.socket, str]:
     """Start a login shell with a TTY in the workspace container.
 
@@ -813,7 +824,7 @@ def open_shell(lab: LabConfig, ws: Workspace) -> tuple[str, socket.socket, str]:
         tty=True,
         user=exec_user(lab),
         workdir=lab.workspace.mount_path,
-        environment={"TERM": "xterm-256color", "HOME": "/home/learner"},
+        environment={"TERM": "xterm-256color", "HOME": "/home/learner", **PLAIN_BANG},
     )["Id"]
     sock = api.exec_start(exec_id, tty=True, socket=True)
     raw: socket.socket = sock._sock  # docker-py wraps the real socket

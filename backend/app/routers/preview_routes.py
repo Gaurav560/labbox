@@ -9,7 +9,7 @@ from .. import containers, ide, ide_origin, preview
 from ..slots import lab_open
 from ..auth import get_current_user, is_https
 from ..config import get_settings
-from ..db import get_session
+from ..db import get_session, give_back
 from ..labs import PreviewPort, get_lab
 from ..models import User, Workspace
 
@@ -95,6 +95,7 @@ async def open_ide(lab_id: str, response: Response, user: User = Depends(get_cur
     if not ide.for_lab(lab):
         return IdeInfo(available=False)
     assert user.id is not None
+    give_back(session)
     await asyncio.to_thread(containers.upgrade_for_ide, session, user, lab)
     ws = await asyncio.to_thread(containers.ensure_workspace, session, user, lab)
     await asyncio.to_thread(ide.start, lab, ws)

@@ -19,6 +19,9 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - Checks wait in line (`CHECKS_AT_ONCE`, one per processor and worker): 30 learners pressing Check in the same moment all
   got their result, on a very busy computer, and other pages answered in half a second meanwhile. Short waiting work has 64
   threads per worker (`BLOCKING_THREADS`).
+- A machine that starts, a chapter setup, a check and a tutor's answer hold no database connection while they wait
+  (`db.give_back`). A worker has 30, and a page that opens a lab waits in three requests: a class with a slow lab could have
+  stopped the whole site for half a minute. Three routes that copied starter files on the event loop do it in a thread now.
 - Check after `mvn package`: the jar in `target/` made every later Check fail with "workspace is larger than 20 MB".
   Build folders stay out of the copy now, and the limit is 50 MB with a message that names the largest files.
 - The terminal no longer traps a learner in `less`: `PAGER=cat` in every lab machine.
@@ -47,6 +50,17 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - `labbox test-lab <lab> --chapters a,b` tests only the named chapters.
 - `npm run test:labs` (frontend) does every chapter of every lab in a real browser, as a learner: opens it, walks through
   every scene, saves the solution, runs its commands in the terminal, presses Check.
+- **Postgres on call: chapters 15, 17 and 18 could not be done in the terminal** (also on the live site until the next
+  release). The terminal is a login shell, the lab's image is based on Debian, and Debian's /etc/profile gives a login shell
+  another PATH: `pgbouncer` and `pg_ctl` were "command not found". The tests ran the same commands through `docker exec`,
+  which finds them; only the test in a real browser showed it. Repaired in the image. `labbox test-lab` compares the two
+  paths now, for every lab, and runs what a learner runs in a login shell too. The other 31 labs had no such difference.
+- A `!` inside double quotes works in the terminal: `python3 -c "print('Hello!')"` ended with "event not found", because an
+  interactive bash looks for it in its history (Python from zero, chapter 9, had such a command). Off in both terminals.
+- The Preview tab stayed empty for apps that forbid frames, as helmet and Spring Security do by default: the proxy drops
+  that rule from the learner's app (who may show the preview is LabBox's own rule, and that one stays).
+- A check that runs out of time names the task that never ended; the others say whether they were fine, or what was wrong.
+  Before, every task of the chapter read "Timed out". Nothing passes in a run that was stopped.
 - Quiz options may be reordered by a release: a stored wrong pick never switches off the option that is right today.
 - Listing machines no longer fails when another learner's machine is removed at that moment.
 - A chapter whose setup takes minutes (Kubernetes) says so instead of "a few seconds".
