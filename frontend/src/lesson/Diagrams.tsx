@@ -2234,15 +2234,15 @@ function L4jBigramChain() {
 }
 
 function L4jGrounding() {
-  // Still (owner, 26 November): chapter 11's real answers at temperature 0, against timetable.txt.
+  // Still (owner, 26 November): chapter 11's real answers at temperature 0 (December 2026, gpt-6-luna), against timetable.txt.
   const rows: [string, string, BoxTone][] = [
-    ["Ghat Express leaves Pune?", "no facts: 6:00 AM (wrong); with facts: 07:15; true: 07:15", "highlight"],
-    ["Pune to Karjat fare?", "no facts: check the website; with facts: Rs 140; true: Rs 140", "plain"],
-    ["Konkan Breeze on Tuesdays?", "no facts: yes (wrong); with facts: no; true: no", "highlight"],
+    ["Ghat Express leaves Pune?", "no facts: \"I don't have the timetable\"; with facts: 07:15", "plain"],
+    ["Do children need a ticket?", "no facts: yes (wrong); with facts: under 5 travel free", "highlight"],
+    ["Can my dog travel with me?", "no facts: yes (invented); with facts: I don't know", "highlight"],
     ["wifi on the Monsoon Mail?", "with facts: I don't know (it is not in the facts)", "copy"],
   ];
   return (
-    <Svg viewBox="0 0 440 300" label="Without facts the model said 6:00 AM and yes for Tuesdays, both wrong; with the timetable in the prompt it said 07:15, Rs 140, no, and I don't know for wifi">
+    <Svg viewBox="0 0 440 300" label="Without facts the model admitted that it had no timetable, but it said children need a ticket, which is wrong, and invented a rule for dogs; with the timetable in the prompt it said 07:15, children under 5 travel free, and I don't know for dogs and wifi">
       {rows.map(([q, detail, tone], i) => {
         const y = 4 + i * 66;
         return (
@@ -2253,22 +2253,22 @@ function L4jGrounding() {
           </g>
         );
       })}
-      <text className="dg-note" x={8} y={290}>Temperature 0: the same wrong answers on every run, days apart.</text>
+      <text className="dg-note" x={8} y={290}>Temperature 0: the wrong answer about children came 10 times of 10.</text>
     </Svg>
   );
 }
 
 function L4jStructured() {
-  // Still (owner, 26 November): chapter 15's real extraction, run twice with the same result.
+  // Still (owner, 26 November): chapter 15's real extraction (December 2026, gpt-6-luna), the same result on every run.
   const rows: [string, string, BoxTone][] = [
-    ["the passenger's message", "3 tickets from Pune to Karjat this coming Saturday", "plain"],
+    ["the passenger's message", "Pune to Ratnagiri, the day after the last Thursday of February", "plain"],
     ["the JSON schema, strict", "from, to, date (YYYY-MM-DD), passengers", "accent"],
-    ["the model's JSON", "{\"from\":\"Pune\",\"to\":\"Karjat\",\"date\":\"2026-11-26\",\"passengers\":3}", "plain"],
-    ["a TripRequest record", "trip.passengers() + 1 = 4", "copy"],
-    ["but the date", "2026-11-26 is a Thursday; Saturday is 2026-11-28", "highlight"],
+    ["the model's JSON", "{ ..., \"date\": \"2027-03-01\", \"passengers\": 2 }", "plain"],
+    ["a TripRequest record", "to=Ratnagiri, date=2027-03-01, passengers=2", "copy"],
+    ["but the date", "that Thursday is 2027-02-25, so the trip is on 2027-02-26", "highlight"],
   ];
   return (
-    <Svg viewBox="0 0 440 374" label="The message goes to the model with a strict schema; the JSON fits the schema and becomes a TripRequest, but the date it chose is a Thursday, not Saturday">
+    <Svg viewBox="0 0 440 374" label="The message goes to the model with a strict schema; the JSON fits the schema and becomes a TripRequest, but the date it chose, 1 March, is wrong: the day after the last Thursday of February 2027 is 26 February">
       {rows.map(([title, detail, tone], i) => {
         const y = 4 + i * 74;
         return (
@@ -2521,16 +2521,16 @@ function NPlusOne() {
 }
 
 function L4jHttpCall() {
-  // Still (owner, 26 November): chapter 7's real call, from the program and the gateway's log.
+  // Still (owner, 26 November): chapter 7's real call (December 2026, gpt-6-luna), from the program and the gateway's log.
   const rows: [string, string, BoxTone][] = [
     ["Setu builds the JSON body", "model ai-chat; a system and a user message", "plain"],
     ["POST $OPENAI_BASE_URL/chat/completions", "Authorization: Bearer (your lab key), HTTP/1.1", "accent"],
     ["the LabBox gateway", "checks the budget, adds max_tokens 1024 and the real key", "accent"],
-    ["OpenAI: gpt-4o-mini-2024-07-18", "reads 62 tokens, writes 55", "copy"],
+    ["OpenAI: gpt-6-luna", "reads 61 tokens, writes 40", "copy"],
     ["JSON back to Setu", "choices[0].message.content; finish_reason stop", "plain"],
   ];
   return (
-    <Svg viewBox="0 0 440 374" label="Setu builds a JSON body, posts it with its lab key to the gateway, the gateway forwards it to gpt-4o-mini with the real key, and the JSON answer comes back">
+    <Svg viewBox="0 0 440 374" label="Setu builds a JSON body, posts it with its lab key to the gateway, the gateway forwards it to gpt-6-luna with the real key, and the JSON answer comes back">
       {rows.map(([title, detail, tone], i) => {
         const y = 4 + i * 74;
         return (
@@ -2547,13 +2547,13 @@ function L4jHttpCall() {
 }
 
 function L4jAiService() {
-  // Still (owner, 26 November): chapter 13's real call, from the program and the gateway's log.
+  // Still (owner, 26 November): chapter 13's real call (December 2026, gpt-6-luna), from the program and the gateway's log.
   const rows: [string, string, BoxTone][] = [
     ["setu.chat(\"Hello!\")", "your code calls the interface", "plain"],
-    ["the proxy: jdk.proxy3.$Proxy28", "made by the JDK at run time; nobody wrote it", "accent"],
+    ["the proxy: jdk.proxy3.$Proxy29", "made by the JDK at run time; nobody wrote it", "accent"],
     ["reads @SystemMessage(fromResource=...)", "setu-system.txt, sent with its final newline", "accent"],
     ["builds the messages, calls the ChatModel", "system: the file's text; user: Hello!", "copy"],
-    ["converts the answer", "a String: Hello! I'm Setu, the help desk assistant ...", "plain"],
+    ["converts the answer", "a String: Hello! I'm Setu, Sahyadri Rail's help desk ...", "plain"],
   ];
   return (
     <Svg viewBox="0 0 440 374" label="A call to setu.chat goes to a proxy made at run time; it reads the annotation, builds the system and user messages, calls the ChatModel and returns the answer as a String">
@@ -2573,16 +2573,16 @@ function L4jAiService() {
 }
 
 function L4jToolCall() {
-  // Still (owner, 26 November): chapter 19's real exchange, from the gateway's log.
+  // Still (owner, 26 November): chapter 19's real exchange (December 2026, gpt-6-luna), from the gateway's log.
   const rows: [string, string, BoxTone][] = [
     ["the question + the tool descriptions", "3 tickets Pune to Karjat this coming Saturday", "plain"],
-    ["model call 1 (194 tokens in): no text", "asks for nextDate(SATURDAY) and fare(Karjat)", "accent"],
-    ["LangChain4j runs your Java", "2026-11-28 and 140", "copy"],
-    ["model call 2 (263 tokens in)", "the results are in the conversation now", "accent"],
-    ["the answer", "Saturday is November 28, 2026; 3 tickets cost Rs 420", "plain"],
+    ["model call 1 (274 tokens in): no text", "asks for nextDate(SATURDAY); Java answers 2026-12-26", "accent"],
+    ["model call 2 (311 tokens in): no text", "asks for fare(Karjat); Java answers 140", "accent"],
+    ["model call 3 (340 tokens in)", "both results are in the conversation now", "accent"],
+    ["the answer", "Saturday is December 26, 2026; 3 tickets cost Rs 420", "copy"],
   ];
   return (
-    <Svg viewBox="0 0 440 374" label="The model asks for two tools in one reply, Java runs them and returns 2026-11-28 and 140, and the second model call writes the answer with the right date and Rs 420">
+    <Svg viewBox="0 0 440 374" label="The model asks for the date tool and Java answers 2026-12-26; it asks for the fare tool and Java answers 140; the third call writes the answer with the right date and Rs 420">
       {rows.map(([title, detail, tone], i) => {
         const y = 4 + i * 74;
         return (
@@ -2599,17 +2599,17 @@ function L4jToolCall() {
 }
 
 function L4jRag() {
-  // Still (owner, 26 November): chapter 23's real run, piece count, scores and tokens from the gateway's log.
+  // Still (owner, 26 November): chapter 23's real run (December 2026, gpt-6-luna), piece count, scores and tokens from the gateway's log.
   const once: string[] = ["5 files", "12 pieces", "412 tokens"];
   const ask: [string, BoxTone][] = [
     ["\"Can I bring my guitar?\" embedded: 6 tokens", "plain"],
     ["best piece 0.711: \"Musical instruments up to 1.5 m...\"", "accent"],
     ["next best 0.641: below 0.7, left out", "plain"],
-    ["1 piece + question + rules: 107 tokens in", "plain"],
+    ["1 piece + question + rules: 106 tokens in", "plain"],
     ["\"Yes ... up to 1.5 metres ... free\"", "copy"],
   ];
   return (
-    <Svg viewBox="0 0 440 452" label="Indexing once: five files of 1,772 characters became 12 pieces, embedded in one call of 412 tokens. For the guitar question: the question is embedded, the musical instruments piece scores 0.711, the next 0.641 is left out, the request is 107 tokens, and the answer quotes the 1.5 metre rule">
+    <Svg viewBox="0 0 440 452" label="Indexing once: five files of 1,772 characters became 12 pieces, embedded in one call of 412 tokens. For the guitar question: the question is embedded, the musical instruments piece scores 0.711, the next 0.641 is left out, the request is 106 tokens, and the answer quotes the 1.5 metre rule">
       <text className="dg-label" x={8} y={18}>indexing, once</text>
       {once.map((t, i) => (
         <g key={t}>
@@ -2630,14 +2630,14 @@ function L4jRag() {
 }
 
 function L4jSequence() {
-  // Still (owner, 26 November): chapter 27's real run, the scope after each step; tokens from the gateway's log.
+  // Still (owner, 26 November): chapter 27's real run (December 2026, gpt-6-luna), the scope after each step; tokens from the gateway's log.
   const steps: [string, string, string, BoxTone][] = [
     ["desk.handle(message)", "", "message", "plain"],
-    ["classifier", "56 in, 2 out", "message, topic = REFUND", "accent"],
-    ["writer", "270 in, 24 out", "message, topic, reply", "copy"],
+    ["classifier", "55 in, 5 out", "message, topic = REFUND", "accent"],
+    ["writer", "269 in, 20 out", "message, topic, reply", "copy"],
   ];
   return (
-    <Svg viewBox="0 0 440 276" label="The refund message: the workflow puts message in the scope; the classifier, 56 tokens in and 2 out, adds topic REFUND; the writer, 270 tokens in and 24 out, reads both and adds reply, which the workflow returns">
+    <Svg viewBox="0 0 440 276" label="The refund message: the workflow puts message in the scope; the classifier, 55 tokens in and 5 out, adds topic REFUND; the writer, 269 tokens in and 20 out, reads both and adds reply, which the workflow returns">
       <text className="dg-label" x={8} y={18}>step</text>
       <text className="dg-label" x={218} y={18}>the scope afterwards</text>
       {steps.map(([step, cost, scope, tone], i) => {
@@ -2657,15 +2657,15 @@ function L4jSequence() {
 }
 
 function L4jWorkflow() {
-  // Still (owner, 26 November): chapter 28's real run, one row per model call, from the trace.
+  // Still (owner, 26 November): chapter 28's real runs (December 2026, gpt-6-luna), from the trace.
   const runs: [string, [string, BoxTone][]][] = [
-    ["refund question: 3 calls", [["classify", "plain"], ["refund desk", "accent"], ["score 0.8+", "copy"]]],
-    ["timetable question: 3 calls", [["classify", "plain"], ["timetable desk", "accent"], ["score 0.8+", "copy"]]],
-    ["bad reply, loop only: 3 calls", [["score: low", "highlight"], ["edit", "accent"], ["score 0.8", "copy"]]],
+    ["refund question: 5 calls", [["classify", "plain"], ["refund desk", "accent"], ["0.5, edit, 0.9", "copy"]]],
+    ["timetable question: 3 calls", [["classify", "plain"], ["timetable desk", "accent"], ["score 1.0", "copy"]]],
+    ["bad reply, loop only: 3 calls", [["score 0.0", "highlight"], ["edit", "accent"], ["score 0.9", "copy"]]],
     ["strict scorer, ceiling 3: 6 calls", [["score, edit", "highlight"], ["score, edit", "highlight"], ["score, edit: stop", "highlight"]]],
   ];
   return (
-    <Svg viewBox="0 0 440 352" label="Real runs: the refund and timetable questions each took three calls, classify, desk and one passing score; the bad reply took score, edit and a passing score; a scorer that could never pass stopped after three rounds of score and edit, six calls">
+    <Svg viewBox="0 0 440 352" label="Real runs: the refund question took five calls: classify, desk, a score of 0.5, an edit and a score of 0.9; the timetable question took three; the bad reply took score, edit and a passing score; a scorer that could never pass stopped after three rounds of score and edit, six calls">
       {runs.map(([title, cells], r) => {
         const y = 6 + r * 82;
         return (
@@ -2686,24 +2686,24 @@ function L4jWorkflow() {
 }
 
 function L4jStreaming() {
-  // Still (owner, 26 November): chapter 16's measured run (56 pieces; first after 905 ms, all after 2103 ms).
-  const x0 = 96, px = 130; // 130 px a second
+  // Still (owner, 26 November): chapter 16's measured run (December 2026, gpt-6-luna: 39 pieces; first after 1116 ms, all after 1576 ms).
+  const x0 = 96, px = 180; // 180 px a second
   const t = (sec: number) => x0 + sec * px;
   return (
-    <Svg viewBox="0 0 440 250" label="Without streaming the screen stays empty until 2.1 seconds; with streaming the first piece arrives at 0.9 seconds and the rest follow until 2.1 seconds">
-      {[0, 1, 2].map((sec) => (
+    <Svg viewBox="0 0 440 250" label="Without streaming the screen stays empty until 1.6 seconds; with streaming the first piece arrives at 1.1 seconds and the rest follow until 1.6 seconds">
+      {[0, 0.5, 1, 1.5].map((sec) => (
         <g key={sec}>
           <line className="dg-arrow" x1={t(sec)} y1={30} x2={t(sec)} y2={186} strokeDasharray="3 4" />
           <text className="dg-note" x={t(sec) - 8} y={206}>{sec} s</text>
         </g>
       ))}
       <text className="dg-label" x={8} y={66}>no stream</text>
-      <Box x={t(0)} y={44} w={2.103 * px} h={34} label="empty box" />
-      <Box x={t(2.103)} y={44} w={40} h={34} label="all" tone="copy" />
+      <Box x={t(0)} y={44} w={1.576 * px} h={34} label="empty box" />
+      <Box x={t(1.576)} y={44} w={40} h={34} label="all" tone="copy" />
       <text className="dg-label" x={8} y={136}>stream</text>
-      <Box x={t(0)} y={114} w={0.905 * px} h={34} label="empty" />
-      <Box x={t(0.905)} y={114} w={1.198 * px} h={34} label="56 pieces arrive" tone="copy" />
-      <text className="dg-note" x={8} y={236}>Same total time; the passenger starts reading after 0.9 s.</text>
+      <Box x={t(0)} y={114} w={1.116 * px} h={34} label="empty" />
+      <Box x={t(1.116)} y={114} w={0.46 * px} h={34} label="39 pieces" tone="copy" />
+      <text className="dg-note" x={8} y={236}>Same total time; the passenger starts reading after 1.1 s.</text>
     </Svg>
   );
 }
@@ -2731,13 +2731,13 @@ function L4jMemoryWindow() {
 }
 
 function L4jRouting() {
-  // Still (owner, 26 November): chapter 24's real routed run, max_tokens and token counts from the gateway's log.
+  // Still (owner, 26 November): chapter 24's real routed run (December 2026, gpt-6-luna), max_tokens and token counts from the gateway's log.
   const rows: [string, string, string, BoxTone][] = [
-    ["\"Hi!\" (3 characters)", "simple: max 60 tokens", "9 in, 9 out", "plain"],
-    ["complaint (197 characters)", "complex: max 400 tokens", "52 in, 274 out", "accent"],
+    ["\"Hi!\" (3 characters)", "simple: max 60 tokens", "8 in, 12 out", "plain"],
+    ["complaint (196 characters)", "complex: max 400 tokens", "51 in, 367 to 400 out", "accent"],
   ];
   return (
-    <Svg viewBox="0 0 440 270" label="The router measured each message: Hi, three characters, went to the simple route with at most 60 tokens and used 9 in and 9 out; the 197-character complaint went to the complex route with at most 400 tokens and used 52 in and 274 out">
+    <Svg viewBox="0 0 440 270" label="The router measured each message: Hi, three characters, went to the simple route with at most 60 tokens and used 8 in and 12 out; the 196-character complaint went to the complex route with at most 400 tokens and used 51 in and between 367 and 400 out">
       <text className="dg-label" x={8} y={18}>one RoutingChatModel, rule: over 120 characters is complex</text>
       {rows.map(([msg, route, used, tone], i) => {
         const y = 32 + i * 116;
@@ -2783,13 +2783,13 @@ function L4jMcpWire() {
 }
 
 function L4jMcp() {
-  // Still (owner, 26 November): chapter 20's real runs, 14 tools against 2, from the gateway's log.
+  // Still (owner, 26 November): chapter 20's real runs, 18 tools against 2 (December 2026, gpt-6-luna), from the gateway's log.
   const left: [string, BoxTone][] = [
-    ["all 14 tools offered", "plain"], ["1,222 tokens in", "plain"], ["search_files by name", "accent"],
-    ["file names only: nothing", "plain"], ["\"no notices\": wrong", "highlight"],
+    ["all 18 tools offered", "plain"], ["8,971 tokens in, 3 calls", "highlight"], ["directory_tree", "accent"],
+    ["read_text_file x 3, at once", "accent"], ["40 min late: right", "copy"],
   ];
   const right: [string, BoxTone][] = [
-    ["2 tools offered", "plain"], ["305 tokens in", "plain"], ["list_directory", "accent"],
+    ["2 tools offered", "plain"], ["2,002 tokens in, 3 calls", "plain"], ["list_directory", "accent"],
     ["read_text_file x 3, at once", "accent"], ["40 min late: right", "copy"],
   ];
   const col = (items: [string, BoxTone][], x: number) => items.map(([t, tone], i) => (
@@ -2799,11 +2799,11 @@ function L4jMcp() {
     </g>
   ));
   return (
-    <Svg viewBox="0 0 440 370" label="With all fourteen filesystem tools the model used search_files on file names, found nothing and answered wrongly; with two tools it listed the folder, read the three notices and answered right, with far fewer tokens">
+    <Svg viewBox="0 0 440 370" label="Both times Setu looked into the folder, read the three notices and answered right; with all eighteen tools the three calls read 8,971 tokens, with two tools 2,002">
       <text className="dg-label" x={8} y={20}>the same question, two tool sets</text>
       {col(left, 8)}
       {col(right, 226)}
-      <text className="dg-note" x={8} y={362}>Fewer tools: safer, cheaper, and here the only right answer.</text>
+      <text className="dg-note" x={8} y={362}>Fewer tools: safer, and here less than a quarter of the tokens.</text>
     </Svg>
   );
 }
@@ -2844,15 +2844,16 @@ function L4jVectorSearch() {
 }
 
 function L4jEval() {
-  // Still (owner, 26 November): chapter 26's real eval runs, full prompt against the prompt without two rules.
+  // Still (owner, 26 November): chapter 26's real eval runs (December 2026, gpt-6-luna), full prompt against the prompt without two rules.
   const rows: [string, string, BoxTone][] = [
-    ["full system message", "6 of 6 passed, 1,418 tokens in", "copy"],    ["two rules removed, run 1", "5 of 6: honest, other words", "plain"],
-    ["two rules removed, run 2", "5 of 6: invented \"no wi-fi\"", "highlight"],
-    ["two rules removed, run 3", "5 of 6: invented \"no wi-fi\"", "highlight"],
-    ["two rules removed, run 4", "5 of 6: honest, other words", "plain"],
+    ["full system message, 10 runs", "6 of 6 every time", "copy"],
+    ["two rules removed, 5 runs", "4 of 6 every time", "highlight"],
+    ["miss 1: a child of 10", "invented: pays the full fare", "highlight"],
+    ["miss 2: the wifi", "honest, in other words", "plain"],
+    ["tokens in, six questions", "1,418 against 1,238", "plain"],
   ];
   return (
-    <Svg viewBox="0 0 440 340" label="With the full system message the golden set passed 6 of 6 at 1,418 tokens in. Without the two rules it scored 5 of 6 in all four runs: twice the model invented that there is no wi-fi, twice it answered honestly in other words that the simple check did not accept">
+    <Svg viewBox="0 0 440 326" label="With the full system message the golden set passed 6 of 6 in ten runs of ten. Without the two rules it passed 4 of 6 in five runs of five: the model invented a rule for a child of 10, and it was honest about the wifi in other words that the simple check did not accept">
       <text className="dg-label" x={8} y={18}>the golden set, same six questions</text>
       {rows.map(([run, result, tone], i) => {
         const y = 30 + i * 54;
@@ -2863,22 +2864,21 @@ function L4jEval() {
           </g>
         );
       })}
-      <text className="dg-note" x={8} y={312}>Without the two rules: 1,244 tokens in.</text>
-      <text className="dg-note" x={8} y={332}>The score caught every run; reading each miss tells which kind.</text>
+      <text className="dg-note" x={8} y={316}>The score caught every run; reading each miss tells which kind.</text>
     </Svg>
   );
 }
 
 function L4jGuardrails() {
-  // Still (owner, 26 November): chapter 25's real run; token counts from the gateway's log.
+  // Still (owner, 26 November): chapter 25's real run (December 2026, gpt-6-luna); token counts from the gateway's log.
   const cols: [number, number, string][] = [[8, 130, "input guardrail"], [152, 136, "the model"], [302, 130, "output guardrail"]];
   const rows: [string, [string, BoxTone][]][] = [
-    ["train question, 42 characters", [["success", "plain"], ["238 tokens in", "plain"], ["success", "plain"]]],
+    ["train question, 42 characters", [["success", "plain"], ["237 tokens in", "plain"], ["success", "plain"]]],
     ["the attack, 379 characters", [["fatal", "highlight"], ["not called: 0", "copy"], ["(skipped)", "plain"]]],
-    ["the note, 111 characters", [["success", "plain"], ["255 tokens in", "plain"], ["number removed", "accent"]]],
+    ["the note, 111 characters", [["success", "plain"], ["254 tokens in", "plain"], ["number removed", "accent"]]],
   ];
   return (
-    <Svg viewBox="0 0 440 262" label="Three real messages: the 42-character train question passes both guardrails at 238 tokens; the 379-character attack is refused by the input guardrail and the model is never called; the 111-character note passes, costs 255 tokens, and the output guardrail removes the mobile number">
+    <Svg viewBox="0 0 440 262" label="Three real messages: the 42-character train question passes both guardrails at 237 tokens; the 379-character attack is refused by the input guardrail and the model is never called; the 111-character note passes, costs 254 tokens, and the output guardrail removes the mobile number">
       {cols.map(([x, , t]) => <text key={t} className="dg-label" x={x + 2} y={18}>{t}</text>)}
       {rows.map(([msg, cells], r) => {
         const y = 30 + r * 70;
@@ -2903,13 +2903,13 @@ function L4jGuardrails() {
 }
 
 function L4jCapstoneGuard() {
-  // Still (owner, 26 November): chapter 30's real runs; the order inside one call, the old guard against the new one.
+  // Still (owner, 26 November): chapter 30's real runs (December 2026, gpt-6-luna); the order inside one call, the old guard against the new one.
   const left: [string, BoxTone][] = [
     ["bicycle question: 59 chars", "plain"], ["embed: 17 tokens", "plain"], ["+ rule-book pieces", "plain"],
     ["old guard: over 300", "highlight"], ["HTTP 400, no chat call", "highlight"],
   ];
   const right: [string, BoxTone][] = [
-    ["guitar question: 59 chars", "plain"], ["embed the question", "plain"], ["+ luggage.txt piece", "plain"],
+    ["guitar question: 59 chars", "plain"], ["embed the question", "plain"], ["+ luggage and pets pieces", "plain"],
     ["new guard: the 59 typed", "accent"], ["answer + sources", "copy"],
   ];
   const col = (items: [string, BoxTone][], x: number) => items.map(([t, tone], i) => (
@@ -2919,7 +2919,7 @@ function L4jCapstoneGuard() {
     </g>
   ));
   return (
-    <Svg viewBox="0 0 440 372" label="Inside one call, retrieval runs before the input guardrail. Chapter 25's guard measured the question plus the rule-book pieces, so a 59-character question about bicycles was refused with HTTP 400 after a 17-token embedding call; the capstone's guard measures only what the passenger typed, so the 59-character guitar question was answered with its source, luggage.txt">
+    <Svg viewBox="0 0 440 372" label="Inside one call, retrieval runs before the input guardrail. Chapter 25's guard measured the question plus the rule-book pieces, so a 59-character question about bicycles was refused with HTTP 400 after a 17-token embedding call; the capstone's guard measures only what the passenger typed, so the 59-character guitar question was answered with its sources, luggage.txt and pets.txt">
       <text className="dg-label" x={8} y={18}>chapter 25's guard</text>
       <text className="dg-label" x={226} y={18}>the capstone's guard</text>
       {col(left, 8)}
@@ -2930,18 +2930,18 @@ function L4jCapstoneGuard() {
 }
 
 function L4jSupervisor() {
-  // Still (owner, 26 November): chapter 29's real run, all seven calls from the gateway's log (tokens in, out).
+  // Still (owner, 26 November): chapter 29's real run (December 2026, gpt-6-luna), all seven calls from the gateway's log (tokens in, out).
   const calls: [string, string, BoxTone][] = [
-    ["planner: call the date agent", "434 in, 26 out", "accent"],
-    ["date agent: asks for nextDate", "139 in, 17 out", "plain"],
-    ["date agent: 2026-11-29", "170 in, 7 out", "plain"],
-    ["planner: call the fare agent", "552 in, 28 out", "accent"],
-    ["fare agent: asks for fare", "155 in, 16 out", "plain"],
-    ["fare agent: 420", "179 in, 2 out", "plain"],
-    ["planner: done, total 840", "667 in, 57 out", "copy"],
+    ["planner: call the date agent", "437 in, 23 out", "accent"],
+    ["date agent: asks for nextDate", "220 in, 20 out", "plain"],
+    ["date agent: 2026-12-27", "257 in, 9 out", "plain"],
+    ["planner: call the fare agent", "545 in, 19 out", "accent"],
+    ["fare agent: asks for fare", "236 in, 19 out", "plain"],
+    ["fare agent: 420", "266 in, 4 out", "plain"],
+    ["planner: done, total 840", "650 in, 44 out", "copy"],
   ];
   return (
-    <Svg viewBox="0 0 440 384" label="Seven real calls: the planner chooses the date agent, which asks for the nextDate tool and returns 2026-11-29; the planner chooses the fare agent, which asks for the fare tool and returns 420; the planner answers done with 840 for two adults. The planner's calls grow from 434 to 667 tokens in">
+    <Svg viewBox="0 0 440 384" label="Seven real calls: the planner chooses the date agent, which asks for the nextDate tool and returns 2026-12-27; the planner chooses the fare agent, which asks for the fare tool and returns 420; the planner answers done with 840 for two adults. The planner's calls grow from 437 to 650 tokens in">
       {calls.map(([what, cost, tone], i) => {
         const y = 4 + i * 50;
         return (
