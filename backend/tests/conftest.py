@@ -45,6 +45,9 @@ os.environ["LABS_DIR"] = str(Path(__file__).resolve().parents[2] / "labs")
 os.environ["ALLOW_SIGNUP"] = "true"
 # Tests make their accounts with a username and password (the live site has this off: Google and GitHub only).
 os.environ["PASSWORD_LOGIN"] = "true"
+# One run makes more accounts from one address than a real network may in an hour (60): the 24 December run was refused at
+# its last files. The limit itself is tested in test_limits.py, with a setting of its own.
+os.environ["SIGNUPS_PER_IP_HOUR"] = "100000"
 # Tests are the unnamed (development) instance, never the live site's (INSTANCE=prod in its own .env).
 os.environ["INSTANCE"] = ""
 os.environ["RELEASE"] = ""
