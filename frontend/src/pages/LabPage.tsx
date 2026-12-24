@@ -81,6 +81,10 @@ function LabWorkspace() {
 
   const [lab, setLab] = useState<LabDetail | null>(null);
   const [chapterId, setChapterId] = useState("");
+  // The chapter on the screen now: an answer that was asked for in another chapter (a Check can take a minute) must not
+  // land in this one.
+  const chapterNow = useRef(chapterId);
+  chapterNow.current = chapterId;
   const [searchParams] = useSearchParams();
   const phone = usePhone();
   const [markdown, setMarkdown] = useState<string | null>(null);
@@ -275,8 +279,10 @@ function LabWorkspace() {
     setProLocked(false);
     setDrawerOpen(false);
     setPredicts({});
+    let left = false; // another chapter was opened before this one had loaded: its lesson comes too late and is not shown
     Promise.all([api.chapter(labId, chapterId), api.chapterProgress(labId, chapterId)])
       .then(([c, p]) => {
+        if (left) return;
         const jump = arrivalStep.current?.chapter === chapterId ? arrivalStep.current.step : null;
         arrivalStep.current = null;
         if (peekPendingOpen(labId)?.chapter === chapterId || !peekPendingOpen(labId)?.chapter) takePendingOpen(labId); // Jarvis's place: done
@@ -292,7 +298,8 @@ function LabWorkspace() {
         setPredicts(Object.fromEntries(Object.entries(p.predicts).map(([k, v]) => [Number(k), v])));
         setDesigns(Object.fromEntries(Object.entries(p.designs ?? {}).map(([k, v]) => [Number(k), v])));
       })
-      .catch((e) => { if (e instanceof ApiError && e.status === 402) setProLocked(true); else toast(errMsg(e)); });
+      .catch((e) => { if (left) return; if (e instanceof ApiError && e.status === 402) setProLocked(true); else toast(errMsg(e)); });
+    return () => { left = true; };
   }, [labId, chapterId, toast]);
 
   // Chapter setup: seed data or an injected incident, once per learner. Also starts the incident timer.
@@ -418,6 +425,7 @@ function LabWorkspace() {
     setPredictBusy(true);
     try {
       const state = await api.predict(labId, chapterId, index, option);
+      if (chapterNow.current !== chapterId) return; // answered, then left: the server has it
       setPredicts((all) => ({ ...all, [index]: state }));
       if (state.xp_awarded?.length) {
         celebrate(state.xp_awarded);
@@ -644,6 +652,8 @@ function LabWorkspace() {
 
   // Switching chapters opens that chapter's code (in VS Code through the backend, in Lite here).
   // A step that is about a file opens that file instead (the effect below), so the two never race.
+  // The Lite editor opens the file asked for last: a late answer for the chapter or step before opens nothing.
+  const focusWish = useRef(0);
   const focusedRef = useRef<string | null>(null);
   useEffect(() => {
     if (status !== "running" || !chapterId || !steps) return;
@@ -651,9 +661,10 @@ function LabWorkspace() {
     if (focusedRef.current === key) return;
     focusedRef.current = key;
     if (hasOwnFile(steps[step])) return;
+    const wish = ++focusWish.current;
     api.chapterFocus(labId, chapterId, useIde).then((f) => {
       refreshTree(); // opening a chapter may have brought its starter folder in (plan A)
-      if (!f.path || useIde) return;
+      if (!f.path || useIde || wish !== focusWish.current) return;
       const path = f.path;
       chapterFileOpened.current = true;
       openFile(path).then(() => revealLine(path, f.line));
@@ -669,9 +680,10 @@ function LabWorkspace() {
     const key = `${chapterId}/${step}/${useIde}`;
     if (stepFocusRef.current === key) return;
     stepFocusRef.current = key;
+    const wish = ++focusWish.current;
     api.chapterFocus(labId, chapterId, useIde, step).then((f) => {
       if (step === 0 || !chapterFileOpened.current) refreshTree(); // a newly reached chapter's folder (plan A)
-      if (!f.path || useIde) return;
+      if (!f.path || useIde || wish !== focusWish.current) return;
       const path = f.path;
       chapterFileOpened.current = true;
       openFile(path).then(() => revealLine(path, f.line, f.end_line ?? undefined));
@@ -813,7 +825,10 @@ function LabWorkspace() {
       // VS Code saves half a second after the last key (files.autoSave, backend/app/ide.py): a quick click on Check waits for it.
       if (useIde) await new Promise((r) => window.setTimeout(r, 700));
       const res = await api.check(labId, chapterId);
-      setResult(res);
+      // They may have opened another chapter meanwhile: its page is left alone, and a short message brings the result.
+      const here = () => chapterNow.current === chapterId;
+      if (here()) setResult(res);
+      else toast(`Check of "${chapter?.title ?? chapterId}": ${res.passed_count} of ${res.total_count} tasks passed`, "info");
       window.dispatchEvent(new CustomEvent("labbox:check-done")); // Jarvis looks again: stuck on this task? (step 2)
       // A live note for Jarvis: what this Check said (components/jarvisScreen.ts).
       const failing = res.results.filter((r) => !r.passed && !(r.task in upcoming));
@@ -831,14 +846,14 @@ function LabWorkspace() {
       celebrate(res.xp_awarded);
       if (res.certificate) setCertNote(res.certificate);
       if (res.xp_awarded?.length) {
-        api.chapterProgress(labId, chapterId).then((p) => setChapterXp(p.xp_earned)).catch(() => {});
+        api.chapterProgress(labId, chapterId).then((p) => { if (here()) setChapterXp(p.xp_earned); }).catch(() => {});
       }
       const detail = await loadLab();
       const now = detail.chapters.find((c) => c.id === chapterId);
       if (!wasDone && now?.tasks.every((t) => t.passed)) {
         confettiBurst();
         const recap = steps?.findIndex((s) => s.type === "recap") ?? -1;
-        if (recap >= 0) goStep(recap);
+        if (recap >= 0 && here()) goStep(recap);
       }
     } catch (e) {
       setDrawerOpen(false);

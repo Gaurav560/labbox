@@ -24,6 +24,9 @@ update it at the end of every session. Earlier, longer versions of it are in git
      that others need come first: the bases (python, java, node, go, rust, checker, docker, kube), then `spring-ai:v2`, then
      `mcp-servers:v3` (needs node:v2 and spring-ai:v2), `langchain4j:v2` (java:v2 and node:v2), `redis-in-practice:v2` before
      `rate-limiter:v3`, and `forward-deployed-engineer:v2` before `evals-and-observability:v2`.
+     `evals-and-observability:v2` was built again on 24 December at 13:12 (its replay server and the expert's labels changed); an older
+     copy of it shows other texts than the lessons. Databases and Phoenix (`arizephoenix/phoenix:version-23.2.0`) come from their
+     registries: `release.sh` fetches them itself.
      **Copy `docker-start-to-ship:v2`, do not let the server build it:** its Dockerfile downloads the newest Trivy database, so an image of
      another day shows other numbers in chapter 19, and Check could refuse the given solution. Whoever builds it anew runs
      `labbox test-lab docker-start-to-ship --no-build --chapters supply-chain,ship` on it.

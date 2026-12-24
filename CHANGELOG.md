@@ -85,6 +85,19 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   that rule from the learner's app (who may show the preview is LabBox's own rule, and that one stays).
 - A check that runs out of time names the task that never ended; the others say whether they were fine, or what was wrong.
   Before, every task of the chapter read "Timed out". Nothing passes in a run that was stopped.
+- **The editor opened the wrong file in 26 chapters** (also on the live site until the next release). LabBox looks for the chapter's
+  task in the learner's files, but only read the first 400 files of a lab. In the three largest courses (Agent security from
+  chapter 16, Evals from chapter 15, MCP in production from chapter 9) that opened a file of chapter 1; Express chapter 3 and
+  Kubernetes chapter 10 opened a neighbour's. The chapter's own folder is searched first now, and a test looks at all 542 chapters.
+- A chapter with a service of its own (Phoenix, Postgres, Redis) showed the right file only when that service had started, up to
+  half a minute later, and a late answer could push away the file of the step that the learner had opened meanwhile. The file is on
+  the screen at once now in both editors (0.06 seconds; the service starts behind it), and the newest wish wins
+  (`tests/test_focus.py`; the browser test of VS Code looks at the folder of the open file).
+- **A slow answer for the chapter before landed in the chapter on the screen.** On a slow connection a learner who went on quickly
+  could read chapter 2's lesson under chapter 3's name; the Lite editor could open the old chapter's file; and a Check that ended
+  after another chapter was opened showed its result there and jumped to that chapter's last steps. Each answer now counts only for
+  the chapter that asked for it; the result of a Check comes as a short message ("Check of ...: 2 of 2 tasks passed"). The
+  leaderboards had the same small fault. New browser tests: `e2e/late-answers.spec.ts` (red on the old pages, green now).
 - Quiz options may be reordered by a release: a stored wrong pick never switches off the option that is right today.
 - Listing machines no longer fails when another learner's machine is removed at that moment.
 - A chapter whose setup takes minutes (Kubernetes) says so instead of "a few seconds".
@@ -149,13 +162,16 @@ corrected; what a whole new chapter would need is in `COURSE_GAPS.md`)
 - **RAG and vector databases**: a capstone that filters before it cuts; a collection that stays on disk, agentic RAG, better questions
   and checked answers.
 - **LangChain**, **LangGraph**, **LangChain4j**, **Spring AI**: today's releases, every answer, count and price captured again with
-  gpt-6-luna; tasks that ask for a decision instead of a copy.
+  gpt-6-luna; tasks that ask for a decision instead of a copy. New steps in all four, for example a PDF as a source and a
+  trace of every call (LangChain), a second model when the first fails and tests without a model (Spring AI).
 - **Build MCP servers** and **MCP in production**: Spring AI 2.1.1 and Java 25; two lessons that taught unsafe code corrected; checks
   that try the safety rules; the MCP Inspector runs in the learner's own machine.
 - **Agent security**: every attack measured again on gpt-6-luna; finished code that was itself unsafe repaired.
 - **Evals and observability**: Phoenix, the screen with the traces, ended in every learner's machine right after its start: it runs
   again (23.2). The last chapter follows its own release rules now. The recorded week stays that of gpt-4o-mini, because the experts'
-  labels belong to those answers, and the lessons say so; live answers come from gpt-6-luna. OpenTelemetry's new instrumentation.
+  labels belong to those answers, and the lessons say so; live answers come from gpt-6-luna. OpenTelemetry's new instrumentation. New
+  steps: labels and experiments on Phoenix's own screens, a dashboard with two weeks on it, a grader for a coding agent, answers that
+  come from a picture or a long document, and a prompt repaired in rounds.
 - **Forward Deployed Engineer**: every command runs from anywhere; the log keeps no names; two designs compared, a security review page,
   a runbook written from real failures, the result in days and rupees.
 

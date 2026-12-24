@@ -2,7 +2,7 @@ from functools import lru_cache
 import asyncio
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlmodel import Session
@@ -15,7 +15,7 @@ from .. import billing, containers, ide, limits, progress, services, shared, slo
 from ..focus import chapter_focus, step_file, task_focus
 from ..auth import get_current_user
 from ..checker import task_states
-from ..db import get_session, give_back
+from ..db import engine, get_session, give_back
 from ..labs import COVER_TYPES, LabConfig, PreviewPort, all_labs, get_lab
 from ..slots import lab_open
 from ..lessons import PublicStep, StepType, public_step, redact_markdown
@@ -272,14 +272,14 @@ class FocusOut(BaseModel):
 
 @router.post("/{lab_id}/chapters/{chapter_id}/focus", response_model=FocusOut, dependencies=[Depends(lab_open)])
 async def chapter_focus_route(
-    lab_id: str, chapter_id: str, body: FocusIn | None = None,
+    lab_id: str, chapter_id: str, later: BackgroundTasks, body: FocusIn | None = None,
     user: User = Depends(get_current_user), session: Session = Depends(get_session),
 ) -> FocusOut:
     """The file and line this chapter (or one of its steps) is about. With ide=true, VS Code opens it
     too (the labbox-defaults extension watches /tmp/labbox-open.json in the machine). A step names
     its file in the lesson (file=, line=); a task step opens its own task's TODO. Only paths from the
     lab's own content are ever opened, never a path sent by the browser."""
-    asked = time.time()
+    asked, user_id = time.time(), user.id
     lab = get_lab(lab_id)
     ch = lab.chapter(chapter_id)
     give_back(session)
@@ -304,9 +304,10 @@ async def chapter_focus_route(
         hit = await asyncio.to_thread(chapter_focus, lab, ch, folder)
     if hit and body and body.ide and ide.for_lab(lab):
         await asyncio.to_thread(_tell_ide, ws.container_name, *hit, end, asked)
-    # A database (or another service) from this chapter on. Last, because it can take half a minute to start: until then
-    # VS Code showed a file of the chapter before (24 December).
-    await asyncio.to_thread(containers.chapter_services, session, user, lab, chapter_id)
+    # A database (or another service) from this chapter on can take half a minute to start. It starts after the answer:
+    # until then both editors showed a file of the chapter before (24 December).
+    if lab.gated_services:
+        later.add_task(_start_services, user_id, lab, chapter_id)
     if not hit:
         return FocusOut()
     path, line = hit
@@ -367,6 +368,13 @@ def _read_lines(lab: LabConfig, folder: Path, path: str) -> list[str] | None:
             except OSError:
                 return None
     return None
+
+
+def _start_services(user_id: int, lab: LabConfig, chapter_id: str) -> None:
+    with Session(engine) as session:  # its own: the request's session is gone once the answer is sent
+        user = session.get(User, user_id)
+        if user:
+            containers.chapter_services(session, user, lab, chapter_id)
 
 
 def _tell_ide(container: str, path: str, line: int, end_line: int | None, asked: float) -> None:

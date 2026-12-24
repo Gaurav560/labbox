@@ -80,10 +80,12 @@ function GroupsView({ which, period }: { which: "teams" | "tracks"; period: Boar
   const [rows, setRows] = useState<GroupRow[] | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    const load = () => (which === "teams" ? teams.board(period) : teams.tracks()).then(setRows).catch(() => setRows([]));
+    let left = false; // another board was opened: a late answer for this one is not shown there
+    const show = (r: GroupRow[]) => { if (!left) setRows(r); };
+    const load = () => (which === "teams" ? teams.board(period) : teams.tracks()).then(show).catch(() => show([]));
     void load();
     const t = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, REFRESH_MS);
-    return () => window.clearInterval(t);
+    return () => { left = true; window.clearInterval(t); };
   }, [which, period, tick]);
   return (
     <>
@@ -284,8 +286,10 @@ export default function LeaderboardPage() {
   const [moved, setMoved] = useState<Set<string>>(new Set());
   const last = useRef<Map<string, number>>(new Map());
 
+  const boardNow = useRef(""); // the board on the screen: a late answer for the one before is not shown
   const load = useCallback((fresh: boolean) => {
     boards.get(kind, period).then((b) => {
+      if (boardNow.current !== `${kind}/${period}`) return;
       // A row whose rank changed since the last refresh glows for a moment (the board is live).
       const before = last.current, now = new Map<string, number>(), changed = new Set<string>();
       for (const r of b.rows) {
@@ -305,10 +309,11 @@ export default function LeaderboardPage() {
     if (view === "league" || view === "teams" || view === "tracks") return;
     setBoard(null);
     last.current = new Map();
+    boardNow.current = `${kind}/${period}`;
     load(true);
     const t = window.setInterval(() => { if (document.visibilityState === "visible") load(false); }, REFRESH_MS);
     return () => window.clearInterval(t);
-  }, [load, view]);
+  }, [load, view, kind, period]);
 
   const views: [View, string][] = [["overall", "Overall"], ["accuracy", "First-try accuracy"],
     ...(user ? [["league", "My league"] as [View, string]] : []), ["teams", "Teams"], ["tracks", "Tracks"]];
