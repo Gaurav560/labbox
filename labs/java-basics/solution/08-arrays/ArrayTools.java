@@ -1,4 +1,6 @@
 // Chapter 8: arrays.
+import java.util.Arrays;
+
 public class ArrayTools {
     public static int max(int[] numbers) {
         if (numbers.length == 0) {
@@ -23,6 +25,6 @@ public class ArrayTools {
 
     public static void main(String[] args) {
         System.out.println(max(new int[] {3, 9, 2}));
-        System.out.println(java.util.Arrays.toString(reversed(new int[] {1, 2, 3})));
+        System.out.println(Arrays.toString(reversed(new int[] {1, 2, 3})));
     }
 }

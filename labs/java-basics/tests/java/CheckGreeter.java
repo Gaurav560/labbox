@@ -14,6 +14,7 @@ public class CheckGreeter {
                 if (got == null) return " It still returns null: return the greeting instead.";
                 String g = String.valueOf(got);
                 if (g.equalsIgnoreCase(want)) return " Only capital letters differ.";
+                if (g.contains("name") && !name.contains("name")) return " The word name stands inside the quotes, so Java shows the word itself. Close the quotes in front of it, and join it with +.";
                 if (g.replaceAll("[^A-Za-z]", "").equals(want.replaceAll("[^A-Za-z]", ""))) return " The words are right: look at the comma, the space and the exclamation mark.";
                 return "";
             }, name);

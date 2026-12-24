@@ -15,7 +15,9 @@ public class CheckDecisions {
             String right = want[i];
             grade.gives(right, got -> {
                 if (got == null) return "";
+                if (got.equals("")) return " It still gives back an empty text: return the grade.";
                 if (String.valueOf(got).strip().equalsIgnoreCase(right)) return " The letters are right: compare capitals and spaces.";
+                if (marks == 95 && got.equals("Invalid")) return " 95 is a good mark, so look at the first if once more. (Does a semicolon stand right behind its brackets? Then its block always runs.)";
                 if (marks == 80 || marks == 60 || marks == 40) return " The edge itself belongs to the better grade: use >= and not >.";
                 if (marks > 100 || marks < 0) return " Marks below 0 and above 100 are no marks at all: test for them first.";
                 if (marks == 95 && (got.equals("B") || got.equals("C"))) return " Java stops at the first condition that is true: test from the highest grade down.";

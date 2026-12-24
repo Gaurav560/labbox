@@ -42,14 +42,17 @@ public class Book {
 }
 ```
 
+(The file goes on: a method `describe()`, which gives back the book as one line of text, and a `main`.)
+
 - **Fields** (`title`, `copies`) are the data every book carries. `private` means only code inside `Book` can touch
-  them; `final` means the title can never change after the book is made.
+  them; `public`, the word you have seen since chapter 1, is the opposite: code in every class may use it. `final` means
+  the title can never change after the book is made.
 - The **constructor** (`public Book(...)`, same name as the class, no return type) sets up a new book. `this.title`
   means "this object's title field", as opposed to the parameter `title`.
 - `borrow()` is a method **without** `static`: it works on one particular book, using that book's own `copies`.
 
 Notice what is missing: the word `static`. Static methods belong to the class; these methods belong to each
-object.
+object. (An object is also called an **instance** of its class, so a method like this is an **instance method**.)
 
 :::picture{name="blueprint-houses"}
 A class is a blueprint and objects are the houses built from it: one plan, each house with its own furniture.
@@ -91,8 +94,12 @@ P.java:2: error: copies has private access in Book
 
 (We put the line `b.copies = 5;` into another class, in a small file `P.java` next to `Book.java`, and compiled it.)
 
-That idea, objects guarding their own data behind methods, is called **encapsulation**. It is why a `Book` can never
-end up with -3 copies, however badly the rest of the program behaves.
+That idea, objects guarding their own data behind methods, is called **encapsulation**. No other class can take one copy
+too many, however badly the rest of the program behaves.
+
+One door still stands open in our `Book`: `new Book("Dune", -3)` is accepted, because the constructor does not look at its
+numbers. A careful constructor refuses such a number with an `if` and a `throw`. The worked example below does that in a
+method, and in a constructor it looks the same.
 :::
 
 :::step{type=concept title="What new really does"}
@@ -118,7 +125,7 @@ it, ask: which line should have put an object in there?
 :::
 
 :::step{type=example title="Worked example: an object that protects itself"}
-A shelf that never holds more than 40 books:
+A shelf that never holds more than 40 books (only to read; it is not in your project):
 
 ```java
 public class Shelf {
@@ -181,7 +188,9 @@ mean: "run this, and if it throws, go on here". Chapter 13 explains them. You ne
 
 The usual slips: subtracting first and checking afterwards, so a refused withdrawal still changed the balance
 (check, throw, and only then change); `amount >= balance`, which refuses taking out exactly everything (allowed:
-the balance may reach 0); or letting a deposit of 0 through.
+the balance may reach 0); letting a deposit of 0 through; or a type in front of the field, `int balance = balance + amount;`.
+That makes a **new** variable called `balance`, which hides the field, and Java stops with `error: variable balance might not
+have been initialized`. The field is there already, so write `balance = ...` without a type.
 :::
 
 :::step{type=concept title="Records: classes for plain data" file="09-classes-and-objects/Where.java" line="2"}
@@ -258,8 +267,10 @@ rounds.
 cd /workspace/09-classes-and-objects && java Point.java
 ```
 
-It prints `5.0` and `1.41` when you are done. Then press **Check**. The usual slip: `Math.round(d * 100) / 100` without
+It prints `5.0` and `1.41` when you are done. Then press **Check**. The usual slips: `Math.round(d * 100) / 100` without
 the `.0`. `Math.round` gives back a whole number, so that is integer division again (chapter 3), and 1.41 becomes `1.0`.
+And `dx ^ 2`, as on a calculator. In Java `^` does not mean "to the power of": with whole numbers it compiles, and gives
+nonsense.
 :::
 
 :::step{type=try title="When is the book due? Dates and chance" file="09-classes-and-objects/Due.java" line="8-18"}

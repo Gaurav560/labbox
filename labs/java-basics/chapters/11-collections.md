@@ -46,8 +46,9 @@ two lines come from a map and a set, which you will meet in a moment. First, a s
 
 :::step{type=concept title="List<Integer>, not List<int>" file="11-collections/RemoveTrap.java" line="7-11"}
 Collections hold **objects** only, and `int` is not an object. So for numbers you write `List<Integer>`: `Integer`
-is the object version of `int`. Java converts between the two by itself (that is called **boxing**), so
-`fines.add(5)` just works.
+is the object version of `int`. (With `List<int>` Java says only `error: unexpected type`, and below it `required: reference`
+and `found: int`. In plain words: a class belongs between the angle brackets.) Java converts between the two by itself (that is
+called **boxing**), so `fines.add(5)` just works.
 
 Nearly always, you will not notice. Once, you will. Open `RemoveTrap.java`:
 
@@ -103,7 +104,9 @@ Open `ListTools.java` and make `topN(numbers, n)` give back the n biggest number
 changing the list it was given.
 
 `topN([72, 45, 90, 66], 2)` gives `[90, 72]`. Asking for more numbers than there are gives them all, and `n = 0`
-gives an empty list.
+gives an empty list. Equal numbers count one by one: `topN([5, 9, 9], 2)` gives `[9, 9]`.
+
+The file imports only `List` so far. `ArrayList` and `Comparator` each need a line of their own at the top.
 
 ```bash run
 cd /workspace/11-collections && java ListTools.java
@@ -170,6 +173,19 @@ System.out.println(stock);
 2. Add this donation, and `put` the new total back, replacing the old one.
 
 Counting is the same idea, adding 1 each time instead of the copies.
+
+And how do you visit every pair of a finished map? Walk through its keys, and ask for the value of each one:
+
+```java
+for (String title : stock.keySet()) {
+    System.out.println(stock.get(title) + " x " + title);
+}
+```
+
+```text
+5 x Dune
+1 x Emma
+```
 :::
 
 :::step{type=predict title="Guess first"}
@@ -306,7 +322,7 @@ three, removing the first item throws a `ConcurrentModificationException`. But r
 loop stop early with **no error**: `[1, -2, -3]`, meant to lose both negatives, quietly ends as `[1, -3]`. Use
 `list.removeIf(x -> x < 0)` instead (chapter 14 explains the arrow).
 
-**The interfaces.** `List`, `Set` and `Map` are interfaces (chapter 10), and `ArrayList`, `HashSet` and `HashMap` are
+**The big three.** `List`, `Set` and `Map` are interfaces (chapter 10), and `ArrayList`, `HashSet` and `HashMap` are
 classes that implement them. That is why you write `List<String> queue = new ArrayList<>()`: the rest of the
 program only depends on the promise, so swapping in a `LinkedList` later changes one line.
 :::

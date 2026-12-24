@@ -61,6 +61,9 @@ Press Play and follow the exception:
 A line inside try throws; the rest of try is skipped; the matching catch runs; the program carries on.
 :::
 
+And when no `catch` matches? Then the exception leaves the method and goes to the one that called it, and from there to the
+next caller, up to `main`. If `main` does not catch it either, the program stops with a stack trace.
+
 An exception is a real **object**, made with `new` like any other, and `e` is the variable holding it.
 `e.getMessage()` is its message. Its **class** says what kind of problem it is, and the name usually says it all:
 
@@ -93,6 +96,9 @@ static int parseQuantity(String text) {
 }
 ```
 
+(`\"` inside a string is a quote that belongs to the text. Without the backslash, Java would think that the string ends
+there.)
+
 :::trace{title="parseQuantity with three inputs"}
 | text | parseInt gives | q < 1? | result |
 |---|---|---|---|
@@ -101,7 +107,8 @@ static int parseQuantity(String text) {
 | "0" | 0 | yes | throws: quantity must be at least 1: 0 |
 :::
 
-1. Only the risky line goes inside `try`.
+1. Only the risky line goes inside `try`. And why does `int q;` stand alone in front of it? A variable lives only inside
+   the braces it was made in (chapter 5). Made inside `try`, `q` would be gone when the `if` below needs it.
 2. The `catch` throws a **new** exception with a clear message, and passes `e` as the second argument: the cause.
 3. A number that parsed but makes no sense gets its own message.
 
@@ -153,7 +160,8 @@ Open `Ages.java` and finish `parseAge(text)`:
 - a number outside 0 to 150 also throws an `InvalidAgeException`.
 
 `InvalidAgeException.java` is Shelf's own exception, already written for you: it has a constructor that takes a
-message and one that takes a message and a cause.
+message and one that takes a message and a cause. (The method's first line ends in `throws InvalidAgeException`. That is a
+label, and the next step explains it. Inside the method you write `throw`, without an s.)
 
 ```bash run
 cd /workspace/13-exceptions && javac -d out *.java && java -cp out Ages
@@ -170,8 +178,9 @@ refused: not a whole number: "twelve" (cause: java.lang.NumberFormatException: F
 `main` never tries a number that is out of range. Do it yourself: change `"twelve"` in `main` to `"200"` and run it again.
 It must be refused too, this time with `(cause: null)`, because no other exception stands behind it. Then press **Check**.
 
-The usual slips: throwing the new exception without `e`, so the cause is lost (the check looks for it); checking
-the range before parsing (there is no number yet); or `catch (Exception e)`, which would also hide real bugs.
+The usual slips: throwing the new exception without `e`, so the cause is lost (the check looks for it); making the variable
+inside `try` and using it below, where Java says `cannot find symbol`; checking the range before parsing (there is no number
+yet); or `catch (Exception e)`, which would also hide real bugs.
 :::
 
 :::step{type=concept title="Java's unusual idea: checked exceptions"}
@@ -198,9 +207,26 @@ Unreported.java:5: error: unreported exception FileNotFoundException; must be ca
 It does not even compile. A missing file is not a bug in your code; it **will** happen one day, so Java makes you
 decide now: catch it, or put `throws` on your own method and pass the decision to your caller.
 
-Those are **checked** exceptions: classes that extend `Exception`, like `InvalidAgeException` and the file errors.
-The others, which extend `RuntimeException` (`NumberFormatException`, `IllegalArgumentException`,
-`NullPointerException`), are **unchecked**: they usually mean a bug, and the compiler does not force you to handle
+Those are **checked** exceptions: classes that extend `Exception`, like the file errors and Shelf's own one. This is all
+that `InvalidAgeException.java` needs:
+
+```java
+public class InvalidAgeException extends Exception {
+    public InvalidAgeException(String message) {
+        super(message);
+    }
+
+    public InvalidAgeException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
+```
+
+`super(...)` hands the message and the cause on to the parent, `Exception`, which keeps them (chapter 10). `Throwable` is the
+parent of everything that can be thrown. So an exception of your own is a few lines and a good name.
+
+All the others you have met (`NumberFormatException`, `IllegalArgumentException`, `NullPointerException`) extend
+`RuntimeException`. They are **unchecked**: they usually mean a bug, and the compiler does not force you to handle
 them. Java is nearly alone in this: most other languages have no checked exceptions at all.
 :::
 
@@ -251,6 +277,8 @@ desk closed
 refused: no title
 desks still open: 0
 ```
+
+(`isBlank()` is `true` for a text that is empty or has only spaces, and `open--` takes 1 away from `open`.)
 
 Look at the order for the blank title: `desk closed` comes **before** `refused`. The exception was on its way out of
 `lend`, and Java stopped to run `finally` first. Whether the work succeeded or threw, the desk was closed, and the

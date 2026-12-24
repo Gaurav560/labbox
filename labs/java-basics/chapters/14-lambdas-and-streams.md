@@ -1,6 +1,6 @@
 :::step{type=story title="How many lines does it take to say 'sort by length'?"}
 Before 2014, telling Java "sort these titles by their length" took six lines of ceremony: a whole unnamed class,
-an `@Override`, a method signature, all to say one small thing, `a.length() - b.length()`.
+an `@Override`, a method with all its types, just to say one small thing, `a.length() - b.length()`.
 
 Then Java 8 arrived, in 2014, with **lambdas**, and the same rule shrank to one line. It is often called the
 biggest change to the language since it was born, and it brought **streams** with it: a way to say "the overdue books, titles in
@@ -158,7 +158,16 @@ cd /workspace/14-lambdas-and-streams && java Streams.java
 ```
 
 Right now it prints `[]` and the words in their original order. When you are done, the first line is `[72, 90, 40]`. Then
-press **Check**. The usual slip: `m > 40`, which drops the 40 (the task says 40 **or more**).
+press **Check**.
+
+You could do this with a loop and an `if`, as in chapter 5. Here the point is the stream, so Check asks for one. The usual
+slips:
+
+- `m > 40`, which drops the 40 (the task says 40 **or more**).
+- `marks.filter(...)`. A list has no `filter`, so Java says `cannot find symbol`. First put the items on the belt, with
+  `stream()`.
+- No last station. `error: incompatible types: Stream<Integer> cannot be converted to List<Integer>` means that the belt is
+  still running: `toList()` is missing at the end.
 :::
 
 :::step{type=concept title="Lazy: nothing happens until you ask" file="14-lambdas-and-streams/Lazy.java" line="7-13"}
@@ -314,6 +323,11 @@ Streams are lazy: without a final step that asks for a result, nothing runs at a
 
 **Optional.** `findFirst()` gives an `Optional<String>`: a box that may be empty, because a stream can have no items.
 `.get()` on an empty one throws; `.orElse("none")` is safer. It is Java's answer to the `null` problem from chapter 9.
+
+**Variables around a lambda.** A lambda may read a variable of the method it stands in, but only one that never changes.
+Try to count with `n = n + 1` in a lambda, and Java stops with `error: local variables referenced from a lambda expression
+must be final or effectively final`. ("Effectively final" means: nobody changes it, even if the word `final` is not there.)
+For counting and adding up, a stream has `count()` and `sum()`.
 
 **Parallel streams.** `parallelStream()` splits the work across processor cores. It only pays off for big, slow work,
 and only when the lambdas do not change shared variables.

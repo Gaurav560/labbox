@@ -107,8 +107,10 @@ cd /workspace/08-arrays && java ArrayTools.java
 The first line is `9` when you are done. Now give it a harder row: change `{3, 9, 2}` in `main` to `{-5, -2, -9}` and run it
 again. It must say `-2`. Then press **Check**.
 
-The usual slip: starting `best` at `0`. It works for 3, 9, 2, but for -5, -2, -9 it answers `0`, a number that is not even
-in the array.
+The usual slips: starting `best` at `0`. It works for 3, 9, 2, but for -5, -2, -9 it answers `0`, a number that is not even
+in the array. Or `throw IllegalArgumentException("...")`, without the word `new`. An exception has to be made before it can
+be thrown, and `new` is what makes it. Without that word Java looks for a method of this name, and says
+`error: cannot find symbol`.
 :::
 
 :::step{type=concept title="Two names, one array" file="08-arrays/SameArray.java" line="6-9"}

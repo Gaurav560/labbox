@@ -56,6 +56,8 @@ public class CheckErrors {
             safeSum.gives(right, got -> {
                 if (!(got instanceof Sum s)) return "";
                 if (s.bad().contains("2.5") || s.bad().contains("1.5")) return " A number with a point is a number too: Double.parseDouble reads it, Integer.parseInt does not.";
+                if (s.total() == 10 && s.bad().equals(List.of("x"))) return " After the first bad value nothing more was read. try and catch belong inside the loop, and the catch block lets it go on.";
+                if (s.total() == 12 && s.bad().equals(right.bad())) return " The .5 of 2.5 is gone: the total has to be a double, an int cuts it off.";
                 if (s.bad().size() > right.bad().size()) return " Only the values that are not numbers are bad.";
                 if (s.total() == right.total() && s.bad().size() < right.bad().size()) return " The total is right. Remember each bad value in the catch block, also the empty text.";
                 if (s.bad().equals(right.bad())) return " The bad ones are right. Add each number to the total inside the try block.";

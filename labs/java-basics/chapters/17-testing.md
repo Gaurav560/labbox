@@ -114,7 +114,11 @@ class LimitsTest {
    `>=` bug lived. Testing `1, 5` and `9, 5` would never have caught it.
 2. **One rule per test**, named after the rule. When `atTheLimitMeansNo` goes red, you know what broke without
    reading a line.
-3. `assertThrows` takes a lambda (chapter 14): JUnit calls it and checks that it throws that kind of exception.
+3. `assertThrows` wants two things. The first is the kind of exception: `.class` behind the name hands over the class
+   itself. The second is a lambda (chapter 14), and its empty brackets `()` say that it has no parameters. JUnit runs the
+   lambda and checks that this kind of exception comes out. Why not simply `Limits.canBorrow(0, -1)` in that place? Then
+   the method would run, and throw, before JUnit could watch it. Java does not even compile that: `no suitable method found
+   for assertThrows`.
 :::
 
 :::step{type=concept title="Who tests the tests?"}
@@ -186,7 +190,7 @@ one by one and ask: if exactly this rule were wrong, which of my tests would go 
 rule is unguarded. And if a planted bug still slips through, the check tells you which rule it was.
 
 For a new kind of `assert` you need its import too. Copy the `import static` line at the top of the file, and change the
-last word in it.
+last word in it. And for the rule about negative days, do not forget the `() ->` in front of the call.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}

@@ -24,6 +24,13 @@ public class CheckWords {
                 return "";
             }, text);
         }
+        L.note = sameObject("countWords");
+    }
+
+    /** strip() hands out Java's own shared empty text, so == happens to work here. The lesson warns against exactly that. */
+    static String sameObject(String method) throws Exception {
+        return L.body(L.source("Words.java"), method).matches("(?s).*([=!]=\\s*\"\"|\"\"\\s*[=!]=).*")
+                ? "One tip: you compare a text with ==. Here it works by luck, because strip() gives back Java's own empty text. isEmpty() or equals(...) always works." : "";
     }
 
     static void cleanName() throws Exception {
@@ -42,5 +49,6 @@ public class CheckWords {
                 return "";
             }, raw);
         }
+        L.note = sameObject("cleanName");
     }
 }

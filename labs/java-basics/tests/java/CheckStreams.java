@@ -21,11 +21,23 @@ public class CheckStreams {
             Object got = passing.call(given);
             if (!given.equals(marks)) throw L.no(call + " changed the list it was given: it is now " + given + ". filter builds a new list and leaves the old one alone.", marks, given);
             if (L.same(got, right)) continue;
-            String more = L.same(got, List.of(72, 90)) ? " 40 itself passes: the task says 40 or more."
+            String more = L.same(got, marks) ? " Those are all the marks you were given. A stream never changes the list it came from: give back what toList() makes."
+                    : L.same(got, List.of(72, 90)) ? " 40 itself passes: the task says 40 or more."
                     : L.same(got, List.of(30, 39)) || L.same(got, List.of(30, 40, 39)) ? " Those are the others: filter keeps the items for which the lambda says true."
                     : L.same(got, right.stream().sorted().toList()) ? " The right marks, but keep them in their original order." : "";
             throw L.no(call + " gave " + L.show(got) + ", but it should be " + right + "." + more, right, got);
         }
+        // The task asks for a stream. Anything with a loop, removeIf or add and no stream at all is the old way.
+        String body = L.body(L.source("Streams.java"), "passing");
+        if (!body.toLowerCase().contains("stream") && body.matches("(?s).*(\\b(for|while)\\s*\\(|\\bremoveIf\\b|\\bforEach\\b).*")) {
+            throw L.no("the marks are right. But this task asks for a stream, and you did it without one. Start with marks.stream(), let filter keep the marks, and end with toList().");
+        }
+    }
+
+    static boolean longestFirst(Object got, List<String> words) {
+        if (!(got instanceof List<?> l) || l.size() != words.size() || !l.containsAll(words)) return false;
+        for (int i = 1; i < l.size(); i++) if (String.valueOf(l.get(i)).length() > String.valueOf(l.get(i - 1)).length()) return false;
+        return true;
     }
 
     static void sortByLength() throws Exception {
@@ -43,7 +55,7 @@ public class CheckStreams {
             String more = L.same(got, words) ? " That is the old order."
                     : L.same(got, words.stream().sorted().toList()) ? " That is A to Z. The length is the first rule; the alphabet only decides between words of the same length."
                     : L.same(got, words.stream().sorted((a, b) -> a.length() - b.length()).toList()) ? " The lengths are right. date and kiwi are equally long, so they need a second rule: A to Z."
-                    : L.same(got, right.reversed()) || L.same(got, words.stream().sorted((a, b) -> b.length() - a.length()).toList()) ? " That is the longest first." : "";
+                    : longestFirst(got, words) ? " That is the longest first: turn the length rule round." : "";
             throw L.no(call + " gave " + L.show(got) + ", but it should be " + right + "." + more, right, got);
         }
     }

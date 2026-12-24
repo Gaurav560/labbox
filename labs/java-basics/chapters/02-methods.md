@@ -31,11 +31,13 @@ Read the first line from left to right:
 - The **body** between `{ }` does the work, and `return n * 2;` hands the answer back.
 
 You **call** a method by its name with brackets: `twice(4)` gives back `8`. The value in the brackets, `4`, is an
-**argument**; inside the method, `n` holds it.
+**argument**; inside the method, `n` holds it. A method with two inputs gives each one its own type, with a comma
+between them: `static int add(int a, int b)`. You call it with two values in the same order: `add(3, 4)`.
 
-Open `Greeter.java`. Its `greet` method has exactly this shape, with `String` (text) instead of `int`:
-`static String greet(String name)`. Right now it says `return null;`, and `null` is Java's way of saying "no
-object at all".
+Open `Greeter.java`. Its `greet` method has this shape too, with `String` (text) instead of `int`:
+`public static String greet(String name)`. The word `public` in front says that code in other classes may call it as well.
+(Its opposite, `private`, comes in chapter 9.) Right now the body says `return null;`, and `null` is Java's word for
+"nothing here".
 
 :::picture{name="recipe-card"}
 A method is like a recipe card: a name, the inputs it needs, the steps, and what you get at the end.
@@ -66,7 +68,8 @@ The call jumps into the method, the parameter gets the argument, and return carr
 
 1. `main` runs first. It reaches `welcome("Pune")` and jumps into the method, with `city` holding `"Pune"`.
 2. `"Welcome to " + city + "!"` joins three strings into `"Welcome to Pune!"`.
-3. `return` hands that back. It is stored in `message`, a variable of type `String`.
+3. `return` hands that back. It is stored in `message`, a **variable**: a name for a value, here of the type `String`.
+   (Chapter 3 is all about variables.)
 4. `println` shows `Welcome to Pune!`.
 
 Your first task has exactly this shape.
@@ -117,9 +120,10 @@ cd /workspace/02-methods && java Greeter.java
 
 The first line should now greet Asha. Then press **Check**.
 
-The usual slips: forgetting the spaces inside the quotes (`"Hello," + name` gives `Hello,Asha`); or single
-quotes, `'Hello, '`. In Java single quotes are only for one character, so `javac` stops with
-`error: unclosed character literal`. Text always goes in double quotes.
+The usual slips: forgetting the space inside the quotes (`"Hello," + name` gives `Hello,Asha`); the word `name` inside
+the quotes (`"Hello, name!"` greets somebody called name); or single quotes, `'Hello, '`. In Java single quotes are only
+for one character, so `javac` stops with `error: unclosed character literal`. Text always goes in double quotes. (Java may
+print five errors for that one slip. Do not let the number frighten you: repair the first one, and run the file again.)
 :::
 
 :::step{type=concept title="Java checks the types before running"}
@@ -180,9 +184,9 @@ static String shoutReturn(String word) {
 }
 ```
 
-`void` means "gives nothing back". `shoutPrint("hello")` prints `HELLO!` and that is all: there is nothing you
-could store. `shoutReturn("hello")` prints nothing, but gives back `"HELLO!"`, which you can store, join or pass
-on:
+`void` means "gives nothing back", and `word.toUpperCase()` is the word in capital letters. `shoutPrint("hello")` prints
+`HELLO!` and that is all: there is nothing you could store. `shoutReturn("hello")` prints nothing, but gives back
+`"HELLO!"`, which you can store, join or pass on:
 
 ```java
 String b = shoutReturn("hello");
@@ -197,8 +201,9 @@ Almost every method you write will `return` its answer and let the caller decide
 :::step{type=example title="Worked example: the shortest word"}
 Your next task looks at every word of a title. Here is the same idea for the **shortest** word. Two new tools
 first: `sentence.split(" ")` cuts a string into an array of words at each space (an **array** is a row of values,
-chapter 8), and `for (String w : ...)` runs the lines between its braces once for each word (chapter 5 is all about
-loops). Inside, `if (...) { ... }` runs its lines only when the comparison in the brackets is true (chapter 4):
+chapter 8), and `for (String w : ...)` runs the lines between its braces once for each word, with that word in `w`
+(chapter 5 is all about loops). Inside, `if (...) { ... }` runs its lines only when the comparison in the brackets is true
+(chapter 4):
 
 ```java
 public static int shortestWord(String sentence) {
@@ -212,8 +217,8 @@ public static int shortestWord(String sentence) {
 }
 ```
 
-1. `int best = ...` makes a **variable**: a name for a value that can change (chapter 3). Start with a value no real word
-   can beat: the biggest `int` there is, `Integer.MAX_VALUE`, which is 2,147,483,647.
+1. `int best = ...` makes a variable, like `message` before, and the value of this one will change. Start with a value no
+   real word can beat: the biggest `int` there is, `Integer.MAX_VALUE`, which is 2,147,483,647.
 2. Compare each word's `length()` with the best so far.
 3. Keep it when it wins: `best = w.length();` puts a new value into `best`. This time there is no `int` in front, because
    `best` is already there.
@@ -253,7 +258,7 @@ brackets.) Or `sentence.length()` instead of `w.length()`, which measures the wh
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-What does `static double half(int n)` promise?
+What does `static double half(int n)` promise? (A `double` is a number with a decimal point.)
 :::
 - [x] It takes an int and gives back a double
 - [ ] It takes a double and gives back an int

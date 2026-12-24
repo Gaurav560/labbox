@@ -22,6 +22,10 @@ public class CheckObjects {
         if (!L.same(getBalance(code, other), 0)) {
             throw L.no("a deposit on one account also changed another account: they share one balance. Is there a static in front of the field balance? A field without static belongs to one object.");
         }
+        Object meera = code.make("BankAccount", "Meera");
+        deposit.on(meera, 500);
+        deposit.on(meera, 100);
+        balance(code, meera, 600, "after deposit(500) and deposit(100)", " A deposit adds to the money that is there already.");
         withdraw.on(riya, 200);
         balance(code, riya, 300, "after deposit(500) and withdraw(200)", "");
 
@@ -67,6 +71,7 @@ public class CheckObjects {
                     : want[i] == 5.0 && g == 7 ? " That is dx + dy: square each of them first."
                     : want[i] == 1.41 && g == 1 ? " The digits after the dot are gone: divide by 100.0, not by 100."
                     : want[i] == 1.41 && Math.abs(g - 1.41) < 0.01 ? " Round it to two decimals."
+                    : L.source("Point.java").contains("^") ? " ^ does not mean \"to the power of\" in Java: write dx * dx, or Math.pow(dx, 2)."
                     : "";
             throw L.no("new Point(" + p[0] + ", " + p[1] + ").distanceTo(new Point(" + p[2] + ", " + p[3] + ")) gave " + L.show(got) + ", but it should be " + want[i] + "." + more, want[i], got);
         }

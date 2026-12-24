@@ -13,9 +13,9 @@ public class CheckCollections {
 
     static void topN() throws Exception {
         L.Fn topN = L.code("ListTools.java").method("topN", "public static List<Integer> topN(List<Integer> numbers, int n)");
-        List<List<Integer>> in = List.of(List.of(72, 45, 90, 66), List.of(5, 1), List.of(1, 5, 3), List.of(3, 1), List.of());
-        int[] n = {2, 5, 7, 0, 2};
-        List<List<Integer>> want = List.of(List.of(90, 72), List.of(5, 1), List.of(5, 3, 1), List.of(), List.of());
+        List<List<Integer>> in = List.of(List.of(72, 45, 90, 66), List.of(5, 1), List.of(1, 5, 3), List.of(3, 1), List.of(), List.of(5, 9, 9));
+        int[] n = {2, 5, 7, 0, 2, 2};
+        List<List<Integer>> want = List.of(List.of(90, 72), List.of(5, 1), List.of(5, 3, 1), List.of(), List.of(), List.of(9, 9));
         for (int i = 0; i < n.length; i++) {
             List<Integer> before = in.get(i);
             List<Integer> right = want.get(i);
@@ -38,6 +38,7 @@ public class CheckCollections {
             List<Integer> small = before.stream().sorted().limit(most).toList();
             String more = L.same(got, small) && right.size() > 1 ? " Those are the smallest first: sort biggest first with Comparator.reverseOrder()."
                     : L.same(got, before.stream().limit(most).toList()) && !before.isEmpty() ? " Those are the first ones of the list, in their old order: sort the copy first."
+                    : L.same(got, List.of(9, 5)) ? " The list holds 9 twice, and equal numbers count one by one. (A set keeps only one of each.)"
                     : L.same(got, right.reversed()) && right.size() > 1 ? " The right numbers, the wrong way round: biggest first." : "";
             throw L.no(call + " gave " + L.show(got) + ", but it should be " + right + "." + more, right, got);
         }

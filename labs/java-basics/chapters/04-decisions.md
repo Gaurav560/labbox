@@ -27,7 +27,7 @@ questions:
 | `==` | equal? | `5 == 5` | `true` |
 | `!=` | not equal? | `5 != 5` | `false` |
 | `<` `>` | less, greater? | `3 < 7` | `true` |
-| `<=` `>=` | or equal? | `7 >= 7` | `true` |
+| `<=` `>=` | less or equal, greater or equal? | `7 >= 7` | `true` |
 
 Three words combine them, written as symbols in Java:
 
@@ -39,6 +39,10 @@ Three words combine them, written as symbols in Java:
 5 > 3 && 2 > 1        // true
 !(5 > 3) || 2 > 1     // true: the left part is false, the right part is true
 ```
+
+One habit from maths does not work here: `0 <= marks <= 100`. Java compares **two** values at a time. It works out
+`0 <= marks` first, gets `true` or `false`, and cannot compare that with 100. It says
+`error: bad operand types for binary operator '<='`. Ask two questions and join them: `marks >= 0 && marks <= 100`.
 
 One warning for later: never compare **strings** with `==`. It compiles, but it asks a different question.
 Chapter 7 shows why, and the right way.
@@ -65,10 +69,10 @@ System.out.println("Shelf checked the loan.");
 4. Either way, the program carries on after the closing brace.
 
 The condition **must** be a `boolean`. That catches a famous slip: one `=` (store) where you meant `==` (compare).
-Here `daysLate` is an `int`, and Java stops you before anything runs:
+`daysLate` is an `int`. If line 6 of `Loan.java` said `if (daysLate = 3) {`, Java would stop you before anything runs:
 
 ```text
-Eq.java:4: error: incompatible types: int cannot be converted to boolean
+Loan.java:6: error: incompatible types: int cannot be converted to boolean
         if (daysLate = 3) {
                      ^
 ```
@@ -164,7 +168,8 @@ cd /workspace/04-decisions && java Decisions.java
 The first line it prints is `grade(80)`. Look at the edges too: change the 80 in `main` to 79, which must give `B`, and
 then to 101, which must give `Invalid`. Then press **Check**.
 
-The usual slips: `>` instead of `>=` (80 becomes a B); testing for invalid marks last (101 becomes an A); or
+The usual slips: `>` instead of `>=` (80 becomes a B); testing for invalid marks last (101 becomes an A); a semicolon
+right behind the brackets, `if (marks > 100);`, which ends the `if` there, so the block below it runs for every mark; or
 `return 'A';` with single quotes, which `javac` refuses: `incompatible types: char cannot be converted to String`.
 `'A'` is one `char`; `"A"` is a `String`.
 :::
@@ -180,7 +185,8 @@ static boolean freeDelivery(int total, boolean heavy, boolean member) {
 ```
 
 Read it as a sentence: "at least 500, **and** either not heavy **or** a member". The brackets keep the exception
-together, and the whole rule is one `boolean` value, returned directly. No `if` needed.
+together. Without them Java does `&&` before `||`, as it does `*` before `+`, and a member would get free delivery for any
+order, even one of ₹100. The whole rule is one `boolean` value, returned directly. No `if` needed.
 
 `freeDelivery(600, false, false)` is `true`, `freeDelivery(600, true, false)` is `false`, and
 `freeDelivery(600, true, true)` is `true`.
@@ -203,8 +209,9 @@ The second line is `isLeapYear(2100)`. Careful: the starter already prints `fals
 `false` for every year, which happens to be right for 2100. Change the year in `main` to 2024 while you work, to
 see your rule really answer `true`. Then press **Check**; it tries all the years above, plus 1600 and 2019.
 
-The usual slips: only `year % 4 == 0` (1900 and 2100 come out as leap years), or the 100 and 400 parts without the
-4 (2023 comes out as a leap year).
+The usual slips: only `year % 4 == 0` (1900 and 2100 come out as leap years); the 100 and 400 parts without the
+4 (2023 comes out as a leap year); or a single `=`. With `year % 4 = 0` Java says `error: unexpected type`: `=` stores a
+value, and `year % 4` is no place to store one. To ask, write `==`.
 :::
 
 :::step{type=concept title="switch: choosing by value"}
@@ -221,7 +228,9 @@ static String shelfFor(String genre) {
 ```
 
 `shelfFor("fantasy")` is `"Shelf A"`, `shelfFor("history")` is `"Shelf B"`, and anything else lands on
-`default`: `"Shelf C"`. Each `case` can list several values, and the whole `switch` is one value you can return.
+`default`: `"Shelf C"`. Each `case` can list several values, and the whole `switch` is one value you can return. (Want to
+see it run? Copy the method into `Loan.java`, right below `public class Loan {`, and print `shelfFor("history")` in
+`main`.)
 
 For a tiny either-or there is also the **ternary** operator: `books == 1 ? "book" : "books"` reads "if books is 1,
 then "book", else "books"". With 4 books it gives `"books"`.

@@ -354,6 +354,9 @@ chapters:
       note: the list passed in stays as it was
     - call: topN([5, 1], 5)
       gives: '[5, 1]'
+    - call: topN([5, 9, 9], 2)
+      gives: '[9, 9]'
+      note: equal numbers count one by one
   - id: word_counts
     title: 'WordCounter.java: count(words)'
     hints:

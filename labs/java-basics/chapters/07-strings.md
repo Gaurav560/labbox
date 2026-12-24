@@ -26,6 +26,7 @@ A `String` is a sequence of `char` values, each with a position starting at **0*
 | `s.length()` | the number of characters | `6` |
 | `s.charAt(i)` | the character at position i | `charAt(0)` is `'H'` |
 | `s.substring(a, b)` | a new string from a up to, not including, b | `substring(0, 3)` is `"Hob"` |
+| `s.substring(a)` | a new string from a to the end | `substring(3)` is `"bit"` |
 | `s.indexOf(c)` | the first position of c, or -1 | `indexOf('b')` is `2` |
 | `s.contains(t)` | does t appear inside? | `contains("bit")` is `true` |
 | `s.toUpperCase()` | all capitals | `"HOBBIT"` |
@@ -84,7 +85,8 @@ Because every method gives back a new string, you can **chain** them, left to ri
 :::step{type=example title="Worked example: split, and its trap"}
 `split` cuts a string into an array of pieces. It takes a **regular expression** (regex for short): a small
 pattern language for describing text, where some characters have special meanings. (The lists below are printed
-with `Arrays.toString`, which shows an array in square brackets.)
+with `Arrays.toString`, which shows an array in square brackets. To try them, use `jshell`: it knows `Arrays` already. In
+a file, `Arrays` needs an import line, which comes in chapter 8.)
 
 ```java
 "a b  c".split(" ")                       // [a, b, , c]
@@ -175,7 +177,7 @@ does not.
 
 (In Java code every backslash is written twice, as in `split`: `\\d`.)
 
-- `matches` asks: does the **whole** text fit? So `typed.matches("\\d+")` tells you whether somebody typed only digits, before
+- `matches` asks: does the **whole** text fit? So `answer.matches("\\d+")` tells you whether somebody typed only digits, before
   `Integer.parseInt` crashes on `seven` (chapter 3).
 - `replaceAll` looks for every piece that fits, and puts something else there. Here everything that is not a digit becomes
   nothing, and a phone number is left as plain digits.
@@ -253,8 +255,9 @@ The first letter, made a capital, plus the rest, made small.
 :::
 
 :::step{type=task task=clean_name title="Your turn: a tidy member name"}
-In `Words.java`, make `cleanName(raw)` give back the name tidied: no spaces at the ends, one space between words,
-and each word with a capital first letter and small letters after.
+In `Words.java`, make `cleanName(raw)` give back the name tidied: no spaces at the ends, one space between words
+(a tab between two words counts as a space, as in `countWords`), and each word with a capital first letter and small
+letters after.
 
 `cleanName("  riya   SHARMA ")` gives `"Riya Sharma"`, `cleanName("ARJUN")` gives `"Arjun"`, and a name that is only
 spaces gives `""`.
@@ -267,9 +270,14 @@ cd /workspace/07-strings && java Words.java
 
 The last line is `[Riya Sharma]` when you are done. Then press **Check**.
 
-The usual slip: skipping the empty check. A name of only spaces strips to `""`, splits into one empty piece, and
-`substring(0, 1)` on that empty piece crashes: `StringIndexOutOfBoundsException: Range [0, 1) out of bounds for
-length 0`. `[0, 1)` is maths notation for "from 0, up to but not including 1".
+Two usual slips:
+
+- Skipping the empty check. A name of only spaces strips to `""`, splits into one empty piece, and `substring(0, 1)` on
+  that empty piece crashes: `StringIndexOutOfBoundsException: Range [0, 1) out of bounds for length 0`. `[0, 1)` is maths
+  notation for "from 0, up to but not including 1".
+- `word.charAt(0).toUpperCase()`. It looks right, and Java says `error: char cannot be dereferenced`. In plain words: a
+  `char` is one bare character and no object, so no method can follow it. `substring(0, 1)` gives the same letter as a
+  `String`, and a `String` has `toUpperCase()`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}

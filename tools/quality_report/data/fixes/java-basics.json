@@ -805,6 +805,237 @@
    "now": "970: chapters 3, 7, 9, 10, 11, 12, 14, 16 and 17 grew by 5 or 10 minutes each.",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 3,
+   "where": "chapters/09-classes-and-objects.md, step Two books, two shelves",
+   "was": "\"It is why a Book can never end up with -3 copies.\" Not true for the class on the screen: new Book(\"Dune\", -3) is accepted.",
+   "now": "Says what is true (no other class can take a copy too many), and shows the open door: the constructor does not look at its numbers; a careful one refuses them.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/java/CheckObjects.java, bank_account",
+   "was": "deposit with balance = amount passed: nobody deposited twice.",
+   "now": "Two deposits on a third account must add up. Message: \"A deposit adds to the money that is there already.\"",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/java/CheckTesting.java, test_late_fee",
+   "was": "assertThrows(X.class, Fines.lateFee(-1)) without a lambda, the usual slip, crashed the Java compiler inside Check (NullPointerException in javac, because the jspecify annotations of JUnit 6 were not on the class path). The learner read only \"does not compile yet\" and got a compiler stack trace in Output.",
+   "now": "jspecify-1.0.0.jar (already in the image) is on the class path; Check names the line and says: write () -> in front of the call.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/java/CheckStreams.java, passing",
+   "was": "A plain for loop or removeIf passed and was praised for its stream, though the task says \"with one stream\".",
+   "now": "Right marks without any stream are refused, with the way to go: marks.stream(), filter, toList(). The task text says so too.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/java/L.java, compile errors in every chapter",
+   "was": "Many typical slips do not compile, and Check gave Java's words alone (unexpected type, not a statement, char cannot be dereferenced, illegal start of expression, ...) or a wrong advice: \"look at its spelling\" for a missing new or stream(), \"write static\" for Point.x(), \"give it a first value\" for int balance = balance + amount.",
+   "now": "slipHint, conversion, newHint and bracesHint: one plain sentence for each of about 45 slips. 174 answers of mine (right and wrong, ten chapters and four of the others) are the test for it; the whole lab of 19 chapters is green with it.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-decisions.md, leap_year, and L.java",
+   "was": "year % 4 = 0 gives \"unexpected type\", explained nowhere.",
+   "now": "The slip and its message stand in the task; Check says: to compare, write ==.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-decisions.md, step Questions with true or false answers",
+   "was": "0 <= marks <= 100, as in maths, gives \"bad operand types\"; not mentioned.",
+   "now": "A short paragraph: Java compares two values at a time, two questions joined with &&. Check says it too.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-strings.md, clean_name",
+   "was": "The task spoke only of spaces; split(\" +\") was refused because of a tab.",
+   "now": "The task says that a tab between two words counts as a space.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-strings.md, clean_name, and L.java",
+   "was": "w.charAt(0).toUpperCase() gives \"char cannot be dereferenced\", explained nowhere.",
+   "now": "Named in the task with plain words; Check explains it.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-arrays.md, array_max, and L.java",
+   "was": "throw IllegalArgumentException(\"...\") without new: \"look at its spelling\".",
+   "now": "Named in the task; Check says: that is a class, write new in front of it.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/09-classes-and-objects.md, bank_account, and L.java",
+   "was": "int balance = balance + amount: \"Give that variable a first value\".",
+   "now": "Named in the task; Check says that the type in front makes a new variable.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-collections.md, step List<Integer>, not List<int>",
+   "was": "List<int> gives \"unexpected type\"; the step about this rule did not show the message.",
+   "now": "The message with its plain meaning; Check explains it.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/13-exceptions.md, worked example",
+   "was": "\\\" inside a string was used for the first time in the course without a word.",
+   "now": "Explained below the code.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/13-exceptions.md, worked example and parse_age",
+   "was": "Why int q; stands in front of try was not said; a variable made inside try is the usual slip here.",
+   "now": "Explained with the rule about braces of chapter 5, named in the task; Check says where the variable was made.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/14-lambdas-and-streams.md, passing, and L.java",
+   "was": "A missing stream() or toList() got misleading or no words.",
+   "now": "Both slips with their messages in the task, and plain words in Check.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/14b-sorted-maps.md, step TreeMap and TreeSet",
+   "was": "\"Strings are ordered A to Z\": capitals come before all small letters, not said.",
+   "now": "Said, with a real example and String.CASE_INSENSITIVE_ORDER.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/17-testing.md, worked example and test_late_fee",
+   "was": ".class, () and the reason for the lambda in assertThrows were not explained.",
+   "now": "Explained; the task reminds of () ->.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/02-methods.md",
+   "was": "variable, public, null (\"no object at all\"), toUpperCase, double and the w of the loop were used before they were explained; no method with two parameters; five errors for one pair of single quotes.",
+   "now": "Each explained at its first use; static int add(int a, int b) shown; the five errors named; the slip \"name inside the quotes\" added.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/java/CheckGreeter.java, greet",
+   "was": "\"Hello, name!\" got no reason.",
+   "now": "\"The word name stands inside the quotes ...\"",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-decisions.md",
+   "was": "\"or equal?\"; a message from a file Eq.java that is not there; && before || never said; a semicolon behind the if not named; switch only to read.",
+   "now": "All said; the message is the one of Loan.java line 6; how to try the switch in Loan.java.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/java/CheckDecisions.java, grade",
+   "was": "No reason for \"\" and for \"Invalid\" on 95.",
+   "now": "Both explained.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-strings.md",
+   "was": "typed.matches on a variable that is an array on the page; substring(a) not in the table; Arrays.toString needs an import.",
+   "now": "answer.matches; a row in the table; try it in jshell.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/java/CheckWords.java, both tasks",
+   "was": "s == \"\" after strip() passes by luck, against the main rule of the chapter.",
+   "now": "It still passes (the answer is right), with a tip that == works only by luck here.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "starter/ and solution/08-arrays/ArrayTools.java",
+   "was": "java.util.Arrays with its long name, and no import, against the lesson.",
+   "now": "import java.util.Arrays; as the lesson teaches.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/java/L.java, refuses",
+   "was": "Another exception thrown on purpose got \"Look for an empty array first\".",
+   "now": "\"It is refused already, only the kind of exception is another one.\"",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/09-classes-and-objects.md",
+   "was": "describe() not mentioned; instance and public not explained; Shelf not marked as only to read; dx ^ 2 not named.",
+   "now": "All said; Check explains ^ too.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-collections.md, starter task and lab.yaml",
+   "was": "Equal numbers not mentioned, a TreeSet passed; no way to walk through a map; imports not mentioned; \"the big three\" not named.",
+   "now": "The rule, an example in lab.yaml and a test ([5, 9, 9]); keySet() with its real output; the imports; the name.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/13-exceptions.md",
+   "was": "Where an exception goes stood only in the animation; how an exception class is made was not shown; throws stood in the task before it was explained; isBlank and open-- not explained.",
+   "now": "Two sentences, the ten lines of InvalidAgeException.java, a note in the task, a short sentence.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/java/CheckErrors.java, safe_sum",
+   "was": "try around the loop, return in the catch and int total got no reason or a wrong one.",
+   "now": "Each has its own sentence.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/14-lambdas-and-streams.md, Go deeper",
+   "was": "The rule about variables in a lambda (effectively final) was nowhere in the course.",
+   "now": "A short paragraph; Check explains the message.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/java/CheckStreams.java",
+   "was": "No reason when the old list came back, or the longest first.",
+   "now": "Both explained.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/14b-sorted-maps.md, step TreeMap and TreeSet",
+   "was": "A \"balanced tree\", \"node\", left and right, for a reader who has never met a tree in a program.",
+   "now": "Explained as forks on a road, and what balanced means; the sentence on the card catalog follows it as before.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/14b-sorted-maps.md",
+   "was": "static final and the name in capitals not explained; the error message showed line 21, a learner gets 24.",
+   "now": "A constant, in one sentence; line 24, as the machine prints it with the first task done.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -866,5 +1097,13 @@
    23
   ]
  },
- "model_spend_note": "none: not an AI lab, no model was called"
+ "model_spend_note": "none: not an AI lab, no model was called",
+ "tests_round_3": {
+  "java-basics": {
+   "validate": "fix.sh validate java-basics: java-basics ok, '1 of 1 labs valid' (strict); no em dash in the lab",
+   "test_lab": "whole lab, 19 chapters: 'java-basics: starter fails every task, solution passes every task'. After the last change of one sentence the ten chapters once more: 'java-basics: starter fails every task, solution passes every task'",
+   "cmds": "01-methods to 07-classes-and-objects: 25 commands, to look at 0, shown output lines matched 29/29 = 100%. 09-collections to testing: 27 commands, to look at 1 (the test that the lesson makes red on purpose; only its times differ), shown output lines matched 44/44 = 100%",
+   "answers_tried_by_hand": "174 small programs of mine (right and wrong answers, starters, solutions) against the changed checks: all as wanted. In the real lab machine: my own answer, a second right answer and the typical wrong ones for chapters 7, 9, 11, 13, 14 and 18"
+  }
+ }
 }

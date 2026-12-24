@@ -15,6 +15,8 @@ import javax.tools.ToolProvider;
  */
 public class CheckTesting {
     static final String JUNIT = "/opt/m2/org/junit/platform/junit-platform-console-standalone/6.1.3/junit-platform-console-standalone-6.1.3.jar";
+    /** JUnit's own classes are marked with these notes. Without them on the class path javac itself crashes on assertThrows without a lambda. */
+    static final String NOTES = "/opt/m2/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar";
     static final Path FINES = Path.of("/check/tests/fines");
 
     /** The three broken copies of lateFee, and what to say when no test notices one. */
@@ -41,7 +43,10 @@ public class CheckTesting {
         if (r.late()) throw L.no("your tests did not finish within 45 seconds. Is there a loop in one of them that never ends?");
         if (r.code() == 2) throw L.no("JUnit found no test in FinesTest.java. A test is a method with @Test on the line above it.");
         if (r.code() != 0) {
-            throw L.no("one of your tests fails on the correct lateFee: " + failure(r.out() + r.err()) + ". So the test itself is wrong. Work out its number from the rules once more: 2 a day for 7 days, then 5 a day, at most 100, and no negative days.");
+            String why = failure(r.out() + r.err());
+            throw L.no("one of your tests fails on the correct lateFee: " + why + ". So the test itself is wrong. " + (why.contains("java.lang.String@")
+                    ? "The number you expect stands in quotes, so it is a text: write it without them."
+                    : "Work out its number from the rules once more: 2 a day for 7 days, then 5 a day, at most 100, and no negative days."));
         }
         List<String> missed = new ArrayList<>();
         for (int i = 0; i < BROKEN.length; i++) {
@@ -62,7 +67,7 @@ public class CheckTesting {
     /** Compiles the tests of lateFee together with the correct Fines, and returns the folder with the classes. */
     static Path compile(Path tests) throws Exception {
         Path out = Files.createTempDirectory("tests");
-        List<String> command = new ArrayList<>(List.of(L.javaBin("javac"), "-J-XX:TieredStopAtLevel=1", "-J-XX:+UseSerialGC", "-Xdiags:verbose", "-cp", JUNIT, "-sourcepath",
+        List<String> command = new ArrayList<>(List.of(L.javaBin("javac"), "-J-XX:TieredStopAtLevel=1", "-J-XX:+UseSerialGC", "-Xdiags:verbose", "-cp", JUNIT + ":" + NOTES, "-sourcepath",
                 L.folder.resolve("src/test/java") + ":" + L.folder.resolve("src/main/java"), "-d", out.toString(), FINES.resolve("good/Fines.java").toString()));
         try (Stream<Path> all = Files.list(tests)) {
             for (Path p : all.sorted().toList()) {

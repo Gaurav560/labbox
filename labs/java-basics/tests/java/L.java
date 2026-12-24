@@ -509,7 +509,8 @@ public class L {
                 Throwable c = e.getCause();
                 if (isA(c, exception)) return c;
                 OUT.print(trace(c));
-                throw no(text + " stopped with " + name(c) + learnerLine(c.getStackTrace()) + ", but it should throw " + article(exception) + "." + instead);
+                throw no(text + " stopped with " + name(c) + learnerLine(c.getStackTrace()) + ", but it should throw " + article(exception) + "."
+                        + (onPurpose(c) ? " You refuse it already, only with another kind of exception." : instead));
             }
             throw no(text + (answer == void.class ? " was accepted" : " gave " + show(got)) + ", but it should throw " + article(exception) + "." + instead);
         }
@@ -518,6 +519,32 @@ public class L {
     static boolean isA(Throwable e, String type) {
         for (Class<?> c = e.getClass(); c != null; c = c.getSuperclass()) if (c.getSimpleName().equals(type)) return true;
         return false;
+    }
+
+    /** True when the learner's own line made this exception with throw: Java itself makes the ones about a wrong position, null, a division or a cast. */
+    static boolean onPurpose(Throwable e) {
+        StackTraceElement[] trace = e.getStackTrace();
+        return trace.length > 0 && isLearners(trace[0]) && !(e instanceof ArrayIndexOutOfBoundsException) && !(e instanceof NullPointerException)
+                && !(e instanceof ArithmeticException) && !(e instanceof ClassCastException) && !(e instanceof NegativeArraySizeException);
+    }
+
+    /** The learner's file as text, without comments and without what stands in quotes. */
+    static String source(String file) throws IOException {
+        return Files.readString(folder.resolve(file)).replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("\"(\\\\.|[^\"\\\\\\n])*\"", "\"\"").replaceAll("//.*", " ");
+    }
+
+    /** The text between the braces of a method, or an empty text when it cannot be found. */
+    static String body(String source, String method) {
+        Matcher m = Pattern.compile("\\b" + method + "\\s*\\([^)]*\\)[^;{}]*\\{").matcher(source);
+        if (!m.find()) return "";
+        int open = 1;
+        int i = m.end();
+        while (i < source.length() && open > 0) {
+            char c = source.charAt(i++);
+            if (c == '{') open++;
+            if (c == '}') open--;
+        }
+        return source.substring(m.end(), i);
     }
 
     static String article(String type) {
@@ -595,7 +622,7 @@ public class L {
     /** True when the first error of a file stands inside its main, and main is not the task. */
     static boolean tryOut(Path path, String text) throws IOException {
         Matcher m = ERROR.matcher(text);
-        if (!m.find() || !m.group(1).equals(path.getFileName().toString()) || MAIN_IS_THE_TASK.contains(m.group(1)) || m.group(3).contains("reached end of file")) return false;
+        if (!m.find() || !m.group(1).equals(path.getFileName().toString()) || MAIN_IS_THE_TASK.contains(m.group(1)) || m.group(3).contains("reached end of file") || m.group(3).startsWith("'void' type")) return false;
         List<String> lines = Files.readString(path).lines().toList();
         boolean inside = false;
         int open = 0;
@@ -618,13 +645,22 @@ public class L {
         if (!m.find()) return file + " does not compile yet.";
         String first = (m.group(3).length() > 150 ? m.group(3).substring(0, 150) + "..." : m.group(3)).replaceAll(";$", "");
         String hint = "";
+        String line = shownLine(text);
+        Matcher next = ERROR.matcher(text);
+        String own = text.substring(m.end(), next.find(m.end()) ? next.start() : text.length());  // javac's lines about this first error
         Matcher sym = Pattern.compile("(?m)^\\s+symbol: +(.*)$").matcher(text);
         if (first.equals("cannot find symbol") && sym.find(m.end())) {
             first += " (" + sym.group(1) + ")";
             Matcher at = Pattern.compile("\\R\\s+location: +(?:variable (\\w+) of type|class|interface) (.*)").matcher(text).region(sym.end(), text.length());
             if (at.lookingAt()) hint = placeHint(sym.group(1), at.group(1) == null ? "" : at.group(1), at.group(2));
+            if (hint.isEmpty()) hint = newHint(file, sym.group(1), line);
+            if (hint.isEmpty()) hint = bracesHint(file, sym.group(1));
+            if (hint.isEmpty() && sym.group(1).matches("variable [a-z]\\w*") && line.matches(sym.group(1).substring("variable ".length()) + "\\s*=[^=].*")) {
+                hint = " The first time, a variable needs its type in front of its name, like int " + sym.group(1).substring("variable ".length()) + ".";
+            }
         }
-        Matcher split = Pattern.compile("(?!return |throw |else |case |new )(?:final )?[\\w<>\\[\\]]+ ([a-z]\\w*) (\\w+)\\s*[=;].*").matcher(shownLine(text));
+        if (hint.isEmpty()) hint = slipHint(first, line, own, text);
+        Matcher split = Pattern.compile("(?!return |throw |else |case |new )(?:final )?[\\w<>\\[\\]]+ ([a-z]\\w*) (\\w+)\\s*[=;].*").matcher(line);
         if (first.contains("';' expected") && split.matches()) {
             hint = " A name cannot have a space in it: " + split.group(1) + " " + split.group(2) + " has to be one word, for example " + split.group(1)
                     + split.group(2).substring(0, 1).toUpperCase() + split.group(2).substring(1) + ".";
@@ -639,6 +675,25 @@ public class L {
         boolean length = symbol.equals("variable length") || symbol.equals("method length()");
         boolean size = symbol.equals("variable size") || symbol.equals("method size()");
         boolean get = symbol.startsWith("method get(");
+        String what = symbol.replaceAll("^(method|variable|class) |[^\\w].*$", "");
+        boolean call = symbol.startsWith("method ");
+        if (call && type.matches("\\w*(List|Set|Collection)<.*") && STATIONS.contains(what)) {
+            return " A list has no " + what + " of its own. First call stream() on it, then " + what + ".";
+        }
+        if (call && type.matches("\\w*Map<.*") && (STATIONS.contains(what) || what.equals("stream"))) {
+            return " A map has no " + what + " of its own. Take its entries first: entrySet().stream().";
+        }
+        if (call && type.startsWith("Stream<") && (what.equals("thenComparing") || what.equals("reversed"))) {
+            return " " + what + " belongs to the comparator, not to the stream: it goes inside the brackets of sorted( ).";
+        }
+        if (!call && type.equals("String") && Set.of("isEmpty", "isBlank", "strip", "trim", "toUpperCase", "toLowerCase").contains(what)) {
+            return " " + what + "() is a method: write it with brackets.";
+        }
+        if (!call && type.equals("Integer") && what.equals("sum")) return " To hand over a method, write two colons: Integer::sum.";
+        if (call && what.matches("get[A-Z]\\w*") && isRecord(type)) {
+            String value = what.substring(3, 4).toLowerCase() + what.substring(4);
+            return " " + type + " is a record: its getters have the plain names of its values, so " + value + "() and not " + what + "().";
+        }
         if (type.equals("Object") && !name.isEmpty()) {
             return " Java does not know what " + name + " is here. In front of thenComparing or reversed, write a method reference (String::length) instead of a lambda.";
         }
@@ -652,6 +707,158 @@ public class L {
         if (type.endsWith("[]") && length) return " An array has length without brackets. (A String has length() with them.)";
         if (type.endsWith("[]") && size) return " An array has no size: how many items it has, says length, without brackets.";
         if (type.endsWith("[]") && get) return " An array has no get: write the position in square brackets behind its name, like " + (name.isEmpty() ? "numbers" : name) + "[i].";
+        return "";
+    }
+
+    /** The methods of a stream that beginners look for on the list itself. */
+    static final Set<String> STATIONS = Set.of("filter", "map", "mapToInt", "sorted", "limit", "collect", "toList", "findFirst", "count", "distinct", "reduce", "anyMatch", "allMatch");
+
+    static boolean isRecord(String type) {
+        Path file = folder == null ? null : folder.resolve(type.replaceAll("\\W.*", "") + ".java");
+        try {
+            return file != null && Files.isRegularFile(file) && Files.readString(file).contains("record " + type + "(");
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** throw IllegalArgumentException("...") without new: Java looks for a method of that name. */
+    static String newHint(String file, String symbol, String line) {
+        Matcher m = Pattern.compile("method ([A-Z]\\w*)\\(.*").matcher(symbol);
+        if (!m.matches() || line.contains("." + m.group(1) + "(")) return "";
+        String name = m.group(1);
+        boolean known = name.endsWith("Exception") || IMPORTS.containsKey(name);
+        try {
+            Path own = folder.resolve(file);
+            known = known || Files.isRegularFile(folder.resolve(name + ".java"))
+                    || Files.isRegularFile(own) && Pattern.compile("\\b(class|record) " + name + "\\b").matcher(Files.readString(own)).find();
+        } catch (IOException e) {
+            // then we only know the names above
+        }
+        return known ? " " + name + " is a class. To make an object of it, write new in front of it." : "";
+    }
+
+    /** A variable that is made inside other braces, for example those of a try or of another method. */
+    static String bracesHint(String file, String symbol) {
+        if (!symbol.matches("variable [a-z]\\w*")) return "";
+        String name = symbol.substring("variable ".length());
+        try {
+            boolean made = Files.isRegularFile(folder.resolve(file)) && Pattern.compile("\\b(?!return\\b|throw\\b|else\\b)\\w[\\w<>\\[\\], ]* +" + name + "\\s*(=[^=]|;|:)").matcher(source(file)).find();
+            return made ? " " + name + " is made inside other braces, and it lives only there. Make it before those braces begin. If they belong to another method, call that method." : "";
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    /** Slips that javac describes in words a beginner cannot read. line: the source line it shows; own: its lines about this error; all: its whole text. */
+    static String slipHint(String first, String line, String own, String all) {
+        if (first.startsWith("unexpected type")) {
+            return own.contains("required: reference") ? " Between angle brackets stands a class: Integer for int, Double for double."
+                    : " One = stores a value, and what stands on its left cannot hold one. To compare, write ==.";
+        }
+        Matcher op = Pattern.compile("bad operand types for binary operator '(.+)'").matcher(first);
+        if (op.find()) {
+            Matcher kinds = Pattern.compile("first type: +(.*)\\R\\s*second type: +(.*)").matcher(own);
+            String a = kinds.find() ? kinds.group(1) : "";
+            String b = a.isEmpty() ? "" : kinds.group(2);
+            String sign = op.group(1);
+            if (sign.matches("[<>]=?") && a.equals("boolean")) return " Java compares two values at a time. Ask two questions and join them with &&, like x >= 0 && x <= 100.";
+            if (sign.equals("^")) return " ^ does not mean \"to the power of\" in Java: write d * d, or Math.pow(d, 2).";
+            if (sign.matches("&&|\\|\\|")) return " " + sign + " joins two questions, and each of them is true or false.";
+            if (sign.matches("[=!]=") && (a.equals("char") && b.equals("String") || a.equals("String") && b.equals("char"))) return " One character stands in single quotes, like 'a'.";
+            if (sign.matches("[-*/%]|[<>]=?") && (a.equals("String") || b.equals("String"))) return " A text is no number, even when it is made of digits: Integer.parseInt turns it into one.";
+            if (a.equals("Object") || b.equals("Object")) return " Java does not know what is in there: name the types in angle brackets, like Map<String, Integer>.";
+        }
+        if (first.startsWith("char cannot be dereferenced")) return " A char has no methods. Take the letter as a text, with substring(0, 1), or use Character.toUpperCase( ).";
+        Matcher plain = Pattern.compile("(int|double|long|boolean) cannot be dereferenced").matcher(first);
+        if (plain.find()) return " A plain " + plain.group(1) + " is no object: it has no methods, so nothing can follow it with a dot.";
+        if (first.startsWith("unclosed character literal")) return " A text stands in double quotes. Single quotes are for exactly one character.";
+        if (first.startsWith("'(' expected")) {
+            if (line.contains("catch")) return " catch wants to know what it should catch: catch (NumberFormatException e).";
+            Matcher word = Pattern.compile("\\b(if|while|for|switch)\\b").matcher(line);
+            if (word.find()) return " Round brackets belong around what follows " + word.group(1) + ".";
+        }
+        if (first.startsWith("not a statement")) {
+            if (line.matches(".*\\belse\\s*\\(.*")) return " else has no question of its own. For one more question, write else if ( ).";
+            if (line.contains("->") && line.contains("{")) return " In braces, the body of a lambda needs a return and a semicolon. Without the braces it is just one expression.";
+            return " That line works something out and does nothing with the answer: store it, return it or print it.";
+        }
+        if (first.startsWith("illegal start of expression")) {
+            if (line.startsWith("throws ")) return " Inside a method the word is throw. throws only stands in its first line.";
+            if (line.contains("=>")) return " The arrow of a lambda is ->.";
+            if (line.matches(".*[=!]=\\s*\\[\\s*\\].*")) return " Java has no [] for an empty array: ask whether its length is 0.";
+            if (line.matches(".*[^=!<>]=\\s*\\[.*")) return " Java writes the values of a new array in braces: {1, 2, 3}.";
+            if (line.matches("(public|private|static)\\b.*")) return " A method cannot stand inside another one: is a closing } missing in the method above?";
+        }
+        if (first.startsWith("'void' type not allowed")) return " That method gives nothing back (its first line says void), so there is nothing to print. Let it return its answer.";
+        if (first.startsWith("array dimension missing")) return " Say how many slots the new array has: new int[numbers.length].";
+        if (first.startsWith("unreachable statement")) return " Java can never get to that line: what stands above it always ends the method. (Is there a semicolon right behind the brackets of an if?)";
+        if (first.startsWith("'else' without 'if'")) return " Something ends the if too early: a semicolon right behind its brackets, or one } too many.";
+        if (first.startsWith("'try' without")) return " After the closing } of try comes catch (NumberFormatException e) { }.";
+        if (first.contains("is never thrown in body of corresponding try statement")) return " Nothing inside this try can throw that exception: the risky line belongs between its braces.";
+        if (first.contains("local variables referenced from a lambda expression")) return " A lambda may read a variable of its method only if that variable never changes. To count or to add up, a stream has count() and sum().";
+        if (first.contains("has private access in")) return " private: only code inside that class may touch it. From outside, ask with one of its methods.";
+        if (first.startsWith("no suitable constructor found")) return " No constructor of that class takes these values: compare the brackets of the call with the brackets of the constructors.";
+        if (first.startsWith("no suitable method found for assertThrows(")) return " JUnit has to make the call itself, so hand it over as a lambda: write () -> in front of it.";
+        if (first.matches("no suitable method found for assertEquals\\([^,]*\\)")) return " assertEquals wants two values: first the one you expect, then the call.";
+        if (first.startsWith("no suitable method found for comparing(")) return " comparing wants to know a method, not an answer: String::length, with two colons and without brackets.";
+        if (first.startsWith("no suitable method found for add(")) return " The type in the angle brackets says what may go in, and this is something else.";
+        String type = conversion(first, line, all);
+        if (!type.isEmpty()) return type;
+        if (first.contains("cannot be applied to given types")) {
+            if (first.startsWith("method sort in interface List")) return " sort wants to know the order: Comparator.naturalOrder() or Comparator.reverseOrder().";
+            if (own.contains("bad return type in lambda expression")) {
+                return own.contains("boolean cannot be converted to int") ? " A comparator answers with a number (negative, 0 or positive), not with true or false."
+                        : own.contains("cannot be converted to boolean") ? " This lambda has to answer with true or false." : "";
+            }
+            Matcher call = Pattern.compile("required: +([\\w<>, ]{1,40})\\R\\s*found: +([\\w<>, ]{1,40})\\R").matcher(own);
+            if (call.find()) return " It wants " + call.group(1).replace(",", ", ") + ", and this call gives it " + call.group(2).replace(",", ", ") + ".";
+        }
+        Matcher object = Pattern.compile("non-static (method|variable) (\\w+).*").matcher(first);
+        if (object.matches()) {
+            String name = object.group(2) + (object.group(1).equals("method") ? "()" : "");
+            Matcher plan = Pattern.compile("\\b([A-Z]\\w*)\\." + object.group(2) + "\\b").matcher(line);
+            if (plan.find()) return " " + name + " belongs to one object, not to the class " + plan.group(1) + ". For your own object write just " + name + ", for another one its name in front: other." + name + ".";
+            if (object.group(1).equals("variable")) return " " + name + " belongs to one object, and a static method has no object of its own. Make one with new, and ask that one.";
+            return " Is the word static missing in the first line of that method? Or does it belong to one object? Then call it on that object, with a dot.";
+        }
+        Matcher again = Pattern.compile("variable (\\w+) might not have been initialized").matcher(first);
+        if (again.find() && line.matches("(final )?[\\w<>\\[\\]]+ " + again.group(1) + " = .*\\b" + again.group(1) + "\\b.*")) {
+            return " The type in front makes a new variable. If you mean the " + again.group(1) + " that is there already, leave the type out.";
+        }
+        if (first.contains("';' expected")) {
+            if (line.matches("return \\w+, *\\+.*")) return " A text stands in double quotes.";
+            if (line.matches("return [\\w.()]+, *[\\w.()]+;?")) return " A method gives back one thing. For two, make one object that holds both.";
+        }
+        if (first.contains("<identifier> expected") && line.matches(".*\\w+ \\w+ ?\\(\\w+( *, *\\w+)*\\) *(throws \\w+ *)?\\{.*")) return " Every parameter needs its type in front of its name, like (String name).";
+        if (first.contains("(class string)")) return " Java cares about capital letters: the type is called String.";
+        if (first.contains("(class bool)")) return " In Java that type is called boolean.";
+        if (first.contains("(class Int)")) return " The type of a whole number is int, in small letters.";
+        if (first.contains("(variable True)") || first.contains("(variable False)")) return " Java writes true and false in small letters.";
+        if (first.contains("(variable None)")) return " Java's word for nothing is null.";
+        if (first.matches(".*\\(variable [A-Z]\\w*Exception\\)")) return " To hand over the class itself, write .class behind its name.";
+        return "";
+    }
+
+    /** "incompatible types: A cannot be converted to B", for the pairs that beginners meet. */
+    static String conversion(String first, String line, String all) {
+        if (!first.startsWith("incompatible types: ")) return "";
+        String t = first.substring("incompatible types: ".length());
+        if (t.startsWith("unexpected return value")) return " The first line of that method says void: it gives nothing back, so no value can follow return.";
+        if (t.startsWith("void cannot be converted")) return " That method gives nothing back (void), so there is nothing to store or to return. Call it on a line of its own.";
+        if (t.matches("(Int)?Stream(<.*>)? cannot be converted to List<.*")) return " That is still a stream. End it with toList(), and you get a list.";
+        if (t.startsWith("List<Boolean> cannot be converted to List<")) return " map turned every item into true or false. To keep some items and drop the others, use filter.";
+        if (t.matches("List<(Map\\.)?Entry<.*")) return " These are still entries, a key and a value each: .map(Map.Entry::getKey) turns every entry into its key.";
+        if (t.startsWith("char cannot be converted to String")) return " Single quotes make a char. A text stands in double quotes, also when it is one letter long.";
+        if (t.startsWith("int cannot be converted to boolean")) {
+            return line.matches(".*[^=!<>]=[^=].*") ? " One = stores a value. To compare, write ==." : " A condition is a question, and its answer is true or false.";
+        }
+        if (t.matches("(\\S+)\\[\\] cannot be converted to \\1")) return " That is a whole array, and one single value belongs here.";
+        if (t.matches("String cannot be converted to (int|long|double)")) {
+            return all.matches("(?s).*array required, but \\w*Map<.*") ? " Square brackets are for arrays. A map has get(key) and put(key, value)."
+                    : " That is a text, and a number belongs here.";
+        }
+        if (t.matches("(int|long|double) cannot be converted to String")) return " That is a number, and a text belongs here.";
         return "";
     }
 

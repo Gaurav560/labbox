@@ -39,10 +39,11 @@ Why does a `HashMap` scramble the order? A `HashMap` turns each key into a numbe
 number to choose where to store the entry. That makes finding a key very fast, but the entries end up in the order
 of their hash codes. That order means nothing to a person, and it can change as the map grows.
 
-A **`TreeMap`** stores its keys in a different structure, a **red-black tree**: a balanced tree of keys in which
-every key on the left of a node is smaller and every key on the right is larger. (Leonidas Guibas and Robert
-Sedgewick described red-black trees in 1978.) Every `put` walks down the tree and files the new key in its right
-place, so the keys are **always** in order. Strings are ordered A to Z, numbers small to big.
+A **`TreeMap`** stores its keys in a different structure, a **red-black tree**. Picture every key as a fork in a road:
+smaller keys lie to the left of it, larger ones to the right. To find a key, Java starts at the top and turns left or right
+at each fork. The tree also keeps itself **balanced**: no way down gets much longer than the others, so there are never many
+forks to pass. (Leonidas Guibas and Robert Sedgewick described red-black trees in 1978.) Every `put` walks down the tree and
+files the new key in its right place, so the keys are **always** in order. Strings are ordered A to Z, numbers small to big.
 
 A library's card catalog worked the same way, long before computers: every new card was filed in its place in the
 drawer, so the drawer was always in order and anyone could find a title by flicking through.
@@ -54,6 +55,11 @@ A drawer of the copyright card catalog at the Library of Congress. Each new card
 **`TreeSet`** is the same idea for a set: one of each, always sorted. Line 22 of `Catalog.java` gives it Morrison,
 Austen, Joyce, Austen and Dahl, and it printed `[Austen, Dahl, Joyce, Morrison]`: the second Austen was dropped, and
 the rest are A to Z.
+
+One surprise with strings: for Java, every capital letter comes before every small one. So a `TreeSet` of Zorba, anna and
+Emma prints `[Emma, Zorba, anna]`. When capitals should not matter, say so as you make it:
+`new TreeMap<>(String.CASE_INSENSITIVE_ORDER)` gives anna, Emma, Zorba. (Shelf's titles all begin with a capital, so you
+do not need that today.)
 
 Check yourself: you put 30, 10 and 20 into a `TreeSet<Integer>`. It prints `[10, 20, 30]`.
 :::
@@ -175,7 +181,8 @@ which is 2.
 :::
 
 :::step{type=task task=loans_per_title title="Your turn: loans per title, A to Z"}
-Open `LoanStats.java`. `LOANS` on lines 8 and 9 is one week of loans at Shelf: one title per loan.
+Open `LoanStats.java`. `LOANS` on lines 8 and 9 is one week of loans at Shelf: one title per loan. (`static final` and a
+name in capital letters: that is how Java writes a **constant**, one value for the whole class that nobody replaces.)
 
 Make `loansPerTitle(loans)` give back a map from each title to how many times it was borrowed, with the titles in
 alphabetical order.
@@ -239,10 +246,10 @@ It printed `[drama, poetry]`. One line at a time:
 5. `.map(Map.Entry::getKey)` turns each entry into its key, the genre name.
 
 **The odd part: `<String, Integer>` after the dot.** Leave it out and Java refuses to compile. In your next task the
-error would start with:
+error would start like this (the number is the line of `.thenComparing` in your file):
 
 ```text
-LoanStats.java:21: error: no suitable method found for thenComparing(Comparator<Entry<K#1,Object>>)
+LoanStats.java:24: error: no suitable method found for thenComparing(Comparator<Entry<K#1,Object>>)
                         .thenComparing(Map.Entry.comparingByKey()))
                         ^
 ```
