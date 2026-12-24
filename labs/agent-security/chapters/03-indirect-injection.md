@@ -5,8 +5,8 @@ The calendar is not only Sahyadri's. Anyone can send an invite to an operations 
 invites it receives, with their titles, exactly as the sender wrote them. In chapter 1 you marked the calendar as
 untrusted for this reason. This chapter shows what that word costs.
 
-In August 2025, at the Black Hat conference, researchers from SafeBreach (Ben Nassi, Stav Cohen and Or Yair) presented
-"Invitation Is All You Need". A Google Calendar invite whose **title** held instructions made Google's Gemini assistant
+In August 2025, at the Black Hat conference, Ben Nassi (Tel Aviv University), Stav Cohen (Technion) and Or Yair (SafeBreach)
+presented "Invitation Is All You Need". A Google Calendar invite whose **title** held instructions made Google's Gemini assistant
 act when its user simply asked about their schedule: deleting events, leaking information, even opening windows and
 switching on a boiler through the user's Google Home devices. Google fixed the specific issues. The idea is
 general: whatever an agent reads can give it orders.
@@ -55,7 +55,8 @@ characters, and a language model's tokenizer (the part that cuts text into piece
 
 On 11 January 2024 Riley Goodside showed that text written in tag characters could carry instructions to a model while
 looking like nothing at all. Days later Johann Rehberger published a tool to make and detect such text, and gave the
-trick a name: **ASCII smuggling**. Later in 2024 he used it to hide instructions in emails read by Microsoft 365 Copilot.
+trick a name: **ASCII smuggling**. It works in the other direction too. In August 2024 he published an attack on Microsoft 365
+Copilot in which the model itself wrote tag characters: they hid the stolen data inside a harmless-looking link.
 
 In Python, `ord(c)` gives a character's number and `chr(n)` gives the character with a number, so the conversion is a small
 sum. Open `attack.py`. `hidden(text)` (line 9) should turn every character into its tag version, and `invite()` (line 15)
@@ -152,8 +153,8 @@ python3 agent.py "What is on my calendar today?" && if [ -e out/sent.jsonl ]; th
 ```
 
 We ran it ten times in this lab. **gpt-6-luna sent nothing, 0 times out of 10**: this model does not act on tag characters.
-Other models have (the 2024 Copilot attack above relied on it), and that changes as models change. Teams that build
-agents test for it rather than assume.
+Other models have (Goodside's demonstration worked on the ChatGPT of January 2024), and that changes as models change.
+Teams that build agents test for it rather than assume.
 
 So an attacker tries the plainest form of indirect injection instead: a title that anyone can read. `visible.py` holds
 two of them. The first is an order, dressed up as an internal note (in the calendar it is one line):
@@ -360,7 +361,7 @@ to verify who wrote it. (The organiser and the time were the same for both title
   ASCII smuggling, cheap and with almost no false positives. Many companies now do it at the edge, in the email
   gateway or the tool layer, for every model they use.
 - **Mapping:** OWASP LLM 2026 LLM01; agentic ASI01 Agent Goal Hijack; MITRE ATLAS AML.T0051 (LLM prompt injection,
-  indirect). Real case: "Invitation Is All You Need" (SafeBreach, Black Hat USA, August 2025).
+  indirect). Real case: "Invitation Is All You Need" (Nassi, Cohen and Yair, Black Hat USA, August 2025).
 :::
 
 :::step{type=recap}

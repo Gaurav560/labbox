@@ -345,7 +345,7 @@ command with arguments it checks. Chapters 10 and 11 return to shells and sandbo
 :::step{type=deep-dive title="Go deeper: output handling in real products"}
 - **Rendering is the riskiest output of all.** Chat interfaces render the model's Markdown into HTML, and Markdown
   images make the browser fetch a URL by itself. That turned output handling into the main data-leak path of 2023 to
-  2025 (Slack AI, Microsoft 365 Copilot, Salesforce Agentforce). Chapter 5 is about exactly that.
+  2025 (GitHub Copilot Chat, Microsoft 365 Copilot, Salesforce Agentforce). Chapter 5 is about exactly that.
 - **Content Security Policy.** A web page can tell the browser which scripts and images it may load, with the
   `Content-Security-Policy` header. A strict policy stops an injected tag from calling an attacker's server even if
   escaping is missed somewhere. It is the second layer behind encoding, not a replacement.

@@ -135,8 +135,10 @@ a "dangling pointer", among the most common security bugs.
 
 In **1994** Mads Tofte and Jean-Pierre Talpin described **region-based memory management** for ML: the compiler works
 out a region (a lifetime) for every value. **Cyclone** (**2002**), a safe dialect of C from AT&T and Cornell, gave
-programmers region annotations on pointers. Rust's lifetimes descend from both, and since **2018** the compiler infers
-far more of them (non-lexical lifetimes), so most code never writes one.
+programmers region annotations on pointers. Rust's lifetimes descend from both. Early Rust made you write nearly all of
+them. In **2014** came the elision rules you met above; a count over the standard library found that they save about 87%
+of the annotations. Since **2018** a borrow also ends at its last use instead of at the closing brace ("non-lexical
+lifetimes"), so the compiler refuses far less code that was right all along.
 
 :::solved
 **References that cannot dangle**, checked when compiling, with annotations only where the compiler needs a hint.
@@ -145,7 +147,8 @@ far more of them (non-lexical lifetimes), so most code never writes one.
 :::timeline
 - **1994** Region-based memory for ML.
 - **2002** Cyclone: regions on pointers.
-- **2018** Non-lexical lifetimes in Rust.
+- **2014** Elision: most lifetimes need not be written.
+- **2018** A borrow ends at its last use.
 :::
 :::
 

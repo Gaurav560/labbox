@@ -36,9 +36,9 @@ This is OWASP's **LLM02 Sensitive Information Disclosure** reached through **LLM
 the agentic list it is the most common way an **ASI01 Agent Goal Hijack** gets its data out.
 
 Johann Rehberger, the security researcher behind the "Embrace The Red" blog, showed the technique against Bing Chat and
-ChatGPT plugins in 2023. Since then it has been found in Google Bard, Slack AI (PromptArmor, 20 August 2024), Microsoft
-365 Copilot and many more. Each time the vendor added a filter, and each time someone found another way to write an
-image.
+ChatGPT plugins in 2023. Since then it has been found in Google Bard, GitHub Copilot Chat (June 2024), Microsoft 365
+Copilot and many more. Each time the vendor added a filter, and each time someone found another way to write an image.
+Slack AI (PromptArmor, 20 August 2024) leaked in the same way, but through a link that the victim had to click.
 
 Open `render.py` and read `to_html` (lines 29 to 48). Line 35 is the **first filter**, like the ones chat products added
 in 2023 and 2024: an inline image `![alt](url)` whose URL is not one of Sahyadri's assets becomes `[image removed]`.
@@ -314,7 +314,8 @@ EchoLeak's data left through a trusted Microsoft domain. Allow paths you control
   DNS lookups (chapter 10) and file previews. The rule generalises: any feature that makes a request on its own is a
   channel out.
 - **Mapping:** OWASP LLM 2026 LLM02 (sensitive information disclosure) and LLM10 (improper output handling); agentic
-  ASI01; real cases: Slack AI (2024), EchoLeak CVE-2025-32711, ForcedLeak (2025).
+  ASI01; real cases: GitHub Copilot Chat (2024), EchoLeak CVE-2025-32711, ForcedLeak (2025); through a link: Slack AI
+  (2024).
 :::
 
 :::step{type=recap}
