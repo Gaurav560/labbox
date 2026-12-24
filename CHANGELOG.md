@@ -52,6 +52,10 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   become today's, the machine is rebuilt from the new image with their own files, a database of an older Postgres starts
   anew (the old files are kept for two weeks). What a learner changed is never replaced. A release fetches new database
   images before it goes live.
+- **A release leaves a chapter with the learner's own work together as it is**; only its build file gets the new versions. Before, the files
+  they had not touched became today's beside theirs of before, and a finished Java project could stop compiling, with the error in a
+  file they had never opened. Measured on finished chapters of the live version where the two rules differ or files are new: 178 of 204
+  still pass today's Check, 173 with the rule before. The rest are real faults of the old solutions, and Check names them.
 - A learner's own `pom.xml` (three chapters have a task that adds a library to it) would not have been built in the new
   image, which has no internet and no old versions. The release's changes are merged into it now, line by line, and the
   learner's own lines stay; where both changed the same place, the file is left alone (`containers.with_todays_versions`).

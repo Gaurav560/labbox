@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import os
+import re
 import shutil
 import shlex
 import socket
@@ -405,9 +406,17 @@ def _mark_edition(folder: Path, name: str) -> None:
         pass
 
 
+_TEST_FILE = re.compile(r"/src/test/|/tests?/|/test_[^/]+\.py$|_test\.(go|py)$|\.(test|spec)\.[jt]sx?$")
+
+
 def refresh_untouched(lab: LabConfig, ws: Workspace) -> list[str]:
     """Bring the starter files this learner never changed to today's version, and the versions in their build files too
-    (once per release of the lab's files). Returns the files that changed."""
+    (once per release of the lab's files). Returns the files that changed.
+
+    A chapter with work of the learner in it keeps all its sources: some of today beside theirs of before do not always fit
+    together (finished Java projects of MCP in production did not compile any more, with the error in a file that the learner
+    had never touched). Only its build file moves on, because the new image has no old versions. Their own tests hold nothing
+    back: tests depend on the sources, not the other way round, and a Check may put a faulty source of today beside them."""
     folder, now = Path(ws.volume_path), edition(lab)
     mark = Path(f"{folder}.edition")
     try:
@@ -420,22 +429,29 @@ def refresh_untouched(lab: LabConfig, ws: Workspace) -> list[str]:
     fresh: list[str] = []
     with shared.lock(f"{ws.container_name}:seed"):
         root = folder.resolve()
+        behind: list[tuple[str, bool]] = []  # the files that differ from today's, and whether the learner left them alone
         for rel in starter_files(lab):
             dst, src = folder / rel, lab.starter_dir / rel
             if rel not in history or dst.is_symlink() or not dst.is_file() or src.is_symlink():
                 continue
             if not dst.parent.resolve().is_relative_to(root):
                 continue  # never through a link the learner made out of their folder
-            mine, new = dst.read_bytes(), src.read_bytes()
-            if mine == new:
-                continue
-            if file_id(mine) in history[rel]:
+            mine = dst.read_bytes()
+            if mine != src.read_bytes():
+                behind.append((rel, file_id(mine) in history[rel]))
+        own = {rel.split("/")[0] for rel, untouched in behind if not untouched and "/" in rel and Path(rel).name not in BUILD_FILES and not _TEST_FILE.search(rel)}
+        for rel, untouched in behind:
+            dst, src, build = folder / rel, lab.starter_dir / rel, Path(rel).name in BUILD_FILES
+            if untouched and (build or rel.split("/")[0] not in own):
                 shutil.copy2(src, dst)
-            else:
-                merged = with_todays_versions(mine, [texts[i] for i in history[rel] if i in texts], new) if dst.name in BUILD_FILES else None
+            elif build:
+                mine = dst.read_bytes()
+                merged = with_todays_versions(mine, [texts[i] for i in history[rel] if i in texts], src.read_bytes())
                 if merged is None or merged == mine:
                     continue
                 dst.write_bytes(merged)
+            else:
+                continue
             workspace_files.chown(dst)
             fresh.append(rel)
         _mark_edition(folder, now)

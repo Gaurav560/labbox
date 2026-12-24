@@ -64,6 +64,11 @@ image does not have, and Postgres 19 refuses the files of Postgres 16. Now, the 
 
 - a starter file that is still exactly as some earlier release gave it becomes today's version; a file the learner
   changed in any way is never touched (`labs/.starter-history.json`, made by every release from the Git history);
+- a chapter that has work of the learner in it keeps all its sources (added on 25 December): some of today beside theirs of before do not
+  always fit together. Compared on 204 finished chapters of the live version: refreshing every untouched file, 173 still pass today's
+  Check; keeping the chapter together, 178; leaving out the release's new files too changes nothing more. One chapter was worse, the one whose
+  task is to write tests (MCP servers, chapter 11). So the learner's own test files do not count as such work: tests depend on the sources, and
+  a Check may put a faulty source of today beside them;
 - the one exception is a build file (`pom.xml`) to which a task let the learner add a library: the release's own changes
   are merged into it (`git merge-file`), the learner's lines stay, and a file changed in the same place is left alone;
 - the machine is rebuilt from the new image, with `/workspace` and the learner's own files in the home folder;

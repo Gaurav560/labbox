@@ -86,6 +86,50 @@ def test_a_build_file_changed_in_the_same_place_stays_the_learners(tmp_path, lab
     assert (Path(ws.volume_path) / "01-first/pom.xml").read_text() == own
 
 
+def test_a_chapter_with_the_learners_own_work_keeps_all_its_sources(tmp_path, lab):
+    """MCP in production: today's RollbackDrafts.java called a method that the learner's own ApprovalStore.java, which the
+    release had changed too, did not have. The finished project no longer compiled."""
+    s = lab.starter_dir
+    for ch in ("01-first", "02-second"):
+        (s / ch).mkdir(exist_ok=True)
+        (s / ch / "pom.xml").write_text("<version>4.2.1</version>\n")
+        (s / ch / "App.java").write_text("// TODO (task hello): greet, version 2\n")
+        (s / ch / "Helper.java").write_text("hello(name, language);\n")
+    (s / "tool.sh").write_text("echo today\n")
+    old = {"pom.xml": ["<version>4.2.0</version>\n"], "App.java": ["// TODO: greet\n"], "Helper.java": ["hello(name);\n"]}
+    _history(lab, {f"{ch}/{f}": texts for ch in ("01-first", "02-second") for f, texts in old.items()} | {"tool.sh": ["echo before\n"]})
+    ws = _learner(tmp_path, {"tool.sh": "echo before\n"} | {f"{ch}/{f}": texts[0] for ch in ("01-first", "02-second") for f, texts in old.items()}
+                  | {"01-first/App.java": "void hello(String name) { }  // my own answer\n"})
+    folder = Path(ws.volume_path)
+    # Chapter 1 has their own work: only its versions move on. Chapter 2 and the files outside the chapters: all of today.
+    assert containers.refresh_untouched(lab, ws) == ["01-first/pom.xml", "02-second/App.java", "02-second/Helper.java", "02-second/pom.xml", "tool.sh"]
+    assert (folder / "01-first/Helper.java").read_text() == "hello(name);\n"
+    assert (folder / "01-first/App.java").read_text() == "void hello(String name) { }  // my own answer\n"
+    assert (folder / "02-second/Helper.java").read_text() == "hello(name, language);\n"
+
+
+def test_one_changed_source_is_enough_and_a_changed_build_file_is_not(tmp_path, lab):
+    _history(lab, {"01-first/App.java": ["// TODO: greet\n"], "01-first/Notes.java": ["// ours\n"], "01-first/pom.xml": ["<version>4.2.0</version>\n"]})
+    (lab.starter_dir / "01-first/Notes.java").write_text("// ours\n")  # the same in every release
+    before = {"01-first/App.java": "// TODO: greet\n", "01-first/Notes.java": "// ours\n", "01-first/pom.xml": "<version>4.2.0</version>\n"}
+    ws = _learner(tmp_path / "a", before | {"01-first/Notes.java": "// the learner's\n"})
+    assert containers.refresh_untouched(lab, ws) == ["01-first/pom.xml"]
+    ws = _learner(tmp_path / "b", before | {"01-first/pom.xml": "<version>4.0.0</version>\n"})
+    assert containers.refresh_untouched(lab, ws) == ["01-first/App.java"]
+
+
+@pytest.mark.parametrize("test_file", ["src/test/java/AppTest.java", "tests/test_app.py", "test_app.py", "app_test.go", "app.test.js"])
+def test_the_learners_own_tests_hold_no_source_back(tmp_path, lab, test_file):
+    """MCP servers, chapter 11: the Check runs the learner's tests on a faulty source of today, which must fit the project."""
+    own = lab.starter_dir / "01-first" / test_file
+    own.parent.mkdir(parents=True, exist_ok=True)
+    own.write_text("// TODO (task own_tests): version 2\n")
+    _history(lab, {"01-first/App.java": ["// TODO: greet\n"], f"01-first/{test_file}": ["// TODO: write tests\n"]})
+    ws = _learner(tmp_path, {"01-first/App.java": "// TODO: greet\n", f"01-first/{test_file}": "// my own tests\n", "01-first/pom.xml": "<version>4.2.1</version>\n"})
+    assert containers.refresh_untouched(lab, ws) == ["01-first/App.java"]
+    assert (Path(ws.volume_path) / "01-first" / test_file).read_text() == "// my own tests\n"
+
+
 def test_a_deleted_or_linked_file_is_left_alone(tmp_path, lab):
     _history(lab, {"01-first/pom.xml": ["old\n"], "01-first/App.java": ["old\n"]})
     ws = _learner(tmp_path, {"readme.txt": "the same as always\n"})

@@ -113,9 +113,15 @@ own_tests() { # chapter work tasks
   else
     result "$TASK_TESTS" true "$n $word. $PASS_TESTS"
   fi
+  rm -rf "$work.own"; cp -r "$work" "$work.own"
   plant "$T/$chapter/bug" "$work"
   rm -rf "$work/target/surefire-reports"
   (cd "$work" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$log.bug" 2>&1)
+  if grep -q "COMPILATION ERROR" "$log.bug"; then
+    # Our broken file does not fit the project (the learner changed more, or began it before a release): the same fault, in their file.
+    work=$work.own; own_bug "$work"; rm -rf "$work/target/surefire-reports"
+    (cd "$work" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$log.bug" 2>&1)
+  fi
   read -r n bad <<< "$(counts "$work")"
   if [ "$bad" -gt 0 ]; then result "$TASK_BUG" true "$PASS_BUG"; else result "$TASK_BUG" false "Not yet: $MISS_BUG"; fi
 }

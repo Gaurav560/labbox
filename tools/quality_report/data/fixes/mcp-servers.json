@@ -638,6 +638,13 @@
    "was": "The MCP Inspector, which all five compared courses use, was an optional step for the learner's own computer.",
    "now": "The Inspector in the machine: version 2.20.0 and Node are part of the image (v3), and three of its commands run in the lesson. Its window stays a step for home.",
    "kind": "new step"
+  },
+  {
+   "round": 3,
+   "where": "tests/run_checks.sh and tests/testing/own.env (chapter 11, Tests over MCP)",
+   "was": "Check replaces one source file by a broken one, to see whether the learner's tests notice. In a project that was begun before a release, that file did not compile with the others, and Check said that the tests had not noticed the fault.",
+   "now": "If the broken file does not fit the project, Check puts the same fault into the learner's own file. Tried with a finished project of the live version.",
+   "kind": "check"
   }
  ],
  "not_fixed": [
