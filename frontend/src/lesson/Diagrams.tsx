@@ -5522,12 +5522,12 @@ function PgJoins() {
       intro="Press Play to join 7,142 commercial meters to their wallets, three ways, with the times we measured."
       label="nested loop: for each meter, look up its wallet with the primary key index; hash join: build a hash table of the meters, then read every wallet once and probe it; merge join: sort both sides by meter id and walk them together"
       steps={[
-        { label: "Nested loop", says: "For each of the 7,142 meters, look up its wallet through wallets_pkey: 7,142 small index lookups. 6.6 ms." },
-        { label: "Good for", says: "Few outer rows and an index on the inner side. Terrible when the inner side is a full scan, repeated." },
-        { label: "Hash join", says: "Put the 7,142 meters into a hash table in memory, then read the 50,000 wallets once and probe it. 6.0 ms." },
-        { label: "Good for", says: "Larger inputs with an equality condition, when the smaller side fits in work_mem." },
-        { label: "Merge join", says: "Read wallets in meter order (its index), sort the meters by id, then walk both lists together. 8.4 ms." },
-        { label: "Good for", says: "Inputs that are already sorted on the join key, or must be sorted anyway for ORDER BY." },
+        { label: "Nested loop", says: "For each of the 7,142 meters, look up its wallet through wallets_pkey: 7,142 small index lookups. 6.4 ms." },
+        { label: "Nested loop fits", says: "Few outer rows and an index on the inner side. Terrible when the inner side is a full scan, repeated." },
+        { label: "Hash join", says: "Put the 7,142 meters into a hash table in memory, then read the 50,000 wallets once and probe it. 5.8 ms." },
+        { label: "Hash join fits", says: "Larger inputs with an equality condition, when the smaller side fits in work_mem." },
+        { label: "Merge join", says: "Read wallets in meter order (its index), sort the meters by id, then walk both lists together. 7.0 ms." },
+        { label: "Merge join fits", says: "Inputs that are already sorted on the join key, or must be sorted anyway for ORDER BY." },
       ]}
     />
   );
@@ -5537,14 +5537,14 @@ function PgBrin() {
   return (
     <SketchSteps
       title="BRIN: one summary per block range"
-      intro="Press Play to find one hour among 2.88 million readings with a 24 kB index."
-      label="readings fill the table in time order; BRIN keeps the lowest and highest read_at of each range of 128 pages; a query for one hour skips every range whose summary cannot match and reads only the ranges that might"
+      intro="Press Play to find one hour among a million text messages with a 24 kB index."
+      label="messages fill the table in time order; BRIN keeps the lowest and highest sent_at of each range of 128 pages; a query for one hour skips every range whose summary cannot match and reads only the ranges that might"
       steps={[
-        { label: "1. Time order", says: "The meter feed appends readings as time passes: page 0 holds the first half hour, the last page the newest." },
-        { label: "2. Block ranges", says: "BRIN cuts the table into ranges of 128 pages (1 MB) and stores only the lowest and highest read_at of each." },
-        { label: "3. Tiny", says: "143 MB of readings give about 140 ranges: the whole index is 24 kB. A B-tree on the same column is 20 MB." },
-        { label: "4. The query", says: "19:00 to 20:00 on 27 November: every range whose lowest and highest times are outside that hour is skipped." },
-        { label: "5. Lossy", says: "One range might match: Postgres reads its 128 pages and rechecks each row, keeping 2,000 of 20,096." },
+        { label: "1. Time order", says: "The log adds messages as time passes: page 0 holds the first quarter of an hour, the last page the newest." },
+        { label: "2. Block ranges", says: "BRIN cuts the table into ranges of 128 pages (1 MB) and stores only the lowest and highest sent_at of each." },
+        { label: "3. Tiny", says: "43 MB of messages give 43 ranges, two values for each: the whole index is 24 kB." },
+        { label: "4. The query", says: "19:00 to 20:00 on 20 November: every range whose lowest and highest times are outside that hour is skipped." },
+        { label: "5. Lossy", says: "One range might match: Postgres reads its 128 pages and rechecks each row, keeping 720 of 23,680." },
         { label: "6. The condition", says: "It only works while the column follows the physical order. Shuffle the rows and every range spans all times." },
       ]}
     />
@@ -5560,10 +5560,10 @@ function PgNPlusOne() {
       steps={[
         { label: "1. The list", says: "The page asks for Satara's meters: one query, 7,414 rows back." },
         { label: "2. One more each", says: "For every meter it asks again: SELECT balance_paise FROM wallets WHERE meter_id = $1." },
-        { label: "3. Round trips", says: "Each question crosses the network and waits for its answer: 7,415 trips. The database works 1 microsecond per trip." },
-        { label: "4. Where the time goes", says: "On the lab, 153 ms in all, almost all of it travel. Between two cloud machines, each trip costs far more." },
+        { label: "3. Round trips", says: "Each question crosses the network and waits for its answer: 7,415 trips. The database works about 5 microseconds per trip." },
+        { label: "4. Where the time goes", says: "In the lab, 486 ms in all, most of it travel. Between two cloud machines, each trip costs far more." },
         { label: "5. One join", says: "The page asks once: meters JOIN consumers JOIN wallets WHERE balance < 5000. The database does the matching." },
-        { label: "6. 249 rows, 6 ms", says: "Only the rows the page shows travel back. One trip instead of 7,415." },
+        { label: "6. 249 rows, 7 ms", says: "Only the rows the page shows travel back. One trip instead of 7,415." },
       ]}
     />
   );
@@ -5635,7 +5635,7 @@ function PgDeadlock() {
         { label: "3. A cycle", says: "Neither can ever go on. Waiting longer will not help: this is a deadlock." },
         { label: "4. The detector", says: "After deadlock_timeout (1 s), Postgres checks the waits, finds the cycle and aborts one transaction: ERROR 40P01." },
         { label: "5. The same order", says: "Fixed: each worker first locks both wallets, ordered by meter_id: 1207, then 3388." },
-        { label: "6. A queue, not a cycle", says: "Worker 2 waits for 1207 while holding nothing. Worker 1 finishes, and worker 2 goes on: 501 ms, no error." },
+        { label: "6. A queue, not a cycle", says: "Worker 2 waits for 1207 while holding nothing. Worker 1 finishes, and worker 2 goes on: a short wait, no error." },
       ]}
     />
   );
@@ -5671,7 +5671,7 @@ function PgPooler() {
         { label: "3. The pool", says: "PgBouncer keeps 10 real connections to Postgres (default_pool_size), opened once and reused." },
         { label: "4. Borrow", says: "A client sends BEGIN: PgBouncer lends it a free server connection, or queues it until one is free." },
         { label: "5. Give back", says: "At COMMIT the server connection returns to the pool (pool_mode = transaction). The client stays connected to PgBouncer." },
-        { label: "6. 42,053 a second", says: "Measured: 200 clients through 10 backends ran 42,053 queries a second. Postgres saw 10 connections." },
+        { label: "6. 17,249 a second", says: "Measured: 200 clients through 10 backends ran 17,249 queries a second. Postgres saw 10 connections." },
       ]}
     />
   );
@@ -5685,10 +5685,10 @@ function PgPitr() {
       label="a base backup is a copy of the data files at one moment; the WAL archive holds every change after it; a new server starts from the base backup and replays archived WAL until the target time, stopping just before the DELETE's commit; the wallets are copied back to the damaged primary"
       steps={[
         { label: "1. The archive", says: "pg_receivewal streams every WAL record into wal/, as it is written. A replication slot makes the server keep WAL until it has." },
-        { label: "2. The base backup", says: "pg_basebackup copies the data files at one moment into base/: 79 MB in 0.17 s." },
+        { label: "2. The base backup", says: "pg_basebackup copies the data files into base/, while the server works on." },
         { label: "3. 02:13, the DELETE", says: "DELETE FROM wallets runs and commits. The primary has no wallets; the WAL archive has the DELETE, and everything before it." },
         { label: "4. A second server", says: "A copy of base/, with restore_command (where to find WAL) and recovery_target_time, starts on port 5433." },
-        { label: "5. Replay, then stop", says: "It replays the archived WAL and stops just before the DELETE's commit: recovery stopping before commit of transaction 477374." },
+        { label: "5. Replay, then stop", says: "It replays the archived WAL and stops just before the DELETE's commit. Its log says so: recovery stopping before commit of transaction ..." },
         { label: "6. Copy back", says: "pg_dump --data-only --table=wallets from port 5433, into gridpay: 50,000 wallets, to the paisa." },
       ]}
     />
