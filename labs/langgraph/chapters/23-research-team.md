@@ -199,7 +199,7 @@ Press **Check**.
 :::
 
 :::step{type=try title="A clean review, and no answer"}
-Now the whole team. It takes 10 to 15 seconds and about 8,000 of your 50,000 tokens a day:
+Now the whole team. It takes 10 to 15 seconds and about 8,000 of your 200,000 tokens a day:
 
 ```bash run
 cd /workspace/23-research-team && python main.py

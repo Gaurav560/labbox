@@ -101,7 +101,7 @@ Two slips to know. `subagents` is a list, also with one helper. Without the squa
 `AttributeError: 'str' object has no attribute 'get'`. And without a backend nothing stops at all: the planner says that it has
 written its file, and there is none in `data/`. It exists only in the state of the run.
 
-Try it with a small job, about 5,000 of your 50,000 tokens a day:
+Try it with a small job, about 5,000 of your 200,000 tokens a day:
 
 ```bash run
 cd /workspace/22-deep-agents && python - <<'PY'

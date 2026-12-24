@@ -362,7 +362,7 @@ the off switch.
 
 They cannot tell you whether a new prompt **reads** as well as the old one. For that you built the golden set and the gate
 (chapters 14 and 15). `evals.py` reads the 30 emails with the Claimdesk of this folder and compares the result with the run that was
-accepted last. It takes about a minute, and about 14,000 of your 50,000 tokens for today:
+accepted last. It takes about a minute, and about 14,000 of your 200,000 tokens for today:
 
 ```bash run
 cd /workspace/21-handover && python evals.py; echo "exit code $?"

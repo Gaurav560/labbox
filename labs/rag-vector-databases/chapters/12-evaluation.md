@@ -386,7 +386,7 @@ noticed.
 
 Even at temperature 0 the model does not give the same answer every time. We asked this question 24 times, and 18 answers had such a
 fault. The other six spoke only about the tiger, which is fine, and the judge has nothing to object to. If you see one of these, run
-the script again. (One run makes 10 calls and uses about 6,400 tokens. You have 50,000 a day, for all courses and the tutor together.)
+the script again. (One run makes 10 calls and uses about 6,400 tokens. You have 200,000 a day, for all courses and the tutor together.)
 
 **Repair it, and measure again.** Open `fieldbook.py` in this chapter's folder and find `GROUNDED`. Put these two sentences in front of
 "If the sources do not contain the answer", with a space between the sentences:
