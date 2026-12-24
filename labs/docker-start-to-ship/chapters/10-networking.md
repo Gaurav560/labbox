@@ -12,7 +12,7 @@ its own application can reach.
 
 :::mission
 Start the API, Postgres and Redis the naive way and watch the names fail, then put them on a network of their own
-where they find each other by name, and publish only the API.
+where they find each other by name, and leave one door in: the API.
 :::
 :::
 
@@ -138,10 +138,11 @@ again from time to time. By the early 1980s the network was growing too fast for
 In **1983** Paul Mockapetris designed the **Domain Name System** (DNS): names looked up on request, from servers that
 each know their own part of the world. Every name you type in a browser is still answered this way.
 
-Docker went through the same story in small. Early Docker connected containers with `--link`, which wrote other
-containers' addresses into a container's own `/etc/hosts` file once, at start-up: a tiny `HOSTS.TXT`, stale the
-moment a linked container was replaced. Docker 1.9 (November 2015) added user-defined networks, and Docker 1.10
-(February 2016) gave them an embedded DNS server. `--link` is still documented, as a legacy feature to avoid.
+Docker went through the same story in small. Early Docker connected containers with `--link`, which wrote the other
+container's address into a container's own `/etc/hosts` file: a tiny `HOSTS.TXT`. Docker corrected the entry when the other container was
+restarted. But when it was replaced by a new one, as every update does, the entry kept the dead address. Docker 1.9 (November
+2015) added user-defined networks, and Docker 1.10 (February 2016) gave them an embedded DNS server. `--link` on the default network
+prints a warning since Docker 29.6, and Docker 30 is to remove it.
 
 :::solved
 **Ask for the name, every time.** Addresses change; names do not. Docker's DNS answers each container's name with
@@ -167,6 +168,9 @@ docker port db; docker port cache
 open to the internet: Postgres protected only by a password, and the official Redis image by nothing at all (it answered
 `PONG` above without asking who you are). Search engines that scan the whole internet for open databases find such servers
 quickly; misconfigured databases and caches are a classic cause of data leaks.
+
+"My server has a firewall" does not help here. Docker sends the traffic of a published port to the container before it reaches the
+rules of `ufw`, Ubuntu's firewall, so `ufw deny 5432` changes nothing. What helps is not to publish the port.
 
 Those ports were published only so the API could reach the database and the cache. On a shared network it does not
 need them. Remove all three containers:
@@ -242,13 +246,59 @@ there afterwards.
 Press **Check**.
 :::
 
-:::step{type=task task=publish_only_api title="Your turn: one door in" file="10-networking/run.sh" line="7"}
-Make sure only the API is published: `db` and `cache` have no `-p` at all, and `api` keeps `-p 8080:8080`. If your
-`run.sh` already looks like that, delete the second TODO line and you are done; Check confirms it.
+:::step{type=try title="One container on two networks"}
+Everything on `busnet` can talk to everything else on it. Soon that is too much: in chapter 11 a web front joins Busboard. It has to
+reach the API, and it has no business with the database. If somebody breaks into the web front, the database should not even
+have a name there.
+
+The answer is a second network, with one container on both. A ticket office has a counter and a safe. People on the street reach the
+counter, and only the counter reaches the safe:
+
+```bash run
+docker rm -f counter safe; docker network rm -f street office
+docker network create street; docker network create office
+docker run -d --name safe --network office redis:8.12-alpine
+docker run -d --name counter --network office redis:8.12-alpine
+docker network connect street counter
+docker run --rm --network street busybox:1.38 nc -zv counter 6379
+docker run --rm --network street busybox:1.38 nc -zv safe 6379
+docker exec counter redis-cli -h safe ping
+docker rm -f counter safe; docker network rm street office
+```
+
+```text
+1fc3b4ee6cd541e3907e58820e470020bbdddbd713e7ce18610e350826b9c152
+2a57e9b94d8f12d820523bdfa83cd4c63bac3a5e86d5ae51659bc5d57123a633
+bc77a93bc415ccd27cfd6d415c44c55d054be296272d24c3a7d7376116526790
+9f5897bdd3da434f4276cb45bd4c97f65b17bdfa7863fd0b65c1e0504e211eab
+counter (10.251.0.2:6379) open
+nc: bad address 'safe'
+PONG
+counter
+safe
+street
+office
+```
+
+`docker network connect` puts a running container on one more network. (`docker run` can do it at the start: it takes `--network` more
+than once.) The visitor on `street` found the counter. For the safe there was not even an address, because Docker's DNS answers only
+with the containers of the asker's own networks. The counter asked for the safe and got its `PONG`.
+:::
+
+:::step{type=task task=publish_only_api title="Your turn: one door in" file="10-networking/run.sh" line="7-8"}
+Two things keep strangers away from Busboard's database. The first you may have already; the second is new:
+
+1. **From outside, only the API can be reached.** `db` and `cache` have no `-p` at all, and `api` keeps `-p 8080:8080`.
+2. **The neighbours reach only the API too.** Make a second network, `front`, for whoever may talk to the API. `api` is on both
+   networks; `db` and `cache` stay on `busnet` and on no other.
+
+Replace the second TODO of `run.sh`. The script must still work when you run it again and again. Then look at the ports and at who
+is on which network:
 
 ```bash run
 cd /workspace/10-networking && bash run.sh
 docker port db; docker port cache; docker port api
+docker network inspect -f "{{.Name}}: {{range .Containers}}{{.Name}} {{end}}" busnet front
 ```
 
 ```text
@@ -256,34 +306,45 @@ db
 cache
 api
 busnet
-8bdbaf5f36f75545b1120de62475d4d195ea0e8fd95b09bdae9a1ac6abf79de9
-69cdd647bd4cdc2c3b8d4def374f78203e0332e50664018ed4d9b472e294ed9c
-11eadd7fd8143090b4e5088b354ff2af66902e79b0ac6ef7d506cf1f6656c1fe
-c2629e1f4d2df5f78c4962b571978df526171451f0f5d30c19597349a4fabd5b
+front
+570298052c76c15beddeb68990c473602161abdea08318690a5cb4a2fc0703be
+d322585c8258eb408771773dd8987a0bb39ab5d21e42903582585730c42cd390
+7f0be3a4d8482f838f86a04632fbb145bfedee962b2cd68258db9ddde191660e
+78dda9dc45b86827654dab98ca98b82eade4b04d3ba556cdddbf81209ae3a56d
+a92f195b0e749b48f1a46cedadbc2f3fc1f845af7874cf611b981d84e3adad41
 8080/tcp -> 0.0.0.0:8080
 8080/tcp -> [::]:8080
+busnet: cache db api
+front: api
 ```
 
-Only the API. And the isolation is real: a container that is not on `busnet` can neither find the database's name nor
-reach its address, while one on `busnet` can:
+Now play the stranger. First a container on neither network looks for the database, by name and by address. Then a neighbour on
+`front` looks for the API and for the database. Last, a container on `busnet`:
 
 ```bash run
 for i in $(seq 30); do docker exec db pg_isready -h 127.0.0.1 && break; sleep 1; done
 ADDRESS=$(docker inspect -f "{{.NetworkSettings.Networks.busnet.IPAddress}}" db)
 docker run --rm busybox:1.38 nc -zv -w 2 db 5432 2>&1 | tail -1
 docker run --rm busybox:1.38 nc -zv -w 2 $ADDRESS 5432 2>&1 | tail -1
+docker run --rm --network front busybox:1.38 nc -zv -w 2 api 8080 2>&1 | tail -1
+docker run --rm --network front busybox:1.38 nc -zv -w 2 db 5432 2>&1 | tail -1
 docker run --rm --network busnet busybox:1.38 nc -zv -w 2 db 5432 2>&1 | tail -1
 ```
 
 ```text
 127.0.0.1:5432 - accepting connections
 nc: bad address 'db'
-nc: 10.251.1.2 (10.251.1.2:5432): Connection timed out
-db (10.251.1.2:5432) open
+nc: 10.251.0.2 (10.251.0.2:5432): Connection timed out
+api (10.251.1.2:8080) open
+nc: bad address 'db'
+db (10.251.0.2:5432) open
 ```
 
 (`nc -zv` tries to open a connection and reports whether it worked. The second line reads `db`'s address of this moment
 into a variable, because it changes with every run of your script.)
+
+The usual slip: **`front` is made once, by hand.** Then it works today, and on the next machine the script has no such network. Check
+runs your script again before it looks.
 
 Press **Check**.
 :::
@@ -319,13 +380,25 @@ here, people's browsers reaching the board. Everything container to container go
 you can connect from the machine itself (with `psql` installed here, say) while nothing outside can. It is the safe
 way to publish a database during development.
 
+**How a published port finds its container.** Docker writes a rule into the kernel's packet filter. This command lists those rules. (It
+needs root's powers, and borrows them through a container that may do everything; chapter 17 comes back to that.)
+
+```bash run
+docker run --rm --privileged --network host -v /:/host busybox:1.38 chroot /host iptables -t nat -L DOCKER -n
+```
+
+```text
+Chain DOCKER (2 references)
+target     prot opt source               destination
+DNAT       6    --  0.0.0.0/0            0.0.0.0/0            tcp dpt:8080 to:10.251.0.4:8080
+```
+
+Read the last line from the right: whatever arrives for port 8080 of this machine gets a new destination, the container's own address
+and port. That happens in the table named `nat`, before the packet comes to the rules that `ufw` writes. So `ufw` never sees it.
+
 **More than one name.** `--network-alias board-api` gives a container a second name on a network; several containers
 can share an alias, and Docker's DNS then answers with all of their addresses (chapter 22 uses this to spread requests
 over two copies of the API).
-
-**A container on several networks.** `docker network connect othernet api` adds a second network to a running
-container. A common shape is a front network (web and API) and a back network (API and database), so the web server
-cannot reach the database at all.
 
 **`--network host`** skips Docker's networking: the container uses this machine's network directly, with no
 published ports and no isolation. It is useful for a few network tools, and a bad default for applications.
@@ -341,7 +414,8 @@ You can now:
 - create a user-defined network and run containers on it, finding each other by name through Docker's DNS at
   `127.0.0.11`;
 - tell the story from `HOSTS.TXT` and DNS (1983) to `--link` and Docker's embedded DNS (2016);
-- publish only what must be reached from outside, and prove the rest is isolated with `nc`;
+- publish only what must be reached from outside, and say why a firewall such as `ufw` does not replace that;
+- put one container on two networks, so that a neighbour reaches it and nothing behind it, and prove it with `nc`;
 - inspect a network's containers and addresses.
 
 Next, chapter 11: those three `docker run` lines, plus the feed worker and a web front, become one Compose file.

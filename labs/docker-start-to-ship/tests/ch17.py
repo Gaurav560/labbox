@@ -2,9 +2,10 @@
 import time
 from pathlib import Path
 
-from common import Fail, answer_line, docker, last_words, need_container, need_project
+from common import Fail, answer_lines, docker, last_words, need_container, need_project
 
 UP = "docker compose up -d --build --wait"
+LESSON_KEY = "VCB-DEPOT-5d7ddeb8d8d1"  # the one the lesson shows, from its own machine
 
 
 def hardened_stack(here: str) -> str:
@@ -48,8 +49,11 @@ def docker_group_root(here: str) -> str:
     if not key.exists():
         raise Fail("There is no /root/depot-key.txt on this machine: the chapter's setup plants it when the chapter is "
                    "opened. Open the chapter again, or reset the machine.")
-    answer = answer_line(f"{here}/key.txt", "the key")
-    if answer != key.read_text().strip():
+    answer = " ".join(answer_lines(f"{here}/key.txt", "the key"))
+    if LESSON_KEY in answer and LESSON_KEY != key.read_text().strip():
+        raise Fail("That is the key the lesson shows, from the machine it was written on. Every machine has its own: read yours.",
+                   expected="the contents of this machine's /root/depot-key.txt", actual=LESSON_KEY)
+    if key.read_text().strip() not in answer:  # also in quotes, or behind a label
         raise Fail("key.txt does not hold the key yet. You cannot read the file as learner, and there is no sudo, but "
                    "the docker group can start a container with any folder of this machine mounted.",
                    expected="the contents of /root/depot-key.txt", actual=answer or "(empty)")

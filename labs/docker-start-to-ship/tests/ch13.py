@@ -1,8 +1,14 @@
 """Chapter 13: migrations as a one-off job; Redis that survives a crash."""
+import json
+import subprocess
+import tempfile
 import time
 import uuid
+from pathlib import Path
 
-from common import Fail, compose_config, docker, inspect, last_words, need_container, need_project
+from common import Fail, compose_config, docker, inspect, last_words, need_container, need_project, tail
+
+TRY = "labbox-migrate-try"
 
 
 def _psql(sql: str) -> str:
@@ -15,11 +21,77 @@ def _job_state(name: str) -> str:
     return f"{c['State']['Status']} {c['State']['ExitCode']}" if c else ""
 
 
+def _run_job(here: str, files: dict[str, str]) -> tuple[int | None, str]:
+    """The learner's migrate service once more, as a container of its own, with these files at /migrations instead of the
+    folder's: its exit code (None when it does not end) and what it said."""
+    with tempfile.TemporaryDirectory(prefix="labbox-") as tmp:
+        folder = Path(tmp) / "migrations"
+        folder.mkdir()
+        for name, text in files.items():
+            (folder / name).write_text(text)
+        for p in (Path(tmp), folder, *folder.iterdir()):  # whoever the job runs as must be able to read them
+            p.chmod(0o755 if p.is_dir() else 0o644)
+        other = {"type": "bind", "source": str(folder), "target": "/migrations", "read_only": True}
+        (Path(tmp) / "try.yaml").write_text(json.dumps({"services": {"migrate": {"volumes": [other]}}}))
+        docker("rm", "-f", TRY)
+        try:
+            r = subprocess.run(["docker", "compose", "-f", "compose.yaml", "-f", f"{tmp}/try.yaml", "run", "--rm", "--no-deps", "-T",
+                                "--name", TRY, "migrate"], cwd=here, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, errors="replace", timeout=60)
+            code, out = r.returncode, r.stdout
+        except subprocess.TimeoutExpired as e:
+            code, out = None, (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else e.stdout or ""
+        finally:
+            docker("rm", "-f", TRY)
+    return code, "\n".join(x for x in out.splitlines() if not x.startswith(" Container "))
+
+
+def _applies_and_stops(here: str) -> None:
+    """The two promises of the job, tried with files of the checks' own, which write only into a schema of their own: a new
+    file in the folder is applied, and an SQL error ends the job, before the next file."""
+    own = {p.name: p.read_text(errors="replace") for p in sorted((Path(here) / "migrations").glob("*.sql"))}
+    there = lambda table: _psql(f"SELECT to_regclass('labbox_check.{table}') IS NOT NULL") == "t"
+    try:
+        _psql("DROP SCHEMA IF EXISTS labbox_check CASCADE")
+        _psql("CREATE SCHEMA labbox_check")
+        code, out = _run_job(here, {**own, "009_new.sql": "CREATE TABLE labbox_check.arrived (n int);\n"})
+        if code != 0:
+            raise Fail("Check ran your migrate job once more, with one new file in the folder, and it "
+                       + ("did not end within a minute" if code is None else f"ended with exit code {code}")
+                       + f". The job runs on every deploy, so it has to work every time. It said: {tail(out)}",
+                       expected="exit code 0", actual="still running" if code is None else f"exit code {code}")
+        if not there("arrived"):
+            raise Fail("A new file in migrations/ was not applied: Check put one more .sql file into the folder and ran your job again. "
+                       "The job has to take every .sql file it finds in /migrations, not the names of today's two.",
+                       expected="every .sql file is applied", actual="the new file was left out")
+        code, out = _run_job(here, {"001_good.sql": "CREATE TABLE labbox_check.one (n int);\n",
+                                    "002_broken.sql": "INSERT INTO labbox_check.no_such_table VALUES (1);\nCREATE TABLE labbox_check.two (n int);\n",
+                                    "003_next.sql": "CREATE TABLE labbox_check.three (n int);\n"})
+        went_on = "psql went on in the same file: it stops only with ON_ERROR_STOP=1" if there("two") else \
+            "the loop went on with the next file: || exit 1 behind psql ends it there" if there("three") else ""
+        if code == 0:
+            raise Fail("Check ran your job with a migration that has an SQL error. The job ended with exit code 0 all the same, so the "
+                       "API would start against a half-changed database." + (f" After the error {went_on}." if went_on else ""),
+                       expected="the job stops at the first error, with an exit code that is not 0", actual="exit code 0")
+        if went_on:
+            raise Fail(f"Check ran your job with a migration that has an SQL error. After the error {went_on}.",
+                       expected="the job stops at the first error", actual="what came after the error was applied too")
+    finally:
+        _psql("DROP SCHEMA IF EXISTS labbox_check CASCADE")
+
+
 def migrate_route(here: str) -> str:
     cfg = compose_config(here)
     if "migrate" not in cfg["services"]:
         raise Fail("compose.yaml has no migrate service yet.", expected="a service migrate", actual=", ".join(cfg["services"]))
     job = cfg["services"]["migrate"]
+    mount = next((v for v in job.get("volumes") or [] if str(v.get("source")).rstrip("/") == f"{here.rstrip('/')}/migrations"), None)
+    if mount is None or mount.get("target", "").rstrip("/") != "/migrations":
+        raise Fail("migrate does not have the folder migrations at /migrations.", expected="./migrations:/migrations:ro",
+                   actual=f"./migrations at {mount.get('target')}" if mount else "the folder is not mounted")
+    if not mount.get("read_only"):
+        raise Fail("migrate may write into your migrations folder: a job that only reads files gets them read-only (:ro).",
+                   expected="./migrations:/migrations:ro", actual="./migrations:/migrations")
     waits = ((job.get("depends_on") or {}).get("db") or {}).get("condition")
     if waits != "service_healthy" and "pg_isready" not in str(job.get("command")):
         raise Fail("migrate does not wait until db is healthy. It may work now, while db is up; on a fresh start the job would run before "
@@ -54,9 +126,10 @@ def migrate_route(here: str) -> str:
     if seven != "3":
         raise Fail("Route 7's stops are not in the database. Does migrate apply every file in migrations/ to db? Its log: "
                    f"{last_words('busboard-migrate-1')}", expected="3 stops on route 7", actual=seven or "no stops table")
+    _applies_and_stops(here)
     need_container("busboard-api-1", "docker compose up -d --wait")
     return ("Route 7 arrived through a migration: a one-off job that runs before the API, every time, and changes only "
-            "what is missing. Init scripts run once, on an empty volume; migrations run on every deploy.")
+            "what is missing. Check tried it with a new file, which arrived, and with a broken one, which stopped it.")
 
 
 def _redis(*args: str) -> str:
@@ -94,6 +167,7 @@ def redis_persist(here: str) -> str:
     _redis("set", "labbox:marker", marker)
     time.sleep(2)
     docker("kill", "--signal", "KILL", "busboard-cache-1")
+    docker("wait", "busboard-cache-1")  # comes back when Docker itself has noted the end
     docker("start", "busboard-cache-1")
     _need_answer("was killed and started again by the checks")
     got = _redis("get", "labbox:marker")

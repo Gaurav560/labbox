@@ -45,7 +45,8 @@ RUN /bin/sh -c wc -c /feed/feed_token.txt > /feed/route-map.json # buildkit
 COPY feed_token.txt /feed/feed_token.txt # buildkit
 ```
 
-Read it bottom up: copy the token, use it, remove it. Each line is a layer. What does the layer of `rm` contain?
+Read it bottom up: copy the token, use it, remove it. Each of these three lines is a layer. (`CMD`, on top, only changes the image's
+description.) What does the layer of `rm` contain?
 :::
 
 :::step{type=concept title="Deleting is a new layer"}
@@ -61,7 +62,10 @@ Layers are only ever added (chapter 2). So how does a layer "delete" a file that
 cannot change? It adds a **whiteout**: an empty marker file named `.wh.` plus the file's name. When the layers are
 stacked, the union file system sees the marker and hides the file. Unpack the leaky image and look in every layer
 for the token. (`docker save` writes the image as one archive. In it, every layer is an archive of its own, next to a few small
-JSON files, which the `file` test skips.)
+JSON files.)
+
+The loop goes through all these files. `head -c 1` reads the first character of each: a `{` means JSON, and `continue` goes on to the
+next file. What is left is a layer. `tar -tvf` lists it, and if the token's name is in the list, `echo` says in which layer:
 
 ```bash run
 rm -rf /tmp/leaky && mkdir -p /tmp/leaky && docker save busboard-feed:leaky | tar -x -C /tmp/leaky
@@ -215,6 +219,16 @@ docker compose logs feed 2>&1 | tail -1
 feed-1  | feed: no GPS provider token at /run/secrets/feed_token: give the container the feed_token secret
 ```
 
+If this machine has never built `busboard-api:1.0-rc1`, you see a few lines more, and one of them looks alarming:
+
+```text
+ Image busboard-api:1.0-rc1 pull access denied for busboard-api, repository does not exist or may require 'docker login': denied: requested access to the resource is denied
+```
+
+Nothing is wrong with your login. When an image is missing here, Compose first asks a registry for it. Nobody has published this
+one, so the registry refuses, and Compose builds it from `./api`: the next lines say `Building` and `Built`. (With `--build` Compose
+does not ask.)
+
 Compose calls `feed` Healthy all the same. The service has no health check (chapter 12), so for Compose it is enough that its
 container started. Its log tells the truth: it stops at once, and is started again and again.
 :::
@@ -280,6 +294,77 @@ The usual slip: **the secret under `build:` only.** The image builds, but the co
 Press **Check**.
 :::
 
+:::step{type=try title="The database has a password too" file="18-secrets/compose.yaml" line="23-24"}
+The feed's token is safe. But a second secret stands in the same file, and has stood there since chapter 11: the password of the
+database. Ask Docker what it knows about the two containers that get it:
+
+```bash run
+for c in busboard-db-1 busboard-migrate-1; do docker inspect -f "{{range .Config.Env}}{{println .}}{{end}}" $c | grep PASSWORD; done
+```
+
+```text
+POSTGRES_PASSWORD=busboard
+PGPASSWORD=busboard
+```
+
+Here this does little harm: the database answers only on Busboard's own network, and `busboard` is the password of a course. On a real
+server the real password would stand in every output of `docker inspect`, and such outputs end up in tickets and chats.
+
+The official Postgres image knows a second way. Put `_FILE` behind the variable's name, and give it the path of a file that holds the
+password. (The official images of MySQL, MariaDB and MongoDB do it the same way.) The file is ready:
+`18-secrets/secrets/db_password.txt`. In `compose.yaml`, change the environment of `db`, and give `db` the secret:
+
+```yaml
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+```
+
+Then say at the end of the file where the secret comes from, below your `feed_token`:
+
+```yaml
+  db_password:
+    file: ./secrets/db_password.txt
+```
+
+Save the file, apply it, and ask Docker again:
+
+```bash run
+cd /workspace/18-secrets
+docker compose up -d --wait 2>&1 | grep -E "db-1 (Recreated|Healthy)|rror"
+docker inspect -f "{{range .Config.Env}}{{println .}}{{end}}" busboard-db-1 | grep PASSWORD
+docker compose exec db psql -U postgres -tAc "SELECT count(*) FROM stops"
+```
+
+```text
+ Container busboard-db-1 Recreated
+ Container busboard-db-1 Healthy
+ Container busboard-db-1 Healthy
+POSTGRES_PASSWORD_FILE=/run/secrets/db_password
+6
+```
+
+Now Docker knows where the password lies, and not what it is. Do not keep both variables. With `POSTGRES_PASSWORD` still there, the
+container stops, and `docker compose logs db` says why:
+
+```text
+db-1  | error: both POSTGRES_PASSWORD and POSTGRES_PASSWORD_FILE are set (but are exclusive)
+```
+
+Two more programs know the password:
+
+- **`migrate`** gets it as `PGPASSWORD`. `psql` has no `_FILE` variable, so the job's own shell has to read the file, in front of the
+  loop: `export PGPASSWORD=$$(cat /run/secrets/db_password)`.
+- **The API** has it in its code, as a default (`api/app/main.py`, line 40). Such a default is handy for a database on your own
+  laptop. On a server the API has to read the file instead.
+
+You need not change these two. From chapter 19 on, Busboard's files do both.
+
+One thing to know before you change a real password: the image uses it **only when it creates the database**, on an empty volume,
+like the init scripts of chapter 13. A database that exists already keeps the old one until you change it in Postgres itself
+(`ALTER USER postgres PASSWORD '...'`), and then in the file.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why is a token in an environment variable (`environment: FEED_TOKEN: ...`) worse than a secret file?
@@ -309,7 +394,12 @@ mounts, and catch it with a scanner (chapter 19 scans images; secret scanners lo
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: SSH mounts, env secrets and Swarm"}
+:::step{type=deep-dive title="Go deeper: a new token, SSH mounts, env secrets and Swarm"}
+**A new token, and the cache.** BuildKit does not look into a secret when it decides whether a step has changed. Put a new token into the
+file, and `docker compose build feed` still says `CACHED` for the step that uses it: the image keeps what the old token fetched. Tell it
+to run every step again: `docker compose build --no-cache feed`. For the same reason, a build that you have forgotten to give the secret can
+look fine for weeks. It fails on the first machine that has no cache: `no feed token: the provider refuses to send the route map`.
+
 **SSH agent forwarding.** For a build that clones a private Git repository, `RUN --mount=type=ssh git clone ...` with
 `docker build --ssh default` lends the build your SSH agent for that one step; no key file is ever copied.
 
@@ -332,6 +422,7 @@ You can now:
 - recover a "deleted" file from an image's layers with `docker save` and `tar`;
 - list the ways secrets leak into images: `COPY`, `ENV`, `ARG`, `RUN`, a careless context;
 - use a secret at build time with `RUN --mount=type=secret` and at run time with Compose `secrets:`;
+- give a database its password from a file, with `POSTGRES_PASSWORD_FILE`;
 - prove an image holds no copy of a secret, and know that a leaked secret must be revoked.
 
 Next, chapter 19: scanning and the supply chain. What known vulnerabilities are inside Busboard's image, where they

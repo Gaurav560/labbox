@@ -22,7 +22,8 @@ services:
     pids_limit: 200
     image: postgres:19-alpine
     environment:
-      POSTGRES_PASSWORD: busboard
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
@@ -46,9 +47,8 @@ services:
 
   migrate:
     image: postgres:19-alpine
-    command: ["sh", "-c", "for f in /migrations/*.sql; do echo \"applying $$f\"; psql -q -h db -U postgres -v ON_ERROR_STOP=1 -f $$f || exit 1; done"]
-    environment:
-      PGPASSWORD: busboard
+    command: ["sh", "-c", "export PGPASSWORD=$$(cat /run/secrets/db_password); for f in /migrations/*.sql; do echo \"applying $$f\"; psql -q -h db -U postgres -v ON_ERROR_STOP=1 -f $$f || exit 1; done"]
+    secrets: [db_password]
     volumes:
       - ./migrations:/migrations:ro
     depends_on:
@@ -72,6 +72,7 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       LOG_FORMAT: json
+    secrets: [db_password]
     depends_on:
       migrate: { condition: service_completed_successfully }
       cache: { condition: service_healthy }
@@ -109,9 +110,8 @@ services:
     image: postgres:19-alpine
     profiles: [ops]
     user: "1000"
-    command: ["sh", "-c", "pg_dump -h db -U postgres -Fc -f /backups/busboard-$$(date +%Y%m%d-%H%M%S).dump postgres && ls -l /backups"]
-    environment:
-      PGPASSWORD: busboard
+    command: ["sh", "-c", "export PGPASSWORD=$$(cat /run/secrets/db_password); pg_dump -h db -U postgres -Fc -f /backups/busboard-$$(date +%Y%m%d-%H%M%S).dump postgres && ls -l /backups"]
+    secrets: [db_password]
     volumes:
       - ./backups:/backups
     depends_on:
@@ -124,3 +124,5 @@ volumes:
 secrets:
   feed_token:
     file: ./secrets/feed_token.txt
+  db_password:
+    file: ./secrets/db_password.txt

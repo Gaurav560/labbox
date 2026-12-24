@@ -448,6 +448,103 @@ The price is one slow build: the full Python image and the packages must be fetc
 images and cache fill the disk week after week, cleaning up on a schedule is a real job.
 :::
 
+:::step{type=try title="Smaller bases: Alpine, distroless, scratch"}
+The slim image is not the smallest base there is. At work you will hear three more names: **Alpine**, **distroless** and **scratch**.
+What do they save, and what do they cost?
+
+First the saving. How much of an image is the Linux under the program? The lowest layer tells (chapter 2):
+
+```bash run
+docker pull -q python:3.15-slim; docker pull -q postgres:19-alpine; docker pull -q hello-world
+for i in python:3.15-slim postgres:19-alpine hello-world; do
+  echo "$i: $(docker history --format '{{.Size}}' $i | tail -1) of $(docker images --format '{{.Size}}' $i)"
+done
+```
+
+```text
+docker.io/library/python:3.15-slim
+docker.io/library/postgres:19-alpine
+docker.io/library/hello-world:latest
+python:3.15-slim: 79.1MB of 123MB
+postgres:19-alpine: 8.46MB of 319MB
+hello-world: 10.1kB of 10.1kB
+```
+
+- **Debian** lies under Python's slim image. It takes 79 MB.
+- **Alpine**, a small Linux made for jobs like this, lies under the Postgres image of chapter 4. It takes 8.5 MB. (The other 310 MB are
+  Postgres itself.)
+- **Nothing** lies under `hello-world`. Its Dockerfile begins with `FROM scratch`, the empty image, and copies one file of 10 kB into it.
+  That is the whole image.
+
+Now the price. Alpine is another Linux, and not every program fits on it. Take a small one from Debian, `date`, and put it into an Alpine
+image as a clock. (`COPY --from` takes files from any image, not only from a stage. `ENTRYPOINT []` switches off the start script of the
+Postgres image.)
+
+```bash run
+mkdir -p /tmp/alpine-clock && cd /tmp/alpine-clock
+cat > Dockerfile <<'END'
+FROM postgres:19-alpine
+COPY --from=python:3.15-slim /usr/bin/date /clock
+ENTRYPOINT []
+CMD ["/clock", "+%H:%M"]
+END
+docker build -q -t clock:alpine .
+echo "on Debian:"; docker run --rm python:3.15-slim date +%H:%M
+echo "on Alpine:"; docker run --rm clock:alpine
+docker run --rm clock:alpine ls -l /clock /lib64/ld-linux-x86-64.so.2
+```
+
+```text
+sha256:74c67c1fa12d1dee8022e5d11a4cb73034d1ec873a84a61e20317cfd5aa73144
+on Debian:
+16:12
+on Alpine:
+exec /clock: no such file or directory
+ls: /lib64/ld-linux-x86-64.so.2: No such file or directory
+-rwxr-xr-x    1 root     root        100808 Jun  4  2025 /clock
+```
+
+`no such file or directory`, although `/clock` is there. What is missing is another file. Nearly every program uses the system's **C
+library**, the code that opens files, prints text and looks up names. Debian, Ubuntu and Fedora have **glibc**. Alpine has a much smaller
+one, **musl**. When a program that was built for glibc starts, it asks for glibc's loader, `ld-linux-x86-64.so.2`. Alpine does not have
+it, and Linux says that a file is missing, but not which one. Remember this message. It sends many people the wrong way.
+
+So everything must be built for Alpine. With Python that means the packages: `pip` needs a wheel made for musl. Busboard's packages have
+one. PyTorch, TensorFlow and ONNX Runtime had none when this lesson was written (December 2026).
+
+And what does an empty image cost? Try to look inside `hello-world`:
+
+```bash run
+docker run --rm --entrypoint sh hello-world
+```
+
+```text
+docker: Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "sh": executable file not found in $PATH
+
+Run 'docker run --help' for more information
+```
+
+There is no shell, no `ls`, no package manager, no certificates for HTTPS. The program has to bring everything along in its one file. Go,
+Rust and C can build such a program. Python cannot: it needs its interpreter and hundreds of files around it.
+
+**Distroless** images lie in between. They hold only what a program needs around it: certificates, time zones, Debian's C library, and if you
+like Python, Java or Node as well. No shell and no package manager. Google publishes them (the smallest, `gcr.io/distroless/static-debian13`,
+is about 2 MB), and Docker's Hardened Images, free since December 2025, follow the same idea. Less in the image is less to repair
+(chapter 19 counts it) and less for an intruder to use. To look inside such a container you bring your own tools, as in chapter 3: a busybox
+container with `--network container:NAME` or `--pid container:NAME`. (This machine reaches only Docker Hub, so try Google's images on your
+own computer.)
+
+| Base | Its own size | What it costs you | Good for |
+|---|---|---|---|
+| Debian slim | 79 MB | the size | your own programs, as long as you have no reason for another one: everything fits |
+| Alpine | 8.5 MB | musl: programs and packages must be made for it | ready images that their makers build and test on it, like the Postgres, Redis and nginx of this course |
+| distroless | from 2 MB | no shell, no package manager | the image you ship, when the team can work without a shell |
+| scratch | nothing | everything is missing, even the C library | one program that carries all it needs in one file |
+
+Busboard stays on slim. Alpine would save about 70 MB on each server, and only once, because all images on the same base share its layer
+(chapter 2). For that, nobody at Varunpur City Bus wants to read `no such file or directory` at night.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 In a multi-stage Dockerfile, which stage becomes the image when you run `docker build -t busboard-api:0.5 .`?
@@ -474,18 +571,13 @@ gets the whole folder because it needs the tests; the runtime gets only the prog
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: wheels, distroless and other languages"}
+:::step{type=deep-dive title="Go deeper: wheels, compiled languages and debug images"}
 **Building wheels.** When a package really must be compiled, the builder stage is where it happens: the full image has
 the compiler, and `pip wheel` or `pip install` into the virtual environment produces the compiled result, which the
 runtime stage copies. The compiler never ships.
 
-**Even smaller bases.** "Distroless" images (Google's, published on its own registry) and Docker Hardened Images
-(free since December 2025) contain the language runtime and almost nothing else: no shell, no package manager. They
-shrink the image and the list of known vulnerabilities further, at the cost of having no shell to debug with (the
-chapter 3 sidecar tricks still work). Chapter 19 measures what a smaller base does to a vulnerability scan.
-
 **Compiled languages gain most.** A Go program can be built in a `golang` stage and copied, as one file, into an image
-`FROM scratch` (empty): published examples go from over 800 MB to under 10 MB. Java builds with Maven in one stage and
+`FROM scratch`: published examples go from over 800 MB to under 10 MB. Java builds with Maven in one stage and
 runs on a JRE-only image in the next.
 
 **Debug images.** A stage named `debug`, built on the runtime with a few tools added, gives you `docker build --target
@@ -500,7 +592,8 @@ You can now:
 - move installed Python packages between stages with a virtual environment;
 - run tests inside the build with a test stage and `--target`, so a failing test fails the build;
 - explain why a normal build skips stages it does not need;
-- find dangling images, and free the disk with `docker image prune` and `docker builder prune`.
+- find dangling images, and free the disk with `docker image prune` and `docker builder prune`;
+- choose between slim, Alpine, distroless and scratch, and say what each of them costs.
 
 Part 2 is done: Busboard has a small, tested, versioned image that stops cleanly. Next, Part 3 and chapter 10: more
 than one container. Busboard's API meets Postgres and Redis on a network of their own.

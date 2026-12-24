@@ -1,4 +1,4 @@
-"""Chapter 10: a user-defined network; containers find each other by name; only the API is published."""
+"""Chapter 10: a user-defined network where names work; one door in: only the API is published, and only it is on front too."""
 import time
 
 from common import Fail, docker, get_json, inspect, need_awake, need_container, run_again
@@ -28,10 +28,13 @@ def _deps() -> dict:
 
 
 def _api_is_published() -> None:
-    ports = docker("port", "api", "8080/tcp").stdout.strip()
-    if ":8080" not in ports:
+    ports = [p for p in docker("port", "api", "8080/tcp").stdout.split() if p.endswith(":8080")]
+    if not ports:
         raise Fail("api does not publish its port 8080, so nobody can reach the board.", expected="port 8080 of this machine",
-                   actual=ports or "none")
+                   actual=docker("port", "api").stdout.strip().replace("\n", ", ") or "none")
+    if all(p.startswith(("127.", "[::1]")) for p in ports):
+        raise Fail("api publishes its port on 127.0.0.1, this machine's own loopback: the board answers here, but nobody outside can reach "
+                   "it. Publish it without an address in front.", expected="-p 8080:8080", actual=", ".join(ports))
 
 
 def _all_there() -> None:
@@ -91,5 +94,23 @@ def publish_only_api(here: str) -> str:
                        "directly. Remove its -p: the API reaches it over busnet without one.",
                        expected="no published ports", actual=ports.replace("\n", ", "))
     _api_is_published()
-    return ("Only the API is published. The database and the cache can be reached only from busnet: one door in, "
-            "and it is the one you meant to open.")
+    if docker("network", "inspect", "front").returncode != 0:
+        raise Fail("There is no network front yet. It is for whoever may talk to the API. Make it in run.sh, the way you made busnet, "
+                   "and put api on it too.", expected="a network front", actual="none")
+    run_again(here, "run.sh", "api", timeout=120)
+    for name in ("db", "cache"):
+        nets = _nets(name)
+        if nets != ["busnet"]:
+            raise Fail(f"{name} is on {' and '.join(sorted(nets)) or 'no network'}. It belongs on busnet and on no other network: whoever "
+                       "shares a network with it can try to talk to it.", expected="busnet", actual=", ".join(sorted(nets)) or "none")
+    nets = _nets("api")
+    if not {"busnet", "front"} <= set(nets):
+        raise Fail("After your run.sh, api is not on both networks. The visitors on front must find it, and it must find db and cache on "
+                   "busnet. The lesson's counter shows how a container gets a second network.", expected="busnet and front",
+                   actual=" and ".join(sorted(nets)))
+    _deps()
+    probe = docker("run", "--rm", "--network", "front", "busybox:1.38", "nc", "-zv", "-w", "3", "api", "8080")
+    if probe.returncode != 0:
+        raise Fail("A container on front cannot open port 8080 of api.", expected="api:8080 open", actual=(probe.stderr or probe.stdout).strip()[-200:])
+    return ("One door in. From outside only the API can be reached, and so it is from front, where the web front will stand: a "
+            "neighbour there finds api, and not even the name of the database.")

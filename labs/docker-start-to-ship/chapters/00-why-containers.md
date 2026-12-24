@@ -45,7 +45,8 @@ Client 29.10.2, Engine 29.10.2
 ```
 
 Docker Engine 29 is the current version (its first release, 29.0, came out on 10 November 2025). Everything in this
-course works the same on a laptop with Docker installed, and on any Linux server.
+course works the same on a laptop with Docker installed, and on any Linux server. (You need not install anything for the course. How
+to get Docker on your own computer stands near the end of this chapter.)
 
 **When you come back another day**, this machine has been asleep. Your files and the images you downloaded are still
 here, but most containers are stopped, just as they would be after a server restarts. That is normal. `docker start NAME` starts
@@ -591,6 +592,60 @@ The usual slips:
 Press **Check**.
 :::
 
+:::step{type=concept title="Docker on your own computer"}
+The course needs nothing but this page: the machine behind your terminal has everything. But one day you will want Docker on your own
+computer too. These are Docker's own ways, as its documentation gives them in December 2026. Type the commands there, not here.
+
+**Linux: Docker Engine.** It is the same program as on this machine, open source and free. For Ubuntu 22.04 or newer, first tell `apt`
+about Docker's own package source, then install from it:
+
+```bash
+sudo apt update
+sudo apt install ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker $USER
+```
+
+The last line lets you use `docker` without `sudo`, once you have signed out and in again. (It also gives you the power of root on that
+computer. Chapter 17 shows how.) If Ubuntu's own packages `docker.io` or `docker-compose` are installed, remove them before you begin: they
+get in the way. For Debian, Fedora and the others, [docs.docker.com/engine/install](https://docs.docker.com/engine/install/) has the same steps with
+other names.
+
+**Mac: Docker Desktop.** Take the download for your kind of Mac, Apple silicon or Intel, from
+[Docker's page for the Mac](https://docs.docker.com/desktop/setup/install/mac-install/). Open `Docker.dmg`, pull Docker into Applications, and start it
+from there. It needs one of the three newest versions of macOS, and 4 GB of memory.
+
+**Windows: Docker Desktop.** The installer is on [Docker's page for Windows](https://docs.docker.com/desktop/setup/install/windows-install/). It needs
+**WSL 2**, the part of Windows that runs Linux. If you do not have that yet, open PowerShell as administrator, type `wsl --install`, and restart
+the computer. In Docker's installer choose the installation for yourself only (per user), which needs no administrator. The computer needs 8 GB
+of memory, and Windows 11 23H2 or newer, or Windows 10 22H2.
+
+Why another program on Mac and Windows? Containers need a Linux kernel, and there is none. So Docker Desktop brings a small virtual machine
+with Linux, and runs the same engine inside it. It is free for yourself, for learning and for small companies. Since 31 August 2021 a company
+with 250 or more employees, or more than 10 million dollars a year in revenue, needs a paid subscription.
+
+**Does it work?** On every system the same two commands tell you:
+
+```bash
+docker run hello-world
+docker compose version
+```
+
+`Hello from Docker!` means that all three are there: the client, the engine, and the way to Docker Hub.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 What is the difference between an image and a container?
@@ -630,11 +685,6 @@ chapter 17 calls membership of the `docker` group "being root".
 the actual starting, using the Linux features from the history above. Docker gave containerd to the Cloud Native
 Computing Foundation in 2017 and runc to the Open Container Initiative in 2015, so Kubernetes and other tools run the
 same kind of containers with the same parts. An image built with Docker runs anywhere those standards are followed.
-
-**Docker Desktop and Docker Engine.** On Windows and macOS, people install Docker Desktop, which runs the same engine
-inside a small Linux virtual machine (containers need a Linux kernel). Since 31 August 2021 Docker Desktop needs a
-paid subscription in companies with 250 or more employees or more than 10 million dollars a year in revenue. Docker
-Engine on Linux, the one on this machine and on most servers, is open source and free.
 :::
 
 :::step{type=recap}
@@ -646,7 +696,8 @@ You can now:
 - run a container in the background with a name, a published port, a mounted folder and a working folder;
 - list containers with `docker ps` and `docker ps -a`, read their logs, stop, start and remove them;
 - say which settings of a container can be changed later (name, restart policy) and which need a new one (ports, mounts);
-- set a restart policy, and read any setting with `docker inspect -f`.
+- set a restart policy, and read any setting with `docker inspect -f`;
+- install Docker on your own computer (Engine on Linux, Desktop on Mac and Windows), and check that it works.
 
 Next, chapter 1: what a container really is inside. You will look at its processes, its hostname and its limits, and
 watch a program that uses too much memory get killed.

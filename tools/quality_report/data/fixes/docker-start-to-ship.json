@@ -57,6 +57,12 @@
    "what": "already the newest, unchanged",
    "from": "pytest 9.2.0, six 1.17.0, Trivy 0.77.0, Compose 5.8.1",
    "to": "python:3.15-slim (3.15.3), postgres:19-alpine, nginx-unprivileged:1.30-alpine, adminer:6.3.2, registry:3 pulled again"
+  },
+  {
+   "what": "Trivy's vulnerability list inside the image (nobody changed a file: the image was only built again)",
+   "from": "23 December 2026",
+   "to": "24 December 2026, 19:11 UTC",
+   "round": 2
   }
  ],
  "fixed": [
@@ -1133,6 +1139,237 @@
    "was": "the page shows 500 characters of a message; of a longer one the end was missing, where Docker's reason stands",
    "now": "a long message keeps its beginning and its end",
    "kind": "other"
+  },
+  {
+   "where": "chapters/13-postgres-redis.md:347-400 and 401-453 (docker wait at 351-357, 381 and 415) and tests/ch13.py (redis_persist)",
+   "was": "After docker kill the next docker compose start could come before Docker had noted the end: Compose reads Docker's list of containers, which is written a moment after the kill returns, finds the cache 'running' and starts nothing. Under load 3 of 50 tries failed; then Redis stays down and Check is red",
+   "now": "docker wait right after each kill (it takes the container's lock, so it returns only when the end is noted; 0 of 75 tries failed), one sentence that says why, the outputs captured again with the line 137; the check does the same. The whole course searched for the same pair: docker start, docker rm and docker inspect take that lock themselves (chapters 1, 7, 22 and the release checklist are safe), the other stops have seconds in between",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/ch13.py:24-81 (_run_job, _applies_and_stops) and 83-132 (migrate_route); lab.yaml, hints 1 and 3",
+   "was": "Check passed a job without ON_ERROR_STOP=1, without || exit 1, and with the file names written out: a broken migration then ends with exit code 0 and the API starts, which the lesson says never happens",
+   "now": "Check runs the learner's own migrate service twice more with folders of its own (writing only into a schema of its own, removed afterwards): a new file must arrive, a broken one must stop the job with an exit code that is not 0. Each cause has its own message. 9 right forms pass (own entrypoint, URL, cat into one psql, one transaction, many -f, a while loop, the long mount form, api waiting for db too), 8 wrong ones fail",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/ch13.py:93-98 (migrate_route)",
+   "was": "a mount of migrations without :ro passed, though the task asks for read-only",
+   "now": "refused with the line that is asked for",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-postgres-redis.md:259-321 (new step 'A migration with a mistake')",
+   "was": "The lesson promised that a failed migration keeps the new API from starting; it did not show it, nor say that Compose has by then replaced the old API, so the board is down (502) until the migration is repaired",
+   "now": "The learner deploys a migration with a mistake, sees the job stop and the API stay, reads what happens when the API is new too, and runs the job by itself first: docker compose run --rm migrate && docker compose up -d. All outputs captured",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-postgres-redis.md:66",
+   "was": "'in the middle of setting up the database, before anything else' pulls in two directions",
+   "now": "'while the database is being set up, long before Busboard's own table exists'",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-dev-loop.md:186-196",
+   "was": "Nothing said that after a saved mistake the program behind the reloader is down, and that a curl then waits without a word",
+   "now": "said where the learner first edits by hand, with the way out (Ctrl + C), and with the real last lines of docker compose logs api after a forgotten bracket; tried: curl waited, and answered as soon as the repaired file was saved",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/ch02.py:29-41 (pin_digest) and tests/common.py:148-160 (answer_lines)",
+   "was": "Check judged only the first line that is no comment: a right python pin below another image's pin was refused with a false reason, though the file asks for one line per image",
+   "now": "every line is looked at, one right python:3.15-slim pin is enough; a wrong line is judged only when none is right, and then the one meant for Python. Tried: busybox above, only busybox, the image ID, quotes with a comment behind",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/ch02.py:60-83 (find_layer), tests/ch01.py:62-71 (oom_answer), tests/ch17.py:52-60 (docker_group_root), tests/ch18.py:17-28 (recover_token)",
+   "was": "The same kind of mistake in the other answer files: a right answer in quotes, behind a label or below a first line was refused with 'does not hold it yet'",
+   "now": "the right token, key, hash or flag is found anywhere in the lines that are no comments; two hashes or more than one flag get a sentence of their own; the token and the key that the lessons print are recognised ('that is the lesson's, yours is different')",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:262 and 265-270",
+   "was": "The digest was called the hash of a manifest that lists every layer; for python:3.15-slim it is the hash of an image index, a list of manifests, one per kind of CPU (docker buildx imagetools inspect)",
+   "now": "the table says what the manifest is, three sentences below it explain the list on top and why nothing below can change unseen, and point to chapter 21, which opens one",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:37",
+   "was": "'Dockerfile' was used in two quiz questions before any chapter had said what it is",
+   "now": "half a sentence at the history of the image: the text file with the steps, you write your first one in chapter 5",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:204-230",
+   "was": "tar -tf also lists folders and links; the lesson called them all files (3274, 546, 2074, 8)",
+   "now": "'entries' in the command, its output and the text; the last layer is 'three folders and five links'",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:108-160",
+   "was": "What happens when a container changes a file of a lower layer was never said",
+   "now": "the docker diff example also adds a line to /etc/passwd: C /etc/passwd, and 859 bytes instead of 9, because the whole file is copied up first (copy-on-write), with the reason it matters for databases. Output captured",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-networking.md:138-147",
+   "was": "'--link wrote the address once, at start-up' is not right: Docker corrects /etc/hosts when the linked container restarts; and 'still documented, as a legacy feature' is out of date",
+   "now": "Tried in the lab machine: after a restart at another address the entry was corrected, after a replacement it kept the dead address. The text says both, and that the default network's --link prints a warning since 29.6 and goes in 30 (Docker's pages on links and on deprecated features)",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-networking.md:153-181 and 378-400 (Go deeper)",
+   "was": "Nothing said that a firewall made with ufw does not stop a published port",
+   "now": "said where the open database is found (Docker's page on packet filtering), and Go deeper shows the kernel rule itself: DNAT tcp dpt:8080 to the container, before ufw's rules. Output captured",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-networking.md:249-287 (new step 'One container on two networks') and 288-351 (the task), starter/10-networking/run.sh:7-8, solution/10-networking/run.sh, tests/ch10.py:87-134 (publish_only_api), lab.yaml",
+   "was": "After the first task the second was green already: nothing left to do",
+   "now": "Within the same task (one door in) the learner now makes a second network, front: api is on both, db and cache only on busnet. A new worked example before it (counter and safe), five ways in tried afterwards, and Go deeper of chapter 11 has the same in Compose. Old run.sh files still run; tried: 4 right forms pass, 6 wrong ones get their own message",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "tests/ch10.py:36-44 and 119-124",
+   "was": "-p 127.0.0.1:8080:8080 passed as 'reachable from outside', and a db that is also on the default bridge passed as 'only from busnet'",
+   "now": "both are refused, each with the reason",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-secrets.md:297-366 (new step 'The database has a password too'), solution/18-secrets/compose.yaml, starter and solution of 19 to 23 (compose.yaml, api/app/main.py), 12 new files secrets/db_password.txt, chapters/22-prod-compose.md",
+   "was": "Chapter 18 calls the environment the worse place for a secret, but POSTGRES_PASSWORD and PGPASSWORD stood in every Compose file up to chapter 23",
+   "now": "The learner sees the password in docker inspect, moves it into a file with POSTGRES_PASSWORD_FILE and looks again. From chapter 19 on the Compose files use the secret for db, migrate, api and backup. Old and new files work together (tried: old file with new code, new file with old code), and with a wrong password in the file the API does not start",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-secrets.md:61-75",
+   "was": "The text explained a 'file' test that is not in the command",
+   "now": "It explains what the loop really does: the first character of each file, a { means JSON, the rest are layers",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-secrets.md:219-230 and chapters/11-compose.md:203-205",
+   "was": "The first start prints 'pull access denied for busboard-api ... may require docker login', which looks like a fault",
+   "now": "The line is shown and explained: Compose asks a registry for a missing image first, nobody published this one, so it builds it; with --build it does not ask. Said in chapter 11 too, where image: and build: first stand together (tried there without --build)",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-secrets.md:48-49",
+   "was": "'Each line is a layer' was said of four lines, but CMD makes none",
+   "now": "Each of the three lines is a layer, CMD only changes the image's description",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-secrets.md:398-400 (Go deeper)",
+   "was": "Nothing said that a changed secret does not run its build step again",
+   "now": "Said, with the way out (--no-cache); tried: the step stays CACHED with a new token",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/19-supply-chain.md:150-180 and tests/ch19.py:13-17, 40-49 (zero_high_cves)",
+   "was": "The lesson said that Trivy reads pip's vendor.txt. Tried: without vendor.txt the finding stays, without pip/_vendor/bom.cdx.json it is gone. And Check passed an image with both pips when only that list was deleted",
+   "now": "The lesson shows the entry in bom.cdx.json, says that such a list is a software bill of materials, and points to the end of the chapter. Check refuses an image that still has a pip, and says where",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/19-supply-chain.md:95-97",
+   "was": "'395 findings in 472 Debian packages' against '395 findings in 98 packages' in the output above it",
+   "now": "472 looked at, 98 with findings, 395 in all, one with a fix",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/ch19.py:64-66 (sbom) and chapters/19-supply-chain.md:360-361",
+   "was": "anchore/syft:latest passed, right after the story about a moved tag",
+   "now": "The script has to name the version or the digest (both and a variable tried), and the task says so",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-pid1-signals.md:245-312 (new step 'A program and its arguments: ENTRYPOINT with CMD'), Go deeper and recap",
+   "was": "ENTRYPOINT with CMD stood in four lines of a deep dive, although nearly every official image uses it",
+   "now": "The learner builds a small image with both, runs it without and with arguments, sees which part is replaced and which stays, and looks inside with --entrypoint; then the rule when to use which. The two short steps on the feed worker and on zombies became one, so the chapter grew by one step only",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-debugging.md:227-318 (new step 'A shell inside the container') and recap",
+   "was": "A shell inside a container was shown once, in a deep dive; everywhere else exec sends one command",
+   "now": "docker exec -it and docker run -it --rm to type in the terminal, each with a twin that the Run button can run, what stays after exit and what does not, sh where an image has no bash, and docker attach with its trap",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/20-registries.md:330-454 (new steps 'A registry that asks for a password' and 'On your own computer: Docker Hub and GitHub'), Go deeper and recap",
+   "was": "Every push went to an open registry; docker login was named once",
+   "now": "The registry image of the course gets a password file (made with Python, because htpasswd is not there): 401 and a refused push, docker login with --password-stdin, push and pull, where the login is kept and that base64 hides nothing, tokens, docker logout, HTTPS. Then the exact steps for Docker Hub and GitHub on the learner's own computer, from their documentation of today",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/23-ship.md:302-522 (new steps 'To another machine: what travels, and what stays' and 'On a real server: ssh, rsync and docker context'), :10-14, recap; chapters/22-prod-compose.md:432-438; chapters/20-registries.md:320-322",
+   "was": "The course ends with 'ship it', but nothing ever left the folder in which it was built. Chapter 22 said in three lines what a server would do",
+   "now": "A second folder with a Compose project of its own plays the depot's server: a table of what travels and what does not, the feed pushed too (it was still built on the spot), Compose's .env with COMPOSE_FILE, both images removed and then pulled by digest, a new database password made there, the folder of the secrets closed (tried: 700 on the folder is fine, 600 on the file gives Permission denied). Then the two commands for a real server, going back, and docker context. Check passes both tasks after the step",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/00-why-containers.md:595-648 (new step 'Docker on your own computer'), :22-56 and recap",
+   "was": "How to install Docker stood in one paragraph of a deep dive",
+   "now": "Today's official way for Linux (the apt repository, shown for Ubuntu), Mac and Windows with what each needs, and the two commands that show that it works; a pointer to it where the lab machine is introduced",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-multi-stage.md:451-547 (new step 'Smaller bases: Alpine, distroless, scratch'), Go deeper and recap",
+   "was": "Alpine's price was not said, distroless and scratch stood in a deep dive",
+   "now": "The lowest layer of three images is measured (79 MB, 8.5 MB, 10 kB), a program from Debian does not start on Alpine and the message names the wrong thing, a scratch image has no shell; then a table of what each base costs and what it is good for, and why Busboard stays on slim",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-secrets.md:398-403 (Go deeper)",
+   "was": "A build that is no longer given its secret passes as long as its step comes from the cache: nobody was told",
+   "now": "Said, with the message that comes on the first machine without a cache; tried in the lab machine with and without --no-cache",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml:14 and the minutes of chapters 00, 03, 07, 09, 20 and 23",
+   "was": "The minutes were those from before the new steps; chapter 0 was too low already",
+   "now": "55, 50, 55, 60, 55 and 60; no chapter above an hour, and the sum in estimated_minutes is 1235",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/19-supply-chain.md:31-37, 68-97 and 236-261",
+   "was": "The image was built again on 25 December with that day's list of known vulnerabilities: 398 findings where the lesson showed 395, and the lesson named 23 December as the day of the list",
+   "now": "The real output of the new image in both places, the date of the list, and a sentence that says why the numbers are a little higher when the image is built later. The task, its check and the 53 findings after the repair are the same",
+   "kind": "version",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -1171,18 +1408,32 @@
   },
   {
    "file": "deployment: the lab image (deploy/aws/README.md, New lab images)",
-   "change": "Copy the built image to the server before the release and do not let the server build it: docker save labbox/docker:v2 labbox/docker-start-to-ship:v2 | zstd | deploy/aws/server ssh 'zstd -d | docker load'. The Dockerfile downloads Trivy's newest database, so an image built on another day changes the numbers of chapter 19 (395 and 53 findings), and a flaw whose repair is newer could make Check refuse the given solution. fix.sh build writes no fingerprint, so this image carried its base's one; it now has its own (label labbox.source 1aea13406441498f, same 14 layers, chapter 19 tested again), and scripts/build_lab_images.sh recognises it. Whoever builds it again anywhere: run fix.sh test docker-start-to-ship supply-chain,ship on that image."
+   "change": "Copy the built image to the server before the release and do not let the server build it: docker save labbox/docker:v2 labbox/docker-start-to-ship:v2 | zstd | deploy/aws/server ssh 'zstd -d | docker load'. The Dockerfile downloads Trivy's newest database, so an image built on another day changes the numbers of chapter 19 (398 and 53 findings with the image of 25 December), and a flaw whose repair is newer could make Check refuse the given solution. fix.sh build writes no fingerprint, so this image carried its base's one; it now has its own (label labbox.source 1aea13406441498f, same 14 layers, chapter 19 tested again), and scripts/build_lab_images.sh recognises it. Whoever builds it again anywhere: run fix.sh test docker-start-to-ship supply-chain,ship on that image."
   },
   {
-   "file": "git add (new files of this lab)",
-   "change": "Three files are new and not yet in git: labs/docker-start-to-ship/setup/13-postgres-redis.sh, labs/docker-start-to-ship/starter/19-supply-chain/count.py, labs/docker-start-to-ship/solution/19-supply-chain/count.py."
+   "file": "git add (new files of round 2)",
+   "change": "Twelve files are new and not yet in git, all with the course's own password 'busboard' in them: labs/docker-start-to-ship/{starter,solution}/{18-secrets,19-supply-chain,20-registries,21-bake,22-prod-compose,23-ship}/secrets/db_password.txt. Without them the Compose files of chapters 19 to 23 do not start. (The three new files that round 1 named are in git.)",
+   "round": 2
+  },
+  {
+   "file": "the image labbox/docker-start-to-ship:v2",
+   "change": "Nothing that it is made from was changed in round 2 (Dockerfile, setup/). It was built again on 25 December, 02:20, with a newer vulnerability list: chapter 19 shows the numbers of that image. If it is built once more, run fix.sh test docker-start-to-ship supply-chain,ship on it; the numbers in chapter 19 may then be a little behind, and the lesson says so.",
+   "round": 2
   }
  ],
  "tests": {
-  "validate": "1 of 1 labs valid (24 December, 11:00, after the last change)",
-  "test_lab": "✓ docker-start-to-ship: starter fails every task, solution passes every task (all 24 chapters in one machine, 10:37 to 10:58, 1266 s; chapter 19 once more at 11:08, after the image got its own fingerprint label, with the same result)",
-  "cmds": "All 24 chapters, in the order of the course, in two blocks with one machine each. Chapters 0 to 11: \"docker-start-to-ship: 167 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 715/924 = 77%\". Chapters 11 to 23: \"docker-start-to-ship: 116 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 936/1087 = 86%\". Check says \"all 2 tasks pass\" at the end of every chapter. The four to look at are no faults: two errors that the lesson shows on purpose (relation \"stops\" does not exist; No space left on device), and two places where the runner already has the whole solution in place while the lesson still shows the state before the repair (chapter 18: 0 copies of the token instead of 1; chapter 19: both pips are gone already). The lines that differ are ids, times, sizes of the day, the order of parallel lines, and the same before-the-repair outputs. Each chapter was also run alone, opened first on a fresh machine: 24 of 24, Check passes at the end of each.",
-  "answers_tried_by_hand": "347 answers in all 24 chapters (right ones in other spellings, and wrong ones a beginner could really write): all are judged right after the repairs. The examples of all 48 task cards were run on a solved machine from /workspace. After a break (after_break.py: solve the chapter, stop and start the machine, press Check again) for nine chapters: debugging, bake and ship pass at once; networking, postgres-redis, restarts-limits, secrets, registries and prod-compose say that the machine went to sleep and name the one command that starts the containers again, and pass after it."
+  "round_1": {
+   "validate": "1 of 1 labs valid (24 December, 11:00, after the last change)",
+   "test_lab": "✓ docker-start-to-ship: starter fails every task, solution passes every task (all 24 chapters in one machine, 10:37 to 10:58, 1266 s; chapter 19 once more at 11:08, after the image got its own fingerprint label, with the same result)",
+   "cmds": "All 24 chapters, in the order of the course, in two blocks with one machine each. Chapters 0 to 11: \"docker-start-to-ship: 167 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 715/924 = 77%\". Chapters 11 to 23: \"docker-start-to-ship: 116 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 936/1087 = 86%\". Check says \"all 2 tasks pass\" at the end of every chapter. The four to look at are no faults: two errors that the lesson shows on purpose (relation \"stops\" does not exist; No space left on device), and two places where the runner already has the whole solution in place while the lesson still shows the state before the repair (chapter 18: 0 copies of the token instead of 1; chapter 19: both pips are gone already). The lines that differ are ids, times, sizes of the day, the order of parallel lines, and the same before-the-repair outputs. Each chapter was also run alone, opened first on a fresh machine: 24 of 24, Check passes at the end of each.",
+   "answers_tried_by_hand": "347 answers in all 24 chapters (right ones in other spellings, and wrong ones a beginner could really write): all are judged right after the repairs. The examples of all 48 task cards were run on a solved machine from /workspace. After a break (after_break.py: solve the chapter, stop and start the machine, press Check again) for nine chapters: debugging, bake and ship pass at once; networking, postgres-redis, restarts-limits, secrets, registries and prod-compose say that the machine went to sleep and name the one command that starts the containers again, and pass after it."
+  },
+  "round_2": {
+   "validate": "✓ docker-start-to-ship, 1 of 1 labs valid (strict, 25 December, after the last change)",
+   "test_lab": "✓ docker-start-to-ship: starter fails every task, solution passes every task (all 24 chapters in one machine, on the image that was built again on 25 December, 776 s, exit 0: 24 starters 0/2, 24 solutions 2/2). After it only lesson texts changed (chapters 19 and 23).",
+   "cmds": "All 24 chapters in the order of the course, in two blocks with one machine each. Chapters 0 to 11: \"docker-start-to-ship: 176 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 768/975 = 79%\". Chapters 11 to 23: \"docker-start-to-ship: 131 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 1025/1192 = 86%\". Check says \"all 2 tasks pass\" at the end of every chapter, in chapter 23 after the learner has moved the release to the other folder and back. The four to look at are the same as in round 1 and no faults: two errors that the lesson shows on purpose, and two places where the runner already has the finished code (chapters 18 and 19). Besides that, 15 changed chapters were each run alone on a fresh machine, as for a learner who jumps into them (prod-compose, ship, supply-chain, secrets, registries, postgres-redis, debugging, pid1-signals, bake, multi-stage, compose, networking, images-are-layers, dev-loop, why-containers): Check passes at the end of each.",
+   "answers_tried_by_hand": "Every check that changed, with right answers in other forms and with wrong ones: chapter 1 (17 answers), 2 (7), 10 (10 scripts), 13 (17 migration jobs), 17 (9 answers), 18 (the token and the image), 19 (Syft by version, by digest, by a variable, latest, no version, and an image in which only pip's list was deleted). All judged right. The new password file was tried in all mixtures that an existing learner can have (new file with old code, old file with new code, both new), and with a wrong password."
+  }
  },
  "quiz": {
   "questions": 62,
@@ -1194,5 +1445,13 @@
    20
   ]
  },
- "model_spend_note": "No model is used in this course: nothing spent."
+ "model_spend_note": "No model is used in this course: nothing spent.",
+ "decisions_round_2": [
+  "The other machine of chapter 23 is a second folder with its own Compose project and its own volumes in the same lab machine: a second Docker daemon needs root or a new image. So that it is a real move, both images are removed first and come back by digest. The commands for a real server (ssh, rsync, docker context) follow as a how-to.",
+  "The feed's digest stands in a file of its own (compose.depot.yaml) and not in the learner's compose.prod.yaml: a command that writes into a file which the learner wrote by hand can break it.",
+  "publish_only_api of chapter 10 now asks for a second network. The task text always said that strangers must not reach the database; on one flat network every neighbour could. Task id, files and place are the same; a learner who has already passed it keeps the pass.",
+  "The database password became a secret in the files of chapters 19 to 23 with the same value as before (busboard), so the volumes of existing learners go on working.",
+  "Chapter 0 has the installation as a concept step near its end, and one half sentence at the start points to it: the course itself needs no installation.",
+  "Six minutes values were raised (0, 3, 7, 9, 20, 23); no chapter is above 60, and estimated_minutes is their sum, 1235."
+ ]
 }

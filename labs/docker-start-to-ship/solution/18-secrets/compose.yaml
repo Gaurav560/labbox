@@ -21,7 +21,8 @@ services:
     pids_limit: 200
     image: postgres:19-alpine
     environment:
-      POSTGRES_PASSWORD: busboard
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
@@ -106,3 +107,5 @@ volumes:
 secrets:
   feed_token:
     file: ./secrets/feed_token.txt
+  db_password:
+    file: ./secrets/db_password.txt

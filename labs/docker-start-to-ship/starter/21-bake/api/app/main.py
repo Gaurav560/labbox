@@ -36,8 +36,11 @@ HERE = Path(__file__).parent
 CITY = os.environ.get("BOARD_CITY", "Varunpur")
 REFRESH_S = int(os.environ["BOARD_REFRESH_S"])  # required: how often the board asks for arrivals
 VERSION = os.environ.get("BUSBOARD_VERSION", "unknown")
-# Where the database and the cache are: by name, on the network the containers share.
+# Where the database and the cache are: by name, on the network the containers share. The password in this default is only
+# for a database on your own machine: when the container has the secret db_password (chapter 18), that one is used.
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:busboard@db:5432/postgres")
+SECRET = Path("/run/secrets/db_password")
+DB_PASSWORD = SECRET.read_text().strip() if SECRET.exists() else None  # None: the one in DATABASE_URL
 REDIS_URL = os.environ.get("REDIS_URL", "redis://cache:6379/0")
 LOG_FORMAT = os.environ.get("LOG_FORMAT", "text")
 
@@ -70,7 +73,7 @@ STOPS = [("1", "Railway Station"), ("1", "Clock Tower"), ("1", "Old Fort")]
 @asynccontextmanager
 async def lifespan(app):
     """At start-up: make sure the stops table exists and has route 1's stops. No database, no start."""
-    with psycopg.connect(DATABASE_URL, connect_timeout=3) as conn:
+    with psycopg.connect(DATABASE_URL, password=DB_PASSWORD, connect_timeout=3) as conn:
         conn.execute("CREATE TABLE IF NOT EXISTS stops (id serial PRIMARY KEY, route text NOT NULL, name text NOT NULL UNIQUE)")
         conn.cursor().executemany("INSERT INTO stops (route, name) VALUES (%s, %s) ON CONFLICT (name) DO NOTHING", STOPS)
     log.info("stops table ready")
@@ -139,7 +142,7 @@ def version() -> dict:
 
 @app.get("/api/stops")
 def stops() -> list[dict]:
-    with psycopg.connect(DATABASE_URL, connect_timeout=3) as conn:
+    with psycopg.connect(DATABASE_URL, password=DB_PASSWORD, connect_timeout=3) as conn:
         rows = conn.execute("SELECT route, name FROM stops ORDER BY id").fetchall()
     return [{"route": r, "name": n} for r, n in rows]
 
@@ -149,7 +152,7 @@ def deps() -> dict:
     """Each dependency: "ok", or the error that says why not."""
     out = {}
     try:
-        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conn:
+        with psycopg.connect(DATABASE_URL, password=DB_PASSWORD, connect_timeout=3) as conn:
             conn.execute("SELECT 1")
         out["db"] = "ok"
     except Exception as e:

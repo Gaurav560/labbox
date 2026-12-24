@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-from common import Fail, answer_line, docker, inspect, last_words, need_container, run_again
+from common import Fail, answer_lines, docker, inspect, last_words, need_container, run_again
 
 MB64 = 64 * 1024 * 1024
 HOW = "Write the docker run command in run.sh (with --name boxed) and run it: bash run.sh"
@@ -59,11 +59,14 @@ def oom_answer(here: str) -> str:
         raise Fail(f"memhog ended with exit code {st.get('ExitCode')}, before it reached its limit. Its last log lines: "
                    f"{last_words('memhog')}. Run memhog.py from this chapter's folder.",
                    expected="exit code 137, stopped at 64 MB", actual=f"exit code {st.get('ExitCode')}")
-    answer = answer_line(Path(here) / "answer.txt", "the name of the flag")
-    word = re.split(r"[\s=:,]", answer.strip("`\"' ").replace('"', ""))[0]  # also State.OOMKilled, "OOMKilled": true
-    word = re.sub(r"^\.?state\.", "", word, flags=re.I).lower().replace("-", "").replace("_", "")
-    if word not in ("oomkilled", "oom"):
+    answer = " ".join(answer_lines(Path(here) / "answer.txt", "the name of the flag"))
+    words = {re.sub(r"[^a-z]", "", x) for x in re.split(r"[\s=:,.]+", answer.lower())}  # also State.OOMKilled, "OOMKilled": true
+    flags = words & {"running", "paused", "restarting", "oomkilled", "oom", "dead"}
+    if not flags & {"oomkilled", "oom"}:
         raise Fail("answer.txt does not name what killed memhog yet. Look at `docker inspect memhog` under State: one "
-                   "flag there is true.", expected="the flag that is true", actual=answer or "(empty)")
+                   "flag there is true.", expected="the flag that is true", actual=answer[:200] or "(empty)")
+    if flags - {"oomkilled", "oom"}:
+        raise Fail("answer.txt names more than one flag. Under State only one of them is true: write that one alone.",
+                   expected="the flag that is true", actual=answer[:200])
     return ("memhog was stopped at its limit by the kernel's out-of-memory killer (exit code 137 = 128 + 9, the KILL "
             "signal), and every other program on the machine was safe. Without the limit it would have kept growing.")

@@ -7,6 +7,13 @@ from pathlib import Path
 from common import Fail, docker, tail
 
 IMAGE = "busboard-api:1.0"
+SYFT = "1.58.0"
+
+
+def _pips() -> list[str]:
+    """Where the image still has a pip: /usr/local, /opt/venv."""
+    found = docker("run", "--rm", "--entrypoint", "sh", IMAGE, "-c", "find / -xdev -path '*/site-packages/pip/__init__.py' 2>/dev/null", timeout=60)
+    return [x.split("/lib/")[0] for x in found.stdout.split()]
 
 
 def zero_high_cves(here: str) -> str:
@@ -30,14 +37,16 @@ def zero_high_cves(here: str) -> str:
     if scan.returncode != 0:
         raise Fail(f"trivy could not scan {IMAGE}: {scan.stderr.strip()[-300:]}")
     found = [v for t in json.loads(scan.stdout).get("Results", []) for v in (t.get("Vulnerabilities") or [])]
+    pips = _pips()
     if found:
         lines = [f"{v['PkgName']} {v['InstalledVersion']}" for v in found]
-        pip = docker("run", "--rm", "--entrypoint", "sh", IMAGE, "-c",
-                     "find / -xdev -path '*/pip/_vendor/vendor.txt' 2>/dev/null", timeout=60).stdout.split()
         raise Fail(f"{IMAGE} ({size}) still has {len(found)} HIGH or CRITICAL finding{'s' * (len(found) > 1)} with a fix: "
                    f"{', '.join(lines[:4])}{', ...' if len(lines) > 4 else ''}."
-                   + (f" There is still a pip, which carries that list, in {pip[0].split('/lib/')[0]}." if pip and "setuptools" in lines[0] else ""),
+                   + (f" There is still a pip, which carries setuptools, in {pips[0]}." if pips and "setuptools" in lines[0] else ""),
                    expected="0 findings with a fix", actual=str(len(found)))
+    if pips:
+        raise Fail(f"Trivy has nothing left to report, but the running image still has a pip, in {' and in '.join(pips)}: only the list that Trivy "
+                   "reads is gone. Take out the tool itself.", expected="no pip", actual=f"a pip in {pips[0]}")
     return (f"{IMAGE} ({size}) has no HIGH or CRITICAL finding that has a fix: the slim base left hundreds of findings behind, and taking pip "
             "out of the running image removed the last one that had a fix.")
 
@@ -52,6 +61,9 @@ def sbom(here: str) -> str:
     if "docker.sock" in code:
         raise Fail("sbom.sh gives Syft Docker's socket, and with it the whole machine. Let it read a saved copy of the image instead.",
                    expected="docker save, then docker-archive:FILE", actual="/var/run/docker.sock")
+    if re.search(r"anchore/syft:latest", code) or not re.search(SYFT.replace(".", r"\.") + r"|@sha256:[0-9a-f]{64}", code):
+        raise Fail("sbom.sh runs the newest Syft, whatever that is on the day of the release. A tool is a dependency too: name its version in the "
+                   "script, or its digest.", expected=f"anchore/syft:v{SYFT}", actual=(re.findall(r"\S*anchore/syft\S*", code) or ["no version"])[0])
     if not path.exists() or path.stat().st_size == 0:
         raise Fail(f"There is no sbom.cdx.json in the chapter's folder yet, or it is empty. Run it: cd {here} && bash sbom.sh",
                    expected="sbom.cdx.json", actual="empty" if path.exists() else "no such file")

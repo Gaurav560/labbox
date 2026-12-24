@@ -224,6 +224,98 @@ laptop (Flask, Vite and Postgres all start that way). In a container, a server m
 `0.0.0.0`; the published port, not the program, decides who outside may connect.
 :::
 
+:::step{type=try title="A shell inside the container"}
+Every `docker exec` so far sent one command into the container and came back with its output. When you do not know yet what to look for,
+that is slow work. Then open a **shell** in there, and look around as on any Linux machine.
+
+That takes two options, nearly always written together as `-it`: `-i` sends what you type to the program in the container, and `-t`
+gives that program a terminal, so that it shows a prompt. The Run button cannot type for you. So this time click into the terminal and
+type the first line yourself, and then the others, one by one, at the new prompt:
+
+```bash
+docker exec -it board-broken-2 bash
+```
+
+```text
+root@f4aa6ab165c7:/app# whoami
+root
+root@f4aa6ab165c7:/app# ls
+board.py  cause.txt  fix1.sh  fix2.sh  routes.json
+root@f4aa6ab165c7:/app# env | grep BIND
+BIND=127.0.0.1
+root@f4aa6ab165c7:/app# touch /tmp/i-was-here
+root@f4aa6ab165c7:/app# exit
+exit
+```
+
+The prompt says where you are: you are `root`, on a machine that has the container's id as its name, in the folder `/app`. `exit` (or
+Ctrl + D) ends the shell and brings you back to your own prompt.
+
+Here is the same visit as one command, for the Run button. The second line looks for the file that the visit has left behind:
+
+```bash run
+docker exec board-broken-2 sh -c "whoami; ls; env | grep BIND; touch /tmp/i-was-here"
+echo "left behind: $(docker exec board-broken-2 ls /tmp)"
+docker ps --filter name=board-broken-2 --format "{{.Names}}: {{.Status}}"
+```
+
+```text
+root
+board.py
+cause.txt
+fix1.sh
+fix2.sh
+routes.json
+BIND=127.0.0.1
+left behind: i-was-here
+board-broken-2: Up 9 seconds
+```
+
+The board did not notice you. Your shell was one more process in the container, not its process 1, so `exit` ended only the shell. And
+the file is still there. It stays as long as this container exists. In a few minutes you replace the board with a new container, and
+then the file is gone. That is why you look around in there and repair nothing: a change by hand stands in no script, and the next
+container does not have it.
+
+The other way in is a **new** container whose program is the shell itself. That is how you try out an image. Type this one too:
+
+```bash
+docker run -it --rm python:3.15-slim bash
+```
+
+```text
+root@43beb613e533:/# python --version
+Python 3.15.3
+root@43beb613e533:/# which curl
+root@43beb613e533:/# touch /tmp/i-was-here
+root@43beb613e533:/# exit
+exit
+```
+
+(`which curl` prints nothing: there is no `curl` in this image.) This time `exit` ended the whole container, because the shell was its
+process 1, and `--rm` took it away. The next container from that image is new again, without your file:
+
+```bash run
+docker run --rm python:3.15-slim bash -c "python --version; touch /tmp/i-was-here; ls /tmp"
+echo "in the next one: $(docker run --rm python:3.15-slim ls /tmp)"
+```
+
+```text
+Python 3.15.3
+i-was-here
+in the next one:
+```
+
+| | `docker exec -it NAME bash` | `docker run -it --rm IMAGE bash` |
+|---|---|---|
+| The shell runs | in a container that runs already, as one more process | in a new container, as its process 1 |
+| After `exit` | the container runs on, with everything you changed in it | the container is gone, with everything you changed in it |
+| Good for | seeing what a running program sees | trying out an image |
+
+Small images have no `bash`. Docker then says `exec: "bash": executable file not found in $PATH`, and you take `sh`. (Some images have no
+shell at all. Chapter 9 comes to them.) And one command only looks similar: `docker attach NAME` opens no shell. It connects your terminal
+to process 1 itself, and there your Ctrl + C can stop the program. To read what a program prints, `docker logs -f NAME` is the safe way.
+:::
+
 :::step{type=history title="Why we call it a bug"}
 Engineers called faults "bugs" long before computers: Thomas Edison wrote of the "bugs" in his inventions in the
 1870s. But computing has a famous real one. On **9 September 1947**, the team running the Harvard Mark II, an
@@ -389,6 +481,7 @@ helpers above do much the same with plain Docker.
 You can now:
 
 - run the debugging routine: `docker ps -a`, `docker logs`, `docker inspect`, `docker exec`;
+- open a shell in a running container (`docker exec -it`) or in a new one (`docker run -it --rm`), and say what is left after `exit`;
 - read exit codes: 0, 1, 126, 127, 137 and 143, and the 128 + signal rule;
 - recognise "command not found" (127) and fix a container by replacing it;
 - recognise "works inside, unreachable outside", and explain why a server in a container must listen on `0.0.0.0`;

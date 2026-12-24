@@ -3,9 +3,10 @@ import subprocess
 import time
 from pathlib import Path
 
-from common import Fail, answer_line, commands_of, compose_config, docker, get_json, last_words, need_container, need_project
+from common import Fail, answer_lines, commands_of, compose_config, docker, get_json, last_words, need_container, need_project
 
 UP = "docker compose up -d --build --wait"
+LESSON_TOKEN = "vcb-feed-b120546777c251e3"  # the one the lesson shows, from its own machine
 
 
 def recover_token(here: str) -> str:
@@ -13,8 +14,11 @@ def recover_token(here: str) -> str:
     if not planted.exists():
         raise Fail("busboard-feed:leaky was not built on this machine: the chapter's setup builds it when the chapter is "
                    "opened. Open the chapter again, or reset the machine.")
-    answer = answer_line(f"{here}/token.txt", "the token")
-    if answer != planted.read_text().strip():
+    answer = " ".join(answer_lines(f"{here}/token.txt", "the token"))
+    if LESSON_TOKEN in answer and LESSON_TOKEN != planted.read_text().strip():
+        raise Fail("That is the token the lesson shows, from the machine it was written on. Every machine has its own: read yours from the "
+                   "layer your loop found.", expected="the token from this machine's busboard-feed:leaky", actual=LESSON_TOKEN)
+    if planted.read_text().strip() not in answer:  # also in quotes, or behind a label
         raise Fail("token.txt does not hold the token from busboard-feed:leaky yet. The top layer has no token file, but "
                    "a lower one does: docker save the image, and look for feed_token.txt in each layer.",
                    expected="the token from the image's layers", actual=answer or "(empty)")

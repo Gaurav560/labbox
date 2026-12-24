@@ -145,14 +145,18 @@ def commands_of(path) -> str:
     return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
 
 
-def answer_line(path, what: str) -> str:
-    """The first line of an answer file that is not a comment ('' when there is none yet)."""
+def answer_lines(path, what: str) -> list[str]:
+    """The lines of an answer file that are not comments ([] when there is none yet)."""
     try:
         text = open(path, encoding="utf-8", errors="replace").read()
     except OSError:
         raise Fail(f"{path} is missing. Make the file again and write {what} in it.", expected=str(path), actual="no such file")
-    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
-    return lines[0] if lines else ""
+    return [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+
+
+def answer_line(path, what: str) -> str:
+    """The first of these lines ('' when there is none yet)."""
+    return next(iter(answer_lines(path, what)), "")
 
 
 def run_again(here: str, script: str, name: str, timeout: int = 60) -> dict:

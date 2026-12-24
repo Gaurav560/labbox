@@ -31,8 +31,9 @@ A container X-ray inspection unit of New Zealand Customs at the Ports of Aucklan
 
 **Trivy**, from Aqua Security, is one of the most used open-source scanners, and it is installed on this machine (version 0.77.0).
 Before a scan it normally fetches the newest version of its database from the internet (1.9 GB on disk). This machine cannot reach
-that server, so a copy was downloaded when the machine's image was built, on 23 December 2026, and Trivy is set to use it as it is.
-A frozen database has one more advantage here: the same image gives the same answer every time.
+that server, so a copy was downloaded when the machine's image was built, and Trivy is set to use it as it is. A frozen database has
+one more advantage here: the same image gives the same answer every time. The numbers in this chapter come from the database of
+24 December 2026. New flaws are published every day, so if your machine's image was built later, your numbers are a little higher.
 
 Each finding has:
 
@@ -68,15 +69,15 @@ python3 count.py scan.json
  Image busboard-api:1.0 Building
  Image busboard-api:1.0 Built
 1.18GB
-2026-12-24T00:04:27Z    INFO    [vuln] Vulnerability scanning is enabled
-2026-12-24T00:05:34Z    INFO    Detected OS     family="debian" version="13.8"
-2026-12-24T00:05:34Z    INFO    [debian] Detecting vulnerabilities...   os_version="13" pkg_num=472
-2026-12-24T00:05:35Z    INFO    Number of language-specific files       num=1
-2026-12-24T00:05:35Z    INFO    [python-pkg] Detecting vulnerabilities...
-395 findings in 98 packages. With a fix: 1
+2026-12-24T21:05:11Z    INFO    [vuln] Vulnerability scanning is enabled
+2026-12-24T21:06:45Z    INFO    Detected OS     family="debian" version="13.8"
+2026-12-24T21:06:45Z    INFO    [debian] Detecting vulnerabilities...   os_version="13" pkg_num=472
+2026-12-24T21:06:46Z    INFO    Number of language-specific files       num=1
+2026-12-24T21:06:46Z    INFO    [python-pkg] Detecting vulnerabilities...
+398 findings in 98 packages. With a fix: 1
   setuptools 70.3.0: CVE-2025-47273, fixed in 78.1.1
 The packages with the most findings:
-   58 linux-libc-dev
+   59 linux-libc-dev
     9 imagemagick
     9 imagemagick-7-common
     9 imagemagick-7.q16
@@ -92,8 +93,9 @@ The packages with the most findings:
 
 `count.py` is a small script in this chapter's folder that counts what is in the report.
 
-**395** findings in 472 Debian packages (`pkg_num`) and the Python ones, and only one of them has a fix. For the other 394, all in
-Debian packages, there is no repaired version to update to: Debian knows about them and has not published one. So you cannot update your way out of this. Read the names instead.
+Trivy looked at 472 Debian packages (`pkg_num`) and at the Python ones. 98 of them have findings, **398** in all, and only one finding has
+a fix. For the other 397, all in Debian packages, there is no repaired version to update to: Debian knows about them and has not
+published one. So you cannot update your way out of this. Read the names instead.
 `linux-libc-dev` is the Linux kernel's header files. ImageMagick edits pictures: 13 packages of it, with 9 findings each. They are in
 the full image so that programs written in C can be compiled there. Busboard compiles nothing at run time, and edits no pictures. The
 vulnerabilities are not in Busboard. They are in things that Busboard carries for no reason.
@@ -150,18 +152,24 @@ But nobody installed setuptools in this image. Where is it?
 
 ```bash run
 docker run --rm clock:1.0 pip list
-docker run --rm clock:1.0 grep setuptools /usr/local/lib/python3.15/site-packages/pip/_vendor/vendor.txt
+docker run --rm clock:1.0 grep -A3 '"name": "setuptools"' /usr/local/lib/python3.15/site-packages/pip/_vendor/bom.cdx.json
 ```
 
 ```text
 Package Version
 ------- -------
 pip     26.3
-setuptools==70.3.0
+      "name": "setuptools",
+      "purl": "pkg:pypi/setuptools@70.3.0",
+      "type": "library",
+      "version": "70.3.0"
 ```
 
-It is inside **pip**. pip carries its own copies of the packages it needs, a part of setuptools among them, and keeps a list of them.
-Trivy reads that list. And pip is a tool for installing packages. A clock that is finished installs nothing, so it does not need pip:
+`pip list` does not know it: it is inside **pip**. pip carries its own copies of the packages it needs, a part of setuptools among
+them. And it brings a list of them, `bom.cdx.json`, with the name and the version of each. When Trivy finds such a list in an image, it
+reads it. (A list like this is called a **software bill of materials**. At the end of this chapter you make one for Busboard.)
+
+pip is a tool for installing packages. A clock that is finished installs nothing, so it does not need pip:
 
 ```bash run
 cd /tmp/clock
@@ -231,11 +239,11 @@ curl -sf --retry 5 --retry-all-errors localhost:8080/api/deps
  Image busboard-api:1.0 Building
  Image busboard-api:1.0 Built
 179MB
-2026-12-24T00:07:10Z    INFO    [vuln] Vulnerability scanning is enabled
-2026-12-24T00:07:19Z    INFO    Detected OS     family="debian" version="13.8"
-2026-12-24T00:07:19Z    INFO    [debian] Detecting vulnerabilities...   os_version="13" pkg_num=88
-2026-12-24T00:07:19Z    INFO    Number of language-specific files       num=1
-2026-12-24T00:07:19Z    INFO    [python-pkg] Detecting vulnerabilities...
+2026-12-24T21:07:55Z    INFO    [vuln] Vulnerability scanning is enabled
+2026-12-24T21:07:56Z    INFO    Detected OS     family="debian" version="13.8"
+2026-12-24T21:07:56Z    INFO    [debian] Detecting vulnerabilities...   os_version="13" pkg_num=88
+2026-12-24T21:07:56Z    INFO    Number of language-specific files       num=1
+2026-12-24T21:07:56Z    INFO    [python-pkg] Detecting vulnerabilities...
 53 findings in 21 packages. With a fix: 0
 The packages with the most findings:
     6 libsqlite3-0
@@ -249,7 +257,7 @@ The packages with the most findings:
 {"db":"ok","cache":"ok"}
 ```
 
-From 395 findings to 53, and none of them has a fix that you left out. The 53 are in the slim image's own packages. They go away when
+From 398 findings to 53, and none of them has a fix that you left out. The 53 are in the slim image's own packages. They go away when
 Debian publishes repairs and you build again on the new base image, which is a good reason to rebuild every week.
 
 The usual slip: **only one of the two pips is gone.** Then `count.py` still shows `setuptools 70.3.0`, because the other pip carries
@@ -350,7 +358,8 @@ package has a **package URL** (purl): its kind, its name and its exact version, 
 :::step{type=task task=sbom title="Your turn: Busboard's bill of materials" file="19-supply-chain/sbom.sh" line="1-3"}
 Write `19-supply-chain/sbom.sh`, so that the same list can be made for Busboard's API at every release. After `bash sbom.sh`:
 
-- `sbom.cdx.json` in this folder says what `busboard-api:1.0` contains, as CycloneDX JSON, written by Syft v1.58.0;
+- `sbom.cdx.json` in this folder says what `busboard-api:1.0` contains, as CycloneDX JSON, written by Syft v1.58.0. The script names
+  that version (or its digest), not `latest`: what happened to Trivy can happen to Syft;
 - Syft has read a saved copy of the image, and never got Docker's socket;
 - the file is yours, and the saved copy is deleted.
 

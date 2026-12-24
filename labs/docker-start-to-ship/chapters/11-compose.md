@@ -61,7 +61,7 @@ Two things Compose does without being asked:
 
 - It creates a **network for the project**, `busboard_default`, and puts every service on it. The service names
   (`db`, `cache`, `api`, ...) are the DNS names, exactly as on `busnet` in chapter 10. That is why the API's defaults,
-  `db` and `cache`, will just work.
+  `db` and `cache`, will just work. (One network for all is the default. "Go deeper" has the lines for two.)
 - It names containers `PROJECT-SERVICE-NUMBER` (`busboard-api-1`), and labels them, so `docker compose` commands
   find their own containers and nothing else.
 
@@ -200,7 +200,9 @@ page      nginxinc/nginx-unprivileged:1.30-alpine   0.0.0.0:8090->8080/tcp, [::]
 
 Read the file against the four commands above it; every option has its place:
 
-- `clock` has both `build:` and `image:`. Compose builds the folder, and gives the result that name.
+- `clock` has both `build:` and `image:`. Compose builds the folder, and gives the result that name. (If you leave out `--build` and
+  the image is not there yet, Compose first asks a registry for it. You then see `pull access denied for kiosk-clock`, and after it the
+  build. No harm is done.)
 - `./page:...` starts with a dot and a slash: a folder next to the file, a **bind mount**. `minutes:/data` is only a name:
   a **named volume**. A named volume is used under a service, and declared once more at the end of the file, under a
   `volumes:` key of its own.
@@ -446,6 +448,25 @@ machines, replacing failed ones and scaling with load is what an orchestrator li
 
 **Reading the final configuration.** `docker compose config` prints the file as Compose understands it after merging
 every file and filling in every default: the best way to check what will really happen.
+
+**Two networks.** The two sides of chapter 10, `front` and `busnet`, are written with one more key. The networks are declared at the end of
+the file, like volumes, and each service names the ones it joins:
+
+```yaml
+services:
+  web:
+    networks: [front]
+  api:
+    networks: [front, back]
+  db:
+    networks: [back]
+
+networks:
+  front:
+  back:
+```
+
+A service with `networks:` is no longer on the project's default network, so `web` finds `api`, and not `db`.
 
 **Two copies of a service.** `docker compose up -d --scale feed=2` would run two feed workers (`busboard-feed-1` and
 `-2`). A service that publishes a fixed port cannot be scaled that way, since only one container can hold the port;

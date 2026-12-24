@@ -337,7 +337,8 @@ Two parts: the job that makes a backup, and the script that proves it.
   `busboard-DATE-TIME.dump`.
 
 From another container, `pg_dump` needs to know where to go: `-h db -U postgres`. It takes the name of the file with `-f`, and the
-password (`busboard`) from the environment variable `PGPASSWORD`. Run the job:
+password from the environment variable `PGPASSWORD`. Give the job the secret `db_password` and let its shell fill that variable, as
+`migrate` does in the same file. Run the job:
 
 ```bash run
 cd /workspace/22-prod-compose
@@ -428,12 +429,12 @@ comes back, and keep copies off the machine. Make the restore test part of the s
 **Starting at boot.** With `restart: unless-stopped` on each service, Docker starts them again after a reboot. Many
 teams also run `docker compose up -d` from a systemd unit, so the project is brought to its file's state on boot.
 
-**Shipping updates.** A server pulls images by digest (`docker compose -f compose.yaml -f compose.prod.yaml pull` then
-`up -d`), with the files coming from Git. Tools that watch the registry and update automatically exist; most teams
-prefer a pipeline step they can see.
+**Shipping updates.** A server pulls images by digest and starts them (`docker compose pull`, then `docker compose up -d`), with the
+files coming from Git. Chapter 23 does it, in a folder without any source code. Tools that watch the registry and update automatically
+exist; most teams prefer a pipeline step they can see.
 
-**Secrets on the server.** The `secrets/feed_token.txt` file is created on the server from a secret store, with tight
-permissions, never copied from a laptop.
+**Secrets on the server.** The files in `secrets/` are created on the server from a secret store, never copied from a laptop. Close the
+folder to the server's other users (`chmod 700 secrets`), not the files: the API's user has to read them (chapter 23).
 
 **When to move on.** Several servers, a new home for the containers when one server dies, updates copy by copy that wait until each
 new one is ready, more copies when the load grows: that is the point where a team moves from Compose to Kubernetes. The images, health checks, limits, secrets and logs

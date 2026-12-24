@@ -34,7 +34,8 @@ You are about to see each piece with ordinary tools.
 :::
 
 :::step{type=try title="The history of an image"}
-Every layer was made by one step of building the image. `docker history` lists those steps, newest first:
+Every layer was made by one step of building the image. The steps stand in a text file, the image's **Dockerfile** (you write your
+first one in chapter 5). `docker history` lists them, newest first:
 
 ```bash run
 docker pull -q python:3.15-slim
@@ -105,24 +106,25 @@ Three things follow, and they explain much of how Docker behaves:
 | **read-only** | no container can change an image; each container gets its own thin **writable layer** on top |
 | **only ever added** | deleting a file in a later layer hides it but does not remove its bytes from the earlier one (chapter 18 finds a password that way) |
 
-The writable layer is easy to see. Start a container that creates one file and deletes another, then ask Docker what
-changed with `docker diff`:
+The writable layer is easy to see. Start a container that creates one file, deletes another and adds a line to a third
+(`/etc/passwd`, the list of users), then ask Docker what changed with `docker diff`:
 
 ```bash run
 docker rm -f scratchpad
-docker run --name scratchpad python:3.15-slim sh -c "echo route 21 > /tmp/note.txt; rm /etc/motd"
+docker run --name scratchpad python:3.15-slim sh -c "echo route 21 > /tmp/note.txt; rm /etc/motd; echo '# route 21' >> /etc/passwd"
 docker diff scratchpad
 ```
 
 ```text
 C /etc
+C /etc/passwd
 D /etc/motd
 C /tmp
 A /tmp/note.txt
 ```
 
-`A` added, `C` changed (a folder whose contents changed), `D` deleted. A new container from the same image knows
-nothing about it:
+`A` added, `C` changed (a folder counts as changed when something in it did), `D` deleted. A new container from the same image
+knows nothing about it:
 
 ```bash run
 docker run --rm python:3.15-slim ls /tmp /etc/motd
@@ -135,7 +137,7 @@ docker run --rm python:3.15-slim ls /tmp /etc/motd
 ```
 
 `/etc/motd` is back and `/tmp` is empty: the image never changed. The changes live only in that one container's
-layer, which is tiny:
+layer:
 
 ```bash run
 docker ps -a --size --format "table {{.Names}}\t{{.Size}}" --filter name=scratchpad
@@ -144,12 +146,17 @@ docker rm scratchpad
 
 ```text
 NAMES        SIZE
-scratchpad   9B (virtual 123MB)
+scratchpad   859B (virtual 123MB)
 scratchpad
 ```
 
-9 bytes of its own, on top of 123 MB shared with every other container from that image. This is why containers start
-in a fraction of a second: nothing is copied.
+859 bytes of its own, on top of 123 MB shared with every other container from that image. This is why containers start
+in a fraction of a second: nothing is copied at the start.
+
+But look at the 859. The note has 9 bytes and the new line 11. The other 839 are the old `/etc/passwd`, all of it. A container
+cannot change a file in a layer below, so the whole file is copied up into the writable layer first, and the copy is changed. That is
+called **copy-on-write**. With a small text file nobody notices. With a database file of many gigabytes the first change costs
+time and disk space, one reason why a database keeps its files in a volume, outside the layers (chapter 4).
 :::
 
 :::step{type=predict title="Guess first"}
@@ -190,21 +197,21 @@ cat /tmp/py/manifest.json | head -c 600; echo
 ```
 
 Four layers, bottom first, each a file under `blobs/sha256/` named by the **sha256 hash of its own contents**. (Hash:
-a 64-character fingerprint computed from every byte; change one byte and the hash is completely different.) Count the
-files in each layer with plain `tar`:
+a 64-character fingerprint computed from every byte; change one byte and the hash is completely different.) Count what
+is in each layer with plain `tar`, which lists files, folders and links:
 
 ```bash run
-cd /tmp/py && for l in $(python3 -c "import json; print(' '.join(json.load(open('manifest.json'))[0]['Layers']))"); do echo "$l: $(tar -tf $l | wc -l) files"; done
+cd /tmp/py && for l in $(python3 -c "import json; print(' '.join(json.load(open('manifest.json'))[0]['Layers']))"); do echo "$l: $(tar -tf $l | wc -l) entries"; done
 ```
 
 ```text
-blobs/sha256/5b11032656790007429937b1b817bd11c005fbae30d9dc7733e7fadbe47c8f92: 3274 files
-blobs/sha256/eb72f696257edcf2441010cc03b07330119c7310f04b299a1bb28c5dcf31e0bb: 546 files
-blobs/sha256/e4eef4c800260befe027de53b2ef22cff3a8edb5690d8050f2c72cfc1032a2c2: 2074 files
-blobs/sha256/298216bf50fe5e3e396eafd7a9605bc387d1b1b3324bfe28fa8ca185d855182c: 8 files
+blobs/sha256/5b11032656790007429937b1b817bd11c005fbae30d9dc7733e7fadbe47c8f92: 3274 entries
+blobs/sha256/eb72f696257edcf2441010cc03b07330119c7310f04b299a1bb28c5dcf31e0bb: 546 entries
+blobs/sha256/e4eef4c800260befe027de53b2ef22cff3a8edb5690d8050f2c72cfc1032a2c2: 2074 entries
+blobs/sha256/298216bf50fe5e3e396eafd7a9605bc387d1b1b3324bfe28fa8ca185d855182c: 8 entries
 ```
 
-The same four steps as `docker history`: Debian (3274 files), the libraries (546), Python (2074) and the links. The last
+The same four steps as `docker history`: Debian (3274 entries), the libraries (546), Python (2074) and the links. The last
 one is small enough to read whole:
 
 ```bash run
@@ -222,7 +229,7 @@ usr/local/bin/python
 usr/local/bin/python-config
 ```
 
-The short names, `python` and `pip`, are added last, as links to the versioned programs. No magic anywhere: an image
+Three folders and five links. The short names, `python` and `pip`, are added last, as links to the versioned programs. No magic anywhere: an image
 is tar files and JSON, and the whole Docker world (every registry, every tool, Kubernetes) agrees on that format.
 
 One more question you can answer with these files: **which layer brought a certain file?** Take `bash`, the shell. Ask
@@ -252,8 +259,12 @@ An image has three kinds of name, and mixing them up causes real outages:
 | Name | Example | What it is | Can it change? |
 |---|---|---|---|
 | **tag** | `python:3.15-slim` | a label the publisher puts on an image | yes: the publisher moves it to each new build |
-| **digest** | `python@sha256:0f67aa50...` | the hash of the image's **manifest** in the registry, which lists every layer's hash | never: different bytes give a different digest |
+| **digest** | `python@sha256:0f67aa50...` | the hash of the image's **manifest**: the short JSON text with which the registry describes it | never: different bytes give a different digest |
 | **image ID** | `b712a21e16c4...` | the hash of the image's **config** JSON on this machine | never, but it is not what you pull with |
+
+The manifest names every layer by its hash. An image that exists for several kinds of CPU, like `python:3.15-slim`, has a manifest
+for each, and one list of them on top; its digest is the hash of that list (you open one in chapter 21). Either way, each hash is made
+from the hashes below it, so no byte of the image can change without changing the digest.
 
 Ask for the digest and the ID of `busybox`:
 

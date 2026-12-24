@@ -317,14 +317,139 @@ build: None
 localhost:5000/busboard-api@sha256:60c2152aa739ed508107637e41567eb0d93ecd5374686e3d4ea3576f838944cf
 ```
 
-The running API is the image with that digest, pulled from the registry. A real depot server would have only
-`compose.yaml`, `compose.prod.yaml` and access to the registry: no source code, no builder.
+The running API is the image with that digest, pulled from the registry. A real depot server would have only the
+Compose files, the files that they mount, and access to the registry: no source code, no builder. (In chapter 23 you make that move.)
 
 The usual slip: **the image ID instead of the digest.** `docker images` shows the hash of the image's config. The registry does
 not know it as a manifest, and the pull fails:
 `received unexpected HTTP status: 500 Internal Server Error`. Use the digest from the push, or from `RepoDigests`.
 
 Press **Check**.
+:::
+
+:::step{type=try title="A registry that asks for a password"}
+Your registry lets everybody in. On this machine that does no harm. A real one holds your company's programs, so it asks who you are:
+always before a push, and for private images before a pull too.
+
+Put a lock on the small registry `shelf`. It needs a password file, with one line for each user: the name, a colon, and a **bcrypt hash**
+of the password. (From a hash nobody gets the password back.) The usual tool for such a file is `htpasswd`, from the Apache web server.
+This machine does not have it, but its Python writes the same line:
+
+```bash run
+mkdir -p /tmp/lock && cd /tmp/lock
+python3 -W ignore -c "import crypt; print('depot:' + crypt.crypt('harbour-42', crypt.mksalt(crypt.METHOD_BLOWFISH)))" > htpasswd
+cat htpasswd
+docker rm -f shelf
+docker run -d --name shelf -p 5001:5000 -v "$PWD/htpasswd":/auth/htpasswd:ro -e REGISTRY_AUTH=htpasswd \
+  -e REGISTRY_AUTH_HTPASSWD_REALM=shelf -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd registry:3
+curl -s --retry 5 --retry-all-errors -o /dev/null -w "without a name: %{http_code}\n" localhost:5001/v2/
+docker tag busybox:1.38 localhost:5001/tools/sand:2.1.0
+docker push localhost:5001/tools/sand:2.1.0
+```
+
+```text
+depot:$2b$12$6ISL.PjxFo3g.XLI/0B9je6F/jzAtA9AJb9FxutZTpmB52v8LqGba
+shelf
+7c98d1115abd46290f165e4b500dae66650768b21b986d62448a45c6962bdf97
+without a name: 401
+The push refers to repository [localhost:5001/tools/sand]
+4dd7911f7abf: Preparing
+no basic auth credentials
+```
+
+`401` is HTTP's way to say "who are you?", and the push ends before it has sent anything. So sign in. `docker login` takes the registry
+and the name, and `--password-stdin` reads the password from the input. That way it never stands on the command line of `docker`, where
+other users of the machine could see it with `ps`:
+
+```bash run
+echo "harbour-42" | docker login localhost:5001 -u depot --password-stdin
+docker push localhost:5001/tools/sand:2.1.0 | tail -1
+docker rmi localhost:5001/tools/sand:2.1.0 | head -1
+docker pull localhost:5001/tools/sand:2.1.0 | tail -1
+```
+
+```text
+WARNING! Your credentials are stored unencrypted in '/home/learner/.docker/config.json'.
+Configure a credential helper to remove this warning. See
+https://docs.docker.com/go/credential-store/
+
+Login Succeeded
+2.1.0: digest: sha256:218cca3b6f98673d72077ebdb3464c950eab5a95df6bba4d26ffd10658602b59 size: 527
+Untagged: localhost:5001/tools/sand:2.1.0
+localhost:5001/tools/sand:2.1.0
+```
+
+(Leave `--password-stdin` away, and `docker login` asks for the password at a prompt.) Push and pull work now. But read the warning. Where
+did your password go?
+
+```bash run
+grep -A 4 auths ~/.docker/config.json
+grep -o '"auth": "[^"]*"' ~/.docker/config.json | cut -d '"' -f 4 | base64 -d; echo
+```
+
+```text
+	"auths": {
+		"localhost:5001": {
+			"auth": "ZGVwb3Q6aGFyYm91ci00Mg=="
+		}
+	},
+depot:harbour-42
+```
+
+It lies in your home folder. Base64 hides nothing, it only writes the text in another way: whoever can read this file has your password.
+Two habits follow from that:
+
+- **Give it a token, not your password.** Hosted registries make you **access tokens**: extra passwords for one purpose. A token may do only
+  what you allow, ends on a day you choose, and can be deleted while your real password stays as it is. A server that only fetches images gets
+  a token that can only read.
+- **Do not leave it lying around.** Docker Desktop keeps logins in the keychain of the Mac or of Windows. On a server, sign out when the
+  images are there. (A server that fetches each release by itself stays signed in: one more reason for a token that can only read.)
+
+```bash run
+docker logout localhost:5001
+docker pull localhost:5001/tools/sand:2.1.0
+docker rm -f shelf
+```
+
+```text
+Removing login credentials for localhost:5001
+Error response from daemon: Head "http://localhost:5001/v2/tools/sand/manifests/2.1.0": no basic auth credentials
+shelf
+```
+
+One more thing belongs to it in real life: **HTTPS**. The name and the password travel with the requests, so a registry with a password
+must have TLS. Here nothing leaves the machine.
+:::
+
+:::step{type=concept title="On your own computer: Docker Hub and GitHub"}
+The commands are the same for a registry on the internet. This machine reaches none, so try this on your own computer. (Chapter 0 shows how
+to install Docker there.)
+
+**Docker Hub.** Make a free account at hub.docker.com; it has room for as many public repositories as you like, and for one private one. Then
+get a token: in Docker Home, choose your picture, **Account settings**, **Personal access tokens**, **Generate new token**, with an end date and the
+permission **Read & Write**. The token is shown only once. Then, with your own name instead of YOURNAME:
+
+```bash
+docker login -u YOURNAME                                    # paste the token at "Password:"
+docker tag busboard-api:1.0 YOURNAME/busboard-api:1.0.0     # no registry in the name: Docker Hub
+docker push YOURNAME/busboard-api:1.0.0
+```
+
+A repository that does not exist yet is created by the push, public or private as your account's settings say. If it must be private, create
+it on the website first. (`docker login` without `-u` opens your browser instead, and needs no token.)
+
+**GitHub.** Every GitHub account has the Container registry, `ghcr.io`. It wants a **personal access token (classic)** with the scope
+`write:packages`. The address `github.com/settings/tokens/new?scopes=write:packages` opens the form with exactly this scope. With the token
+in the variable `CR_PAT`:
+
+```bash
+echo $CR_PAT | docker login ghcr.io -u YOURNAME --password-stdin
+docker tag busboard-api:1.0 ghcr.io/yourname/busboard-api:1.0.0     # small letters only
+docker push ghcr.io/yourname/busboard-api:1.0.0
+```
+
+The first push makes a private package. In its settings you can make it public, or say who may read it. A server gets a token of its own,
+with `read:packages` only.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -354,14 +479,14 @@ twice, whichever image or tag refers to it. Base image layers shared by many ima
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: TLS, authentication, cleaning up and other registries"}
+:::step{type=deep-dive title="Go deeper: TLS, other registries, cleaning up and caches"}
 **Plain HTTP only where it is allowed.** Docker speaks plain HTTP only to registries that are listed under `insecure-registries`
 in its `daemon.json`. This machine lists `localhost:5000`, `localhost:5001` and the mirror. (Where there is no such list, Docker
 allows it for registries on the machine itself.) A real registry uses TLS, usually behind a reverse proxy like nginx or
-Caddy, and authentication (`docker login`).
+Caddy.
 
-**Hosted registries.** GitHub Container Registry (`ghcr.io`), Amazon ECR, Google Artifact Registry, Azure ACR, GitLab's
-registry, and self-hosted Harbor all speak the same API, and add access control, scanning on push and retention rules.
+**More registries.** Amazon ECR, Google Artifact Registry, Azure ACR, GitLab's registry and self-hosted Harbor speak the same API as Docker
+Hub and GitHub's, and add access control, scanning on push and retention rules.
 
 **Deleting.** A registry never deletes blobs just because a tag moved; old images pile up. Registries have retention
 policies (keep the last 20 builds), and the open-source registry has a garbage collector (`registry
@@ -377,6 +502,8 @@ You can now:
 - read a full image name: registry, namespace, repository, tag or digest;
 - choose release tags (`1.0.0`, `1.0`, a commit tag) and know which ones move;
 - run your own registry in a container, push to it, and talk to it with `curl` (catalog, tags, manifests, digest headers);
+- lock a registry with a password file, sign in with `docker login`, find where the login is kept, and sign out;
+- push to Docker Hub or GitHub's registry from your own computer, with an access token instead of your password;
 - explain what a registry stores: blobs and manifests named by their hashes;
 - deploy by digest with a production override file and `build: !reset null`;
 - explain Docker Hub's pull limits and the pull-through cache this machine uses.

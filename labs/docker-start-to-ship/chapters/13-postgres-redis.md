@@ -63,8 +63,8 @@ The official Postgres image runs the files in `/docker-entrypoint-initdb.d` **on
 the first start on an **empty** data volume. On every later start it sees the data and skips them, on purpose: an
 init script that re-ran on every start could wipe or duplicate real data.
 
-And on an empty volume the scripts run in the middle of setting up the database, before anything else. See it with a
-throwaway Postgres that gets a new, empty volume and the same folder:
+And on an empty volume the scripts run while the database is being set up, long before Busboard's own table exists. See it
+with a throwaway Postgres that gets a new, empty volume and the same folder:
 
 ```bash run
 cd /workspace/13-postgres-redis
@@ -246,11 +246,77 @@ migrate-1  | applying /migrations/002_route_7.sql
 6
 ```
 
+Check runs your job twice more, each time with other files in `/migrations`: once with a new file, which has to arrive, and once
+with a broken one, which has to stop the job.
+
 The usual slip: **`$f` with one dollar.** Compose replaces it with an (empty) environment variable before the shell
 ever sees it, and the job runs `psql -f` with no file. Compose even warns: `The "f" variable is not set. Defaulting to a
 blank string.` `docker compose config` shows what the command became.
 
 Press **Check**.
+:::
+
+:::step{type=try title="A migration with a mistake"}
+Sooner or later somebody misspells a table. Add such a migration, deploy it, and see what happens to the board:
+
+```bash run
+cd /workspace/13-postgres-redis
+echo "INSERT INTO stopz (route, name) VALUES ('9', 'Depot');" > migrations/003_route_9.sql
+docker compose up -d --wait 2>&1 | tail -1
+docker compose logs migrate | grep ERROR | tail -1
+docker compose ps -a --format "table {{.Service}}\t{{.Status}}" | grep -E "SERVICE|migrate|api"
+```
+
+```text
+service "migrate" didn't complete successfully: exit 1
+migrate-1  | psql:/migrations/003_route_9.sql:1: ERROR:  relation "stopz" does not exist
+SERVICE   STATUS
+api       Up 7 seconds (healthy)
+migrate   Exited (1) Less than a second ago
+```
+
+`ON_ERROR_STOP=1` made `psql` fail at the mistake, `|| exit 1` ended the job, and `up` stopped there. The API still runs, because
+nothing about it had changed.
+
+When a deploy brings a new API too, the same mistake costs more. Compose replaces the API's container **before** the job runs.
+The new one then waits, with the status `Created`, and the web front answers every request for data with an error (`502`) until the
+migration is repaired. So teams run the job by itself first. The board is not touched while they read the result:
+
+```bash run
+cd /workspace/13-postgres-redis
+docker compose --progress quiet run --rm migrate; echo "exit code: $?"
+```
+
+```text
+applying /migrations/001_stops.sql
+psql:/migrations/001_stops.sql:6: NOTICE:  relation "stops" already exists, skipping
+applying /migrations/002_route_7.sql
+applying /migrations/003_route_9.sql
+psql:/migrations/003_route_9.sql:1: ERROR:  relation "stopz" does not exist
+LINE 1: INSERT INTO stopz (route, name) VALUES ('9', 'Depot');
+                    ^
+exit code: 1
+```
+
+`docker compose run` starts one service for one job, in a container of its own, and hands you the job's exit code; `--rm` removes
+that container afterwards. Now take the mistake out. `&&` goes on to the deploy only when the job ended with 0:
+
+```bash run
+cd /workspace/13-postgres-redis
+rm migrations/003_route_9.sql
+docker compose --progress quiet run --rm migrate && docker compose up -d --wait 2>&1 | grep -E "api|rror"
+```
+
+```text
+applying /migrations/001_stops.sql
+psql:/migrations/001_stops.sql:6: NOTICE:  relation "stops" already exists, skipping
+applying /migrations/002_route_7.sql
+ Container busboard-api-1 Running
+ Container busboard-api-1 Waiting
+ Container busboard-api-1 Healthy
+ Container busboard-api-1 Waiting
+ Container busboard-api-1 Healthy
+```
 :::
 
 :::step{type=history title="Redis, and where its data lives"}
@@ -280,13 +346,15 @@ data.
 
 :::step{type=try title="A crash without the log"}
 `docker stop` sends `SIGTERM`, and Redis saves a snapshot before it exits, so a clean stop loses nothing. A power cut
-gives no such chance. `docker kill --signal KILL` is the closest thing: the process is gone at once. Try it with this
-chapter's cache, which runs with Redis's defaults:
+gives no such chance. `docker kill --signal KILL` is the closest thing: the process is gone at once. Docker needs a moment more to
+note that in its list of containers, and the next command must not come before that: Compose would still find the cache running and
+start nothing. `docker wait` waits for that moment and prints the exit code. Try it with this chapter's cache, which runs with
+Redis's defaults:
 
 ```bash run
 cd /workspace/13-postgres-redis
 docker compose exec cache redis-cli set marker "route 21 opens on Monday"; sleep 2
-docker kill --signal KILL busboard-cache-1
+docker kill --signal KILL busboard-cache-1; docker wait busboard-cache-1
 docker compose start cache 2>&1 | grep Started; sleep 2
 docker compose exec cache redis-cli get marker
 ```
@@ -294,6 +362,7 @@ docker compose exec cache redis-cli get marker
 ```text
 OK
 busboard-cache-1
+137
  Container busboard-cache-1 Started
 (nil)
 ```
@@ -309,7 +378,7 @@ behind the image's name replaces that command, so it is written again, with one 
 docker rm -f keeper
 docker run -d --name keeper -v keeper-data:/data redis:8.12-alpine redis-server --appendonly yes; sleep 2
 docker exec keeper redis-cli set marker "route 21 opens on Monday"; sleep 2
-docker kill --signal KILL keeper
+docker kill --signal KILL keeper; docker wait keeper
 docker start keeper; sleep 2
 docker exec keeper redis-cli get marker
 docker rm -f keeper; docker volume rm keeper-data
@@ -319,6 +388,7 @@ docker rm -f keeper; docker volume rm keeper-data
 ffc94e0c4e4a9fbd7680e0ea5c43de9b19bf875a77a74660a1a9a940dd4cff97
 OK
 keeper
+137
 keeper
 route 21 opens on Monday
 keeper
@@ -342,7 +412,7 @@ cd /workspace/13-postgres-redis
 docker compose up -d --wait 2>&1 | grep -E "cache|rror"
 docker compose exec cache redis-cli config get appendonly
 docker compose exec cache redis-cli set marker "route 21 opens on Monday"; sleep 2
-docker kill --signal KILL busboard-cache-1
+docker kill --signal KILL busboard-cache-1; docker wait busboard-cache-1
 docker compose start cache 2>&1 | grep Started; sleep 2
 docker compose exec cache redis-cli get marker
 docker compose exec cache ls /data /data/appendonlydir
@@ -363,6 +433,7 @@ docker compose exec cache ls /data /data/appendonlydir
 2) "yes"
 OK
 busboard-cache-1
+137
  Container busboard-cache-1 Started
 "route 21 opens on Monday"
 /data:
@@ -433,6 +504,7 @@ You can now:
 - explain when `/docker-entrypoint-initdb.d` runs (an empty volume, once) and why it was skipped;
 - write repeatable migrations and run them as a one-off Compose job with `service_completed_successfully`;
 - escape `$` in Compose commands with `$$`;
+- try a migration job by itself with `docker compose run --rm`, and deploy only when its exit code is 0;
 - tell RDB snapshots from the append-only file, and show the difference with a real crash;
 - run Redis with AOF on a named volume so it survives `kill -9`, `down` and `up`.
 

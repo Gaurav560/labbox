@@ -183,6 +183,17 @@ uvicorn reloaded. No image was built. (Watch counts every file event it sees; on
 well: open `api/app/main.py` in the editor, change `True` to `False`, save, and ask with
 `curl -s localhost:8080/api/config`.
 
+If you save a file with a mistake in it, the program behind uvicorn's reloader is down, and `curl` does not say so: it waits, without
+a word, until you save a better file (Ctrl + C ends the wait). `docker compose logs api` shows what is wrong. After a forgotten `}`
+its last lines are:
+
+```text
+api-1  |   File "/app/app/main.py", line 87
+api-1  |     return {"city": CITY, "refresh_s": REFRESH_S, "night_routes": True
+api-1  |            ^
+api-1  | SyntaxError: '{' was never closed
+```
+
 The rebuild rule works too. Add a package, and watch the container being replaced:
 
 ```bash run

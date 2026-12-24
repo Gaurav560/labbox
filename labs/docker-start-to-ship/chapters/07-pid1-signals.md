@@ -169,7 +169,7 @@ hear the signal.
 Why the shell form takes ten seconds to stop and ends with exit code 137.
 :::
 
-The same holds for `ENTRYPOINT` (the deep dive below explains how it differs from `CMD`). In the exec form, nothing
+The same holds for `ENTRYPOINT` (you meet it after your first task). In the exec form, nothing
 expands `$VARIABLES` (there is no shell to do it); the program must read its environment itself, as uvicorn and
 FastAPI do.
 
@@ -242,7 +242,75 @@ The usual slips:
 Press **Check**.
 :::
 
-:::step{type=story title="The feed worker"}
+:::step{type=try title="A program and its arguments: ENTRYPOINT with CMD"}
+Until now every Dockerfile of Busboard ended with `CMD`, and you know what a `CMD` is worth: write something behind the image's name, and
+it replaces the whole `CMD`. For a server that is right. For a tool it is a nuisance: you would have to type the program's name every time.
+
+A second instruction divides the two. **`ENTRYPOINT`** is the program, and it always runs. **`CMD`** then holds only the arguments that
+the program gets when you give none. Here is the voice that calls out the stops in Varunpur's buses. Its program is `echo`, and its
+first argument is fixed as well:
+
+```bash run
+docker pull -q busybox:1.38
+mkdir -p /tmp/announcer && cd /tmp/announcer
+cat > Dockerfile <<'END'
+FROM busybox:1.38
+ENTRYPOINT ["echo", "Next stop:"]
+CMD ["Railway Station"]
+END
+docker build -q -t announcer:1 .
+docker run --rm announcer:1
+docker run --rm announcer:1 Old Fort
+docker run --rm announcer:1 ls /
+```
+
+```text
+docker.io/library/busybox:1.38
+sha256:e674afb8f863d5c467072e23458350a373df30d3c702fac08ec2277359dda37a
+Next stop: Railway Station
+Next stop: Old Fort
+Next stop: ls /
+```
+
+| You write | `ENTRYPOINT` | `CMD` | What runs |
+|---|---|---|---|
+| `docker run announcer:1` | stays | stays | `echo "Next stop:" "Railway Station"` |
+| `docker run announcer:1 Old Fort` | stays | replaced | `echo "Next stop:" "Old" "Fort"` |
+| `docker run announcer:1 ls /` | stays | replaced | `echo "Next stop:" "ls" "/"` |
+
+Look at the third one. `ls /` did not run. It was read out, because the program is still `echo`. Then how do you look inside such an
+image? With the option `--entrypoint`: it replaces the program, for this one run. Only the program's name stands there. Its arguments
+stand behind the image's name, as always:
+
+```bash run
+docker run --rm --entrypoint ls announcer:1 -l /bin/echo
+docker run --rm --entrypoint echo announcer:1; echo "(an empty line)"
+docker inspect -f "{{json .Config.Entrypoint}} {{json .Config.Cmd}}" announcer:1
+```
+
+```text
+-rwxr-xr-x  411 root     root       1041984 May 13  2026 /bin/echo
+
+(an empty line)
+["echo","Next stop:"] ["Railway Station"]
+```
+
+The second command shows that `--entrypoint` puts the image's `CMD` aside too: `echo` got no argument, so there is no Railway Station.
+
+Both instructions belong in the exec form. An `ENTRYPOINT` in the shell form makes a shell process 1 again, and it takes no arguments at
+all: with `ENTRYPOINT echo "Next stop:"`, this image says `Next stop:` and nothing more, whatever you write behind it.
+
+When do you use which?
+
+- **A server**, like Busboard's API or its feed worker: only `CMD`. It is always started in the same way, and
+  `docker run -it --rm IMAGE sh` still gives you a shell for a look inside.
+- **A tool**: `ENTRYPOINT`, with a sensible default in `CMD`. The image then behaves like the tool itself. In chapter 19 you run one
+  like that.
+- **A program that needs some preparation**: `ENTRYPOINT` is a script that prepares things and then starts whatever stands in `CMD`. The
+  official Postgres image works like this. "Go deeper" shows the one line that matters in such a script.
+:::
+
+:::step{type=concept title="The feed worker, orphans and zombies" file="07-pid1-signals/feed/feed.py" line="23-28"}
 Busboard's buses report their positions to a GPS provider, and the **feed worker** fetches them. Open
 `07-pid1-signals/feed/feed.py`: every two seconds it starts a fetch, a small separate program (`fetch.py`), through a
 shell, in the background:
@@ -255,9 +323,7 @@ The `&` starts the fetch in the background, and the shell exits at once without 
 cron scripts of Varunpur City Bus worked, and it looks harmless. The worker's own `CMD` is already in the exec form,
 and the worker even handles `SIGTERM` itself (lines 14 to 20), so it stops cleanly. Its problem is different, and
 harder to see.
-:::
 
-:::step{type=concept title="Orphans and zombies" file="07-pid1-signals/feed/feed.py" line="23-28"}
 When a process ends, the kernel keeps a tiny record of it (its exit code) until its **parent** collects it with a call
 named `wait`. A process that has ended but has not been collected is a **zombie**: it uses no CPU and almost no
 memory, but it keeps its process number and its slot in the process table.
@@ -285,11 +351,6 @@ docker run --rm --init busybox:1.38 ps
 ```
 
 ```text
-Unable to find image 'busybox:1.38' locally
-1.38: Pulling from library/busybox
-0fbb91084aa0: Pull complete
-Digest: sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
-Status: Downloaded newer image for busybox:1.38
 PID   USER     TIME  COMMAND
     1 root      0:00 ps
 PID   USER     TIME  COMMAND
@@ -459,15 +520,10 @@ be there" but the symptoms say it is, look from another angle: here, from inside
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: ENTRYPOINT, STOPSIGNAL and exec in scripts"}
-**`ENTRYPOINT` and `CMD`.** `ENTRYPOINT` is the program; `CMD` is its default arguments. What you write after the image's
-name replaces only the `CMD` part. With `ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0"]` and
-`CMD ["--port", "8080"]`, `docker run IMAGE --port 9000` starts the same program on another port. Images of command-line
-tools use this so the image behaves like the tool. Both should be in the exec form.
-
-**Start-up scripts.** Many images run a shell script first (to wait for something, or set things up). The script's
-last line must be `exec your-program`, so the program replaces the shell as process 1; otherwise you are back to a
-shell that ignores signals. The official Postgres image's script ends that way.
+:::step{type=deep-dive title="Go deeper: start-up scripts, STOPSIGNAL and how long to wait"}
+**Start-up scripts.** Many images run a shell script first (to wait for something, or set things up). It stands in `ENTRYPOINT`, and the
+`CMD` comes in as its arguments, `"$@"`. The script's last line must be `exec "$@"`: with `exec`, the program replaces the shell as
+process 1. Without it you are back to a shell that ignores signals. This is the last thing that the official Postgres image's script does.
 
 **`STOPSIGNAL`.** A program that stops on a different signal (nginx finishes requests on `SIGQUIT`) declares it in its
 Dockerfile, `STOPSIGNAL SIGQUIT`, and `docker stop` sends that instead.
@@ -483,6 +539,7 @@ You can now:
 - tell the shell form from the exec form, and see which program is process 1;
 - explain why process 1 ignores signals it has no handler for;
 - make a container stop cleanly in a fraction of a second;
+- divide a command into `ENTRYPOINT` (the program) and `CMD` (its default arguments), and replace each of them for one run;
 - explain orphans and zombies, find zombies that `docker top` cannot see, and remove them with `--init`;
 - tell the story from Unix init to tini and `docker run --init` (Docker 1.13, 2017).
 

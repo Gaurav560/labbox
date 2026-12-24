@@ -18,7 +18,7 @@ every release: run the checklist, read what fails, fix it, run it again, until i
 
 :::mission
 Run Busboard's release checklist, fix the image (labels, pinned bases) and the stack (restart policies, production by
-digest) until all 31 items pass, and ship Busboard 1.0.
+digest) until all 31 items pass. Then take Busboard 1.0 to the depot, where there is no source code.
 :::
 :::
 
@@ -237,14 +237,14 @@ time python3 release_check.py
 ```
 
 ```text
- Container busboard-cache-1 Healthy
  Container busboard-db-1 Healthy
- Container busboard-api-2 Healthy
- Container busboard-api-1 Healthy
- Container busboard-feed-1 Healthy
  Container busboard-cache-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-api-2 Healthy
+ Container busboard-feed-1 Healthy
  Container busboard-db-1 Healthy
  Container busboard-web-1 Healthy
+ Container busboard-cache-1 Healthy
  Container busboard-api-1 Healthy
  Container busboard-api-2 Healthy
 == The image
@@ -260,7 +260,7 @@ time python3 release_check.py
   [PASS] base images pinned by digest: all pinned
   [PASS] docker build --check clean: clean
 == The stack
-  [PASS] production runs api 1.0.0 by digest: localhost:5000/busboard-api@sha256:2b61d2ba556a2c6166c923c73ae0c6133a363ca76beec43fdf4b777f97642730
+  [PASS] production runs api 1.0.0 by digest: localhost:5000/busboard-api@sha256:8a9e468ce6ad787a5d627b73001b75f4fa94b9f05851408462e8698cd95cdd18
   [PASS] db running and healthy: 1 container(s)
   [PASS] cache running and healthy: 1 container(s)
   [PASS] api running and healthy: 2 container(s)
@@ -277,7 +277,7 @@ time python3 release_check.py
   [PASS] feed: restart policy: unless-stopped
   [PASS] web: limits and log rotation: set
   [PASS] web: restart policy: unless-stopped
-  [PASS] api stops in under 3 s: 0.4 s
+  [PASS] api stops in under 3 s: 0.3 s
   ...    db is killed; does it come back?
   [PASS] db comes back by itself after kill -9: back
   [PASS] its data intact: 6 stops
@@ -285,9 +285,9 @@ time python3 release_check.py
   [PASS] restore.sh restores the newest backup: restored: 6 stops
 31 of 31 pass: ship it.
 
-real    0m22.416s
-user    0m1.054s
-sys     0m0.823s
+real    0m16.806s
+user    0m0.805s
+sys    0m0.739s
 ```
 
 **31 of 31. Ship it.** Check runs its own copy of the same list (it does not trust `release_check.py`, which you could
@@ -299,6 +299,219 @@ and copy the new digest into `compose.prod.yaml`; the list says when the two do 
 Press **Check**.
 :::
 
+:::step{type=try title="To another machine: what travels, and what stays"}
+The release has passed. But it passed in your workshop: the source code lies in this folder, and both images were built here. The depot's
+server has Docker, and nothing of Busboard. What does it need?
+
+| What | How it gets there |
+|---|---|
+| the Compose files | copied, all of them. Compose also wants every file that another one names (`include: tools.yaml`) |
+| `migrations/`, `web/` | copied. They are mounted into containers, so they are in no image |
+| Busboard's own images | pulled from the registry, by digest |
+| Postgres, Redis, nginx | pulled from Docker Hub |
+| the secrets | made or fetched on that server, never sent with the rest |
+| the data | not at all: the server has volumes and backups of its own |
+| `api/`, `feed/` | not at all: source code is for building, and nothing is built there |
+
+One piece is missing. Production takes the API by digest, but it still **builds** the feed, and the depot has nothing to build it from. So
+the feed goes the way of the API (chapter 20). Its digest gets a small file of its own; your `compose.prod.yaml` stays as it is:
+
+```bash run
+cd /workspace/23-ship
+docker tag busboard-feed:2.2 localhost:5000/busboard-feed:2.2
+docker push localhost:5000/busboard-feed:2.2 | tail -1
+cat > compose.depot.yaml <<END
+# At the depot the feed comes from the registry too. Nothing is built there.
+services:
+  feed:
+    image: $(docker image inspect -f '{{index .RepoDigests 0}}' localhost:5000/busboard-feed:2.2)
+    build: !reset null
+END
+cat compose.depot.yaml
+```
+
+```text
+2.2: digest: sha256:58365fb3d676c6c3a36c28e5c06982f38817c025d43e9edb28fa73d9fe2c6cb3 size: 2198
+# At the depot the feed comes from the registry too. Nothing is built there.
+services:
+  feed:
+    image: localhost:5000/busboard-feed@sha256:58365fb3d676c6c3a36c28e5c06982f38817c025d43e9edb28fa73d9fe2c6cb3
+    build: !reset null
+```
+
+This machine now plays both parts. The other machine is a new folder, `/tmp/depot`. Pack its parcel:
+
+```bash run
+cd /workspace/23-ship
+mkdir -p /tmp/depot/secrets /tmp/depot/backups
+cp -r compose.yaml compose.prod.yaml compose.depot.yaml tools.yaml migrations web /tmp/depot/
+cat > /tmp/depot/.env <<END
+COMPOSE_FILE=compose.yaml:compose.prod.yaml:compose.depot.yaml
+COMPOSE_PROJECT_NAME=depot
+END
+ls -A /tmp/depot
+```
+
+```text
+.env  backups  compose.depot.yaml  compose.prod.yaml  compose.yaml  migrations  secrets  tools.yaml  web
+```
+
+Compose reads a file with the name `.env` by itself, in the project's folder. (In chapter 5 such a file held a token. This one
+holds two settings and no secret.) `COMPOSE_FILE` lists the Compose files. So at the depot a plain `docker compose up` is already the start
+for production, and nobody can forget a `-f`. `COMPOSE_PROJECT_NAME` is needed only here, because both folders share one machine: the project
+`depot` gets containers, a network and volumes of its own. (Values of your own can stand in this file too: `${REGISTRY}` in a Compose file
+becomes the value of `REGISTRY` in `.env`.)
+
+Now be the depot. It has never seen your two images, so take them off this machine, with all their names. The workshop's Busboard has to stop
+for that. (Its volumes stay.)
+
+```bash run
+cd /workspace/23-ship
+docker compose -f compose.yaml -f compose.prod.yaml down 2>&1 | grep -c Removed
+docker rmi busboard-api:1.0.0 localhost:5000/busboard-api:1.0.0 busboard-feed:2.2 localhost:5000/busboard-feed:2.2 | grep Untagged
+```
+
+```text
+8
+Untagged: busboard-api:1.0.0
+Untagged: localhost:5000/busboard-api:1.0.0
+Untagged: localhost:5000/busboard-api@sha256:8a9e468ce6ad787a5d627b73001b75f4fa94b9f05851408462e8698cd95cdd18
+Untagged: busboard-feed:2.2
+Untagged: localhost:5000/busboard-feed:2.2
+Untagged: localhost:5000/busboard-feed@sha256:58365fb3d676c6c3a36c28e5c06982f38817c025d43e9edb28fa73d9fe2c6cb3
+```
+
+On the server the secrets come first. The database gets a new random password that exists only there. The feed's token comes from the
+team's secret store; here `cp` plays that part. Then pull, and start:
+
+```bash run
+cd /tmp/depot
+chmod 700 secrets
+openssl rand -hex 16 > secrets/db_password.txt
+cp /workspace/23-ship/secrets/feed_token.txt secrets/
+docker compose pull 2>&1 | grep -E "Pulled|rror" | sort
+docker compose up -d --wait 2>&1 | grep -E "Healthy|rror" | sort -u
+```
+
+```text
+ Image localhost:5000/busboard-api@sha256:8a9e468ce6ad787a5d627b73001b75f4fa94b9f05851408462e8698cd95cdd18 Pulled
+ Image localhost:5000/busboard-feed@sha256:58365fb3d676c6c3a36c28e5c06982f38817c025d43e9edb28fa73d9fe2c6cb3 Pulled
+ Image nginxinc/nginx-unprivileged:1.30-alpine Pulled
+ Image postgres:19-alpine Pulled
+ Image redis:8.12-alpine Pulled
+ Container depot-api-1 Healthy
+ Container depot-api-2 Healthy
+ Container depot-cache-1 Healthy
+ Container depot-db-1 Healthy
+ Container depot-feed-1 Healthy
+ Container depot-web-1 Healthy
+```
+
+The pull is quick here, because the layers still lie in this machine's build cache. A new server fetches them all, once.
+
+`chmod 700` closes the folder `secrets/` to every other user of the server. The files in it stay readable, and they must: the API runs as
+user 10001 (chapter 17), who is not you. With `chmod 600` on the password file it would get `Permission denied`. But the closed folder does
+not stop it, because Docker puts only the file into the container, not the folder.
+
+Does it work, and what runs there?
+
+```bash run
+curl -s localhost:8080/api/deps; echo
+docker inspect -f '{{.Name}} {{.Config.Image}}' depot-api-1 depot-feed-1
+docker inspect -f '{{json .Config.Labels}}' depot-api-1 | tr ',{}' '\n' | grep opencontainers
+```
+
+```text
+{"db":"ok","cache":"ok"}
+/depot-api-1 localhost:5000/busboard-api@sha256:8a9e468ce6ad787a5d627b73001b75f4fa94b9f05851408462e8698cd95cdd18
+/depot-feed-1 localhost:5000/busboard-feed@sha256:58365fb3d676c6c3a36c28e5c06982f38817c025d43e9edb28fa73d9fe2c6cb3
+"org.opencontainers.image.revision":"1.0.0-release"
+"org.opencontainers.image.source":"https://git.varunpur-citybus.example/busboard"
+"org.opencontainers.image.version":"1.0.0"
+```
+
+Busboard runs in a folder that has neither `api/` nor `feed/`. The digests tell you that these are the bytes that passed the checklist. The
+database opened with a password that did not exist a minute ago, so no image can have brought it along. And the labels of this chapter's
+first task have found their use: at the depot they say what runs there, and where its code is.
+
+Close the depot, and bring the workshop back. **Check** looks at the workshop:
+
+```bash run
+cd /tmp/depot && docker compose down -v 2>&1 | grep -c Removed
+cd /workspace/23-ship
+docker compose build 2>&1 | grep -E "Built|rror"
+docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E "Healthy|rror" | sort -u
+```
+
+```text
+10
+ Image busboard-api:1.0.0 Built
+ Image busboard-feed:2.2 Built
+ Container busboard-api-1 Healthy
+ Container busboard-api-2 Healthy
+ Container busboard-cache-1 Healthy
+ Container busboard-db-1 Healthy
+ Container busboard-feed-1 Healthy
+ Container busboard-web-1 Healthy
+```
+
+`-v` removes the depot's volumes too. Here that is tidying up. On a real server those volumes are the data, so never type `down -v` there.
+`build` found everything in its cache, and gave your two images their names back.
+:::
+
+:::step{type=concept title="On a real server: ssh, rsync and docker context"}
+With a real server it is two commands for each release. They are for your own computer. The server is any Linux machine with Docker Engine
+(chapter 0) that you reach with `ssh`; `deploy@depot.example` stands for your user there and its address.
+
+**Once**, to prepare the server:
+
+```bash
+ssh deploy@depot.example
+mkdir -p busboard/secrets busboard/backups && cd busboard
+chmod 700 secrets
+openssl rand -hex 16 > secrets/db_password.txt
+nano secrets/feed_token.txt                      # paste the token, save
+docker login ghcr.io -u YOURNAME                 # paste a token that can only read (chapter 20)
+exit
+```
+
+**For each release**, from your project's folder:
+
+```bash
+rsync -av .env compose.yaml compose.prod.yaml tools.yaml migrations web deploy@depot.example:busboard/
+ssh deploy@depot.example "cd busboard && docker compose pull && docker compose up -d --wait"
+```
+
+`rsync` copies only what has changed. (Without `rsync` on one of the two sides, `scp -r` takes the same list and copies everything each time.)
+`pull` fetches the new images while the old containers still serve. `up -d` then replaces only the services that have changed, and `--wait`
+makes the command fail when a new container does not become healthy.
+
+There is no `compose.depot.yaml` in the list: in your own project, the feed's digest stands in `compose.prod.yaml` next to the API's, and
+`.env` needs only the line `COMPOSE_FILE=compose.yaml:compose.prod.yaml`.
+
+Four things to know:
+
+- **The registry needs its real address.** `localhost:5000` means "this machine"; on the server it would be the server itself. There the name
+  of an image begins with a registry that both can reach: `ghcr.io/yourname/busboard-api@sha256:...`.
+- **Going back** is the same two commands with the old digest in the file. Git still has the old file, and the registry the old image. Only the
+  database does not go back. So a migration should leave the database in a state that the old version can work with too: add a column, but do
+  not remove one that the old version reads.
+- **Who may use Docker on the server owns the server** (chapter 17). Guard the ssh key of `deploy` like the password of `root`.
+- **A look at the server from your desk** needs no `ssh` session. A **context** is a name for a Docker somewhere else:
+
+```bash
+docker context create depot --docker "host=ssh://deploy@depot.example"
+docker --context depot ps
+docker --context depot logs busboard-api-1
+```
+
+For looking, that is handy. For `compose up` it is a trap: `./web/html` in a Compose file means a folder on the machine where Docker runs.
+Docker would look for it on the server, and not on your computer. So copy the files, and start Compose there.
+
+Many teams let a pipeline do all this: a program that runs the checklist after each change, and then the same two commands. Nothing in it is
+new to you.
+:::
+
 :::step{type=concept title="What you can now do"}
 Look at what you built, and what you can now do at work:
 
@@ -308,7 +521,7 @@ Look at what you built, and what you can now do at work:
 | build small, fast, cached, tested images that stop cleanly | Dockerfiles, the cache, PID 1, configuration, multi-stage builds (Part 2) |
 | run a whole system on one machine, healthy, in order, with real data stores and a fast dev loop | networks, Compose, healthchecks, migrations, Watch (Part 3) |
 | run it like production | limits, restarts, logs, lock-down, secrets, scanning (Part 4) |
-| ship it | registries, digests, Bake and platforms, replicas, backups, a release checklist (Part 5) |
+| ship it, to a machine that has no source code | registries, digests, Bake and platforms, replicas, backups, a release checklist, the move to the depot (Part 5) |
 
 And the habits underneath, which outlast any tool: measure before you believe (the 10-second stop, the 1.17 GB image,
 the 8-times-slower emulation); read the real output, not what a guide says it should be (Postgres 18's new path,
@@ -365,7 +578,9 @@ You can now ship a containerised service the way a platform team expects, and ex
 - networks, Compose, healthchecks and start order, migrations, Redis persistence, the development loop;
 - limits and restarts, structured and rotated logs, lock-down, secrets, scanning and SBOMs;
 - registries and digests, Bake and multi-platform images, replicas, backups proven by restores;
-- and a release checklist, green: Busboard 1.0, shipped.
+- a release checklist, green;
+- and the release on another machine: the Compose files copied, the images pulled by digest, the secrets made there. Busboard 1.0,
+  shipped.
 
 Thank you for building it.
 :::

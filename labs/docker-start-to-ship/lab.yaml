@@ -11,7 +11,7 @@ language: bash
 track: devops
 tags: [docker, containers, compose, devops]
 level: beginner
-estimated_minutes: 1200
+estimated_minutes: 1235
 story:
   company: Busboard
   character: { name: Busboard, role: "The live arrivals board of Varunpur City Bus" }
@@ -50,7 +50,7 @@ chapters:
   - id: why-containers
     title: Why containers exist, and a first run
     file: chapters/00-why-containers.md
-    minutes: 45
+    minutes: 55
     folder: 00-why-containers
     part: Containers are processes
     tasks:
@@ -140,7 +140,7 @@ chapters:
   - id: debugging
     title: Debugging a container that will not work
     file: chapters/03-debugging.md
-    minutes: 45
+    minutes: 50
     folder: 03-debugging
     setup: ["sh", "/lab/setup/03-debugging.sh", "after-break"]
     setup_user: learner
@@ -269,7 +269,7 @@ chapters:
   - id: pid1-signals
     title: CMD, ENTRYPOINT, PID 1 and signals
     file: chapters/07-pid1-signals.md
-    minutes: 50
+    minutes: 55
     folder: 07-pid1-signals
     tasks:
       - id: clean_stop
@@ -328,7 +328,7 @@ chapters:
   - id: multi-stage
     title: Multi-stage builds and small images
     file: chapters/09-multi-stage.md
-    minutes: 55
+    minutes: 60
     folder: 09-multi-stage
     tasks:
       - id: small_image
@@ -378,14 +378,16 @@ chapters:
         title: publish only the API
         xp: 15
         hints:
-          - "db or cache still publishes a port, or api publishes none."
-          - "Containers on the same network need no published ports to reach each other."
-          - "No -p on the db and cache lines; keep -p 8080:8080 on the api line, then run the script again."
+          - "db or cache still publishes a port or is on a second network, or api is not on front as well."
+          - "The lesson's counter stands on two networks: one command puts a running container on a second one."
+          - "Make front in the script the way you made busnet (remove it with -f, then create it), and connect api to it after its docker run line. No -p for db and cache."
         examples:
           - call: docker port db
             gives: (nothing)
           - call: docker port api
             gives: 8080/tcp -> 0.0.0.0:8080
+          - call: docker network inspect -f "{{range .Containers}}{{.Name}} {{end}}" front
+            gives: api
   - id: compose
     title: "Compose: the whole Busboard in one file"
     file: chapters/11-compose.md
@@ -451,9 +453,9 @@ chapters:
         title: route 7 by migration
         xp: 15
         hints:
-          - "There is no migrate service, api does not wait for it to complete, or route 7's stops are not in the database."
+          - "There is no migrate service, api does not wait for it to complete, route 7's stops are missing, or the job goes on after an SQL error."
           - "A one-off service on the postgres image whose command applies every file in /migrations with psql against db."
-          - "Write the shell loop with $$f (two dollars) so Compose leaves it alone, and give api the condition service_completed_successfully on migrate."
+          - "Write the shell loop with $$f (two dollars) so Compose leaves it alone, end it at the first file that fails, and give api the condition service_completed_successfully on migrate."
         examples:
           - call: docker logs busboard-migrate-1
             gives: "applying /migrations/002_route_7.sql"
@@ -635,7 +637,7 @@ chapters:
   - id: registries
     title: Registries, tags and digests
     file: chapters/20-registries.md
-    minutes: 50
+    minutes: 55
     folder: 20-registries
     part: Shipping
     tasks:
@@ -707,14 +709,14 @@ chapters:
         hints:
           - "The job backup is missing or writes no dump into backups, or restore.sh does not end with the stops of both databases."
           - "The job is the gates' list with another image and another command. The script is the second half of the room keys, with your newest dump."
-          - "backup: image, profiles, user, command (sh -c with pg_dump and a name from date), PGPASSWORD, the folder, depends_on. restore.sh: start, wait, copy, restore, count twice, remove."
+          - "backup: image, profiles, user, command (sh -c with pg_dump and a name from date), PGPASSWORD read from the secret, the folder, depends_on. restore.sh: start, wait, copy, restore, count twice, remove."
         examples:
           - call: cd /workspace/22-prod-compose && bash restore.sh
             gives: "live: 6 stops / restored: 6 stops"
   - id: ship
     title: "Conclusion: ship Busboard 1.0"
     file: chapters/23-ship.md
-    minutes: 55
+    minutes: 60
     folder: 23-ship
     tasks:
       - id: release_image
