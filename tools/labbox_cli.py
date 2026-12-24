@@ -19,7 +19,9 @@ import secrets
 import shutil
 import subprocess
 import sys
+import time
 import webbrowser
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -563,16 +565,15 @@ def terminal_loses(image: str) -> list[str]:
     return sorted(set(r.stdout.split())) if r.returncode == 0 else [f"(could not look into {image}: {r.stderr.strip()[-200:]})"]
 
 
-def _test_live(lab: LabConfig, folder: Path) -> bool:
-    """live labs: a throwaway group (workspace + services) for a test user, then
-    setup -> check must FAIL -> apply the solution -> check must PASS -> remove everything."""
+@contextmanager
+def _throwaway(lab: LabConfig):
+    """A test user's own folder, network and services for one lab. Everything is removed at the end."""
     import tempfile
     import uuid
 
-    from app import checker, containers, lab_setup, services, workspace_files
-    from app.models import Workspace
-
+    from app import containers, services, workspace_files
     from app.config import get_settings
+    from app.models import Workspace
 
     short = uuid.uuid4().hex[:6]
     # On disk, next to real workspaces: /tmp may be a tmpfs, whose pages count against a service's memory limit (a
@@ -583,8 +584,52 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
     vol.mkdir()
     workspace_files.chown(vol)
     ws = Workspace(user_id=0, lab_id=f"{lab.id}", container_name=f"labtest-{short}-{lab.id}", volume_path=str(vol))
-    ok = True
     try:
+        yield ws, vol
+    finally:
+        for c in containers.client().containers.list(ignore_removed=True, all=True, filters={"name": ws.container_name}):
+            c.remove(force=True)
+        services.remove_services(lab, ws, wipe_data=True)
+        try:
+            containers.client().networks.get(services.network_name(ws)).remove()
+        except Exception:
+            pass
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.rmtree(f"{vol}.services", ignore_errors=True)
+
+
+def _services_run_on(lab: LabConfig, ws) -> bool:
+    """A service that starts and then ends (a folder it may not write to) leaves an empty Preview tab and no error
+    anywhere: the traces of Evals and observability were missing for weeks. So each one must still be there."""
+    from app import containers, services
+
+    ok = True
+    for svc in lab.services:
+        c = containers._get(services.service_container_name(ws, svc))
+        if c is None or c.status != "running":
+            ok = False
+            said = c.logs(tail=8).decode(errors="replace").strip() if c is not None else "it was never started"
+            print(f"    ✗ the service {svc.name} ({svc.image}) does not run any more: {said[-600:]}")
+    return ok
+
+
+def _test_services(lab: LabConfig) -> bool:
+    """Labs whose checks need no service: start them once, as a learner's machine does, and look again after ten seconds."""
+    from app import services
+
+    with _throwaway(lab) as (ws, _):
+        services.ensure_services(lab, ws)
+        time.sleep(10)
+        return _services_run_on(lab, ws)
+
+
+def _test_live(lab: LabConfig, folder: Path) -> bool:
+    """live labs: a throwaway group (workspace + services) for a test user, then
+    setup -> check must FAIL -> apply the solution -> check must PASS -> remove everything."""
+    from app import checker, containers, lab_setup, services, workspace_files
+
+    ok = True
+    with _throwaway(lab) as (ws, vol):
         containers.seed(lab, vol)
         services.ensure_services(lab, ws)
         containers._create(lab, ws)
@@ -594,7 +639,7 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
         # Chapter by chapter: labs whose setups rebuild one shared system, and labs whose chapters each start their
         # own app (a solution/<folder>/apply.sh per chapter, like the rate limiter's run.sh per chapter).
         if lab.setup_scope == "lab" or any((folder / "solution" / (c.folder or c.id) / "apply.sh").is_file() for c in lab.chapters):
-            return _test_live_by_chapter(lab, ws, folder, vol)
+            return _test_live_by_chapter(lab, ws, folder, vol) and _services_run_on(lab, ws)
         for ch in lab.chapters:
             if ch.setup:
                 lab_setup.exec_setup(lab, ws, ch)
@@ -617,17 +662,7 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
                         ok = False
                         print(f"    ✗ {r.task}: should {'PASS' if want else 'FAIL'} on {label}: {r.message}")
                 ok &= _every_task_answers(res.results)
-        return ok
-    finally:
-        for c in containers.client().containers.list(ignore_removed=True, all=True, filters={"name": ws.container_name}):
-            c.remove(force=True)
-        services.remove_services(lab, ws, wipe_data=True)
-        try:
-            containers.client().networks.get(services.network_name(ws)).remove()
-        except Exception:
-            pass
-        shutil.rmtree(tmp, ignore_errors=True)
-        shutil.rmtree(f"{vol}.services", ignore_errors=True)
+        return _services_run_on(lab, ws) and ok
 
 
 def _every_task_answers(results) -> bool:
@@ -713,7 +748,7 @@ def cmd_test_lab(args: argparse.Namespace) -> int:
         print(f"✓ {lab.id}: starter fails every task, solution passes every task" if ok else f"✗ {lab.id}")
         return 0 if ok else 1
 
-    ok = not lost
+    ok = not lost and (not lab.services or _test_services(lab))
     for ch in lab.chapters:
         for label, src, want in (("starter", lab.starter_dir, False), ("solution", folder / "solution", True)):
             res = checker.check_folder(lab, ch.id, src, user_id=0)

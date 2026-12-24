@@ -50,6 +50,8 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   learner read "Check could not finish this task" instead of the helpful sentence (Linux, Docker, Kubernetes; also on the
   live site until the next release). Every kind of value is shown now, a result line that cannot be read is logged, and
   `test-lab` fails when a task gets no result at all.
+- `test-lab` and the browser test look whether a lab's services (databases, Phoenix) still run at the end. One that ended by
+  itself left only an empty Preview tab, and no test said so.
 - Tests read image tags from where they are set, so a raised tag no longer makes Docker tests skip themselves.
 - `labbox test-lab <lab> --chapters a,b` tests only the named chapters.
 - `npm run test:labs` (frontend) does every chapter of every lab in a real browser, as a learner: opens it, walks through
@@ -126,7 +128,9 @@ corrected; what a whole new chapter would need is in `COURSE_GAPS.md`)
 - **Build MCP servers** and **MCP in production**: Spring AI 2.1.1 and Java 25; two lessons that taught unsafe code corrected; checks
   that try the safety rules.
 - **Agent security**: every attack measured again on gpt-6-luna; finished code that was itself unsafe repaired.
-- **Evals and observability**: the recorded corpus made again with gpt-6-luna; Phoenix 23, OpenTelemetry's new instrumentation.
+- **Evals and observability**: Phoenix, the screen with the traces, ended in every learner's machine right after its start: it runs
+  again (23.2). The last chapter follows its own release rules now. The recorded week stays that of gpt-4o-mini, because the experts'
+  labels belong to those answers, and the lessons say so; live answers come from gpt-6-luna. OpenTelemetry's new instrumentation.
 - **Forward Deployed Engineer**: every command runs from anywhere; the log keeps no names; two designs compared, a security review page,
   a runbook written from real failures, the result in days and rupees.
 

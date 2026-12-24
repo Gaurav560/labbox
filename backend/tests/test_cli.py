@@ -88,6 +88,19 @@ def test_new_lab_refuses(tmp_path: Path):
 
 
 @pytest.mark.docker
+def test_a_service_that_ends_by_itself_is_noticed(capsys):
+    """Phoenix ended in every learner's machine right after its start, and no test said so (24 December)."""
+    from tests.test_e2e_docker import _docker_ready
+
+    if not _docker_ready():
+        pytest.skip("Docker is not available")
+    lab = cli.load_lab(LABS_DIR / "redis-in-practice")
+    dead = lab.services[0].model_copy(update={"command": ["sh", "-c", "echo I may not write here; exit 1"], "ready": None})
+    assert cli._test_services(lab.model_copy(update={"services": [dead]})) is False
+    assert "does not run any more: I may not write here" in capsys.readouterr().out
+
+
+@pytest.mark.docker
 @pytest.mark.parametrize("lab", ["python-basics", "java-basics", "fastapi-first-api", "spring-boot-first-api", "postgres-indexing-incident", "javascript-inside-out", "go-basics", "sql-from-zero", "express-api", "redis-in-practice", "linux-on-call", "git-without-fear", "postgres-transactions-and-locks", "rate-limiter", "javascript-basics", "spring-ai", "langchain4j", "langchain", "langgraph", "rust-basics", "rag-vector-databases", "forward-deployed-engineer", "agent-security", "mcp-servers", "mcp-production", "evals-and-observability", "agent-from-scratch", "challenges", "docker-start-to-ship", "kubernetes-from-zero"])  # one or more per template
 def test_test_lab(lab: str, capsys):
     """Starter fails every task, solution passes every task (image must be built)."""
