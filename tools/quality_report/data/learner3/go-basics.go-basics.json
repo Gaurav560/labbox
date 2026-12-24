@@ -1,0 +1,817 @@
+{
+ "lab": "go-basics",
+ "job": "go-basics",
+ "chapters": [
+  {
+   "id": "02-numbers-and-text",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "A Tour of Go (basic types, constants) and Learning Go by Jon Bodner, chapter 2",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/03-numbers-and-text.md:93-95 and 155",
+     "quote": "Make one side a decimal (`7.0`) or convert it with `float64(7)` ... and you get `3.5`.",
+     "what_happens": "Every example converts one side only (float64(7)/2, float64(a+b+c) / 3), and that works only because the other side is a plain constant. The first task has two int variables, so a learner who does what the examples do writes float64(scored) / total and gets a compile error (mismatched types float64 and int). The lesson never says that with two variables both must be converted; only the second hint does.",
+     "fix": "Say it where the conversion is taught: the 2 and the 3 are constants and fit beside a float64, a variable does not, so with two int variables convert both."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/03-numbers-and-text.md:85",
+     "quote": "Go even says `0.1+0.2 == 0.3` is `true`",
+     "what_happens": "== is used here and in line 89, and explained only in line 173 (one = stores, two ask).",
+     "fix": "Add a few words at the first use: == asks whether two values are equal."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "percent",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "I converted only scored, as both examples do; Go refused float64(scored) / total. The message of Check (both sides must have the same type, convert one of them) was enough to repair it.",
+     "fault": "lesson",
+     "used_hints": false
+    },
+    {
+     "id": "format_rupees",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "percent",
+     "what": "if total != 0 with the sum inside it, times 1000 before the division, one math.Round, return 0 at the end",
+     "accepted": true,
+     "message": "Right, rounded to one decimal, and a total of 0 gives 0."
+    },
+    {
+     "task": "format_rupees",
+     "what": "no Sprintf: strconv.Itoa and + with a helper of my own that puts a 0 in front; also the float way with %.2f, which the lesson allows",
+     "accepted": true,
+     "message": "Right, also for 5 paise and for exactly 1 rupee: there are always two digits after the dot."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "percent",
+     "what": "float64(scored/total) * 100; also rounding to a whole number; also no answer of its own for total 0",
+     "refused": true,
+     "message": "Percent(45, 50) gave 0, but it should be 90. Two ints divide without a fraction, so 1 / 3 is 0. Turn both into float64 before you divide.",
+     "helps": true
+    },
+    {
+     "task": "format_rupees",
+     "what": "%d.%d without a width; also %2d",
+     "refused": true,
+     "message": "FormatRupees(5) gave \"₹0.5\", but it should be \"₹0.05\". The paise need two digits, always: 5 paise is 05.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "03-decisions",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Go by Example (If/Else, Switch) and Learning Go by Jon Bodner, chapter 4 (if, switch)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "message of Check for grade; chapters/04-decisions.md:208-228",
+     "quote": "Line 4: invalid operation: 80 <= marks <= 100 (mismatched types untyped bool and untyped int). Both sides must have the same type. Convert one of them.",
+     "what_happens": "A range written as in maths or in Python is the mistake that everybody makes once. The advice (convert one of them) sends the learner to a dead end: a bool cannot be converted into an int. The lesson does not say that Go compares only two values at a time.",
+     "fix": "One sentence in the step about && and ||, and in the message: Go compares two values at a time; write both questions and join them with &&."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-decisions.md:213 and 235-245; message of Check for leap_year",
+     "quote": "`!a` (\"not\") flips true and false: `!true` is `false`.",
+     "what_happens": "The post office rule is weekday && !holiday, so a learner writes year%4 == 0 && !year%100 == 0. Go answers: operator ! not defined on year (variable of type int). The lesson shows ! only in front of a bool variable and never says that a comparison needs brackets, and the message of Check has no advice.",
+     "fix": "Say it with another number: !(n%3 == 0), or n%3 != 0. Give the message one sentence of advice."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/04-decisions.md:174",
+     "quote": "The last `return` is outside every `if`, for whatever is left: only 1 gets there. Go insists on it.",
+     "what_happens": "Go does not insist on a return outside every if. A last else with a return compiles too, and many beginners write it that way and then believe that they did something wrong.",
+     "fix": "Go insists on an answer for every way through the function; a last else with a return would do as well."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "message of Check for grade",
+     "quote": "Grade(101) gave \"invalid\", but it should be \"Invalid\". Marks go from 0 to 100. Ask about impossible marks before you ask about the grades.",
+     "what_happens": "Only the capital letter is wrong, but the advice talks about the order of the questions.",
+     "fix": "When the two texts differ only in small and capital letters, say that."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "message of Check for grade",
+     "quote": "Line 4: syntax error: unexpected name and, expected {. Something is missing or too much there ... a bracket, a brace, a quote or a comma.",
+     "what_happens": "Whoever comes from Python writes and, or, not. Also 'A' in single quotes: cannot use 'A' (untyped rune constant 65) as string value. Neither message says what to write instead.",
+     "fix": "Go writes && for and, || for or, ! for not. Text goes in double quotes."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "grade",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "leap_year",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "grade",
+     "what": "a switch with no value, > 100, > 79, > 59, > 39, a variable that starts as F, and one return at the end",
+     "accepted": true,
+     "message": "All the edges are right: 80, 60 and 40 themselves, 0 and 100, and the impossible marks on both sides."
+    },
+    {
+     "task": "leap_year",
+     "what": "three ifs from the strongest rule down: 400 gives true, 100 gives false, 4 gives true; also year%4 == 0 && year%100 != 0 || year%400 == 0",
+     "accepted": true,
+     "message": "Right for 1900 and for 2000 too: the rule, its exception, and the exception to the exception."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "grade",
+     "what": "asking from the bottom up; also > instead of >=; also && instead of || for the impossible marks; also no last return; also 80 <= marks <= 100; also and in place of &&; also 'A' in single quotes; also printing instead of returning",
+     "refused": true,
+     "message": "Grade(95) gave \"C\", but it should be \"A\". 95 is also more than 40 and more than 60. The first test that is true wins, so begin with the highest grade.",
+     "helps": true
+    },
+    {
+     "task": "leap_year",
+     "what": "only year%4 == 0; also stopping after the first exception; also all three rules joined with &&; also !year%100 == 0 without brackets",
+     "refused": true,
+     "message": "IsLeapYear(1900) gave true, but it should be false. 1900 can be divided by 100, but not by 400.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "06-strings",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the Go blog's Strings, bytes, runes and characters in Go, and Learning Go by Jon Bodner, chapter 3 (strings, runes, bytes)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "message of Check for clean_name",
+     "quote": "CleanName(\"  riya   SHARMA \") gave \"riya SHARMA\", but it should be \"Riya Sharma\". Only the capital letters are different.",
+     "what_happens": "This is what a beginner gets who writes w = Capitalise(w) inside for _, w := range parts: only the copy changes, the slice stays as it was. The message says what differs, but not why nothing changed.",
+     "fix": "When the words come back exactly as they were typed, add: the loop variable is a copy; put the tidy word back with parts[i] = ..."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_words",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "clean_name",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "count_words",
+     "what": "no strings package at all: a loop over the runes with a flag inside; also strings.FieldsFunc with unicode.IsSpace",
+     "accepted": true,
+     "message": "Right with many spaces, with tabs and new lines, and for an empty text."
+    },
+    {
+     "task": "clean_name",
+     "what": "one pass over the runes with a strings.Builder; also the text joined with + and trimmed at the end",
+     "accepted": true,
+     "message": "Tidy: no extra spaces, a capital letter at the start of every word, and Élan keeps his É."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "count_words",
+     "what": "len(strings.Split(text, \" \")); also after TrimSpace; also spaces plus one; also len(text)",
+     "refused": true,
+     "message": "CountWords(\"  lots   of   spaces  \") gave 11, but it should be 3. Several spaces in a row are one gap, not several words.",
+     "helps": true
+    },
+    {
+     "task": "clean_name",
+     "what": "capitals by bytes, w[:1]; also a loop that changes only its own copy; also only the first word; also no ToLower",
+     "refused": true,
+     "message": "CleanName(\"éLAN rao\") gave \"��lan Rao\", but it should be \"Élan Rao\". The é was cut in half: it is one rune, but two bytes. Take the first letter from a []rune, as in the worked example.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "07-more-slices",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the Go blog's Go Slices: usage and internals, and Learning Go by Jon Bodner, chapters 3 and 8 (slices, generics)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "messages of Check for top_n when the file does not compile",
+     "quote": "Line 6: slices.Sort(numbers) (no value) used as value. / Line 6: undefined: sorted. Go does not know the name sorted on that line. Look at the spelling.",
+     "what_happens": "sorted := slices.Sort(numbers) is what every Python learner writes: the first message has no advice at all. sorted = slices.Clone(numbers), without the colon, gets the advice to look at the spelling, but the name is right: := is missing.",
+     "fix": "Say that Sort changes the slice in place and gives nothing back; and that a new variable needs := the first time."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "message of Check for top_n",
+     "quote": "TopN([72 45 90 66], 2) gave [72 90], but it should be [90 72].",
+     "what_happens": "The right numbers, but smallest first. The other wrong answers get a sentence of advice, this one does not. The two lists are enough to see it.",
+     "fix": "Add: the numbers are right, the order is not; biggest first."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "top_n",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "unique",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "top_n",
+     "what": "no sorting: pick the biggest n times and delete it from an own list; also make, copy, slices.SortFunc and min",
+     "accepted": true,
+     "message": "Right, biggest first, and the caller's slice is untouched, because you worked on a copy."
+    },
+    {
+     "task": "unique",
+     "what": "slices.Contains on the result instead of a map; also a map of counts with comma ok; also the generic Unique[T comparable] that the lesson asks for",
+     "accepted": true,
+     "message": "Each item once, in the order it first came, and an empty slice instead of nil when there is nothing."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "top_n",
+     "what": "sorting numbers itself; also sorted := numbers; also no check of the length; also the smallest; also smallest first; also sorted := slices.Sort(numbers); also = where := is needed",
+     "refused": true,
+     "message": "the answer of TopN([72 45 90 66], 2) is right, but the caller's own slice was changed: it is now [90 72 66 45]. Work on a copy (slices.Clone).",
+     "helps": true
+    },
+    {
+     "task": "unique",
+     "what": "var result []string, so nil comes back; also forgetting to tell the set; also Sort and Compact, which loses the order; also append without storing it; also range with one name; also a nil map",
+     "refused": true,
+     "message": "Unique(nil) gave nil, but it should be an empty slice, []string{}. Start your result with that, and it is right for every list.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "02-maps-and-structs",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the Go blog's Go maps in action, and Learning Go by Jon Bodner, chapters 3 and 5 (maps, structs, closures)",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/10-maps-and-structs.md:18 and 146-149",
+     "quote": "The order changes from round to round and from run to run. (Now and then two rounds are the same, by luck.)",
+     "what_happens": "My second run of order.go printed the same order three times: Pune Delhi Goa Kochi Agra. I measured 10,000 runs: two of the three rounds are the same in 54 of 100 runs, all three in 14 of 100, and all three different only in 32 of 100. Half of all walks start at Pune. So most learners see equal rounds at the first run, and one in seven sees no change at all and thinks that the lesson is wrong.",
+     "fix": "Say what really happens, with the measured numbers and the reason: this small map has eight places, five are filled, and a random start on an empty place goes on to the first city."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-maps-and-structs.md:257",
+     "quote": "[]orders.Order{{Item: \"tape\", Qty: 3}, {Item: \"label\", Qty: 3}}",
+     "what_happens": "The chapter teaches Parcel{ID: ...} with the name of the type. Here, in run.go and in rules.go the items stand in bare brackets, and nothing says why that is allowed.",
+     "fix": "One sentence: inside a list of orders, Go knows the type of each item, so you may leave its name out."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "message of Check for busiest",
+     "quote": "Line 20: declared and not used: best. You made best, but no line uses it. Use it, or delete the line that makes it.",
+     "what_happens": "best, most := item, n inside the loop makes two new variables that hide the outer ones. The learner did use best, in the return, so the advice is confusing.",
+     "fix": "When a variable of this name exists further up: := makes a new one, = changes the one that is there."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_by_item",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "busiest",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "count_by_item",
+     "what": "make(map[string]int), a counting loop and counts[x] = counts[x] + qty; also comma ok with two branches",
+     "accepted": true,
+     "message": "The quantities add up for every item, and no orders give an empty map, not nil."
+    },
+    {
+     "task": "busiest",
+     "what": "slices.Sorted(maps.Keys(...)) and then only >; also a list of totals sorted with slices.SortFunc and a rule for ties",
+     "accepted": true,
+     "message": "Right every time, although map order is random: on a tie your rule decides, not luck."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "count_by_item",
+     "what": "counting the lines with ++; also = instead of +=; also a nil map; also nil for no orders",
+     "refused": true,
+     "message": "CountByItem gave map[box:2 tape:1], but it should be map[box:3 tape:1]. That counts the receipt lines. Add up each line's Qty.",
+     "helps": true
+    },
+    {
+     "task": "busiest",
+     "what": "no tie rule; also the tie rule the wrong way; also the biggest single line; also the example's condition with n < most left in; also := instead of = inside the loop; also forgetting to store the new number",
+     "refused": true,
+     "message": "for three tapes, three labels and two boxes, Busiest gave \"tape\", but it should be \"label\". Tapes and labels are equal with 3 each. Then the name that sorts first wins, every time: map order is random.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "10-errors-in-depth",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the Go blog's Working with Errors in Go 1.13, and Learning Go by Jon Bodner, chapter 9 (errors, panic, recover)",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of parse_age (task text: chapters/13-errors-in-depth.md:182)",
+     "quote": "`ParseAge(\"-1\")` and `ParseAge(\"151\")` give `0` and an error of your own.",
+     "what_happens": "return age, fmt.Errorf(\"age %d ...\", age) passes: the function gives 151 and an error, not 0 and an error. It is the slip that the chapter warns of in Withdraw (a program that goes on with this number).",
+     "fix": "Check must look at the number on every error: it has to be 0."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of parse_age (chapters/13-errors-in-depth.md:186-187)",
+     "quote": "And why is there nothing to wrap for `\"151\"`?",
+     "what_happens": "A beginner copies the first error and writes fmt.Errorf(\"age %d: %w\", age, err) for the range too. There err is nil, and the message becomes: age 151: %!w(<nil>). Check says: Right.",
+     "fix": "Refuse an error text with %!w(<nil>) in it and say why: err is nil there, Atoi had no complaint."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "messages of Check for withdraw when the file does not compile",
+     "quote": "cannot use \"insufficient funds\" (constant of type string) as error value in return statement: string does not implement error (missing method Error).",
+     "what_happens": "A text given back as the error, or fmt.Sprintf instead of fmt.Errorf. The message speaks about methods, and nothing says how a text becomes an error.",
+     "fix": "Add: a text is not an error yet; errors.New makes one from a plain text, fmt.Errorf from a format."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "withdraw",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "parse_age",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "withdraw",
+     "what": "a switch that works out the rest first, %w at the start of the message; also the sentinel given back as it is (accepted, with a good idea for later)",
+     "accepted": true,
+     "message": "Right in every case: the caller can ask errors.Is(err, ErrInsufficientFunds), and no error ever changes the balance."
+    },
+    {
+     "task": "parse_age",
+     "what": "strconv.ParseInt with errors.Join around its error; also the error of strconv given back without a word of mine",
+     "accepted": true,
+     "message": "Right, and the error from strconv is still inside yours, so the caller can find it with errors.Is and errors.As."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "withdraw",
+     "what": "%v instead of %w; also no test for 0 or less; also 0 with the error; also one error for both refusals; also >= balance",
+     "refused": true,
+     "message": "Withdraw(100, 250) gives the error \"withdraw 250: insufficient funds\", but errors.Is(err, ErrInsufficientFunds) is false: the sentinel error is not inside. The verb %w of fmt.Errorf puts it there.",
+     "helps": true
+    },
+    {
+     "task": "parse_age",
+     "what": "a fresh error, %v, only the sentinel, no range, 0 and 150 refused: all refused with good messages. But two real slips pass: the number 151 given back with the error, and %w with an err that is nil",
+     "refused": false,
+     "message": "Right, and the error from strconv is still inside yours, so the caller can find it with errors.Is and errors.As.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "packages-and-json",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Go's own tutorials Create a Go module and Call your code from another module, and Go by Example (JSON)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "message of Check for save_manifest, tags in single quotes",
+     "quote": "Line 16: more than one character in rune literal. Text goes in double quotes. Single quotes hold one single character.",
+     "what_happens": "For a struct tag this advice leads to the next error: \"json:\"van\"\" does not compile either. The lesson has the right answer (line 198: a tag stands between backticks), the message has the wrong one.",
+     "fix": "When the line holds a json tag, say that a tag stands between backticks."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "message of Check for save_manifest, small letters for the fields",
+     "quote": "the JSON has no key \"van\".",
+     "what_happens": "Somebody who renames the fields to van, count and parcels gets the JSON {}. The message does not say that json cannot see a field with a small letter (line 103 of the lesson).",
+     "fix": "When the JSON is {} or lacks the field altogether: json sees only fields that begin with a capital letter; keep Van and give it a tag."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "message of Check for save_manifest when the file does not compile",
+     "quote": "multiple-value json.Marshal(Manifest{…}) (value of type ([]byte, error)) in single-value context.",
+     "what_happens": "return json.Marshal(...), nil: the message is hard to read, and there is no advice.",
+     "fix": "Add: this call gives back two values by itself; give them back as they are, with nothing behind."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/14-packages-and-json.md:276",
+     "quote": "go mod init example.com/vanlist && cat go.mod && go run . && cat van7.json",
+     "what_happens": "Pressing Run a second time prints only: go: /workspace/14-packages-and-json/vanlist/go.mod already exists. The program does not run any more, and the lesson does not say why.",
+     "fix": "One sentence: a module is made once, and a second go mod init stops with this message."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "save_manifest",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "load_manifest",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "save_manifest",
+     "what": "the fields set one by one and counted in a loop; also MarshalIndent of a pointer; also json.NewEncoder into a bytes.Buffer",
+     "accepted": true,
+     "message": "The JSON has the right keys, the right count and every parcel. The struct tags chose the names."
+    },
+    {
+     "task": "load_manifest",
+     "what": "an empty list put into the struct before Unmarshal; also a small struct of its own with append onto an empty slice; also json.NewDecoder",
+     "accepted": true,
+     "message": "Right: good JSON becomes parcels, broken JSON becomes an error, and a van without parcels gives an empty slice, not nil."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "save_manifest",
+     "what": "no tags; also `json:van` and `json: \"count\"`; also single quotes; also count forgotten; also only the list marshalled; also small letters for the fields",
+     "refused": true,
+     "message": "the JSON has no key \"van\". It is there as \"Van\", the name of the field in Go. A json tag on the field gives it the other name.",
+     "helps": true
+    },
+    {
+     "task": "load_manifest",
+     "what": "m.Parcels given back as it is, nil; also Unmarshal without &; also unmarshal into []Parcel; also the error thrown away; also an error for a missing list",
+     "refused": true,
+     "message": "a manifest without \"parcels\", {\"van\":\"Van 1\"}, gave a nil slice, but it should be an empty one. They print alike, but in JSON nil becomes null, and an empty slice becomes [].",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "12-files-and-cli",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Go by Example (Line Filters, Command-Line Flags, Exit) and Powerful Command-Line Applications in Go by Ricardo Gerardi, chapters 1 and 2",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "message of Check for summary_cli, flag.Parse() forgotten",
+     "quote": "summary -top 2 month.csv ended the whole program (exit code 1) before it gave an answer. os.Exit and log.Fatal do that. Give back a value or an error with return instead.",
+     "what_happens": "Without flag.Parse() the file name is empty, the tool says File not found and ends with 1. The message sends the learner the wrong way: it asks to take os.Exit out, which the task demands. It does not show what the tool printed. The same message comes for a flag with another name (-n instead of -top: the tool itself prints flag provided but not defined: -top, and Check does not show it) and for a file name that is written into the program.",
+     "fix": "For the tool: show what it wrote to standard error and say that a good file was given; name flag.Parse() when the path in the message is empty."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "message of Check for summary_cli, missing file (log.Fatal, or the error of Go printed as it is)",
+     "quote": "summary missing.csv should print one line to os.Stderr and end with exit code 1.",
+     "what_happens": "The learner's tool does print one line to os.Stderr (open missing.csv: no such file or directory) and does end with code 1. So the message is untrue for it. The line that Check wants, File not found: missing.csv, is not named. log.Fatal is even one of the usual slips in the lesson. (On the page, the boxes Expected and Got do show the wanted line; the sentence itself still tells the learner to do what the tool did.)",
+     "fix": "Show the line that came and the line that is wanted."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of read_totals (chapters/15-files-and-cli.md:117-119)",
+     "quote": "Any other error means that the file cannot be read properly ... Give this error back and stop. Do not `continue` after it",
+     "what_happens": "if err != nil { break } and if err != nil { continue } both pass. With a quote that is never closed the function then gives a total that is too small, and no error. The table of rules in the task does not name this case, although the lesson asks for it.",
+     "fix": "Add the case to the table (a quote that is never closed: nil and the error of the CSV reader) and to Check."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "message of Check for summary_cli when the file does not compile",
+     "quote": "invalid argument: top (variable of type *int) cannot be ordered.",
+     "what_happens": "min(top, len(names)) without the star, the most likely slip with flag.Int. The message has no advice.",
+     "fix": "Add: top is an address; *top is the number that lies there."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "read_totals",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "summary_cli",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "read_totals",
+     "what": "os.ReadFile, ReadAll and a second map for the rounded totals; also the header read before the loop, TrimSpace and rounding with Sprintf and ParseFloat",
+     "accepted": true,
+     "message": "You read a messy file, quoted commas and all, every total has at most 2 decimals, and a missing file comes back as an error."
+    },
+    {
+     "task": "summary_cli",
+     "what": "os.Stat first, a usage line, and the biggest picked again and again with delete; also a list of structs with sort.Slice, println for the message, and no name for the import; also os.Args read by hand",
+     "accepted": true,
+     "message": "A real command-line tool: the flag works, the output is clean, and a missing file gets one friendly line and exit code 1."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "read_totals",
+     "what": "strings.Split; no test of the length; the empty category counted; no FieldsPerRecord; no rounding, or every amount rounded; a bad amount as an error; = instead of +=; a nil map; a fresh error: all refused with good messages. But break and continue on every error of Read pass",
+     "refused": false,
+     "message": "for a file with a category with a comma in it, in quotes, ReadTotals gave map[], but it should be map[snacks, jelly:42.25]. The comma inside the quotes belongs to the name. encoding/csv knows that, strings.Split does not.",
+     "helps": true
+    },
+    {
+     "task": "summary_cli",
+     "what": "smallest first; no min; no sorting; message on standard output; exit code 0; no decimals; default 5; a heading: refused with good messages. log.Fatal, the plain error and a forgotten flag.Parse() are refused too, but with a message that does not help; also top without its star; also a flag with another name; also File not found without the path",
+     "refused": true,
+     "message": "summary missing.csv should print one line to os.Stderr and end with exit code 1.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "13-goroutines",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Go by Example (Goroutines, WaitGroups, Channels, Worker Pools, Timeouts, Context) and Learning Go by Jon Bodner, chapters 12 and 14",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of fetch_all (chapters/16-goroutines.md:209-215)",
+     "quote": "All five fetches ran at the same time, you waited for every one, and the results are in the order of the items.",
+     "what_happens": "time.Sleep(500 * time.Millisecond) in place of wg.Wait() passes, and Check says that I waited for every one. With the slow shout of the lesson (one second) the same function gives two empty strings. Sleeping and hoping is what most beginners do first when goroutines vanish; the lesson itself starts with time.Sleep.",
+     "fix": "In Check, let one fetch take clearly longer than the others after all have begun, or refuse time.Sleep in FetchAll with a sentence: a fixed pause is a guess, Wait knows."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of word_counts (task text: chapters/16-goroutines.md:295-304)",
+     "quote": "Right five times over with 200 goroutines: no two of them ever wrote the map at the same moment.",
+     "what_happens": "wg.Wait() inside the loop passes. The goroutines then run one after the other, so nothing is counted in parallel, which is the whole point of the task (its title is count words in parallel). For FetchAll the same slip is refused, and the lesson names it.",
+     "fix": "Refuse Wait inside the loop that starts the goroutines, or at least say it under the answer, as Check does for Add inside the goroutine."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "message of Check for word_counts, strings.Split instead of strings.Fields",
+     "quote": "for 200 texts at once, CountWords gave map[:200 go:20000 gopher:10000 parcel:10000], but it should be map[go:20000 gopher:10000 parcel:10000]. Either it came back before every goroutine was done, or two of them wrote the map at the same moment.",
+     "what_happens": "The locking and the waiting are right. The extra key is an empty word, from two spaces in a row. The message sends the learner to look for a race that is not there.",
+     "fix": "When the empty word is among the keys, say so and name strings.Fields. Blame the goroutines only when the numbers are too small."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check of word_counts (chapters/16-goroutines.md:300)",
+     "quote": "Every text gets **one goroutine of its own**",
+     "what_happens": "One goroutine for every word passes too, and Check says that there were 200 goroutines. There were 40,000.",
+     "fix": "Refuse many more goroutines than texts, with the number in the message."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "message of Check for word_counts, one goroutine for all texts",
+     "quote": "CountWords started 1 goroutines for 200 texts.",
+     "what_happens": "Small grammar slip.",
+     "fix": "1 goroutine"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/16-goroutines.md:218",
+     "quote": "All goroutines append to one slice, with a lock around it",
+     "what_happens": "A lock is explained only in the next step (sync.Mutex). At this point the word means nothing to a beginner.",
+     "fix": "with a lock around it (the next step shows what that is)."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fetch_all",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "word_counts",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fetch_all",
+     "what": "no WaitGroup: every goroutine sends its number and its result through one channel; also one channel for each item, read in order; also a named helper with a pointer to the WaitGroup",
+     "accepted": true,
+     "message": "All five fetches ran at the same time, you waited for every one, and the results are in the order of the items."
+    },
+    {
+     "task": "word_counts",
+     "what": "a map of its own for each goroutine, merged under the lock; also words through a channel that one goroutine closes; also a struct with the mutex and a method; also one map for each text sent through a channel and added up",
+     "accepted": true,
+     "message": "Right five times over with 200 goroutines: no two of them ever wrote the map at the same moment."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fetch_all",
+     "what": "no Wait; Wait inside the loop; append with a lock; no Done; the WaitGroup copied; fetch called before the goroutine; results read from one channel; results[i] on an empty slice; a channel nobody reads or closes; too many Done: refused with good messages. time.Sleep instead of Wait passes. (Add inside the goroutine passes by luck, and Check warns of it.)",
+     "refused": false,
+     "message": "FetchAll came back with [\"\" \"\" \"\" \"\" \"\"] while 5 of the 5 fetches were still running. Wait for all of them before you return.",
+     "helps": true
+    },
+    {
+     "task": "word_counts",
+     "what": "no mutex; Lock without Unlock; defer Unlock in the loop; no Wait; a mutex for each goroutine; no ToLower; a nil map; no goroutine at all: refused with good messages. Split is refused with a wrong explanation. Wait inside the loop passes; also a mutex handed over as a copy (refused, with a hint from go vet); also RLock for a write",
+     "refused": false,
+     "message": "Right five times over with 200 goroutines: no two of them ever wrote the map at the same moment.",
+     "helps": false
+    }
+   ]
+  }
+ ],
+ "best_thing": "The teaching: every surprise is something that the learner runs himself, and what the lessons quote is what the machine prints. I ran all 63 commands and nearly every quoted message, number and timing; one sentence did not hold (how often the map order looks the same). The checks name the line, the value that came and what to think about for almost every mistake that I tried, about 200 in all.",
+ "weakest_thing": "A few things that Check says are not true for the learner who reads them: a forgotten flag.Parse is answered with advice to take os.Exit out, a tool that prints one line and ends with 1 is told to do so, and strings.Split is taken for a race. Six slips pass, most of them slips that the lessons themselves warn of (time.Sleep for Wait, Wait inside the loop, the number given back with the error, %w with a nil error, break on every error of the CSV reader).",
+ "world_class": "almost",
+ "why": "The explanations are as deep as Learning Go by Jon Bodner and easier to read, and 17 of 18 tasks passed at the first try with nothing but the lesson. The one that did not was a gap of one sentence in chapter 3. With the loose spots and the misleading messages of Check repaired, these chapters are as good as the best beginner's course I know."
+}
