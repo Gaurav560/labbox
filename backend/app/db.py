@@ -49,6 +49,18 @@ def init_db(bind: Engine | None = None) -> None:
         command.upgrade(cfg, "head")
 
 
+def give_back(session: Session) -> None:
+    """Return the session's database connection to the pool before a long wait (a machine's start, a check, a model's
+    answer). What was loaded stays usable without another query. A worker has 30 connections, and a class that opens its
+    lab together waits in three requests per learner: with a connection in each, every page of the site would stop
+    until the machines run (24 December)."""
+    keep, session.expire_on_commit = session.expire_on_commit, False
+    try:
+        session.commit()
+    finally:
+        session.expire_on_commit = keep
+
+
 def get_session() -> Iterator[Session]:
     with Session(engine) as session:
         yield session

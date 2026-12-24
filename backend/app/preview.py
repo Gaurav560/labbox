@@ -116,6 +116,24 @@ def _forward_headers(headers, prefix: str) -> dict[str, str]:
     return out
 
 
+def _framable(headers: dict[str, str]) -> dict[str, str]:
+    """An app's answer without its own rule about frames. Helmet and Spring Security forbid frames on every answer (as
+    they should), and the Preview tab, which is a frame, stayed empty. Who may show the preview is decided by LabBox:
+    only its own pages (ide_origin.py, and Caddy's X-Frame-Options)."""
+    out = {}
+    for name, value in headers.items():
+        if name.lower() == "x-frame-options":
+            continue
+        if name.lower() == "content-security-policy":  # several policies are joined with commas, their rules with semicolons
+            policies = [[rule.strip() for rule in policy.split(";")] for policy in value.split(",")]
+            kept = ["; ".join(r for r in rules if r and not r.lower().startswith("frame-ancestors")) for rules in policies]
+            value = ", ".join(k for k in kept if k)
+            if not value:
+                continue
+        out[name] = value
+    return out
+
+
 async def proxy_http(request: Request, lab_id: str, port: int, path: str, full_path: bool = False) -> Response:
     """full_path: forward the whole request path (VS Code knows its base path), not just the tail."""
     user, lab, target = await asyncio.to_thread(_authorize, request.cookies.get(COOKIE), lab_id, port, full_path)
@@ -140,6 +158,8 @@ async def proxy_http(request: Request, lab_id: str, port: int, path: str, full_p
     except httpx.TimeoutException:
         return Response(f"Your app on port {port} took too long to answer.", status_code=504, media_type="text/plain")
     headers = {k: v for k, v in resp.headers.items() if k.lower() not in _HOP and k.lower() != "set-cookie"}
+    if not full_path:
+        headers = _framable(headers)
     set_cookies = _their_set_cookies(resp)
     location = headers.get("location")
     if location and location.startswith("/") and not location.startswith(prefix):

@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, col, select
 
 from . import llm_gateway, progress
+from .db import give_back
 from .labs import LabConfig
 from .models import CheckRun, Workspace
 
@@ -172,6 +173,7 @@ async def ask(session: Session, user_id: int, lab: LabConfig, chapter_id: str, t
         f"Their files:\n{learner_files(lab, ws, chapter_id)}\n\n"
         f"The learner asks: {question.strip() or 'I am stuck. What should I look at?'}"
     )
+    give_back(session)  # the model takes seconds
     reply = strip_code(await _complete(user_id, lab, TUTOR_RULES, context, "tutor"))
     if leaks(reply, lab) or len(_words(reply).split()) < 6:
         return TutorReply(reply=_safe_nudge(lab, chapter_id, task_id, used), blocked=True, tokens_used_today=llm_gateway.tokens_used_today(user_id))
@@ -183,6 +185,7 @@ async def review(session: Session, user_id: int, lab: LabConfig, chapter_id: str
     if not progress.task_progress(session, user_id, lab.id, chapter_id, task_id).passed:
         raise HTTPException(409, "Pass the task first; the review is for working code.")
     context = f"Lab: {lab.title}\nTask: {task.title}\n\nWhat the task asked:\n{task_text(lab, chapter_id, task_id)}\n\nTheir passing files:\n{learner_files(lab, ws, chapter_id)}"
+    give_back(session)
     reply = await _complete(user_id, lab, REVIEW_RULES, context, "review")
     return TutorReply(reply=reply, tokens_used_today=llm_gateway.tokens_used_today(user_id))
 

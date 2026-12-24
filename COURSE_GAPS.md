@@ -144,12 +144,12 @@ In total: 68 steps in existing chapters, 88 chapters, and 6 subjects that need s
 
 ### Python from zero (`python-basics`): 71% of the core topics
 
-- [ ] **Ask the user a question with input() and use the answer** (a step). All five courses teach it in their first lessons. A learner who finishes this course has never written a program that talks to a person, which is what most beginners expect to do first.
-- [ ] **Teach while loops, break and continue in the main lesson, with a task, and show a nested loop and enumerate** (a chapter). All five teach while as a core loop. Here it is optional reading, no task uses it, and the capstone asks for continue.
-- [ ] **Get data from the web: one HTTP request, then read the JSON that comes back** (a chapter). All five teach it. The course installs requests and never uses it, and JSON gets two sentences. The lab machine has no open internet, so the lesson needs a small server on the machine.
-- [ ] **Regular expressions: find and check patterns in text** (a chapter). Four of five teach them, CS50P for a whole week. The course cleans messy text all the way through but never shows this tool, and no other lab teaches it.
-- [ ] **Inheritance, __str__ and properties as a main lesson after the first classes chapter** (a chapter). All five teach inheritance. Here it is three lines that send the learner to the Java course.
-- [ ] **Type hints as a main step, and real use of dates and random numbers** (a step). fastapi-first-api counts on type hints from this course, but they are only in optional steps. Dates and random numbers get one table row each.
+- [x] **Ask the user a question with input() and use the answer** (a step). All five courses teach it in their first lessons. A learner who finishes this course has never written a program that talks to a person, which is what most beginners expect to do first. **Added 24 December**: as a step in chapter 3; chapter 5 asks again until the answer is a number.
+- [x] **Teach while loops, break and continue in the main lesson, with a task, and show a nested loop and enumerate** (a chapter). All five teach while as a core loop. Here it is optional reading, no task uses it, and the capstone asks for continue. **Added 24 December**: as steps in chapter 5 (while, break, continue, a loop inside a loop) and chapter 11 (enumerate, zip); no task of its own.
+- [x] **Get data from the web: one HTTP request, then read the JSON that comes back** (a chapter). All five teach it. The course installs requests and never uses it, and JSON gets two sentences. The lab machine has no open internet, so the lesson needs a small server on the machine. **Added 24 December**: JSON as a step in chapter 15, and a request to a small server on the machine as a step in chapter 19; no task of its own.
+- [x] **Regular expressions: find and check patterns in text** (a chapter). Four of five teach them, CS50P for a whole week. The course cleans messy text all the way through but never shows this tool, and no other lab teaches it. **Added 24 December**: as a step in chapter 17; no task of its own.
+- [ ] **Inheritance, __str__ and properties as a main lesson after the first classes chapter** (a chapter). All five teach inheritance. Here it is three lines that send the learner to the Java course. **Partly added 24 December**: inheritance and __str__ are a step in chapter 16; properties, class methods and a task are still missing.
+- [x] **Type hints as a main step, and real use of dates and random numbers** (a step). fastapi-first-api counts on type hints from this course, but they are only in optional steps. Dates and random numbers get one table row each. **Added 24 December**: type hints as a step in chapter 13, dates and random numbers as a step in chapter 17; no task of its own.
 
 ### Java from zero (`java-basics`): 73% of the core topics
 
@@ -163,11 +163,11 @@ In total: 68 steps in existing chapters, 88 chapters, and 6 subjects that need s
 ### JavaScript from zero (`javascript-basics`): 67% of the core topics
 
 - [ ] **A web page: change it with the DOM, react to a click, read a form (as a second part of this course or a follow-up lab)** (several chapters). All five courses teach it. A learner who finishes here has never made anything happen in a browser, the place JavaScript was made for, and no other lab teaches it.
-- [ ] **Get real JSON from a server with fetch** (a chapter). All five teach it. The async chapter only imitates downloads with timers. The machine has no open internet, so the lesson needs a small server on the machine.
-- [ ] **Teach import and export as the main way to share code, and install and use one npm package, with a task** (a chapter). Four of five teach it, and the lesson itself says that new projects use it. Its reason for using require, that it works without any setup, is no longer special to require.
-- [ ] **Move while, break, continue, a loop inside a loop, switch and the ternary into the main lesson, with a task** (a chapter). All five teach them as core. Here they are optional reading and no task needs them.
-- [ ] **Random numbers (the shuffle promised in the first lesson), dates and setInterval** (a chapter). All five teach random numbers and three teach dates. The first lesson promises shuffles and the course never writes one.
-- [ ] **How to install Node and an editor at home, with a formatter and a linter** (a step). Three of five teach it. Without it the learner has to work out alone how to carry on outside the lab machine.
+- [x] **Get real JSON from a server with fetch** (a chapter). All five teach it. The async chapter only imitates downloads with timers. The machine has no open internet, so the lesson needs a small server on the machine. **Added 24 December**: as steps in chapter 15 (15-async.md), with a small server on the machine; no task of its own.
+- [x] **Teach import and export as the main way to share code, and install and use one npm package, with a task** (a chapter). Four of five teach it, and the lesson itself says that new projects use it. Its reason for using require, that it works without any setup, is no longer special to require. **Added 24 December**: as steps in chapter 12; the tasks still use require.
+- [x] **Move while, break, continue, a loop inside a loop, switch and the ternary into the main lesson, with a task** (a chapter). All five teach them as core. Here they are optional reading and no task needs them. **Added 24 December**: as steps in chapters 4 and 5; no task of its own.
+- [x] **Random numbers (the shuffle promised in the first lesson), dates and setInterval** (a chapter). All five teach random numbers and three teach dates. The first lesson promises shuffles and the course never writes one. **Added 24 December**: as steps in chapters 8, 11b and 18; no task of its own.
+- [x] **How to install Node and an editor at home, with a formatter and a linter** (a step). Three of five teach it. Without it the learner has to work out alone how to carry on outside the lab machine. **Added 24 December**: as a step in chapter 18, for the learner's own computer.
 
 ### Go from zero (`go-basics`): 83% of the core topics
 

@@ -116,6 +116,16 @@ def test_test_lab_catches_a_wrong_solution(labs_dir: Path, capsys):
     assert "add: should PASS on solution" in out and "is_even: should PASS on solution" in out
 
 
+@pytest.mark.docker
+def test_programs_that_the_terminal_does_not_find_are_named():
+    """Until 24 December the learners of Postgres on call read "pgbouncer: command not found" in chapters 15, 17 and 18,
+    while every test that ran the same command through `docker exec` was green."""
+    for image, lost in (("postgres:19", True), (cli.load_lab(LABS_DIR / "postgres-transactions-and-locks").image, False)):
+        if not cli._image_exists(image):
+            pytest.skip(f"{image} is not here")
+        assert ("pg_ctl" in cli.terminal_loses(image)) is lost, image
+
+
 def test_cover_writes_lab_yaml(labs_dir: Path):
     """--pick sets cover and cover_credit in lab.yaml as text and the lab still loads."""
     folder = labs_dir / "python-basics"

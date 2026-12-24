@@ -1,0 +1,447 @@
+{
+ "lab": "javascript-basics",
+ "chapters": [
+  {
+   "id": "02-values-and-types",
+   "clarity": 3,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "javascript.info (Type conversions, Numbers) and Eloquent JavaScript, chapter 1. The five surprises, the Patriot story and money in whole paise are told better here; turning values into text or booleans, parseInt, and a test for NaN are missing.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "high",
+     "where": "chapters/03-values-and-types.md:126",
+     "quote": "Dividing by zero gives a strange value, never an error, so you must check for it yourself. Your first task needs exactly that check.",
+     "what_happens": "The first task needs an if, and the course has not taught if yet: chapters 1 to 3 never show one (only the line if (require.main === module), with 'leave them as they are'), and it is first explained in 04-decisions.md:19. The three hints do not show it either ('What should happen when total is 0? Answer that before you divide.'). A learner who starts from zero gets the percentage right, then reads 'percent(7, 0) gave Infinity ... Ask about a total of 0 first' and has no way to know how to ask. I tried what this chapter offers plus '|| 0' from the web: still Infinity, still refused.",
+     "fix": "Show the guard in the worked example with the average: if (count === 0) { return 0; } plus one sentence (if runs the block only when the question in the brackets is true; chapter 4 is all about it). Put the same line in the last hint of the task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-values-and-types.md:41",
+     "quote": "`const` means the name always points at the same value. Use it by default.",
+     "what_happens": "The lesson never shows what happens when you change a const. The learner meets 'TypeError: Assignment to constant variable.' alone, later.",
+     "fix": "Two lines to run: const seconds = 245; seconds = 250; and the error they give."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-values-and-types.md:102",
+     "quote": "`NaN` (Not a Number) is so strange that it is not even equal to itself",
+     "what_happens": "The natural next question, how do I test for it then, stays open until chapter 14.",
+     "fix": "Add: so ask Number.isNaN(x), not x === NaN."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-values-and-types.md:177",
+     "quote": "(7).toFixed(2)      // \"7.00\"",
+     "what_happens": "Why the brackets around 7? Without them, 7.toFixed(2) is a SyntaxError (tried), and the lesson does not say so.",
+     "fix": "Call it on a variable (price.toFixed(2)), or say that the first dot would be read as a decimal point."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-values-and-types.md:157 (task percent, the check's message)",
+     "quote": "percent(2, 3) gave 66.6, but it should be 66.7.",
+     "what_happens": "This is what Math.floor gives, the only rounding function chapter 2 taught. Most slips get a hint; this one gets none, and neither does a single = in the guard (percent(45, 50) gave Infinity).",
+     "fix": "Add: Math.floor always rounds down; Math.round takes the nearest."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "percent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "It passed, but only because I know if from elsewhere. With chapters 1 to 3 and the hints alone a real beginner is stuck at the total of 0.",
+     "fault": "lesson",
+     "used_hints": true
+    },
+    {
+     "id": "format_rupees",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "percent",
+    "what": "A ternary and Number((scored / total * 100).toFixed(1)) instead of if and Math.round. Also accepted: scored * 1000 / total, the check of 0 after the division, Number.isFinite; for formatRupees: whole rupees and % with padStart, and Intl.NumberFormat without grouping.",
+    "accepted": true,
+    "message": "A guarded division: a total of 0 is answered before anything is divided, and the rest is rounded to one decimal, as a number."
+   },
+   "wrong_answer": {
+    "task": "percent",
+    "what": "No check for a total of 0. Also refused with a fitting hint: toFixed(1) text, rounding to a whole number, no times 100, no return, commas or a space in the rupees.",
+    "refused": true,
+    "message": "Not yet: percent(7, 0) gave Infinity, but it should be 0. Something was divided by 0. Ask about a total of 0 first, before the division.",
+    "helps": true
+   }
+  },
+  {
+   "id": "05-strings",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "javascript.info, Strings (same toolbox; it also has special characters, startsWith and endsWith; its emoji story is thinner than here) and Exercism's word count for the tasks.",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/07-strings.md:89",
+     "quote": "const upper = parts.map((p) => p.toUpperCase());",
+     "what_happens": "Two new things in one line, and only one is explained ('map means do this to each'). The arrow (p) => was shown once, in the optional Go deeper of chapter 2, and is taught in chapter 11. The second task needs exactly this move with a longer right side, so a beginner has to copy a sign he cannot read.",
+     "fix": "One sentence: (p) => ... is a small function without a name: it takes p and gives back what stands right of the arrow. And say that a for...of loop that builds the new text is just as good (the check accepts it, I tried)."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/07-strings.md:57",
+     "quote": "five invisible spaces, exactly what makes a search for \"monsoon drive\" fail",
+     "what_happens": "Spaces at the ends do not make a search fail: typed.toLowerCase().includes(\"monsoon drive\") is true with all five spaces still there (tried). The capitals of DRIVE do. The spaces only break an exact comparison with ===. The page has just taught includes, so a curious learner will test it.",
+     "fix": "Write: exactly what makes a comparison with === \"monsoon drive\" fail."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-strings.md:117",
+     "quote": "Words are separated by spaces, tabs or new lines, sometimes several in a row",
+     "what_happens": "The chapter never shows how to write a tab or a new line in a text (\\t, \\n), nor a quote inside quotes; the first \\n of the course is in 16-files-and-cli.md:30. So the learner cannot try the case the task names, and first sees \\t and \\n in the check's message.",
+     "fix": "One row in the toolbox: \"\\n\" is a new line, \"\\t\" a tab, \"\\\"\" a quote; and countWords(\"one\\ntwo\") in the starter's own lines."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-strings.md:234",
+     "quote": "The spread walks real characters: `h`, `i` and the note.",
+     "what_happens": "The lesson has just shown two texts where the spread does not count what a person sees; here and in the recap (line 260) it is 'real characters' again.",
+     "fix": "Say whole Unicode characters, as in the step itself."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_words",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "clean_name",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "clean_name",
+    "what": "A for...of loop that builds the name word by word, with no map and no join. Also accepted: one character at a time, a replace with a pattern, charAt without an empty check; for countWords: filter, match(/\\S+/g), counting letter by letter.",
+    "accepted": true,
+    "message": "Tidy: nothing at the ends, one space between words, capitals where they belong. Split, change each piece, join: you will use that often."
+   },
+   "wrong_answer": {
+    "task": "clean_name",
+    "what": "No check for a name of only spaces (p[0] of an empty piece). Also refused with a fitting hint: split(\" \"), no empty check in countWords, the rest of the word not made small, only the first letter of the whole name.",
+    "refused": true,
+    "message": "Not yet: cleanName(\"   \") stopped with TypeError: Cannot read properties of undefined (reading 'toUpperCase') (line 6). A name of only spaces has no first letter. Check for empty text after trim().",
+    "helps": true
+   }
+  },
+  {
+   "id": "08-objects-and-sets",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "javascript.info, Map and Set (goes further with Map: delete, clear, keys, values, objects as keys, from and to an object) and Eloquent JavaScript on objects and maps. The tally with its trace table, the measured speed of has and the constructor trap are as good as the best.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-counting.md:54",
+     "quote": "Notice the quotes around the keys: object keys are always **text**.",
+     "what_happens": "The rule is true, the proof is not: Node prints the quotes only because these titles contain a space. One step later the learner sees { n: 2, o: 2 } and { jelly: 3, cookie: 1 }, text keys without quotes, and may think those are something else.",
+     "fix": "Say: Node shows quotes only when a key is not a plain word; with or without them, every key is text."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-counting.md:2",
+     "quote": "Mixtape wants to know which song was played most.",
+     "what_happens": "The code never answers it: you read the winner off the printed object. Object.entries is only in Go deeper, and finding the biggest count comes at the very end of the course, as an extra of the capstone.",
+     "fix": "After the tally, a short loop over Object.entries(counts) that keeps the best title so far."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-counting.md:129",
+     "quote": "Use a Map when your keys are not text, or when you add and remove keys all the time.",
+     "what_happens": "The chapter names Map in its title, but shows one example, never shows delete (the reason it gives here), and no task uses a Map. Set's own intersection, which answers the second task in one call and works on the lab machine (the check accepts it), is not mentioned.",
+     "fix": "Three lines with map.delete and a loop, a word on new Set(a).intersection(new Set(b)) in Go deeper, and a small Map in a task or a quick check."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-counting.md:88 (task word_counts, the check's message)",
+     "quote": "Every count is 1: add 1 to the count the word already has.",
+     "what_happens": "It also appears for a return inside the loop, where the counting is right and only the first word was counted. And counts.key instead of counts[key], a very common slip, gives { key: 4 } without any hint.",
+     "fix": "For one key only: does the return stand inside the loop? For a key named key: counts.key is the word key; counts[key] uses the variable."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/10-counting.md:228",
+     "quote": "Every object is born with a few names of its own, such as `constructor`.",
+     "what_happens": "They are not its own: they are inherited, and Object.keys({}) is empty. A learner who checks finds nothing.",
+     "fix": "Say: every object can also reach a few built-in names, such as constructor, that Object.keys does not show."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "word_counts",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "common_items",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "common_items",
+    "what": "[...new Set(a).intersection(new Set(b))].sort(). Also accepted: filter with includes and indexOf, two loops, a sort with localeCompare; for wordCounts: a Map with Object.fromEntries, reduce, Object.create(null).",
+    "accepted": true,
+    "message": "What both lists share, each once, sorted. A Set makes the question \"is it in there?\" fast, however long the list is."
+   },
+   "wrong_answer": {
+    "task": "word_counts",
+    "what": "Counting without making the words small. Also refused with a fitting hint: no ?? 0, a Map instead of an object, not sorted, repeats kept, everything from both lists.",
+    "refused": true,
+    "message": "Not yet: wordCounts([\"jelly\", \"Cookie\", \"JELLY\", \"jelly\"]) gave { jelly: 2, Cookie: 1, JELLY: 1 }, but it should be { jelly: 3, cookie: 1 }. jelly and JELLY are the same word: make each word lower case before you count it.",
+    "helps": true
+   }
+  },
+  {
+   "id": "10-errors",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "javascript.info, Error handling, try...catch. Clearer here for a beginner, and the quiet failures (NaN, undefined) are a step it does not have; passing an error on (rethrowing), with code, is what it has more.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/13-errors.md:188 (task safe_sum)",
+     "quote": "add up every value that is a number (decimals too) and collect the ones that are not",
+     "what_happens": "The most natural short answer is wrong and passes: const n = Number(value); if (!n) bad.push(value); else total += n;. It handles \"x\" and \"\" in one go, but safeSum([\"0\", \"5\"]) gives { total: 5, bad: [ '0' ] } (run on the machine), and Check says 'Robust: good values added, bad ones reported, nothing crashes.' Calling negative numbers bad passes too.",
+     "fix": "Try [\"0\", \"-3\", \"5\"] in the check, with the message: 0 is a number too; !n is true for 0 as well as for NaN. Add safeSum([\"0\"]) to the task's examples."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-errors.md:270",
+     "quote": "Catch what you expect, do something useful, and let the rest go.",
+     "what_happens": "How do I let the rest go? The chapter never shows throw error; inside a catch. Chapter 17 uses it and says 'as chapter 14 advised' (16-files-and-cli.md:219).",
+     "fix": "Four lines: catch (error) { if (!(error instanceof SyntaxError)) throw error; ... }."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/13-errors.md:282",
+     "quote": "js-13-sketch.webp: (chapter 13: loud failures and quiet ones)",
+     "what_happens": "This is chapter 14 in the text and in the starter files; the notes page says 13, and the folder is 13-errors. Every notes page from chapter 13 on is one behind (12, 13, 14, 15, 16, 17 and 18 where the text says 13 to 19).",
+     "fix": "Correct the number in the pictures or cut that line off them; one sentence in chapter 12 on why the folder numbers stay one behind."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/13-errors.md:126 (task parse_age)",
+     "quote": "13-errors/ages.js could not be loaded: TypeError: not a whole number: \"abc\" (line 3).",
+     "what_happens": "A learner who looks at his own error with console.log(parseAge(\"abc\")) as the last line of the file gets both tasks refused. The error is the one the task asks for, and the message names the line of the throw, not the line of the call that must go.",
+     "fix": "Name the last line of the file in the stack as well, and say: put your own tries inside if (require.main === module)."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "parse_age",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "safe_sum",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "parse_age",
+    "what": "A digits-only pattern, with -1 as a TypeError and other words in the messages. Also accepted: -1 as a RangeError, an own message for empty text, throw without new, parseInt compared back, an error class of my own; for safeSum: try and catch around a helper, filter and reduce, isFinite.",
+    "accepted": true,
+    "message": "Clear errors for bad input: the right type of error, and a message that names the value."
+   },
+   "wrong_answer": {
+    "task": "parse_age",
+    "what": "Only Number.isInteger(Number(text.trim())), so empty text becomes 0. Also refused with a fitting hint: parseInt, a plain Error, a returned error, a thrown text, 150 refused, a message without the value.",
+    "refused": true,
+    "message": "Not yet: parseAge(\"\") returned 0; it should throw a TypeError. Number() turns empty text into 0, so ask about empty text first.",
+    "helps": true
+   }
+  },
+  {
+   "id": "12-async",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "javascript.info, Promises and async/await (eight articles: chaining, catch, unhandled rejections, the microtask queue). The four-line puzzle with its playable event loop and the 901 ms against 303 ms are better than there; failing promises are thinner.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/15-async.md:229 (tasks fetch_all and retry)",
+     "quote": "A task that always fails, with `times` of 2, is tried exactly twice.",
+     "what_happens": "Right code is refused. The learner tries that sentence at the bottom of prices.js, with a main() as in forgot.js: console.log(await retry(async () => { throw new Error(\"always\"); }, 2));. In the terminal it does what the task asks (Error: always). Check then says FAIL fetch_all: 'prices.js ended before it gave an answer. Is there a process.exit() in it, or does it wait for a promise that never settles?' Neither is true, fetchAll is correct, and retry passes. The real reason is the uncaught error of the try-out line. Inside if (require.main === module), or with a catch, the same lines pass.",
+     "fix": "In the check, tell an uncaught error from the file's own last lines apart and name it with its line, or ignore it. In the lesson: put your own tries inside the if (require.main === module) block."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/15-async.md:233",
+     "quote": "cd /workspace/15-async && node prices.js",
+     "what_happens": "In the retry step this command shows nothing about retry: the file never calls it, so it prints [ 30, 15, 20 ] before and after the work. The chapter also never shows how to make an async task that fails (no reject, no async function with a throw), so the learner can neither see his retry work nor easily build a test for it. That is what leads to the refusal above.",
+     "fix": "In the starter's main block: a task that fails twice and then gives \"ok\", and one that always fails, both printed; show the expected lines in the step."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/15-async.md:161",
+     "quote": "Like more cooks in the kitchen, the waiting happens side by side.",
+     "what_happens": "The chapter's main idea is one worker that does one thing at a time (line 45). Then the picture shows three cooks at work and says 'More cooks, all at once: dinner is ready sooner.' Promise.all adds no cooks; a learner may conclude that it also makes calculating faster.",
+     "fix": "One cook with three pots on the stove, and one sentence: this saves waiting, not calculating."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-async.md:198",
+     "quote": "return await sendMessage();",
+     "what_happens": "Nothing says why await matters here. Without it the promise leaves the try before it fails and catch never runs, the classic slip of this very task. Line 87 even suggests that the caller awaits anyway. The check explains it well; the lesson and its list of usual slips do not.",
+     "fix": "One sentence under the example, and return task(); as the first of the usual slips."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/15-async.md:226 (task retry)",
+     "quote": "give back the first success",
+     "what_happens": "const result = await task(); if (result) return result; passes, although a task that succeeds with 0, \"\" or false is then tried again, and at the end undefined is thrown.",
+     "fix": "One more case in the check: a task that gives 0 on its first try."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-async.md:88",
+     "quote": "If the promise is rejected, `await` **throws**",
+     "what_happens": "The learner never sees what an uncaught rejection looks like, never meets .catch, and the retry never waits between tries, which real programs do.",
+     "fix": "One run of an async main without a try, with its stack trace; .catch in Go deeper; one line on waiting a little longer after each failure."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-async.md:289",
+     "quote": "**Top-level await.** In ES modules (chapter 13), `await` works at the top of a file too",
+     "what_happens": "A learner who writes console.log(await retry(...)) at the bottom of prices.js gets this from Check: 'Error: require() cannot be used on an ESM graph with top-level await. Use import() instead. To see where the top-level await comes from, use --experimental-print-required-tla.. Run it ...', with two full stops. The explanation stands after both tasks, in the optional part.",
+     "fix": "Own words in the check: await stands outside an async function here; put it inside one, like main in forgot.js."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/15-async.md:306",
+     "quote": "js-15-sketch.webp: (chapter 15: waiting without stopping) ... await only works inside an async function.",
+     "what_happens": "The text calls this chapter 16, and says that there is one exception to the await rule.",
+     "fix": "Correct or cut the number; 'await works inside an async function'."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fetch_all",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "retry",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "retry",
+    "what": "Recursion: try once, and in the catch call retry(task, times - 1). Also accepted: throwing inside the catch on the last try, a half-second pause between tries, then and catch without async, a do...while; for fetchAll: items.map(fetchPrice), awaiting started promises in order, allSettled, filling an array by position.",
+    "accepted": true,
+    "message": "It stops at the first success, never tries more often than it was told, and throws the last error when nothing worked. Programs treat a shaky network like this."
+   },
+   "wrong_answer": {
+    "task": "retry",
+    "what": "Every failure is caught and nothing is thrown at the end. Also refused with a fitting hint: one try too many, return task() without await, the first error instead of the last; for fetchAll: an array of promises, the order of finishing, one at a time, forEach with async.",
+    "refused": true,
+    "message": "Not yet: when every try fails, retry should throw, but it gave back undefined. Keep the last error in a variable and throw it after the loop.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The checks and the honesty of the pages. All 21 commands and every printed output and 'we tried it' claim I could run matched the machine. I pressed Check on about 85 other versions of the ten tasks: every right answer was accepted (recursion, patterns, Set methods, Intl, other wording), except when a try-out line left at the bottom of the file crashed it. The wrong ones were refused, nearly always with a message that names the actual slip; only two kinds slipped through (see safe_sum and retry).",
+ "weakest_thing": "The first task of the values chapter needs if, which the course teaches one chapter later, and neither the lesson nor the hints show it. In the async chapter the learner cannot see his retry work: the file never calls it, no failing task is ever shown, and an own try-out can make Check refuse a correct fetchAll with a misleading message.",
+ "world_class": "almost",
+ "why": "The voice, the stories and the checks are better than in most courses I know, and all ten tasks passed on my first try. But one early task depends on something not taught yet, the check of safeSum praises a wrong answer, and Map and failing promises are thinner than in javascript.info. Small repairs would fix this; no lesson needs a rewrite."
+}

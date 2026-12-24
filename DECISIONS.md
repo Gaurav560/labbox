@@ -98,6 +98,9 @@ by the event loop now, which is made for thousands of quiet connections (100 ter
   processors would all run into it and call right code an endless loop.
 - Considered: only a bigger pool (the fault comes back with the next full classroom), and a line in Redis over all workers
   (one more moving part; a line per worker is fair enough, since connections spread over the workers).
+- The same rule for database connections, of which a worker has 30: `db.give_back(session)` stands before every long wait
+  (a machine's start, a setup, a check, a model's answer) and returns the connection without forgetting what was loaded.
+  Considered: a larger pool (Postgres allows 100 connections in all, and the next bigger class would meet the same wall).
 - `backend/tests/test_many_at_once.py` keeps it so. `tools/loadtest/` opens many terminals and presses Check for many
   learners at once, against a server that believes it has 4 processors.
 

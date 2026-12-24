@@ -15,7 +15,7 @@ from jwt import PyJWTError as JWTError
 from . import containers, shared, slots
 from .auth import ALGORITHM, site_origins, user_from_token
 from .config import get_settings
-from .db import engine
+from .db import engine, give_back
 from .labs import get_lab
 from .models import User, Workspace
 
@@ -75,6 +75,7 @@ async def run_terminal(ws: WebSocket, lab_id: str, token: str | None, ticket: st
         try:
             lab = get_lab(lab_id)
             slots.require_open(session, user, lab)
+            give_back(session)  # the machine may still be starting
             workspace = await asyncio.to_thread(containers.ensure_workspace, session, user, lab)
             exec_id, raw, session_file = await asyncio.to_thread(containers.open_shell, lab, workspace)
         except HTTPException as e:

@@ -487,18 +487,191 @@
    "now": "They climb: what the starter does now, where the try and the await go, what to do with the last error.",
    "kind": "other",
    "round": 2
+  },
+  {
+   "where": "chapters/02-functions.md:71",
+   "was": "Default values stood only in Go deeper.",
+   "now": "In the main lesson: the learner writes seconds = 0 into duration.js, runs it, and reads when a default is a help and when it only hides the mistake.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-decisions.md:227",
+   "was": "switch had one line in Go deeper.",
+   "now": "A step of its own with switch.js: cases, two cases with one answer, default, and a missing break that plays two mixes, which the learner repairs.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-decisions.md:277",
+   "was": "The ternary had one line in Go deeper; ?? came only in chapter 10.",
+   "now": "A step with short.js: 1 song or 12 songs with the ternary, and a volume of 0 that || turns into 50 until the learner writes ??. The order of && and || moved into the step about them.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-loops.md:147",
+   "was": "One line with while in Go deeper; do...while nowhere.",
+   "now": "A step with while.js: how many months until 5,000 listeners (with a trace), a sleep timer with do...while, a loop without end, and Ctrl+C.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-loops.md:243",
+   "was": "One sentence in Go deeper.",
+   "now": "A step with skip.js: a broken file is skipped, a full mix ends the loop; the learner swaps break for continue and sees 597 seconds instead of 557.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-loops.md:288",
+   "was": "Nowhere in the course.",
+   "now": "A step with chart.js, a trace of both counters, and why the laps multiply. The chapter still has 14 steps.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/06-finding-bugs.md:213",
+   "was": "Two sentences in Go deeper, although all five compared courses teach a debugger in the lesson.",
+   "now": "A step with node inspect on report.js: a breakpoint in the loop, the values of title and best in two laps, one line further, and the same with the mouse in VS Code on the learner's own computer.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-arrays.md:195",
+   "was": "Math.random nowhere, although chapter 1 promises that Mixtape can shuffle.",
+   "now": "A step with shuffle.js: a random song, a fair shuffle line by line, 60,000 shuffles counted against the unfair shortcut with sort, and when to use node:crypto instead. Go deeper now has rest parameters.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-objects.md:22",
+   "was": "Destructuring stood only in Go deeper, although later chapters use it.",
+   "now": "It is in the main lesson; Go deeper keeps the renaming and the rest form.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/11b-closures.md:115",
+   "was": "Two sentences in chapter 2's Go deeper.",
+   "now": "A step with scope.js before closures: three places, who sees which name, and the ReferenceError when one looks in from outside.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/11b-closures.md:167",
+   "was": "One paragraph in Go deeper; hoisting nowhere.",
+   "now": "A step with var.js: an album that goes missing without an error, hoisting, the same file with let, functions called above their line, and strict mode.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-modules-and-json.md:65",
+   "was": "One table row and one sentence.",
+   "now": "The learner runs format.mjs and show.mjs, asks for a name that is not exported and reads the error; both styles side by side.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-modules-and-json.md:131",
+   "was": "Two sentences in Go deeper.",
+   "now": "A step in npm-demo: the program fails without its package, npm init and npm install, then it runs; package.json, node_modules, the lock file, and how to look at a package before installing it.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-modules-and-json.md:361",
+   "was": "Recursion nowhere.",
+   "now": "folders.js counts the songs of folders inside folders with a function that calls itself, and the text says how it ends.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-classes.md:306",
+   "was": "Three sentences about prototypes.",
+   "now": "prototype.js walks along the chain and prints where label() lives, next to the way it was written before 2015.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-async.md:331",
+   "was": "Every download was a timer; no fetch anywhere.",
+   "now": "server.js (node:http, 127.0.0.1:3000) in one terminal and songs.js in a second: request, response, status, ok and json().",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-async.md:394",
+   "was": "Nowhere.",
+   "now": "Why fetch does not throw on a 404, five status numbers, the server stopped with Ctrl+C (ECONNREFUSED), retry and Promise.all with fetch, and a real address for the learner's own computer. Go deeper: setInterval and a time limit.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-files-and-cli.md:241",
+   "was": "The course never read what a person types.",
+   "now": "ask.js with node:readline/promises: two questions, a wrong answer asked again with while, Ctrl+C caught, close in finally.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-capstone.md:189",
+   "was": "The date column was never read as a date.",
+   "now": "days.js: from text to a date, the difference in days, Intl.DateTimeFormat, entries for each weekday, the time zone trap (31 instead of 1 in New York), impossible dates, and Temporal.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-capstone.md:301",
+   "was": "Nothing about carrying on outside the lab.",
+   "now": "Node LTS with the installer or nvm, VS Code, Prettier and ESLint with today's official commands, real output of both tools, and the way round Windows' refusal to run npm.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters: 04, 05, 06, 08, 11b, 12, 15",
+   "was": "Questions about details, or about what the steps before had just shown.",
+   "now": "To keep the chapters short, 14 of them made room; five new ones ask about the ternary, continue, a die, node_modules and a 404. 66 questions now: right option at places 22, 21, 23, the longest in 8.",
+   "kind": "quiz",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml: minutes, description",
+   "was": "840 minutes; the description did not name modules, npm, a server or dates.",
+   "now": "885 minutes (seven chapters got 5 or 10 more), and the description names them.",
+   "kind": "other",
+   "round": 2
   }
  ],
  "not_fixed": [
   {
+   "where": "syllabus/javascript-basics.json: a web page (the DOM, events, forms) and localStorage",
+   "what": "Still missing. All five compared courses teach the web page, four of them localStorage.",
+   "why": "They need a chapter of their own and a page in a browser; the lab's machine has only a terminal. No new chapters in this repair.",
+   "round": 2
+  },
+  {
+   "where": "syllabus/javascript-basics.json: searching and sorting by hand, data structures, more regular expressions",
+   "what": "Still not taught, or only in part: recursion has a program to run in Go deeper of chapter 13, and two patterns are explained where they are used.",
+   "why": "Each needs a chapter of its own, and fewer courses teach them.",
+   "round": 2
+  },
+  {
+   "where": "the new steps in chapters 4 to 6, 8, 12, 13 and 16 to 19",
+   "what": "They have a program to run and something to change, but no task that Check looks at.",
+   "why": "No new tasks in this repair.",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-capstone.md:301",
+   "what": "The installers for Windows and macOS, nvm, npm.cmd on Windows, and the mouse steps in VS Code (also in chapter 6) were not run here.",
+   "why": "There is no such computer here. They stand as in the official documents (nodejs.org, code.visualstudio.com, Microsoft's page about execution policies, the text of the message in PowerShell's source). Prettier and ESLint were really run.",
+   "round": 2
+  },
+  {
    "where": "chapters/18-capstone.md",
    "what": "Learners who have already changed report.js keep the last lines of the old file: node report.js shows them the spending (expenses.csv), as before. Check and the two functions are not affected.",
    "why": "A learner's own file is never overwritten (refresh_untouched replaces only files nobody changed)."
-  },
-  {
-   "where": "syllabus report, gaps_to_fix",
-   "what": "No web page (DOM), no fetch from a real server, import/export only shown, while/switch/ternary only in Go deeper, no random numbers or dates.",
-   "why": "They need new chapters or tasks, which this repair must not add."
   },
   {
    "where": "chapters/10-counting.md",
@@ -510,12 +683,6 @@
    "where": "task files of chapters 5, 7 to 9 and 11 to 16",
    "what": "A learner who has already changed such a file keeps its old last lines, so the lines before and after in the lesson look different for that file (prices.js has no tries of retry then). Check and the functions are not affected.",
    "why": "A learner's own file is never overwritten.",
-   "round": 2
-  },
-  {
-   "where": "chapters/12-modules-and-json.md to 18-capstone.md",
-   "what": "The seven notes pages still show the old chapter numbers in the picture.",
-   "why": "They are pictures outside this lab, and no new ones may be made; the captions say it.",
    "round": 2
   },
   {
@@ -533,41 +700,43 @@
  "outside": [
   {
    "file": "tools/quality_report/data/fixes/javascript-basics.json",
-   "change": "The copy in the repository is from round 1: copy this report again."
+   "change": "The copy in the repository is from the second repair: copy this report again."
+  },
+  {
+   "file": "COURSE_GAPS.md, JavaScript from zero",
+   "change": "Five of the six entries are closed as steps (fetch; import, export and npm; while, break, continue, nested loops, switch and the ternary; random numbers, dates and setInterval; the own computer). Their tasks are not: no new tasks. The web page stays open.",
+   "round": 2
   },
   {
    "file": "backend/app/progress.py (predict_states)",
-   "change": "Nothing left to do: reordered options could switch off the right one for a learner with an unsolved question; 04c4ec77 already repairs that. It matters here too, because all 74 questions have a new order and chapter 1 has one step more."
+   "change": "Answers to quick checks are stored by the number of the step. In the nine chapters whose steps moved, a learner who answered an old question can find the new one at that number already answered. No harm; a key made of the question's text would avoid it, in every lab.",
+   "round": 2
   },
   {
-   "file": "frontend/public/lesson-images/javascript/js-12-sketch.webp to js-18-sketch.webp",
-   "change": "The number under each title is one lower than the chapter (12 to 18 for chapters 13 to 19), and js-15 says 'await only works inside an async function' (true with one exception). When pictures may be made again: leave the number out.",
+   "file": "ROADMAP.md, table of courses",
+   "change": "JavaScript from zero is 14.75 hours now (885 minutes), not 14.",
    "round": 2
   },
   {
    "file": "frontend/src/lesson/Pictures.tsx (two-cooks)",
    "change": "No lesson uses this drawing any more: three cooks were a wrong picture of one worker. It can go, or become one cook with three pots.",
    "round": 2
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx",
-   "change": "A comment calls the event loop chapter 15; it is chapter 16. No effect."
   }
  ],
  "tests": {
-  "validate": "✓ javascript-basics / 1 of 1 labs valid (strict; on the final files of round 2)",
-  "test_lab": "✓ javascript-basics: starter fails every task, solution passes every task (all 19 chapters, 38 tasks, on Node 26.15.1; run again after round 2)",
-  "cmds": "Round 2, the 17 changed chapters (2 to 5 and 7 to 19): 88 commands; need the real model 0; to look at 3; lost folder 0; shown output lines matched 190/191 = 99%. What differs is meant to: node pass-on.js and node failing.js end with an error, and the lesson says so before and after; the lines of retry from before the work (this run used the finished code; captured on the starter); test timings. Round 1, whole lab: 95 commands, 185/202 = 92%.",
+  "validate": "✓ javascript-basics / 1 of 1 labs valid (strict; on the final files of the last round)",
+  "test_lab": "✓ javascript-basics: starter fails every task, solution passes every task (all 19 chapters, 38 tasks, on Node 26.15.1; run again in the last round)",
+  "cmds": "Last round, the 12 changed chapters: 76 commands in eleven of them (need the real model 0; to look at 3; lost folder 0; shown output lines matched 180/189 = 95%) and 5 in chapter 6 (to look at 0; 19/30). What differs is meant to: shuffle.js prints other random songs and numbers each time (the lesson says so); node ask.js and the REPL wait for a person, so the run could not answer them (their output, the debugger session and Ctrl+C were captured by typing in a pseudo-terminal); prices.js shows the lines from before the work. scope.js, length.mjs before npm install, and failing.js end with an error on purpose. Check passed at the end of all 19 chapters. Every change that the new steps ask the learner to make in a file was made, and printed what the lesson says. Round 2, 17 chapters: 88 commands, 190/191 = 99%. Round 1, whole lab: 95 commands, 185/202 = 92%.",
   "answers_tried_by_hand": "358 answers tried (91 right, 267 wrong; 7 with properties in another order), 0 judged wrongly. They hold the right and wrong answers of both reports and a leftover try-out line in each of the 18 chapters that have functions. In a real lab machine, chapters 3 and 16 were done as the second learner did them: a single = in the guard, the failing line at the bottom of prices.js (Check names that line and no longer blames fetchAll), then own lines in main (both tasks pass). Round 1: 256 answers; against the old check 24 wrong ones passed. The capstone was done by hand in round 1."
  },
  "quiz": {
-  "questions": 75,
+  "questions": 66,
   "longest_right_before": 29,
   "longest_right_after": 8,
   "places_after": [
-   25,
-   24,
-   26
+   22,
+   21,
+   23
   ]
  },
  "model_spend_note": "Not an AI lab: no model used."

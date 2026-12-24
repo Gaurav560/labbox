@@ -3,6 +3,7 @@
 Needs the Docker daemon and the lab images (bash scripts/build_lab_images.sh).
 """
 import json
+import os
 import random
 import subprocess
 import time
@@ -147,7 +148,7 @@ def test_check_fail_then_pass(client: TestClient, user):
         write(client, h, "python-basics", path, content)
     res = check(client, h, "python-basics", "01-functions")
     assert (res["passed_count"], res["total_count"]) == (3, 3), res
-    assert res["duration_ms"] < 5000
+    assert res["duration_ms"] < (5000 if os.getloadavg()[0] < (os.cpu_count() or 1) else 30_000)  # a busy computer starts containers slowly
 
     progress = {lab["id"]: lab["progress"] for lab in client.get("/api/labs", headers=h).json()}
     total = sum(len(c.tasks) for c in labs.get_lab("python-basics").chapters)
@@ -159,10 +160,11 @@ def test_check_fail_then_pass(client: TestClient, user):
 def test_check_timeout_cleans_up(client: TestClient, user, monkeypatch):
     h, uid = user
     monkeypatch.setattr(labs.get_lab("python-basics").check, "timeout_seconds", 3)
-    write(client, h, "python-basics", "02-functions/greet.py", "while True:\n    pass\n")
+    # A wait, not a busy loop: the lab's own check ends a busy loop after a second.
+    write(client, h, "python-basics", "02-functions/greet.py", "import time\ntime.sleep(60)\n")
     res = check(client, h, "python-basics", "01-functions")
-    assert res["passed_count"] == 0
-    assert all("Timed out after 3 seconds" in t["message"] for t in res["results"])
+    assert res["passed_count"] == 0  # not even the tasks that were fine: the run was stopped
+    assert "Timed out after 3 seconds" in next(t["message"] for t in res["results"] if t["task"] == "greet")
     assert docker_cli("ps", "-aq", "--filter", "label=labbox.kind=check", "--filter", f"label=labbox.user={uid}") == ""
 
 
@@ -200,13 +202,14 @@ def test_terminal_echo(client: TestClient, user):
     with client.websocket_connect(f"/ws/terminal/python-basics?ticket={ticket}") as ws:
         assert ws.receive_json() == {"type": "status", "message": "connected"}
         ws.send_text(json.dumps({"type": "resize", "cols": 100, "rows": 30}))
-        ws.send_text(json.dumps({"type": "input", "data": "echo hel''lo; id -u\r"}))
+        # The ! too: an interactive bash would look for "!true" in its history and run nothing (containers.PLAIN_BANG).
+        ws.send_text(json.dumps({"type": "input", "data": "echo hel''lo \"it's !true\"; id -u\r"}))
         out = b""
         deadline = time.time() + 10
-        while b"\rhello\r\n1000" not in out and time.time() < deadline:
+        while b"\rhello it's !true\r\n1000" not in out and time.time() < deadline:
             msg = ws.receive()
             out += msg.get("bytes") or b""
-        assert b"\rhello\r\n1000" in out, out[-500:]
+        assert b"\rhello it's !true\r\n1000" in out, out[-500:]
         ws.send_text(json.dumps({"type": "input", "data": "exit\r"}))
         while True:
             msg = ws.receive()
