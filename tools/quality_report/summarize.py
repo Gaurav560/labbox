@@ -1,0 +1,148 @@
+"""Fills data/summary.json from the test results, so the report's table and lab texts are counted, not typed.
+
+  python tools/quality_report/summarize.py <folder with verify/ and browser results> [--first first.html --last last.html]
+
+It reads data/{syllabus,learner,learner2,fixes,answers}/<lab>.json, data/learner3/<lab>.<job>.json, data/verdicts.json (one or two plain sentences per lab, and
+problems that are still open, written by whoever checked the repairs) and the printed results of test-lab, the lesson
+commands, the jump test and the browser test."""
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).parent
+DATA = HERE / "data"
+LABS = HERE.parents[1] / "labs"
+sys.path.insert(0, str(HERE))
+from build import GROUPS, after_repair, answers, core, load, marks, third  # noqa: E402
+
+SAID = {"stuck": ("place where a learner got stuck", "places where a learner got stuck"),
+        "check too strict": ("check that refused a right answer", "checks that refused right answers"),
+        "check too loose": ("check that let a wrong answer pass", "checks that let wrong answers pass"),
+        "untrue": ("statement that was not true (any more)", "statements that were not true (any more)"),
+        "task": ("task that was unclear or gave its answer away", "tasks that were unclear or gave their answer away"),
+        "version": ("part that was out of date", "parts that were out of date"),
+        "model": ("place tied to the AI model that is being switched off", "places tied to the AI model that is being switched off"),
+        "quiz": ("repair of the quiz questions", "repairs of the quiz questions"), "other": ("smaller repair", "smaller repairs")}
+
+
+def last(path: Path, pattern: str) -> re.Match | None:
+    if not path.is_file():
+        return None
+    found = list(re.finditer(pattern, path.read_text(errors="replace")))
+    return found[-1] if found else None
+
+
+def results(lab: str, s: Path) -> dict:
+    """What the automatic tests printed for the repaired lab."""
+    out: dict = {}
+    test = s / "verify" / f"{lab}.test"
+    if test.is_file():
+        solved = re.findall(r"^\s+(\S+) solution (\d+)/(\d+) passed", test.read_text(errors="replace"), re.M)
+        out["tasks_passed"], out["tasks_tested"] = sum(int(a) for _, a, _ in solved), sum(int(b) for *_, b in solved)
+        out["test_ok"] = bool(last(test, r"✓ \S+: starter fails every task, solution passes every task"))
+    if m := last(s / "verify" / f"{lab}.cmds", r"(\d+) commands; need the real model (\d+); to look at (\d+)"):
+        out["commands"], out["commands_ai"], out["commands_open"] = (int(x) for x in m.groups())
+    if m := last(s / "verify" / f"{lab}.jump", r"(\d+) of (\d+) chapters work when opened first"):
+        out["alone"], out["chapters"] = int(m[1]), int(m[2])
+    for name in ("browser", "browser_ukiyo"):
+        f = s / name / f"{lab}.json"
+        if f.is_file():
+            r = json.loads(f.read_text())
+            out[name] = [sum(not c["problems"] for c in r), len(r)]
+    if (f := s / "after_break" / f"{lab}.json").is_file():
+        r = json.loads(f.read_text())
+        out["break"] = [sum(not c["again"] for c in r), len(r)]  # "again": still refused after starting one's own app again
+        out["break_app"] = sum(bool(c["after"]) and not c["again"] for c in r)
+    return out
+
+
+def numbers(tests: dict, size: dict, s: Path, state: dict) -> dict:
+    """The figures of the first page. A test that has not run for every lab says so in its own sentence."""
+    n = len(tests)
+
+    def share(have: str, of: str, what: str) -> str:
+        done = [t for t in tests.values() if have in t]
+        good, every = sum(t[have] for t in done), sum(t[of] for t in done)
+        return f"{good} of {every} {what} in {len(done)} of {n} labs"
+
+    def pairs(name: str, what: str) -> str:
+        done = [t[name] for t in tests.values() if name in t]
+        return f"{sum(a for a, _ in done)} of {sum(b for _, b in done)} {what} in {len(done)} of {n} labs" if done else "not run yet"
+
+    fixes = [f for f in (load("fixes", l) for l in tests) if f]
+    every = [x for f in fixes for x in f["fixed"]]
+    rounds = {k: [m for m in (marks(load(k, l)) for l in tests) if m] for k in ("learner", "learner2")}
+    said = {k: f"{sum(m['high'] for m in v)} serious, {sum(m['medium'] for m in v)} medium and {sum(m['low'] for m in v)} small problems "
+               f"in {sum(m['chapters'] for m in v)} chapters of {len(v)} labs" for k, v in rounds.items()}
+    second = [l for l in tests if load("learner2", l) and any(x.get("round") == 2 for x in (load("fixes", l) or {"fixed": []})["fixed"])]
+    reset = {m[1] for f in [*s.glob("reset*.log"), *s.glob("browser_run*.log")] for m in re.finditer(r"✓.* (\S+): Reset lab", f.read_text(errors="replace")) if m[1] in tests}
+    rest = [third(l) for l in tests]
+    t3 = {k: sum(r[k] for r in rest) for k in rest[0]}
+    tried = {k: sum(answers(l)[k] for l in tests) for k in ("right", "right_bad", "wrong", "wrong_bad")}
+    taken = t3["chapters"] + sum(m["chapters"] for v in rounds.values() for m in v)
+    first = [core(load("syllabus", l))[0] for l in tests]
+    after = [core(a)[0] for a in (after_repair(l) for l in tests) if a]
+    for t in tests.values():
+        if "commands" in t:
+            t["commands_ok"] = t["commands"] - t["commands_open"]
+    return {"LABS": n, "CHAPTERS": sum(c for c, _ in size.values()), "TASKS": sum(t for _, t in size.values()), "REPAIRS": len(every),
+            "UNTRUE": sum(x["kind"] == "untrue" for x in every), "COURSES": sum(len(load("syllabus", l)["courses"]) for l in tests),
+            "R_TASKS": share("tasks_passed", "tasks_tested", "tasks"), "R_COMMANDS": share("commands_ok", "commands", "commands"),
+            "R_ALONE": share("alone", "chapters", "chapters"), "R_BREAK": pairs("break", "chapters") + (f" (in {n_app} of them the learner first starts the own app again; Check says how)"
+                                                       if (n_app := sum(t.get("break_app", 0) for t in tests.values())) else ""), "R_BROWSER": pairs("browser", "chapters"),
+            "R_BROWSER_NEW": pairs("browser_ukiyo", "chapters"),
+            "R_LEARNERS": f"Before: {said['learner']}. After the first repairs, other testers took other chapters: {said['learner2']}. "
+                          + ("Those were repaired as well." if len(second) == len(rounds["learner2"]) else f"In {len(second)} of these labs they are repaired as well, in the others the work goes on."),
+            "R_THIRD": f"{t3['chapters']} chapters, {t3['first']} of {t3['tasks']} tasks solved at the first try from the lesson alone. Found: {t3['high']} serious, "
+                       f"{t3['medium']} medium and {t3['low']} small problems.",
+            "TAKEN": taken,
+            "R_ANSWERS": f"{tried['right']} right answers written in other ways ({tried['right_bad']} were refused before the repairs) and {tried['wrong']} wrong ones "
+                         f"({tried['wrong_bad']} were accepted before the repairs).",
+            "R_RESET": f"{len(reset)} of {n} labs",
+            "R_COVERAGE": f"{sum(first) / len(first):.0f}% of the core topics before, {sum(after) / len(after):.0f}% after ({len(after)} of {n} labs checked again)" if after
+            else f"{sum(first) / len(first):.0f}% of the core topics",
+            "READY": sum(x["tone"] == "ok" for x in state.values()), "GAPS": sum(x["tone"] == "gaps" for x in state.values()),
+            "NOT_READY": sum(x["tone"] == "no" for x in state.values())}
+
+
+def main(folder: str, first: str = "", last_page: str = "") -> None:
+    s, verdicts = Path(folder), json.loads((DATA / "verdicts.json").read_text()) if (DATA / "verdicts.json").is_file() else {}
+    titles, state, tests, size = {}, {}, {}, {}
+    for _, labs in GROUPS:
+        for lab in labs:
+            y = yaml.safe_load((LABS / lab / "lab.yaml").read_text())
+            titles[lab] = y["title"]
+            tasks = sum(len(c.get("tasks") or []) for c in y["chapters"])
+            size[lab] = (len(y["chapters"]), tasks)
+            t = tests[lab] = results(lab, s)
+            fix, two, v = load("fixes", lab), marks(load("learner2", lab)), verdicts.get(lab, {})
+            if v.get("commands_seen") and "commands" in t:  # every remaining one was looked at: a failure the lesson shows on purpose
+                t["commands_open"] = 0
+            share, *_ = core(after_repair(lab) or load("syllabus", lab))
+            kinds = Counter(x["kind"] for x in fix["fixed"]) if fix else {}
+            fixed = [f"{n} {SAID[k][0 if n == 1 else 1]}" for k, n in sorted(kinds.items(), key=lambda i: (list(SAID).index(i[0]) if i[0] in SAID else 99)) if k in SAID]
+            works = t.get("test_ok") and t.get("alone") == t.get("chapters") and (not two or two["high"] == 0 or v.get("high_repaired"))
+            tone = v.get("tone") or ("no" if not works else "ok" if share >= 85 else "gaps")
+            state[lab] = {
+                "status": v.get("status") or {"ok": "Ready", "gaps": "Works; topics missing", "no": "Not ready"}[tone], "tone": tone,
+                "size": f"{len(y['chapters'])} chapters, {tasks} tasks",
+                "tasks": f"{t['tasks_passed']} of {t['tasks_tested']}" if t.get("tasks_tested") else "",
+                "commands": f"{t['commands'] - t['commands_open']} of {t['commands']}" if "commands" in t else "",
+                "versions": v.get("versions") or "; ".join(f"{x['what']} {x['to']}" for x in (fix or {}).get("versions", [])[:3]),
+                "text": v.get("text") or ((load("learner2", lab) or load("learner", lab) or {}).get("why", "")), "fixed": [*v.get("fixed", []), *fixed], "left": v.get("left", [])}
+    old = json.loads((DATA / "summary.json").read_text()) if (DATA / "summary.json").is_file() else {}
+    old |= {"titles": titles, "state": state, "tests": tests, "numbers": {**numbers(tests, size, s, state), **verdicts.get("_words", {})}}
+    old.setdefault("date", "24 December 2026")
+    old["first_page"] = Path(first).read_text() if first else old.get("first_page", "{{LAB_TABLE}}")
+    old["last_page"] = Path(last_page).read_text() if last_page else old.get("last_page", "")
+    (DATA / "summary.json").write_text(json.dumps(old, indent=1, ensure_ascii=False))
+    print({k: sum(x["tone"] == k for x in state.values()) for k in ("ok", "gaps", "no")}, "labs;", sum(len((load("fixes", l) or {"fixed": []})["fixed"]) for l in titles), "repairs")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    main(a[0], *(a[a.index(k) + 1] if k in a else "" for k in ("--first", "--last")))

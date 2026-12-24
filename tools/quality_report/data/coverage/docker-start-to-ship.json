@@ -1,0 +1,250 @@
+{
+ "lab": "docker-start-to-ship",
+ "topics": [
+  {
+   "topic": "What a container is, how it differs from a virtual machine, and where containers came from",
+   "before": "covered",
+   "now": "covered",
+   "where": "00-why-containers.md: Your first container; Containers and virtual machines; Before containers: ships loaded by hand; The story of Docker",
+   "why": ""
+  },
+  {
+   "topic": "Installing Docker on your own computer (Docker Desktop on Mac and Windows, Docker Engine on Linux)",
+   "before": "partly",
+   "now": "covered",
+   "where": "00-why-containers.md: Docker on your own computer",
+   "why": "Docker's own commands for Ubuntu, the steps for Mac and Windows, and two commands that check the result; it can run only on the learner's own computer."
+  },
+  {
+   "topic": "Running, listing, stopping, starting and removing containers, and reading their logs",
+   "before": "covered",
+   "now": "covered",
+   "where": "00-why-containers.md: Your first container; Busboard in a container; Stop, start, remove; Your turn: run the board in a container; 16-logs.md: Reading logs",
+   "why": ""
+  },
+  {
+   "topic": "Opening a shell inside a container: docker run -it, docker exec -it, attach",
+   "before": "partly",
+   "now": "covered",
+   "where": "03-debugging.md: A shell inside the container",
+   "why": "The learner opens a shell in a running container and in a new one, and sees what stays after exit in each; docker attach is only explained, and there is no task for it."
+  },
+  {
+   "topic": "What a container is made of: namespaces, cgroups and the parts of Docker",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-namespaces-cgroups.md: One process, two process numbers; Namespaces: each container's own view; Cgroups: how much a container may use; Your turn: a box with limits; 00-why-containers.md: Go deeper: what docker run really did",
+   "why": ""
+  },
+  {
+   "topic": "Images: layers, history, tags and digests",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-images-are-layers.md: The history of an image; A stack of files; Open an image with tar; Tags move, digests do not; Your turn: pin the base image; Your turn: which layer is Python?",
+   "why": ""
+  },
+  {
+   "topic": "Finding out why a container fails: exit codes, logs, inspect",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-debugging.md: The routine; Board 1: read what it said; Board 2: it runs, so why the silence?; Your turn: fix board 1; Your turn: fix board 2, and say why",
+   "why": ""
+  },
+  {
+   "topic": "Keeping data: named volumes, bind mounts, read-only and in-memory mounts",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-volumes.md: Losing the stops; Three places to keep files; Your turn: a database that survives; A read-only container; Your turn: read-only, with a tmpfs",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Publishing ports, container networks and finding containers by name",
+   "before": "covered",
+   "now": "covered",
+   "where": "00-why-containers.md: Busboard in a container; 10-networking.md: Docker's networks; Your turn: a network for Busboard; One container on two networks; Your turn: one door in",
+   "why": ""
+  },
+  {
+   "topic": "Writing a first Dockerfile, the build context and .dockerignore",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-first-dockerfile.md: A Dockerfile, line by line; Your turn: write the Dockerfile and build it; What did the build ship?; .dockerignore; Your turn: a .dockerignore",
+   "why": ""
+  },
+  {
+   "topic": "Fast builds: the order of instructions, the layer cache and cache mounts",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-layer-cache.md: How the cache decides; Your turn: a code change without pip; A cache that is not in the image; Your turn: a cache mount for pip",
+   "why": ""
+  },
+  {
+   "topic": "CMD and ENTRYPOINT, in their exec and shell forms",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-pid1-signals.md: Why process 1 is special; Your turn: a stop in a fraction of a second; A program and its arguments: ENTRYPOINT with CMD",
+   "why": "The learner builds an image with both, runs it with and without arguments and with --entrypoint, and turns a CMD from the shell form into the exec form in a task; ENTRYPOINT itself has no task."
+  },
+  {
+   "topic": "Process 1, stop signals, zombies and an init process",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-pid1-signals.md: How docker stop works; Your turn: a stop in a fraction of a second; The feed worker, orphans and zombies; Find the zombies; Your turn: an init for the feed worker",
+   "why": ""
+  },
+  {
+   "topic": "Settings from outside the image: environment variables, env files and build arguments",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-configuration.md: Where a container's environment comes from; Your turn: defaults in the image; Build arguments and labels; Your turn: stamp the version; 23-ship.md: To another machine: what travels, and what stays",
+   "why": ""
+  },
+  {
+   "topic": "Multi-stage builds for small images, and a test stage",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-multi-stage.md: Stages; A stage that only checks; Your turn: a builder and a slim runtime; Your turn: tests inside the build",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Choosing a base image: slim, Alpine, distroless, scratch, hardened",
+   "before": "partly",
+   "now": "covered",
+   "where": "09-multi-stage.md: Weigh the single-stage image; Your turn: a builder and a slim runtime; Smaller bases: Alpine, distroless, scratch",
+   "why": "Doubtful: the learner moves Busboard from the full to the slim image, weighs the Debian and the Alpine layer, sees a Debian program fail on Alpine and an image that has no shell; distroless and hardened images are only explained."
+  },
+  {
+   "topic": "Putting apps in several languages into images, including a front end with a build step",
+   "before": "partly",
+   "now": "partly",
+   "where": "06-layer-cache.md: Go deeper: sharing the cache, and what --no-cache does; 09-multi-stage.md: Go deeper: wheels, compiled languages and debug images",
+   "why": "Every program that the learner packs is Python; Node, Go and Java get a few sentences on the order of their COPY lines, and there is no front end with a build step."
+  },
+  {
+   "topic": "Docker Compose: several services described in one file",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-compose.md: A Compose file; Your turn: all of Busboard in one file; Working with a running project; Your turn: tidy the file",
+   "why": ""
+  },
+  {
+   "topic": "Health checks and starting services in the right order",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-healthchecks.md: Healthchecks; Your turn: three healthchecks; Your turn: wait for healthy",
+   "why": ""
+  },
+  {
+   "topic": "Databases and caches in containers: first-run scripts, migrations, persistence",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-volumes.md: Your turn: a database that survives; 13-postgres-redis.md: The script that did nothing; Migrations, as a job; Your turn: route 7 by migration; A migration with a mistake; Your turn: a cache that survives a crash",
+   "why": ""
+  },
+  {
+   "topic": "The development loop: live reload, override files, Compose Watch, profiles",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-dev-loop.md: Two files, merged; Compose Watch; Your turn: an edit, live in a second; Profiles and include; Your turn: tools behind a profile",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Attaching a debugger to a program in a container, and Dev Containers",
+   "before": "partly",
+   "now": "partly",
+   "where": "14-dev-loop.md: Go deeper: ignore rules, attach and debugging",
+   "why": "The lowest kind of partly: one sentence says how an editor attaches to debugpy in a container and what Dev Containers are; nothing is run."
+  },
+  {
+   "topic": "A reverse proxy in front, and several copies of a service behind it",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-compose.md: Your turn: all of Busboard in one file; 22-prod-compose.md: More than one copy of a service; Your turn: two copies of the API; Updating a running service",
+   "why": ""
+  },
+  {
+   "topic": "Restart policies, memory and CPU limits",
+   "before": "covered",
+   "now": "covered",
+   "where": "00-why-containers.md: A container that comes back by itself; 01-namespaces-cgroups.md: Your turn: a box with limits; 15-restarts-limits.md: Limits in Compose; Your turn: a ceiling for everyone; Restart policies; Your turn: the worker that comes back",
+   "why": ""
+  },
+  {
+   "topic": "Running with less power: non-root user, read-only files, dropped capabilities",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-lock-down.md: What the API can do today; Four settings; Your turn: lock the API down; Your turn: the docker group is root",
+   "why": ""
+  },
+  {
+   "topic": "Secrets during a build and at run time",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-secrets.md: Your turn: recover the token; Secrets done right; Your turn: no copies left; The database has a password too",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Scanning images for known vulnerabilities, and the software bill of materials",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-supply-chain.md: Scan the API; Your turn: nothing left that has a fix; A software bill of materials; Your turn: Busboard's bill of materials",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Signing images, provenance, and refusing unsigned images",
+   "before": "partly",
+   "now": "partly",
+   "where": "19-supply-chain.md: Go deeper: attestations, signing and keeping scans current; 21-bake.md: One tag, several CPUs",
+   "why": "The provenance entries of a pushed image are shown and explained, and one sentence says what cosign is for; nothing is signed, verified or refused."
+  },
+  {
+   "topic": "How registries work: names, pushing, manifests, running your own, deploying by digest",
+   "before": "covered",
+   "now": "covered",
+   "where": "20-registries.md: Image names, in full; Your turn: your own registry; What a registry stores; Your turn: production by digest",
+   "why": ""
+  },
+  {
+   "topic": "Publishing to a hosted registry: account, access token, docker login, private repository",
+   "before": "partly",
+   "now": "covered",
+   "where": "20-registries.md: A registry that asks for a password; On your own computer: Docker Hub and GitHub",
+   "why": "Doubtful: sign-in, push, pull and sign-out run against the learner's own registry with a password, and the learner finds where the password is kept; the account, the token and the private repository at Docker Hub and GitHub are exact steps for the learner's own computer."
+  },
+  {
+   "topic": "Images for more than one kind of CPU, Buildx and Bake",
+   "before": "covered",
+   "now": "covered",
+   "where": "21-bake.md: Bake: builds as a file; Your turn: one command, three images; One tag, several CPUs; Your turn: the web front for two CPUs",
+   "why": ""
+  },
+  {
+   "topic": "A CI pipeline that builds, tests, scans and pushes the image",
+   "before": "partly",
+   "now": "partly",
+   "where": "19-supply-chain.md: Go deeper: attestations, signing and keeping scans current; 21-bake.md: Go deeper: Bake and Compose, CI caches, and the image store; 23-ship.md: On a real server: ssh, rsync and docker context",
+   "why": "The lowest kind of partly: single sentences say what a pipeline would do; there is no workflow file, and nothing runs by itself."
+  },
+  {
+   "topic": "Putting the release on another machine: a server or a cloud service",
+   "before": "partly",
+   "now": "partly",
+   "where": "23-ship.md: To another machine: what travels, and what stays; On a real server: ssh, rsync and docker context",
+   "why": "Close to covered: the learner does the whole move (what travels, new secrets, both images pulled by digest, started and checked), but the other machine is a second folder on the same Docker; ssh, rsync and docker context are only to read, and no cloud service is there (the author says covered)."
+  },
+  {
+   "topic": "Docker Swarm",
+   "before": "missing",
+   "now": "missing",
+   "where": "15-restarts-limits.md: Limits in Compose; 18-secrets.md: Go deeper: a new token, SSH mounts, env secrets and Swarm",
+   "why": "Only named, with one sentence on how it keeps secrets; left out on purpose, the course goes on to Kubernetes."
+  },
+  {
+   "topic": "A first look at Kubernetes",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "23-ship.md: What Docker alone does not do; kubernetes-from-zero: 09-probes.md, 13-autoscaling.md, 15-gateway.md",
+   "why": "The last chapter says what an orchestrator adds and names the LabBox course Kubernetes from zero, which teaches it with the same Busboard."
+  }
+ ]
+}

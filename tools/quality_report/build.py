@@ -5,11 +5,15 @@
 data/syllabus/<lab>.json   the comparison with the five best courses found on the internet
 data/learner/<lab>.json    a first-time learner's report on the chapters they took (before the repairs)
 data/learner2/<lab>.json   the same by another learner on other chapters, after the repairs
+data/learner3/<lab>.<job>.json   the same for every chapter that nobody had taken yet (third round)
+data/answers/<lab>.json    every task of the other chapters, tried with many right and many wrong answers (fourth round)
 data/fixes/<lab>.json      what was repaired, what was not, and why
-data/summary.json          totals of the automatic tests, spend, and the texts of the first page
+data/coverage/<lab>.json   the comparison made again after the repairs, by an agent that did not write them
+data/summary.json          totals of the automatic tests, spend, and the texts of the first page (summarize.py fills it)
 """
 import html
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -41,6 +45,21 @@ def core(s: dict) -> tuple[float, list[dict], list[dict]]:
     return share, [t for t in topics if t["ours"] == "missing"], [t for t in topics if t["ours"] == "partly"]
 
 
+def after_repair(lab: str) -> dict | None:
+    """The comparison with the best courses after the repairs: the same topics, judged again."""
+    if not (a := load("coverage", lab)):
+        return None
+    syl, now = load("syllabus", lab), {t["topic"]: t["now"] for t in a["topics"]}
+    return {**syl, "topics": [{**t, "ours": now.get(t["topic"], t["ours"])} for t in syl["topics"]]}
+
+
+def open_gaps(lab: str) -> list[tuple[str, str]]:
+    """What COURSE_GAPS.md still lists as missing for a lab (its ticked entries were added): (what, size)."""
+    text = (HERE.parents[1] / "COURSE_GAPS.md").read_text()
+    part = next((p for p in re.split(r"\n(?=### )", text) if f"(`{lab}`)" in p.split("\n")[0]), "")
+    return re.findall(r"^- \[ \] \*\*(.+?)\*\* \((.+?)\)", part, re.M)
+
+
 def marks(r: dict | None) -> dict | None:
     if not r:
         return None
@@ -51,6 +70,33 @@ def marks(r: dict | None) -> dict | None:
     return {"theory": (avg("clarity") + avg("depth") + avg("interest")) / 3, "clarity": avg("clarity"), "depth": avg("depth"), "interest": avg("interest"),
             "task": avg("task"), "high": sev("high"), "medium": sev("medium"), "low": sev("low"), "chapters": len(ch),
             "first": sum(bool(t.get("first_try")) for t in tasks), "tasks": len(tasks), "verdict": r["world_class"].split(".")[0].split(",")[0].strip().lower()}
+
+
+def third(lab: str) -> dict:
+    """The third round's learners took every chapter that was left: how many tasks went at the first try, what they found."""
+    ch = [c for f in sorted((DATA / "learner3").glob(f"{lab}.*.json")) for c in json.loads(f.read_text())["chapters"]]
+    tasks, problems = [t for c in ch for t in c.get("tasks", [])], [p for c in ch for p in c.get("problems", [])]
+    return {"chapters": len(ch), "tasks": len(tasks), "first": sum(bool(t.get("first_try")) for t in tasks),
+            **{s: sum(p.get("severity") == s for p in problems) for s in ("high", "medium", "low")}}
+
+
+def answers(lab: str) -> dict:
+    """Right answers that look different from ours, and wrong ones, tried against Check by the third and the fourth round:
+    how many, and how many of them it judged wrongly before the repairs."""
+    n = {"right": 0, "right_bad": 0, "wrong": 0, "wrong_bad": 0}
+    for f in sorted((DATA / "learner3").glob(f"{lab}.*.json")):
+        for c in json.loads(f.read_text())["chapters"]:
+            for many, one, good, bad, ok in (("different_answers", "different_answer", "right", "right_bad", "accepted"),
+                                             ("wrong_answers", "wrong_answer", "wrong", "wrong_bad", "refused")):
+                tried = [x for x in (c.get(many) or [c.get(one)]) if isinstance(x, dict)]
+                n[good] += len(tried)
+                n[bad] += sum(not x.get(ok) for x in tried)
+    for t in (load("answers", lab) or {"tasks": []})["tasks"]:
+        n["right"] += t.get("right_tried", 0)
+        n["right_bad"] += t.get("right_refused_before_repair", 0)
+        n["wrong"] += t.get("wrong_tried", 0)
+        n["wrong_bad"] += t.get("wrong_accepted_before_repair", 0)
+    return n
 
 
 def pct_class(v: float) -> str:
@@ -79,23 +125,24 @@ def main(out: str) -> None:
     titles = s["titles"]
     rows, details = [], []
     for group, labs in GROUPS:
-        rows.append(f"<tr class='group'><td colspan='8'>{e(group)}</td></tr>")
+        rows.append(f"<tr class='group'><td colspan='9'>{e(group)}</td></tr>")
         details.append(f"<h3>{e(group)}</h3>")
         for lab in labs:
             syl, one, two, fix = load("syllabus", lab), marks(load("learner", lab)), marks(load("learner2", lab)), load("fixes", lab)
-            state = s["state"].get(lab, {})
-            share, missing, partly = core(syl)
+            state, tried = s["state"].get(lab, {}), answers(lab)
+            before, *_ = core(syl)
+            share, missing, partly = core(again) if (again := after_repair(lab)) else core(syl)
             now = two or one
             status, tone = state.get("status", "not tested"), state.get("tone", "no")
             colour = {"ok": "green", "gaps": "amber", "no": "red"}[tone]
             rows.append(
                 f"<tr><td><b>{e(titles[lab])}</b><br><span class='small'>{e(state.get('size', ''))}</span></td>"
-                f"<td class='{pct_class(share)}'>{share:.0f}%</td>"
+                f"<td class='{pct_class(share)}'>{f'{before:.0f}% &rarr; ' if again else ''}{share:.0f}%</td>"
                 f"<td>{one['theory']:.1f}{' &rarr; <b>%.1f</b>' % two['theory'] if two else ''}</td>"
                 f"<td>{one['task']:.1f}{' &rarr; <b>%.1f</b>' % two['task'] if two else ''}</td>"
-                f"<td>{e(state.get('tasks', ''))}</td><td>{e(state.get('commands', ''))}</td><td>{e(state.get('versions', ''))}</td>"
+                f"<td>{e(state.get('tasks', ''))}</td><td>{f'{tried["right"]} + {tried["wrong"]}' if tried['right'] else ''}</td><td>{e(state.get('commands', ''))}</td><td>{e(state.get('versions', ''))}</td>"
                 f"<td class='{colour}'>{e(status)}</td></tr>")
-            gaps = "".join(f"<li><b>{e(g['what'])}</b> <span class='small'>({e(g['size'])})</span></li>" for g in syl["gaps_to_fix"])
+            gaps = "".join(f"<li><b>{e(what)}</b> <span class='small'>({e(how)})</span></li>" for what, how in open_gaps(lab))
             best = ", ".join(f"{e(c['name'])} ({e(c['platform'])})" for c in syl["courses"])
             fixed = "".join(f"<li>{e(x)}</li>" for x in state.get("fixed", []))
             left = "".join(f"<li>{e(x)}</li>" for x in state.get("left", []))
@@ -104,15 +151,22 @@ def main(out: str) -> None:
                 f"<p>{e(state.get('text', ''))}</p>"
                 + (f"<p><b>Repaired tonight</b></p><ul>{fixed}</ul>" if fixed else "")
                 + (f"<p><b>Still open</b></p><ul>{left}</ul>" if left else "")
-                + f"<p><b>What the best courses teach and this one does not (your decision, nothing was added)</b></p><ul>{gaps}</ul>"
+                + f"{f'<p><b>What the best courses teach and this one does not yet (your decision)</b></p><ul>{gaps}</ul>' if gaps else ''}"
                 f"<p class='small'>Compared with: {best}. Core topics covered: {share:.0f}%. "
                 f"{len(fix['fixed']) if fix else 0} repairs in this lab.</p></div>")
     page = (f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>LabBox quality report</title><style>{CSS}</style></head><body>"
             f"<h1>LabBox quality report</h1><p class='sub'>{e(s['date'])} · For Telusko management · Every lab, every chapter, every task</p>"
             + s["first_page"].replace("{{LAB_TABLE}}",
                                       "<table><tr><th>Lab</th><th>Topics of the best courses it teaches</th><th>Theory, out of 5</th><th>Tasks, out of 5</th>"
-                                      "<th>Tasks that work</th><th>Lesson commands that work</th><th>Versions</th><th>Result</th></tr>" + "".join(rows) + "</table>")
+                                      "<th>Tasks that work</th><th>Other right answers + wrong answers tried</th><th>Lesson commands that work</th><th>Versions</th><th>Result</th></tr>" + "".join(rows) + "</table>")
             + "<h2>Lab by lab</h2>" + "".join(details) + s["last_page"] + "</body></html>")
+    sizes = [how for labs in GROUPS for lab in labs[1] for _, how in open_gaps(lab)]
+    chapters, several, steps = (sum(how == k for how in sizes) for k in ("a chapter", "several chapters", "a step"))
+    words = {**s.get("numbers", {}), "CHAPTERS_OPEN": f"{chapters} chapters, {several} subjects that need several chapters, and {steps} smaller steps"}
+    for _ in range(2):  # a text of its own may hold a number too
+        page = re.sub(r"\{\{(\w+)\}\}", lambda m: str(words.get(m[1], m[0])), page)
+    if left := sorted(set(re.findall(r"\{\{\w+\}\}", page))):
+        print("no value yet for", ", ".join(left))
     assert "\u2014" not in page, "em dash in the report"
     Path(out).write_text(page)
     print(f"{out}: {len(page) // 1024} KB")
