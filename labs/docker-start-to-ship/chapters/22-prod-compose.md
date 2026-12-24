@@ -113,16 +113,16 @@ docker compose exec web nslookup -type=a api | grep -A1 Name
 
 ```text
 20 requests:
-     18 "served_by":"4de062dd4822"
-      2 "served_by":"849c4b73fa01"
+      2 "served_by":"22b13e648638"
+     18 "served_by":"6f99a59d0577"
 200 requests:
-    100 "served_by":"4de062dd4822"
-    100 "served_by":"849c4b73fa01"
+    100 "served_by":"22b13e648638"
+    100 "served_by":"6f99a59d0577"
 nginx workers: 16
 Name:   api
-Address: 10.251.0.6
+Address: 10.251.1.2
 Name:   api
-Address: 10.251.0.5
+Address: 10.251.1.3
 ```
 
 200 requests go half to one copy and half to the other. nginx found two addresses behind the name `api` (the last lines), and
@@ -188,7 +188,7 @@ docker compose up -d --wait 2>&1 | grep -E "api-[12] Healthy|rror"
 276722743bd83bfab204cb8a01bbd6802bbd69f2ac55639d264919edc90ea951
 answers by HTTP code:
     250 200
-8
+9
  Container busboard-api-1 Healthy
  Container busboard-api-2 Healthy
  Container busboard-api-1 Healthy

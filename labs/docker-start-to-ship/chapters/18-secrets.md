@@ -233,7 +233,7 @@ Compose calls `feed` Healthy all the same. The service has no health check (chap
 container started. Its log tells the truth: it stops at once, and is started again and again.
 :::
 
-:::step{type=task task=no_leak title="Your turn: no copies left" file="18-secrets/compose.yaml" line="73-80"}
+:::step{type=task task=no_leak title="Your turn: no copies left" file="18-secrets/compose.yaml" line="74-81"}
 The feed's token is called `feed_token`. Its file is `18-secrets/secrets/feed_token.txt`, outside the feed's build folder. Three
 things must become true:
 

@@ -1370,6 +1370,48 @@
    "now": "The real output of the new image in both places, the date of the list, and a sentence that says why the numbers are a little higher when the image is built later. The task, its check and the 53 findings after the repair are the same",
    "kind": "version",
    "round": 2
+  },
+  {
+   "where": "chapters/23-ship.md, step 'On a real server: ssh, rsync and docker context'",
+   "was": "The recipe for a real server put .env into the project's own folder, where it turns every plain docker compose into a production start; it deployed without trying the migration first; it said that up replaces every service that has changed, although Compose does not look into mounted files; and it did not say how people reach the board",
+   "now": "The .env is written once on the server and stays there. Each release is three commands: write the digests, rsync, and on the server pull, run --rm migrate, up (tried with a broken migration: exit 1, the API containers stay, the board answers). A new web/nginx.conf needs --force-recreate web (tried: neither up -d nor nginx -s reload takes it, because rsync puts a new file in the old one's place). A name and HTTPS with a reverse proxy, and port 8080 only for the server itself",
+   "kind": "untrue",
+   "round": 3
+  },
+  {
+   "where": "chapters/17-lock-down.md (new step 'What the web front can reach'), mission and recap; chapters/10-networking.md:250-254; solution/17-lock-down/compose.yaml, starter and solution of 18 to 23 (compose.yaml); chapters/18-secrets.md (line numbers); lab.yaml (minutes)",
+   "was": "Chapter 10 says that the web front should not even know the database's name, but in every Compose file up to the release web could reach db, and the cache, which asks for no password",
+   "now": "The learner looks out of the web front (db open, cache answers +PONG and says it holds 41 keys) and gives it a network of its own: networks: [front] for web, [front, default] for api, nothing for the others. From chapter 18 on the files have it, so release 1.0 has it too. Chapter 10 says where it comes. Tried: from a folder with one network to one with two and back, the board works each time; no check depends on the network",
+   "kind": "untrue",
+   "round": 3
+  },
+  {
+   "where": "chapters/20-registries.md, step 'On your own computer: Docker Hub and GitHub'",
+   "was": "The commands for the learner's own computer tagged busboard-api:1.0, an image that is not there: No such image",
+   "now": "docker pull busybox:1.38 first, then the tag and the push of YOURNAME/box:1.0.0 (the same for ghcr.io)",
+   "kind": "stuck",
+   "round": 3
+  },
+  {
+   "where": "chapters/23-ship.md, step 'To another machine: what travels, and what stays'",
+   "was": "Only the API and the feed were pulled by digest. Postgres, Redis and nginx came by their tags, so the depot could get other images than the ones that were tested, while the chapter says that only a digest names what was tested",
+   "now": "Compose writes all digests itself: config --lock-image-digests makes compose.lock.yaml (2 seconds in the lab machine, also for the backup job), and the depot starts with it. The text says that a real release writes it before the checklist",
+   "kind": "untrue",
+   "round": 3
+  },
+  {
+   "where": "chapters/23-ship.md, the same step, the block with the secrets",
+   "was": "A second press on Run wrote a new password that the database does not know; migrate then ended with an error",
+   "now": "The password is made only when there is none ([ -f FILE ] ||), and the text says why. Tried: pressed twice, everything stays healthy",
+   "kind": "stuck",
+   "round": 3
+  },
+  {
+   "where": "chapters/20-registries.md, first lines of the step 'On your own computer: Docker Hub and GitHub'",
+   "was": "'This machine reaches none' (no registry on the internet), against chapter 9, which says that it reaches only Docker Hub",
+   "now": "It says what is true (tried): this machine reaches Docker Hub, also for a push, but no other registry; the reason to do it at home is that the token would lie readable on a computer that is not yours",
+   "kind": "untrue",
+   "round": 3
   }
  ],
  "not_fixed": [
@@ -1433,6 +1475,12 @@
    "test_lab": "✓ docker-start-to-ship: starter fails every task, solution passes every task (all 24 chapters in one machine, on the image that was built again on 25 December, 776 s, exit 0: 24 starters 0/2, 24 solutions 2/2). After it only lesson texts changed (chapters 19 and 23).",
    "cmds": "All 24 chapters in the order of the course, in two blocks with one machine each. Chapters 0 to 11: \"docker-start-to-ship: 176 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 768/975 = 79%\". Chapters 11 to 23: \"docker-start-to-ship: 131 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 1025/1192 = 86%\". Check says \"all 2 tasks pass\" at the end of every chapter, in chapter 23 after the learner has moved the release to the other folder and back. The four to look at are the same as in round 1 and no faults: two errors that the lesson shows on purpose, and two places where the runner already has the finished code (chapters 18 and 19). Besides that, 15 changed chapters were each run alone on a fresh machine, as for a learner who jumps into them (prod-compose, ship, supply-chain, secrets, registries, postgres-redis, debugging, pid1-signals, bake, multi-stage, compose, networking, images-are-layers, dev-loop, why-containers): Check passes at the end of each.",
    "answers_tried_by_hand": "Every check that changed, with right answers in other forms and with wrong ones: chapter 1 (17 answers), 2 (7), 10 (10 scripts), 13 (17 migration jobs), 17 (9 answers), 18 (the token and the image), 19 (Syft by version, by digest, by a variable, latest, no version, and an image in which only pip's list was deleted). All judged right. The new password file was tried in all mixtures that an existing learner can have (new file with old code, old file with new code, both new), and with a wrong password."
+  },
+  "round_3": {
+   "validate": "✓ docker-start-to-ship, 1 of 1 labs valid (strict, 25 December, after the last change)",
+   "test_lab": "✓ docker-start-to-ship: starter fails every task, solution passes every task (chapters networking, lock-down, secrets, supply-chain, registries, bake, prod-compose and ship: 8 starters 0/2, 8 solutions 2/2)",
+   "cmds": "Chapters 16 to 23 one after the other in one machine: \"docker-start-to-ship: 79 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 628/740 = 85%\". Chapter 23 alone on a fresh machine: \"docker-start-to-ship: 12 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 171/186 = 92%\". Check passes after every chapter. The two to look at are the known ones (chapters 18 and 19: the runner already has the finished code). In chapter 17 the same holds for the first command of the new step: its output from before the change was captured by hand.",
+   "by_hand": "One network and two, back and forth between the folders of chapters 17 and 19: the board works each time. At the depot: a new nginx.conf brought by a rename (up -d and nginx -s reload keep the old one, --force-recreate web takes the new one), a broken migration (exit 1, the same API containers go on), Run pressed twice, the first release on empty volumes with the migration first."
   }
  },
  "quiz": {
@@ -1453,5 +1501,18 @@
   "The database password became a secret in the files of chapters 19 to 23 with the same value as before (busboard), so the volumes of existing learners go on working.",
   "Chapter 0 has the installation as a concept step near its end, and one half sentence at the start points to it: the course itself needs no installation.",
   "Six minutes values were raised (0, 3, 7, 9, 20, 23); no chapter is above 60, and estimated_minutes is their sum, 1235."
- ]
+ ],
+ "checker_was_wrong": [
+  {
+   "what": "Point 6: this machine can fetch from Docker Hub, but not push",
+   "evidence": "docker push of a tagged busybox is answered by Docker Hub itself with 'denied: requested access to the resource is denied', because nobody is signed in; docker info shows the package proxy for the engine, and registry-1.docker.io and auth.docker.io answer. Only other registries (ghcr.io) are out of reach. The lesson says this now",
+   "round": 3
+  },
+  {
+   "what": "Point 5, in part: the grep hides the message",
+   "evidence": "It lets through 'Container depot-migrate-1 Error service \"migrate\" didn't complete successfully: exit 1'; only the reason (the password) stands in the log alone. The block is repaired anyway",
+   "round": 3
+  }
+ ],
+ "idea_not_used": "A docker:dind container as the depot: the official page of the image says that --privileged is required for Docker-in-Docker, which the order excludes."
 }

@@ -12,8 +12,8 @@ it cannot change, no capabilities, and no way to gain any. And you learn the mos
 Docker itself, by using it.
 
 :::mission
-Look at what the API can do as it is, lock it down with four settings and stay healthy, then read a file only root may
-read, without being root.
+Look at what the API can do as it is, lock it down with four settings and stay healthy, take the database out of the web
+front's sight, then read a file only root may read, without being root.
 :::
 :::
 
@@ -169,6 +169,71 @@ Put `USER` last, just before `CMD`.
 Press **Check**.
 :::
 
+:::step{type=try title="What the web front can reach" file="17-lock-down/compose.yaml" line="83-95"}
+The four settings limit what strangers can do **inside** a container. The next question is what they could **reach** from there. Think of
+the web front: it is the only container with an open port, so strangers meet it first. Look at Busboard from inside it:
+
+```bash run
+cd /workspace/17-lock-down
+docker compose exec web nc -zv -w 2 db 5432
+docker compose exec web nc -zv -w 2 cache 6379
+docker compose exec web sh -c "printf 'PING\r\nDBSIZE\r\n' | nc -w 1 cache 6379"
+```
+
+```text
+db (10.251.0.3:5432) open
+cache (10.251.0.2:6379) open
++PONG
+:41
+```
+
+The database at least asks for a password. The cache asks for nothing. It answers `+PONG` to everybody, and says that it holds 41 keys:
+the positions of all forty buses, and what the board shows. Whoever breaks into nginx could change them.
+
+The web front needs none of this. It only has to find the API. Chapter 10 had the answer for such a case: a second network, with only the
+API on both. In Compose that takes three small additions to `17-lock-down/compose.yaml`. Under `api` and under `web`, just above
+`depends_on:`, name the networks that they join:
+
+```yaml
+  api:
+    networks: [front, default]
+
+  web:
+    networks: [front]
+```
+
+And at the end of the file, name the new network:
+
+```yaml
+networks:
+  front:
+```
+
+`default` is the network that Compose has made for the project all the time. `db`, `cache`, `migrate` and `feed` have no `networks:` line,
+so they stay on it. Save the file, start Busboard again, and look once more:
+
+```bash run
+cd /workspace/17-lock-down
+docker compose up -d --wait 2>&1 | grep -E "front|rror"
+docker compose exec web nc -zv -w 2 db 5432
+docker compose exec web nc -zv -w 2 cache 6379
+docker compose exec web nc -zv -w 2 api 8080
+curl -s --retry 5 --retry-all-errors localhost:8080/api/deps; echo
+```
+
+```text
+ Network busboard_front Creating
+ Network busboard_front Created
+nc: bad address 'db'
+nc: bad address 'cache'
+api (10.251.1.2:8080) open
+{"db":"ok","cache":"ok"}
+```
+
+For the web front there is no `db` and no `cache` any more, not even as a name. The board does not notice: it has always asked the API,
+and the API is on both networks. From chapter 18 on, these lines stand in Busboard's files.
+:::
+
 :::step{type=history title="When the wall had holes"}
 Containers share the machine's kernel, so a flaw in the kernel or in the container runtime can let a process inside
 reach the machine outside. It has happened:
@@ -308,6 +373,7 @@ You can now:
 - read a container's user and capabilities, and explain Docker's default set of fourteen;
 - run an image as a numbered non-root user with `useradd` and `USER`;
 - lock a service down with `read_only`, `tmpfs`, `cap_drop: [ALL]` and `no-new-privileges`, and keep it healthy;
+- give a service that strangers can reach a network of its own, so that it finds only the one neighbour it needs;
 - explain why the `docker` group, and the Docker socket, are root on the machine, and prove it;
 - tell the story of runc's escapes (2019, 2024, 2025), and why depth and user namespaces matter.
 

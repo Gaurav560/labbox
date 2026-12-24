@@ -11,7 +11,7 @@ language: bash
 track: devops
 tags: [docker, containers, compose, devops]
 level: beginner
-estimated_minutes: 1235
+estimated_minutes: 1240
 story:
   company: Busboard
   character: { name: Busboard, role: "The live arrivals board of Varunpur City Bus" }
@@ -554,7 +554,7 @@ chapters:
   - id: lock-down
     title: Locking the container down
     file: chapters/17-lock-down.md
-    minutes: 50
+    minutes: 55
     folder: 17-lock-down
     setup: ["sh", "/lab/setup/17-lock-down.sh"]
     tasks:

@@ -67,6 +67,7 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       LOG_FORMAT: json
+    networks: [front, default]
     depends_on:
       migrate: { condition: service_completed_successfully }
       cache: { condition: service_healthy }
@@ -97,12 +98,17 @@ services:
       - ./web/html:/usr/share/nginx/html:ro
     ports:
       - "8080:8080"
+    networks: [front]
     depends_on:
       api: { condition: service_healthy }
 
 volumes:
   db-data:
   cache-data:
+
+# The web front shares this network with the API and with nobody else. Every service without networks: is on the default one.
+networks:
+  front:
 
 secrets:
   feed_token:

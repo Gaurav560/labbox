@@ -249,7 +249,8 @@ Press **Check**.
 :::step{type=try title="One container on two networks"}
 Everything on `busnet` can talk to everything else on it. Soon that is too much: in chapter 11 a web front joins Busboard. It has to
 reach the API, and it has no business with the database. If somebody breaks into the web front, the database should not even
-have a name there.
+have a name there. (Compose begins with one network for everything. In chapter 17, when you lock Busboard down, the web front gets a
+network of its own there too.)
 
 The answer is a second network, with one container on both. A ticket office has a counter and a safe. People on the street reach the
 counter, and only the counter reaches the safe:

@@ -422,17 +422,20 @@ must have TLS. Here nothing leaves the machine.
 :::
 
 :::step{type=concept title="On your own computer: Docker Hub and GitHub"}
-The commands are the same for a registry on the internet. This machine reaches none, so try this on your own computer. (Chapter 0 shows how
-to install Docker there.)
+The commands are the same for a registry on the internet. Try them on your own computer. (Chapter 0 shows how to install Docker there.) This
+machine reaches Docker Hub too, but your token would then lie on a computer that is not yours, and you have just seen how readable it is. Other
+registries, such as GitHub's, it does not reach at all. For a first try any small image will do. Here it is busybox, and it goes to your
+account under a new name, `box`.
 
 **Docker Hub.** Make a free account at hub.docker.com; it has room for as many public repositories as you like, and for one private one. Then
 get a token: in Docker Home, choose your picture, **Account settings**, **Personal access tokens**, **Generate new token**, with an end date and the
 permission **Read & Write**. The token is shown only once. Then, with your own name instead of YOURNAME:
 
 ```bash
-docker login -u YOURNAME                                    # paste the token at "Password:"
-docker tag busboard-api:1.0 YOURNAME/busboard-api:1.0.0     # no registry in the name: Docker Hub
-docker push YOURNAME/busboard-api:1.0.0
+docker login -u YOURNAME                          # paste the token at "Password:"
+docker pull busybox:1.38
+docker tag busybox:1.38 YOURNAME/box:1.0.0        # no registry in the name: Docker Hub
+docker push YOURNAME/box:1.0.0
 ```
 
 A repository that does not exist yet is created by the push, public or private as your account's settings say. If it must be private, create
@@ -444,8 +447,9 @@ in the variable `CR_PAT`:
 
 ```bash
 echo $CR_PAT | docker login ghcr.io -u YOURNAME --password-stdin
-docker tag busboard-api:1.0 ghcr.io/yourname/busboard-api:1.0.0     # small letters only
-docker push ghcr.io/yourname/busboard-api:1.0.0
+docker pull busybox:1.38
+docker tag busybox:1.38 ghcr.io/yourname/box:1.0.0        # small letters only
+docker push ghcr.io/yourname/box:1.0.0
 ```
 
 The first push makes a private package. In its settings you can make it public, or say who may read it. A server gets a token of its own,

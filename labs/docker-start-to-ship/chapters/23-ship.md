@@ -237,16 +237,16 @@ time python3 release_check.py
 ```
 
 ```text
- Container busboard-db-1 Healthy
  Container busboard-cache-1 Healthy
+ Container busboard-db-1 Healthy
  Container busboard-api-1 Healthy
  Container busboard-api-2 Healthy
+ Container busboard-cache-1 Healthy
  Container busboard-feed-1 Healthy
- Container busboard-db-1 Healthy
  Container busboard-web-1 Healthy
- Container busboard-cache-1 Healthy
- Container busboard-api-1 Healthy
+ Container busboard-db-1 Healthy
  Container busboard-api-2 Healthy
+ Container busboard-api-1 Healthy
 == The image
   [PASS] under 250 MB: 179 MB
   [PASS] runs as a non-root user: 10001
@@ -260,7 +260,7 @@ time python3 release_check.py
   [PASS] base images pinned by digest: all pinned
   [PASS] docker build --check clean: clean
 == The stack
-  [PASS] production runs api 1.0.0 by digest: localhost:5000/busboard-api@sha256:8a9e468ce6ad787a5d627b73001b75f4fa94b9f05851408462e8698cd95cdd18
+  [PASS] production runs api 1.0.0 by digest: localhost:5000/busboard-api@sha256:0a0f24e8d9c9dc50c1fd5dceb3de9e58bd5f9758736cc05d3e3b11f697f9abd2
   [PASS] db running and healthy: 1 container(s)
   [PASS] cache running and healthy: 1 container(s)
   [PASS] api running and healthy: 2 container(s)
@@ -277,7 +277,7 @@ time python3 release_check.py
   [PASS] feed: restart policy: unless-stopped
   [PASS] web: limits and log rotation: set
   [PASS] web: restart policy: unless-stopped
-  [PASS] api stops in under 3 s: 0.3 s
+  [PASS] api stops in under 3 s: 0.6 s
   ...    db is killed; does it come back?
   [PASS] db comes back by itself after kill -9: back
   [PASS] its data intact: 6 stops
@@ -285,9 +285,9 @@ time python3 release_check.py
   [PASS] restore.sh restores the newest backup: restored: 6 stops
 31 of 31 pass: ship it.
 
-real    0m16.806s
-user    0m0.805s
-sys    0m0.739s
+real    1m2.227s
+user    0m1.060s
+sys    0m0.857s
 ```
 
 **31 of 31. Ship it.** Check runs its own copy of the same list (it does not trust `release_check.py`, which you could
@@ -308,13 +308,15 @@ server has Docker, and nothing of Busboard. What does it need?
 | the Compose files | copied, all of them. Compose also wants every file that another one names (`include: tools.yaml`) |
 | `migrations/`, `web/` | copied. They are mounted into containers, so they are in no image |
 | Busboard's own images | pulled from the registry, by digest |
-| Postgres, Redis, nginx | pulled from Docker Hub |
+| Postgres, Redis, nginx | pulled from Docker Hub, by digest too |
 | the secrets | made or fetched on that server, never sent with the rest |
 | the data | not at all: the server has volumes and backups of its own |
 | `api/`, `feed/` | not at all: source code is for building, and nothing is built there |
 
-One piece is missing. Production takes the API by digest, but it still **builds** the feed, and the depot has nothing to build it from. So
-the feed goes the way of the API (chapter 20). Its digest gets a small file of its own; your `compose.prod.yaml` stays as it is:
+Two pieces are missing. Production takes the API by digest, but it still **builds** the feed, and the depot has nothing to build it from. So
+the feed goes to the registry as well, like the API (chapter 20). And Postgres, Redis and nginx stand in `compose.yaml` with a tag. A tag can
+move (chapter 2), so the depot could fetch another Postgres than the one you have tested. Both repairs get a small file of their own; your
+`compose.prod.yaml` stays as it is:
 
 ```bash run
 cd /workspace/23-ship
@@ -324,42 +326,59 @@ cat > compose.depot.yaml <<END
 # At the depot the feed comes from the registry too. Nothing is built there.
 services:
   feed:
-    image: $(docker image inspect -f '{{index .RepoDigests 0}}' localhost:5000/busboard-feed:2.2)
+    image: localhost:5000/busboard-feed:2.2
     build: !reset null
 END
-cat compose.depot.yaml
+docker compose -f compose.yaml -f compose.prod.yaml -f compose.depot.yaml --profile ops \
+  config --lock-image-digests > compose.lock.yaml
+cat compose.lock.yaml
 ```
 
 ```text
-2.2: digest: sha256:58365fb3d676c6c3a36c28e5c06982f38817c025d43e9edb28fa73d9fe2c6cb3 size: 2198
-# At the depot the feed comes from the registry too. Nothing is built there.
+2.2: digest: sha256:f1c19494b456053c42ad3c0e51da6903eb8fe9c62af7ee2c921c948b12ee24e2 size: 2198
 services:
+  api:
+    image: localhost:5000/busboard-api@sha256:0a0f24e8d9c9dc50c1fd5dceb3de9e58bd5f9758736cc05d3e3b11f697f9abd2
+  backup:
+    image: docker.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+  cache:
+    image: docker.io/library/redis:8.12-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+  db:
+    image: docker.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
   feed:
-    image: localhost:5000/busboard-feed@sha256:58365fb3d676c6c3a36c28e5c06982f38817c025d43e9edb28fa73d9fe2c6cb3
-    build: !reset null
+    image: localhost:5000/busboard-feed:2.2@sha256:f1c19494b456053c42ad3c0e51da6903eb8fe9c62af7ee2c921c948b12ee24e2
+  migrate:
+    image: docker.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+  web:
+    image: docker.io/nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
 ```
+
+`config --lock-image-digests` reads the three files, asks the registries which digest stands behind each name today, and writes the answers as
+one more Compose file. (`--profile ops` takes the backup job along.) Whoever uses this file gets these images and no others. In a real
+release you write it **before** the checklist, and run the checklist with it. Then the depot gets exactly what was tested.
 
 This machine now plays both parts. The other machine is a new folder, `/tmp/depot`. Pack its parcel:
 
 ```bash run
 cd /workspace/23-ship
 mkdir -p /tmp/depot/secrets /tmp/depot/backups
-cp -r compose.yaml compose.prod.yaml compose.depot.yaml tools.yaml migrations web /tmp/depot/
+cp -r compose.yaml compose.prod.yaml compose.depot.yaml compose.lock.yaml tools.yaml migrations web /tmp/depot/
 cat > /tmp/depot/.env <<END
-COMPOSE_FILE=compose.yaml:compose.prod.yaml:compose.depot.yaml
+COMPOSE_FILE=compose.yaml:compose.prod.yaml:compose.depot.yaml:compose.lock.yaml
 COMPOSE_PROJECT_NAME=depot
 END
 ls -A /tmp/depot
 ```
 
 ```text
-.env  backups  compose.depot.yaml  compose.prod.yaml  compose.yaml  migrations  secrets  tools.yaml  web
+.env  backups  compose.depot.yaml  compose.lock.yaml  compose.prod.yaml  compose.yaml  migrations  secrets  tools.yaml  web
 ```
 
 Compose reads a file with the name `.env` by itself, in the project's folder. (In chapter 5 such a file held a token. This one
 holds two settings and no secret.) `COMPOSE_FILE` lists the Compose files. So at the depot a plain `docker compose up` is already the start
-for production, and nobody can forget a `-f`. `COMPOSE_PROJECT_NAME` is needed only here, because both folders share one machine: the project
-`depot` gets containers, a network and volumes of its own. (Values of your own can stand in this file too: `${REGISTRY}` in a Compose file
+for production, and nobody can forget a `-f`. This file belongs on the server only: in your workshop it would turn every plain
+`docker compose` into a production start. `COMPOSE_PROJECT_NAME` is needed only here, because both folders share one machine: the project
+`depot` gets containers, networks and volumes of its own. (Values of your own can stand in this file too: `${REGISTRY}` in a Compose file
 becomes the value of `REGISTRY` in `.env`.)
 
 Now be the depot. It has never seen your two images, so take them off this machine, with all their names. The workshop's Busboard has to stop
@@ -372,13 +391,13 @@ docker rmi busboard-api:1.0.0 localhost:5000/busboard-api:1.0.0 busboard-feed:2.
 ```
 
 ```text
-8
+9
 Untagged: busboard-api:1.0.0
 Untagged: localhost:5000/busboard-api:1.0.0
-Untagged: localhost:5000/busboard-api@sha256:8a9e468ce6ad787a5d627b73001b75f4fa94b9f05851408462e8698cd95cdd18
+Untagged: localhost:5000/busboard-api@sha256:0a0f24e8d9c9dc50c1fd5dceb3de9e58bd5f9758736cc05d3e3b11f697f9abd2
 Untagged: busboard-feed:2.2
 Untagged: localhost:5000/busboard-feed:2.2
-Untagged: localhost:5000/busboard-feed@sha256:58365fb3d676c6c3a36c28e5c06982f38817c025d43e9edb28fa73d9fe2c6cb3
+Untagged: localhost:5000/busboard-feed@sha256:f1c19494b456053c42ad3c0e51da6903eb8fe9c62af7ee2c921c948b12ee24e2
 ```
 
 On the server the secrets come first. The database gets a new random password that exists only there. The feed's token comes from the
@@ -387,18 +406,18 @@ team's secret store; here `cp` plays that part. Then pull, and start:
 ```bash run
 cd /tmp/depot
 chmod 700 secrets
-openssl rand -hex 16 > secrets/db_password.txt
+[ -f secrets/db_password.txt ] || openssl rand -hex 16 > secrets/db_password.txt
 cp /workspace/23-ship/secrets/feed_token.txt secrets/
 docker compose pull 2>&1 | grep -E "Pulled|rror" | sort
 docker compose up -d --wait 2>&1 | grep -E "Healthy|rror" | sort -u
 ```
 
 ```text
- Image localhost:5000/busboard-api@sha256:8a9e468ce6ad787a5d627b73001b75f4fa94b9f05851408462e8698cd95cdd18 Pulled
- Image localhost:5000/busboard-feed@sha256:58365fb3d676c6c3a36c28e5c06982f38817c025d43e9edb28fa73d9fe2c6cb3 Pulled
- Image nginxinc/nginx-unprivileged:1.30-alpine Pulled
- Image postgres:19-alpine Pulled
- Image redis:8.12-alpine Pulled
+ Image docker.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8 Pulled
+ Image docker.io/library/redis:8.12-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2 Pulled
+ Image docker.io/nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 Pulled
+ Image localhost:5000/busboard-api@sha256:0a0f24e8d9c9dc50c1fd5dceb3de9e58bd5f9758736cc05d3e3b11f697f9abd2 Pulled
+ Image localhost:5000/busboard-feed:2.2@sha256:f1c19494b456053c42ad3c0e51da6903eb8fe9c62af7ee2c921c948b12ee24e2 Pulled
  Container depot-api-1 Healthy
  Container depot-api-2 Healthy
  Container depot-cache-1 Healthy
@@ -407,7 +426,9 @@ docker compose up -d --wait 2>&1 | grep -E "Healthy|rror" | sort -u
  Container depot-web-1 Healthy
 ```
 
-The pull is quick here, because the layers still lie in this machine's build cache. A new server fetches them all, once.
+The pull is quick here, because the layers still lie in this machine's build cache. A new server fetches them all, once. (`[ -f FILE ] ||`
+makes the password only when there is none yet. A second one would lock everybody out: the database keeps the password with which it was
+created, chapter 18.)
 
 `chmod 700` closes the folder `secrets/` to every other user of the server. The files in it stay readable, and they must: the API runs as
 user 10001 (chapter 17), who is not you. With `chmod 600` on the password file it would get `Permission denied`. But the closed folder does
@@ -417,20 +438,22 @@ Does it work, and what runs there?
 
 ```bash run
 curl -s localhost:8080/api/deps; echo
-docker inspect -f '{{.Name}} {{.Config.Image}}' depot-api-1 depot-feed-1
+docker inspect -f '{{.Name}} {{.Config.Image}}' depot-api-1 depot-feed-1 depot-db-1
 docker inspect -f '{{json .Config.Labels}}' depot-api-1 | tr ',{}' '\n' | grep opencontainers
 ```
 
 ```text
 {"db":"ok","cache":"ok"}
-/depot-api-1 localhost:5000/busboard-api@sha256:8a9e468ce6ad787a5d627b73001b75f4fa94b9f05851408462e8698cd95cdd18
-/depot-feed-1 localhost:5000/busboard-feed@sha256:58365fb3d676c6c3a36c28e5c06982f38817c025d43e9edb28fa73d9fe2c6cb3
+/depot-api-1 localhost:5000/busboard-api@sha256:0a0f24e8d9c9dc50c1fd5dceb3de9e58bd5f9758736cc05d3e3b11f697f9abd2
+/depot-feed-1 localhost:5000/busboard-feed:2.2@sha256:f1c19494b456053c42ad3c0e51da6903eb8fe9c62af7ee2c921c948b12ee24e2
+/depot-db-1 docker.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
 "org.opencontainers.image.revision":"1.0.0-release"
 "org.opencontainers.image.source":"https://git.varunpur-citybus.example/busboard"
 "org.opencontainers.image.version":"1.0.0"
 ```
 
-Busboard runs in a folder that has neither `api/` nor `feed/`. The digests tell you that these are the bytes that passed the checklist. The
+Busboard runs in a folder that has neither `api/` nor `feed/`. Every image stands there with its digest: the API is the one that passed the
+checklist, byte for byte, and each server that gets this parcel runs the same Postgres. The
 database opened with a password that did not exist a minute ago, so no image can have brought it along. And the labels of this chapter's
 first task have found their use: at the depot they say what runs there, and where its code is.
 
@@ -444,9 +467,9 @@ docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E 
 ```
 
 ```text
-10
- Image busboard-api:1.0.0 Built
+11
  Image busboard-feed:2.2 Built
+ Image busboard-api:1.0.0 Built
  Container busboard-api-1 Healthy
  Container busboard-api-2 Healthy
  Container busboard-cache-1 Healthy
@@ -460,7 +483,7 @@ docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E 
 :::
 
 :::step{type=concept title="On a real server: ssh, rsync and docker context"}
-With a real server it is two commands for each release. They are for your own computer. The server is any Linux machine with Docker Engine
+With a real server it is three commands for each release. They are for your own computer. The server is any Linux machine with Docker Engine
 (chapter 0) that you reach with `ssh`; `deploy@depot.example` stands for your user there and its address.
 
 **Once**, to prepare the server:
@@ -468,6 +491,7 @@ With a real server it is two commands for each release. They are for your own co
 ```bash
 ssh deploy@depot.example
 mkdir -p busboard/secrets busboard/backups && cd busboard
+echo "COMPOSE_FILE=compose.yaml:compose.prod.yaml:compose.lock.yaml" > .env
 chmod 700 secrets
 openssl rand -hex 16 > secrets/db_password.txt
 nano secrets/feed_token.txt                      # paste the token, save
@@ -475,25 +499,35 @@ docker login ghcr.io -u YOURNAME                 # paste a token that can only r
 exit
 ```
 
+The `.env` is written there and stays there. (There is no `compose.depot.yaml` in it: in your own project, the lines for the feed stand in
+`compose.prod.yaml`, next to the API's.)
+
 **For each release**, from your project's folder:
 
 ```bash
-rsync -av .env compose.yaml compose.prod.yaml tools.yaml migrations web deploy@depot.example:busboard/
-ssh deploy@depot.example "cd busboard && docker compose pull && docker compose up -d --wait"
+docker compose -f compose.yaml -f compose.prod.yaml --profile ops config --lock-image-digests > compose.lock.yaml
+rsync -av compose.yaml compose.prod.yaml compose.lock.yaml tools.yaml migrations web deploy@depot.example:busboard/
+ssh deploy@depot.example "cd busboard && docker compose pull && docker compose run --rm migrate && docker compose up -d --wait"
 ```
 
-`rsync` copies only what has changed. (Without `rsync` on one of the two sides, `scp -r` takes the same list and copies everything each time.)
-`pull` fetches the new images while the old containers still serve. `up -d` then replaces only the services that have changed, and `--wait`
-makes the command fail when a new container does not become healthy.
+1. The first command writes down the digests, as above. Run your checklist after it, and the other two commands only when it is green.
+2. `rsync` copies only what has changed. (Without `rsync` on one of the two sides, `scp -r` takes the same list and copies everything.)
+3. On the server, `pull` fetches the new images while the old containers still serve. `run --rm migrate` tries the migration by itself
+   (chapter 13). If it fails, `&&` ends the line there, and the board goes on with the old version. Then `up -d` replaces the services whose
+   settings have changed, and `--wait` makes the command fail when a new container does not become healthy.
 
-There is no `compose.depot.yaml` in the list: in your own project, the feed's digest stands in `compose.prod.yaml` next to the API's, and
-`.env` needs only the line `COMPOSE_FILE=compose.yaml:compose.prod.yaml`.
+Six things to know:
 
-Four things to know:
-
+- **Compose does not look into the files that you mount.** Send a new `web/nginx.conf`, and for Compose nothing has changed: nginx goes on
+  with the old file. We tried it: not even `nginx -s reload` helps, because `rsync` puts a new file in the place of the old one, and the
+  container holds on to the old one. Say it yourself: `docker compose up -d --wait --force-recreate web`. New pages in `web/html` are there
+  at once, because a whole folder is mounted.
+- **The board's address** is now `http://depot.example:8080`, in plain HTTP. The public wants a real name and HTTPS. Point a domain name at
+  the server, and put a reverse proxy in front of the board that gets the certificate by itself, for example Caddy. Then nobody outside
+  needs port 8080 any more, and you publish it for the server alone: `127.0.0.1:8080:8080` (chapter 10).
 - **The registry needs its real address.** `localhost:5000` means "this machine"; on the server it would be the server itself. There the name
   of an image begins with a registry that both can reach: `ghcr.io/yourname/busboard-api@sha256:...`.
-- **Going back** is the same two commands with the old digest in the file. Git still has the old file, and the registry the old image. Only the
+- **Going back** means sending the old files again. Git still has them, with the old digests, and the registry has the old images. Only the
   database does not go back. So a migration should leave the database in a state that the old version can work with too: add a column, but do
   not remove one that the old version reads.
 - **Who may use Docker on the server owns the server** (chapter 17). Guard the ssh key of `deploy` like the password of `root`.
@@ -508,8 +542,8 @@ docker --context depot logs busboard-api-1
 For looking, that is handy. For `compose up` it is a trap: `./web/html` in a Compose file means a folder on the machine where Docker runs.
 Docker would look for it on the server, and not on your computer. So copy the files, and start Compose there.
 
-Many teams let a pipeline do all this: a program that runs the checklist after each change, and then the same two commands. Nothing in it is
-new to you.
+Many teams let a pipeline do all this: a program that runs the checklist after each change, and then the same three commands. Nothing in it
+is new to you.
 :::
 
 :::step{type=concept title="What you can now do"}
