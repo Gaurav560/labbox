@@ -55,7 +55,7 @@ end of this chapter you see one say no.
 
 The official registry **does not take private servers** such as Opsdesk, which only Kaveri Cloud can reach. For them, its documentation says, run a
 registry of your own. (The official one's code is not made for that. But its API is published, so look for a registry product that offers the
-same one. It takes the same `server.json`. And the official registry is still a preview: things may change.)
+same API. It takes the same `server.json`. And the official registry is still a preview: things may change.)
 
 **Versions.** Every publication needs a new version, and a published one cannot be changed any more: whoever installs 1.1.0 today must get the
 same thing as somebody who installed it yesterday. Opsdesk says its version in four places: the pom, `spring.ai.mcp.server.version` (that is what
@@ -447,7 +447,8 @@ mcp-inspector --cli http://localhost:8082/mcp --transport http --protocol-era mo
   time, so everybody just waits longer: half of the calls (`p50`) took more than 18 ms in place of 4. This is the limit of one copy.
 - **Read `p99`, not the average.** 99 of 100 calls were answered within 60 ms. People remember the slowest calls.
 - **Your numbers will differ.** They depend on the computer, and on what else it is doing. On a busier one we saw 1,302 calls a second with 50
-  callers. Here even the Inspector works on the same two processors. So measure twice before you believe a number.
+  callers. Here even the Inspector works on the same two processors. And if the last round answers far more calls than the one before it, your copy was
+  still warming up. So run the command twice, and believe the second result.
 - **Test the slow tools too,** with few callers. `summarise_incident` waits for a model, and each call costs money.
 
 So Kaveri Cloud does not need the second copy for speed. Its engineers will never ask 2,000 times a second.
@@ -607,7 +608,8 @@ keeps only a share of its traces.
 :::
 
 :::step{type=deep-dive title="Go deeper: shipping in practice"}
-**The same platform on Kubernetes.** What `Platform.java` does in code, you write there into files, and each part has a name:
+**The same platform on Kubernetes.** What `Platform.java` does in code, you write there into files, and each part has a name. (The LabBox
+course *Kubernetes from zero* runs them on a real cluster, all but the HTTPS.)
 
 | In the lab | On Kubernetes |
 |---|---|
@@ -615,8 +617,8 @@ keeps only a share of its traces.
 | the question "are you ready?" | a `readinessProbe` that asks `/actuator/health/readiness`. A second one, the `livenessProbe` at `/actuator/health/liveness`, restarts a copy that hangs |
 | the door with HTTPS and its certificate | a Gateway, or an Ingress, which is older |
 | the key that all copies share | a Secret, which arrives as the environment variable `OPSDESK_STATE_SECRET` |
-| the profile `platform` | the environment variable `SPRING_PROFILES_ACTIVE=platform` |
-| not in the lab: a copy that is replaced on purpose | a `preStop` pause of some seconds. In this time new requests stop coming, and only then is the copy told to end |
+| the profile `platform` | the environment variable `SPRING_PROFILES_ACTIVE=platform`, and in the pod `command: ["java", "-jar", "opsdesk.jar"]`. The image's own command asks for the profile `stdio`, and a command beats a variable |
+| not in the lab: a copy that is replaced on purpose | a `preStop` pause of some seconds. In this time new requests stop coming, and only then is the copy told to end. Spring Boot then finishes the calls that it has begun |
 
 **The whole pipeline, for GitHub.** Your lab machine has no internet, so here you only read it. In a repository of your own, it is the file
 `.github/workflows/release.yml`:
@@ -653,6 +655,7 @@ jobs:
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - name: the image
         run: |
+          [ "$GITHUB_REF_NAME" = "v$(jq -r .version server.json)" ] || { echo "the tag is not the version in server.json"; exit 1; }
           IMAGE=$(jq -r '.packages[0].identifier' server.json)
           mvn -q package && docker build -t "$IMAGE" . && docker push "$IMAGE"
       - name: the entry
@@ -667,6 +670,8 @@ jobs:
   and not on the day of the release.
 - **`publish`** runs only for a tag such as `v1.1.0`, and only when `check` was green (`needs`). A release is two commands, `git tag v1.1.0` and
   `git push origin v1.1.0`. The image's address comes out of `server.json`, so the two cannot disagree.
+  And its first line compares the tag with the version there. Without it, a tag `v1.2.0` with 1.1.0 in the files would push over the image that people
+  already use.
 - **The entry** goes to a registry of Kaveri Cloud's own (`--registry`), because Opsdesk is not public. `mcp-publisher` has to be installed in a step
   before. The registry's documentation shows how, and how to check that the download is the real one.
 - **The secrets** are kept in the repository's settings, and not in the file. Whoever may change this file can use them, so a second person should

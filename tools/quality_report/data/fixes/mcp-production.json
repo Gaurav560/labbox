@@ -609,6 +609,27 @@
    "was": "The part \"Behind a proxy\" explained what chapter 11 now runs.",
    "now": "It is gone here.",
    "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-ship-it.md, Go deeper: shipping in practice (the table for Kubernetes)",
+   "was": "The profile was to be switched on with an environment variable alone. The image's own command asks for the profile stdio, and a command beats a variable: such a pod would never have become ready.",
+   "now": "The row says so, and gives the command for the pod. Found by the independent topic check.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-ship-it.md, Go deeper: the whole pipeline",
+   "was": "Nothing compared the git tag with the version: a tag v1.2.0 with 1.1.0 in the files would have pushed over the published image.",
+   "now": "The first line of the step compares them and stops.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-long-jobs.md, 06-oauth.md, 11-ship-it.md",
+   "was": "Five sentences that a learner could misread or that left something out (why the task's id is sent twice, what S256 belongs to, a copy that is still warming up).",
+   "now": "Rewritten.",
+   "kind": "other"
   }
  ],
  "not_fixed": [

@@ -257,9 +257,10 @@ for pause in 2 2; do sleep $pause; task tasks/get "{\"taskId\":\"$ID\"}" "$ID"; 
 ```
 
 1. The first line comes from `server/discover`. This server knows the extension.
-2. Then the client called the tool, as always. The answer is not a result: its `resultType` is `task`. It names the task and its `status`. And
+2. Then the client called the tool, as always. The answer is not the tool's result yet: its `resultType` is `task`. It names the task and its `status`. And
    `pollIntervalMs` says when to ask again: in two seconds, not sooner.
-3. The client asks with `tasks/get`. Once the status is `completed`, the tool's whole `result` stands in the answer. The client hands
+3. The client asks with `tasks/get`. The id goes along twice, in the message and in the header `Mcp-Name`, where a load balancer can read it. The
+   extension demands both. Once the status is `completed`, the tool's whole `result` stands in the answer. The client hands
    that to the model, which never saw the waiting.
 4. `ttlMs` is how long the server keeps the task, counted from `createdAt`: here four seconds of work, and then your ten minutes. As long as
    the task works there is no limit, and it is `null`.

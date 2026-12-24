@@ -19,7 +19,7 @@
    "topic": "Several copies of the server: sealed state, one shared key, shared data",
    "before": "covered",
    "now": "covered",
-   "where": "03-round-trips.md: Two copies, one key; Your turn: the shared key; Try it: three copies",
+   "where": "03-round-trips.md: Two copies, one key; Your turn: the shared key; Try it: three copies; 11-ship-it.md: Try it: what two copies must share",
    "why": ""
   },
   {
@@ -39,9 +39,9 @@
   {
    "topic": "The official Tasks extension on the wire",
    "before": "partly",
-   "now": "partly",
-   "where": "05-long-jobs.md: Jobs: start, poll, cancel; Try it: a day of logs in the background; Go deeper: jobs in practice",
-   "why": "Close to covered: the lesson goes through the extension message by message and the learner sees that Opsdesk does not offer it (server/discover, error -32601 for tasks/get), but no task ever goes over the wire (the author says covered)."
+   "now": "covered",
+   "where": "05-long-jobs.md: Jobs: start, poll, cancel; Try it: the same export as a task",
+   "why": "The learner gets a task in place of the result, asks with tasks/get until the result is in the answer, stops one with tasks/cancel and sees -32021 without the capability, and the MCP Inspector follows a task by itself; input_required is only explained, and there is no exercise for it."
   },
   {
    "topic": "The server as an OAuth resource server, and the document that tells clients where to sign in",
@@ -67,9 +67,9 @@
   {
    "topic": "How a client that nobody knows registers itself",
    "before": "partly",
-   "now": "partly",
-   "where": "06-oauth.md: Try it: a person signs in",
-   "why": "The Client ID Metadata Document is shown and the learner asks the sign-in service whether it can use one (it cannot), but no unknown client ever registers (the author says covered)."
+   "now": "covered",
+   "where": "06-oauth.md: Try it: an assistant that nobody knows",
+   "why": "The learner writes a Client ID Metadata Document, serves it and signs in with its address as the client's id, and sees a copied file and a wrong return address refused; there is no task for it."
   },
   {
    "topic": "Programs that sign in as themselves (client credentials)",
@@ -90,7 +90,7 @@
    "before": "missing",
    "now": "partly",
    "where": "06-oauth.md: Try it: the right pass at the wrong gate; Go deeper: OAuth for MCP in practice",
-   "why": "New: a table says what Keycloak, Auth0, Cognito and Entra ID put into the token, and sign-in managed by the company is explained; all of it is only to read, the lab cannot reach these services (the author says covered)."
+   "why": "New: a table says what Keycloak, Auth0, Cognito and Entra ID put into the token, and sign-in managed by the company is explained; all of it is only to read, the lab cannot reach these services."
   },
   {
    "topic": "A right (scope) per tool, and telling the client which one is missing",
@@ -116,9 +116,9 @@
   {
    "topic": "Servers you do not trust: poisoned descriptions, tools changed after approval, addresses that point inside, sandboxes",
    "before": "elsewhere",
-   "now": "missing",
-   "where": "06-oauth.md: Opsdesk as an OAuth resource server",
-   "why": "Only one rule for clients stands there (compare the address in the metadata with the one you called); poisoned descriptions, changed tools, inside addresses and sandboxes are in no lesson, and none names the course Agent security, which teaches them (the author says missing too)."
+   "now": "elsewhere",
+   "where": "09-untrusted-text.md: Go deeper: untrusted text in practice; agent-security: 11-sandbox-and-secrets.md, 15-mcp-tool-poisoning.md, 16-mcp-authorization.md",
+   "why": "The lesson now names the LabBox course Agent security for orders in descriptions, tools that change after approval and addresses that point inside, and that course teaches them with tasks, sandboxes too (the author says missing)."
   },
   {
    "topic": "Limits per caller, and answering 'too many requests'",
@@ -173,22 +173,22 @@
    "topic": "The server packed for others to start (container image or package)",
    "before": "partly",
    "now": "partly",
-   "where": "11-ship-it.md: What is in the image; Your turn: an entry for Opsdesk; Try it: be the host",
-   "why": "Close to covered: the Dockerfile is explained, the learner adds the owner's label and starts the jar with the image's own command, but building and running the image is only for the learner's own computer (the author says covered)."
+   "where": "11-ship-it.md: What is in the image; Your turn: an entry for Opsdesk; Try it: be the host; Go deeper: shipping in practice",
+   "why": "Close to covered: the Dockerfile is explained, the learner adds the owner's label and starts the jar with the image's own command, but building and running the image is only for the learner's own computer."
   },
   {
    "topic": "The server on a real platform: HTTPS, a public name, health checks, more copies under load",
    "before": "partly",
-   "now": "partly",
-   "where": "11-ship-it.md: The release checklist; Go deeper: shipping in practice; 06-oauth.md: Go deeper: OAuth for MCP in practice",
-   "why": "A table says what a proxy, a public name, health checks and more copies need from Opsdesk; nothing is put on a platform."
+   "now": "covered",
+   "where": "11-ship-it.md: Try it: a public address; Try it: a copy dies; Try it: what two copies must share; Go deeper: shipping in practice",
+   "why": "HTTPS, the public name, readiness checks and two copies under load, one of them killed, all run in the lab, with a small program as the platform. The checker asked for two things before calling it covered: the right row about the profile in the Kubernetes table, and the name of the LabBox course that runs these parts on a real cluster. Both are there now."
   },
   {
    "topic": "Load tests",
    "before": "elsewhere",
-   "now": "partly",
-   "where": "11-ship-it.md: The release checklist; Go deeper: shipping in practice",
-   "why": "The Inspector's load test is there with the exact command and measured numbers, only for the learner's own computer; the course on the rate limiter, which has live load tests, is not named."
+   "now": "covered",
+   "where": "11-ship-it.md: Try it: how much can one copy take?; Try it: a copy dies",
+   "why": "The learner loads one copy with 1, 10 and 50 callers with the MCP Inspector and reads calls a second and p99; there is no task for it."
   },
   {
    "topic": "The registry: server.json, and proving who owns the server",
@@ -208,22 +208,22 @@
    "topic": "Tests and publishing that run by themselves (CI)",
    "before": "partly",
    "now": "partly",
-   "where": "11-ship-it.md: Try it: the pipeline says no; A catalogue of servers",
-   "why": "Close to covered: the learner runs the release check, green and then refused because a tool is gone, but the GitHub Actions file and the publishing are only to read (the author says covered)."
+   "where": "11-ship-it.md: Try it: the pipeline says no; Go deeper: shipping in practice",
+   "why": "Close to covered: the learner runs the release check, green and then refused because a tool is gone, but the GitHub Actions file and the publishing are only to read."
   },
   {
    "topic": "A gateway in front of several servers: routing headers, rules",
    "before": "partly",
    "now": "partly",
    "where": "01-opsdesk-today.md: A tour of Opsdesk; Resources, and how long they may be reused; 07-scopes-and-tenants.md: Scopes per tool, and step-up",
-   "why": "The routing headers and what a gateway may cache or must decode are explained, but no gateway runs."
+   "why": "The routing headers and what a gateway may cache or must decode are explained, but no gateway runs; the door in chapter 11 stands in front of two copies of one server and reads none of these headers."
   },
   {
    "topic": "A real database behind the server, with only the rows a team may see",
    "before": "partly",
    "now": "partly",
-   "where": "03-round-trips.md: Look again before you act; Two copies, one key",
-   "why": "One line of SQL shows compare and set, and a shared folder stands in for the database; there is no database, and no rule about rows."
+   "where": "03-round-trips.md: Look again before you act; Two copies, one key; 11-ship-it.md: Try it: what two copies must share",
+   "why": "One line of SQL shows compare and set, a shared folder stands in for the database, and chapter 11 shows what goes wrong without one; there is no database, and no rule about rows."
   },
   {
    "topic": "Caching hints that never hand one caller's data to another",
@@ -237,7 +237,7 @@
    "before": "elsewhere",
    "now": "elsewhere",
    "where": "lab.yaml: before_you_start; 01-opsdesk-today.md: Code that can never run; 11-ship-it.md: Try it: be the host; mcp-servers: 01-on-the-wire.md, 07-elicitation.md, 08-deprecated.md, 09-stdio.md, 12-stateless.md",
-   "why": "The card before the lab sends the learner to Build MCP servers with Spring AI, which teaches all of them; no lesson here names it (the author says partly)."
+   "why": "The card before the lab sends the learner to Build MCP servers with Spring AI, which teaches all of them; no lesson here names it."
   },
   {
    "topic": "Interactive screens in the chat (MCP Apps), skills and events",

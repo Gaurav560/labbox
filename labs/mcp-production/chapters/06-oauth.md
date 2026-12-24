@@ -469,7 +469,7 @@ six times. A real one keeps the file for a while.)
 After the login comes a new question, once for each file, and again when the file has changed. Anybody can write a file, with any name in it.
 So the page shows what cannot be a lie: where the file lies, and which computer gets the code.
 
-(The first line of the output has a second entry. `S256` is the SHA-256 of PKCE. A client must stop when a sign-in service does not list it.)
+(The first line of the output also names `S256`, the SHA-256 of PKCE. A client must stop when a sign-in service does not list it.)
 
 Now two tricks. First copy the file to another address. Then change the address for the codes in it:
 
