@@ -578,13 +578,17 @@ public class L {
     /** In these files main is the task itself. In all others it is the place where a learner tries things out. */
     static final Set<String> MAIN_IS_THE_TASK = Set.of("Hello.java", "FixMe.java", "Summary.java", "App.java");
 
-    /** " The line is: int x = 3": the source line javac shows under its first message, to end our own message with. */
-    static String theLine(String text) {
+    /** The source line javac shows under its first message, or an empty text. */
+    static String shownLine(String text) {
         Matcher m = ERROR.matcher(text);
         if (!m.find() || m.group(3).contains("reached end of file")) return "";
         Matcher shown = Pattern.compile("\\R(.*)\\R\\s*\\^").matcher(text).region(m.end(), text.length());
-        if (!shown.lookingAt()) return "";
-        String line = shown.group(1).strip();
+        return shown.lookingAt() ? shown.group(1).strip() : "";
+    }
+
+    /** " The line is: int x = 3": that line, to end our own message with. */
+    static String theLine(String text) {
+        String line = shownLine(text);
         return line.length() < 4 ? "" : " The line is: " + (line.length() > 80 ? line.substring(0, 80) + "..." : line);
     }
 
@@ -612,17 +616,43 @@ public class L {
     static String compileMessage(String file, String text) {
         Matcher m = ERROR.matcher(text);
         if (!m.find()) return file + " does not compile yet.";
-        String first = m.group(3).length() > 150 ? m.group(3).substring(0, 150) + "..." : m.group(3);
+        String first = (m.group(3).length() > 150 ? m.group(3).substring(0, 150) + "..." : m.group(3)).replaceAll(";$", "");
+        String hint = "";
         Matcher sym = Pattern.compile("(?m)^\\s+symbol: +(.*)$").matcher(text);
         if (first.equals("cannot find symbol") && sym.find(m.end())) {
             first += " (" + sym.group(1) + ")";
-            Matcher at = Pattern.compile("(?m)^\\s+location: +variable (\\w+) of type (.*)$").matcher(text);
-            if (at.find(sym.end()) && at.group(2).equals("Object")) {
-                return m.group(1) + " does not compile yet. Line " + m.group(2) + ": " + first + ". Java does not know what " + at.group(1)
-                        + " is here. In front of thenComparing or reversed, write a method reference (String::length) instead of a lambda.";
-            }
+            Matcher at = Pattern.compile("\\R\\s+location: +(?:variable (\\w+) of type|class|interface) (.*)").matcher(text).region(sym.end(), text.length());
+            if (at.lookingAt()) hint = placeHint(sym.group(1), at.group(1) == null ? "" : at.group(1), at.group(2));
         }
-        return m.group(1) + " does not compile yet. Line " + m.group(2) + ": " + first + "." + compileHint(first);
+        Matcher split = Pattern.compile("(?!return |throw |else |case |new )(?:final )?[\\w<>\\[\\]]+ ([a-z]\\w*) (\\w+)\\s*[=;].*").matcher(shownLine(text));
+        if (first.contains("';' expected") && split.matches()) {
+            hint = " A name cannot have a space in it: " + split.group(1) + " " + split.group(2) + " has to be one word, for example " + split.group(1)
+                    + split.group(2).substring(0, 1).toUpperCase() + split.group(2).substring(1) + ".";
+        }
+        return m.group(1) + " does not compile yet. Line " + m.group(2) + ": " + first + "." + (hint.isEmpty() ? compileHint(first) : hint);
+    }
+
+    /** What to write instead, when a list is treated like an array, an array like a String, and so on. type is javac's own word for what stands in front of the dot. */
+    static String placeHint(String symbol, String name, String type) {
+        String it = name.isEmpty() ? "That" : name;
+        String dot = name.isEmpty() ? "" : name + ".";
+        boolean length = symbol.equals("variable length") || symbol.equals("method length()");
+        boolean size = symbol.equals("variable size") || symbol.equals("method size()");
+        boolean get = symbol.startsWith("method get(");
+        if (type.equals("Object") && !name.isEmpty()) {
+            return " Java does not know what " + name + " is here. In front of thenComparing or reversed, write a method reference (String::length) instead of a lambda.";
+        }
+        if (type.matches("(Array|Linked)?List<.*") && length) {
+            return " " + it + " is a list, not an array: " + dot + "size() says how many items it has, and " + dot + "get(i) gives the one at position i.";
+        }
+        if (type.matches("\\w*(List|Set|Map|Collection)<.*") && (length || size)) return " How many items it has, says " + dot + "size(), with brackets.";
+        if (type.equals("String") && length) return " For a String, length() is a method: write it with brackets.";
+        if (type.equals("String") && size) return " A String has no size: how long it is, says length(), with brackets.";
+        if (type.equals("String") && get) return " A String has no get: charAt(i) gives the character at position i.";
+        if (type.endsWith("[]") && length) return " An array has length without brackets. (A String has length() with them.)";
+        if (type.endsWith("[]") && size) return " An array has no size: how many items it has, says length, without brackets.";
+        if (type.endsWith("[]") && get) return " An array has no get: write the position in square brackets behind its name, like " + (name.isEmpty() ? "numbers" : name) + "[i].";
+        return "";
     }
 
     static final Map<String, String> IMPORTS = imports();
@@ -633,6 +663,8 @@ public class L {
         for (String c : "Files Path Paths NoSuchFileException".split(" ")) all.put(c, "java.nio.file");
         for (String c : "Collectors Stream IntStream".split(" ")) all.put(c, "java.util.stream");
         for (String c : "Function Predicate Supplier".split(" ")) all.put(c, "java.util.function");
+        for (String c : "LocalDate LocalTime LocalDateTime".split(" ")) all.put(c, "java.time");
+        all.put("ChronoUnit", "java.time.temporal");
         all.put("IOException", "java.io");
         return all;
     }
@@ -641,8 +673,16 @@ public class L {
     static String compileHint(String text) {
         if (text.contains("';' expected")) return " An instruction ends with a semicolon.";
         if (text.contains("package system does not exist")) return " Java cares about capital letters: the name is System.";
-        if (text.contains("(variable length)")) return " For a String, length() is a method: write it with brackets. (An array has length without them.)";
-        if (text.contains("(method length()")) return " An array has length without brackets. (A String has length() with them.)";
+        if (text.contains("(variable length)") || text.contains("(method length()")) return " A String has length() with brackets, an array has length without them, and a list has size().";
+        if (text.contains("array required, but")) {
+            return text.matches(".*but \\w*List<.*") ? " That is a list, not an array: where you have [i], write .get(i)."
+                    : text.contains("but String found") ? " A String is not an array: charAt(i) gives the character at position i."
+                    : text.matches(".*but \\w*Map<.*") ? " A map is not an array: get(key) gives the value that belongs to a key." : "";
+        }
+        if (text.contains("cannot access ")) return " The file with that name is there, but the class or the interface is not in it yet.";
+        if (text.contains("is abstract; cannot be instantiated")) return " It is only a promise, so nothing can be made from it with new. Make an object of a class that keeps the promise.";
+        if (text.contains("cannot have body")) return " A promise in an interface has no braces: after the brackets comes a semicolon.";
+        if (text.contains("cannot assign a value to final variable")) return " A final variable keeps its first value. (In a record's compact constructor, leave out this. in front of the name: Java stores the values at the end.)";
         Matcher check = Pattern.compile("\\(method (assert\\w+)\\(").matcher(text);
         if (text.contains("cannot find symbol") && check.find()) return " Its import is missing at the top of the file: import static org.junit.jupiter.api.Assertions." + check.group(1) + ";";
         if (text.contains("cannot find symbol") && text.contains("(class Test)")) return " Its import is missing at the top of the file: import org.junit.jupiter.api.Test;";
@@ -654,6 +694,7 @@ public class L {
         }
         if (text.contains("thenComparing(Comparator<Entry<")) return " Tell Java the types up front: Map.Entry.<String, Integer>comparingByValue().";
         if (text.contains("cannot implement")) return " Every method of an interface is public: write public in front of it.";
+        if (text.matches(".*cannot find symbol \\(class [A-Z]\\).*")) return " That letter is a blank which the method has to announce: write it in angle brackets, like <T>, in front of what comes back.";
         if (text.contains("cannot find symbol")) return " Java does not know that name here: look at its spelling, its capital letters, and at the braces it was made in.";
         if (text.contains("missing return statement")) return " There is a way through the method that ends without a return.";
         if (text.contains("possible lossy conversion")) return " The value on the right does not fit into the type on the left.";
@@ -746,7 +787,7 @@ public class L {
 
     static String kinds(Object... args) {
         if (args.length == 0) return "nothing";
-        return String.join(", ", Arrays.stream(args).map(a -> a instanceof Integer ? "a whole number" : a instanceof Double ? "a number" : a instanceof String ? "a String"
+        return String.join(", ", Arrays.stream(args).map(a -> a instanceof Integer ? "a whole number" : a instanceof Double ? "a double" : a instanceof String ? "a String"
                 : a instanceof int[] ? "an int[]" : a instanceof List ? "a List" : a instanceof Boolean ? "a boolean" : a instanceof Path ? "a Path" : "a " + a.getClass().getSimpleName()).toList());
     }
 
@@ -790,11 +831,15 @@ public class L {
             case ArrayIndexOutOfBoundsException _ -> " Positions start at 0, and the last one is the length minus 1.";
             case IndexOutOfBoundsException x when x.getStackTrace().length > 0 && Arrays.stream(x.getStackTrace()).limit(5).anyMatch(s -> s.getMethodName().equals("remove")) ->
                     " remove with a plain number means a position. To take out the value itself, write remove(Integer.valueOf(...)).";
+            case IndexOutOfBoundsException x when !(x instanceof StringIndexOutOfBoundsException) -> " Positions in a list start at 0, and the last one is size() minus 1.";
             case NullPointerException x when String.valueOf(x.getMessage()).contains("Map.get(") -> " get gives null for a key that is not in the map: getOrDefault(key, 0) gives 0 instead.";
             case NullPointerException _ -> " Something is null there: no object at all.";
             case StringIndexOutOfBoundsException _ -> " That position is not in the text: is the text empty, or shorter than you think?";
             case UnsupportedOperationException _ -> " That list may not be changed. Make your own copy first: new ArrayList<>(...).";
             case ArithmeticException _ -> " Nothing can be divided by 0: look at that case first.";
+            case java.util.IllegalFormatConversionException x when x.getConversion() == 'd' -> " %d takes whole numbers only, and it was given something else.";
+            case java.util.IllegalFormatConversionException x when x.getConversion() == 'f' -> " %f takes a number with a decimal point (a double), and it was given something else.";
+            case java.util.MissingFormatArgumentException _ -> " The pattern has more places (%) than there are values behind it.";
             default -> "";
         };
     }

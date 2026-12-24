@@ -33,8 +33,8 @@ System.out.println(Arrays.toString(books));
 - `books[0]` is the first slot, `books[3]` the last: positions run from 0 to `length - 1`.
 - `books[2] = 9;` replaces the value in one slot.
 
-One thing surprises people who know lists in other languages: an array's **size is fixed** when it is created. You can
-change what is in a slot, but you can never add a fifth slot to this array. (Chapter 11's `ArrayList` can grow.)
+One thing surprises nearly everybody: an array's **size is fixed** when it is created. You can change what is in a slot,
+but you can never add a fifth slot to this array. (Chapter 11's `ArrayList` can grow.)
 
 `new int[3]` makes an array of three slots without values, and Java fills them with a default: `0` for numbers,
 `false` for booleans, `null` for objects such as strings.
@@ -108,7 +108,7 @@ The first line is `9` when you are done. Now give it a harder row: change `{3, 9
 again. It must say `-2`. Then press **Check**.
 
 The usual slip: starting `best` at `0`. It works for 3, 9, 2, but for -5, -2, -9 it answers `0`, a number that is not even
-in the array (we tried it).
+in the array.
 :::
 
 :::step{type=concept title="Two names, one array" file="08-arrays/SameArray.java" line="6-9"}
@@ -172,7 +172,7 @@ cd /workspace/08-arrays && java ArrayTools.java
 The last line is `[3, 2, 1]` when you are done. Then press **Check**.
 
 The usual slips: going one too far. On the first lap, `numbers[numbers.length - i]` asks for position 3 of a 3-item
-array, and Java stops with `ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3` (we tried it). Or
+array, and Java stops with `ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3`. Or
 swapping the values inside `numbers` itself, which gives the right answer but changes the caller's array, and the check
 notices.
 :::

@@ -49,8 +49,7 @@ Exception in thread "main" java.lang.ArithmeticException: / by zero
 ```
 
 Monday worked; Tuesday, with no fines at all, crashed. This is a **stack trace**: the list of method calls that
-were waiting for an answer when the exception happened. And here is a curious difference: Python prints its
-error messages with the newest call at the **bottom**; Java prints them with the newest call at the **top**.
+were waiting for an answer when the exception happened. Java puts the newest call at the **top**.
 :::
 
 :::step{type=concept title="Read a stack trace from the top"}
@@ -118,6 +117,9 @@ static int doubledTotal(int[] prices) {
 With `{10, 20}`, it prints `i=0 price=10 total so far=0`, then `i=1 price=20 total so far=20`. Each line shows
 one lap. Compare them with what you expected, lap by lap; the first lap that differs points at the bug. Label your
 values (`"i=" + i`), or a screen full of bare numbers becomes a puzzle of its own.
+
+The same trick finds a bug that hides in another method. Print what each method gives back, in the order they work, and
+look for the **first** wrong number. The method that shows you a wrong answer is often not the one that made it.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -131,7 +133,7 @@ A method adds up the pages you read this week. Its loop is `for (int i = 0; i < 
 :::explain
 The array has 3 numbers, so the loop runs while `i < 2`: positions 0 and 1. The 25 at position 2 is never added, and
 the answer is 42 instead of 67. Nothing crashes. But print one line on every lap, and you see it at once: two lines,
-where you expected three. (We ran it: `i=0 pages=30`, `i=1 pages=12`.)
+`i=0 pages=30` and `i=1 pages=12`, where you expected three.
 :::
 :::
 
@@ -195,6 +197,9 @@ Your total is right now. Look at the three questions about borrowing. With 4 boo
 5, `false` is right. Only the one in the middle, **exactly at the limit**, is wrong. That is what small, sharp questions
 do for you: they show where the bug sits, and in jshell each one takes two seconds.
 
+Why `Fines.` in front? Inside `Fines.java` the call is just `totalFines(...)`. jshell stands outside the class, so you
+say whose method you mean. Without `Fines.`, it answers `cannot find symbol`.
+
 `$4 ==> true` means "the answer is `true`, and jshell keeps it under the name `$4`". (Why does the first answer get
 `$2`, and not `$1`? jshell counts everything you give it, and the class you loaded with `/open` was number 1.)
 
@@ -249,14 +254,32 @@ for example, and print the values inside it until you see the first one that is 
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-What does `$4 ==> true` mean in jshell?
+The library buys shelves for 100 new books. One shelf holds 40 books and costs ₹900, and the carpenter takes ₹500. That
+makes 3 shelves and ₹3200, but Shelf says 2300:
+
+```java
+static int shelves(int books) {
+    return books / 40;
+}
+
+static int price(int books) {
+    return shelves(books) * 900;
+}
+
+static int total(int books) {
+    return price(books) + 500;
+}
+```
+
+You print all three for 100 books: `shelves=2 price=1800 total=2300`. In which method is the bug?
 :::
-- [ ] Line 4 of your file is correct
-- [ ] The first 4 things you typed worked
-- [x] The answer is `true`, kept under the name `$4`
+- [ ] `total`: its answer is wrong
+- [ ] `price`: 1800 is wrong
+- [x] `shelves`: the first wrong number is its 2
 :::explain
-jshell shows each answer and keeps it under a name, so that you can use it again: type `$4`, and it says `true` once
-more.
+`price` and `total` do their sums right, with a wrong number that they were given. It began with the 2: `100 / 40` drops
+everything after the point (chapter 3), and the last 20 books get no shelf. So you repair `shelves`, and the other two are
+right by themselves.
 :::
 :::
 
@@ -266,9 +289,9 @@ line to set a **breakpoint**, run the program, and pause there to look at every 
 editing the file. Java's own command-line debugger is called `jdb`.
 
 **Assertions.** `assert total >= 0 : "total can never be negative";` stops the program when something impossible
-happens. Java ignores assertions unless you run with `java -ea` (we tried both: without `-ea` the program ran on;
-with it, it stopped with `java.lang.AssertionError: total can never be negative`), so do not rely on them in a finished
-program. Tests have their own checks, which are always on (chapter 18).
+happens. Java ignores assertions unless you run with `java -ea`. Without `-ea` the program just runs on. With it, it
+stops with `java.lang.AssertionError: total can never be negative`. So do not rely on them in a finished program. Tests
+have their own checks, which are always on (chapter 18).
 
 **Reproduce it small.** The jshell session above is the professional habit: find the smallest input that shows
 the bug (5 books of 5, instead of a whole month of loans), and the cause is usually obvious.

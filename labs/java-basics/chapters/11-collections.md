@@ -12,8 +12,8 @@ counts how often each word appears.
 :::
 :::
 
-:::step{type=concept title="ArrayList: an array that grows" file="11-collections/Desk.java" line="11-16"}
-Open `Desk.java`:
+:::step{type=try title="ArrayList: an array that grows" file="11-collections/Desk.java" line="11-16"}
+In chapter 10 you walked through a list that was ready-made. Now you fill one yourself. Open `Desk.java`:
 
 ```java
 List<String> queue = new ArrayList<>();
@@ -30,12 +30,6 @@ System.out.println(queue + " " + queue.size() + " " + queue.get(0));
 - `add` puts a value at the end, `remove` takes one out, `size()` counts, `get(i)` reads position i (from 0,
   as always). Since Java 21 there are also `getFirst()` and `getLast()`.
 
-And unlike an array, a list prints its values: no `[I@` mystery here.
-:::
-
-:::step{type=try title="Run the desk" file="11-collections/Desk.java" line="11-26"}
-Three lines of output, one for each kind of collection:
-
 ```bash run
 cd /workspace/11-collections && java Desk.java
 ```
@@ -46,8 +40,8 @@ cd /workspace/11-collections && java Desk.java
 2 true
 ```
 
-The first line is the queue after Kabir left. The other two lines come from a map and a set, which you will meet in
-a moment. First, a strange rule about numbers in lists.
+The first line is the queue after Kabir left. Unlike an array, a list prints its values: no `[I@` mystery here. The other
+two lines come from a map and a set, which you will meet in a moment. First, a strange rule about numbers in lists.
 :::
 
 :::step{type=concept title="List<Integer>, not List<int>" file="11-collections/RemoveTrap.java" line="7-11"}
@@ -117,7 +111,7 @@ cd /workspace/11-collections && java ListTools.java
 
 It prints `[90, 72]` when you are done. Then press **Check**.
 
-The usual slips (we tried them): sorting `numbers` itself. Here that does not just change the caller's list, it
+The usual slips: sorting `numbers` itself. Here that does not just change the caller's list, it
 crashes: `main` passes a `List.of(...)`, which refuses changes, so the sort throws
 `java.lang.UnsupportedOperationException` (see Go deeper). And forgetting the list that is shorter than `n`: that is the
 `toIndex` crash from the example.
@@ -207,6 +201,56 @@ It prints the two pairs when you are done. Then press **Check**. The usual slip:
 `JELLY` and `jelly` become three keys. Lower the word first, then use it as the key everywhere.
 :::
 
+:::step{type=try title="A library that owns its books" file="11-collections/Library.java" line="5-27"}
+So far, the books of this course lay around in loose variables. In a real program one object is in charge of them. Open
+`Library.java` (shortened here):
+
+```java
+public class Library {
+    private final List<Book> books = new ArrayList<>();
+
+    public void add(Book book) {
+        books.add(book);
+    }
+
+    public Book find(String title) {
+        for (Book book : books) {
+            if (book.title().equals(title)) {
+                return book;
+            }
+        }
+        return null;
+    }
+}
+
+record Book(String title, int pages) { }
+```
+
+`main` makes a library, adds Dune and Emma, and asks three questions:
+
+```bash run
+cd /workspace/11-collections && java Library.java
+```
+
+```text
+1086 pages
+Book[title=Emma, pages=474]
+null
+```
+
+1. The field `books` holds **other objects**. The library **has** books, just as a book has a title. (In chapter 10, a student
+   **is** a member. "Is a" asks for `extends`, "has a" for a field, and "has a" is far more common.)
+2. The list is `private`, like the balance in chapter 9. Nobody outside can empty it by mistake: they ask the library, with
+   `add`, `find` and `totalPages`. (`final` says that it is always the same list. What is in it may change.)
+3. `find` gives back the book itself, or `null` when there is none, like `get` of a map. So look before you use the answer:
+   `library.find("It").pages()` ends in a `NullPointerException`.
+4. `totalPages()` is a running total over the books. A question about **all** the books belongs in the library, a question
+   about one book belongs in the book.
+
+Now add a method of your own: `count()`, which gives back how many books there are. Its body needs one line. Print its answer
+in `main`, and it must say 2.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Which collection fits "every member's id, each one only once, and I only need to ask whether an id is there"?
@@ -257,10 +301,10 @@ A missing key gives `null`. Use `getOrDefault` or `containsKey` when that matter
 `import module java.base;` does the same job: it brings in every class of Java's basic library, so lists, maps, files and
 more. You will still see the single lines in nearly all code, because they show at a glance what a file uses.
 
-**Changing while looping.** Removing from a list inside a `for (x : list)` loop is a bug, and a sneaky one. We
-tried several lists of three. Removing the first item threw `ConcurrentModificationException`. But removing the
-second-to-last item made the loop stop early with **no error**: `[1, -2, -3]`, meant to lose both negatives, quietly
-ended as `[1, -3]`. Use `list.removeIf(x -> x < 0)` instead (chapter 14 explains the arrow).
+**Changing while looping.** Removing from a list inside a `for (x : list)` loop is a bug, and a sneaky one. In a list of
+three, removing the first item throws a `ConcurrentModificationException`. But removing the second-to-last item makes the
+loop stop early with **no error**: `[1, -2, -3]`, meant to lose both negatives, quietly ends as `[1, -3]`. Use
+`list.removeIf(x -> x < 0)` instead (chapter 14 explains the arrow).
 
 **The interfaces.** `List`, `Set` and `Map` are interfaces (chapter 10), and `ArrayList`, `HashSet` and `HashMap` are
 classes that implement them. That is why you write `List<String> queue = new ArrayList<>()`: the rest of the
@@ -274,6 +318,7 @@ You can now:
 - Write `List<Integer>`, not `List<int>`, and avoid the `remove(1)` trap.
 - Sort a copy, never the caller's list, and take a safe `subList`.
 - Look things up with `HashMap` (`put`, `get`, `getOrDefault`) and keep one of each with `HashSet`.
+- Build a class that holds other objects, and answer questions about all of them in one place.
 
 :::photo{src="/lesson-images/java/java-11-sketch.webp" alt="Sketchnote: Collections. ArrayList grows as you add; HashMap finds a value by its key; HashSet keeps one of each. Flow: a Map of String to Integer called counts, lower the word, getOrDefault(word, 0), plus 1 and put it back, cookie=1 and jelly=3. Remember: collections hold objects, List of Integer not List of int; remove(1) on a list of numbers removes position 1; sort a copy, never the list you were given; a missing key gives null from get." ai="true"}
 One page of notes for this chapter.

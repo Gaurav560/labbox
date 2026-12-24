@@ -135,7 +135,53 @@ The first two lines are `3` and `3` when you are done. Nothing in `main` tries t
 there, `System.out.println(countWords(""));`, and it must print `0`. Then press **Check**.
 
 The usual slips: `split(" ")` instead of `split("\\s+")`: on `"  lots   of   spaces  "`, even after `strip()`, it gives 7
-pieces (we tried it), empty ones included; or forgetting the empty-text check, so `""` counts as 1 word.
+pieces, empty ones included; or forgetting the empty-text check, so `""` counts as 1 word.
+:::
+
+:::step{type=try title="Does it look right? Ask with a pattern" file="07-strings/CardNumber.java" line="4-8"}
+A card number in Shelf is `LB`, a dash and four digits, like `LB-0042`. People type all kinds of things instead. You could
+check it character by character. Or you use the little pattern language that you met with `split`. Open `CardNumber.java`:
+
+```java
+String[] typed = {"LB-0042", "LB-42", "0042", "LB-0O42"};
+for (String card : typed) {
+    System.out.println(card + " " + card.matches("LB-\\d{4}"));
+}
+System.out.println("98400 12-345".replaceAll("[^0-9]", ""));
+```
+
+```bash run
+cd /workspace/07-strings && java CardNumber.java
+```
+
+```text
+LB-0042 true
+LB-42 false
+0042 false
+LB-0O42 false
+9840012345
+```
+
+Did you see what is wrong with the last card? It has the letter O where a zero belongs. Your eyes slide over it, the pattern
+does not.
+
+| In a pattern | Fits |
+|---|---|
+| `LB-` | exactly these characters |
+| `\d` | one digit |
+| `\d{4}` | exactly four digits |
+| `\d+` | one or more digits |
+| `[^0-9]` | one character that is not a digit |
+
+(In Java code every backslash is written twice, as in `split`: `\\d`.)
+
+- `matches` asks: does the **whole** text fit? So `typed.matches("\\d+")` tells you whether somebody typed only digits, before
+  `Integer.parseInt` crashes on `seven` (chapter 3).
+- `replaceAll` looks for every piece that fits, and puts something else there. Here everything that is not a digit becomes
+  nothing, and a phone number is left as plain digits.
+
+Now change the pattern so that two, three or four digits are fine: `"LB-\\d{2,4}"`. Run it again, and `LB-42` is `true`
+too.
 :::
 
 :::step{type=concept title="equals, not ==" file="07-strings/SameText.java" line="4-7"}
@@ -223,7 +269,7 @@ The last line is `[Riya Sharma]` when you are done. Then press **Check**.
 
 The usual slip: skipping the empty check. A name of only spaces strips to `""`, splits into one empty piece, and
 `substring(0, 1)` on that empty piece crashes: `StringIndexOutOfBoundsException: Range [0, 1) out of bounds for
-length 0` (we tried it). `[0, 1)` is maths notation for "from 0, up to but not including 1".
+length 0`. `[0, 1)` is maths notation for "from 0, up to but not including 1".
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -292,6 +338,7 @@ You can now:
 - Read characters and pieces of a string with `charAt`, `substring`, `indexOf`, `contains` and `length()`.
 - Tidy text with `strip`, `toLowerCase` and `toUpperCase`, remembering strings never change.
 - Split with `"\\s+"` and avoid the empty-string trap; join with `String.join` and `StringBuilder`.
+- Check a text against a pattern with `matches`, and clean it with `replaceAll`.
 - Compare strings with `equals`, never `==`, and explain why.
 
 :::photo{src="/lesson-images/java/java-07-sketch.webp" alt="Sketchnote: Strings. A String is a row of characters, positions from 0; strings never change, every method gives back a new one. Flow: messy riya SHARMA, strip() and check empty, split on spaces, capitalise each word, join to Riya Sharma. Remember: compare text with equals, never with ==; s.toUpperCase() alone changes nothing, store it; an empty string splits into one empty piece; length() for a String, length for an array." ai="true"}

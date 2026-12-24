@@ -15,7 +15,8 @@ text, one record per line, values separated by commas. (The letters stand for co
 banks and shop tills can all export one.
 
 Today Shelf reads a real CSV, a month of the library's spending, and becomes a **command-line program**: a tool
-people run from the terminal with their own file and options, like `javac` and `git`.
+people run from the terminal with their own file and options, like `javac` and `git`. At the end it writes a file of its
+own, and from then on it remembers.
 
 :::mission
 Write `readTotals`, which adds up a messy CSV per category, and the `Summary` program, which prints the top
@@ -53,7 +54,7 @@ Riya has 5 books
 
 - `Path.of("members.txt")` names a file. A bare name means "in the folder I am running in".
 - `Files.readAllLines(path)` reads the whole file into a `List<String>`, one string per line.
-- `continue` skips the rest of this lap of the loop: the blank line is counted in the 4, but never printed.
+- `continue` (chapter 5) skips the rest of this lap: the blank line is counted in the 4, but never printed.
 :::
 
 :::step{type=concept title="When the file is not there" file="15-files-and-cli/Members.java" line="8-10"}
@@ -128,7 +129,7 @@ static Map<String, Integer> rowsPerCategory(Path path) throws IOException {
 }
 ```
 
-We ran it on `expenses.csv`:
+For `expenses.csv` it gives:
 
 ```text
 {bills=2, travel=10, rent=1, food=18, fun=7, shopping=5}
@@ -179,8 +180,8 @@ System.out.println(shelfOf);
 
 1. `keySet()` gives all the keys of the map. The loop takes one key on each lap.
 2. `get(title)` reads the old value. `put` with a key that is already there **replaces** its value (chapter 11).
-3. Changing a value on the way is fine. A **new** key is not: with `put(title + " (new)", ...)` in the loop, Java stopped
-   with a `ConcurrentModificationException` (we tried it).
+3. Changing a value on the way is fine. A **new** key is not: with `put(title + " (new)", ...)` in the loop, Java stops
+   with a `ConcurrentModificationException`.
 
 The same loop also prints a map your own way: `System.out.println(title + ": shelf " + shelfOf.get(title));` gives lines
 like `Dune: shelf 13`.
@@ -310,6 +311,63 @@ check looks at `System.err`); printing the message but forgetting `System.exit(1
 reading `args[2]` without checking that `--top` was given at all (no `--top` must mean 3, not a crash).
 :::
 
+:::step{type=try title="Shelf remembers: write a file, read it back" file="15-files-and-cli/Loans.java" line="10-18"}
+Back to the question this chapter began with: when a program closes, everything it knew is gone. The cure is a file of
+its own. Open `Loans.java`. It takes two words, a member and a title, and keeps the loan:
+
+```java
+Path path = Path.of("loans.txt");
+List<String> lines = new ArrayList<>();
+if (Files.exists(path)) {
+    lines.addAll(Files.readAllLines(path));
+}
+if (args.length == 2) {
+    lines.add(args[0] + "," + args[1]);
+}
+Files.write(path, lines);
+```
+
+Run it once:
+
+```bash run
+cd /workspace/15-files-and-cli && java Loans.java Asha Dune
+```
+
+```text
+Asha has Dune
+```
+
+That program has ended, and its memory is gone. Now start a new one, with another loan, and look into the file:
+
+```bash run
+cd /workspace/15-files-and-cli && java Loans.java Kabir "The Hobbit" && cat loans.txt
+```
+
+```text
+Asha has Dune
+Kabir has The Hobbit
+Asha,Dune
+Kabir,The Hobbit
+```
+
+It still knows about Asha, because the first run had written her loan down. (The last two lines are the file. The quotes
+make one word of `The Hobbit`. And to begin again from nothing, delete `loans.txt`.)
+
+1. `Files.exists(path)` asks whether the file is there. On the very first run it is not, and reading it would end in the
+   `NoSuchFileException` from the start of this chapter.
+2. `addAll` puts every line of the file into the list.
+3. `Files.write(path, lines)` makes the file if it is missing, and writes one line for each item. It **replaces**
+   everything that stood there before.
+
+So the order is always **read, change, write**. See it go wrong: take the first `if` out, all three lines of it, and run
+`java Loans.java Riya Emma`. Only `Riya has Emma` is left. The program wrote its short list over the old file, and two
+loans are lost for good. Then put the three lines back.
+
+Objects are saved the same way, one line for each. A `Book` with a title and pages goes out as
+`book.title() + "," + book.pages()`, and comes back as `new Book(parts[0], Integer.parseInt(parts[1]))`. For one long text
+there is `Files.writeString(path, text)`.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 You run `java Report.java june.csv 5`. What is `args[1]`?
@@ -338,18 +396,19 @@ end the program and does not change the exit code: that is the job of `System.ex
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-A program ends with `System.exit(1)`. What does that tell a script that ran it?
+`loans.txt` holds three loans. A program makes a new list, puts one loan in it, and calls `Files.write(path, lines)`. What
+is in the file now?
 :::
-- [x] Something went wrong
-- [ ] It worked: 1 stands for yes
-- [ ] It skipped one bad row
+- [x] One loan
+- [ ] Four loans
+- [ ] Three loans, because the file was there already
 :::explain
-0 means success; any other exit code means failure. What exactly went wrong is up to the program: its words are for
-people, and the number is for scripts.
+`Files.write` replaces the whole file with the list it is given. A program that wants to keep the old loans reads them
+into its list first, adds the new one, and then writes.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: big files, writing files and text encodings"}
+:::step{type=deep-dive title="Go deeper: big files, diaries and text encodings"}
 **Big files.** `readAllLines` loads the whole file into memory. For a file of 10 GB, read it a line at a time with
 `Files.lines(path)`, which gives a lazy stream (chapter 14). The file stays open while the stream runs, so it goes into
 chapter 13's try-with-resources, and Java closes it at the end:
@@ -360,10 +419,15 @@ try (Stream<String> lines = Files.lines(Path.of("expenses.csv"))) {
 }
 ```
 
-We ran it, and it printed `18`: the 18 rows of food, read one at a time.
+For `expenses.csv` it prints `18`: the 18 rows of food, read one at a time.
 
-**Writing.** `Files.writeString(Path.of("report.txt"), text)` writes a file in one line; `Files.write(path, lines)`
-writes a list of lines.
+**Adding at the end.** A diary only grows, so nobody wants to read and write all of it for one new line. Give
+`Files.write` two more things, and it adds to the end instead of replacing (`CREATE` makes the file on the first day):
+
+```java
+Files.write(Path.of("visits.txt"), List.of("Asha"),
+        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+```
 
 **Encodings.** A file is a row of numbers, not letters. An **encoding** says which numbers stand for which letter. Java
 18 and later read and write **UTF-8** by default, the encoding that has room for the writing of practically every
@@ -381,6 +445,7 @@ You can now:
 - Parse a messy CSV: skip the header and bad rows, and use `split(",", -1)` to keep empty values.
 - Count and add per key with `merge`.
 - Write a command-line program: read `args`, send errors to `System.err`, and end with a meaningful exit code.
+- Save your data with `Files.write` and read it back, so that a program remembers: read, change, write.
 
 :::photo{src="/lesson-images/java/java-15-sketch.webp" alt="Sketchnote: Files and the command line. A file keeps data after the program ends; a command-line program reads the words typed after its name. Flow: java Summary expenses.csv, Files.readAllLines, skip the header and bad rows, add up per category, rent: 18000.00. Remember: split with a comma and -1 keeps empty values at the end; every word in args is a String; errors go to System.err, in one clear line; exit code 0 means success, other numbers mean trouble." ai="true"}
 One page of notes for this chapter.

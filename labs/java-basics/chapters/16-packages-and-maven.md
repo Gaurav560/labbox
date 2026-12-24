@@ -41,7 +41,7 @@ public class App {
 - `package shelf;` is the first line of code: this class lives in the package `shelf`. Its full name is
   `shelf.App`.
 - `import shelf.catalog.Catalog;` says: when I write `Catalog`, I mean the one in the package `shelf.catalog`.
-  You have used `import java.util.List;` since chapter 8, and that was exactly this: `List` lives in the package
+  You have used `import java.util.Arrays;` since chapter 8, and that was exactly this: `Arrays` lives in the package
   `java.util`.
 
 And here is the rule every Java project keeps: **the folders spell the package**, one folder per dot.
@@ -58,6 +58,9 @@ source files belong in the same ones, because everybody looks there: Maven, your
 
 Big companies start their packages with their web address backwards (`com.google...`, `org.apache...`), so two
 companies never pick the same full name by accident.
+
+And the two classes called `Report`? One file can use both. Import one of them, and write the full name of the other:
+`shelf.reports.Report june = new shelf.reports.Report();`. So Java never has to guess.
 :::
 
 :::step{type=try title="A build that cannot find a package"}
@@ -105,12 +108,13 @@ package shelf.reports;
 
 1. `mkdir -p` makes the folders, and the parents too if they are missing.
 2. `mv` moves the file. The folder now spells `shelf/reports`.
-3. The `package` line says the same as the folders, with dots. The two belong together, and we tried each one alone.
-   With the folder but no line, the build fails: Java looks in the right place and finds a file that does not say who it
-   is. With the line but no move, this build works, because Maven hands every file under `src/main/java` to the
-   compiler. But now the file lies where nobody looks for it, and the next developer searches in vain.
+3. The `package` line says the same as the folders, with dots. The two belong together. With the folder but no line, the
+   build fails: Java looks in the right place and finds a file that does not say who it is. With the line but no move,
+   this build works, because Maven hands every file under `src/main/java` to the compiler. But now the file lies where
+   nobody looks for it, and the next developer searches in vain.
 
-A class used from another package must also be `public`, and so must the methods it calls. `Catalog` already is.
+A class used from another package must also be `public`, and so must every method that the other package calls. In
+`Catalog` they already are.
 :::
 
 :::step{type=task task=package_catalog title="Your turn: Catalog moves into shelf.catalog"}
@@ -132,17 +136,21 @@ classes  generated-sources  maven-archiver  maven-status  shelf.jar
 No `ERROR` lines, and `target` now holds `shelf.jar` and a `classes` folder. (The other folders are Maven's own
 bookkeeping.) Then press **Check**.
 
-The usual slip: moving the file, but forgetting the `package` line. We tried it, and Maven complains in new words:
+The usual slip: moving the file, but forgetting the `package` line. Then Maven starts with these two errors:
 
 ```text
+[ERROR] /workspace/16-packages-and-maven/src/main/java/shelf/catalog/Catalog.java:[6,8] duplicate class: Catalog
 [ERROR] /workspace/16-packages-and-maven/src/main/java/shelf/App.java:[4,21] cannot access shelf.catalog.Catalog
   bad source file: /workspace/16-packages-and-maven/src/main/java/shelf/catalog/Catalog.java
     file does not contain class shelf.catalog.Catalog
 ```
 
-Read the last line: Java found the file in the right folder, but the file does not say that it is
-`shelf.catalog.Catalog`. The other slip is the line without the move. That one builds, and Check still asks you to move
-the file.
+Do not search for a second `Catalog`: there is none. `duplicate class` means that Java met the same file twice, once in
+Maven's list of files, and once more when it looked for `shelf.catalog.Catalog` in the folder `shelf/catalog`. The last
+line names the real trouble. Java found the file in the right folder, but the file does not say that it is
+`shelf.catalog.Catalog`. One `package` line repairs both errors.
+
+The other slip is the line without the move. That one builds, and Check still asks you to move the file.
 :::
 
 :::step{type=concept title="Maven: one command, a standard layout"}
@@ -157,10 +165,8 @@ command builds anything.
 | `src/test/java/` | tests (chapter 18) |
 | `target/` | everything Maven makes; delete it any time |
 
-The letters `pom` stand for Project Object Model. Its `<dependencies>` section is Maven's superpower: write a library's
-name and version, and Maven downloads it, and everything it needs, from **Maven Central**, a public store of
-hundreds of thousands of Java libraries, in millions of versions. (Shelf needs no library yet. In the next chapter it
-gets its first one.) Many Spring Boot projects are Maven projects with exactly this layout.
+The letters `pom` stand for Project Object Model. Many Spring Boot projects are Maven projects with exactly this layout.
+Maven also fetches libraries for you, and Shelf gets its first one at the end of this chapter.
 
 `mvn package` runs a fixed series of **phases** in order: compile the code, run the tests, then package the result
 into a jar. Each phase has a helper, called a **plugin**: one compiles, one runs the tests, one makes the jar. The
@@ -241,9 +247,114 @@ prints
 Shelf 1.0: 2 books
 ```
 
-Then press **Check**. The usual slip: `App` or `App.java` in `<mainClass>`. With `App`, `java -jar` says
-`Error: Could not find or load main class App` (we tried it). Java needs the full name, package
-and all, with no `.java`.
+Then press **Check**. (Did you add a book of your own to `App`? Then your number is a different one, and that is fine.)
+
+The usual slip: `App` or `App.java` in `<mainClass>`. With `App`, `java -jar` says
+`Error: Could not find or load main class App`. Java needs the full name, package and all, with no `.java`.
+:::
+
+:::step{type=try title="Your first library: a few lines in pom.xml" file="16-packages-and-maven/pom.xml" line="15-17"}
+Java brings a lot with it, but not everything. For the rest there are **libraries**: classes that other people wrote,
+packed into jars. **Maven Central** is their public store, with hundreds of thousands of libraries, in millions of
+versions. And here is Maven's superpower: you write down which library you want, and Maven fetches it, together with
+everything that this library needs itself.
+
+In the next chapter Shelf needs **JUnit**, the library for tests. Put it into the project now. Open `pom.xml`, and add
+these lines between `</properties>` and `<build>`:
+
+```xml
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>6.1.3</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+```
+
+| Line | It answers | Here |
+|---|---|---|
+| `groupId` | Who makes it? | the JUnit team, `org.junit.jupiter` |
+| `artifactId` | What is it called? | `junit-jupiter` |
+| `version` | Which one exactly? | `6.1.3` |
+| `scope` | Who may use it? | `test`: only the tests |
+
+The first three are the library's address in the store. Your own project has one too: look at lines 8 to 10 of this file,
+`com.labbox`, `shelf` and `1.0`. A library that the whole program uses gets no `scope` line. For a second library you add
+a second `<dependency>` inside the same `<dependencies>`.
+
+Now ask Maven what Shelf depends on:
+
+```bash run
+cd /workspace/16-packages-and-maven && mvn -o dependency:tree
+```
+
+In the middle of its answer stands this:
+
+```text
+[INFO] com.labbox:shelf:jar:1.0
+[INFO] \- org.junit.jupiter:junit-jupiter:jar:6.1.3:test
+[INFO]    +- org.junit.jupiter:junit-jupiter-api:jar:6.1.3:test
+[INFO]    |  +- org.opentest4j:opentest4j:jar:1.3.0:test
+[INFO]    |  +- org.junit.platform:junit-platform-commons:jar:6.1.3:test
+[INFO]    |  +- org.apiguardian:apiguardian-api:jar:1.1.2:test
+[INFO]    |  \- org.jspecify:jspecify:jar:1.0.0:test
+[INFO]    +- org.junit.jupiter:junit-jupiter-params:jar:6.1.3:test
+[INFO]    \- org.junit.jupiter:junit-jupiter-engine:jar:6.1.3:test
+[INFO]       \- org.junit.platform:junit-platform-engine:jar:6.1.3:test
+```
+
+You asked for one library, and eight more came along, because JUnit needs them. By hand, you would have to find each of
+them, in the right version. (The `test` at the end of every line is the scope.)
+
+- Is only the first line there? Then the block is not in the file yet, or the file is not saved.
+- `Unrecognised tag: 'dependency'` means that the outer pair, `<dependencies>` and `</dependencies>`, is missing.
+- Where do you get these lines for another library? Look it up on `central.sonatype.com`: its page has them, ready to
+  copy. This lab's machine has no internet, so here you find only the libraries of this course. On your own computer you
+  leave out `-o`, and Maven fetches the rest.
+:::
+
+:::step{type=try title="Java on your own computer"}
+Everything so far ran on the lab's machine. For your own projects at home you need three things: a **JDK**, the Java tools
+from chapter 1, then **Maven**, and an **editor**. The commands in this table are for **your own computer**, not for this
+lab. They fetch programs from the internet:
+
+| Your computer | Java 25 | Maven |
+|---|---|---|
+| Windows 10 or 11 | `winget install EclipseAdoptium.Temurin.25.JDK` | a zip file: see `maven.apache.org/install.html` |
+| macOS, with Homebrew | `brew install --cask temurin@25` | `brew install maven` |
+| Ubuntu 22.04 or newer | `sudo apt update`, then `sudo apt install openjdk-25-jdk` | `sudo apt install maven` |
+
+Would you rather click than type? `adoptium.net` has installers for Windows and macOS. **Temurin** is a free build of Java,
+the same one that this lab uses. Java 27 is out already, but 25 is the newest version with **long-term support**: it gets
+repairs for years.
+
+Then open a **new** terminal window, so that it knows the new programs, and ask both for their version. Try it here first,
+to see what the answer looks like:
+
+```bash run
+java -version && mvn -version
+```
+
+```text
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
+Apache Maven 3.10.3 (4234abdc589185140e07bdddc1df8641e20288df)
+```
+
+(A few more lines about your computer follow. At home, the numbers after 25 may be different.)
+
+For the editor, two good ones are free:
+
+- **VS Code**, from `code.visualstudio.com`. Open its Extensions view, search for `java`, and install the **Extension Pack
+  for Java**. Then a small **Run** stands above every `main`.
+- **IntelliJ IDEA**, from `jetbrains.com/idea`. It is made for Java, and all its core tools for Java are free.
+
+Now make a folder, open it in the editor, make a file `Hello.java`, and write the program of chapter 1 once more. In the
+editor's terminal, `java Hello.java` works exactly as it did here. For a Maven project, open the folder that holds
+`pom.xml`. Your files of this course stay here in the lab, so copy the text of the ones that you want to take with you.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -304,6 +415,8 @@ You can now:
 - Build a project with `mvn -o -q package`, using Maven's standard layout and `pom.xml`.
 - Look inside a jar with `jar tf`, and run classes by their full name.
 - Make a jar runnable with `java -jar` by naming its main class.
+- Add a library to `pom.xml` with its `groupId`, `artifactId`, `version` and `scope`, and see what comes along with it.
+- Put Java, Maven and an editor on your own computer.
 
 :::photo{src="/lesson-images/java/java-16-sketch.webp" alt="Sketchnote: Packages and Maven. A package is a class's address; the folders must spell it, shelf.catalog lives in shelf/catalog. Flow: package shelf.catalog;, src/main/java/shelf/catalog, mvn -o -q package, target/shelf.jar, java -jar target/shelf.jar. Remember: import uses the full name, shelf.catalog.Catalog; pom.xml describes the project to Maven; target can be deleted, Maven makes it again; mainClass needs the full name, shelf.App." ai="true"}
 One page of notes for this chapter.

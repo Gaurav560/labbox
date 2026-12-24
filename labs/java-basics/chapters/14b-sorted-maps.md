@@ -118,8 +118,7 @@ The output line was `{Dune=2, Emma=1}`.
 counts.put(title, counts.get(title) + 1);
 ```
 
-The first time a title shows up, `counts.get(title)` gives `null`, and Java cannot add 1 to `null`. We ran it in the
-lab:
+The first time a title shows up, `counts.get(title)` gives `null`, and Java cannot add 1 to `null`:
 
 ```text
 java.lang.NullPointerException: Cannot invoke "java.lang.Integer.intValue()" because the return value of "java.util.Map.get(Object)" is null
@@ -148,7 +147,7 @@ for (String g : picks) {
 System.out.println(counts);
 ```
 
-We ran it in the lab:
+It prints:
 
 ```text
 {comics=1, drama=2, fiction=1, poetry=2}
@@ -171,7 +170,7 @@ give back, and what is in `m`?
 - [ ] It throws, because drama is already there
 :::explain
 `merge` gives back the value it stored. The first call stored 1; the second found 1 and stored `Integer.sum(1, 1)`,
-which is 2. We ran it: `1 2 {drama=2}`.
+which is 2.
 :::
 :::
 
@@ -200,7 +199,7 @@ The first line prints `{}` until you write it, then:
 Press **Check**. It also checks the order of the titles, an empty list, and that the list you were given did not
 change.
 
-The usual slips (we tried both): a `HashMap` gives the right counts in the order
+The usual slips: a `HashMap` gives the right counts in the order
 `[Dune, Matilda, It, Ulysses, Emma]`, which the check refuses; and `counts.get(title) + 1` throws the
 `NullPointerException` above.
 :::
@@ -239,8 +238,8 @@ It printed `[drama, poetry]`. One line at a time:
 4. `.limit(2)` lets only the first two entries through. The rest never reach `toList`.
 5. `.map(Map.Entry::getKey)` turns each entry into its key, the genre name.
 
-**The odd part: `<String, Integer>` after the dot.** Leave it out and Java refuses to compile. We tried it on the
-task's code; the error starts with:
+**The odd part: `<String, Integer>` after the dot.** Leave it out and Java refuses to compile. In your next task the
+error would start with:
 
 ```text
 LoanStats.java:21: error: no suitable method found for thenComparing(Comparator<Entry<K#1,Object>>)
@@ -279,7 +278,7 @@ cd /workspace/14b-sorted-maps && java LoanStats.java
 The second line prints `[Dune, It, Matilda]` when it works. Then press **Check**. It also asks for 10 titles (there
 are only five, so you get all five), tries two titles that tie, and an empty list.
 
-The usual slips (we tried each against the check):
+The usual slips:
 
 - no `reversed()`: `[Emma, Ulysses, It]`, the fewest loans first;
 - `reversed()` at the very end: `[Dune, Matilda, It]`, ties Z to A;
@@ -314,7 +313,7 @@ For a new key, `merge` just puts the value. It calls `Integer::sum` only when th
 
 :::step{type=deep-dive title="Go deeper: what else a TreeMap knows, and counting in one stream"}
 **A sorted map can answer questions about order.** Declare it as a `TreeMap` (not just a `Map`) and it has methods a
-`HashMap` cannot offer. With the week's counts `{Dune=3, Emma=1, It=2, Matilda=2, Ulysses=1}`, we ran:
+`HashMap` cannot offer. With the week's counts `{Dune=3, Emma=1, It=2, Matilda=2, Ulysses=1}`:
 
 ```java
 counts.firstKey()        // Dune: the first title A to Z

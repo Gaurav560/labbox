@@ -5,104 +5,14 @@ is saved, and from then on it never shows up when a member asks for fantasy book
 Java's whole personality is catching mistakes **before** the program runs: chapter 1 showed `javac` refusing a
 missing semicolon. Today you get three tools that push that idea much further:
 
-- **generics**, so one piece of code can work with any type and still be checked;
+- **enums**, a type with a fixed list of values, so `Fantsy` becomes a compile error instead of a month of silence;
 - **records** that refuse bad values the moment they are made;
-- **enums**, a type with a fixed list of values, so `Fantsy` becomes a compile error instead of a month of silence.
+- **generics**, so one piece of code can work with any type and still be checked.
 
 :::mission
-Make `Loan` refuse a blank title or a silly number of days, and make `Genre.fromText` turn typed text into a real
-genre, or refuse it.
+Make `Genre.fromText` turn typed text into a real genre, or refuse it. Make `Loan` refuse a blank title or a silly number of
+days. Then write one method that works for a list of anything.
 :::
-:::
-
-:::step{type=concept title="Generics: the type in angle brackets" file="12-generics-records-enums/Pair.java" line="5-17"}
-You have been using generics since chapter 11: `List<String>` is a `List` with the type `String` filled in. You can
-write your own. Open `Pair.java`:
-
-```java
-record Two<A, B>(A first, B second) { }
-```
-
-`A` and `B` are **type parameters**: blanks to fill in when you use it. `Two<String, Integer>` is a title and a
-number; `Two<String, Boolean>` is a title and a yes or no. One record, any two types, and Java still checks each
-use:
-
-```bash run
-cd /workspace/12-generics-records-enums && java Pair.java
-```
-
-```text
-Two[first=Dune, second=4] Two[first=Emma, second=true]
-5
-Asha nobody
-```
-
-Look at line 15: `int number = shelf.second();` needs no cast. Java **knows** `second()` gives an `Integer` here,
-because the type was written in the brackets, and turns the `Integer` object into a plain `int` by itself (the
-reverse of chapter 11's boxing, called unboxing). Try `String number = shelf.second();` instead and `javac`
-refuses: `incompatible types: Integer cannot be converted to String` (we tried it).
-
-Methods can be generic too. `static <T> T firstOr(List<T> items, T fallback)` works for a list of anything, and
-promises to give back the same type it was given. It made the last line of the output: the first list begins with Asha, and
-the second one is empty, so the fallback came back, `nobody`. (`List.<String>of()` in line 17 is an empty list of strings.
-With nothing in the list to show its type, the code says the type itself.)
-:::
-
-:::step{type=concept title="A record that checks its values" file="12-generics-records-enums/Loan.java" line="2-5"}
-Chapter 9's records gave you a constructor for free. Free, but trusting: `new Loan("", -3)` would happily make a
-nonsense loan. A record can add a **compact constructor**, a check that runs every time one is made:
-
-```java
-public record Loan(String title, int days) {
-    public Loan {
-        // checks go here
-    }
-}
-```
-
-No brackets after the name, no parameter list: the parameters are already `title` and `days`. Inside, you can
-**replace** a value (`title = title.strip();`) or **throw** to refuse the whole thing. When the block ends, Java
-stores whatever values are left in the fields.
-
-Because records can never change after they are made, one check here protects the loan for its whole life.
-:::
-
-:::step{type=example title="Worked example: a rating from 1 to 5 stars"}
-Members can rate a book. The member's name should be tidy, and nobody can give 9 stars:
-
-```java
-public record Rating(String member, int stars) {
-    public Rating {
-        member = member.strip();
-        if (stars < 1 || stars > 5) {
-            throw new IllegalArgumentException("stars must be 1 to 5, not " + stars);
-        }
-    }
-}
-```
-
-1. `member = member.strip();` tidies a value: the field gets the stripped name.
-2. The `if` refuses impossible values with a clear message that shows the bad value.
-3. `new Rating("Riya", 5)` works; `new Rating("Riya", 9)` throws before any rating exists. No half-made object
-   can escape.
-:::
-
-:::step{type=task task=loan_record title="Your turn: a loan that refuses nonsense"}
-Open `Loan.java` and fill in the compact constructor:
-
-- strip the title, so `new Loan("  Dune ", 14).title()` is `"Dune"`;
-- a title that is blank after stripping throws an `IllegalArgumentException`;
-- days must be from 1 to 60: `0` and `61` throw, `1` and `60` are fine.
-
-```bash run
-cd /workspace/12-generics-records-enums && java Loan.java
-```
-
-Right now it prints `Loan[title=  Dune , days=14]` (spaces and all) and `0 days was accepted`. When it works, it
-prints `Loan[title=Dune, days=14]`, then `refused:` and your message. Then press **Check**.
-
-The usual slips: calling `title.strip();` without storing it (strings never change, chapter 7), so the spaces stay;
-or `days > 59` / `days >= 60`, which refuses the allowed 60. The rule is "from 1 to 60", both ends included.
 :::
 
 :::step{type=concept title="Enums: a type with a fixed list of values" file="12-generics-records-enums/Days.java" line="3-22"}
@@ -114,9 +24,9 @@ enum Genre {
 }
 ```
 
-An **enum** (short for enumeration) is a type whose values are listed once, forever. A `Genre` variable can only
-ever hold `FANTASY`, `HISTORY` or `CHILDREN`. Write `Genre.FANTSY` and the program does not compile. The typo from
-the start of the chapter cannot happen.
+An **enum** (short for enumeration) is a type whose values are listed once, forever. A `Genre` variable holds `FANTASY`,
+`HISTORY` or `CHILDREN`. (Or `null`, which means no genre at all: chapter 9 showed what that does.) But never a misspelt
+genre: write `Genre.FANTSY` and the program does not compile. The typo from the start of the chapter cannot happen.
 
 And `switch` works beautifully with enums:
 
@@ -129,8 +39,8 @@ return switch (genre) {
 
 This is a **switch expression**: it gives back a value, and each `->` arm is one answer. Here is the best part:
 remove `HISTORY` from the arms, and `javac` refuses, with `error: the switch expression does not cover all possible
-input values` (we tried it), because the switch no longer covers every genre. Add a genre next
-year, and the compiler points you at every switch that needs a new arm.
+input values`, because the switch no longer covers every genre. Add a genre next year, and the compiler points you at every
+switch that needs a new arm.
 :::
 
 :::step{type=try title="Values, names and a refusal" file="12-generics-records-enums/Days.java" line="14-23"}
@@ -192,8 +102,139 @@ cd /workspace/12-generics-records-enums && java Genre.java
 Right now both lines print `null`. When it works, they print `FANTASY` and `SCIENCE_FICTION`. Then press **Check**.
 
 The usual slip: `.replace(" ", "_")` instead of split and join. With one space it works, but `"  science   fiction "`
-becomes `SCIENCE___FICTION` (three underscores), and `valueOf` refuses it: `No enum constant Genre.SCIENCE___FICTION`
-(we tried it).
+becomes `SCIENCE___FICTION` (three underscores), and `valueOf` refuses it: `No enum constant Genre.SCIENCE___FICTION`.
+:::
+
+:::step{type=concept title="A record that checks its values" file="12-generics-records-enums/Loan.java" line="2-5"}
+Chapter 9's records gave you a constructor for free. Free, but trusting: `new Loan("", -3)` would happily make a
+nonsense loan. A record can add a **compact constructor**, a check that runs every time one is made:
+
+```java
+public record Loan(String title, int days) {
+    public Loan {
+        // checks go here
+    }
+}
+```
+
+No brackets after the name, no parameter list: the parameters are already `title` and `days`. Inside, you can
+**replace** a value (`title = title.strip();`) or **throw** to refuse the whole thing. When the block ends, Java
+stores whatever values are left in the fields.
+
+Because records can never change after they are made, one check here protects the loan for its whole life.
+:::
+
+:::step{type=example title="Worked example: a rating from 1 to 5 stars"}
+Members can rate a book. The member's name should be tidy, and nobody can give 9 stars:
+
+```java
+public record Rating(String member, int stars) {
+    public Rating {
+        member = member.strip();
+        if (stars < 1 || stars > 5) {
+            throw new IllegalArgumentException("stars must be 1 to 5, not " + stars);
+        }
+    }
+}
+```
+
+1. `member = member.strip();` tidies a value: the field gets the stripped name.
+2. The `if` refuses impossible values with a clear message that shows the bad value.
+3. `new Rating("Riya", 5)` works; `new Rating("Riya", 9)` throws before any rating exists. No half-made object
+   can escape.
+:::
+
+:::step{type=concept title="Generics: the type in angle brackets" file="12-generics-records-enums/Pair.java" line="5-19"}
+The third tool is one you use already: the type in the angle brackets of `List<String>`. Why is it there? Before 2004 it was
+not. A list took anything, and gave everything back as an `Object`. You had to say what it really was, with a cast:
+
+```java
+List shelf = new ArrayList();
+shelf.add("Dune");
+shelf.add(4);
+String title = (String) shelf.get(1);
+```
+
+Java still accepts this today (with a warning). Then it breaks while the program runs, perhaps in front of a member. The
+message, shortened:
+
+```text
+Exception in thread "main" java.lang.ClassCastException: class java.lang.Integer cannot be cast to class java.lang.String
+```
+
+With `List<String>` in the first line, the third line does not even compile, and the last one needs no cast. The mistake is
+found at your desk. That is what **generics** are for: one class for every type, and each use is still checked.
+
+You can write your own. Open `Pair.java`:
+
+```java
+record Two<A, B>(A first, B second) { }
+
+static <T> T firstOr(List<T> items, T fallback) {
+    return items.isEmpty() ? fallback : items.get(0);
+}
+```
+
+```bash run
+cd /workspace/12-generics-records-enums && java Pair.java
+```
+
+```text
+Two[first=Dune, second=4] Two[first=Emma, second=true]
+5
+Asha nobody
+```
+
+1. **A generic type.** `A` and `B` are **type parameters**: blanks to fill in when you use the record. `Two<String, Integer>`
+   is a title and a number, `Two<String, Boolean>` a title and a yes or no.
+2. **Java fills the blank in, and remembers.** `main` can say `int number = shelf.second();` without a cast. Try
+   `String number = shelf.second();` instead, and `javac` refuses: `incompatible types: Integer cannot be converted to
+   String`.
+3. **A generic method** announces its blank in front of what comes back: that is the `<T>`. Read the first line of `firstOr`
+   like this: "for any type T, take a list of T and one more T, and give back a T". Hand it a list of strings, and a `String`
+   comes back. Hand it a list of numbers, and it is an `Integer`.
+4. The last line of the output calls `firstOr` twice. The first list begins with Asha. The second one is empty, so the
+   fallback comes back: `nobody`.
+:::
+
+:::step{type=task task=loan_record title="Your turn: a strict loan, and a method for any list" file="12-generics-records-enums/Loan.java" line="3-5"}
+Two small jobs, one for each of the last two tools.
+
+**1. `Loan.java`: a loan that refuses nonsense.** Fill in the compact constructor:
+
+- strip the title, so `new Loan("  Dune ", 14).title()` is `"Dune"`;
+- a title that is blank after stripping throws an `IllegalArgumentException`;
+- days must be from 1 to 60: `0` and `61` throw, `1` and `60` are fine.
+
+```bash run
+cd /workspace/12-generics-records-enums && java Loan.java
+```
+
+Right now it prints `Loan[title=  Dune , days=14]` (spaces and all) and `0 days was accepted`. When it works, it
+prints `Loan[title=Dune, days=14]`, then `refused:` and your message.
+
+**2. `Pair.java`: the last item of any list.** Shelf often wants the newest thing: a member's latest loan, the last fine, the
+last visitor. Below `firstOr`, write the generic method `lastOr(items, fallback)`. It gives back the last item of a list,
+whatever is in it, or the fallback when the list is empty. To try it, add these two lines to `main`:
+
+```java
+System.out.println(lastOr(List.of("Asha", "Riya"), "nobody"));
+System.out.println(lastOr(List.of(14, 21, 7), 0));
+```
+
+```bash run
+cd /workspace/12-generics-records-enums && java Pair.java
+```
+
+They must print `Riya` and `7`. Then press **Check**.
+
+The usual slips:
+
+- `title.strip();` without storing it (strings never change, chapter 7), so the spaces stay.
+- `this.title = title.strip();`, as in chapter 9. Here Java says `error: cannot assign a value to final variable title`. In a
+  compact constructor you change the parameter, `title`, and Java stores it at the end.
+- `days > 59` or `days >= 60`, which refuses the allowed 60. The rule is "from 1 to 60", both ends included.
+- `lastOr` without its `<T>` in front: `error: cannot find symbol`, `symbol: class T`. Nobody has said that T is a blank.
 :::
 
 :::step{type=concept title="Switch on the kind of thing" file="12-generics-records-enums/Kinds.java" line="3-17"}
@@ -208,14 +249,14 @@ record Atlas(String place) implements Item { }
 ```
 
 `sealed ... permits` says these three are the **only** kinds of `Item` there will ever be. Now a switch can ask
-which kind it has, and unpack it in the same breath:
+which kind it has:
 
 ```java
 return switch (item) {
     case Book b when b.pages() > 500 -> b.title() + ": a long read";
     case Book b -> b.title() + ": " + b.pages() + " pages";
     case Dvd d -> d.title() + ": " + d.minutes() + " minutes";
-    case Atlas a -> "an atlas of " + a.place();
+    case Atlas(String place) -> "an atlas of " + place;
 };
 ```
 
@@ -230,11 +271,15 @@ Planet Earth: 550 minutes
 an atlas of Goa
 ```
 
-`case Book b` means "if it is a Book, call it `b`": the same question as chapter 10's `instanceof Book b`, now for every
-kind in one place. `when` adds a condition, and the arms are tried from the top, so the long-book arm must come first.
-As with enums, leave out `Atlas` and `javac` refuses with the same "does not cover all possible input values" (we tried
-it): it knows every kind there is. Switching on the kind of thing has been in Java since version 21 (2023), so older code
-does the same with a row of `if`s.
+- `case Book b` means "if it is a Book, call it `b`": the same question as chapter 10's `instanceof Book b`, now for every
+  kind in one place.
+- `when` adds a condition. The arms are tried from the top, so the long-book arm must come first.
+- `case Atlas(String place)` goes one step further and **unpacks** the record: its value lands in a variable of its own, and
+  you need no `a.place()`.
+
+As with enums, leave out `Atlas` and `javac` refuses with the same "does not cover all possible input values": it knows
+every kind there is. Switching on the kind of thing has been in Java since version 21 (2023), so older code does the same
+with a row of `if`s.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -279,8 +324,8 @@ list, in the fallback and in the answer. With a `List<String>` it would be `Stri
 
 :::step{type=deep-dive title="Go deeper: enums with fields, erasure and wildcards"}
 **Enums can carry data.** Each value can have its own fields and methods:
-`FANTASY(21), CHILDREN(14);` with a constructor `Genre(int days) { this.days = days; }`. An enum is a full class
-whose objects are made once, at start-up, and never again.
+`FANTASY(21), CHILDREN(14);` with a constructor `Genre(int days) { this.days = days; }`. An enum is a full class. Its
+objects are made once, the first time the program uses the enum, and never again.
 
 **Type erasure.** Generics exist for the compiler. After checking, `javac` removes them, so at run time a
 `List<String>` and a `List<Integer>` are both just a `List`. That is why `new T()` is not allowed: by then, nobody
@@ -296,9 +341,9 @@ switch in Java 21 (2023). Java keeps every old program working while growing new
 :::step{type=recap title="What you can do now"}
 You can now:
 
-- Read and write generic types and methods: `Two<A, B>`, `<T> T firstOr(...)`.
-- Protect a record with a compact constructor that tidies values or refuses them.
 - Use an enum for a fixed list of values, with `values()`, `valueOf` and a switch expression.
+- Protect a record with a compact constructor that tidies values or refuses them.
+- Say what the type in angle brackets saves you from, use a generic record like `Two<A, B>`, and write a generic method.
 - Switch on the kind of a sealed family of records, with `case Book b when ...`.
 
 :::photo{src="/lesson-images/java/java-12-sketch.webp" alt="Sketchnote: Generics, records, enums. Generics fill in a type, records check their values, and enums list every allowed value once. Flow: typed science fiction, strip and upper case, words joined by an underscore, Genre.valueOf, SCIENCE_FICTION. Remember: a compact constructor can tidy or refuse values; a typo in an enum name does not compile; valueOf needs the exact name, capitals included; a switch expression over an enum must cover every value." ai="true"}

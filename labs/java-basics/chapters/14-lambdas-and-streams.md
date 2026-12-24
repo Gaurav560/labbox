@@ -187,41 +187,63 @@ Dune
 `pipeline built` came **first**: building the pipeline checked nothing at all. Streams are **lazy**. The work only
 starts when a final step (`toList`, `count`, `findFirst`) asks for a result. And `Emma` and `It` were never checked,
 because `findFirst` had its answer after one item. With a million books, that laziness is a gift.
+
+(`findFirst()` hands you a small box, an `Optional`, because a stream may be empty and then there is no first item. `get()`
+takes the answer out of the box. Go deeper has a safer way.)
 :::
 
-:::step{type=example title="Worked example: a second rule for ties"}
-Shelf wants its books by author, and the books of one author by title. That is a first rule, and a second rule that only
-speaks when the first one finds a tie:
+:::step{type=example title="Worked example: sort your own books, by any rule" file="14-lambdas-and-streams/SortBooks.java" line="7-33"}
+A list of words can be sorted, because Java knows which of two words comes first. Which of two **books** comes first? By
+title? By author? By pages? Only you can say. Open `SortBooks.java`. It puts three books into a list, and sorts them three
+times:
 
 ```java
-record Book(String author, String title) { }
+shelf.sort(Comparator.comparing(Book::pages));
+System.out.println(titles(shelf));
 
-List<Book> shelf = List.of(
-        new Book("Austen", "Persuasion"),
-        new Book("Herbert", "Dune"),
-        new Book("Austen", "Emma"));
+shelf.sort(Comparator.comparing(Book::author)
+        .thenComparing(Book::title));
+System.out.println(titles(shelf));
 
-shelf.stream()
-        .sorted(Comparator.comparing(Book::author)
-                .thenComparing(Book::title))
-        .forEach(b -> System.out.println(b.author() + ": " + b.title()));
+shelf.sort(Comparator.naturalOrder());
+System.out.println(titles(shelf));
+```
+
+```bash run
+cd /workspace/14-lambdas-and-streams && java SortBooks.java
 ```
 
 ```text
-Austen: Emma
-Austen: Persuasion
-Herbert: Dune
+[Persuasion, Emma, Dune]
+[Emma, Persuasion, Dune]
+[Dune, Emma, Persuasion]
 ```
 
-1. `Comparator.comparing(Book::author)` is the first rule. Alone, it printed Persuasion before Emma: both are by
-   Austen, so they stayed as they were.
-2. `.thenComparing(Book::title)` is asked **only** for two books by the same author. In brackets goes a method reference,
-   or a whole comparator, such as chapter 11's `Comparator.naturalOrder()` and `Comparator.reverseOrder()`.
-3. `forEach` is a final step like `toList()`: it does something with each item, here printing.
+1. **One rule.** `Comparator.comparing(Book::pages)` compares two books by their pages, so the thinnest comes first.
+2. **A second rule, for ties.** By author, Emma and Persuasion are equal, because Jane Austen wrote both.
+   `.thenComparing(Book::title)` is asked **only** for such a tie. In its brackets goes a method reference, or a whole
+   comparator, such as chapter 11's `Comparator.naturalOrder()` and `Comparator.reverseOrder()`.
+3. **An order of its own.** `naturalOrder()` works for numbers and words, because they can say which of two comes first. A
+   book can learn it: it keeps the promise of the interface `Comparable`, one method called `compareTo`.
+
+```java
+record Book(String author, String title, int pages) implements Comparable<Book> {
+    @Override
+    public int compareTo(Book other) {
+        return title.compareTo(other.title());
+    }
+}
+```
+
+Like `compare` at the start of this chapter, it gives back a negative number when this book comes first, a positive one when
+the other one does, and 0 for a tie. Here the titles decide. Without `implements Comparable<Book>`, the third `sort` does not
+compile. Give a class one natural order, the one people expect, and write comparators for all the others.
+
+The same rules go into a stream: `books.stream().sorted(Comparator.comparing(Book::author))`.
 
 **Use the method reference, not a lambda, in front of `thenComparing`.** With `Comparator.comparing(b -> b.author())` in
 that place, Java loses track of what `b` is, and stops with `error: cannot find symbol`, `symbol: method author()`,
-`location: variable b of type Object` (we tried it).
+`location: variable b of type Object`.
 :::
 
 :::step{type=task task=sort_by_length title="Your turn: shortest first, ties alphabetical"}
@@ -241,7 +263,7 @@ cd /workspace/14-lambdas-and-streams && java Streams.java
 
 Then press **Check**.
 
-The usual slips (we tried them): the two rules the other way round, alphabetical first, which gives
+The usual slips: the two rules the other way round, alphabetical first, which gives
 `[apple, banana, date, fig, kiwi]`: the length rule never gets a say, because no two words tie alphabetically. And
 `words.sort(...)` on the list itself: `main` passes a `List.of(...)`, which refuses changes, so it throws
 `UnsupportedOperationException`. Sort a stream, or a copy.
@@ -297,7 +319,7 @@ Streams are lazy: without a final step that asks for a result, nothing runs at a
 and only when the lambdas do not change shared variables.
 
 **Where lambdas came from.** The idea is from mathematics: Alonzo Church's lambda calculus, in the 1930s. The Greek
-letter λ is why they are called lambdas, in Java, Python and nearly every language today.
+letter λ is why they are called lambdas, in Java and in nearly every language today.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -305,7 +327,8 @@ You can now:
 
 - Write lambdas (`m -> m >= 40`, `(a, b) -> ...`) and method references (`String::length`).
 - Build stream pipelines with `filter`, `map`, `sorted`, `toList`, `count` and `mapToInt(...).sum()`.
-- Sort with `Comparator.comparing` and give ties a rule with `thenComparing`.
+- Sort your own objects with `Comparator.comparing`, give ties a rule with `thenComparing`, and give a class an order of its
+  own with `Comparable`.
 - Explain why streams never change their source, and why they are lazy.
 
 :::photo{src="/lesson-images/java/java-14-sketch.webp" alt="Sketchnote: Lambdas and streams. A lambda is a method with no name; a stream passes items through steps and builds something new. Flow: books.stream(), filter by overdue, map to the title, sorted(), toList(). Remember: filter keeps items, map turns each item into a new value; a stream never changes the list it came from; streams are lazy, nothing runs until a final step; thenComparing gives ties a rule." ai="true"}

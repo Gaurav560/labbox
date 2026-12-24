@@ -1,4 +1,10 @@
-/** Chapter 12: the record Loan and the enum Genre. */
+import java.lang.reflect.Method;
+import java.lang.reflect.TypeVariable;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.List;
+
+/** Chapter 12: the record Loan with the generic method lastOr in Pair.java, and the enum Genre. */
 public class CheckModern {
     static final String REFUSE = "IllegalArgumentException";
 
@@ -29,6 +35,31 @@ public class CheckModern {
             Object got = code.method("days", "public record Loan(String title, int days)").on(loan);
             if (!L.same(got, days)) throw L.no("new Loan(\"Emma\", " + days + ").days() gave " + L.show(got) + ", but it should be " + days + ".", days, got);
         }
+        lastOr();
+    }
+
+    /** The second half of the task: a method for a list of anything. It belongs in Pair.java, and it is found in Loan.java too. */
+    static void lastOr() throws Exception {
+        String done = "Loan refuses nonsense now. Next, the second half: ";
+        L.Code code = null;
+        Method method = null;
+        for (String file : new String[] {"Pair.java", "Loan.java"}) {
+            if (file.equals("Pair.java") && !Files.isRegularFile(L.folder.resolve(file))) continue;
+            code = L.code(file);
+            method = code.classes().stream().flatMap(c -> Arrays.stream(c.getDeclaredMethods())).filter(m -> m.getName().equals("lastOr")).findFirst().orElse(null);
+            if (method != null) break;
+        }
+        if (method == null) throw L.no(done + "Pair.java has no method called lastOr yet. Write it below firstOr, which is a good model.");
+        if (!(method.getGenericReturnType() instanceof TypeVariable<?>)) {
+            String back = method.getReturnType().getSimpleName();
+            throw L.no(done + (method.getReturnType() == void.class ? "lastOr gives nothing back." : "lastOr gives back " + L.article(back) + ", so it does not fit a list of anything.")
+                    + " Announce a type T in front of what comes back, as firstOr does.");
+        }
+        L.Fn lastOr = code.method("lastOr", "static <T> T lastOr(List<T> items, T fallback)");
+        lastOr.gives("Riya", got -> "Asha".equals(got) ? " That is the first item, not the last." : "nobody".equals(got) ? " The fallback is only for an empty list." : "", List.of("Asha", "Riya"), "nobody");
+        lastOr.gives(7, got -> "", List.of(14, 21, 7), 0);
+        lastOr.gives("Emma", got -> "", List.of("Emma"), "nobody");
+        lastOr.gives("nobody", got -> " An empty list has no last item, so the fallback comes back.", List.of(), "nobody");
     }
 
     static void refuses(L.Code code, String title, int days, String why) {

@@ -88,7 +88,7 @@ public int hashCode() {
 4. `hashCode` is built from **exactly the same field**. Equal cards then always get the same number, and land in the same
    bay.
 
-We made two cards with the number 17 and put both into a `HashSet`. `a.equals(b)` gave `true`, and the set held one card.
+Put two cards with the number 17 into a `HashSet`: `a.equals(b)` gives `true`, and the set holds one card.
 
 Which number do you give back? For an `int` field, Java has `Integer.hashCode(number)`. A text brings its own:
 `name.hashCode()`. And for one or more fields of any type there is `Objects.hash(a, b, ...)`, which needs
@@ -289,7 +289,7 @@ cd /workspace/17-testing && mvn -o -q test
 ```
 
 Silence means green. Now make sure that this test **can** fail. In the copy, `17-testing/src/main/java/shelf/Report.java`,
-make the line number one too small, and run the tests again. We did, and the test said
+make the line number one too small, and run the tests again. The test must say
 `expected: <[4]> but was: <[3]>`. Put it back, and your report is guarded.
 
 Want to go on? Write a second test on your own: a file with only the header. What should `count` and `average` be?
@@ -341,6 +341,8 @@ You now know the Java that professional code is made of. The natural next steps:
 - **Spring Boot**, LabBox's next Java course: Java's most popular framework for web back ends. Its controllers are
   classes, its services are interfaces, its data are records, its errors are exceptions, its builds are Maven and its
   tests are JUnit. You have met every one.
+- **A database.** A file like `loans.txt` is fine for one desk. When many people write at the same moment, programs keep
+  their data in a database, and ask for it in a language of its own, **SQL**. LabBox's course for it is SQL from zero.
 - **Concurrency**: threads, and Java 21's virtual threads, which let one program serve thousands of people at once.
 - **The JVM itself**: memory, garbage collection, and why a Java program gets faster the longer it runs.
 

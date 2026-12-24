@@ -74,9 +74,10 @@ class FinesTest {
 
 - The test class lives in `src/test/java`, in the **same package** as the code it tests, `shelf`. Maven runs
   every class there whose name ends in `Test`, and never puts these classes in the jar.
-- `@Test` marks a method JUnit should run. Its name says the rule it checks: `onTimeIsFree`.
+- `@Test` marks a method JUnit should run. Its name says the rule it checks: `onTimeIsFree`. (JUnit itself comes from the
+  `<dependency>` in this project's `pom.xml`: the same lines that you added to Shelf at the end of the last chapter.)
 - `assertEquals(expected, actual)` compares, and fails the test if they differ. **Expected first**: get the order
-  wrong and the report reads backwards. We tried it: `assertEquals(Fines.lateFee(8), 18)`, a test with a wrong
+  wrong and the report reads backwards. An example: `assertEquals(Fines.lateFee(8), 18)`, a test with a wrong
   expected number written second, reported `expected: <19> but was: <18>`, as if the code were wrong and the test
   right.
 - `assertTrue`, `assertFalse` and `assertThrows` complete the everyday toolbox. They are imported with
@@ -240,7 +241,7 @@ void feeForDays(int days, int fee) {
 }
 ```
 
-JUnit runs the method once for each row, with the row's values as its parameters. We ran it, and JUnit counted 3 tests.
+JUnit runs the method once for each row, with the row's values as its parameters, so it counts 3 tests.
 (The two imports are `org.junit.jupiter.params.ParameterizedTest` and `org.junit.jupiter.params.provider.CsvSource`.)
 
 **Coverage.** Tools like JaCoCo show which lines your tests ran. A line no test runs is a line nobody has checked;

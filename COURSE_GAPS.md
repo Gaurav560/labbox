@@ -153,12 +153,12 @@ In total: 68 steps in existing chapters, 88 chapters, and 6 subjects that need s
 
 ### Java from zero (`java-basics`): 73% of the core topics
 
-- [ ] **Ask the user a question and use the answer (Scanner now, IO.readln after a move to Java 25)** (a step). All five courses teach it in their first lessons. A learner who finishes this course has never written a program that talks to a person.
-- [ ] **Teach while, do-while, break, continue and a loop inside a loop in the main lesson, with a task** (a chapter). All five teach them as core. Here while is optional reading, no task needs it, and a loop inside a loop never appears.
-- [ ] **Practise inheritance and abstract classes, and build a class that holds other objects (a library with its books)** (a chapter). Four of the five teach inheritance and abstract classes, and two of them give these topics whole parts. Here inheritance has no task, abstract classes get two sentences, and Shelf never gets a library object that owns its books.
-- [ ] **Dates and random numbers** (a chapter). All five teach at least one of them. A library app that lends for 21 days and fines late books never works out a due date.
-- [ ] **Save Shelf's data to a file, and sort a list of your own objects** (a step). The files chapter opens by saying that Shelf forgets everything when it closes, and then never fixes it. Four of five teach writing files and sorting your own objects.
-- [ ] **How to install Java and an editor at home, and run Shelf there** (a step). All five teach it at the start. Without it the learner has to work out alone how to carry on outside the lab machine.
+- [x] **Ask the user a question and use the answer (Scanner now, IO.readln after a move to Java 25)** (a step). All five courses teach it in their first lessons. A learner who finishes this course has never written a program that talks to a person. **Added 24 December**: as a step in chapter 3.
+- [x] **Teach while, do-while, break, continue and a loop inside a loop in the main lesson, with a task** (a chapter). All five teach them as core. Here while is optional reading, no task needs it, and a loop inside a loop never appears. **Added 24 December**: in the main lesson of chapter 5.
+- [x] **Practise inheritance and abstract classes, and build a class that holds other objects (a library with its books)** (a chapter). Four of the five teach inheritance and abstract classes, and two of them give these topics whole parts. Here inheritance has no task, abstract classes get two sentences, and Shelf never gets a library object that owns its books. **Added 24 December**: as steps in chapters 10 and 11.
+- [x] **Dates and random numbers** (a chapter). All five teach at least one of them. A library app that lends for 21 days and fines late books never works out a due date. **Added 24 December**: as a step in chapter 9.
+- [x] **Save Shelf's data to a file, and sort a list of your own objects** (a step). The files chapter opens by saying that Shelf forgets everything when it closes, and then never fixes it. Four of five teach writing files and sorting your own objects. **Added 24 December**: as steps in chapters 14 and 16.
+- [x] **How to install Java and an editor at home, and run Shelf there** (a step). All five teach it at the start. Without it the learner has to work out alone how to carry on outside the lab machine. **Added 24 December**: as a step in chapter 17.
 
 ### JavaScript from zero (`javascript-basics`): 67% of the core topics
 

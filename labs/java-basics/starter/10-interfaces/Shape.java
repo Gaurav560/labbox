@@ -1,4 +1,2 @@
 // Chapter 10: anything with an area.
-public interface Shape {
-    double area();
-}
+// TODO (task areas): write the interface Shape. Its one promise is area(), which takes nothing and gives back a double.

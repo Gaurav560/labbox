@@ -30,7 +30,10 @@ public class CheckMaven {
     static void runnableJar() throws Exception {
         if (!Files.isRegularFile(L.folder.resolve("pom.xml"))) throw L.no("pom.xml is missing from " + L.dir + "/. Maven needs it to build the project.");
         L.Ran r = build();
-        if (r.code() != 0) throw L.no("the project does not build yet, so there is no jar to start. Finish the first task of this chapter, and then come back to this one.");
+        if (r.code() != 0) {
+            throw L.no("the project does not build yet, so there is no jar to start. " + (inPlace() ? mavenSays(r.out() + r.err())
+                    : "Finish the first task of this chapter, and then come back to this one."));
+        }
         if (!Files.isRegularFile(work.resolve("target/shelf.jar"))) {
             throw L.no("the project builds, but there is no target/shelf.jar. Keep the line <finalName>shelf</finalName> in pom.xml.");
         }
@@ -52,8 +55,19 @@ public class CheckMaven {
             throw L.no("<mainClass> says " + name + ", and java -jar cannot find a class with that name." + why);
         }
         if (err.contains("Main method not found")) throw L.no("<mainClass> names a class of the jar, but that class has no main method. Which file of the project has one?");
-        if (!run.out().strip().equals(WANT)) {
+        // The task is about the jar. Who added a book of their own to App gets another number, and that is fine.
+        if (!run.out().strip().startsWith("Shelf 1.0:")) {
             throw L.no("the jar starts, but it should print \"" + WANT + "\".", new L.Text(WANT), new L.Text((run.out() + err).strip()));
+        }
+    }
+
+    /** Is the first task done? Then a build that fails has another reason. */
+    static boolean inPlace() {
+        try {
+            moved();
+            return true;
+        } catch (Throwable notYet) {
+            return false;
         }
     }
 
@@ -137,6 +151,18 @@ public class CheckMaven {
             Matcher sym = Pattern.compile("(?m)^\\s+symbol: +(.*)$").matcher(s);
             String what = m.group(3).equals("cannot find symbol") && sym.find(m.end()) ? "cannot find symbol (" + sym.group(1) + ")" : m.group(3);
             return m.group(1).replaceAll("^.*/", "") + ", line " + m.group(2) + ": " + what + "." + L.compileHint(what);
+        }
+        Matcher tag = Pattern.compile("Unrecognised tag: '([\\w.-]+)'.*?line (\\d+)").matcher(said);
+        if (tag.find()) {
+            String name = tag.group(1);
+            return "pom.xml, line " + tag.group(2) + ": Maven does not expect <" + name + "> in this place."
+                    + (name.equals("dependency") ? " Every <dependency> belongs inside <dependencies> and </dependencies>."
+                    : name.equals("dependencies") ? " It belongs between </properties> and <build>."
+                    : " Look at the lines above it: is a closing tag missing there, such as </dependencies>?");
+        }
+        Matcher lib = Pattern.compile("the artifact ([\\w.-]+):([\\w.-]+):jar:([\\w.-]+) has not been downloaded").matcher(said);
+        if (lib.find()) {
+            return "Maven cannot find the library " + lib.group(2) + " " + lib.group(3) + " of " + lib.group(1) + ". This machine has no internet, only the libraries of this course. Compare the three lines with the lesson: groupId, artifactId, version.";
         }
         Matcher pom = Pattern.compile("(?m)^\\[(?:ERROR|FATAL)\\] (?:Malformed POM|Non-parseable POM|'?[\\w.]+'?).*$").matcher(said);
         if (said.contains("Non-parseable POM") || said.contains("Malformed POM")) return "pom.xml is not whole: every <tag> needs its </tag>.";

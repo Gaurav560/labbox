@@ -105,8 +105,8 @@ static int parseQuantity(String text) {
 2. The `catch` throws a **new** exception with a clear message, and passes `e` as the second argument: the cause.
 3. A number that parsed but makes no sense gets its own message.
 
-If nobody catches it, the stack trace shows **both**, the cause under the words `Caused by:`. We ran it (the
-method in a file `Cause.java`, called from `main` on line 20):
+If nobody catches it, the stack trace shows **both**, the cause under the words `Caused by:`. Here is the method in a
+small file `Cause.java`, called from `main` on line 20:
 
 ```text
 Exception in thread "main" java.lang.IllegalArgumentException: not a quantity: "2.5"
@@ -201,7 +201,7 @@ decide now: catch it, or put `throws` on your own method and pass the decision t
 Those are **checked** exceptions: classes that extend `Exception`, like `InvalidAgeException` and the file errors.
 The others, which extend `RuntimeException` (`NumberFormatException`, `IllegalArgumentException`,
 `NullPointerException`), are **unchecked**: they usually mean a bug, and the compiler does not force you to handle
-them. Java is nearly alone in this: Python, JavaScript, Go and even Kotlin have no checked exceptions at all.
+them. Java is nearly alone in this: most other languages have no checked exceptions at all.
 :::
 
 :::step{type=task task=safe_sum title="Your turn: add the good, report the bad"}

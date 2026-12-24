@@ -110,9 +110,9 @@ Returned on time. Thank you!
 Shelf checked the loan.
 ```
 
-Same program, different path. What would a negative `daysLate` print? Predict, then try it. (We tried -2: it
-prints `Returned on time. Thank you!`, because -2 > 0 is false. A program only knows the rules you write; whether
-a negative number of days should even be possible is a question for the person writing it.)
+Same program, different path. What would a negative `daysLate` print? Predict, then try it. (With -2 it prints
+`Returned on time. Thank you!`, because -2 > 0 is false. A program only knows the rules you write; whether a negative
+number of days should even be possible is a question for the person writing it.)
 :::
 
 :::step{type=example title="Worked example: more than two paths"}
@@ -165,8 +165,8 @@ The first line it prints is `grade(80)`. Look at the edges too: change the 80 in
 then to 101, which must give `Invalid`. Then press **Check**.
 
 The usual slips: `>` instead of `>=` (80 becomes a B); testing for invalid marks last (101 becomes an A); or
-`return 'A';` with single quotes, which `javac` refuses: `incompatible types: char cannot be converted to String`
-(we tried it). `'A'` is one `char`; `"A"` is a `String`.
+`return 'A';` with single quotes, which `javac` refuses: `incompatible types: char cannot be converted to String`.
+`'A'` is one `char`; `"A"` is a `String`.
 :::
 
 :::step{type=example title="Worked example: a whole rule in one line"}

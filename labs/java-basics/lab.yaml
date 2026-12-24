@@ -12,7 +12,7 @@ tags:
 - java
 - beginner
 level: beginner
-estimated_minutes: 895
+estimated_minutes: 970
 cover_scene: A calm desk with a laptop showing a few lines of Java and a small potted plant, soft morning light.
 cover: cover.svg
 cover_credit:
@@ -104,7 +104,7 @@ chapters:
 - id: 02-variables-and-types
   title: Variables and types
   file: chapters/03-variables-and-types.md
-  minutes: 45
+  minutes: 55
   folder: 03-variables-and-types
   tasks:
   - id: percent
@@ -225,7 +225,7 @@ chapters:
 - id: 05-strings
   title: Strings
   file: chapters/07-strings.md
-  minutes: 40
+  minutes: 45
   folder: 07-strings
   part: Working with data
   tasks:
@@ -281,7 +281,7 @@ chapters:
 - id: 07-classes-and-objects
   title: Classes and objects
   file: chapters/09-classes-and-objects.md
-  minutes: 50
+  minutes: 60
   folder: 09-classes-and-objects
   tasks:
   - id: bank_account
@@ -310,15 +310,15 @@ chapters:
 - id: 08-interfaces
   title: Interfaces and inheritance
   file: chapters/10-interfaces.md
-  minutes: 50
+  minutes: 60
   folder: 10-interfaces
   tasks:
   - id: areas
-    title: 'Rect.java and Circle.java: area()'
+    title: 'Shape, Rect and Circle: a promise and two shapes'
     hints:
-    - A rectangle's area is width times height.
-    - A circle's area is Math.PI times the radius squared.
-    - Both classes implement Shape, so each must have a public double area().
+    - Java looks for a type called Shape, and Shape.java has only a comment in it. In the worked example, which of the two files is the promise?
+    - In an interface there is no code. A promise names what comes back, then the method with its brackets, and ends with a semicolon.
+    - Build Circle.java like Rect.java, with one field in place of two. Its area is Math.PI times the radius squared.
     examples:
     - call: "new Rect(3, 4).area()"
       gives: "12.0"
@@ -328,9 +328,9 @@ chapters:
   - id: total_area
     title: 'Shapes.java: totalArea(shapes)'
     hints:
-    - Any object that implements Shape has area(), whatever its class.
-    - Loop over the list and add up s.area().
-    - Round the total to 2 decimals with Math.round(total * 100) / 100.0.
+    - Every object in the list is a Shape, so every one of them has an area(), whatever its class.
+    - It is a running total. Which type must the total have, so that no decimals get lost? Set it up before the loop.
+    - 'Walk through the list with a for-each loop, add the area of each shape, and round once, after the loop.'
     examples:
     - call: "totalArea(List.of(new Rect(3, 4), new Circle(1)))"
       gives: "15.14"
@@ -339,7 +339,7 @@ chapters:
 - id: 09-collections
   title: Lists, maps and sets
   file: chapters/11-collections.md
-  minutes: 40
+  minutes: 50
   folder: 11-collections
   tasks:
   - id: top_n
@@ -368,20 +368,9 @@ chapters:
 - id: generics-records-enums
   title: Generics, records and enums
   file: chapters/12-generics-records-enums.md
-  minutes: 45
+  minutes: 55
   folder: 12-generics-records-enums
   tasks:
-  - id: loan_record
-    title: 'Loan.java: a loan that refuses nonsense'
-    hints:
-    - The compact constructor runs every time a Loan is made. Tidy the title there first.
-    - After stripping, isEmpty() tells you the title was blank.
-    - 'Days are allowed from 1 to 60: refuse anything below 1 or above 60 with an IllegalArgumentException.'
-    examples:
-    - call: new Loan("  Dune ", 14).title()
-      gives: '"Dune"'
-    - call: new Loan("Dune", 0)
-      gives: IllegalArgumentException
   - id: genre_enum
     title: 'Genre.java: fromText(text)'
     hints:
@@ -395,6 +384,20 @@ chapters:
       gives: SCIENCE_FICTION
     - call: fromText("Fantsy")
       gives: IllegalArgumentException
+  - id: loan_record
+    title: 'Loan.java and Pair.java: a strict loan, and lastOr for any list'
+    hints:
+    - The compact constructor runs every time a Loan is made. Tidy the title there first. After that, isEmpty() tells you whether it was blank.
+    - 'Days are allowed from 1 to 60: refuse anything below 1 or above 60 with an IllegalArgumentException.'
+    - The first line of lastOr has the same parts as the one of firstOr, with the blank announced in front. Positions start at 0, so where is the last item?
+    examples:
+    - call: new Loan("  Dune ", 14).title()
+      gives: '"Dune"'
+    - call: new Loan("Dune", 0)
+      gives: IllegalArgumentException
+    - call: lastOr(List.of("Asha", "Riya"), "nobody")
+      gives: '"Riya"'
+      note: and "nobody" for an empty list
 - id: 10-exceptions
   title: Exceptions
   file: chapters/13-exceptions.md
@@ -428,7 +431,7 @@ chapters:
 - id: 11-lambdas-and-streams
   title: Lambdas and streams
   file: chapters/14-lambdas-and-streams.md
-  minutes: 45
+  minutes: 50
   folder: 14-lambdas-and-streams
   tasks:
   - id: passing
@@ -482,7 +485,7 @@ chapters:
 - id: 12-files-and-cli
   title: Files and a command-line program
   file: chapters/15-files-and-cli.md
-  minutes: 55
+  minutes: 60
   folder: 15-files-and-cli
   tasks:
   - id: read_totals
@@ -512,7 +515,7 @@ chapters:
 - id: packages-and-maven
   title: Packages, jar files and Maven
   file: chapters/16-packages-and-maven.md
-  minutes: 50
+  minutes: 60
   folder: 16-packages-and-maven
   tasks:
   - id: package_catalog

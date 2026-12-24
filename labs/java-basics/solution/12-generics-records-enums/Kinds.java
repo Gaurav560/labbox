@@ -13,7 +13,7 @@ public class Kinds {
             case Book b when b.pages() > 500 -> b.title() + ": a long read";
             case Book b -> b.title() + ": " + b.pages() + " pages";
             case Dvd d -> d.title() + ": " + d.minutes() + " minutes";
-            case Atlas a -> "an atlas of " + a.place();
+            case Atlas(String place) -> "an atlas of " + place;
         };
     }
 

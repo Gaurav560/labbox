@@ -29,7 +29,7 @@ public class CheckFines {
         for (int i = 0; i < in.length; i++) {
             int borrowed = in[i][0];
             int limit = in[i][1];
-            canBorrow.gives(want[i], got -> borrowed == limit ? " At the limit there is no room left: room is 0. Print room and look at the comparison."
+            canBorrow.gives(want[i], got -> borrowed == limit ? " At the limit there is no room left. With " + borrowed + " of " + limit + " books, your comparison is still true, and it should be false."
                     : borrowed < limit ? " There is still room for " + (limit - borrowed) + "."
                     : " That is already over the limit.", borrowed, limit);
         }

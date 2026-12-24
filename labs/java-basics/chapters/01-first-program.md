@@ -94,7 +94,8 @@ An oak tree in California, not far from where Java was born. Java was almost cal
 You write a program in one place and run it in another. The place where you run it is the **terminal**: a window in
 which you talk to a computer by typing instructions instead of clicking. The computer behind it is a real machine,
 made just for you, with Java already installed. It runs **Linux**, an operating system like Windows or macOS that is
-used on a great many servers, and nothing you do there can break your own computer.
+used on a great many servers, and nothing you do there can break your own computer. (You need no Java at home for this
+course. Chapter 17 shows how to install it there, with a good editor, for the day you start a project of your own.)
 
 Where is it? At the top of this page is a switch with two words:
 
@@ -259,7 +260,7 @@ cd /workspace/01-first-program && java Hello.java
 
 When the two lines look right, press **Check**.
 
-The usual slips, with what Java says (we tried each):
+The usual slips, with what Java says:
 
 - `System.out.Println` with a capital P: `error: cannot find symbol`, then `symbol: method Println(String)`.
   Java cares about every capital letter.

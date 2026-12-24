@@ -104,6 +104,17 @@ new makes an empty object, the constructor fills its fields, and the variable ge
 
 The variable `hobbit` does not contain the book; it holds a **reference** to it, just like strings (chapter 7) and
 arrays (chapter 8). That is why the same rules apply: `Book other = hobbit;` gives the same book a second name.
+
+A variable can also refer to **no object at all**. Java writes that as `null`: `Book book = null;` is allowed. But there is
+no book behind it, so `book.borrow();` compiles and then stops the program:
+
+```text
+Exception in thread "main" java.lang.NullPointerException: Cannot invoke "Book.borrow()" because "<local1>" is null
+```
+
+This is the most famous exception in Java. Read it like this: you called `borrow()`, and the variable in front of the dot
+was `null`. (`<local1>` stands for that variable. Java does not always know its name while the program runs.) When you see
+it, ask: which line should have put an object in there?
 :::
 
 :::step{type=example title="Worked example: an object that protects itself"}
@@ -248,8 +259,52 @@ cd /workspace/09-classes-and-objects && java Point.java
 ```
 
 It prints `5.0` and `1.41` when you are done. Then press **Check**. The usual slip: `Math.round(d * 100) / 100` without
-the `.0`. `Math.round` gives back a whole number, so that is integer division again (chapter 3), and 1.41 becomes `1.0`
-(we tried it).
+the `.0`. `Math.round` gives back a whole number, so that is integer division again (chapter 3), and 1.41 becomes `1.0`.
+:::
+
+:::step{type=try title="When is the book due? Dates and chance" file="09-classes-and-objects/Due.java" line="8-18"}
+Java brings along thousands of classes that somebody else has written. You use their objects like your own: call a method,
+get an answer. Shelf lends every book for 21 days, so it needs to know the calendar. Open `Due.java`:
+
+```java
+LocalDate borrowed = LocalDate.of(2026, 3, 2);
+LocalDate due = borrowed.plusDays(21);
+LocalDate returned = LocalDate.of(2026, 3, 30);
+
+System.out.println("Borrowed " + borrowed + ", due " + due);
+System.out.println("Days late: " + ChronoUnit.DAYS.between(due, returned));
+
+String[] titles = {"Dune", "Emma", "It", "Matilda"};
+Random random = new Random();
+int position = random.nextInt(titles.length);
+System.out.println("Book of the day: " + titles[position]);
+```
+
+```bash run
+cd /workspace/09-classes-and-objects && java Due.java
+```
+
+```text
+Borrowed 2026-03-02, due 2026-03-23
+Days late: 7
+Book of the day: Matilda
+```
+
+(Your book of the day may be another one. Run the file a few times.)
+
+1. `LocalDate.of(2026, 3, 2)` makes a date: year, month, day. There is no `new` here: the class has a static method that
+   makes the object for you. `LocalDate.now()` gives today. (For a time of day there is `LocalTime`, and `LocalDateTime`
+   holds both.)
+2. `plusDays(21)` knows how long every month is, and leap years too. Borrowed on 20 February 2028, a book is due on 12
+   March. One year earlier it would be 13 March.
+3. Like a string (chapter 7), a date never changes. `borrowed.plusDays(21)` gives back a **new** date, and `borrowed`
+   stays as it was. So store the answer.
+4. `ChronoUnit.DAYS.between(due, returned)` counts the days from the first date to the second. Change the return to 20
+   March, and it says `-3`: three days early.
+5. `new Random()` makes an object that draws numbers by chance. `nextInt(4)` gives 0, 1, 2 or 3, and those are exactly the
+   positions in an array of four.
+
+All three classes need their `import` at the top of the file, like `Arrays` in chapter 8.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -290,7 +345,7 @@ The values of a record never change after it is made, so there is nothing to set
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: toString, equals and the null reference"}
+:::step{type=deep-dive title="Go deeper: toString, equals and a billion-dollar mistake"}
 **toString.** An object of a plain class prints like `Book@222114ba`, just as arrays did. Write your own `toString()` in
 the class to give it a readable form, and `println(book)` uses it automatically. Records do this for you.
 
@@ -298,20 +353,19 @@ the class to give it a readable form, and `println(book)` uses it automatically.
 you must also write `hashCode`, or `HashMap` and `HashSet` break in strange ways: the capstone (chapter 19) has a bug
 exactly like this for you to fix.
 
-**null.** A reference variable can hold `null`: no object at all. Calling a method on it throws a
-`NullPointerException`, the most famous exception in Java. We tried it with `Book book = null; book.borrow();`, and Java
-said `NullPointerException: Cannot invoke "Book.borrow()" because "<local1>" is null`. (`<local1>` is a variable of the
-method; Java does not always know its name while the program runs.) The inventor of the null reference, Tony Hoare,
-later called it his "billion-dollar mistake".
+**A billion-dollar mistake.** Tony Hoare put `null` into a programming language in 1965, because it was easy to do. In 2009
+he called it his "billion-dollar mistake", for all the crashes it has caused since. Java helps a little: a number, a
+`boolean` or a `char` can never be `null`, only variables that refer to an object.
 :::
 
 :::step{type=recap title="What you can do now"}
 You can now:
 
 - Write a class with private fields, a constructor and instance methods, and create objects with `new`.
-- Explain `this`, `static` versus instance methods, and references to objects.
+- Explain `this`, `static` versus instance methods, references to objects, and what a `NullPointerException` tells you.
 - Protect an object's data with encapsulation: check, throw, and only then change.
 - Use records for plain values, with their free constructor, getters, `toString`, `equals` and `hashCode`.
+- Work with dates (`LocalDate`, `plusDays`, the days between two dates), and draw a number by chance with `Random`.
 
 :::photo{src="/lesson-images/java/java-09-sketch.webp" alt="Sketchnote: Classes and objects. A class is a plan; each object made with new has its own fields, and guards them with its methods. Flow: new BankAccount for Asha, deposit(500), withdraw(1000), check first and refuse, balance unchanged. Remember: private fields change only through the class's methods; no static means the method works on one object; a variable holds a reference to an object; a record gives fields, getters, toString and equals." ai="true"}
 One page of notes for this chapter.

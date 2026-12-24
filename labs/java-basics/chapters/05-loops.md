@@ -12,7 +12,7 @@ Write `sumTo`, which adds up 1 + 2 + ... + n, and `countVowels`, which counts th
 :::
 
 :::step{type=concept title="for-each: once for every item" file="05-loops/Week.java" line="4-10"}
-Open `Week.java`:
+Open `Week.java`, and run it:
 
 ```java
 int[] returned = {12, 9, 15, 4, 20};
@@ -23,24 +23,6 @@ for (int count : returned) {
 
 System.out.println("Done: that was the whole week.");
 ```
-
-`int[] returned = {12, 9, 15, 4, 20};` is an **array**: several `int` values in one variable (chapter 8 is all
-about arrays). The loop reads: "for each `int count` in `returned`, run the body".
-
-1. Java takes the first value, `12`, puts it in `count`, and runs the body.
-2. It takes the next one, `9`, and runs the body again.
-3. It repeats until there are no values left, then carries on after the loop.
-
-Each pass is an **iteration** (from the Latin word for "again"). The loop variable needs a type too (`int count`), because every value in the array
-is an `int`.
-
-:::picture{name="running-track"}
-A loop is a lap around a track: the same route each time, with a new item on every lap.
-:::
-:::
-
-:::step{type=try title="Watch it go round" file="05-loops/Week.java" line="6-8"}
-Run it:
 
 ```bash run
 cd /workspace/05-loops && java Week.java
@@ -55,8 +37,22 @@ Returned: 20
 Done: that was the whole week.
 ```
 
+`int[] returned = {12, 9, 15, 4, 20};` is an **array**: several `int` values in one variable (chapter 8 is all
+about arrays). The loop reads: "for each `int count` in `returned`, run the body".
+
+1. Java takes the first value, `12`, puts it in `count`, and runs the body.
+2. It takes the next one, `9`, and runs the body again.
+3. It repeats until there are no values left, then carries on after the loop.
+
+Each pass is a **lap**, or in the language of the books an **iteration** (from the Latin word for "again"). The loop
+variable needs a type too, `int count`, because every value in the array is an `int`.
+
 One `println` in the loop, five lines of output. Add a sixth number to the array and run it again: the loop does one
 more lap without you touching it.
+
+:::picture{name="running-track"}
+A loop is a lap around a track: the same route each time, with a new item on every lap.
+:::
 :::
 
 :::step{type=try title="A variable lives inside its braces" file="05-loops/Scope.java" line="6-11"}
@@ -167,7 +163,7 @@ for (int i = 0; i < returned.length; i++) {
 ```
 
 This array has 3 items, at the positions 0, 1 and 2, and the loop prints all three. Get it wrong by one, with `<=`
-instead of `<`, and Java crashes on the last lap (we did it for you, in a file called `Oops.java`):
+instead of `<`, and Java crashes on the last lap (this comes from a small file called `Oops.java`):
 
 ```text
 12
@@ -213,8 +209,8 @@ cd /workspace/05-loops && java Loops.java
 
 The first line it prints is `sumTo(5)`. Then press **Check**.
 
-The usual slip: `i < n` instead of `i <= n`. It leaves `n` itself out: we tried it, and `sumTo(5)` gave `10`, not
-15. "Up to and including n" is `<=`.
+The usual slip: `i < n` instead of `i <= n`. It leaves `n` itself out, and `sumTo(5)` gives `10`, not 15. "Up to and
+including n" is `<=`.
 :::
 
 :::step{type=try title="while: when nobody knows the number of laps" file="05-loops/Savings.java" line="7-10"}
@@ -284,6 +280,49 @@ written with one digit. A `while (number > 0)` would find its condition false fr
 will need this loop far less often than the other three, but now you know it when you see it.
 :::
 
+:::step{type=try title="continue and break: skip one, or stop early" file="05-loops/Returns.java" line="4-17"}
+A loop does not have to treat every item the same way, and it does not have to go on to the end. Six books came back
+today, and `Returns.java` knows how many days late each one is:
+
+```java
+int[] daysLate = {3, 0, 12, 40, 5, 7};
+
+for (int days : daysLate) {
+    if (days == 0) {
+        continue;
+    }
+    if (days > 30) {
+        System.out.println(days + " days late: call the librarian.");
+        break;
+    }
+    System.out.println(days + " days late: " + days * 2 + " rupees.");
+}
+System.out.println("The desk is free again.");
+```
+
+```bash run
+cd /workspace/05-loops && java Returns.java
+```
+
+```text
+3 days late: 6 rupees.
+12 days late: 24 rupees.
+40 days late: call the librarian.
+The desk is free again.
+```
+
+- **`continue`** ends **this lap** and goes on with the next one. The second book is on time, so there is nothing to pay
+  and nothing to print.
+- **`break`** ends **the whole loop** at once, and the program carries on below it. After the book that is 40 days late,
+  the 5 and the 7 never get their turn.
+
+Change `40` to `4` and run it again. Now nothing stops the loop, and all five late books are printed.
+
+`continue` is handy when there are several reasons to skip an item: in chapter 16 you skip the broken lines of a file this
+way. `break` saves work: when the book you are looking for is the third of 10,000, there is no reason to look at the
+others. In a loop inside a loop, which you meet in a moment, both work on the inner loop only.
+:::
+
 :::step{type=concept title="Looping over the characters of a string"}
 A `String` is a sequence of characters, type `char`. You can look at one with `charAt(i)`, or loop over all of
 them with `toCharArray()`:
@@ -323,7 +362,7 @@ cd /workspace/05-loops && java Loops.java
 The second line it prints is `countVowels("The Hobbit")`, so it must say `3`. Then press **Check**.
 
 The usual slips: comparing a `char` with a string in double quotes, `c == "a"`, which `javac` refuses with
-`error: bad operand types for binary operator '=='` (we tried it; a `char` is written `'a'`); or forgetting
+`error: bad operand types for binary operator '=='` (a `char` is written `'a'`); or forgetting
 `Character.toLowerCase`, so `AEIOU` counts as 0.
 :::
 
@@ -410,13 +449,14 @@ A variable lives only inside the braces it was made in. Below the loop there is 
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: break, continue and streams"}
-**break and continue.** `break` jumps out of a loop at once, for example when the book you were looking for is found.
-`continue` skips the rest of this lap and goes on with the next one. In a loop inside a loop, both work on the inner
-loop only.
+:::step{type=deep-dive title="Go deeper: a loop that knows the answer, and streams"}
+**Is there a shorter way than a loop?** For 1 + 2 + ... + n there is: `n * (n + 1) / 2`. For 5 that is 5 * 6 / 2 = 15, and
+for 10,000 it is one small sum instead of 10,000 laps. The loop is still worth knowing, because most sums in a real
+program (all the fines of a week, all the pages of a shelf) have no such shortcut.
 
-**Streams.** In chapter 14 you will write many loops in a shorter style: `IntStream.rangeClosed(1, n).sum()` adds 1
-to n in one line (`rangeClosed` includes n; we checked `IntStream.rangeClosed(1, 5).sum()` is 15). Knowing the loop first means you will understand what that line does.
+**Streams.** In chapter 14 you will write many loops in a shorter style: `IntStream.rangeClosed(1, n).sum()` adds 1 to n
+in one line. (`rangeClosed` includes n, so for 5 it gives 15.) Knowing the loop first means you will understand what that
+line does.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -424,6 +464,7 @@ You can now:
 
 - Loop over every item with `for (int x : array)`, and count with `for (int i = 0; i < n; i++)`.
 - Repeat with `while` as long as a condition is true, and with `do...while` at least once.
+- Skip an item with `continue`, and leave a loop early with `break`.
 - Say where a variable lives: from its line to the closing brace of its block.
 - Build an answer with the before / inside / after pattern: running totals and counters.
 - Put a loop inside a loop, and work out how many laps that makes.

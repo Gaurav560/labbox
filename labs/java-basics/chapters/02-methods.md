@@ -3,9 +3,8 @@ A library app checks out books, greets members, works out late fees and prints r
 day. Do you think someone wrote "greet the member" out a thousand times?
 
 No. They wrote it **once**, gave it a name, and used the name everywhere. In Java, a named piece of code that
-does one job is a **method**. You have already used one: `println`. Today you write your own, and you will see
-something Python and JavaScript never make you do: Java wants to know the **type** of everything that goes in and
-comes out.
+does one job is a **method**. You have already used one: `println`. Today you write your own, and you meet the rule that
+Java is known for: it wants to know the **type** of everything that goes in and comes out.
 
 :::mission
 Write `greet`, which builds a greeting for any member, and `longestWord`, which finds the longest word in a book
@@ -120,14 +119,13 @@ The first line should now greet Asha. Then press **Check**.
 
 The usual slips: forgetting the spaces inside the quotes (`"Hello," + name` gives `Hello,Asha`); or single
 quotes, `'Hello, '`. In Java single quotes are only for one character, so `javac` stops with
-`error: unclosed character literal` (we tried it). Text always goes in double quotes.
+`error: unclosed character literal`. Text always goes in double quotes.
 :::
 
 :::step{type=concept title="Java checks the types before running"}
-Here is where Java is different from Python. Every parameter, every variable and every return value has a type,
-and `javac` checks them **all** before your program runs. Here is what it says about three common mistakes. We put
-each one in a small file of its own, `Bad1.java` to `Bad3.java`, to show you the messages. First, returning a number
-from a method that promises text:
+Every parameter, every variable and every return value has a type, and `javac` checks them **all** before your program
+runs. Here is what it says about three common mistakes. We put each one in a small file of its own, `Bad1.java` to
+`Bad3.java`, to show you the messages. First, returning a number from a method that promises text:
 
 ```java
 static String greet(String name) {
@@ -161,11 +159,12 @@ Bad3.java:4: error: method greet in class Bad3 cannot be applied to given types;
 ```
 
 `required: String`, `found: no arguments`: Java tells you exactly what it expected. ("Formal" arguments are the
-parameters in the method's first line; "actual" arguments are the ones in the call.) In Python, the missing
-argument would only show up when that line ran, maybe months later, in front of a user, and the other two
-mistakes would not show up at all: the function would quietly give back the wrong thing. In Java, the program
-will not even start until all three are fixed. That is the deal Java offers: a little more typing, a lot fewer
-surprises.
+parameters in the method's first line; "actual" arguments are the ones in the call.)
+
+Why is Java so strict? Without this check, the missing argument would only show up when that line runs, maybe months
+later, in front of a user. And a method that quietly gives back the wrong thing might never be noticed at all. In Java,
+the program does not even start until all three are repaired. That is the deal Java offers: a little more typing, a lot
+fewer surprises.
 :::
 
 :::step{type=concept title="print shows, return gives back"}
@@ -248,8 +247,8 @@ cd /workspace/02-methods && java Greeter.java
 The second line should say `7`. Then press **Check**.
 
 The usual slips: `w.length` without brackets. For a string, `length()` is a method, so `javac` says
-`error: cannot find symbol` and `symbol: variable length` (we tried it; arrays, in chapter 8, are the ones with a
-`length` without brackets). Or `sentence.length()` instead of `w.length()`, which measures the whole title.
+`error: cannot find symbol` and `symbol: variable length`. (Arrays, in chapter 8, are the ones with a `length` without
+brackets.) Or `sentence.length()` instead of `w.length()`, which measures the whole title.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
