@@ -105,6 +105,10 @@ class Ch08Check {
                 return;
             }
             String who = bookings.bookings().get(bookings.bookings().size() - 1).visitor();
+            if (who == null || who.isBlank()) {
+                R.fail("tool_context", "the booking was made for nobody. The app puts the visitor into the tool context under one exact key: look in BookingController for its spelling.", "ria", String.valueOf(who));
+                return;
+            }
             if (!"ria".equals(who)) {
                 R.fail("tool_context", "the model chose whose booking it was (it said Sam). Take the visitor from the tool context: add a ToolContext parameter and read context.getContext().get(\"visitor\"), and drop the visitorName parameter.", "ria", String.valueOf(who));
                 return;
@@ -112,6 +116,15 @@ class Ch08Check {
             JsonNode first = AI.chat(0);
             if (first.toString().contains("visitorName")) {
                 R.fail("tool_context", "the booking is right, but the tool still asks the model for a visitorName. Remove that parameter: the model should not even be able to try.");
+                return;
+            }
+            AI.reset();
+            bookTwoSeats();
+            String second = book("meera").path("pendingId").asString("");
+            if (!second.isEmpty()) confirm(second, true);
+            String other = bookings.bookings().get(bookings.bookings().size() - 1).visitor();
+            if (!"meera".equals(other)) {
+                R.fail("tool_context", "Ria's booking is right, but then Meera asked, and the booking was not hers. Read the visitor from the tool context at every call.", "meera", String.valueOf(other));
                 return;
             }
             R.pass("tool_context", "The model asked for Sam, and the booking went to Ria: the visitor comes from your app, through the tool context, and the model never sees it.");

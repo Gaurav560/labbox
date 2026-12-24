@@ -1,6 +1,10 @@
 package com.atlas.check;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
@@ -8,9 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -18,6 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.atlas.EvalController;
 import com.atlas.Golden;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -70,35 +77,99 @@ class Ch16Check {
     }
 
     @Autowired
-    VectorStore store;
+    ApplicationContext context;
+
+    /**
+     * A store whose answers we know. It obeys topK and similarityThreshold, as every store does. For the golden questions:
+     * the 1st finds its card in first place, the 2nd in third place, the 3rd only in fourth place, the 4th in first place
+     * but with a similarity of 0.30, and the 5th finds nothing. All later questions find their card.
+     */
+    static VectorStore knownStore() {
+        return (VectorStore) Proxy.newProxyInstance(Ch16Check.class.getClassLoader(), new Class<?>[] {VectorStore.class}, (proxy, method, args) -> {
+            if (method.getName().equals("similaritySearch") && args != null && args.length == 1 && args[0] instanceof SearchRequest request) return known(request);
+            if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
+            if (method.getName().equals("toString")) return "the store of the check";
+            if (method.getName().equals("hashCode")) return 1;
+            if (method.getName().equals("equals")) return proxy == args[0];
+            throw new UnsupportedOperationException(method.getName());
+        });
+    }
+
+    /** A search text that is no golden question, if there was one. */
+    static volatile String oddQuery;
+
+    static List<Document> known(SearchRequest request) {
+        int n = 0;
+        while (n < Golden.QUESTIONS.size() && !Golden.QUESTIONS.get(n).question().equals(request.getQuery())) n++;
+        if (n == Golden.QUESTIONS.size()) {
+            oddQuery = String.valueOf(request.getQuery());
+            return List.of();
+        }
+        String card = Golden.QUESTIONS.get(n).file();
+        List<Document> ranked = switch (n) {
+            case 1 -> List.of(doc("other-1.md", 0.60), doc("other-2.md", 0.50), doc(card, 0.40), doc("other-3.md", 0.36));
+            case 2 -> List.of(doc("other-1.md", 0.60), doc("other-2.md", 0.50), doc("other-3.md", 0.45), doc(card, 0.40));
+            case 3 -> List.of(doc(card, 0.30), doc("other-1.md", 0.20));
+            case 4 -> List.of(doc("other-1.md", 0.40), doc("other-2.md", 0.38));
+            default -> List.of(doc(card, 0.60), doc("other-1.md", 0.40));
+        };
+        return ranked.stream().filter(d -> d.getScore() >= request.getSimilarityThreshold()).limit(request.getTopK()).toList();
+    }
+
+    static Document doc(String file, double score) {
+        return Document.builder().text("a card").metadata("file", file).score(score).build();
+    }
+
+    /** GET /eval/retrieval of the learner's controller, with the store of the check in place of the real one. */
+    JsonNode measuredWithKnownStore() throws Exception {
+        Constructor<?> c = EvalController.class.getDeclaredConstructors()[0];
+        c.setAccessible(true);
+        VectorStore known = knownStore();
+        Object[] args = Arrays.stream(c.getParameterTypes()).map(t -> t.isInstance(known) ? known : context.getBean(t)).toArray();
+        MockMvc alone = MockMvcBuilders.standaloneSetup(c.newInstance(args)).build();
+        return JSON.readTree(alone.perform(get("/eval/retrieval")).andReturn().getResponse().getContentAsString());
+    }
 
     @Test
     void retrievalEval() {
         R.task("retrieval_eval", () -> {
             AI.reset();
-            int hits = 0;
+            JsonNode live = JSON.readTree(call("/eval/retrieval"));
+            int all = Golden.QUESTIONS.size();
+            if (live.path("total").asInt(-1) != all) {
+                R.fail("retrieval_eval", "total should count every golden question.", String.valueOf(all), live.path("total").toString());
+                return;
+            }
+            if (live.path("hits").asInt(-1) + live.path("misses").size() != all) {
+                R.fail("retrieval_eval", "hits and misses together should be all golden questions. We counted " + live.path("hits") + " hits and " + live.path("misses").size() + " misses.");
+                return;
+            }
+            oddQuery = null;
+            JsonNode r = measuredWithKnownStore();
             List<String> misses = new ArrayList<>();
-            for (Golden g : Golden.QUESTIONS) {
-                List<Document> found = store.similaritySearch(SearchRequest.builder().query(g.question()).topK(3).similarityThreshold(0.35).build());
-                if (found.stream().anyMatch(d -> g.file().equals(d.getMetadata().get("file")))) hits++;
-                else misses.add(g.question());
+            for (JsonNode m : r.path("misses")) misses.add(m.asString());
+            String first = Golden.QUESTIONS.get(0).question(), third = Golden.QUESTIONS.get(1).question(), fourth = Golden.QUESTIONS.get(2).question();
+            String weak = Golden.QUESTIONS.get(3).question(), nothing = Golden.QUESTIONS.get(4).question();
+            List<String> expected = List.of(fourth, weak, nothing);
+            if (oddQuery != null) {
+                R.fail("retrieval_eval", "the store was asked for \"" + cut(oddQuery) + "\". Search for the golden question itself, word for word.");
+            } else if (misses.stream().anyMatch(m -> Golden.QUESTIONS.stream().noneMatch(g -> g.question().equals(m)))) {
+                R.fail("retrieval_eval", "misses should list the golden questions themselves, so that you can read what went wrong.", expected.toString(), cut(misses.toString()));
+            } else if (misses.contains(first) && !misses.contains(nothing)) {
+                R.fail("retrieval_eval", "hits and misses look swapped: a question whose card was found is a hit.");
+            } else if (misses.contains(third)) {
+                R.fail("retrieval_eval", "a card in third place, with a similarity of 0.40, was counted as a miss. A question is a hit when its card is anywhere among the 3 closest chunks of 0.35 or more.");
+            } else if (!misses.isEmpty() && !misses.contains(fourth)) {
+                R.fail("retrieval_eval", "a card in fourth place was counted as a hit. Look only at the 3 closest chunks.");
+            } else if (!misses.isEmpty() && !misses.contains(weak)) {
+                R.fail("retrieval_eval", "a card with a similarity of 0.30 was counted as a hit. Search as Atlas does, with a similarity of at least 0.35.");
+            } else if (!misses.equals(expected)) {
+                R.fail("retrieval_eval", "misses should list the questions whose card was not found, in the order of the golden set.", expected.toString(), cut(misses.toString()));
+            } else if (r.path("hits").asInt(-1) != all - expected.size()) {
+                R.fail("retrieval_eval", "hits should count the questions whose card was found.", String.valueOf(all - expected.size()), r.path("hits").toString());
+            } else {
+                R.pass("retrieval_eval", "All " + all + " golden questions are searched and counted, and the misses are listed. Now every change can be compared with a number.");
             }
-            JsonNode r = JSON.readTree(call("/eval/retrieval"));
-            if (r.path("total").asInt(-1) != Golden.QUESTIONS.size()) {
-                R.fail("retrieval_eval", "total should count every golden question.", String.valueOf(Golden.QUESTIONS.size()), r.path("total").toString());
-                return;
-            }
-            if (r.path("hits").asInt(-1) != hits) {
-                R.fail("retrieval_eval", "a golden question is a hit when its file is among the 3 closest chunks with a similarity of at least 0.35.", hits + " hits", r.path("hits").toString() + " hits");
-                return;
-            }
-            List<String> got = new ArrayList<>();
-            for (JsonNode m : r.path("misses")) got.add(m.asString());
-            if (!got.equals(misses)) {
-                R.fail("retrieval_eval", "misses should list the questions whose card was not found, in order.", misses.toString(), got.toString());
-                return;
-            }
-            R.pass("retrieval_eval", "Retrieval measured: " + hits + " of " + Golden.QUESTIONS.size() + " golden questions found their card. Now every change can be compared with this number.");
         });
     }
 
@@ -115,11 +186,11 @@ class Ch16Check {
                     return;
                 }
                 if (!judgeRequest.contains("The wire is 15 metres long.") || !judgeRequest.contains("15 metre steel wire")) {
-                    R.fail("judge_answer", "the judge should see the question, the answer and the retrieved cards: new EvaluationRequest(q, used, answer).");
+                    R.fail("judge_answer", "the judge should read three things: the question, the documents that were found, and Atlas's answer.");
                     return;
                 }
                 if (judgeRequest.contains("Context information is below")) {
-                    R.fail("judge_answer", "the judge's ChatClient carries Atlas's RAG advisor. Build the judge on a fresh ChatClient.builder(model).");
+                    R.fail("judge_answer", "the judge's ChatClient carries Atlas's search. Give the judge a new client of its own, made from the model.");
                     return;
                 }
                 boolean expected = verdict.equals("YES");

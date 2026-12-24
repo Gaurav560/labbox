@@ -9,8 +9,8 @@ import java.io.IOException;
 
 import javax.imageio.ImageIO;
 
-/** Vision models bill a picture by its size, in tiles of 512 by 512 pixels. A photo that fits in one tile costs about
- *  a third of an 800 by 600 one, and the model still sees an exhibit perfectly well. */
+/** Vision models bill a picture by its size: this one takes 1.2 tokens for every square of 32 by 32 pixels. A photo from
+ *  a phone (4000 by 3000 pixels) costs about 14,100 tokens, and the same photo at 1024 by 768 about 920. */
 public final class Photos {
 
     private Photos() {

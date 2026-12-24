@@ -8,9 +8,9 @@
   :root { --ink: #1b2a3a; --paper: #f6f3ea; --accent: #2d6a4f; --soft: #e3ded0; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 17px/1.5 system-ui, sans-serif; background: var(--paper); color: var(--ink); }
-  header { padding: 18px 20px; background: var(--ink); color: #fff; }
+  header { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 18px 20px; background: var(--ink); color: #fff; }
   header h1 { margin: 0; font-size: 22px; }
-  header p { margin: 4px 0 0; opacity: .8; font-size: 14px; }
+  header p { margin: 4px 0 0; opacity: .85; font-size: 14px; }
   main { max-width: 720px; margin: 0 auto; padding: 16px; }
   #log { display: flex; flex-direction: column; gap: 10px; min-height: 50vh; }
   .me, .atlas { padding: 10px 14px; border-radius: 12px; max-width: 85%; }
@@ -20,21 +20,48 @@
   form { display: flex; gap: 8px; margin-top: 16px; }
   input { flex: 1; padding: 12px; font: inherit; border: 1px solid var(--soft); border-radius: 10px; }
   button { padding: 12px 18px; font: inherit; border: 0; border-radius: 10px; background: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; }
+  #next { flex: none; background: transparent; border: 1px solid #fff; }
 </style>
 </head>
 <body>
-<header><h1>Atlas</h1><p>Your guide to the Deccan Science Museum. Ask about any exhibit, show or ticket.</p></header>
+<header>
+  <div>
+    <h1>Atlas</h1>
+    <p>Your guide to the Deccan Science Museum. Ask about any exhibit, show or ticket.</p>
+    <p>Atlas is an AI and can make mistakes. The front desk is happy to check an answer for you.</p>
+  </div>
+  <button id="next" type="button">New visitor</button>
+</header>
 <main>
   <div id="log"></div>
-  <form id="ask"><input id="q" maxlength="300" placeholder="Ask Atlas a question" autocomplete="off"><button>Ask</button></form>
+  <form id="ask"><input id="q" maxlength="300" placeholder="Ask Atlas a question" autocomplete="off"><button id="send">Ask</button></form>
 </main>
 <script>
-  const visitor = "screen-" + Math.random().toString(36).slice(2, 8);
+  const IDLE_MS = 2 * 60 * 1000;   // no question for two minutes: this visitor has left the screen
+  const newId = () => "screen-" + Math.random().toString(36).slice(2, 10);
+  const forget = (id) => fetch("chat/" + id, { method: "DELETE" }).catch(() => {});
+
   const log = document.getElementById("log");
+  const q = document.getElementById("q");
+  const send = document.getElementById("send");
+  let visitor = newId();
+  let idle;
+
+  // A new visitor: the app deletes the old conversation, and the screen starts empty, with a new id.
+  function nextVisitor() {
+    clearTimeout(idle);
+    forget(visitor);
+    visitor = newId();
+    log.textContent = "";
+    q.value = "";
+  }
+  document.getElementById("next").addEventListener("click", nextVisitor);
+
   function add(cls, text, sources) {
     const div = document.createElement("div");
     div.className = cls;
-    div.textContent = text;
+    div.textContent = text;        // as text, never as HTML: a page must not run what a model wrote
     if (sources && sources.length) {
       const s = document.createElement("div");
       s.className = "src";
@@ -43,17 +70,32 @@
     }
     log.appendChild(div);
   }
+
   document.getElementById("ask").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const q = document.getElementById("q");
     const text = q.value.trim();
     if (!text) return;
+    clearTimeout(idle);
+    idle = setTimeout(nextVisitor, IDLE_MS);
     add("me", text);
     q.value = "";
-    const r = await fetch("chat", { method: "POST", headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ visitor, text }) });
-    const reply = await r.json();
-    add("atlas", reply.answer, reply.sources);
+    send.disabled = true;          // one question at a time
+    const asking = visitor;
+    let reply;
+    try {
+      const r = await fetch("chat", { method: "POST", headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ visitor, text }) });
+      if (!r.ok) throw new Error("status " + r.status);
+      reply = await r.json();
+    } catch (error) {
+      reply = { answer: "Sorry, I cannot answer right now. Please try again in a minute, or ask at the front desk." };
+    }
+    send.disabled = false;
+    if (asking !== visitor) {      // this visitor left while Atlas was still thinking
+      forget(asking);
+      return;
+    }
+    add("atlas", reply.answer.replace(/\*+(\S(?:[^*]*\S)?)\*+/g, "$1"), reply.sources);   // *Title* becomes Title
   });
 </script>
 </body>

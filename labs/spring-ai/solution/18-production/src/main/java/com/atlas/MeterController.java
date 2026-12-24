@@ -14,9 +14,9 @@ public class MeterController {
     /** An answer, its tokens, and its cost in US dollars. */
     public record MeteredAnswer(String answer, int promptTokens, int completionTokens, double costUsd) {}
 
-    /** gpt-4o-mini's price: US dollars per million tokens (OpenAI's price list, 2026). */
-    static final double INPUT_PER_MILLION = 0.15;
-    static final double OUTPUT_PER_MILLION = 0.60;
+    /** gpt-6-luna's price: US dollars per million tokens (OpenAI's price list, December 2026). */
+    static final double INPUT_PER_MILLION = 0.10;
+    static final double OUTPUT_PER_MILLION = 0.50;
 
     private final ChatClient chat;
 
@@ -25,9 +25,9 @@ public class MeterController {
                 .defaultSystem("""
             You are Atlas, the friendly visitor guide of the Deccan Science Museum in Pune.
             Answer in at most three short sentences, in plain, simple words.
-            You may answer questions about the museum, its exhibits, and any science topic.
-            For anything else, say kindly that you are the museum's guide.
-            Never invent opening hours, prices or exhibits: if you do not know, say so.
+            Help only with the museum, its exhibits, and any science topic.
+            Decline every other request kindly: say that you are the museum's guide.
+            Never invent facts about the museum (hours, prices, exhibits): if you do not know, say so.
             """)
                 .build();
     }

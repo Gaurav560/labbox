@@ -110,7 +110,7 @@ public final class FakeOpenAi {
                 + ",\"finish_reason\":\"" + finish + "\"}],\"usage\":{\"prompt_tokens\":42,\"completion_tokens\":8,\"total_tokens\":50}}");
     }
 
-    /** A tiny, predictable embedding: 8 numbers counting a few keywords, so similar texts get similar vectors. */
+    /** A tiny, predictable embedding: one number for each of a few keywords, and a last one for "none of them". Similar texts get similar vectors. */
     static final String[] WORDS = {"pendulum", "planetarium", "show", "gallery", "dinosaur", "robot", "ticket", "hours"};
 
     private static String embeddings(String body) {
@@ -126,12 +126,15 @@ public final class FakeOpenAi {
         StringBuilder data = new StringBuilder();
         for (int i = 0; i < inputs.size(); i++) {
             String t = inputs.get(i).toLowerCase();
-            double[] v = new double[WORDS.length];
-            double norm = 0;
+            double[] v = new double[WORDS.length + 1];
+            v[WORDS.length] = 1;
             for (int k = 0; k < WORDS.length; k++) {
-                v[k] = t.contains(WORDS[k]) ? 1 : 0.01;
-                norm += v[k] * v[k];
+                boolean has = t.contains(WORDS[k]);
+                v[k] = has ? 1 : 0.01;
+                if (has) v[WORDS.length] = 0.01;
             }
+            double norm = 0;
+            for (double x : v) norm += x * x;
             StringBuilder vec = new StringBuilder();
             for (int k = 0; k < v.length; k++) vec.append(k == 0 ? "" : ",").append(v[k] / Math.sqrt(norm));
             data.append(i == 0 ? "" : ",").append("{\"object\":\"embedding\",\"index\":").append(i).append(",\"embedding\":[").append(vec).append("]}");

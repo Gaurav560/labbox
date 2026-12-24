@@ -1,12 +1,11 @@
 :::step{type=story title="Two seconds of nothing"}
-The lobby screen is live, and the museum's team watched visitors use it. A boy typed "How does a rainbow form?" and
-then stared at an empty box. Two seconds passed. He pressed the button again. Then he walked away, a moment before the
-answer appeared.
+The lobby screen is live, and the museum's team watched visitors use it. A boy asked for a long explanation of the
+rainbow, and then stared at an empty box. Two seconds passed. He pressed the button again. Then he walked away, a moment
+before the answer appeared.
 
-The model is not slow at thinking: it writes the answer **one token at a time**, and the first words exist after less
-than a second. But `.call()` waits until the **last** token before handing anything over. Streaming hands over each
-piece the moment it exists, so text starts to appear almost at once and grows as the visitor reads, exactly as in
-ChatGPT.
+The model writes its answer **one token at a time**, and the first words exist after about one second. But `.call()`
+waits until the **last** token before handing anything over. Streaming hands over each piece the moment it exists, so text
+starts to appear much earlier and grows as the visitor reads, exactly as in ChatGPT.
 
 Old news tickers printed the news onto paper tape as it arrived over the wire, letter by letter, long before the
 whole story was in: the reader started reading at once.
@@ -21,24 +20,23 @@ Stream Atlas's answers to the screen as they are written, and mark clearly when 
 :::
 
 :::step{type=concept title="Waiting for all of it, or showing it as it comes"}
-Here is what the boy's question costs in time, measured on this course's model, asking for about 120 words:
+Here is what two answers cost in time. We measured them with this course's model, streamed, three times each:
 
-```text
-$ curl -s -o /dev/null -w 'first byte %{time_starttransfer}s, all %{time_total}s\n' "localhost:8080/stream?q=Explain%20in%20about%20120%20words%20how%20a%20rainbow%20forms."
-first byte 1.104249s, all 2.534571s
-$ curl -s -o /dev/null -w 'first byte %{time_starttransfer}s, all %{time_total}s\n' "localhost:8080/stream?q=Explain%20in%20about%20120%20words%20how%20a%20rainbow%20forms."
-first byte 0.634093s, all 1.968043s
-```
+| The answer | First words after | Last word after |
+|---|---|---|
+| How a rainbow forms, in about 120 words | 0.8 to 0.9 seconds | 1.8 to 2.9 seconds |
+| "Explain black holes in detail" (chapter 1's long answer) | 0.8 to 0.9 seconds | 7.3 to 7.8 seconds |
 
-With streaming, the first words arrived after 0.6 to 1.1 seconds; the whole answer took 2 to 2.5 seconds. (We ran it
-three more times on 25 November: first byte 0.96 to 1.5 seconds, all 1.9 to 3.2 seconds. The numbers move with the
-provider's load; the gap between them is what matters.) With
-`.call()`, the visitor sees **nothing** for those full 2 to 2.5 seconds. The total is about the same; what changes is
-how long the screen stays empty, and that is what people feel. A well-known rule of thumb in usability (Jakob Nielsen, 1993) says about one second is the limit for a person's flow
-of thought to stay uninterrupted, and about ten seconds the limit for keeping their attention.
+With streaming the visitor starts to read after less than one second. With `.call()` the visitor sees **nothing** until the
+last word is written: two seconds for the rainbow, more than seven for the black holes. The total is about the same. What
+changes is how long the screen stays empty, and that is what people feel. The longer the answer, the bigger the gain.
+
+(The times move with the provider's load: on a slower moment the first words of the rainbow took 1.6 seconds.) A
+well-known rule of thumb in usability (Jakob Nielsen, 1993) says that about one second is the limit for a person's flow of
+thought to stay uninterrupted, and about ten seconds the limit for keeping their attention.
 
 :::diagram{name="ai-streaming"}
-One measured run (first byte 0.96 s, all 1.94 s). With call(), the same answer would appear all at once at the end.
+One streamed answer on a time line. With call(), the same answer would appear all at once, at the end.
 :::
 
 **Check yourself:** does streaming make the model write faster? (No. The same tokens take the same time. Streaming only
@@ -61,73 +59,96 @@ data:  is
 
 (Two spaces before "sky": one belongs to the format, one is the token's own space before the word.)
 
-Every browser understands it (with JavaScript's `EventSource`), and so does curl.
+Every browser understands it (with an `EventSource` in the page's JavaScript), and so does curl.
 
 On the Java side, a stream of values that arrive over time is a **`Flux`**, from the Reactor library that Spring uses:
 think of a `List` whose elements turn up one by one. Spring AI gives you the answer as a `Flux<String>`:
 
 ```java
-Flux<String> pieces = chat.prompt()
-        .user(q)
-        .stream()       // instead of .call()
-        .content();     // a Flux of text pieces
+Flux<String> story = chat.prompt()
+        .user("Tell me a short story about the Moon.")
+        .stream()       // the pieces, as they are written
+        .content();     // only their text
 ```
 
-And Spring MVC knows what to do with a `Flux` returned from a controller: with `produces = text/event-stream`, it
-writes each piece to the client as an SSE `data:` block the moment it arrives, and closes the response when the `Flux`
-completes.
+`.stream()` stands where `.call()` stood. Like `.call()`, it only chooses the way. The request is sent when somebody starts
+to read the `Flux`, and in a web application Spring does that for you: with `produces = text/event-stream` on the method,
+Spring MVC reads the `Flux` that your controller returns, writes each piece to the client as an SSE `data:` block the
+moment it arrives, and closes the response when the `Flux` is complete.
 :::
 
 :::step{type=task task=stream_answer title="Your turn: stream the answer" file="04-streaming/src/main/java/com/atlas/StreamController.java" line="32"}
-In `04-streaming`, make `GET /stream?q=...` stream the model's answer instead of returning the placeholder:
+In `04-streaming`, make `GET /stream?q=...` answer the visitor's question as a stream, instead of returning the
+placeholder.
 
-1. `chat.prompt().user(q)` as before.
-2. `.stream()` instead of `.call()`, then `.content()`.
-3. Return that `Flux<String>`. The `produces = TEXT_EVENT_STREAM_VALUE` on the method is already there.
+- The question from the parameter `q` goes to the model as the user message.
+- The method already promises a `Flux<String>` and an event stream (`produces = TEXT_EVENT_STREAM_VALUE`). So give back
+  the pieces exactly as the model sends them.
 
-The usual slip: calling `.call().content()` and wrapping it in `Flux.just(...)`. It compiles, but the whole answer
-arrives as one event after the full wait.
+The usual slip: getting the complete answer with `.call().content()` and wrapping it in `Flux.just(...)`. It compiles, but
+the whole answer arrives as one event, after the full wait.
 
-Run the app, then watch the answer arrive:
+Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
 ```bash run
-cd 04-streaming && mvn -q -o spring-boot:run
+cd /workspace/04-streaming && mvn -q -o spring-boot:run
 ```
 
+Then watch the answer arrive in Terminal 2:
+
 ```bash run
-curl -sN "localhost:8080/stream?q=Why%20is%20the%20sky%20blue%3F"
+curl -sSN "localhost:8080/stream?q=Why%20is%20the%20sky%20blue%3F"
 ```
 
 (`-N` tells curl not to wait and collect the response: it prints every piece as it comes.) Press **Check**.
 :::
 
 :::step{type=try title="What the pieces look like"}
-These are the first pieces of a real streamed answer (25 November):
+These are the first pieces of a real streamed answer:
 
 ```text
-$ curl -sN "localhost:8080/stream?q=Why%20is%20the%20sky%20blue%3F" | head -12
 data: The
 
 data:  sky
 
-data:  is
+data:  looks
 
 data:  blue
 
 data:  because
 
-data:  of
+data:  air
+
+data:  scat
+
+data: ters
+
+data:  blue
 
 ```
 
-Each piece is about one token: a word, with its space in front. A web page joins them as they come; the visitor sees a
-sentence grow. (Your own answer will be worded differently.)
+Each piece is one token: mostly a word with its space in front, and sometimes only a part of a word. Look at ` scat` and
+`ters`: together they make "scatters". The second one has no space in front of it. So a page adds no spaces of its own. It
+joins the pieces exactly as they come, and the visitor sees a sentence grow. (Your own answer will be worded differently.)
+
+Now measure the gain on your own machine:
+
+```bash run
+curl -sSN -o /dev/null -w 'first words after %{time_starttransfer}s, all after %{time_total}s\n' "localhost:8080/stream?q=Explain%20in%20about%20120%20words%20how%20a%20rainbow%20forms."
+```
+
+(`-o /dev/null` throws the answer away, and `-w` prints the two times when the answer is complete: until the first byte
+came, and until the last.) One of our runs:
+
+```text
+first words after 0.832399s, all after 1.783412s
+```
 :::
 
 :::step{type=example title="Worked example: naming the events"}
 A page that shows a streamed answer has one more question: **when is it finished?** When the stream closes, sure, but
 a closed connection can also mean a network problem. Clear streams say it explicitly with a last event. SSE events can
-have a **name**, given on an `event:` line:
+have a **name**, given on an `event:` line before the data:
 
 ```text
 event:token
@@ -138,13 +159,14 @@ data:
 
 ```
 
-Spring builds such events with `ServerSentEvent`:
+Spring builds such events with `ServerSentEvent`. The text goes into `builder(...)`, the name into `event(...)`:
 
 ```java
 ServerSentEvent.builder("Hello").event("greeting").build()
 ```
 
-And a `Flux` can be turned into another `Flux` piece by piece with **`map`**, and extended with **`concatWith`**:
+And a `Flux` can be turned into another `Flux` piece by piece with **`map`**, and extended with **`concatWith`**.
+`Flux.just(...)` makes a small `Flux` from values that you already have:
 
 ```java
 Flux<String> words = Flux.just("Hello", " world");
@@ -157,52 +179,76 @@ elements are still arriving: nothing waits for the whole stream.
 :::
 
 :::step{type=task task=stream_events title="Your turn: token events and a done event" file="04-streaming/src/main/java/com/atlas/StreamController.java" line="39"}
-Finish `GET /stream/events?q=...`: stream the answer as events named **`token`** (one per piece), and after the
-last piece, send one event named **`done`**:
+Finish `GET /stream/events?q=...`. It streams the same answer, now as named events:
 
-1. Stream the content as in the first task.
-2. `.map(piece -> ServerSentEvent.builder(piece).event("token").build())`.
-3. `.concatWith(Flux.just(ServerSentEvent.builder("").event("done").build()))` and return it.
+- every piece of the answer is one event named **`token`**, with the piece as its data;
+- after the last piece comes exactly one event named **`done`**, with an empty text (`""`) as its data.
+
+You have all the parts: the stream of the first task, an event with a name, `map` for "every piece", and `concatWith` for
+"after the last one".
 
 The usual slips:
 
-- Leaving out `.event("token")`: the events have no name, and a page listening for `token` events hears nothing.
-- Building the `done` event inside `map`: the page then gets a `done` after every piece.
+- Leaving out the name: a page that listens for `token` events hears nothing.
+- Sending `done` for every piece: it belongs behind the whole stream, not into the step that changes the pieces.
+- A `done` event without any data. A browser throws an event away that has no `data:` line, and the page never hears it.
+  An empty text is enough.
+
+Restart the app: **Ctrl+C** in Terminal 1, then
 
 ```bash run
-curl -sN "localhost:8080/stream/events?q=Why%20is%20the%20sky%20blue%3F" | tail -9
+cd /workspace/04-streaming && mvn -q -o spring-boot:run
+```
+
+and look at the end of a stream in Terminal 2:
+
+```bash run
+curl -sSN "localhost:8080/stream/events?q=Why%20is%20the%20sky%20blue%3F" | tail -9
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="The end of a stream"}
-The last lines of a real stream (25 November):
+The last lines of a real stream:
 
 ```text
-$ curl -sN "localhost:8080/stream/events?q=Why%20is%20the%20sky%20blue%3F" | tail -9
+$ curl -sSN "localhost:8080/stream/events?q=Why%20is%20the%20sky%20blue%3F" | tail -9
 event:token
-data:  time
+data:  sky
 
 event:token
-data: !
+data: .
 
 event:done
 data: 
 
 ```
 
-A page listening with `EventSource` can now handle the two kinds separately: append each `token` to the answer box, and
-on `done`, hide the "Atlas is typing" dots.
+A page can now handle the two kinds separately. This is the JavaScript for it:
+
+```javascript
+const source = new EventSource("/stream/events?q=" + encodeURIComponent(question));
+source.addEventListener("token", event => answerBox.textContent += event.data);
+source.addEventListener("done", () => source.close());
+```
+
+**The last line saves money.** An `EventSource` takes every closed connection for an accident, waits about three seconds,
+and connects again. Here that means: it asks the model the same question again. We opened a page without that line in Chrome
+and waited 20 seconds. The model had been asked five times, and the box said "Saturn is a planet with rings.Saturn has
+rings.Saturn is a planet with rings." and so on. With `source.close()` on `done`, it was asked once.
+
+So the `done` event does two jobs: it tells the page that the answer is complete, and it gives the page the right moment to
+hang up.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 In `.stream().content().map(...)`, when does `map` run for the first piece?
 :::
-- [ ] After the whole answer has arrived
-- [x] As soon as the first piece arrives
-- [ ] Never: map only works on lists
+- [x] As soon as that first piece arrives
+- [ ] When the whole answer has arrived, for all pieces together
+- [ ] Never: `map` works on lists, and a `Flux` is not a list
 :::explain
 `Flux` operators work on each element as it flows past. That is what lets the first words reach the visitor while the
 model is still writing the rest.
@@ -213,9 +259,9 @@ model is still writing the rest.
 :::question
 Why does `curl` need `-N` to show a stream piece by piece?
 :::
-- [ ] Without it, curl refuses event streams
-- [x] Without it, curl collects output in a buffer and prints it in larger chunks
-- [ ] `-N` makes the server stream
+- [ ] Without it, curl refuses answers of the type `text/event-stream`
+- [ ] It asks the server to stream instead of sending one whole answer
+- [x] Without it, curl collects the output and prints it in larger chunks
 :::explain
 The server streams either way; `-N` turns off curl's own buffering so you see each piece arrive.
 :::
@@ -223,11 +269,11 @@ The server streams either way; `-N` turns off curl's own buffering so you see ea
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Streaming and `.call()` both take about 2.5 seconds for a long answer. What does streaming improve?
+Streaming and `.call()` need about the same time for a long answer. What does streaming improve?
 :::
-- [x] How soon the visitor sees the first words
-- [ ] The total time
-- [ ] The cost in tokens
+- [ ] The total time: the model writes faster when its pieces are read at once
+- [x] The empty wait: the visitor sees the first words much earlier
+- [ ] The price: pieces of an answer are billed as fewer output tokens
 :::explain
 Same tokens, same price, similar total time. Streaming shortens the empty wait, from the whole answer to the first
 token, and that is what makes an assistant feel quick.
@@ -236,21 +282,22 @@ token, and that is what makes an assistant feel quick.
 
 :::step{type=deep-dive title="Go deeper: what streaming changes in your code"}
 **Usage arrives at the end.** When streaming, the token counts come with the last chunk, if the request asks for them
-(`stream_options.include_usage` in OpenAI's format). The LabBox gateway always asks, so its log showed 96 tokens in
-and 41 out for a streamed answer. Use `.stream().chatResponse()` instead of `.content()` to see every chunk's metadata.
+(`stream_options.include_usage` in OpenAI's format). The LabBox gateway always asks. So its log, which you see with
+`lab requests`, showed 99 tokens in and 41 out for one of our streamed answers. Use `.stream().chatResponse()` instead of
+`.content()` to see every chunk's metadata.
 
 **Errors arrive late too.** With `.call()`, a failure is an exception before anything is sent. With streaming, the
 response may already have started when something fails; a `done` or `error` event lets the page tell "complete" from
 "broken". `Flux` has `onErrorResume` for sending a friendly error event.
 
 **Threads.** Spring MVC hands a returned `Flux` to an asynchronous response, so a waiting stream does not hold a
-request thread. Applications that stream to thousands of people at once often use Spring WebFlux, built entirely on
-`Flux` and `Mono`. With Java 21's virtual threads (`spring.threads.virtual.enabled=true`), plain blocking code scales
-well too.
+request thread. Applications that stream to thousands of people at once often use Spring WebFlux, which is built entirely
+on `Flux` and on `Mono`, its little brother for at most one value. With Java's virtual threads
+(`spring.threads.virtual.enabled=true`), plain blocking code scales well too.
 
 **WebSockets?** SSE sends in one direction, server to browser, over plain HTTP, through proxies and with automatic
 reconnection. WebSockets are two-way, for chats where both sides send all the time. For streaming answers, SSE is the
-usual choice; ChatGPT's API itself streams with SSE.
+usual choice: OpenAI's own API streams its answers this way.
 :::
 
 :::step{type=recap}

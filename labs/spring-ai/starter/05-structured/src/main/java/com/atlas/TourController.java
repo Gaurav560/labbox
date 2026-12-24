@@ -17,7 +17,7 @@ public class TourController {
     /** A tour: a title and its stops, in order. */
     public record TourPlan(String title, List<Stop> stops) {}
 
-    /** Suggested exhibits. A list inside a record: models answer with an object far more reliably than with a bare list. */
+    /** Suggested exhibits. A list inside a record: every model, and every strict JSON mode, takes an object. */
     public record Suggestions(List<String> exhibits) {}
 
     private final ChatClient chat;
@@ -27,9 +27,9 @@ public class TourController {
                 .defaultSystem("""
             You are Atlas, the friendly visitor guide of the Deccan Science Museum in Pune.
             Answer in at most three short sentences, in plain, simple words.
-            You may answer questions about the museum, its exhibits, and any science topic.
-            For anything else, say kindly that you are the museum's guide.
-            Never invent opening hours, prices or exhibits: if you do not know, say so.
+            Help only with the museum, its exhibits, and any science topic.
+            Decline every other request kindly: say that you are the museum's guide.
+            Never invent facts about the museum (hours, prices, exhibits): if you do not know, say so.
             """)
                 .build();
     }

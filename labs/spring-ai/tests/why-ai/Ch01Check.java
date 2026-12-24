@@ -72,7 +72,7 @@ class Ch01Check {
             }
             String model = AI.chat(-1).path("model").asString("");
             if (!model.equals("ai-chat")) {
-                R.fail("model_alias", "the request asks for a model the LabBox gateway does not know. Set spring.ai.openai.chat.options.model in application.properties.", "ai-chat", model);
+                R.fail("model_alias", "the request asks for the model \"" + model + "\". This course's chat model is ai-chat: write exactly that after spring.ai.openai.chat.model= in application.properties, without quotes and without a space at the end.", "ai-chat", model);
                 return;
             }
             R.pass("model_alias", "Every request now names ai-chat, the model LabBox gives this course.");

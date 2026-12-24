@@ -21,40 +21,47 @@ Get a tour plan from the model as a Java record, and exhibit suggestions as a li
 
 :::step{type=concept title="Text in, objects out"}
 **Structured output** means asking the model to answer in an exact JSON shape, then reading that JSON into your own
-types. In Spring AI it is one method, **`.entity(...)`**, at the end of the chain instead of `.content()`:
+types. In Spring AI it is one method, **`.entity(...)`**, at the end of the chain instead of `.content()`. Here the lobby
+screen wants a small quiz:
 
 ```java
-record Stop(String gallery, int minutes) {}
-record TourPlan(String title, List<Stop> stops) {}
+record QuizQuestion(String question, List<String> options, int rightOption) {}
 
-TourPlan plan = chat.prompt()
-        .user("Plan a 60 minute tour.")
+QuizQuestion quiz = chat.prompt()
+        .user("Write one quiz question about the Moon, with three options.")
         .call()
-        .entity(TourPlan.class);
+        .entity(QuizQuestion.class);
 ```
 
 Two things happen behind that call:
 
-1. **Before** sending, Spring AI looks at the `TourPlan` record, writes its shape as a **JSON schema**, and adds it to
-   your user message with instructions: answer only in JSON, following this schema.
-2. **After** the answer arrives, it reads the JSON into a `TourPlan` with Jackson, exactly as Spring reads a request
+1. **Before** sending, Spring AI looks at the `QuizQuestion` record, writes its shape as a **JSON schema** (a description
+   of the fields and their types), and adds it to your user message with instructions: answer only in JSON, following this
+   schema.
+2. **After** the answer arrives, it reads the JSON into a `QuizQuestion` with Jackson, exactly as Spring reads a request
    body.
 
 :::diagram{name="ai-structured"}
-This chapter's real tour request, from the gateway's log, and the real answer (25 November).
+This chapter's tour request, with the schema that Spring AI adds, and the answer as a Java object.
 :::
 
 A **record** is perfect for this: a short, read-only data class whose fields are its components (Spring's own
 chapters use records for request and response bodies too).
 
-**Check yourself:** what does the model actually receive for `.entity(TourPlan.class)`? (Your question, plus Spring AI's
-instructions and the JSON schema of `TourPlan`, in the user message.)
+**Check yourself:** what does the model actually receive for `.entity(QuizQuestion.class)`? (Your question, plus Spring
+AI's instructions and the JSON schema of `QuizQuestion`, in the user message.)
 :::
 
 :::step{type=example title="Worked example: the instructions Spring AI adds"}
-This is the user message Spring AI really sent for `.entity(TourPlan.class)` with the question "Plan a short tour",
-recorded by a pretend model while this course was being built. (On 25 November we read the same message, with
-this chapter's real question, in the LabBox gateway's log: `lab requests --last`. It was identical.)
+The museum's website needs a tour. Two records describe it, and they stand ready in this chapter's `TourController`:
+
+```java
+public record Stop(String gallery, int minutes) {}
+public record TourPlan(String title, List<Stop> stops) {}
+```
+
+This is the user message that Spring AI really sent for a `TourPlan`, with the question "Plan a short tour". (You can read
+your own message after the first task: `lab requests --last` shows the last request with everything in it.)
 
 ````text
 Plan a short tour
@@ -103,137 +110,205 @@ than `m`.
 :::
 
 :::step{type=task task=tour_plan title="Your turn: plan a tour" file="05-structured/src/main/java/com/atlas/TourController.java" line="40"}
-In `05-structured`, make `GET /tour?minutes=...` ask the model for a museum tour that takes that many minutes, and
-return the answer as a `TourPlan`. Use a prompt template for the minutes:
+In `05-structured`, make `GET /tour?minutes=...` ask the model for a museum tour that takes that many minutes, and return
+the answer as a `TourPlan`.
 
-1. `.user(u -> u.text("Plan a museum tour that takes {minutes} minutes in total.").param("minutes", minutes))`
-2. `.call()`, then `.entity(TourPlan.class)` instead of `.content()`.
-3. Return the `TourPlan`; Spring writes it as JSON.
+- Write the request as a prompt template with the placeholder `{minutes}`, as you did for `{age}` in chapter 2.
+- Say that the minutes are the total: "Plan a museum tour that takes {minutes} minutes in total." works well.
+- The method already returns a `TourPlan`. The quiz example above shows how a record comes out of the chain. Spring writes
+  it as JSON for the website.
 
-The usual slip: keeping the method's return type as `String` and calling `.content()`. The JSON then arrives as one
-string, and the website has to read it again.
+The usual slip: a method that returns a `String` and calls `.content()`. The JSON then arrives as one long string, and the
+website has to read it again.
+
+Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
 ```bash run
-cd 05-structured && mvn -q -o spring-boot:run
+cd /workspace/05-structured && mvn -q -o spring-boot:run
 ```
 
+Then ask for a tour of one hour in Terminal 2:
+
 ```bash run
-curl -s "localhost:8080/tour?minutes=60" | jq .
+curl -sS "localhost:8080/tour?minutes=60" | jq .
 ```
 
 Press **Check**.
 :::
 
-:::step{type=try title="A real plan"}
+:::step{type=try title="The right shape, and nothing in it"}
+We asked for a tour of 60 minutes five times. Two of the five answers:
+
 ```text
-$ curl -s "localhost:8080/tour?minutes=60" | jq .
+{"title":"60-Minute Science Museum Tour","stops":[{"gallery":"Explore any exhibits that interest you","minutes":60}]}
+{"title":"60-Minute Deccan Science Museum Tour","stops":[{"gallery":"Explore an exhibit of your choice","minutes":20},{"gallery":"Try hands-on science activities","minutes":20},{"gallery":"Revisit an exhibit that interests you","minutes":20}]}
+```
+
+Look at the shape first: real JSON, exactly in the form of your record, and the minutes add up to 60. Then read it as a
+visitor would. "Explore an exhibit of your choice" is no tour. The model does not know which galleries this museum has. The
+system prompt forbids it to invent them, so it fills the shape with words that say nothing.
+
+The older model of this course filled it in another way: with a "Dinosaur Gallery" and a "Robotics Zone", which the museum
+does not have. That was worse, because it looked right.
+
+Both show the same rule: **structured output controls the shape of an answer, not its truth.** The truth has to come from
+you. The next step brings it.
+:::
+
+:::step{type=example title="Give the model the facts" file="05-structured/src/main/java/com/atlas/TourController.java" line="32"}
+The simplest way to give a model facts is to write them into the system prompt. Open `TourController.java`, find the last
+rule in the constructor ("Never invent facts about the museum ..."), and add these six lines below it, inside the text
+block:
+
+```text
+            The museum's galleries and their exhibits:
+            Space Gallery: planetarium dome, Chandrayaan-3 lander, Mangalyaan orbiter
+            Motion Gallery: Foucault pendulum, whispering dishes
+            Life Gallery: DNA double helix, Rajasaurus skull
+            Light Gallery: camera obscura, prism room
+            Energy Gallery: bicycle generator, solar tree
+```
+
+Restart the app: **Ctrl+C** in Terminal 1, then
+
+```bash run
+cd /workspace/05-structured && mvn -q -o spring-boot:run
+```
+
+and ask for the same tour again in Terminal 2:
+
+```bash run
+curl -sS "localhost:8080/tour?minutes=60" | jq .
+```
+
+Now the answer is a tour. Ours, three times out of three:
+
+```text
 {
   "title": "60-Minute Museum Tour",
   "stops": [
     {
-      "gallery": "Dinosaur Gallery",
-      "minutes": 15
+      "gallery": "Space Gallery",
+      "minutes": 12
     },
     {
-      "gallery": "Space Exploration Exhibit",
-      "minutes": 15
+      "gallery": "Motion Gallery",
+      "minutes": 12
     },
     {
-      "gallery": "Robotics Zone",
-      "minutes": 15
+      "gallery": "Life Gallery",
+      "minutes": 12
     },
     {
-      "gallery": "Physics Experiments Area",
-      "minutes": 15
+      "gallery": "Light Gallery",
+      "minutes": 12
+    },
+    {
+      "gallery": "Energy Gallery",
+      "minutes": 12
     }
   ]
 }
 ```
 
-Real JSON, in the record's exact shape, adding up to 60 minutes. (Our re-run on 25 November: five stops, 10 + 15 + 15 +
-10 + 10 = 60, with galleries such as "Introduction to Science" and "Eco Systems".) Your controller returned a `TourPlan`, and Spring wrote
-it as JSON, as it would any object.
+The same code, the same schema, and now real galleries. (With 20 minutes our tour had four stops of 5 minutes, and with 90
+minutes the stops took 17 to 20 minutes each.)
 
-Look closely at the gallery names, though: "Robotics Zone", "Physics Experiments Area". **The model invented them.** It
-does not know the Deccan Science Museum's real galleries, so it made up plausible ones, despite the system prompt's
-"never invent exhibits". Structured output controls the **shape** of an answer, not its **truth**. Chapters 11 to 14 give
-Atlas the museum's real exhibit cards to answer from.
+This works because the list is short: six lines that travel with every request. The museum also has a long card about every
+exhibit, and all of them together would be far too much text for every single question. Chapters 11 to 14 solve that: they
+find the few cards that fit a question, and send only those.
 :::
 
 :::step{type=concept title="When the shape is a list"}
-Now the second feature: three exhibit suggestions for an interest, as a list of names. The obvious code:
+Sometimes the website needs only a list of names. The obvious code asks for a list directly:
 
 ```java
-List<String> names = chat.prompt()
-        .user("Suggest three exhibits for a visitor interested in dinosaurs.")
+List<String> planets = chat.prompt()
+        .user("Name the four planets closest to the Sun.")
         .call()
         .entity(new ParameterizedTypeReference<List<String>>() {});
 ```
 
-(`ParameterizedTypeReference` is how Java passes a type like `List<String>`, which `List.class` cannot express.) It was
-the first version written for this course, and with the real model it failed:
+(`ParameterizedTypeReference` is how Java passes a type like `List<String>`, which `List.class` cannot express.)
 
-```text
-{ "timestamp": "2026-11-22T19:27:56.487Z", "status": 500, "error": "Internal Server Error", "path": "/suggest" }
-```
-
-with this in the app's log:
+Does it work? That depends on the model. The first version of this chapter was written this way, and with the older model
+one of three calls failed, with this in the app's log:
 
 ```text
 tools.jackson.databind.exc.MismatchedInputException: Cannot deserialize value of type `java.util.ArrayList<java.lang.String>` from Object value (token `JsonToken.START_OBJECT`)
 ```
 
-`START_OBJECT`: the model answered with a JSON **object** (something like `{"exhibits": [...]}`), not a bare list.
-Models are trained mostly on JSON objects, and wrap lists in one surprisingly often. We rebuilt that first version
-on 25 November and called it three times: two calls worked, one failed with the same error. That is worse than
-failing every time, because a quick test can pass. The robust fix is to ask for an
-object yourself: wrap the list in a record.
+`START_OBJECT`: the model had answered with a JSON **object** (something like `{"planets": [...]}`), not with a bare list.
+One failure in three is worse than failing every time, because a quick test can pass. Today's model does better: we called
+the same code 20 times, and it worked 20 times.
 
-```java
-record Suggestions(List<String> exhibits) {}
+There are still two good reasons to ask for an object yourself:
 
-List<String> names = chat.prompt()
-        .user(...)
-        .call()
-        .entity(Suggestions.class)
-        .exhibits();
+1. **The model behind your code changes**, as it did here. An object with a named list is the shape that all of them write
+   well.
+2. **The strict way refuses a bare list.** OpenAI can guarantee the shape (the "Go deeper" step shows the switch), but only
+   for an object. Our try with a list ended with this message:
+
+```text
+400: The model provider said: Invalid schema for response_format 'json_schema': schema must be a JSON Schema of 'type: "object"', got 'type: "array"'.
 ```
 
-Now the schema asks for exactly what models like to write, an object with a named list, and your method still returns
-a plain list.
+So wrap the list in a record of your own, and take it out again at the end:
+
+```java
+record Planets(List<String> names) {}
+
+List<String> planets = chat.prompt()
+        .user("Name the four planets closest to the Sun.")
+        .call()
+        .entity(Planets.class)   // a Planets object
+        .names();                // its list
+```
+
+Your method still returns a plain list. Only the model sees the object around it.
 :::
 
 :::step{type=task task=exhibit_list title="Your turn: suggest three exhibits" file="05-structured/src/main/java/com/atlas/TourController.java" line="47"}
-Finish `GET /suggest?interest=...`: ask for three exhibit names for that interest, read the answer as `Suggestions`,
-and return its list:
+The website shows a visitor's suggestions as buttons. Finish `GET /suggest?interest=...`: it asks the model for **three**
+exhibits that fit the visitor's interest, only their names, and returns the names as a list.
 
-1. A template with `{interest}` and `.param("interest", interest)`.
-2. `.call().entity(Suggestions.class)`.
-3. `.exhibits()` on the result, and return it.
+- The interest is a placeholder of the template, like the minutes of the tour.
+- The record `Suggestions` stands ready at the top of the class. It wraps the list, as `Planets` does above.
+- The method returns the list itself, a `List<String>`, not the record around it.
 
-The usual slip: `.entity(List.class)`. Java cannot say "a list of strings" with `List.class`, and the bare list is
-the shape that failed above.
+The usual slip: `.entity(List.class)`. Java cannot say "a list of strings" with `List.class`, and it asks the model for a
+bare list again.
+
+Restart the app: **Ctrl+C** in Terminal 1, then
 
 ```bash run
-curl -s "localhost:8080/suggest?interest=dinosaurs" | jq -c .
+cd /workspace/05-structured && mvn -q -o spring-boot:run
+```
+
+and ask for suggestions in Terminal 2:
+
+```bash run
+for i in space "light and colour" dinosaurs; do curl -sS -G localhost:8080/suggest --data-urlencode "interest=$i" | jq -c .; done
 ```
 
 Press **Check**.
 :::
 
-:::step{type=try title="Suggestions, as a list"}
-A real run (again on 25 November: ["Dinosaur Skeletons","Fossil Dig","Dino Discovery Zone"] and ["Spectrum of
-Light","Color Wheel Exploration","Prisms and Rainbows"]):
+:::step{type=try title="Asked for three, got one"}
+Our three answers, with the museum's galleries in the system prompt:
 
 ```text
-$ curl -s "localhost:8080/suggest?interest=dinosaurs" | jq -c .
-["Dinosaur Hall","Jurassic Journey","Fossil Discovery Zone"]
-$ curl -s "localhost:8080/suggest?interest=light%20and%20colour" | jq -c .
-["Spectrum Show","Prism Room","Light and Shadow Play"]
+["planetarium dome","Chandrayaan-3 lander","Mangalyaan orbiter"]
+["camera obscura","prism room"]
+["Rajasaurus skull"]
 ```
 
-Three names, every time, ready to become three buttons. And three more invented exhibits: the shape is perfect, the
-facts are not yet.
+Every name is a real exhibit. But we asked for three each time, and only the space visitor got three. For dinosaurs the
+museum has one exhibit, and the rule "never invent" was stronger than the number. (Before the galleries were in the
+prompt, the same request gave an empty list, `[]`, five times out of five.)
+
+This is the behaviour you want from a guide, and the website has to be ready for it: with three buttons, with one, and with
+none. **A number in a prompt is a wish, not a promise.** If a page can show only three names, cut the list in Java.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -241,9 +316,9 @@ facts are not yet.
 The model answers a `.entity(TourPlan.class)` request with a polite sentence before the JSON: "Here is your tour: {...}".
 What happens?
 :::
-- [ ] Spring AI ignores the sentence and reads the JSON
-- [x] Reading the JSON fails with an exception, because the answer is not pure JSON
-- [ ] The sentence becomes the title
+- [x] Reading fails with an exception: this is not pure JSON
+- [ ] Spring AI skips the sentence and reads the JSON behind it
+- [ ] The sentence becomes the title, and the stops stay empty
 :::explain
 The converter expects JSON and nothing else. We tried it on Spring AI's converter directly: it removes ```json fences,
 but "Here is your tour: {...}" fails with `StreamReadException: Unrecognized token 'Here'`. That is why the
@@ -256,9 +331,9 @@ native JSON mode, below) instead of trusting every answer.
 :::question
 What does `.entity(TourPlan.class)` add to the request?
 :::
-- [ ] Nothing: it only changes how the answer is read
-- [x] Instructions and a JSON schema generated from the TourPlan record
-- [ ] A Java class file
+- [ ] Nothing: it only changes how the finished answer is read in Java
+- [x] Instructions and a JSON schema made from the TourPlan record
+- [ ] The source code of the TourPlan record, for the model to read
 :::explain
 The model can only follow a shape it is told about, so Spring AI writes the schema into the prompt for you, then reads
 the answer with Jackson.
@@ -267,38 +342,36 @@ the answer with Jackson.
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Atlas's tour lists a "Robotics Zone" the museum does not have. Which statement is true?
+Before Atlas had the list of galleries, its tour said "Explore an exhibit of your choice". What does that show?
 :::
-- [ ] Structured output should have prevented it
-- [x] Structured output fixes the shape; the facts need the museum's real data (retrieval, chapter 14)
-- [ ] A lower temperature would make it know the real galleries
+- [ ] The schema was too simple: a better one brings the real galleries
+- [ ] The temperature was too high: at 0 the model knows the galleries
+- [x] A schema fixes the shape, and the facts have to come from you
 :::explain
-No setting gives a model knowledge it does not have. Shape comes from the schema; truth comes from data you provide.
+No setting gives a model knowledge it does not have. Shape comes from the schema; truth comes from data you provide: here
+in the system prompt, later from tools (chapter 7) and from the exhibit cards (chapter 14).
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: native JSON mode, validation and retries"}
 **Provider-native structured output.** OpenAI, Anthropic, Google and Mistral can enforce a JSON schema on their own
-side, so an answer that breaks the shape cannot even be produced. In Spring AI 2.1 it is one switch (we checked the lab's Spring AI: `EntityParamSpec` has
-`useProviderStructuredOutput()` and `validateSchema()`):
+side, so an answer that breaks the shape cannot even be produced. In Spring AI it is one switch:
 
 ```java
 .entity(TourPlan.class, spec -> spec.useProviderStructuredOutput())
 ```
 
-The schema then travels as an API field instead of prompt text: stricter, and fewer tokens. It is off by default:
-not every model supports it, so try it with yours before relying on it.
+The schema then travels as a field of its own instead of prompt text: stricter, and fewer tokens. We measured both for the
+60-minute tour: 421 tokens in with the schema in the prompt, 234 with the switch. It is off by default, because not every
+model supports it, so try it with yours before relying on it. It works with this course's model, and Check accepts it too.
 
 **Self-correction.** `spec -> spec.validateSchema()` checks every answer against the schema and, when it does not match,
-asks again with the exact error added ("missing required field title"); the limit is a setting,
-`maxRepeatAttempts`, which is 3 in the lab's Spring AI. Both switches combine:
-`spec.useProviderStructuredOutput().validateSchema()`. Retries cost tokens: each attempt is a whole new
-model call.
+asks again with the exact error added to the prompt. By default it asks up to three more times, so one request of yours can
+cost four model calls. Both switches combine: `spec.useProviderStructuredOutput().validateSchema()`.
 
 **Validate anyway.** A valid shape can still hold nonsense: a tour of 60 minutes whose stops add up to 90, or a gallery
 that does not exist. Check the values in Java (Bean Validation annotations on the record, or plain `if`s) before
 showing them.
-
 
 **Enums and nested records** work too: `enum Level { EASY, MEDIUM, HARD }` in a record gives the model a fixed list of
 allowed values in the schema.
@@ -309,12 +382,13 @@ You can now:
 
 - turn a model's answer into a record with `.entity(MyRecord.class)`;
 - explain what Spring AI adds to the prompt (instructions and a JSON schema) and how it reads the answer (Jackson);
-- avoid the bare-list trap by wrapping lists in a record;
-- tell shape from truth: structured output guarantees the first, not the second.
+- ask for a list safely, by wrapping it in a record;
+- tell shape from truth: structured output gives you the first, and the facts you provide give you the second.
 
-That ends Part 1. Next, chapter 6: conversations, so Atlas remembers what a visitor said a minute ago.
+That ends the first part of the course. Next, chapter 6: conversations, so Atlas remembers what a visitor said a minute
+ago.
 
 :::photo{src="/lesson-images/spring-ai/springai-05-notes.webp" alt="Sketchnote, Answers as data (structured output with .entity()): Spring AI puts a JSON schema of your record into the prompt, and reads the model's JSON back into that record. The flow: record TourPlan, JSON schema in the prompt, Model writes JSON, Jackson, TourPlan object. What we found: a bare list failed 1 time out of 3: wrap it in a record; a sentence before the JSON breaks reading; shape is not truth: the galleries were invented; check the values in Java too." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (The failed list and the invented galleries on it are what the older model did.)
 :::
 :::

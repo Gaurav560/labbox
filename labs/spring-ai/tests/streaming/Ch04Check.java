@@ -5,6 +5,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -48,6 +50,23 @@ class Ch04Check {
         return b.toString();
     }
 
+    /** One server-sent event. A part that was not sent is null. */
+    record Event(String name, String data) {}
+
+    /** Reads the events of a stream: blocks of lines, with an empty line after each block. */
+    static List<Event> events(String body) {
+        List<Event> all = new ArrayList<>();
+        for (String block : body.replace("\r", "").split("\n\n")) {
+            String name = null, data = null;
+            for (String line : block.split("\n")) {
+                if (line.startsWith("event:")) name = line.substring(6).strip();
+                if (line.startsWith("data:")) data = (data == null ? "" : data) + line.substring(5);
+            }
+            if (name != null || data != null) all.add(new Event(name, data));
+        }
+        return all;
+    }
+
     @Test
     void streamAnswer() {
         R.task("stream_answer", () -> {
@@ -81,24 +100,32 @@ class Ch04Check {
                 R.fail("stream_events", "GET /stream/events should stream the model's answer, like /stream.", "events named token, then done", body.length() > 200 ? body.substring(0, 200) : body);
                 return;
             }
-            long tokens = body.lines().filter(l -> l.equals("event:token")).count();
-            if (tokens < 3) {
+            List<Event> events = events(body);
+            List<Event> pieces = events.stream().filter(e -> "token".equals(e.name())).toList();
+            long done = events.stream().filter(e -> "done".equals(e.name())).count();
+            if (pieces.size() < 3) {
                 R.fail("stream_events", "each piece of the answer should be an event named token: ServerSentEvent.builder(piece).event(\"token\").build().", "event:token for each piece", body.length() > 200 ? body.substring(0, 200) : body);
                 return;
             }
-            String[] lines = body.strip().split("\n");
-            boolean doneLast = false;
-            for (int i = lines.length - 1; i >= 0; i--) {
-                if (lines[i].startsWith("event:")) {
-                    doneLast = lines[i].equals("event:done");
-                    break;
-                }
-            }
-            if (!doneLast) {
-                R.fail("stream_events", "after the last piece, send one more event named done, so the page knows the answer is complete. Flux has concatWith(...).");
+            if (done > 1) {
+                R.fail("stream_events", "done came " + done + " times, once after every piece, so the page thinks the answer is finished again and again. Send it once, after the whole stream: concatWith(...) adds it at the end, outside of map.", "one done event, the last one", done + " done events");
                 return;
             }
-            R.pass("stream_events", tokens + " token events, then done: a page can show the answer as it grows and know when it is finished.");
+            Event last = events.get(events.size() - 1);
+            if (done == 0 || !"done".equals(last.name())) {
+                R.fail("stream_events", "after the last piece, send one more event named done, so the page knows the answer is complete. Flux has concatWith(...).", "event:done at the end", "the last event is " + (last.name() == null ? "without a name" : last.name()));
+                return;
+            }
+            if (last.data() == null) {
+                R.fail("stream_events", "your done event has no data: line, and a browser throws such an event away, so the page never hears it. Build it with an empty text: ServerSentEvent.builder(\"\").", "event:done and a data: line", "event:done alone");
+                return;
+            }
+            String text = String.join("", pieces.stream().map(Event::data).toList());
+            if (!text.replace(" ", "").equals(ANSWER.replace(" ", ""))) {
+                R.fail("stream_events", "the token events together should be the model's whole answer, unchanged.", ANSWER, text);
+                return;
+            }
+            R.pass("stream_events", pieces.size() + " token events, then done: a page can show the answer as it grows and know when it is finished.");
         });
     }
 }

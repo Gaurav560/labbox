@@ -47,7 +47,7 @@ class Ch03Check {
             double t = req.path("temperature").asDouble(-1);
             int max = req.has("max_tokens") ? req.path("max_tokens").asInt() : req.path("max_completion_tokens").asInt(-1);
             if (Math.abs(t - 0.2) > 1e-9) {
-                R.fail("chat_options", "the request's temperature is not 0.2. Add .options(OpenAiChatOptions.builder().temperature(0.2)...) to the prompt.", "0.2", t < 0 ? "not set" : String.valueOf(t));
+                R.fail("chat_options", "the request's temperature is not 0.2. Give this one prompt its own OpenAiChatOptions, with a temperature.", "0.2", t < 0 ? "not set" : String.valueOf(t));
                 return;
             }
             if (max != 300) {

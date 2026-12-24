@@ -20,99 +20,125 @@ Put a meter on Atlas: the tokens and price of every answer, and the AI metrics S
 :::
 
 :::step{type=concept title="Where the money goes"}
-You have seen the pieces of an answer's cost in chapters 3, 14 and 15. Together:
+You have seen the pieces of an answer's cost in chapters 3, 7, 14 and 15. Together:
 
 | Part of the request | Tokens (measured in this course) | Grows with |
 |---|---|---|
-| system prompt | about 90 | your instructions |
-| retrieved chunks (RAG) | about 100 per chunk | `topK` and chunk size |
+| system prompt | 83 | your instructions |
+| retrieved chunks (RAG) | up to 100 per chunk, and about 60 for the advisor's instructions | `topK` and chunk size |
 | conversation history | everything kept by the session | the window (chapter 6) |
-| tool descriptions | about 40 to 50 per tool (chapter 7: 4 tools added about 170) | how many tools you offer |
-| a photo | about 8,500 at 512 pixels | its size (chapter 15) |
+| tool descriptions | about 60 per tool (chapter 7: four tools added 253) | how many tools you offer |
+| a photo | about 920 at 1024 x 768 pixels | its size (chapter 15) |
 | the question | 5 to 30 | the visitor |
-| **the answer** (output) | 30 to 80 | `maxTokens`, and how chatty the prompt allows |
+| **the answer** (output) | 30 to 180 | the prompt, the question, and `maxTokens` |
 
-Input tokens are cheap (gpt-4o-mini: 0.15 dollars per million); output tokens cost four times more (0.60 per million).
-So the levers are: fewer chunks, a shorter window, fewer tools per call, smaller photos, and short answers ("at most
-three sentences" in Atlas's system prompt is a cost control too).
+Input tokens are cheap: 0.10 dollars for a million with gpt-6-luna. Output tokens cost five times as much, 0.50 dollars for a million. So the
+levers are: fewer chunks, a shorter window, fewer tools per call, smaller photos, and above all short answers. "At most three
+short sentences" in Atlas's system prompt is a cost control too.
 :::
 
-:::step{type=example title="Worked example: the usage of one answer" file="18-production/src/main/java/com/atlas/MeterController.java" line="42"}
-Every response from the model carries its **usage**: how many tokens it read and wrote. Spring AI puts it in the
-response metadata. To reach it, end the chain with `chatResponse()`, which returns the whole response instead of only
-its text:
+:::step{type=example title="Worked example: from tokens to dollars" file="18-production/src/main/java/com/atlas/MeterController.java" line="18"}
+You know the receipt from chapter 3. End the chain with `chatResponse()` instead of `content()`, and the metadata of the response holds the
+**usage**: how many tokens the model read, and how many it wrote. The provider itself counts them, so they are exactly what you are billed
+for.
+
+New here is the price. Providers give it **for a million tokens**. An example with a single price: in chapter 14 every question was embedded
+before the search. The embedding model costs 0.02 dollars for a million tokens, and the question "How much is a ticket for an adult?" has 7:
 
 ```java
-ChatResponse response = chat.prompt().user(q).call().chatResponse();
-Usage usage = response.getMetadata().getUsage();
-int in = usage.getPromptTokens();      // tokens the model read
-int out = usage.getCompletionTokens(); // tokens it wrote
-String text = response.getResult().getOutput().getText();
+static final double EMBEDDING_PER_MILLION = 0.02;
+
+int tokens = 7;
+double cost = tokens * EMBEDDING_PER_MILLION / 1_000_000;   // 0.00000014 dollars
 ```
 
-The counts come from the provider itself, so they are exactly what you are billed for.
+1. `1_000_000` is one million. Java ignores the underscores. They are there for your eyes.
+2. First the price, then the division. `tokens * EMBEDDING_PER_MILLION` is a `double`, because the price is one, and a `double` keeps the
+   digits after the point.
+3. The other way round, `tokens / 1_000_000 * EMBEDDING_PER_MILLION`, gives 0. In the first division both numbers are whole numbers, and
+   there Java cuts off everything after the point: `7 / 1_000_000` is 0.
 :::
 
 :::step{type=task task=answer_cost title="Your turn: the price of an answer" file="18-production/src/main/java/com/atlas/MeterController.java" line="43"}
-In `18-production`, finish `GET /ask/metered?q=...`: return the answer, its prompt and completion tokens, and its cost
-in US dollars, using `INPUT_PER_MILLION` and `OUTPUT_PER_MILLION`:
+In `18-production`, finish `GET /ask/metered?q=...`. It asks the model **once** and returns a `MeteredAnswer`:
 
-1. `.call().chatResponse()`, then `getMetadata().getUsage()`.
-2. The cost: `in * INPUT_PER_MILLION / 1_000_000 + out * OUTPUT_PER_MILLION / 1_000_000`.
-3. Return the answer's text, both counts and the cost.
+- `answer` is the model's text;
+- `promptTokens` and `completionTokens` are the two counts of the receipt;
+- `costUsd` is the price of this answer in US dollars: the tokens in at their price, plus the tokens out at theirs. Both prices stand
+  at the top of the class, `INPUT_PER_MILLION` and `OUTPUT_PER_MILLION`.
 
-The usual slip: integer division. `in / 1_000_000` with `int`s is 0 for any real answer; multiply by the price
-(a `double`) first.
+For 98 tokens in and 33 out, the cost is 0.0000263 dollars.
+
+The usual slips:
+
+- A cost of 0. Look at the third point of the example.
+- Two calls for one question. The starter gets its text from `ask(q)`. If that call stays beside your new one, the visitor waits twice, you
+  pay twice, and the tokens belong to another answer than the text.
+
+(Does your file say 0.15 and 0.60? Then it is from before December 2026, and holds the prices of an older model. Change them to 0.10 and
+0.50.)
+
+Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
 ```bash run
-cd 18-production && mvn -q -o spring-boot:run
+cd /workspace/18-production && mvn -q -o spring-boot:run
 ```
 
+Then ask in Terminal 2:
+
 ```bash run
-curl -s -G localhost:8080/ask/metered --data-urlencode "q=When are you open?" | jq .
+curl -sS -G localhost:8080/ask/metered --data-urlencode "q=When are you open?" | jq .
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="What Atlas costs"}
-Real answers, with their meter (our re-run on 26 November: 95, 96 and 105 tokens in again, 27, 39 and 65 out, and
-$0.00003045 for the first):
+Three questions, each with its meter:
+
+```bash run
+for q in "When are you open?" "Why is the sky blue?" "Tell me everything about the Moon, in as much detail as you can."; do echo "[$q]"; curl -sS -G localhost:8080/ask/metered --data-urlencode "q=$q" | jq .; done
+```
+
+Ours (your words and numbers will differ):
 
 ```text
-$ curl -s -G localhost:8080/ask/metered --data-urlencode "q=When are you open?" | jq .
+[When are you open?]
 {
-  "answer": "I'm sorry, but I don’t know the specific opening hours of the museum. You might want to check our website or contact the museum for that information.",
-  "promptTokens": 95,
-  "completionTokens": 31,
-  "costUsd": 0.00003285
+  "answer": "I’m not sure of the museum’s current opening hours. Please check with the Deccan Science Museum directly before visiting.",
+  "promptTokens": 98,
+  "completionTokens": 27,
+  "costUsd": 0.0000233
 }
-$ curl -s -G localhost:8080/ask/metered --data-urlencode "q=Why is the sky blue?" | jq .
+[Why is the sky blue?]
 {
-  "answer": "The sky appears blue because of a process called scattering. When sunlight enters the Earth's atmosphere, it hits small particles and scatters. Blue light is scattered more than other colors, making the sky look blue to our eyes.",
-  "promptTokens": 96,
-  "completionTokens": 44,
-  "costUsd": 0.000040799999999999996
+  "answer": "The sky looks blue because air scatters blue sunlight more than most other colors. That scattered blue light reaches our eyes from all across the sky.",
+  "promptTokens": 99,
+  "completionTokens": 32,
+  "costUsd": 0.0000259
 }
-$ curl -s -G localhost:8080/ask/metered --data-urlencode "q=Tell me everything about black holes, in as much detail as you can." | jq .
+[Tell me everything about the Moon, in as much detail as you can.]
 {
-  "answer": "I’m here to help you learn about our museum and its exhibits. For detailed information about black holes, I recommend checking out a science book or a website dedicated to space. If you want to know more about our exhibits related to space, feel free to ask!",
-  "promptTokens": 105,
-  "completionTokens": 53,
-  "costUsd": 0.000047550000000000004
+  "answer": "The Moon is Earth’s only natural satellite, about 3,475 km wide and roughly 384,000 km away on average. Its gravity drives much of Earth’s ocean tides, and its phases happen as we see changing amounts of its sunlit half.\n\nIts surface has dusty plains, mountains, craters, and ancient lava flows; it has almost no air or liquid water on the surface. The Moon formed about 4.5 billion years ago, likely after a huge impact with early Earth. People first walked on it during NASA’s Apollo 11 mission in 1969. As your museum guide, I can also explain a Moon topic in more detail.",
+  "promptTokens": 108,
+  "completionTokens": 137,
+  "costUsd": 0.0000793
 }
 ```
 
-About 95 tokens in (almost all of it the system prompt: the question is five tokens) and 30 to 50 out: about
-0.003 to 0.005 US cents an answer. For the accountant: 2,000 visitors in May, three questions each, is 6,000 answers,
-about 25 cents a day. With RAG's three chunks (chapter 14) each answer reads about 300 tokens more, and it is still
-under a dollar a day. Language models are cheap per answer; they become expensive through volume, long contexts,
-photos and loops.
+**The first two** cost about the same: some 100 tokens in, almost all of them the system prompt, and 30 out. That is about 0.0025 US
+cents for an answer. (This Atlas has no cards and no tools, so "I'm not sure" is the honest answer to "When are you open?".)
 
-Look at the answers too. "When are you open?" got an honest "I don't know": this chapter's Atlas has no tools and no
-cards. And "Tell me everything about black holes, in as much detail as you can" was refused, although science
-questions are allowed (our re-run refused the detail, then gave one sentence anyway): the visitor asked for detail, the system prompt said three short sentences, and the model
-resolved the conflict by not answering. A cost rule in the prompt changes behaviour; check it with your golden set.
+**The third** cost three times as much. The number of tokens in hardly changed. The long answer made the difference. And look at it again: the system
+prompt says "at most three short sentences", and these are six. We asked both ways, six times each. "Tell me about the Moon." took 31 to
+59 tokens, and "everything about the Moon, in as much detail as you can" took 78 to 183. The visitor's wish weighed more than the rule in the
+prompt. A rule in the prompt is a request, here too. The hard limit is `maxTokens` (chapter 3).
+
+**For the accountant.** The average of the three answers is 0.0000428 dollars. In May the museum expects 2,000 visitors a day. If each of them
+asks three questions, that is 6,000 answers and 26 cents a day: under 7 dollars for the 26 open days of the month. With three chunks from
+chapter 14, each answer reads up to 360 tokens more, and the month costs about 12 dollars.
+
+Language models are cheap for each answer. They become expensive through volume, long contexts, long answers, and loops.
 :::
 
 :::step{type=concept title="Speed"}
@@ -123,56 +149,78 @@ Visitors feel two different times:
 | **until the first word** | the input size, the provider's load, the network | fewer input tokens, a nearby region |
 | **until the last word** | mostly the output length: models write tokens one by one | shorter answers, `maxTokens`, a smaller model |
 
-Streaming (chapter 4) does not make the answer faster, but the first words appear after a few hundred milliseconds
-instead of a few seconds, and that is what people notice. Every extra step adds a full model call: a tool call is two
-calls, a judge (chapter 16) is one more, and the agent workflows of chapter 19 are several.
+Streaming (chapter 4) does not make the answer faster, but it shows the first words early, and that is what people notice. In chapter 4
+the first words came after 0.8 seconds, and the last after 1.8. Every extra step adds a whole model call: a question that needs a tool
+takes two calls or more, a judge (chapter 16) is one more, and the agent workflows of chapter 19 are several.
 
-The cheapest and fastest call is the one you do not make: if a hundred visitors a day ask "When are you open?", the
-answer can be cached, or better, the screen can show the hours without asking the model at all.
+The cheapest and fastest call is the one you do not make. If a hundred visitors a day ask "When are you open?", keep the first answer
+and send the stored one again. That is **caching**. It suits answers that are the same for everybody, and you must throw them away when a card
+changes. Better still, the screen can show the opening hours without asking the model at all.
 :::
 
 :::step{type=concept title="Metrics: watching Atlas all day"}
-The meter on one answer is useful; the director needs the totals, all day, every day. Spring Boot's way is **metrics**,
-recorded with Micrometer and shown by **Spring Boot Actuator**. Spring AI records metrics for every model call by
-itself, with the names of OpenTelemetry's conventions for AI:
+The meter on one answer is useful. The director needs the totals, all day, every day. Spring Boot's way is **metrics**: numbers that
+the app counts while it runs. A library called Micrometer records them, and **Spring Boot Actuator** shows them on web addresses, its
+**endpoints**. Spring AI records metrics for every model call by itself. The names that start with `gen_ai` come from OpenTelemetry, a common
+standard, so other tools know them too:
 
 | Metric | Counts |
 |---|---|
 | `gen_ai.client.token.usage` | tokens, by model and by type (input, output) |
-| `gen_ai.client.operation` | model calls: how many, and how long they took |
+| `gen_ai.client.operation` | model calls: how many, how long they took, and which failed |
 | `spring.ai.chat.client` | calls through `ChatClient` |
 | `spring.ai.advisor` | each advisor's work, for example retrieval |
 
-Actuator shows them on `/actuator/metrics`, once the endpoint is exposed (only `health` is, by default). In production
-the same numbers go to a monitoring system such as Prometheus, with a dashboard in Grafana and an alert when tokens per
+Actuator has many endpoints. Over the web it shows only `health`, unless you say otherwise in `application.properties`. This line, for example,
+would open the endpoint `beans`, a list of all parts of the app:
+
+```properties
+management.endpoints.web.exposure.include=beans
+```
+
+The line names **every** endpoint that should be open, with commas between them. What it does not name is closed, even `health`.
+
+In production the same numbers go to a monitoring system such as Prometheus, with a dashboard in Grafana, and an alert when the tokens per
 hour jump.
 
 :::diagram{name="ai-cost-meter"}
-This chapter's real meter and metrics (26 November).
+From one answer to the whole day: the usage, the price, and the metrics.
 :::
 :::
 
 :::step{type=task task=ai_metrics title="Your turn: expose the metrics" file="18-production/src/main/resources/application.properties" line="11"}
-Actuator is already in `18-production`'s `pom.xml`. In `application.properties`, expose its `health` and `metrics`
-web endpoints: one line, `management.endpoints.web.exposure.include=health,metrics`.
+Actuator is already in the `pom.xml` of `18-production`. In `application.properties`, open two of its endpoints to the web: `health` and
+`metrics`.
 
-The usual slip: `management.endpoint.web.exposure.include`, with "endpoint" singular. Spring Boot does not know that
-name, so only `health` stays exposed, and `/actuator/metrics` answers 404.
+Open only these two. There is a short form for all of them, `*`, but then anybody who finds the address can read how your app is built.
 
-Restart the app, ask one question, then:
+The usual slip: `management.endpoint.web...`, without the "s". Spring Boot does not know that name and does not complain. Only `health`
+stays open, and `/actuator/metrics` answers 404.
+
+Restart the app: **Ctrl+C** in Terminal 1, then
 
 ```bash run
-curl -s localhost:8080/actuator/metrics/gen_ai.client.token.usage | jq .
+cd /workspace/18-production && mvn -q -o spring-boot:run
+```
+
+Then ask one question, and read the first metric:
+
+```bash run
+curl -sS -G localhost:8080/ask --data-urlencode "q=Why is the sky blue?"; echo; curl -sS localhost:8080/actuator/metrics/gen_ai.client.token.usage | jq .
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="The meter, all day"}
-After a few questions:
+These are our numbers right after a start and the three questions from "What Atlas costs". Yours will differ: the counters begin at zero with every
+start of the app, and count every question since then.
+
+```bash run
+curl -sS localhost:8080/actuator/metrics/gen_ai.client.token.usage | jq .
+```
 
 ```text
-$ curl -s localhost:8080/actuator/metrics/gen_ai.client.token.usage | jq .
 {
   "availableTags": [
     {
@@ -212,24 +260,102 @@ $ curl -s localhost:8080/actuator/metrics/gen_ai.client.token.usage | jq .
   "measurements": [
     {
       "statistic": "COUNT",
-      "value": 848.0
+      "value": 1002.0
     }
   ],
   "name": "gen_ai.client.token.usage"
 }
 ```
 
-The `availableTags` say how the numbers can be split. Careful with the total: `gen_ai.token.type` has three values,
-`input`, `output` and `total`, and without a tag the endpoint adds all three. The three answers above read 296 tokens
-and wrote 128, a total of 424; the untagged count, 848, counts every token twice. (Our re-run: input 296, output
-131, total 427, untagged 854: twice again.) Always pick a type:
+The `availableTags` say how the number can be split. Look at `gen_ai.token.type`: it has the values `input`, `output` and `total`. Ask for each of
+them:
+
+```bash run
+for t in input output total; do echo "$t"; curl -sS "localhost:8080/actuator/metrics/gen_ai.client.token.usage?tag=gen_ai.token.type:$t" | jq -c .measurements; done
+```
 
 ```text
-$ curl -s "localhost:8080/actuator/metrics/gen_ai.client.token.usage?tag=gen_ai.token.type:output" | jq -c .measurements
-[{"statistic":"COUNT","value":128.0}]
-$ curl -s localhost:8080/actuator/metrics | jq -c "[.names[] | select(startswith(\"gen_ai\") or startswith(\"spring.ai\"))]"
-["gen_ai.client.operation","gen_ai.client.token.usage","spring.ai.advisor","spring.ai.chat.client"]
+input
+[{"statistic":"COUNT","value":305.0}]
+output
+[{"statistic":"COUNT","value":196.0}]
+total
+[{"statistic":"COUNT","value":501.0}]
 ```
+
+305 in (98 + 99 + 108), 196 out, 501 together. And the first command said 1002! Without a tag the endpoint adds up all three values, so every
+token is counted twice. Always pick a type.
+
+Now the director's question: is Atlas slow?
+
+```bash run
+curl -sS localhost:8080/actuator/metrics/gen_ai.client.operation | jq -c .measurements
+```
+
+```text
+[{"statistic":"COUNT","value":3.0},{"statistic":"TOTAL_TIME","value":6.618282974},{"statistic":"MAX","value":2.791124186}]
+```
+
+Three calls took 6.6 seconds together. That is 2.2 seconds on average, and the slowest took 2.8. For a child in front of a screen that
+is long. With the streaming of chapter 4 the first words would come after about one second.
+:::
+
+:::step{type=try title="Break it on purpose"}
+The third number is how often Atlas **fails**. Its model runs on somebody else's computer. Sometimes that computer is busy, or the network is
+down, or an answer takes too long. See what a failure looks like. Stop the app with **Ctrl+C**, and start it with a patience of only
+0.3 seconds, too short for any answer:
+
+```bash run
+cd /workspace/18-production && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--spring.ai.openai.chat.timeout=300ms
+```
+
+```bash run
+curl -sS -G localhost:8080/ask --data-urlencode "q=Why is the sky blue?"; echo
+```
+
+```text
+{"timestamp":"2026-12-24T00:25:09.174Z","status":500,"error":"Internal Server Error","path":"/ask"}
+```
+
+The visitor gets no answer. And the metric knows. It has a tag named `error`:
+
+```bash run
+curl -sS localhost:8080/actuator/metrics/gen_ai.client.operation | jq -c '.availableTags[] | select(.tag == "error")'
+```
+
+```text
+{"tag":"error","values":["OpenAIIoException"]}
+```
+
+As long as all is well, this tag has the single value `none`. An alert on it tells you about trouble before a visitor does.
+
+Now wait a few seconds, and ask the gateway what happened on the other side:
+
+```bash run
+lab requests
+```
+
+The last four lines of our list (the first two columns are left out):
+
+```text
+kind           in    out     ms     cost $  status
+chat           99     31   1124   0.000025  ok
+chat           99     30   1113   0.000025  ok
+chat           99     28   1042   0.000024  ok
+chat           99     32   1221   0.000026  ok
+```
+
+One question, **four** calls. All four were answered, all four are on the bill, and the visitor saw none of them. Two settings work together
+here:
+
+- `spring.ai.openai.chat.timeout`: how long Atlas waits for one answer. Without a line of your own it is 60 seconds.
+- `spring.ai.openai.chat.max-retries`: how often it tries again after a failure. Without a line of your own it is 3.
+
+One try and three more are four calls. When Atlas stops waiting, the model does not stop writing. So choose a timeout well above your
+slowest normal answer. Ours took 2.8 seconds, so `15s` is a sensible value for the lobby screen. With the 60 seconds of the default, a child could
+stand there for more than four minutes before the error comes.
+
+Stop the app with **Ctrl+C** when you are done.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -237,12 +363,12 @@ $ curl -s localhost:8080/actuator/metrics | jq -c "[.names[] | select(startswith
 Atlas sends 3 RAG chunks of about 100 tokens with every question. You change `topK` from 3 to 10. What happens to the
 cost of an answer?
 :::
-- [ ] Nothing: retrieval is free
-- [x] Input tokens grow by about 700 per question, so the input cost roughly triples or more
-- [ ] Only the output gets longer
+- [ ] Nothing: searching in the vector store does not use the chat model
+- [x] Every question reads about 700 tokens more
+- [ ] Only the answer gets longer, because the model has more to tell
 :::explain
-Every retrieved chunk is input. More chunks can help hard questions, but each one is paid for on every call: measure
-with the golden set (chapter 16) before paying for it.
+Every retrieved chunk is input, and it is paid for with every question. Here the input grows from about 460 tokens to about 1,160. More
+chunks can help with hard questions. Measure it with the golden set (chapter 16) before you pay for it.
 :::
 :::
 
@@ -250,11 +376,12 @@ with the golden set (chapter 16) before paying for it.
 :::question
 Why does Atlas's system prompt say "at most three short sentences"?
 :::
-- [ ] To hide information
-- [x] Output tokens cost the most and take the longest; short answers are cheaper, faster, and better for children
-- [ ] The model cannot write more
+- [ ] The model cannot write more than three sentences in one answer
+- [ ] A longer answer would need a longer system prompt
+- [x] Short answers cost less, come sooner, and suit children
 :::explain
-The answer's length is the biggest lever on both cost and time, and you control it with the prompt and `maxTokens`.
+Output tokens cost the most and take the longest. The length of the answer is the biggest lever on both. The prompt asks for short answers,
+and `maxTokens` is the limit that holds.
 :::
 :::
 
@@ -262,27 +389,32 @@ The answer's length is the biggest lever on both cost and time, and you control 
 :::question
 Where do the token numbers in `getUsage()` come from?
 :::
-- [ ] Spring AI estimates them from the text
-- [x] The provider returns them with every response: they are what you are billed for
-- [ ] Actuator counts them
+- [x] The provider counts them and sends them with the answer
+- [ ] Spring AI counts the words of the question and of the answer
+- [ ] Actuator counts them, as soon as its metrics endpoint is open
 :::explain
-OpenAI (and every major provider) reports usage in each response; Spring AI passes it on and also feeds it into the
-`gen_ai.client.token.usage` metric.
+OpenAI reports the usage in every response, and it is what you are billed for. Spring AI passes it on to you, and adds it to the metric
+`gen_ai.client.token.usage`.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: running AI in production"}
-**Budgets.** Put limits in front of the provider: per user, per day, per feature. The LabBox gateway you have used all
-course is exactly that: every request goes through it, it counts tokens per account, and it stops at the daily budget
-(you may have met its message: "Your AI budget for today is used up").
+**Budgets.** Put limits in front of the provider: per user, per day, per feature. The LabBox gateway that you have used all along does exactly that.
+Every request goes through it, it counts the tokens of each account, and it stops at the daily limit. (You may have met its message:
+"Your AI budget for today is used up".)
 
-**Tracing.** With Micrometer Tracing, every model call, advisor and tool call becomes a span, so a slow answer shows
-where its time went: retrieval, the model, or a tool. Spring AI can also record prompts and answers in traces
-(`spring.ai.chat.observations.log-prompt=true`); leave it off where questions may hold personal data.
+**Logs.** Spring AI can write every prompt and every answer into the log: `spring.ai.chat.observations.log-prompt=true` and
+`spring.ai.chat.observations.log-completion=true`. Both are off, for a good reason. What visitors type can hold names, phone numbers and
+worries, and a log is copied, kept for months, and read by many people. Switch them on while you look for a fault, with questions of
+your own, and then off again. What you can always log are numbers: tokens, times, the name of the model.
 
-**Prompt caching.** OpenAI automatically gives a discount on the repeated beginning of long prompts (a long system
-prompt, a long document); keeping the fixed parts at the start of the prompt helps it work. The provider's usage
-data reports how many tokens were cached.
+**Tracing.** With Micrometer Tracing every model call, advisor and tool call becomes a *span*, a piece of time with a name. So a slow answer
+shows where its time went: into retrieval, the model, or a tool.
+
+**Prompt caching.** The provider can keep the beginning of a prompt for a while. If the next request begins with exactly the same text, these
+tokens are read from the cache, and cost a tenth: 0.01 dollars for a million instead of 0.10. (Storing them costs a quarter more, once.) With
+gpt-6-luna it happens by itself, from 1,024 tokens on. Atlas's prompts are shorter, so nothing is cached here. With many tools, a long
+document or a long conversation you get there quickly. Then put the parts that never change at the start, and the question at the end.
 
 **Choosing the model.** A smaller model for simple steps (routing, classifying, judging) and a stronger one for hard
 answers is the most common big saving. Measure quality with your golden set before you switch.
@@ -292,13 +424,15 @@ answers is the most common big saving. Measure quality with your golden set befo
 You can now:
 
 - list where an answer's tokens come from, and the levers that reduce them;
-- read an answer's usage from `chatResponse().getMetadata().getUsage()`, and price it;
+- read an answer's usage from the response, and put a price on it;
 - explain the two times visitors feel, and what streaming and shorter answers do for each;
-- expose Spring AI's metrics with Actuator, and read `gen_ai.client.token.usage`.
+- open Actuator's metrics, and read from them how much Atlas costs, how fast it is, and how often it fails;
+- choose a timeout, and say why one question can be paid for four times.
 
 Next, chapter 19: workflows and agents, where one question becomes several model calls.
 
 :::photo{src="/lesson-images/spring-ai/springai-18-notes.webp" alt="Sketchnote, What Atlas costs (usage, price and metrics): Every answer reports how many tokens it read and wrote. Price each answer, and count them all day with metrics. The flow: Answer, Usage: 95 in, 27 out, Price: $0.00003, Metrics on /actuator. What we measured: about 95 tokens in, mostly the system prompt; output costs 4 times as much as input; 6,000 answers a day: about 25 cents; no tag on the metric: every token counted twice." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. It was drawn with an older model. With today's an answer costs less, and output costs five times as much as
+input.
 :::
 :::

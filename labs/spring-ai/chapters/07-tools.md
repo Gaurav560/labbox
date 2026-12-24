@@ -1,7 +1,7 @@
 :::step{type=story title="I'm sorry, I don't know"}
 Atlas has good manners now. Ask it the price of a ticket, whether the museum is open on Monday, or whether there are
-seats left for the planetarium, and it says honestly: "I'm sorry, but I don't know." That is far better than inventing
-an answer. It is also useless: those are exactly the questions visitors ask most.
+seats left for the planetarium, and it says honestly that it does not know. That is far better than inventing an answer. It
+is also useless: those are exactly the questions visitors ask most.
 
 The answers exist. The opening hours are a rule anyone can write in Java, and the planetarium's free seats are in the
 museum's booking system. What Atlas needs is a way to **ask your code** in the middle of answering. That is **tool
@@ -23,8 +23,8 @@ instead of saying "I don't know".
 
 :::step{type=concept title="How tool calling works"}
 The model never runs your code, and never sees it. What it sees is a short **description** of each tool: its name,
-what it does, and its parameters. Here is the real description Spring AI sent for Atlas's opening-hours tool (shortened: in the gateway's log the full
-one also has a `$schema` line, `"additionalProperties": false` and `"strict": false`):
+what it does, and its parameters. Here is the real description Spring AI sent for Atlas's opening-hours tool (shortened: in
+the gateway's log the full one also has a `$schema` line, `"additionalProperties": false` and `"strict": false`):
 
 ```json
 {
@@ -47,13 +47,12 @@ Then a conversation in several steps happens, all inside one call to your endpoi
 
 1. Your app sends the question **and** the tool descriptions.
 2. The model decides it needs a fact. Instead of answering, it replies with a **tool call**: "please run
-   `openingHours` with `date = 2026-11-30`".
+   `openingHours` with `date = 2026-12-28`".
 3. Spring AI runs your Java method with that argument, and sends the result back as a **tool message**.
 4. The model reads the result and either asks for another tool, or writes the final answer.
 
 :::diagram{name="ai-tool-calling"}
-The real "this Saturday" conversation from this chapter's app, read in the gateway's log (26 November): three model
-calls, two tool runs.
+A question about "this Saturday": the model asks for tools, your Java code runs them, and only then comes the answer.
 :::
 
 Your code decides **what is possible** (only the tools you offer, only what they return); the model decides **when** to
@@ -63,21 +62,28 @@ use them. That split is what makes tools safe enough for real systems.
 for it by name, with arguments.)
 :::
 
-:::step{type=example title="Worked example: a tool is a method with @Tool" file="07-tools/src/main/java/com/atlas/MuseumTools.java" line="25"}
-Open `MuseumTools.java`. It is a normal Spring component, with one tool already written:
+:::step{type=example title="Worked example: a tool is a method with @Tool" file="07-tools/src/main/java/com/atlas/MuseumTools.java" line="30"}
+Open `MuseumTools.java`. It is a normal Spring component, with two tools already written:
 
 ```java
 @Tool(description = "Today's date, as YYYY-MM-DD, and its day of the week.")
 public String today() {
-    LocalDate now = LocalDate.now();
+    LocalDate now = LocalDate.now(PUNE);
     return now + " (" + now.getDayOfWeek() + ")";
+}
+
+@Tool(description = "The date of the next given day of the week, counting today. Use it for 'this Saturday' or 'next Monday'.")
+public String nextDay(@ToolParam(description = "a day of the week in capitals, like SATURDAY") String dayOfWeek) {
+    LocalDate date = LocalDate.now(PUNE).with(TemporalAdjusters.nextOrSame(DayOfWeek.valueOf(dayOfWeek.trim().toUpperCase())));
+    return date + " (" + date.getDayOfWeek() + ")";
 }
 ```
 
 1. **`@Tool`** marks the method as a tool. Its **description** is what the model reads to decide when to use it: write
    it for the model, as clearly as for a colleague.
 2. The method's name becomes the tool's name; its parameters become the tool's parameters. **`@ToolParam(description =
-   "...")`** on a parameter tells the model what to put there.
+   "...")`** on a parameter tells the model what to put there. The model always sends text or numbers that fit this
+   description, so the Java method turns them into a real date itself.
 3. The return value goes back to the model, as text (Spring AI writes records and lists as JSON).
 
 To offer tools, pass the object to the prompt:
@@ -90,109 +96,160 @@ chat.prompt()
     .content();
 ```
 
-Why does Atlas need a `today()` tool at all? Because a model does not know today's date: it only knows the text it was
-trained on and what you send it.
+**Why does Atlas need a `today()` tool at all?** A model has no clock. It knows the text it was trained on, and what is sent
+to it. Some providers add the date to every request, and this course's model gets it that way: asked for today's date without
+any tool, it gave one. But it was not the museum's date. We asked at 3:42 in the morning of 24 December in Pune, and the
+answer was 23 December, because the provider's clock runs on UTC. Another model may get no date at all. So the museum's date
+comes from the museum's code, on the museum's clock: that is the `PUNE` in `LocalDate.now(PUNE)`.
 :::
 
-:::step{type=task task=opening_hours_tool title="Your turn: the opening hours" file="07-tools/src/main/java/com/atlas/MuseumTools.java" line="38"}
-In `07-tools`:
+:::step{type=task task=opening_hours_tool title="Your turn: the opening hours" file="07-tools/src/main/java/com/atlas/MuseumTools.java" line="42"}
+Give the model the museum's opening hours. This takes a change in two files of `07-tools`.
 
-1. In `MuseumTools.java`, write a tool **`openingHours(String date)`**: the museum is **closed on Mondays**, and open
-   from **10:00 to 18:00** on every other day. Describe the tool, and its `date` parameter (as `YYYY-MM-DD`).
-2. In `AskController.java`, offer the model the museum's tools: `.tools(tools)` before `.call()`.
+**In `MuseumTools.java`**, write a new tool with the name `openingHours` and one parameter, `String date`:
+
+- on a **Monday** it says that the museum is **closed**;
+- on every other day it says that the museum is open, **from 10:00 to 18:00**;
+- the tool has a description, and so has its parameter: tell the model to send the date as `YYYY-MM-DD`.
+
+Java can read such a date and knows its day of the week:
+
+```java
+LocalDate day = LocalDate.parse("2026-12-25");
+day.getDayOfWeek();                          // FRIDAY
+day.getDayOfWeek() == DayOfWeek.FRIDAY;      // true
+```
+
+**In `AskController.java`**, offer the museum's tools to the model. They are in the field `tools`.
 
 The usual slips:
 
-- Comparing the text, `date.equals("Monday")`: the model sends a date such as `2026-11-30`, never a day's name.
-  Parse it, then ask for its day of the week.
-- Forgetting step 2: the tool exists, but the model is never told about it, and Atlas still says "I don't know".
+- Comparing the text with a name, as in `date.equals("Monday")`: the model sends a date such as `2026-12-28`, never the name
+  of a day.
+- Only the first file: the tool exists, but the model is never told about it, and Atlas still says that it does not know.
+
+Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
 ```bash run
-cd 07-tools && mvn -q -o spring-boot:run
+cd /workspace/07-tools && mvn -q -o spring-boot:run
 ```
+
+Then ask in Terminal 2:
 
 ```bash run
-curl -s -G localhost:8080/ask --data-urlencode "q=Is the museum open next Monday?"; echo
+curl -sS -G localhost:8080/ask --data-urlencode "q=Is the museum open next Monday?"; echo
 ```
 
-(`LocalDate.parse(date)` reads a `YYYY-MM-DD` string; `getDayOfWeek() == DayOfWeek.MONDAY` tests the day.) Press
+Ours: "No. The museum is closed next Monday, December 28." (Your date will be another one: it is your next Monday.) Press
 **Check**.
 :::
 
-:::step{type=task task=show_times_tool title="Your turn: planetarium shows" file="07-tools/src/main/java/com/atlas/MuseumTools.java" line="40"}
-Add a second tool, **`planetariumShows(String date)`**, that returns `schedule.showsOn(...)` for that date: a list of
-`Show` records, each with a time, a title and the number of free seats. The `ShowSchedule` service already exists:
+:::step{type=task task=show_times_tool title="Your turn: planetarium shows" file="07-tools/src/main/java/com/atlas/MuseumTools.java" line="44"}
+Add a second tool, **`planetariumShows`**, with the same parameter as the first one, a `String date` in the form
+`YYYY-MM-DD`. It returns the planetarium's shows on that date, with their start times, titles and free seats.
 
-1. `@Tool(description = "...")` on a method `public List<Show> planetariumShows(...)`.
-2. `@ToolParam(description = "the date, as YYYY-MM-DD") String date`.
-3. `return schedule.showsOn(LocalDate.parse(date));`
+- The timetable already exists: it is the service in the field `schedule`. Open `ShowSchedule.java` and see what its method
+  `showsOn` takes and what it returns.
+- A tool may return a list of records. So give back what the schedule gives you, and let Spring AI write it as JSON.
+- The model needs a description of this tool, too.
 
-The usual slip: `schedule.showsOn(date)` with the `String`: `showsOn` takes a `LocalDate`, so it does not compile.
+The usual slip: handing the `String` straight to `showsOn`. It wants a `LocalDate`, so that does not compile.
+
+Restart the app: **Ctrl+C** in Terminal 1, then
 
 ```bash run
-curl -s -G localhost:8080/ask --data-urlencode "q=Are there free seats for the planetarium shows this Saturday?"; echo
+cd /workspace/07-tools && mvn -q -o spring-boot:run
+```
+
+and ask in Terminal 2:
+
+```bash run
+curl -sS -G localhost:8080/ask --data-urlencode "q=Are there free seats for the planetarium shows this Saturday?"; echo
 ```
 
 Press **Check**.
 :::
 
-:::step{type=example title="A real mistake: the model and the calendar"}
-Here is what happened the first time this chapter's code ran, when `today()` returned only the date ("2026-11-22", a
-Sunday) and there was no other date tool. Asked about seats "this Saturday", Atlas answered confidently:
+:::step{type=try title="Four model calls for one answer"}
+Atlas's answer in our run:
 
 ```text
-This Saturday, we have three planetarium shows with free seats: 
-
-1. "Journey to the Moon" at 11:00 - 37 seats
-2. "The Life of Stars" at 14:00 - 52 seats
-3. "Black Holes" at 16:00 - 60 seats
+Yes. This Saturday, December 26, there are 4 free seats at 11:00 and 11 free seats at 16:00. The 14:00 show has no free seats.
 ```
 
-Those are **Thursday's** numbers: on Saturdays the 14:00 show is sold out. The gateway's log (`lab requests --last`
-shows it) explains why. These were the messages of that request:
+And this is how it came about. The messages stand in the gateway's log (`lab requests --last` shows them, all in one long
+line; here they are one below the other):
 
 ```text
 user      | Are there free seats for the planetarium shows this Saturday?
 assistant | tool call: today {}
-tool      | "2026-11-22"
-assistant | tool call: planetariumShows {"date":"2026-11-26"}
-tool      | [{"time":"11:00","title":"Journey to the Moon","freeSeats":37}, ...]
-```
-
-The model knew today's date, then worked out "this Saturday" by itself, and got it wrong: 26 November 2026 is a
-Thursday. Language models are poor at arithmetic, and calendar arithmetic is arithmetic. The tool was right, the
-model's argument was wrong.
-
-The fix is a rule worth remembering: **do not make the model calculate; give it a tool that calculates.** `today()`
-now also says the day of the week, and a new tool does the date arithmetic in Java:
-
-```java
-@Tool(description = "The date of the next given day of the week, counting today. Use it for 'this Saturday' or 'next Monday'.")
-public String nextDay(@ToolParam(description = "a day of the week in capitals, like SATURDAY") String dayOfWeek) {
-    LocalDate date = LocalDate.now().with(TemporalAdjusters.nextOrSame(DayOfWeek.valueOf(dayOfWeek.trim().toUpperCase())));
-    return date + " (" + date.getDayOfWeek() + ")";
-}
-```
-
-The same question afterwards:
-
-```text
-user      | Are there free seats for the planetarium shows this Saturday?
+tool      | "2026-12-24 (THURSDAY)"
 assistant | tool call: nextDay {"dayOfWeek":"SATURDAY"}
-tool      | "2026-11-28 (SATURDAY)"
-assistant | tool call: planetariumShows {"date":"2026-11-28"}
+tool      | "2026-12-26 (SATURDAY)"
+assistant | tool call: planetariumShows {"date":"2026-12-26"}
 tool      | [{"time":"11:00","title":"Journey to the Moon","freeSeats":4},{"time":"14:00","title":"The Life of Stars","freeSeats":0},{"time":"16:00","title":"Black Holes","freeSeats":11}]
 ```
 
-```text
-$ curl -s -G localhost:8080/ask --data-urlencode "q=Are there free seats for the planetarium shows this Saturday?"; echo
-Yes, there are free seats for the planetarium shows this Saturday. "Journey to the Moon" at 11:00 has 4 free seats, and "Black Holes" at 16:00 has 11 free seats. However, "The Life of Stars" at 14:00 is fully booked.
+Three tools ran, one after the other, and each result led to the next step. Nobody programmed this order: the model chose
+it, from your descriptions. In one of our next three runs it took a shorter way
+and skipped `today`.
+
+Look at the price of it:
+
+```bash run
+lab requests
 ```
 
-Two tool calls, the right date, the right seats, and the sold-out show named. (We asked again on 26 November, a
-Thursday: the same two tool calls, the same date, 4, 0 and 11 seats, and "Next Monday" went through `nextDay` and
-`openingHours` to "closed".) Note that one question cost three
-model calls here; tools make answers right, and a little slower and dearer.
+The last four lines belong to your one question. In our run the model was called four times, with 358, 393, 435 and 526
+tokens in, because every call carries all the messages before it. Together that was $0.00022 and five seconds. A question
+that needs no tool took one call, $0.00005 and 1.4 seconds.
+
+The descriptions cost something too. "How much is a ticket?" was 99 tokens in chapter 2, and it is 352 now: the four tools
+travel with every request, used or not. Tools make answers right, and a little slower and dearer.
+:::
+
+:::step{type=example title="A real mistake: the bill for a school group" file="07-tools/src/main/java/com/atlas/MuseumTools.java" line="36"}
+Why does `nextDay` exist? A model could work out "this Saturday" by itself, once `today` has told it the date. The first
+version of this chapter relied on that, and the older model took the wrong day: it asked for the shows of a Thursday, and
+Atlas offered seats that did not exist. So the date arithmetic moved into Java. Today's model does better. We took `nextDay`
+away for a test and asked ten times, and the date was right ten times.
+
+So can this model calculate now? Ask it for something that a museum has to calculate every day:
+
+```bash run
+for i in 1 2 3 4 5; do curl -sS -G localhost:8080/ask --data-urlencode "q=An adult pays 200 rupees with the planetarium show, a student 140. We are 37 adults and 468 students. What do we pay together?"; echo; done
+```
+
+We asked ten times. Four times Atlas did not want to calculate. Six times it gave a total: once the right one, and five times
+a wrong one. This was the most instructive answer:
+
+```text
+The total is ₹73,120: 37 adults pay ₹7,400, and 468 students pay ₹65,520.
+```
+
+Both parts are right. Add them yourself: 7,400 + 65,520 = **72,920**. A language model does not add. It writes the digits that
+look likely, and they often are the right ones. That makes this mistake so dangerous: it looks like a calculation, and it is
+200 rupees off.
+
+The rule worth remembering: **do not make the model calculate; give it a tool that calculates.** Try it. Add this tool to
+`MuseumTools`, below the others (it is an extra, Check does not ask for it):
+
+```java
+@Tool(description = "The total price in rupees for a group of adults and students, with the planetarium show.")
+public int groupPrice(@ToolParam(description = "number of adults") int adults,
+                      @ToolParam(description = "number of students") int students) {
+    return adults * 200 + students * 140;
+}
+```
+
+Restart the app and run the loop again. With this tool our ten answers were all the same number, in slightly different words:
+
+```text
+Together, you pay ₹72,920, including the planetarium show.
+```
+
+The model now does what it is good at: it understands the question, finds the two numbers in it, and picks the tool. Java does
+the sum.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -200,12 +257,13 @@ model calls here; tools make answers right, and a little slower and dearer.
 A visitor asks "How much is a ticket?". Atlas has the tools `today`, `nextDay`, `openingHours` and `planetariumShows`.
 What should happen?
 :::
-- [ ] The model calls `openingHours`, because it is the closest tool
-- [x] No tool fits, so the model answers without one, and should say it does not know the price
-- [ ] Spring AI throws an error because no tool matches
+- [ ] The model calls `openingHours`, because that is the closest tool
+- [x] The model calls no tool, and says that it does not know the price
+- [ ] Spring AI stops with an error, because no tool fits the question
 :::explain
-The model only calls a tool when its description fits the question. With the system prompt's "never invent prices", the
-honest answer is still "I don't know", until you add a `ticketPrices` tool.
+The model only calls a tool when its description fits the question. The system prompt says "never invent facts about the
+museum (hours, prices, exhibits)", so the honest answer is still that it does not know, until you add a tool for the ticket
+prices.
 :::
 :::
 
@@ -213,9 +271,9 @@ honest answer is still "I don't know", until you add a `ticketPrices` tool.
 :::question
 What does the model use to decide which tool to call?
 :::
-- [ ] The Java code of each method
-- [x] The tools' names, descriptions and parameter descriptions
-- [ ] The order in which you wrote the methods
+- [ ] The Java code of the methods, which Spring AI sends along
+- [ ] The order in which the methods stand in the class
+- [x] The names and descriptions of the tools and parameters
 :::explain
 The model only ever sees the descriptions. A vague description ("gets data") leads to wrong or missing calls; a precise
 one ("The museum's opening hours on one date. Closed on Mondays.") leads to the right call.
@@ -224,14 +282,14 @@ one ("The museum's opening hours on one date. Closed on Mondays.") leads to the 
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-The model passes a wrong argument to a correct tool (Thursday's date for "this Saturday"). What is the best fix?
+For a big group, the model adds two correct prices and gets a wrong total. What is the best fix?
 :::
-- [ ] Ask the model to be more careful in the system prompt
-- [x] Add a tool that does the calculation, so the model does not have to
-- [ ] Raise the temperature
+- [x] A tool that calculates: the model only passes the numbers on
+- [ ] A rule in the system prompt: "Calculate carefully and check your sum"
+- [ ] A lower temperature: the model then adds the same way every time
 :::explain
-Prompts can help a little, but models stay weak at arithmetic. Code is exact: move the calculation into a tool, and the
-model only has to pick the right tool and copy the answer.
+Prompts can help a little, but models stay weak at arithmetic, and a low temperature only repeats the same mistake. Code is
+exact: move the calculation into a tool, and the model only has to pick the right tool and copy the answer.
 :::
 :::
 
@@ -265,6 +323,6 @@ You can now:
 Next, chapter 8: tools you can trust, when a tool can change things.
 
 :::photo{src="/lesson-images/spring-ai/springai-07-notes.webp" alt="Sketchnote, Tools: ask your code (@Tool methods the model can call): The model never runs your code. It asks for a tool by name, Spring AI runs your Java method, and the result goes back to the model. The flow: Question, Model asks: nextDay, Java: 2026-11-28, Model asks: planetariumShows, Answer with real seats. What we found: the model got a date wrong by itself; a nextDay tool fixed it: let code calculate; one question took 3 model calls; write each description for the model." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (The wrong date on it was the older model's mistake.)
 :::
 :::

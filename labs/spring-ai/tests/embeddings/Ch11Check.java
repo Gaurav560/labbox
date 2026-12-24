@@ -62,6 +62,7 @@ class Ch11Check {
         R.task("nearest_exhibit", () -> {
             AI.reset();
             String dino = call("/nearest", "q", "Tell me about the dinosaur");
+            int requests = AI.embeddingRequests.size();
             String dome = call("/nearest", "q", "Is there a planetarium show?");
             if (AI.embeddingRequests.isEmpty()) {
                 R.fail("nearest_exhibit", "GET /nearest never asked the embedding model for anything. Embed the question and the descriptions with embeddings.embed(...).", "Rajasaurus", dino);
@@ -69,6 +70,15 @@ class Ch11Check {
             }
             if (!"Rajasaurus".equals(dino) || !"Planetarium dome".equals(dome)) {
                 R.fail("nearest_exhibit", "the nearest exhibit was not the most similar one. Compare the question's vector with each description's using Similarity.cosine, and keep the highest.", "Rajasaurus, Planetarium dome", dino + ", " + dome);
+                return;
+            }
+            String sent = String.join(" ", AI.embeddingRequests);
+            if (!sent.contains("Rajasaurus") || !sent.contains("horned")) {
+                R.fail("nearest_exhibit", "the right exhibit, but the embedding model should read each exhibit's name together with its description.", "Rajasaurus: The skull of a horned ...", sent.contains("horned") ? "only the descriptions" : "only the names");
+                return;
+            }
+            if (requests > 2) {
+                R.fail("nearest_exhibit", "the right exhibit, but one question took " + requests + " requests to the embedding model. embed(...) also takes a List of texts: send all six exhibits in one request.", "2 requests at most", requests + " requests");
                 return;
             }
             R.pass("nearest_exhibit", "A dinosaur question found Rajasaurus, a show question found the planetarium: search by meaning, with numbers.");

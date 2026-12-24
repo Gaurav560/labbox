@@ -1,7 +1,13 @@
 :::step{type=story title="The museum Atlas does not know"}
-Atlas can now hold a conversation, look up opening hours and book seats. Yet ask it about the museum itself and it
-still invents. In chapter 5 it planned a tour through a "Robotics Zone" and suggested a "Jurassic Journey"; the museum
-has neither. The model has never read the museum's exhibit cards, so it fills the gaps with plausible inventions.
+Atlas can now hold a conversation, look up opening hours and book seats. Yet ask it about the museum's own exhibits. We asked
+the Atlas of chapter 2 "Which exhibit shows that the Earth spins?":
+
+```text
+I’m not sure which exhibit at the Deccan Science Museum shows that. I’m the museum’s guide, so please ask museum staff to point you to it.
+```
+
+That is honest, and a strange answer from a guide. The model has never read the museum's exhibit cards, so it cannot know. (The
+older model of this course invented exhibits instead. That was worse.)
 
 The museum has twelve exhibit cards, and will have hundreds. You cannot paste all of them into every prompt: too many
 tokens, too slow, too expensive (chapter 3). What Atlas needs is a way to find **the two or three cards that matter
@@ -27,11 +33,10 @@ Measure how alike two embeddings are, and find the exhibit whose description mea
 :::step{type=concept title="Text as a point in space"}
 An **embedding model** reads a text and returns a **vector**: a fixed-length list of numbers. This course's embedding
 model, `ai-embed` (OpenAI's `text-embedding-3-small`), returns 1,536 numbers for any text, whether it is one word or a
-page:
+page. For "Where is the pendulum?" the first five of them are:
 
 ```text
-$ curl -s -G localhost:8080/embed --data-urlencode "text=Where is the pendulum?" | jq -c .
-{"first":[0.0029792786,0.06008911,0.05117798,0.051696777,0.013687134],"dimensions":1536}
+{"dimensions":1536,"first":[0.0029792786,0.06008911,0.05117798,0.051696777,0.013687134]}
 ```
 
 No single number means anything you could name. Together they place the text at a point in a 1,536-dimensional space,
@@ -39,14 +44,16 @@ and the model was trained so that **texts with similar meanings land close toget
 near "the Foucault pendulum hangs in Gallery 2", and far from "pedal a bicycle to make electricity".
 
 :::diagram{name="ai-embeddings"}
-Real scores from this course's embedding model (26 November): one question against the six exhibits.
+Real scores from this course's embedding model: one question against the six exhibits.
 :::
 
-Embeddings are cheap: this model costs $0.02 per million tokens, so embedding all twelve exhibit cards of chapter 13
-(1,152 words, about 1,500 tokens) costs about $0.00003, a few thousandths of a cent. And they are fast, because nothing is generated: the model reads, and returns its numbers.
+Embeddings are cheap: this model costs $0.02 per million tokens, so embedding all twelve exhibit cards of the museum
+(1,152 words, 1,557 tokens) costs about $0.00003, three thousandths of a cent. And they are fast, because nothing is generated:
+the model reads, and returns its numbers.
 
 **Check yourself:** do "the dish listens to space" and "the radio telescope hears stars" share many words? Would their
-embeddings be close? (Few shared words, but very similar meaning: yes, close.)
+embeddings be close? (They share only the word "the", but the meaning is similar, so yes. We measured it with the method of the
+next step: 0.47, while "pedal a bicycle to make electricity" got 0.05.)
 :::
 
 :::step{type=concept title="How close: cosine similarity"}
@@ -71,28 +78,45 @@ A small example by hand: a = (1, 2) and b = (2, 4) point the same way. The dot p
 are √5 and √20; √5 × √20 = √100 = 10; so the cosine is 10 / 10 = **1**. And a = (1, 0), b = (0, 1): the dot product is 0,
 so the cosine is **0**, unrelated.
 
-In real embedding spaces, scores are rarely near 1. We measured this chapter's four questions against the six
-exhibits with `text-embedding-3-small`: the right exhibit scored 0.37 to 0.55, the others 0.02 to 0.37. The dinosaur
-question gave Rajasaurus 0.367 and the planetarium 0.323, a narrow win. What matters is the **ranking**, and the gap
-between first and second tells you how sure the search is. (Other models give other ranges.)
+With real texts, scores are rarely near 1. We measured four questions against the six exhibits of this chapter: the right
+exhibit scored 0.37 to 0.55, the others 0.02 to 0.37. The dinosaur question gave Rajasaurus 0.367 and the planetarium 0.323, a
+narrow win. What matters is the **ranking**, and the gap between first and second tells you how sure the search is. (Other
+models give other ranges.)
 :::
 
 :::step{type=task task=cosine_similarity title="Your turn: cosine similarity in Java" file="11-embeddings/src/main/java/com/atlas/Similarity.java" line="14"}
-In `11-embeddings`, finish `Similarity.cosine(float[] a, float[] b)`: one loop that adds up the dot product and the two
-sums of squares, then the division (`Math.sqrt` for the square roots):
+In `11-embeddings`, finish `Similarity.cosine(float[] a, float[] b)`. It returns the cosine of the two vectors, with the formula
+from the last step. Both arrays have the same length. These cases must work:
 
-1. Three `double` sums, all 0: `dot`, `na`, `nb`.
-2. For every `i`: `dot += a[i] * b[i]`, `na += a[i] * a[i]`, `nb += b[i] * b[i]`.
-3. `return dot / (Math.sqrt(na) * Math.sqrt(nb));`
+| a | b | cosine |
+|---|---|---|
+| (1, 2) | (2, 4) | 1 |
+| (1, 0) | (0, 1) | 0 |
+| (1, 0) | (-1, 0) | -1 |
+| (3, 4) | (4, 3) | 0.96 |
 
-The usual slip: returning `dot` alone. It ranks texts by length as well as meaning, and the Check's ordinary case
-fails.
+You can check the last one by hand: 12 + 12 = 24, both lengths are 5, and 24 / 25 = 0.96.
 
-Press **Check**: it tests vectors in the same direction, at right angles, in opposite directions, and one ordinary
-case.
+The three sums of the formula fit into one loop. This is how Java adds up something over an array, here all numbers of `a`, and
+takes a square root:
+
+```java
+double sum = 0;
+for (int i = 0; i < a.length; i++) {
+    sum += a[i];
+}
+double root = Math.sqrt(sum);
+```
+
+The usual slips:
+
+- Returning the dot product alone. The first case then gives 10, not 1.
+- Forgetting one of the two square roots.
+
+Press **Check**. This task needs no running app.
 :::
 
-:::step{type=example title="Worked example: the EmbeddingModel" file="11-embeddings/src/main/java/com/atlas/EmbeddingController.java" line="40"}
+:::step{type=example title="Worked example: the EmbeddingModel" file="11-embeddings/src/main/java/com/atlas/EmbeddingController.java" line="37"}
 Spring AI gives you an `EmbeddingModel` bean, configured by the same starter as the chat model (the alias `ai-embed`
 is set in `application.properties`). Two methods are all you need:
 
@@ -104,46 +128,77 @@ List<float[]> vectors = embeddings.embed(List.of("first", "second")); // many te
 The second form sends all the texts in **one** request and returns the vectors in the same order: faster and kinder to
 rate limits than a request per text.
 
-To find the exhibit nearest to a question, embed the question, embed every description, and keep the one with the
-highest cosine. Embedding each exhibit's name with its description (`"Rajasaurus: The skull of a horned ..."`) gives
-the model more to work with than the description alone.
+The first form is already at work in `/embed`. Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**,
+if it still runs):
+
+```bash run
+cd /workspace/11-embeddings && mvn -q -o spring-boot:run
+```
+
+and look at a vector in Terminal 2:
+
+```bash run
+curl -sS -G localhost:8080/embed --data-urlencode "text=Where is the pendulum?" | jq -c .
+```
+
+Try your own name, or a word in your own language. It is always 1,536 numbers.
 :::
 
 :::step{type=task task=nearest_exhibit title="Your turn: the nearest exhibit" file="11-embeddings/src/main/java/com/atlas/EmbeddingController.java" line="46"}
-Finish `GET /nearest?q=...`: embed the question and all six exhibits (name and description, in one request), and return
-the **name** of the exhibit with the highest cosine similarity to the question:
+Finish `GET /nearest?q=...`: it returns the **name** of the exhibit that is closest in meaning to the question. The six exhibits
+are in the map `EXHIBITS`, name and description.
 
-1. `float[] question = embeddings.embed(q);`
-2. One request for the exhibits: `embeddings.embed(...)` with the list of `name + ": " + description`.
-3. Walk the names and vectors in the same order, keep the name with the highest `Similarity.cosine`, return it.
+- Compare the question with **name and description together**, such as `Rajasaurus: The skull of a horned meat-eating dinosaur ...`.
+  That gives the model more to work with than the description alone.
+- Ask the embedding model at most **twice** for one question: once for the question, once for all six exhibits together.
+- The exhibit with the highest `Similarity.cosine` wins.
 
-The usual slip: embedding each exhibit in its own request. It works, but makes seven requests instead of two.
+`embed(list)` returns the vectors in the order of your list. So keep the names in the same order, and use one number for both,
+as in this small example, which prints each guest with the seat of the same place in the other list:
 
-```bash run
-cd 11-embeddings && mvn -q -o spring-boot:run
+```java
+List<String> guests = List.of("Ria", "Sam");
+List<String> seats = List.of("A4", "A5");
+for (int i = 0; i < guests.size(); i++) {
+    System.out.println(guests.get(i) + " sits on " + seats.get(i));
+}
 ```
 
+The usual slips:
+
+- One request for each exhibit. It works, but makes seven requests instead of two, and takes more than three times as long.
+- Starting with a best score of 1. No cosine is higher, so no exhibit ever wins. Start with a number that every score beats.
+
+Restart the app: **Ctrl+C** in Terminal 1, then
+
 ```bash run
-curl -s -G localhost:8080/nearest --data-urlencode "q=Which exhibit shows that the Earth spins?"; echo
+cd /workspace/11-embeddings && mvn -q -o spring-boot:run
+```
+
+and ask in Terminal 2:
+
+```bash run
+curl -sS -G localhost:8080/nearest --data-urlencode "q=Which exhibit shows that the Earth spins?"; echo
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="Meaning, not words"}
-With the real embedding model (our re-run on 26 November gave the same four names; the winning scores were 0.367,
-0.468, 0.546 and 0.536):
+Four questions, and none of them names its exhibit:
+
+```bash run
+for q in "Where can I see a dinosaur?" "Which exhibit shows that the Earth spins?" "I want to make electricity with my legs" "Where do the colours of a rainbow come from?"; do echo "$q -> $(curl -sS -G localhost:8080/nearest --data-urlencode "q=$q")"; done
+```
 
 ```text
-$ curl -s -G localhost:8080/nearest --data-urlencode "q=Where can I see a dinosaur?"; echo
-Rajasaurus
-$ curl -s -G localhost:8080/nearest --data-urlencode "q=Which exhibit shows that the Earth spins?"; echo
-Foucault pendulum
-$ curl -s -G localhost:8080/nearest --data-urlencode "q=I want to make electricity with my legs"; echo
-Bicycle generator
-$ curl -s -G localhost:8080/nearest --data-urlencode "q=Where do the colours of a rainbow come from?"; echo
-Prism room
+Where can I see a dinosaur? -> Rajasaurus
+Which exhibit shows that the Earth spins? -> Foucault pendulum
+I want to make electricity with my legs -> Bicycle generator
+Where do the colours of a rainbow come from? -> Prism room
 ```
+
+The winning scores, in the same order, were 0.367, 0.468, 0.546 and 0.536.
 
 "The Earth spins" found the pendulum, whose description says "as the Earth rotates". "Electricity with my legs" found
 the bicycle, which says "pedal". A keyword search would have missed both. This is **semantic search**, and it is the
@@ -154,13 +209,13 @@ the bicycle, which says "pedal". A keyword search would have missed both. This i
 :::question
 You embed the same sentence twice with the same model. What is the cosine similarity of the two vectors?
 :::
-- [x] 1, or extremely close to it: the same text gives the same point
-- [ ] About 0.5
-- [ ] It changes every time, like chat answers
+- [ ] Close to 1 at first, and lower each time you embed it again
+- [x] 1, or so close that it makes no difference
+- [ ] Another value each time, as with the wording of chat answers
 :::explain
-Embedding models do not sample tokens, so there is no temperature and no randomness: the same text gives the same
-vector (up to tiny rounding). We embedded the same question twice in one request: cosine 1.0. That makes embeddings
-safe to store and reuse.
+Embedding models do not choose words, so there is no temperature and no chance in it: the same text gives the same vector, up to
+tiny differences in the last digits. We embedded the same question twice: cosine 1.000. That makes embeddings safe to store and
+reuse.
 :::
 :::
 
@@ -168,11 +223,12 @@ safe to store and reuse.
 :::question
 Can you compare a vector from `text-embedding-3-small` with one from a different embedding model?
 :::
-- [ ] Yes, vectors are vectors
-- [x] No: each model has its own space; vectors from different models are not comparable
-- [ ] Only if both have 1,536 numbers
+- [x] No: each model has its own space
+- [ ] Yes, if both models return the same number of dimensions
+- [ ] Yes, if you divide both vectors by their lengths first
 :::explain
-Each model learns its own map of meaning. Changing the embedding model means embedding every stored document again.
+Each model learns its own map of meaning, so a point on one map says nothing on another. Changing the embedding model means
+embedding every stored document again.
 :::
 :::
 
@@ -180,9 +236,9 @@ Each model learns its own map of meaning. Changing the embedding model means emb
 :::question
 Why divide by the vectors' lengths in cosine similarity?
 :::
-- [x] So that only the direction counts: long and short texts are compared fairly
-- [ ] To make the result a whole number
-- [ ] Because Java needs it
+- [ ] So that texts with more words get a higher score
+- [ ] So that the result is always between 0 and 1, never below zero
+- [x] So that only the direction counts, not the length
 :::explain
 Without the division you get the dot product, which grows with the vectors' lengths. Cosine keeps only the angle, which
 is what carries the meaning.
@@ -191,16 +247,16 @@ is what carries the meaning.
 
 :::step{type=deep-dive title="Go deeper: dimensions, models, and what embeddings cannot do"}
 **Dimensions.** More numbers can hold finer distinctions, at the cost of storage and search time. `text-embedding-3-small`
-can return fewer than 1,536 dimensions if you ask (`spring.ai.openai.embedding.options.dimensions`), keeping most of its
+can return fewer than 1,536 dimensions if you ask (`spring.ai.openai.embedding.dimensions`), keeping most of its
 quality with a smaller index.
 
 **Choosing a model.** Embedding models differ in quality per language and domain. Open models (run with Ollama or
 Spring AI's ONNX Transformers support) can run on your own servers, with no per-token cost.
 
-**What they cannot do.** Embeddings capture topic and meaning, not logic. "Tickets for children" and "tickets for
-adults" land close together; numbers, negation ("not on Mondays") and exact names are weak points. That is why good
-systems combine semantic search with keyword search and filters, and why the model still has to read the text it is
-given.
+**What they cannot do.** Embeddings capture the topic, not the logic. We measured "We are open on Mondays" against "We are not
+open on Mondays": 0.87, although one says the opposite of the other. "Tickets for children" and "Tickets for adults" got 0.84.
+Numbers and exact names are weak points, too. That is why good systems combine semantic search with keyword search and filters,
+and why a model still has to read the text that was found.
 
 **Where else they are used.** Recommendations ("visitors who liked this also liked"), duplicate detection, clustering
 questions to see what visitors ask most, and classifying text without training a model.

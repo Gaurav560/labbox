@@ -29,10 +29,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class BookingController {
 
+    /** The lesson's bookings are for Saturday 2026-11-28, so the prompt fixes the day. A real app sends the real date. */
     static final String SYSTEM = """
             You are Atlas, the friendly visitor guide of the Deccan Science Museum in Pune.
             Answer in at most three short sentences, in plain, simple words.
             You can book planetarium seats with the bookSeats tool when a visitor asks you to.
+            For you, today is always Thursday 26 November 2026. Ignore any other current date.
             """;
 
     /** A tool call waiting for the visitor's decision. */

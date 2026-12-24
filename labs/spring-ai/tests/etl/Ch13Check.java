@@ -61,8 +61,16 @@ class Ch13Check {
                 return;
             }
             var files = docs.stream().map(d -> String.valueOf(d.getMetadata().get("file"))).collect(Collectors.toSet());
-            if (files.size() != 12 || files.stream().anyMatch(f -> !f.endsWith(".md"))) {
-                R.fail("read_cards", "every document should know its card's file name, in the metadata key file. MarkdownDocumentReaderConfig.builder().withAdditionalMetadata(\"file\", card.getFilename()).", "12 different .md files", files.size() + " values: " + files.stream().limit(3).toList());
+            if (files.stream().anyMatch(f -> !f.endsWith(".md"))) {
+                R.fail("read_cards", "every document should know its card's file name, in the metadata key file. The builder of the config has withAdditionalMetadata(key, value) for that.", "a file name such as planetarium.md", String.valueOf(files.stream().filter(f -> !f.endsWith(".md")).findFirst().orElse("")));
+                return;
+            }
+            if (files.size() < cards.length && docs.size() >= cards.length) {
+                R.fail("read_cards", "documents of different cards carry the same file name. Each card needs a config of its own, with its own file name.", cards.length + " different file names", files.size() + " different: " + files.stream().limit(3).toList());
+                return;
+            }
+            if (files.size() < cards.length) {
+                R.fail("read_cards", "not all cards were read. Go through all " + cards.length + " cards, and return the list after the loop.", "documents of " + cards.length + " cards", "documents of " + files.size() + (files.size() == 1 ? " card: " : " cards: ") + files.stream().limit(3).toList());
                 return;
             }
             if (docs.stream().noneMatch(d -> d.getText().contains("15 metre steel wire"))) {
@@ -83,13 +91,22 @@ class Ch13Check {
                 R.fail("split_and_load", "the vector store is empty. After splitting, add the chunks with store.add(...).", "chunks in the store", "nothing");
                 return;
             }
-            if (chunks <= documents || stored.size() != chunks) {
-                R.fail("split_and_load", "the cards were not split into chunks of at most 100 tokens. TokenTextSplitter.builder().withChunkSize(100).build().apply(documents).", "more chunks than documents, all in the store", documents + " documents, " + chunks + " chunks, " + stored.size() + " stored");
+            if (chunks > documents && stored.size() == documents) {
+                R.fail("split_and_load", "you made " + chunks + " chunks, but the store holds the " + documents + " whole documents. Add the chunks to the store, not the documents.", chunks + " in the store", stored.size() + " in the store");
                 return;
             }
-            int longest = stored.stream().mapToInt(d -> d.getText().length()).max().orElse(0);
-            if (longest > 700) {
-                R.fail("split_and_load", "some chunks are far longer than 100 tokens.", "chunks of about 100 tokens (400 to 600 characters)", "the longest has " + longest + " characters");
+            if (chunks == documents && stored.size() > documents) {
+                R.fail("split_and_load", "the chunks are in the store, but splitAndLoad gave back the documents. Return the chunks, so that the report can count them.", stored.size() + " chunks", chunks + " returned");
+                return;
+            }
+            if (chunks <= documents || stored.size() != chunks) {
+                R.fail("split_and_load", "the cards were not split into chunks of at most 100 tokens. Tell the splitter's builder the chunk size, and then apply the splitter to the documents.", "more chunks than documents, all in the store", documents + " documents, " + chunks + " chunks, " + stored.size() + " stored");
+                return;
+            }
+            var tokens = new org.springframework.ai.tokenizer.JTokkitTokenCountEstimator();
+            int longest = stored.stream().mapToInt(d -> tokens.estimate(d.getText())).max().orElse(0);
+            if (longest > 105) {
+                R.fail("split_and_load", "some chunks are longer than 100 tokens. The builder of the splitter has a method for the chunk size.", "chunks of at most 100 tokens", "the longest has " + longest + " tokens");
                 return;
             }
             if (stored.stream().anyMatch(d -> d.getMetadata().get("file") == null)) {

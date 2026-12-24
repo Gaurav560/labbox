@@ -36,107 +36,131 @@ A **`VectorStore`** has two jobs:
 
 | Method | Does |
 |---|---|
-| `store.add(documents)` | embeds each document with the `EmbeddingModel` and keeps it |
-| `store.similaritySearch(request)` | embeds the query and returns the most similar documents, best first |
+| `add(...)` | takes a list of documents, embeds each one with the `EmbeddingModel` and keeps it |
+| `similaritySearch(...)` | takes a search request, embeds its question and returns the most similar documents, best first |
 
 Spring AI has one `VectorStore` interface and over twenty implementations: PGvector (PostgreSQL), Redis, Elasticsearch,
 MongoDB Atlas, Pinecone, Weaviate, Qdrant, Chroma and more. Atlas uses **`SimpleVectorStore`**, which keeps everything in
-memory: perfect for learning and small data, and the code is the same when you move to a real database.
+memory. It is made for learning and for tests. The code around it stays the same when you move to a real database.
 
 :::diagram{name="ai-vector-store"}
-This chapter's real start-up and one real search (26 November).
+What happens at start-up, and what happens in one search.
 :::
 :::
 
 :::step{type=task task=add_documents title="Your turn: load the cards" file="12-vector-store/src/main/java/com/atlas/CardLoader.java" line="34"}
-In `12-vector-store`, `CardLoader` runs at start-up (it is an `ApplicationRunner`) and already reads every card in
-`src/main/resources/exhibits/` into a `Document` with a `file` in its metadata. Add the documents to the vector store:
+In `12-vector-store`, the class `CardLoader` runs at every start (it is an `ApplicationRunner`: Spring calls its `run` method once
+the app is up). It already reads every card in `src/main/resources/exhibits/` into a `Document`, with the name of its `file` in the
+metadata. But then it stops, and the store stays empty. Finish it:
 
-1. Where the TODO is: `store.add(documents);`
-2. Then print what happened, so you can see when the cards are ready:
-   `System.out.println("Loaded " + documents.size() + " exhibit cards into the vector store.");`
+- all documents of the list end up in the vector store;
+- then the app prints one line with their number, such as `Loaded 12 exhibit cards into the vector store.` That line is for you: it
+  tells you when the cards are ready. Take the number from the list, so that it stays right when the museum adds a card.
 
-The usual slip: adding them one at a time in a loop with `store.add(List.of(doc))`. It works, but it is longer code
-for the same twelve requests: `SimpleVectorStore` already sends one embedding request per document (we counted them
-in the backend's log: twelve, about 0.4 seconds apart).
+You do not need a loop: `add` takes the whole list. (`SimpleVectorStore` still sends one request per document to the embedding
+model. We counted twelve in the gateway's log, about half a second apart.)
+
+Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
 ```bash run
-cd 12-vector-store && mvn -q -o spring-boot:run
+cd /workspace/12-vector-store && mvn -q -o spring-boot:run
 ```
 
-Wait for the line `Loaded 12 exhibit cards into the vector store.` before you search: the cards load just after the
-web server starts. Press **Check**.
+Wait for your line. The usual slip is to search too early: the web server is up some seconds before the cards are loaded, and
+until then a search finds little or nothing.
+
+Press **Check**.
 :::
 
 :::step{type=example title="Worked example: a search request" file="12-vector-store/src/main/java/com/atlas/SearchController.java" line="27"}
-A search is described by a `SearchRequest`:
+A search is described by a `SearchRequest`. This one belongs to a library that looks for books:
 
 ```java
-List<Document> found = store.similaritySearch(SearchRequest.builder()
-        .query("Where is the pendulum?")   // embedded for you
-        .topK(3)                            // at most 3 results
-        .similarityThreshold(0.5)           // none weaker than 0.5
+List<Document> books = shelf.similaritySearch(SearchRequest.builder()
+        .query("a story about a lighthouse")  // embedded for you
+        .topK(5)                              // at most 5 results
+        .similarityThreshold(0.3)             // none weaker than 0.3
         .build());
 ```
 
 1. `query` is the text to look for; the store embeds it with the same model as the documents.
 2. `topK` caps how many documents come back. Each one will cost tokens when you send it to the model, so keep it small.
-3. `similarityThreshold` drops weak matches. Without it, a search **always** returns `topK` documents, even for a
-   question the cards know nothing about.
+3. `similarityThreshold` drops weak matches. Without it, a search returns `topK` documents even for a question that the
+   documents know nothing about.
 
-Each returned `Document` carries its `getScore()`: the similarity, between 0 and 1 here.
+Each returned `Document` carries its `getScore()`: the similarity, between 0 and 1 here. Which threshold is right depends on
+your documents and your embedding model, so measure it. You will do that in a moment.
 :::
 
 :::step{type=task task=search_cards title="Your turn: search by meaning" file="12-vector-store/src/main/java/com/atlas/SearchController.java" line="28"}
-Finish `GET /search?q=...&k=...`: ask the store for the `k` most similar cards, leaving out any with a similarity below
-**0.5**:
+Finish `GET /search?q=...&k=...`: it returns the `k` cards that are closest in meaning to the question `q`, best first. Cards with a
+similarity below **0.5** are left out, even if fewer than `k` remain.
 
-1. `SearchRequest.builder().query(q).topK(k).similarityThreshold(0.5).build()`
-2. Pass it to `store.similaritySearch(...)` and return the result.
+The lines below the TODO already turn the found documents into the answer. Only the search itself is missing.
 
-The usual slip: leaving out `similarityThreshold`. Every search then returns `k` cards, the pizza question too.
+The usual slips:
+
+- Leaving out the threshold. Every question then gets `k` cards, a question about pizza too.
+- Writing a fixed number where `k` belongs. The search works, but the caller cannot choose any more.
+
+Restart the app: **Ctrl+C** in Terminal 1, then
 
 ```bash run
-curl -s -G localhost:8080/search --data-urlencode "q=Where is the pendulum?" | jq -c ".[] | {file, score}"
+cd /workspace/12-vector-store && mvn -q -o spring-boot:run
+```
+
+Wait for the line with the 12 cards, and search in Terminal 2:
+
+```bash run
+curl -sS -G localhost:8080/search --data-urlencode "q=Where is the pendulum?" | jq -c ".[] | {file, score}"
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="Real searches, and one honest miss"}
-With the real embedding model (our re-run on 26 November gave exactly the same scores, to the last digit: embeddings
-are deterministic):
+Four questions to the twelve cards:
 
-```text
-$ curl -s -G localhost:8080/search --data-urlencode "q=Where is the pendulum?" | jq -c ".[] | {file, score}"
-{"file":"foucault-pendulum.md","score":0.6374886702930733}
-$ curl -s -G localhost:8080/search --data-urlencode "q=Has India sent anything to Mars?" | jq -c ".[] | {file, score}"
-{"file":"mangalyaan.md","score":0.5420380850657599}
-$ curl -s -G localhost:8080/search --data-urlencode "q=How much is a ticket for a child?" | jq -c ".[] | {file, score}"
-$ curl -s -G localhost:8080/search --data-urlencode "q=What is the recipe for pizza?" | jq -c .
-[]
+```bash run
+for q in "Where is the pendulum?" "Has India sent anything to Mars?" "How much is a ticket for a child?" "What is the recipe for pizza?"; do echo "[$q]"; curl -sS -G localhost:8080/search --data-urlencode "q=$q" | jq -c ".[] | {file, score}"; done
 ```
 
-The pendulum and the Mars mission were found (the question never names Mangalyaan). Pizza found nothing, as it should:
+```text
+[Where is the pendulum?]
+{"file":"foucault-pendulum.md","score":0.6370670859644086}
+[Has India sent anything to Mars?]
+{"file":"mangalyaan.md","score":0.5420636668150829}
+[How much is a ticket for a child?]
+[What is the recipe for pizza?]
+```
+
+(Your scores can differ after the fourth digit. We asked for the pendulum six times and got three slightly different numbers,
+0.63706 to 0.63709. That never changes which card wins.)
+
+The pendulum and the Mars mission were found, and the question never names Mangalyaan. Pizza found nothing, as it should:
 the threshold kept the store from returning random cards. And the ticket question found **nothing**, although the
-visitor-information card does give the price. Why? That card is about opening hours, tickets **and** directions; its
+visitor-information card does give the price. Why? That card is about opening hours, tickets **and** directions. Its
 one vector is an average of all three topics, so it is not close enough to a question about one of them.
 
-Measuring without the threshold showed how the real scores spread: the good matches scored 0.54 and 0.64; unrelated
-cards 0.02 to 0.29. The ticket question's best card was visitor-information, at only 0.219. A whole card is often too big a unit. Chapter 13 fixes the ticket question by cutting
-documents into smaller, focused pieces.
+We also searched without a threshold, to see all scores. The best cards got 0.64 and 0.54. Cards about something else got 0.02 to
+0.29. (One card stood between them: Chandrayaan-3, the moon mission, got 0.47 for the Mars question.) The best card for the ticket
+question was the right one, visitor-information, but with only 0.219.
+
+A whole card is often too big a unit. Chapter 13 repairs the ticket question by cutting the documents into smaller, focused
+pieces.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 You search with `topK(3)` and no threshold, for "What is the recipe for pizza?". What comes back?
 :::
-- [ ] Nothing: no card mentions pizza
-- [x] Three cards anyway, the least unrelated ones, with low scores
-- [ ] An error
+- [ ] Nothing at all, because no card mentions pizza
+- [ ] An error: the store cannot answer the question
+- [x] Three cards anyway, with low scores
 :::explain
-Similarity search always ranks; without a threshold it returns the top three, however poor. Sent to the model as
-"context", those could lead it astray. A threshold turns "least bad" into "nothing found".
+Similarity search always ranks; without a threshold it returns the top three, however poor. We tried it: the DNA model (0.16),
+the whispering dishes (0.14) and the camera obscura (0.11). Sent to the model as "context", such cards could lead it astray. A
+threshold turns "least bad" into "nothing found".
 :::
 :::
 
@@ -144,9 +168,9 @@ Similarity search always ranks; without a threshold it returns the top three, ho
 :::question
 When are documents embedded in a vector store?
 :::
-- [x] Once, when they are added; searches embed only the question
-- [ ] Every time someone searches
-- [ ] Never: vector stores compare text directly
+- [ ] At every search, together with the question, so that both are fresh
+- [x] Once, when they are added
+- [ ] Never: only the question is embedded, and compared with the text
 :::explain
 That is the point of a vector store: pay for embedding once, search many times. (With `SimpleVectorStore` "once" means
 once per start, because it lives in memory; a database keeps them.)
@@ -157,12 +181,16 @@ once per start, because it lives in memory; a database keeps them.)
 :::question
 What is the metadata `file` for?
 :::
-- [ ] It makes the search more accurate
-- [x] It records where each text came from, for filtering and for citing sources
-- [ ] The vector store needs it to work
+- [x] It records where each text came from
+- [ ] The store opens this file again for each search, to have the newest text
+- [ ] Without it the store could not tell two documents apart
 :::explain
-Metadata travels with the document but is not part of the similarity. You will use it in chapter 14 to show visitors
+Metadata travels with the document. It is there for filters, and for naming the source: in chapter 14 you will use it to show visitors
 which card an answer came from.
+
+One surprise: Spring AI writes the metadata in front of the text before the embedding model reads it. For one of our cards the text
+began with `file: whispering-dishes.md` (`lab requests --last`, right after a start, shows it). So metadata has a small influence on the
+scores, too. In chapter 16 you will measure how much.
 :::
 :::
 
@@ -175,11 +203,12 @@ checking only a small part of them.
 **Filters.** `SearchRequest.builder().filterExpression("gallery == 'Space Gallery'")` searches only matching metadata,
 with the same portable expression syntax on every store.
 
-**Persistence for `SimpleVectorStore`.** `store.save(file)` and `store.load(file)` write and read the store as JSON, handy
-for small apps and tests.
+**Keeping a `SimpleVectorStore`.** `store.save(file)` and `store.load(file)` write and read the store as JSON, handy
+for tests and demonstrations.
 
-**Rate limits.** `SimpleVectorStore` embeds documents one request each (twelve requests for twelve cards, in our log). For thousands of documents, a store with
-batching (most database stores batch for you) or a slower, steady ingestion job keeps you under your provider's limits.
+**Rate limits.** `SimpleVectorStore` sends one embedding request for each document. The stores for real databases send many
+documents in one request (Spring AI calls it a batching strategy). With thousands of documents, that and a slow, steady loading
+job keep you under your provider's limits.
 :::
 
 :::step{type=recap}

@@ -7,15 +7,15 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.2.0</version>
+    <version>4.2.1</version>
     <relativePath/>
   </parent>
   <groupId>com.atlas</groupId>
   <artifactId>warm</artifactId>
   <version>1.0</version>
   <properties>
-    <java.version>21</java.version>
-    <spring-ai.version>2.1.0</spring-ai.version>
+    <java.version>25</java.version>
+    <spring-ai.version>2.1.1</spring-ai.version>
   </properties>
   <dependencyManagement>
     <dependencies>

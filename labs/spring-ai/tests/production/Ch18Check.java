@@ -3,6 +3,7 @@ package com.atlas.check;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.atlas.MeterController;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,6 +65,21 @@ class Ch18Check {
         return s.length() > 160 ? s.substring(0, 160) + "..." : s;
     }
 
+    /** A price as it stands in the learner's own class. (Files from before December 2026 hold the prices of an older model.) */
+    static double price(String constant, double otherwise) {
+        try {
+            var field = MeterController.class.getDeclaredField(constant);
+            field.setAccessible(true);
+            return ((Number) field.get(null)).doubleValue();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return otherwise;
+        }
+    }
+
+    static String dollars(double cost) {
+        return new java.math.BigDecimal(cost).setScale(8, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
     @Test
     void tokenUsage() {
         R.task("answer_cost", () -> {
@@ -74,16 +90,33 @@ class Ch18Check {
                 R.fail("answer_cost", "answer should hold the model's text.", "Open from 10:00 to 18:00.", cut(r.toString()));
                 return;
             }
-            if (r.path("promptTokens").asInt() != 42 || r.path("completionTokens").asInt() != 8) {
-                R.fail("answer_cost", "read the tokens from response.getMetadata().getUsage(): getPromptTokens() and getCompletionTokens().", "promptTokens 42, completionTokens 8", cut(r.toString()));
+            int in = r.path("promptTokens").asInt(), out = r.path("completionTokens").asInt();
+            if (in == 8 && out == 42) {
+                R.fail("answer_cost", "the two counts are swapped. Prompt tokens are what the model read, completion tokens what it wrote.", "promptTokens 42, completionTokens 8", cut(r.toString()));
                 return;
             }
-            double expected = 42 * 0.15 / 1_000_000 + 8 * 0.60 / 1_000_000;
-            if (Math.abs(r.path("costUsd").asDouble() - expected) > 1e-12) {
-                R.fail("answer_cost", "cost = prompt tokens times 0.15 per million, plus completion tokens times 0.60 per million.", String.valueOf(expected), r.path("costUsd").toString());
+            if (in != 42 || out != 8) {
+                R.fail("answer_cost", "both counts should come from the usage in the metadata of the response.", "promptTokens 42, completionTokens 8", cut(r.toString()));
                 return;
             }
-            R.pass("answer_cost", "Every answer now carries its meter: 42 tokens in, 8 out, 0.0000111 dollars.");
+            if (AI.chatRequests.size() != 1) {
+                R.fail("answer_cost", "one question called the model " + AI.chatRequests.size() + " times, and every call is paid for. Take the text and the usage from the same response.");
+                return;
+            }
+            double inPrice = price("INPUT_PER_MILLION", 0.10), outPrice = price("OUTPUT_PER_MILLION", 0.50);
+            double expected = (42 * inPrice + 8 * outPrice) / 1_000_000, cost = r.path("costUsd").asDouble();
+            if (Math.abs(cost - expected) > 1e-9) {
+                if (cost == 0) {
+                    R.fail("answer_cost", "costUsd is 0. With two whole numbers Java cuts off everything after the point: 42 / 1_000_000 is 0. Multiply by the price first.", dollars(expected), "0");
+                } else if (Math.abs(cost - (42 * outPrice + 8 * inPrice) / 1_000_000) < 1e-9) {
+                    R.fail("answer_cost", "the two prices are swapped: the tokens in have the lower price.", dollars(expected), dollars(cost));
+                } else {
+                    R.fail("answer_cost", "the cost is the price of the tokens in plus the price of the tokens out. Both prices are for a million tokens.", dollars(expected), dollars(cost));
+                }
+                return;
+            }
+            String old = inPrice == 0.15 && outPrice == 0.60 ? " (Your file still has the prices of the older model gpt-4o-mini. For gpt-6-luna they are 0.10 and 0.50.)" : "";
+            R.pass("answer_cost", "Every answer now carries its meter. Our test answer: 42 tokens in, 8 out, " + dollars(expected) + " dollars." + old);
         });
     }
 
@@ -95,7 +128,7 @@ class Ch18Check {
             call("/ask", "q", "Hello");
             var res = mvc.perform(get("/actuator/metrics/gen_ai.client.token.usage")).andReturn().getResponse();
             if (res.getStatus() == 404) {
-                R.fail("ai_metrics", "/actuator/metrics was not found. Expose it in application.properties: management.endpoints.web.exposure.include=health,metrics.");
+                R.fail("ai_metrics", "/actuator/metrics answers 404: this endpoint is not open to the web yet. Compare the name of the property with the lesson letter by letter (endpoints, with an s).");
                 return;
             }
             String body = res.getContentAsString();
@@ -103,9 +136,12 @@ class Ch18Check {
                 R.fail("ai_metrics", "the token metric should be readable after one call.", "200 with measurements", res.getStatus() + " " + cut(body));
                 return;
             }
-            var health = mvc.perform(get("/actuator/health")).andReturn().getResponse();
-            if (health.getStatus() != 200) {
-                R.fail("ai_metrics", "expose health too: management.endpoints.web.exposure.include=health,metrics.");
+            if (mvc.perform(get("/actuator/health")).andReturn().getResponse().getStatus() != 200) {
+                R.fail("ai_metrics", "metrics is open, but health is closed now. The property lists every endpoint that should be open, with commas between them.");
+                return;
+            }
+            if (mvc.perform(get("/actuator/beans")).andReturn().getResponse().getStatus() == 200) {
+                R.fail("ai_metrics", "more endpoints are open than the task asks for: /actuator/beans shows every part of the app to anybody. Open only health and metrics.");
                 return;
             }
             R.pass("ai_metrics", "Spring AI counts every token it sends and receives: gen_ai.client.token.usage is live on /actuator/metrics.");

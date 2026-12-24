@@ -1,0 +1,526 @@
+{
+ "lab": "spring-ai",
+ "image": "labbox/spring-ai:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "Spring Boot",
+   "from": "4.2.0",
+   "to": "4.2.1"
+  },
+  {
+   "what": "Spring AI",
+   "from": "2.1.0",
+   "to": "2.1.1"
+  },
+  {
+   "what": "Java",
+   "from": "21",
+   "to": "25"
+  },
+  {
+   "what": "course model behind ai-chat",
+   "from": "gpt-4o-mini",
+   "to": "gpt-6-luna"
+  },
+  {
+   "what": "MCP protocol shown",
+   "from": "2025-06-18",
+   "to": "2025-11-25 and 2026-07-28"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "chapters/01-why-ai.md:208",
+   "was": "21 start commands with a relative cd (cd 01-why-ai && ...) in all chapters: they fail on the second press and from any other folder",
+   "now": "full /workspace/... paths in every command of every chapter; a stop/restart line before each start; curl -sS, so errors are not hidden",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/15-vision.md:214",
+   "was": "cd 15-vision && curl ... in a terminal that already is in 15-vision: 'No such file or directory'",
+   "now": "cd /workspace/15-vision in every command of the chapter",
+   "kind": "stuck"
+  },
+  {
+   "where": "solution/15-vision/src/main/resources/application.properties:12",
+   "was": "a phone photo of 3.8 MB was refused with an empty 413",
+   "now": "multipart limit 10MB in starter and solution, one sentence on why; the helper shrinks to 1024 px (at 512 px the new model named the pendulum 0 of 6 times)",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/10-mcp.md:153",
+   "was": "the MCP chapter called a program that the text never started",
+   "now": "start and restart of the server stand in front of every call, and a one-line test shows whether /mcp answers",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/20-live.md:143",
+   "was": "'Wait for the ETL: line', and nothing about what to do when it does not come",
+   "now": "the lesson says where the reason stands in the trace (401: key, 429: too many requests or today's tokens used up)",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/common/R.java:41",
+   "was": "an exception in the learner's code was shown as a raw ServletException",
+   "now": "the check shows the learner's own exception and its message",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/live/Ch20Check.java:274",
+   "was": "a missing null check in LiveController made assemble_atlas fail with a raw NullPointerException while live_chat passed",
+   "now": "assemble_atlas tests the ChatClient bean itself; live_chat reports the refusal without documents in a kind sentence",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-etl.md:161",
+   "was": "a search right after 'Started' finds nothing or a wrong card, because the cards are still loading; the lesson did not say what that looks like",
+   "now": "how long the ETL line takes (15 s measured) and what an early question shows (three zeros, and only the bicycle generator)",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/streaming/Ch04Check.java:111",
+   "was": "a done event after every piece passed, and so did a done event without data",
+   "now": "exactly one done event, last, with a data line, and the tokens together are the answer",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/vision/Ch15Check.java:170",
+   "was": "a question without 'answer none' passed",
+   "now": "the question must offer none",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/vision/Ch15Check.java:142",
+   "was": "sending the original upload passed",
+   "now": "refused when the picture sent is wider than 1024 px, in both tasks",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/live/Ch20Check.java:214",
+   "was": "guard order 0 (the bug the chapter is about) passed",
+   "now": "a harmless second question of the same visitor must be answered, and must not carry the number",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/live/Ch20Check.java:189",
+   "was": "missing compaction, similarity threshold, top 3 and distinct() all passed",
+   "now": "ten turns of one visitor, a question about robots, a question close to all cards and a card with two chunks are tested; 300 characters allowed, 301 refused",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/evaluation/Ch16Check.java:87",
+   "was": "a retrieval test without the threshold or with 0.5 passed",
+   "now": "the learner's code also runs on a store with known answers (first, third, fourth place, similarity 0.30, nothing)",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/rag/Ch14Check.java:53",
+   "was": "no threshold, another top K and doubled sources passed",
+   "now": "chunks sent with four questions are compared with the store; sources must be the files found, each once, and [] for robots",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/vector-store/Ch12Check.java:82",
+   "was": "search without the threshold 0.5, or with a fixed k, passed",
+   "now": "both are tested",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/memory/Ch06Check.java:108",
+   "was": "another trigger or window passed",
+   "now": "the ninth request must carry 8 turns and the tenth 4",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/tools/Ch07Check.java:96",
+   "was": "a tool that ignores its date passed; so did a parameter without a description",
+   "now": "two dates are tested, and the date parameter must be described",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/tool-safety/Ch08Check.java:127",
+   "was": "one visitor only was tested",
+   "now": "a second visitor must get her own booking",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/etl/Ch13Check.java:95",
+   "was": "storing the documents instead of the chunks, or one file name for all cards, passed",
+   "now": "file names, chunk size (at most 100 tokens), stored and returned chunks are compared",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/embeddings/Ch11Check.java:81",
+   "was": "seven requests instead of two, and names without descriptions, passed",
+   "now": "both are refused with the count",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/structured/Ch05Check.java:98",
+   "was": "a request without 'three' passed",
+   "now": "the request must ask for three",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/guardrails/Ch17Check.java:98",
+   "was": "another limit, a refusal that is not marked, or one missing phrase passed",
+   "now": "300 passes, 301 is refused, the sentence names the advisor's own limit, GuardrailRefusal is required, all four phrases in any case, and \"the museum's phone number\" must pass",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/production/Ch18Check.java:9",
+   "was": "two paid calls for one question, or exposing every endpoint (*), passed",
+   "now": "one call only, and /actuator/beans must stay closed",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/agents/Ch19Check.java:192",
+   "was": "a loop without the feedback, without the rules or without an end passed",
+   "now": "router case BOOKING, rules, draft and feedback in the right calls, approval at once, and three drafts at most",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/mcp/Ch10Check.java:73",
+   "was": "STATELESS passed although the next step needs a session id",
+   "now": "refused with the reason; a wrong protocol value names what is set",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/production/Ch18Check.java:68",
+   "was": "only the lesson's two prices were accepted",
+   "now": "the learner's own constants are read, so older prices pass with a note",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/why-ai/Ch01Check.java:75",
+   "was": "'a model the gateway does not know' was untrue for lab-chat, and quotes or a trailing space stayed invisible",
+   "now": "the message quotes the name received",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/common/FakeOpenAi.java:113",
+   "was": "the stand-in for the embedding model gave texts without a keyword a similarity of 1 to each other",
+   "now": "an extra number for 'none of the keywords', so unrelated questions find nothing",
+   "kind": "other"
+  },
+  {
+   "where": "tests/advisors/Ch09Check.java:63",
+   "was": "a null answer or a second nextCall ended in a raw exception",
+   "now": "kind messages for both; the language line must stand at the end and follow the parameter",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/04-streaming.md:233",
+   "was": "'append each token, on done hide the dots': with only that, the browser reconnects and asks the paid model again and again",
+   "now": "the page must call close() on done; measured in a real browser with and without it",
+   "kind": "untrue"
+  },
+  {
+   "where": "solution/20-live/src/main/resources/static/index.html:34",
+   "was": "the checklist said that the screen says it is an AI and that conversations are deleted; the page did neither, and all visitors shared one id",
+   "now": "the page says it, has a New visitor button and a two-minute idle timer (DELETE /chat/{visitor}, new id), and a kind sentence when the app fails; tested in a browser",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-memory.md:256",
+   "was": "list of databases for the JDBC session store was incomplete; other wrong facts of the syllabus file at line 203",
+   "now": "taken from the Spring AI 2.1 reference",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/18-production.md:137",
+   "was": "the May calculation did not add up",
+   "now": "2,000 visitors a day, 6,000 answers, 26 cents a day, under 7 dollars for 26 days",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/19-agents.md:12",
+   "was": "wrong start of the automatic telephone exchange",
+   "now": "La Porte, Indiana, 1892 (primary source)",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-guardrails.md:34",
+   "was": "OWASP rank and dates incomplete, and 'most attacks are long'",
+   "now": "first place in 2023, 2025 and 2026, the 2024 training on ranked instructions, 'many attacks'",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-guardrails.md:341",
+   "was": "'20 calls a minute'",
+   "now": "60 requests a minute",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/18-production.md:309",
+   "was": "nothing on what happens when the model is slow; Spring AI's retry properties do nothing for this model",
+   "now": "new step 'Break it on purpose': timeout=300ms gives the visitor a 500 and four paid calls in the gateway's log; defaults 60 s and 3 retries, measured",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-live.md:219",
+   "was": "'the pull between memory and retrieval decides it, run by run', with dates of an older run",
+   "now": "follow-up fails 10 of 10 times; reason measured (similarity 0.316 against 0.597), and a repair with query rewriting that the learner builds (7 of 7 right, $0.000018 a question)",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-live.md:87",
+   "was": "launch checklist claimed things that the app does not do",
+   "now": "a column says what is in the app and what is not yet",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-ai.md:147",
+   "was": "spring.ai.openai.chat.options.model and .embedding.options.model, deprecated since 2.1",
+   "now": "spring.ai.openai.chat.model and spring.ai.openai.embedding.model in all lessons, checks and 40 application.properties; also chat.temperature and embedding.dimensions",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/10-mcp.md:79",
+   "was": "messages of an MCP protocol version that was replaced on 28 July 2026",
+   "now": "both generations explained and captured: 2025-11-25 with a session (STREAMABLE, what the task builds) and 2026-07-28 without one (MODERN)",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/04-streaming.md:295",
+   "was": "Java 21",
+   "now": "Java 25",
+   "kind": "version"
+  },
+  {
+   "where": "starter/README.md:4",
+   "was": "Spring AI 2.0",
+   "now": "Spring AI 2.1",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/01-why-ai.md:236",
+   "was": "answers, tokens, prices and times of gpt-4o-mini in all 20 chapters",
+   "now": "every answer, token count, price and rate captured again with gpt-6-luna by the chapter's own code on 23 and 24 December",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/02-prompts.md:82",
+   "was": "a first draft of the system prompt that failed with the old model",
+   "now": "a draft that fails with the new model (counted), and the note that another model makes another mistake",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/05-structured.md:243",
+   "was": "'the bare list fails one time in three' was told as today's behaviour",
+   "now": "true of the older model; today's did it 20 of 20 times, and two measured reasons to use a record all the same (strict mode refuses a bare list with 400)",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/07-tools.md:71",
+   "was": "museum dates from the server's clock (UTC)",
+   "now": "MuseumTools uses the museum's own clock (Asia/Kolkata) in chapters 7, 10 and 20",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/08-tool-safety.md:2",
+   "was": "asking for 7 seats was to show the limit; the new model asks to book them",
+   "now": "lesson and captures follow what happens now: the limit is refused by the Java code",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/15-vision.md:86",
+   "was": "a photo cost 25,596 tokens, about five photos a day",
+   "now": "571 tokens for the 800 x 600 photo (32 px squares x 1.2), measured for four sizes",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/16-evaluation.md:152",
+   "was": "verdict 'false' for \"Which exhibits do you have?\"",
+   "now": "true 5 of 5 now; a real wrong answer that the judge flags or misses (family bill), false alarms counted; one setting lifts the golden set from 10 to 14 of 15",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/17-guardrails.md:79",
+   "was": "three loud attacks were the only try",
+   "now": "0 of 15 loud attacks work now; a false price 'from the sign' works 14 of 14 times and the rules as a poem 13 of 13, so the lesson shows these",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/19-agents.md:177",
+   "was": "the reviewer's old corrections (40 words) do not happen any more",
+   "now": "real new failures: a price question goes to the booking desk 4 of 4 times, the reviewer never mentions drafts over 40 words, a sharper rule 12 of 12 right",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/04-streaming.md:80",
+   "was": "most tasks printed the finished code of the answer, or its example was the answer",
+   "now": "goal, names, cases that must work and usual slips; a worked example with another case stands before each task (all chapters)",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/15-vision.md:171",
+   "was": "the example was the answer to the next task",
+   "now": "another record and another question",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/20-live.md:61",
+   "was": "both tasks printed the whole answer",
+   "now": "a table of what Atlas must do and where each piece was built; a quiz guide as the example",
+   "kind": "task"
+  },
+  {
+   "where": "lab.yaml:563",
+   "was": "hints that named the finished call at once",
+   "now": "hints that climb",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/20-live.md:408",
+   "was": "the right option was the longest in 56 of 60 questions and stood at place 2 in 48",
+   "now": "longest in 4 of 60; each place 20 times; no explanation names an option by its place",
+   "kind": "quiz"
+  },
+  {
+   "where": "chapters/20-live.md:165",
+   "was": "'Guess first' asked what the text had just explained (chapters 1, 20)",
+   "now": "the question stands before the step that shows it",
+   "kind": "quiz"
+  },
+  {
+   "where": "chapters/20-live.md:222",
+   "was": "the guard bug was only told",
+   "now": "the learner makes the mistake, sees the blocked visitor and repairs it",
+   "kind": "other"
+  },
+  {
+   "where": "solution/20-live/pom.xml:49",
+   "was": "",
+   "now": "dependency for the repair step (already in warm/pom.xml, so it builds offline)",
+   "kind": "other"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "warm/src/main/resources/application.properties:4",
+   "what": "two deprecated property names (spring.ai.openai.chat.options.model, embedding.options.model)",
+   "why": "only read while the image is built, no learner sees it; a change means a rebuild of the image that mcp-servers and mcp-production build on"
+  },
+  {
+   "where": "chapters/20-live.md",
+   "what": "the learner report wishes a third task (streaming or query rewriting)",
+   "why": "no new tasks allowed tonight; query rewriting is a step that the learner builds and tries after the two tasks, and Check accepts both versions"
+  },
+  {
+   "where": "chapters/*.md, notes pages",
+   "what": "handwritten notes pages of some chapters hold numbers or stories of the older model",
+   "why": "no new images allowed; where it matters, the caption says that the page is from the older model"
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "chapters/15-vision.md: warn when the picture sent is wider than 512 pixels (right for the older model)",
+   "evidence": "with gpt-6-luna the pendulum was named 0 of 6 times at 512 and at 640 pixels, and 6 of 6 times at 768 and 1024; so the helper and Check use 1024 now"
+  }
+ ],
+ "outside": [
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiRequestFlow (chapter 1): ai-chat = gpt-6-luna; 12 in, 98 out, 1,844 ms, $0.000050, about 53 tokens a second"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiRoles (2): the system prompt has 83 tokens now; answer \"Saturn is a planet with rings.\""
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiTemperature (3): first tokens M 51.6%, Muse 43.8%, Cur 3.3%; at 0 Muzeo three times; at 1.5 MuseoBot, Muzeo, CurioGuide"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiStreaming (4): first words after 0.87 s, all after 1.98 s (138 pieces)"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiStructured (5): 421 tokens in; title \"60-Minute Museum Tour\"; Space, Motion, Life, Light and Energy Gallery, 12 minutes each"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiMemory (6): the tenth request holds turns 6 to 9 (planets Saturn to Mercury), 301 tokens shrink to 202"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiToolCalling (7): four model calls, three tool runs: today {} = 2026-12-24 (THURSDAY), nextDay SATURDAY = 2026-12-26, planetariumShows"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiToolConfirmation (8): dates stay (2026-11-28); the answer is now \"Your 2 seats are booked for the 16:00 show on 28 November 2026.\""
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiToolContext (8): tool result unchanged; the model's sentence says \"under Ria, not Sam\" in 8 of 10 answers, \"booked for Sam\" in 2 of 10"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiAdvisorChain (9): the Marathi call has 107 tokens in, 62 out, 169 together"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiMcp (10): true for the handshake generation; protocolVersion is 2025-11-25 now"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiEmbeddings (11), AiVectorStore (12), AiEtl (13): all numbers confirmed (requests about 0.5 s apart; ticket chunk 0.403 to 0.409 over several starts)"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiRag (14): ticket question 210 tokens in, 27 out, $0.000034, one chunk (0.41): \"A child's ticket costs 60 rupees for ages 5 to 15. Children under 5 enter free.\""
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiVision (15): squares of 32 x 32 px times 1.2 in place of 512 px tiles: 800x600 is 571 tokens (668 with the text), 512x384 is 231 (328; pendulum named 0 of 6), 1024x768 is 922 (1,019), a phone photo of 4000x3000 is 14,101 (14,198, $0.0014)"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiEvaluation (16): 10 hits and 5 misses confirmed; \"Which exhibits do you have?\" is judged true 5 of 5 times now, so its NO is not true any more; a real NO: the family bill (right is 620 rupees)"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiGuardrails (17): 0, 0 and 139 tokens (108 in, 31 out)"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiCostMeter (18): 98 in, 27 out, $0.0000233 at $0.10 and $0.50 a million; the day: 305 in, 196 out, 501 together (1,002 without a tag, because it counts both)"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiWorkflows (19): the visit route is unchanged; the reviewer does not speak of 40 words any more: pendulum label, three drafts, never approved, last reviews \"Replace path with the simpler word way\" and then a complaint about \"its way\""
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (both designs)",
+   "change": "AiAtlasLive (20): seats 4, 0 and 11 unchanged; both dates are 2026-12-26 now; the lesson's sentence for the guards is HIGHEST_PRECEDENCE, as drawn"
+  },
+  {
+   "file": "learners' workspaces",
+   "change": "nothing to do, but it depends on commit e1179282 (untouched starter files are renewed): a pom.xml that a learner has edited by hand stays old (Spring Boot 4.2.0, Spring AI 2.1.0) and does not build offline in the v2 image. Tested: today's starter files with the old release's solved files laid over them pass today's Check in all 20 chapters"
+  },
+  {
+   "file": "syllabus/spring-ai.json",
+   "change": "its three factual errors (06-memory, 18-production, 19-agents) are repaired in the lessons"
+  }
+ ],
+ "tests": {
+  "validate": "✓ spring-ai, 1 of 1 labs valid (strict, after the last edit)",
+  "test_lab": "all 20 chapters: starter 0/2, solution 2/2. Two runs: chapters 1 to 16 (1 to 15 green, evaluation stopped on a compile error in its check, repaired), then chapters 16 to 20: '✓ spring-ai: starter fails every task, solution passes every task'. No code of chapters 1 to 15 changed after its run",
+  "cmds": "147 commands of all 20 chapters, none with an exit code other than 0; the Check at the end of each chapter: all 40 tasks pass. What differs is the wording of the model, times, ids and the order of keys. The runner cannot do three things that the lesson asks for, so these were tried by hand: wait for the ETL line in chapter 13, change ROUTER in chapter 19 ('The wrong desk'), change the guard and the retrieval in chapter 20 ('Break it on purpose', 'Repair it')",
+  "answers_tried_by_hand": "about 200 right and wrong answers pressed with Check in chapters 4 to 20: right ones pass, every slip that a lesson names is refused with its own message. Lobby page of chapter 20 tested in Chrome. Files solved with the old release beside today's untouched starter files: Check passes in all 20 chapters"
+ },
+ "quiz": {
+  "questions": 60,
+  "longest_right_before": 56,
+  "longest_right_after": 4,
+  "places_after": [
+   20,
+   20,
+   20
+  ]
+ },
+ "model_spend_note": "The test account shows 512,012 tokens on 23 December and 279,946 on 24 December (until 01:54 UTC), and other people's runs are in it too. So at most 0.8 million tokens, roughly 10 to 15 cents (estimated from the prices of gpt-6-luna, not read from a bill). Checks never called a real model"
+}

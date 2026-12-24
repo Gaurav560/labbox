@@ -5,7 +5,7 @@ partner, a city tourism app, wants its own assistant to know when the museum is 
 and neither should copy your Java code.
 
 What they need is a **standard plug**: a way for any AI application to discover what tools a server offers and call
-them, whatever language each side is written in. That standard exists, and it has taken over the AI world in a year:
+them, whatever language each side is written in. That standard exists, and the big AI companies have all adopted it:
 the **Model Context Protocol**, MCP. In this chapter Atlas becomes an MCP **server**, and any MCP-aware assistant can
 use the museum's facts.
 
@@ -44,8 +44,10 @@ into an MCP server with a few lines of configuration.
 
 :::timeline
 - **2024** Anthropic publishes the Model Context Protocol (November).
-- **2025** OpenAI, Google and Microsoft adopt MCP; Spring AI 1.0 ships MCP starters; the Streamable HTTP transport arrives.
-- **2026** Spring AI 2.1 supports the newest version of the protocol and stateless servers.
+- **2025** OpenAI, Google and Microsoft adopt MCP; Spring AI 1.0 ships MCP starters; the Streamable HTTP transport arrives. In
+  December, Anthropic gives the protocol to a new foundation under the Linux Foundation, so that no single company owns it.
+- **2026** The revision of 28 July redesigns the protocol: no handshake and no session any more. Spring AI 2.1 (November)
+  supports both the old and the new generation.
 :::
 :::
 
@@ -69,8 +71,20 @@ client starts the server as a process on the same machine) or **Streamable HTTP*
 address like `/mcp`, which is what Atlas will be).
 
 :::diagram{name="ai-mcp"}
-The four messages of a real MCP session with Atlas, sent with curl (26 November), and what Atlas answered.
+The messages of an MCP session with Atlas, sent with curl, and what Atlas answered.
 :::
+
+**MCP has two generations**, and you will meet both:
+
+| | Handshake generation (up to 2025-11-25) | Newest generation (2026-07-28) |
+|---|---|---|
+| Start | `initialize`, then a **session id** in every message | none: each request says which version it speaks |
+| The server | remembers its sessions | remembers nothing, so any copy of the server can answer |
+| In Spring AI | `STREAMABLE`, called "legacy" | `MODERN` |
+
+The two cannot talk to each other, so a server has to speak what its clients speak. The assistants of our two partners begin
+with the handshake. So Atlas does too, in both tasks of this chapter. Spring AI's documentation says that "legacy" does not mean
+that it goes away: both are supported. At the end you will see the new one, and it is even simpler.
 
 **Check yourself:** in MCP terms, which part decides **when** to call `openingHours`? (The model inside the client's AI
 application. The server only describes and runs the tool.)
@@ -86,14 +100,24 @@ application. The server only describes and runs the tool.)
 </dependency>
 ```
 
-The server is configured with properties. These are the ones Atlas needs, from Spring AI's reference documentation:
+The server is configured with properties. This is the server of a weather station, as an example:
 
-| Property | Means |
+```properties
+spring.ai.mcp.server.protocol=STATELESS
+spring.ai.mcp.server.name=pune-weather
+spring.ai.mcp.server.version=2.3.0
+spring.ai.mcp.server.instructions=Rain, wind and temperature in Pune, measured every ten minutes.
+```
+
+`name` and `version` are shown to clients, and `instructions` is one sentence that tells them what the server is for. `protocol`
+chooses how clients talk to it:
+
+| Value | What starts |
 |---|---|
-| `spring.ai.mcp.server.protocol=STREAMABLE` | serve MCP over Streamable HTTP, at `/mcp` |
-| `spring.ai.mcp.server.name=...` | the server's name, shown to clients |
-| `spring.ai.mcp.server.version=...` | its version |
-| `spring.ai.mcp.server.instructions=...` | a sentence telling clients what the server is for |
+| `STREAMABLE` | an MCP server over Streamable HTTP, with sessions, at `/mcp` |
+| `STATELESS` | the same without sessions, at `/mcp` |
+| `MODERN` | a server of the newest generation, at `/mcp` |
+| no `protocol` line | the oldest kind (SSE) at `/sse`, deprecated since Spring AI 2.0 |
 
 Then the tools. The starter offers every **`ToolCallbackProvider`** bean to MCP clients. `MethodToolCallbackProvider`
 turns the `@Tool` methods of any object into such a provider:
@@ -107,80 +131,143 @@ ToolCallbackProvider weatherTools(WeatherService weather) {
 }
 ```
 
-The same `@Tool` annotations from chapter 7, the same descriptions: written once, now usable by Atlas's own model and by
-any MCP client.
+The method gets the object with the tools as its parameter, because Spring passes its beans to a `@Bean` method. The same
+`@Tool` annotations from chapter 7, the same descriptions: written once, now usable by Atlas's own model and by any MCP client.
 :::
 
 :::step{type=task task=mcp_server title="Your turn: switch on the MCP server" file="10-mcp/src/main/resources/application.properties" line="11"}
-In `10-mcp/src/main/resources/application.properties`, turn on the MCP server: the **Streamable HTTP** protocol, and the
-name **`atlas-museum`** (add a version and a one-line description too):
+In `10-mcp/src/main/resources/application.properties`, switch the MCP server on:
 
-1. `spring.ai.mcp.server.protocol=STREAMABLE`
-2. `spring.ai.mcp.server.name=atlas-museum`
-3. `spring.ai.mcp.server.version=1.0.0` and `spring.ai.mcp.server.instructions=` with your sentence.
+- a server over **Streamable HTTP, with sessions**: choose the value from the table;
+- its name is **`atlas-museum`**;
+- one sentence in your own words tells clients what this server is for. (Add a version too, if you like.)
 
-The usual slip, and a quiet one: a misspelled value. We tried `protocol=STREAMING`: the app started with no error,
-but there was no MCP server at all, and `/mcp` answered 404. If `/mcp` is not found, check the spelling first.
+The usual slips are quiet ones. In both cases the app starts without any error, but `/mcp` answers 404:
 
-Press **Check**: a real MCP client connects to `/mcp` and reads the server's name.
+- A misspelled value. We tried `STREAMING`: no MCP server at all.
+- No `protocol` line: Spring AI starts the old SSE server at another address.
+
+Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
+
+```bash run
+cd /workspace/10-mcp && mvn -q -o spring-boot:run
+```
+
+In Terminal 2, knock on the server's door. The command sends the first message of an MCP client and prints only the status code
+of the answer:
+
+```bash run
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST localhost:8080/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
+```
+
+`200` means that an MCP server is there. With `404`, look at the two slips.
+
+Press **Check**: a real MCP client connects to `/mcp` and reads the server's name and your sentence.
 :::
 
 :::step{type=task task=mcp_tools title="Your turn: offer the museum's tools" file="10-mcp/src/main/java/com/atlas/McpConfig.java" line="12"}
-In `McpConfig.java`, add a `@Bean` method that offers the `@Tool` methods of `MuseumTools` as a `ToolCallbackProvider`:
+The server is there, but it offers nothing yet. In `McpConfig.java`, offer the `@Tool` methods of `MuseumTools` to every MCP
+client. Write a method like the one of the weather station: it gets the `MuseumTools`, and it returns them as a
+`ToolCallbackProvider`.
 
-1. `@Bean ToolCallbackProvider museumToolProvider(MuseumTools tools)`.
-2. Return `MethodToolCallbackProvider.builder().toolObjects(tools).build()`.
+The usual slip: forgetting `@Bean`. Then Spring never calls the method. We tried it, and the server answered the question for its
+tools with an empty list: `{"tools":[]}`. No error, again.
 
-The usual slip: forgetting `@Bean`. The method is never called; we tried it, and the server answered `tools/list`
-with `{"tools":[]}`.
+Restart the app: **Ctrl+C** in Terminal 1, then
 
-Then talk to your server the way an MCP client does, in the next step. Press **Check**: the check's client lists your
-tools and calls `openingHours`.
+```bash run
+cd /workspace/10-mcp && mvn -q -o spring-boot:run
+```
+
+Press **Check**: the check's client lists your tools and calls `openingHours`. In the next step you do the same by hand.
 :::
 
 :::step{type=try title="Speaking MCP by hand"}
-MCP is plain HTTP and JSON, so curl can speak it. First, the client introduces itself with `initialize`:
+MCP is plain HTTP and JSON, so curl can speak it. Work in Terminal 2, while the app runs in Terminal 1. First, the client
+introduces itself with `initialize`. The second line keeps the session id from the answer's headers in a small file:
 
-```text
-$ curl -s -D /tmp/h -X POST localhost:8080/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"curl\",\"version\":\"1\"}}}"; echo; grep -i mcp-session /tmp/h
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"completions":{},"logging":{},"prompts":{"listChanged":true},"resources":{"subscribe":false,"listChanged":true},"tools":{"listChanged":true}},"serverInfo":{"name":"atlas-museum","version":"1.0.0"},"instructions":"Facts about the Deccan Science Museum in Pune: dates, opening hours and planetarium shows."}}
-Mcp-Session-Id: 0242b6b2-c1f2-4ae8-807c-e8863520a4e9
+```bash run
+curl -sS -D /tmp/h -X POST localhost:8080/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'; echo
+grep -i '^mcp-session-id' /tmp/h | cut -d' ' -f2 | tr -d '\r' | tee /tmp/sid
 ```
 
-(We sent the same three messages again on 26 November and got the same answers, with a new session id.)
-
-The server answers with its capabilities, its name and instructions, and a **session id** in a header, which the client
-sends with every later message. (A client also sends a short `notifications/initialized` message next; the server
-answers `202`.) Then it asks for the tools. Answers come as server-sent events, so `sed` keeps only the `data:` line:
+Ours:
 
 ```text
-$ curl -s -X POST localhost:8080/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -H "Mcp-Session-Id: 0242b6b2-c1f2-4ae8-807c-e8863520a4e9" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | sed -n 's/^data://p' | jq -c '.result.tools[] | {name, description}'
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"completions":{},"logging":{},"prompts":{"listChanged":true},"resources":{"subscribe":false,"listChanged":true},"tools":{"listChanged":true}},"serverInfo":{"name":"atlas-museum","version":"1.0.0"},"instructions":"Facts about the Deccan Science Museum in Pune: dates, opening hours and planetarium shows."}}
+d0544d65-de2e-46ad-9d7f-dc7166930a9f
+```
+
+The server answers with its capabilities, its name and your sentence, and with a **session id** in the header `Mcp-Session-Id`.
+The client sends this id with every later message. (A client also sends a short `notifications/initialized` message next; the
+server answers `202`.) Then it asks for the tools. This answer comes as a server-sent event, so `sed` keeps only the `data:` line:
+
+```bash run
+curl -sS -X POST localhost:8080/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -H "Mcp-Session-Id: $(cat /tmp/sid)" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | sed -n 's/^data://p' | jq -c '.result.tools[] | {name, description}'
+```
+
+```text
 {"name":"today","description":"Today's date, as YYYY-MM-DD, and its day of the week."}
 {"name":"openingHours","description":"The museum's opening hours on one date. The museum is closed on Mondays."}
 {"name":"planetariumShows","description":"The planetarium shows on one date, with their start times and free seats."}
 {"name":"nextDay","description":"The date of the next given day of the week, counting today. Use it for 'this Saturday' or 'next Monday'."}
 ```
 
-Your four tools, with the descriptions you wrote in chapter 7. And a call, exactly what an assistant's model would ask
-for:
+The four tools of chapter 7, with their descriptions. The order can differ. And now a call, exactly what an assistant's model
+would ask for:
+
+```bash run
+curl -sS -X POST localhost:8080/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -H "Mcp-Session-Id: $(cat /tmp/sid)" -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"planetariumShows","arguments":{"date":"2026-11-28"}}}' | sed -n 's/^data://p' | jq -c .result
+```
 
 ```text
-$ curl -s -X POST localhost:8080/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -H "Mcp-Session-Id: 0242b6b2-c1f2-4ae8-807c-e8863520a4e9" -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"planetariumShows","arguments":{"date":"2026-11-28"}}}' | sed -n 's/^data://p' | jq -c .result
 {"content":[{"type":"text","text":"[{\"time\":\"11:00\",\"title\":\"Journey to the Moon\",\"freeSeats\":4},{\"time\":\"14:00\",\"title\":\"The Life of Stars\",\"freeSeats\":0},{\"time\":\"16:00\",\"title\":\"Black Holes\",\"freeSeats\":11}]"}],"isError":false}
 ```
 
-Saturday's shows, from your Java code, through a standard any assistant understands. (Your session id will differ.)
+A Saturday's shows, from your Java code, through a standard that any assistant understands.
 
-Forget the `Mcp-Session-Id` header and the server refuses: we got `"code":-32601,"message":"Session ID missing"`.
+If you forget the session id, the server refuses with status 400 and `"message":"Session ID missing"`. (The full answer is very
+long: this server also sends its Java stack trace along. That is one more reason to put a security layer in front of it, see
+"Go deeper".)
+:::
+
+:::step{type=example title="The newest generation: one request is enough" file="10-mcp/src/main/resources/application.properties" line="11"}
+Now the same call in the generation of 28 July 2026. We changed one word in `application.properties`, `STREAMABLE` to `MODERN`,
+and restarted the app. The Java code stayed as it was. This is a complete conversation, one request and one answer (the list of
+shows is shortened here):
+
+```text
+curl -sS -X POST localhost:8080/mcp \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+  -H "MCP-Protocol-Version: 2026-07-28" -H "Mcp-Method: tools/call" -H "Mcp-Name: planetariumShows" \
+  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
+        "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},
+        "name":"planetariumShows","arguments":{"date":"2026-11-28"}}}'
+
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"[{\"time\":\"11:00\", ... \"freeSeats\":11}]"}],"isError":false,"resultType":"complete","_meta":{"io.modelcontextprotocol/serverInfo":{"name":"atlas-museum","version":"1.0.0"}}}}
+```
+
+What is different?
+
+- **No `initialize` and no session id.** The request says in `_meta` which version it speaks and what the client can do.
+- **The method and the tool's name stand in the headers, too.** A program between client and server, such as a load balancer,
+  can sort the requests without reading the JSON.
+- **The server keeps nothing between two requests.** So ten copies of Atlas can share the work, and it does not matter which one
+  answers.
+
+And the two generations really do not understand each other: we sent the old `initialize` to this server, and it answered with
+an error, `Missing required header: Mcp-Method`.
+
+If you want to try it yourself, change the word back to `STREAMABLE` before you press Check.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 The education office's assistant is written in Python and uses a different model. Can it use Atlas's MCP tools?
 :::
-- [ ] No: the tools are written in Java with Spring AI
-- [x] Yes: MCP is a protocol; any MCP client can list and call the tools, whatever language and model it uses
-- [ ] Only if it uses OpenAI too
+- [ ] No: the tools are Java methods, so the client has to run on Java, too
+- [ ] Only if its model comes from the same company as Atlas's model
+- [x] Yes: any MCP client can list these tools and call them
 :::explain
 That is the whole point of a protocol: the server describes its tools in JSON and runs them; the client's model only
 needs to know how to call tools, which almost all current models do.
@@ -195,10 +282,10 @@ servers you list in properties, for example:
 spring.ai.mcp.client.streamable-http.connections.weather.url=https://weather.example.com
 ```
 
-and offers their tools to your `ChatClient` as a `ToolCallbackProvider`, alongside your own `@Tool` methods:
+and gives you their tools as one bean, a `SyncMcpToolCallbackProvider`. You pass it to the prompt beside your own `@Tool` objects:
 
 ```java
-chat.prompt().user(q).toolCallbacks(mcpTools).call().content();
+chat.prompt().user(q).tools(bookingTools, mcpTools).call().content();
 ```
 
 So the same question ("Will it rain on Saturday, and are there seats for the planetarium?") could use a weather
@@ -211,12 +298,12 @@ can do anything their descriptions claim. Confirm the ones that change things
 :::question
 What does `spring.ai.mcp.server.protocol=STREAMABLE` give you?
 :::
-- [ ] A faster model
-- [x] An MCP server over Streamable HTTP, at the /mcp endpoint
-- [ ] Streaming answers from the model, as in chapter 4
+- [x] An MCP server over HTTP, at the address `/mcp`
+- [ ] The model's answers in small pieces, as in chapter 4
+- [ ] A connection to the MCP servers of other companies
 :::explain
-It chooses the MCP transport: Streamable HTTP, served by your Spring MVC app. It has nothing to do with streaming model
-answers.
+It chooses how clients reach your tools: over Streamable HTTP, served by your Spring MVC app. In spite of its name it has nothing
+to do with streaming the model's answers.
 :::
 :::
 
@@ -224,12 +311,12 @@ answers.
 :::question
 You add a new `@Tool` method to `MuseumTools`. What do MCP clients need to change to use it?
 :::
-- [x] Nothing: they discover tools with tools/list when they connect
-- [ ] Their code, to add the new tool
-- [ ] Their model, which must be retrained
+- [ ] Their code: each client needs a line for the new tool
+- [x] Nothing: they ask the server for its list of tools
+- [ ] Their model: it has to be trained on the new tool first
 :::explain
-Discovery is built into the protocol. Servers can even notify connected clients that the tool list changed (the
-`listChanged` capability you saw in the initialize answer).
+Clients find the tools with `tools/list`. Servers can even tell their clients that the list changed (the `listChanged`
+capability that you saw in the answer to `initialize`).
 :::
 :::
 
@@ -240,11 +327,12 @@ that want MCP features beyond plain tools, such as progress notifications or ask
 **Resources and prompts.** Atlas could offer its exhibit cards as **resources** (a client reads them as documents) and a
 "plan a school visit" **prompt** template. Clients show prompts to users as ready-made commands.
 
-**Stateless servers.** A stateless Streamable HTTP server keeps no session, so it scales behind a load balancer like any
-REST API; Spring AI has a starter mode for it.
+**Several copies of a server.** A server with sessions keeps them in its memory, so all messages of one client must reach the same
+copy. `STATELESS` and `MODERN` servers keep no session, and scale behind a load balancer like any REST API.
 
-**Security.** An MCP server is an API that models call on someone's behalf: protect it like one. Use HTTPS and OAuth2
-for remote servers (Spring AI's MCP security support builds on Spring Security), give each client the fewest tools it
+**Security.** The endpoint `/mcp` asks nobody for a password: whoever can reach it can list the tools and call them. An MCP
+server is an API that models call on someone's behalf, so protect it like one. Use HTTPS and OAuth2 for remote servers (the
+community project MCP Security adds both to Spring AI, on top of Spring Security), give each client the fewest tools it
 needs, and remember that a tool's description is read by a model: never put instructions there that you would not want a
 model to follow.
 :::
@@ -254,13 +342,14 @@ You can now:
 
 - explain what MCP is and why it exists: one protocol between AI applications and tools, M plus N instead of M times N;
 - name the roles (server, client), the capabilities (tools, resources, prompts) and the transports (stdio, Streamable HTTP);
-- turn a Spring Boot app into an MCP server with the starter, two properties and a `ToolCallbackProvider` bean;
-- speak MCP by hand with curl (initialize, tools/list, tools/call), and connect Spring AI to other MCP servers as a client.
+- turn a Spring Boot app into an MCP server with the starter, a few properties and a `ToolCallbackProvider` bean;
+- speak MCP by hand with curl (`initialize`, `tools/list`, `tools/call`), and tell the two generations of the protocol apart;
+- connect Spring AI to other MCP servers as a client.
 
 That ends Part 2. Next, Part 3: knowledge. Chapter 11 starts with embeddings, the idea behind teaching Atlas the museum's
 own exhibits.
 
 :::photo{src="/lesson-images/spring-ai/springai-10-notes.webp" alt="Sketchnote, MCP: one plug for tools (the Model Context Protocol): MCP lets any AI application find and call another program's tools. Atlas becomes an MCP server at /mcp. The flow: initialize, Session id, tools/list, tools/call, Real seats back. What we found: 4 tools, with the descriptions from chapter 7; a misspelled protocol: no error, but /mcp 404; no @Bean: the tool list is empty; no session id: the server refuses." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. It shows the generation with the handshake.
 :::
 :::

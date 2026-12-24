@@ -7,9 +7,9 @@ You could add a few lines to every controller method. Atlas already has `/ask`, 
 `/chat`, and it will have more. Copying the same lines into each one is how bugs are born: one endpoint is forgotten, one
 counts twice.
 
-You have already used the better way three times without writing one: session memory, and later retrieval and
-guardrails, all work as **advisors**, code that wraps **every** call a `ChatClient` makes. This chapter writes two of
-your own.
+You have already used the better way without writing it yourself. The session memory of chapter 6 is an **advisor**: code that
+wraps **every** call a `ChatClient` makes. So is the loop that runs the tools of chapter 7, and later in this course the search in
+documents and the guardrails are advisors, too. This chapter writes two of your own.
 
 Canal locks work like a chain of advisors: a boat passes through each one in order, and each lock does one job to it
 on the way up, and again on the way down. This flight of five locks lifts boats from Loch Ness at Fort Augustus, in
@@ -30,8 +30,8 @@ When you call `chat.prompt()...call()`, the request does not go straight to the 
 advisors**, in order, and the answer comes back through the same chain, in reverse:
 
 :::diagram{name="ai-advisor-chain"}
-This chapter's two advisors around one real Marathi call (26 November), as boxes inside boxes: the request goes in,
-the response comes back out the same way.
+This chapter's two advisors around one call, as boxes inside boxes: the request goes in, and the response comes back out the
+same way.
 :::
 
 Each advisor can:
@@ -40,8 +40,9 @@ Each advisor can:
 - **look at or change the response** on the way back (count tokens, log, check the answer);
 - or **stop the chain** and answer by itself (a guardrail that refuses, a cache that already knows the answer).
 
-The order is decided by `getOrder()`: lower numbers run first on the way in (and last on the way out). Spring AI's own
-tool-calling loop and session memory are advisors in the same chain, at fixed orders.
+The order is decided by `getOrder()`: lower numbers run first on the way in (and last on the way out). Advisors with the same
+number run in no fixed order. Both of ours have 0, because it does not matter here which of them comes first. Spring AI's own
+tool loop and session memory stand in the same chain, with very low numbers, so they come before ours.
 
 The name comes from Spring itself: since Spring 1.0 (2004), Spring's aspect-oriented programming has used "advice" for code that runs
 around a method call, the same idea used for transactions and security in every Spring app. Spring AI applies it to
@@ -71,32 +72,48 @@ public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain
    (other advisors, then the model) has finished. **Forget it, and the model is never called.**
 3. Everything after it happens on the way back, with the response in hand:
    `response.chatResponse().getMetadata().getUsage()` holds the tokens, as in chapter 3.
+4. The advisor returns the response, so that the advisor before it, and in the end the controller, gets the answer.
 
 `getName()` gives the advisor a name for logs; `getOrder()` its place in the chain. Register it on the `ChatClient`
 with `defaultAdvisors(...)`, and every call has it: the controller in `09-advisors` already does that.
 :::
 
 :::step{type=task task=usage_advisor title="Your turn: a token meter" file="09-advisors/src/main/java/com/atlas/UsageAdvisor.java" line="31"}
-In `09-advisors`, finish `UsageAdvisor.adviseCall`: pass the request down the chain, then count the call and add the
-response's **total tokens** to the meter:
+The meter of `09-advisors` always shows zero, because `UsageAdvisor.adviseCall` only passes the request on. Make it count:
 
-1. `ChatClientResponse response = chain.nextCall(request);`
-2. `calls.incrementAndGet();`
-3. Read `response.chatResponse().getMetadata().getUsage()` and add its `getTotalTokens()` to `tokens`.
-4. `return response;`
+- every answer that comes back adds 1 to `calls`;
+- and its **total** tokens, in and out together, go into `tokens`;
+- the visitor still gets the answer.
 
-The usual slip: counting before `chain.nextCall`. There is no response yet, so there are no tokens to read.
+`calls` and `tokens` are of the type `AtomicLong`: a number that many requests can change at the same moment without losing a
+count. This is how it works:
 
-```bash run
-cd 09-advisors && mvn -q -o spring-boot:run
+```java
+AtomicLong visitors = new AtomicLong();
+visitors.incrementAndGet();      // 1 more: now 1
+visitors.addAndGet(25);          // 25 more: now 26
 ```
 
+The usual slips:
+
+- Reading the tokens before `chain.nextCall`. There is no response yet, so there are no tokens to read.
+- Writing `chain.nextCall(request)` twice, once to count and once in the `return` line. A chain can run only once, and the app
+  stops with "No CallAdvisors available to execute". Keep the response in a variable.
+
+Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
+
 ```bash run
-curl -s -G localhost:8080/ask --data-urlencode "q=Why does the Foucault pendulum turn?"; echo
-curl -s localhost:8080/meter; echo
+cd /workspace/09-advisors && mvn -q -o spring-boot:run
 ```
 
-Press **Check**.
+Ask a question in Terminal 2, and read the meter:
+
+```bash run
+curl -sS -G localhost:8080/ask --data-urlencode "q=Why does the Foucault pendulum turn?"; echo
+curl -sS localhost:8080/meter; echo
+```
+
+After one question the meter shows 1 call and its tokens, about 140. Press **Check**.
 :::
 
 :::step{type=concept title="BaseAdvisor: before and after"}
@@ -123,65 +140,94 @@ public class ReReadingAdvisor implements BaseAdvisor {
 }
 ```
 
-(This one comes from Spring AI's own documentation: asking the model to read the question twice measurably improves its
-reasoning on some tasks.) Two things to know:
+(This is a shorter form of an example in Spring AI's documentation. Repeating the question can help a model to reason better.)
+Two things to know:
 
-- Requests and prompts are **immutable**: you never change them in place. `request.mutate()` gives a builder for a
-  changed copy, and `prompt.augmentUserMessage(...)` or `prompt.augmentSystemMessage(...)` returns a new prompt with one
+- Requests and prompts are **immutable**: they never change, you make a changed copy. `request.mutate()` gives a builder for
+  such a copy, and `prompt.augmentUserMessage(...)` or `prompt.augmentSystemMessage(...)` returns a new prompt with one
   message changed.
 - An advisor gets per-request information through the **advisor context**: the controller sets it with
   `.advisors(a -> a.param("language", "Marathi"))`, and the advisor reads `request.context().get("language")`.
 :::
 
 :::step{type=task task=language_advisor title="Your turn: answer in the visitor's language" file="09-advisors/src/main/java/com/atlas/LanguageAdvisor.java" line="16"}
-Finish `LanguageAdvisor.before`: when the request's context has a `language`, add the line `Answer in LANGUAGE.` to the
-**end** of the system message (keep Atlas's own rules); without a language, change nothing.
+Finish `LanguageAdvisor.before`. When the request's context has a `language`, Atlas's system message gets one more line at its
+**end**: `Answer in Marathi.` for Marathi, `Answer in Hindi.` for Hindi, and so on. Without a language, nothing changes.
 
-The usual slip: replacing the system message with `Answer in Marathi.` alone. Atlas then forgets its own rules (who
-it is, three short sentences, never invent prices).
+- The controller puts the language into the context already. Its key is the constant `LANGUAGE`.
+- Atlas's own rules must stay: who it is, three short sentences, never invent facts.
 
-`prompt.augmentSystemMessage(system -> ...)` takes a function from the current system message to a new one; a message's
-`mutate().text(...).build()` makes the changed copy.
+To change a message, you give `augmentSystemMessage` a small function: it receives the current message and returns the new one.
+This example puts a line **in front of** the system text, for one special day:
+
+```java
+Prompt changed = request.prompt().augmentSystemMessage(system -> system.mutate()
+        .text("Today is the museum's birthday.\n" + system.getText())
+        .build());
+return request.mutate().prompt(changed).build();
+```
+
+The usual slips:
+
+- Giving it only a text, as in `augmentSystemMessage("Today is the museum's birthday.")`. That compiles too, but it **replaces** the
+  whole system message, and Atlas forgets its own rules.
+- Building the changed copy and then returning the old `request`. The change is lost, and no error tells you.
+
+Restart the app: **Ctrl+C** in Terminal 1, then
 
 ```bash run
-curl -s -G localhost:8080/ask --data-urlencode "q=Why does the Foucault pendulum turn?" --data-urlencode lang=Marathi; echo
+cd /workspace/09-advisors && mvn -q -o spring-boot:run
+```
+
+Ask in Terminal 2:
+
+```bash run
+curl -sS -G localhost:8080/ask --data-urlencode "q=Why does the Foucault pendulum turn?" --data-urlencode lang=Marathi; echo
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="One question, three languages"}
-With both advisors in place, the same question three times (our re-run on 26 November gave the same three languages,
-in other words, and `{"calls":3,"tokens":463}`; the gateway's log showed "Answer in Marathi." as the system
-message's last line):
+Both advisors are in place. Ask the same question in three languages, and read the meter:
 
-```text
-$ curl -s -G localhost:8080/ask --data-urlencode "q=Why does the Foucault pendulum turn?"; echo
-The Foucault pendulum turns because of the Earth’s rotation. As the pendulum swings back and forth, the ground beneath it moves, making it appear to change direction. This shows how the Earth spins on its axis.
-$ curl -s -G localhost:8080/ask --data-urlencode "q=Why does the Foucault pendulum turn?" --data-urlencode lang=Marathi; echo
-फोको पेंडुलम फिरण्याचे कारण म्हणजे पृथ्वीची फिरती. पेंडुलमचे दोर फिरत नाही, पण पृथ्वी चालू राहते आणि त्यामुळे पेंडुलमच्या हालचालीत बदल होतो. यामुळे तो फिरताना दिसतो.
-$ curl -s -G localhost:8080/ask --data-urlencode "q=Why does the Foucault pendulum turn?" --data-urlencode lang=Hindi; echo
-फौकोल्ट पेंडुलम इसलिए घूमता है क्योंकि यह पृथ्वी की घूर्णन के खिलाफ झूलता है। जैसे-जैसे पृथ्वी घूमती है, पेंडुलम का झूला पृथ्वी के सापेक्ष बदलता है। यह एक अद्भुत तरीका है पृथ्वी की गति को दिखाने का।
-$ curl -s localhost:8080/meter; echo
-{"tokens":486,"calls":3}
+```bash run
+for lang in English Marathi Hindi; do echo "[$lang]"; curl -sS -G localhost:8080/ask --data-urlencode "q=Why does the Foucault pendulum turn?" --data-urlencode lang=$lang; echo; done
+curl -sS localhost:8080/meter; echo
 ```
 
-One line in the system prompt, added by one advisor, turned Atlas trilingual, and the meter counted all three calls
-(486 tokens). A Marathi or Hindi speaker will spot that the wording is not perfect in places: smaller models are weaker
-in Indian languages than in English, so test with native speakers before trusting a model in a language.
+Ours, just after a start. Your words will differ, your meter still counts the question from the last step, and its two numbers can
+stand in another order:
+
+```text
+[English]
+A Foucault pendulum seems to turn because Earth rotates beneath it. Its swing keeps nearly the same direction in space, while the floor and people around it move with Earth.
+[Marathi]
+फूको लंबक वळत असल्यासारखा दिसतो, कारण पृथ्वी त्याच्या खाली फिरत असते. लंबकाची हालचाल मात्र जागेच्या संदर्भात जवळजवळ स्थिर राहते.
+[Hindi]
+फूको पेंडुलम इसलिए घूमता हुआ दिखता है क्योंकि पृथ्वी उसके नीचे घूमती रहती है। पेंडुलम की झूलने की दिशा लगभग स्थिर रहती है, जबकि पृथ्वी का घूमना उसे अलग-अलग दिशा में दिखाता है।
+{"calls":3,"tokens":470}
+```
+
+One line, added by one advisor, and Atlas speaks three languages. The meter counted all three calls. Look at the system message
+of the last one with `lab requests --last`: it ends with "Answer in Hindi."
+
+Do not trust a language that you cannot read. In another run the Marathi answer called the plane in which the pendulum swings
+its "मैदान", and that is a playing field. A model has read far more English than Marathi, so let native speakers test the answers
+before visitors get them.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 Your `UsageAdvisor` forgets to call `chain.nextCall(request)` and returns `null`. What happens to `/ask`?
 :::
-- [ ] Nothing changes: Spring AI calls the model anyway
-- [x] The model is never called, and the call fails
-- [ ] Only the meter stops working
+- [ ] Atlas still answers, and only the meter stays at zero
+- [x] The model is never called, and `/ask` fails with an error
+- [ ] Spring AI skips the broken advisor and calls the model
 :::explain
 An advisor is part of the path to the model. Each one must pass the request on, unless it means to stop the chain and
-answer itself (then it must return a real response). We tried it: `/ask` failed with `NullPointerException: Cannot
-invoke "ChatClientResponse.chatResponse()" because "chatClientResponse" is null`, and the gateway saw no model call.
+answer itself (then it must return a real response). We tried it: `/ask` answered with a 500 error, the app's terminal showed a
+`NullPointerException` that ends with `because "chatClientResponse" is null`, and the gateway saw no model call.
 :::
 :::
 
@@ -189,9 +235,9 @@ invoke "ChatClientResponse.chatResponse()" because "chatClientResponse" is null`
 :::question
 Two advisors have orders 0 and 100. Which sees the request first, and which sees the response first?
 :::
-- [x] Order 0 sees the request first; order 100 sees the response first
-- [ ] Order 100 sees both first
-- [ ] Order 0 sees both first
+- [ ] Order 0 sees the request first, and the response first, too
+- [ ] Order 100 sees the request first, and order 0 the response
+- [x] Order 0 sees the request first, and order 100 the response
 :::explain
 The chain is like nested boxes: the outer advisor (lower order) is entered first and left last.
 :::
@@ -201,9 +247,9 @@ The chain is like nested boxes: the outer advisor (lower order) is entered first
 :::question
 Why use an advisor for the language line instead of adding it in each controller method?
 :::
-- [ ] Advisors are faster
-- [x] One advisor applies to every call of the ChatClient, so no endpoint can be forgotten
-- [ ] Controllers cannot change prompts
+- [x] One advisor wraps every call, so no endpoint can be forgotten
+- [ ] The line is then sent only once, so it costs fewer tokens in the long run
+- [ ] A controller method has no way to change the system message of a request
 :::explain
 Cross-cutting concerns (metering, logging, language, safety) belong in one place. The same reasoning made Spring's
 `@Transactional` and security filters what they are.
@@ -211,14 +257,20 @@ Cross-cutting concerns (metering, logging, language, safety) belong in one place
 :::
 
 :::step{type=deep-dive title="Go deeper: streaming advisors and recursive advisors"}
-**Streaming.** `CallAdvisor` wraps `.call()`. For `.stream()`, implement `StreamAdvisor` too: `adviseStream` receives
-and returns a `Flux<ChatClientResponse>`. To look at the whole streamed answer (for logging or metering),
-`ChatClientMessageAggregator` collects the pieces without delaying them.
+**Inside or outside the tool loop.** The tool loop of chapter 7 is an advisor with a very low number, so an advisor with order 0
+sits inside it and runs again for every round. We put this chapter's meter into the app of chapter 7 and asked about Saturday's
+seats: one question, and the meter showed 4 calls and 1,808 tokens. For a meter of model calls that is right. An advisor that
+should run once per question needs an order below `ToolCallingAdvisor.DEFAULT_ORDER`.
+
+**Streaming.** `CallAdvisor` wraps `.call()` only, so our meter would miss every streamed answer of chapter 4. For `.stream()`,
+implement `StreamAdvisor` too: `adviseStream` receives and returns a `Flux<ChatClientResponse>`. To look at the whole streamed
+answer (for logging or metering), `ChatClientMessageAggregator` collects the pieces without delaying them. A `BaseAdvisor` works
+for both.
 
 **Recursive advisors.** An advisor may call the rest of the chain more than once: Spring AI's tool-calling loop does
 this (model, tool, model again), and so does the structured-output validation advisor of chapter 5 (ask, validate,
-ask again with the error). Spring AI calls these **recursive advisors**; they need care, because every round costs a
-model call.
+ask again with the error). Each round needs a fresh copy of the chain, which `chain.copy(this)` makes. Spring AI calls these
+**recursive advisors**; they need care, because every round costs a model call.
 
 **Built-in advisors you have met or will meet:** the session advisors (chapter 6), `SimpleLoggerAdvisor` (logs
 every request and response; chapter 18 explains why to keep personal data out of logs), `QuestionAnswerAdvisor` and `RetrievalAugmentationAdvisor` (chapter 14), `SafeGuardAdvisor` (chapter 17), and
@@ -236,6 +288,6 @@ You can now:
 Next, chapter 10: the Model Context Protocol, so other AI applications can use Atlas's tools.
 
 :::photo{src="/lesson-images/spring-ai/springai-09-notes.webp" alt="Sketchnote, Advisors (code around every model call): An advisor wraps every call a ChatClient makes. It can change the request on the way in and read the response on the way back. The flow: Request, UsageAdvisor, LanguageAdvisor, Model, Response back out. What we found: one advisor made Atlas answer in Marathi and Hindi; the meter counted 3 calls, 463 tokens; no chain.nextCall: the call fails; add to the system message, never replace it." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (Its token count is from the older model.)
 :::
 :::

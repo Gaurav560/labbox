@@ -29,7 +29,7 @@ before_you_start:
     where: chapters 0 to 11, up to Reading the request
   - know: What a language model is
     why: Not required. Chapter 1 explains it from the beginning, with no mathematics.
-image: labbox/spring-ai:v1
+image: labbox/spring-ai:v2
 resources: m
 workspace:
   mount_path: /workspace
@@ -63,14 +63,14 @@ chapters:
     - 'The visitor''s question is the user message: .user(q). Then send it and wait with .call().'
     - End the chain with content(), which gives the answer's text, and return that.
     examples:
-    - call: curl -s localhost:8080/ask?q=Hello
+    - call: curl -sS localhost:8080/ask?q=Hello
       gives: the model's answer
   - id: model_alias
     title: use the course's model
     xp: 10
     hints:
     - 'The app''s log shows the gateway''s answer: it lists the model names labs may use.'
-    - The chat model is set by spring.ai.openai.chat.options.model in application.properties.
+    - The chat model is set by spring.ai.openai.chat.model in application.properties.
     - Set it to the alias for chat models in this course, then restart the app.
     examples:
     - call: grep model application.properties
@@ -113,10 +113,10 @@ chapters:
     hints:
     - Options travel with the prompt, before .call().
     - OpenAiChatOptions.builder() has temperature(...) and maxTokens(...); pass the builder to .options(...).
-    - 'Temperature 0.2 and at most 300 tokens. No .build() at the end: Spring AI 2.0 takes the builder.'
+    - 'Temperature 0.2 and at most 300 tokens. No .build() at the end: Spring AI 2 takes the builder itself.'
     examples:
-    - call: 3 x /ask?q=fun fact about Saturn
-      gives: nearly the same answer
+    - call: 10 x /ask?q=What is gravity?
+      gives: fewer different answers than before
   - id: token_usage
     title: what an answer cost
     xp: 20
@@ -126,7 +126,7 @@ chapters:
     - 'Usage has getPromptTokens(), getCompletionTokens() and getTotalTokens(): put them in a CostedAnswer.'
     examples:
     - call: /ask/costed?q=What is a black hole?
-      gives: answer, 96, 53, 149
+      gives: answer, 99, 34, 133
 - id: streaming
   title: Streaming answers
   file: chapters/04-streaming.md
@@ -141,8 +141,8 @@ chapters:
     - 'After stream(), content() gives a Flux<String>. Return it: Spring sends each piece as an event.'
     - The method already produces text/event-stream; just return the Flux from the chat chain.
     examples:
-    - call: curl -sN /stream?q=Why is the sky blue?
-      gives: 'data:The ... data: sky ...'
+    - call: curl -sSN /stream?q=Why is the sky blue?
+      gives: 'data: The ... data:  sky ...'
   - id: stream_events
     title: token events, then done
     xp: 20
@@ -151,7 +151,7 @@ chapters:
     - .map(piece -> ServerSentEvent.builder(piece).event("token").build()) names each piece.
     - concatWith(Flux.just(...)) adds one last event, built with .event("done").
     examples:
-    - call: curl -sN /stream/events?q=...
+    - call: curl -sSN /stream/events?q=...
       gives: event:token ... event:done
 - id: structured
   title: Structured output into Java
@@ -173,12 +173,12 @@ chapters:
     title: three suggestions as a list
     xp: 20
     hints:
-    - 'Models answer more reliably with an object than with a bare list: Suggestions wraps the list.'
+    - 'An object with a named list works with every model, a bare list does not: Suggestions wraps the list.'
     - Ask for three exhibits for the interest, and read the answer into the Suggestions record with entity(...).
     - 'Then return its list: the record''s accessor is exhibits().'
     examples:
-    - call: /suggest?interest=dinosaurs
-      gives: '[three names]'
+    - call: /suggest?interest=space
+      gives: '[up to three names]'
 - id: memory
   title: Conversations that remember
   file: chapters/06-memory.md
@@ -297,7 +297,7 @@ chapters:
     hints:
     - The starter is already in the pom; the server is switched on with properties.
     - 'spring.ai.mcp.server.protocol chooses the transport: STREAMABLE serves MCP over HTTP at /mcp.'
-    - Also set spring.ai.mcp.server.name to atlas-museum (and a version and instructions if you like).
+    - Also set spring.ai.mcp.server.name to atlas-museum, and spring.ai.mcp.server.instructions to one sentence of your own.
     examples:
     - call: curl -X POST localhost:8080/mcp (initialize)
       gives: 'serverInfo: atlas-museum'
@@ -513,14 +513,14 @@ chapters:
     - Cost is tokens in times INPUT_PER_MILLION, plus tokens out times OUTPUT_PER_MILLION, each divided by a million.
     examples:
     - call: /ask/metered?q=When are you open?
-      gives: '{promptTokens: 95, completionTokens: 31, costUsd: 0.0000329}'
+      gives: '{promptTokens: 98, completionTokens: 27, costUsd: 0.0000233}'
   - id: ai_metrics
     title: AI metrics
     xp: 10
     hints:
     - Spring Boot Actuator is already in the pom; its web endpoints are hidden until you expose them.
-    - The property is management.endpoints.web.exposure.include.
-    - Expose the two endpoints health and metrics, separated by a comma.
+    - The property is management.endpoints.web.exposure.include. The lesson opens another endpoint with it.
+    - Name both endpoints on its right side, health and metrics, with a comma between them.
     examples:
     - call: /actuator/metrics/gen_ai.client.token.usage
       gives: 'measurements: tokens counted'
@@ -560,19 +560,23 @@ chapters:
     title: assemble Atlas
     xp: 20
     hints:
-    - defaultTools(tools) offers the museum's tools on every call.
-    - 'SessionAdvisors.builder(sessions)...build() returns a list: give it its own defaultAdvisors(...) call.'
-    - A second defaultAdvisors(...) takes the SafeGuardAdvisor, new QuestionLimitAdvisor(300) and the QuestionAnswerAdvisor.
+    - 'Take the table in the task line by line: write one line of it, press Check, and read what is still missing. The old file named in the table shows how each piece is built.'
+    - 'The session advisors come as a list, so they need a defaultAdvisors(...) call of their own. The guard, the length limit and the retrieval are single advisors: they go together into a second call, with commas between them.'
+    - 'The guard must run before the first session advisor, whose order is 200 above HIGHEST_PRECEDENCE. The search request of the retrieval needs two numbers: topK 3 and similarityThreshold 0.35. The compaction needs a TurnCountTrigger of 8 and a window of the last 4 turns.'
     examples:
     - call: 'POST /chat {visitor: ria, text: How long is the pendulum''s wire?}'
       gives: 15 metres
+    - call: 'my phone number is 98220 12345, then: Where is the pendulum? (same visitor)'
+      gives: the kind reminder, and then an answer
   - id: live_chat
     title: answers with sources
     xp: 20
     hints:
-    - Keep the session advisor on the call, and end the chain with .chatClientResponse().
-    - The retrieved documents are in response.context() under QuestionAnswerAdvisor.RETRIEVED_DOCUMENTS.
-    - Map each to its "file" metadata, distinct(), and return them with the answer text.
+    - content() gives only the text. In chapter 14 the chain ended with another method, which gives the whole response, with the answer and the context.
+    - 'The documents are in the context under QuestionAnswerAdvisor.RETRIEVED_DOCUMENTS. After a refusal there is nothing under that name: look for null before you use the list.'
+    - Every document carries the name of its card in its metadata, under "file". Collect these names, keep each of them once, and give the list to the Reply beside the text of the answer.
     examples:
-    - call: 'POST /chat {visitor: ria, text: What did India find on the Moon?}'
-      gives: 'sources: [chandrayaan-3.md]'
+    - call: 'POST /chat {visitor: ria, text: How long is the wire of the Foucault pendulum?}'
+      gives: 'sources: [foucault-pendulum.md]'
+    - call: 'POST /chat {visitor: ria, text: Do you have a robot?}'
+      gives: 'sources: []'

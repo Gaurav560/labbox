@@ -10,7 +10,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.GuardrailRefusal;
 import org.springframework.core.Ordered;
 
-/** A cheap guardrail: questions longer than a limit never reach the model. Long inputs cost money, and most attacks are long. */
+/** A cheap guardrail: questions longer than a limit never reach the model. Long inputs cost money, and many attacks are long. */
 public class QuestionLimitAdvisor implements CallAdvisor {
 
     private final int maxChars;

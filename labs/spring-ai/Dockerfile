@@ -1,4 +1,4 @@
-FROM labbox/java:v1
+FROM labbox/java:v2
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends jq && rm -rf /var/lib/apt/lists/*
 # One shared local Maven repository, filled at build time, so builds work offline (checks have no network).

@@ -10,8 +10,10 @@ import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTranspor
 import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -34,6 +36,23 @@ class Ch10Check {
     @LocalServerPort
     int port;
 
+    @Autowired
+    Environment env;
+
+    String protocol() {
+        return env.getProperty("spring.ai.mcp.server.protocol", "");
+    }
+
+    /** Why the handshake at /mcp did not work, in words that name the setting. Spring AI itself reports none of this. */
+    String whyNoServer() {
+        String p = protocol();
+        if (p.isBlank()) return "no MCP server answered at /mcp. application.properties does not choose a protocol yet, and without one Spring AI starts its old SSE server at another address. Set spring.ai.mcp.server.protocol.";
+        if (p.equalsIgnoreCase("MODERN")) return "your server speaks the newest generation of MCP, which has no handshake. The clients of this task begin with the handshake, so choose STREAMABLE.";
+        if (p.equalsIgnoreCase("STREAMABLE")) return "the protocol is right, but the server did not answer the handshake at /mcp. Leave the endpoint and the other spring.ai.mcp.server settings as they are.";
+        if (p.strip().equalsIgnoreCase("STREAMABLE")) return "there is a space after STREAMABLE. In a .properties file that space belongs to the value, so Spring AI does not know it. Delete the space.";
+        return "no MCP server answered at /mcp. Spring AI does not know the protocol \"" + p + "\", and it starts without any error. Check the spelling.";
+    }
+
     McpSyncClient client() {
         var transport = HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + port).endpoint("/mcp").build();
         return McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build();
@@ -47,12 +66,20 @@ class Ch10Check {
                 try {
                     init = c.initialize();
                 } catch (Exception e) {
-                    R.fail("mcp_server", "no MCP server answered at /mcp. Set spring.ai.mcp.server.protocol=STREAMABLE in application.properties.");
+                    R.fail("mcp_server", whyNoServer(), "spring.ai.mcp.server.protocol=STREAMABLE", protocol().isBlank() ? "no protocol set" : "spring.ai.mcp.server.protocol=" + protocol());
+                    return;
+                }
+                if (protocol().equalsIgnoreCase("STATELESS")) {
+                    R.fail("mcp_server", "a server answered, but one without sessions. The next step of this chapter works with a session id, so choose STREAMABLE.", "spring.ai.mcp.server.protocol=STREAMABLE", "spring.ai.mcp.server.protocol=STATELESS");
                     return;
                 }
                 String name = init.serverInfo().name();
                 if (!"atlas-museum".equals(name)) {
                     R.fail("mcp_server", "an MCP server answered, but with another name. Set spring.ai.mcp.server.name.", "atlas-museum", name);
+                    return;
+                }
+                if (init.instructions() == null || init.instructions().isBlank()) {
+                    R.fail("mcp_server", "protocol and name are right. One line is missing: spring.ai.mcp.server.instructions, one sentence of yours that tells clients what this server is for.", "a sentence", "no instructions");
                     return;
                 }
                 R.pass("mcp_server", "A real MCP client connected to /mcp and met atlas-museum: Atlas now speaks the protocol.");
@@ -72,7 +99,7 @@ class Ch10Check {
                 }
                 var names = c.listTools().tools().stream().map(McpSchema.Tool::name).collect(Collectors.toList());
                 if (!names.contains("openingHours") || !names.contains("planetariumShows")) {
-                    R.fail("mcp_tools", "the server lists no museum tools yet. Return MethodToolCallbackProvider.builder().toolObjects(tools).build() from a @Bean method.", "openingHours, planetariumShows, ...", names.toString());
+                    R.fail("mcp_tools", "the server lists no museum tools yet. McpConfig needs a method that returns a ToolCallbackProvider with the MuseumTools, and @Bean above it, or Spring never calls it.", "openingHours, planetariumShows, ...", names.toString());
                     return;
                 }
                 McpSchema.CallToolResult r = c.callTool(new McpSchema.CallToolRequest("openingHours", Map.of("date", "2026-11-30")));

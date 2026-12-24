@@ -1,7 +1,7 @@
 :::step{type=story title="Is Atlas right?"}
 The museum's director has one question before Atlas goes on the lobby screen: "How do we know it is right?" A fair
-question. In chapter 13 you changed the chunk size and the visitor card's headings, and the ticket question started
-working. Did anything else stop working? You do not know. You checked three questions by hand.
+question. In chapter 14 Atlas answered the question about the tickets, and failed at "When do you open?". Which other questions fail? You
+do not know. You tried a handful, by hand.
 
 Ordinary code has tests: the same input always gives the same output, and `assertEquals` says whether it is right.
 AI features are harder. The model's wording changes from run to run, and there are many right answers ("60 rupees",
@@ -29,48 +29,57 @@ A RAG answer can go wrong in two places, and they are measured differently:
 | **Retrieval** | the right card is not found | golden questions: is the right card in the top 3? | embeddings only, almost free |
 | **The answer** | the card was found, but the answer misreads it or adds things | a judge: a model that grades the answer | one more model call per answer |
 
-Start with retrieval: it is cheap, exact and repeatable (the same question always finds the same chunks), and when it
-fails, no prompt can save the answer.
+Start with retrieval. It is cheap, and it is exact: a card was found or it was not. And when the search fails, no prompt can save the
+answer.
 
 A **golden set** is a list of real questions, each with what a right answer needs: here, the card that must be found.
 The `16-evaluation` project has fifteen, in `Golden.java`, "collected from the lobby screen's logs". The rule for a
-golden set is simple: every time Atlas gets a question wrong, it joins the set, so the same mistake is caught forever.
+golden set is simple: every question that Atlas gets wrong joins the set, so the same mistake cannot come back unnoticed.
 
 :::diagram{name="ai-evaluation"}
-The two measurements of this chapter, with the real numbers (26 November).
+The two measurements of this chapter: the search first, then the answer.
 :::
 :::
 
 :::step{type=task task=retrieval_eval title="Your turn: measure retrieval" file="16-evaluation/src/main/java/com/atlas/EvalController.java" line="55"}
-In `16-evaluation`, finish `GET /eval/retrieval`: search each golden question in the store (top 3, similarity at least
-0.35, as Atlas does); count a **hit** when the golden file is among the files found, and list the other questions as
-**misses**:
+In `16-evaluation`, finish `GET /eval/retrieval`. For each golden question, search the store just as Atlas does: the **3** closest chunks,
+with a similarity of at least **0.35**. Then report:
 
-1. For each golden entry: `store.similaritySearch(...)` with its question, `topK(3)`, `similarityThreshold(0.35)`.
-2. Collect the found files from each document's `getMetadata().get("file")`.
-3. If they contain the golden file, add one to `hits`; otherwise add the question to `misses`.
+- `hits`: the number of questions whose golden file is among the files of the chunks found, no matter at which of the three places;
+- `misses`: all other questions, in the order of the golden set;
+- `total`: the number of golden questions.
 
-The usual slip: comparing with the first result only. That measures "found first", a stricter test than "in the top
-3", and gives a lower number than the lesson's.
+You know the search from chapter 12, and the `file` in the metadata from chapter 13. To ask whether *any* document of a list fits, a stream
+has `anyMatch`. For the house rules of chapter 13 it would look like this:
 
-```bash run
-cd 16-evaluation && mvn -q -o spring-boot:run
+```java
+boolean english = rules.stream().anyMatch(d -> "English".equals(d.getMetadata().get("language")));
 ```
 
-Wait for the `ETL:` line, then:
+The usual slips:
+
+- Looking at the first result only. That measures "found in first place", which is a stricter test, and gives a lower number.
+- Leaving out the threshold. Then you measure a better Atlas than the one in the lobby.
+
+Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
 ```bash run
-curl -s localhost:8080/eval/retrieval | jq .
+cd /workspace/16-evaluation && mvn -q -o spring-boot:run
+```
+
+Wait for the line that starts with `ETL:`, then measure in Terminal 2:
+
+```bash run
+curl -sS localhost:8080/eval/retrieval | jq .
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="The real number"}
-With the real embedding model (our re-run on 26 November gave exactly the same 10 hits and the same five misses):
+With the real embedding model:
 
 ```text
-$ curl -s localhost:8080/eval/retrieval | jq .
 {
   "total": 15,
   "hits": 10,
@@ -84,22 +93,87 @@ $ curl -s localhost:8080/eval/retrieval | jq .
 }
 ```
 
-**10 of 15.** Atlas's retrieval finds the right card for two questions in three. The misses are worth reading, one
-by one, because each has a reason:
+**10 of 15.** (We started the app eight times, and got these 10 hits and these five misses every time.) Atlas finds the right card for two
+questions in three.
 
-- "When is the black holes show?": the planetarium card says "16:00 (Black Holes)", one short phrase inside a chunk
-  about the dome and its seats.
-- "Is there a lift for my grandmother's wheelchair?" and "Does the museum make its own electricity?": the visitor's
-  words (grandmother, make its own) are far from the card's (lifts in every gallery, a solar tree).
-- "Where do the colours of a rainbow come from?" found the prism room in chapter 11, where whole descriptions were
-  compared; here, small chunks and a threshold of 0.35 let it slip.
+Read the misses one by one, because each has a reason. We printed the scores. In all five cases the right card was among the three
+closest, four times even in first place. But its score was below the limit of 0.35:
 
-None of this was visible from trying three questions by hand. Each miss suggests a fix to try (a separate show
-timetable card, a "Questions visitors ask" section on each card, a lower threshold), and the golden set tells you
-whether the fix helped, and whether it broke anything else.
+| Missed question | Score of the right card |
+|---|---|
+| Does the museum make its own electricity? | 0.346 |
+| Where do the colours of a rainbow come from? | 0.33 |
+| When is the black holes show? | 0.30 |
+| Can I talk to my friend across the gallery? | 0.30 |
+| Is there a lift for my grandmother's wheelchair? | 0.19 |
 
-This number is your baseline. Change the chunk size, the threshold, the embedding model or a card, run it again, and
-you know at once whether retrieval got better or worse. It costs fifteen tiny embedding requests.
+Trying three questions by hand would never have shown you this.
+
+This number is your **baseline**. Change the chunk size, the threshold, the embedding model or a card, run it again, and you know at once
+whether the search got better or worse. One run costs fifteen tiny embedding requests.
+:::
+
+:::step{type=try title="Change one thing, and measure again"}
+How could Atlas find more cards? Here are two ideas, and the golden set tells us what each is worth.
+
+**Idea 1: a lower limit.** We tried other thresholds. The last column counts the chunks that came back for five questions which no card can
+answer, such as a pizza recipe or a taxi:
+
+| Threshold | Hits of 15 | Chunks of other cards that came along | Chunks for impossible questions |
+|---|---|---|---|
+| 0.35 | 10 | 4 | 0 |
+| 0.30 | 12 to 14 | 6 | 0 |
+| 0.25 | 14 | 9 | 0 |
+| 0.15 | 15 | 15 | 4 |
+
+A lower limit finds more, and lets more noise in. At 0.15 even the pizza question gets chunks. (At 0.30 the result changed from start to
+start: some scores lie so close to 0.30 that the small differences you saw in chapter 13 decide.)
+
+**Idea 2: look at what is embedded.** This is the text that the embedding model received for one chunk. We read it with
+`lab requests --last`, right after a start:
+
+```text
+chunk_index: 0
+file: whispering-dishes.md
+parent_document_id: 2305dc6d-3111-400f-b0f0-3ef8e327db3d
+category: header_1
+title: The whispering dishes
+total_chunks: 1
+
+Gallery: Motion Gallery (Gallery 2)Two large curved dishes face each other ...
+```
+
+Spring AI writes the metadata in front of the text, and embeds both. But no visitor will ever ask for a `parent_document_id`. Lines like
+these stand in every chunk, and make every vector a little less about its exhibit.
+
+One setting turns that off. You can try it for a single start, without changing a file. Stop the app with **Ctrl+C** in Terminal 1, then
+
+```bash run
+cd /workspace/16-evaluation && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--spring.ai.openai.embedding.metadata-mode=none
+```
+
+Wait for the `ETL:` line, and measure again in Terminal 2:
+
+```bash run
+curl -sS localhost:8080/eval/retrieval | jq .
+```
+
+```text
+{
+  "total": 15,
+  "hits": 14,
+  "misses": [
+    "Is there a lift for my grandmother's wheelchair?"
+  ]
+}
+```
+
+**From 10 to 14, with one setting.** The price: 9 chunks of other cards came along, instead of 4. If that is worth it to you, write
+`spring.ai.openai.embedding.metadata-mode=none` into `application.properties`, and it stays.
+
+And "When do you open?" from chapter 14? With this setting its chunk gets 0.335, still a little too low. That question is not in the golden
+set yet. Now you know what to do with a question that went wrong: add it to `Golden.java`, with its file `visitor-information.md`. Your
+number gets worse at first, and more honest.
 :::
 
 :::step{type=history title="Models grading models"}
@@ -131,81 +205,135 @@ Spring AI has an `Evaluator` interface with two ready-made judges:
 | `RelevancyEvaluator` | is the answer in line with the question and the context? YES or NO |
 | `FactCheckingEvaluator` | is this claim supported by this document? |
 
-Both take an `EvaluationRequest`: the question, the documents that were retrieved, and the answer.
+Both take an `EvaluationRequest`, and both need a model that does the judging. This example lets the second one check a claim about the
+museum's house rules:
 
 ```java
-RelevancyEvaluator judge = new RelevancyEvaluator(ChatClient.builder(model));
-EvaluationRequest request = new EvaluationRequest(q, used, answer);
-boolean relevant = judge.evaluate(request).isPass();
+FactCheckingEvaluator checker = FactCheckingEvaluator.builder(ChatClient.builder(model)).build();
+Document rule = new Document("Bags larger than 40 cm must stay in a locker.");
+EvaluationRequest request = new EvaluationRequest(List.of(rule), "You may carry a suitcase of 60 cm through the galleries.");
+boolean supported = checker.evaluate(request).isPass();
 ```
 
-1. The judge gets its own `ChatClient`, from a fresh builder: it must not carry Atlas's advisors (a judge with the RAG
-   advisor would retrieve cards about its own grading prompt).
-2. `used` is the list of documents the `QuestionAnswerAdvisor` retrieved, read from the response context as in
-   chapter 14.
-3. `isPass()` is the verdict. The prompt Spring AI sends the judge (we read it in the gateway's log) says: "Your task is to evaluate if the response for
-   the query is in line with the context information provided. You have two options to answer. Either YES or NO."
+We ran it three times, and `supported` was `false` each time. For the claim "A bag of 60 cm has to go into a locker." it was `true`.
+
+1. `ChatClient.builder(model)` makes a new client, for the judge alone. Atlas's own client would not do: it would add Atlas's system
+   prompt to the judge's question, and even search the cards for it.
+2. The `EvaluationRequest` holds what the judge gets to see. The fact checker wants the documents and the claim. The `RelevancyEvaluator`
+   wants three things, in this order: the question, the documents, the answer.
+3. `isPass()` is the verdict: `true` or `false`.
+
+There is no magic inside. A judge is a prompt. The `RelevancyEvaluator` sends this one (from the gateway's log):
+
+```text
+Your task is to evaluate if the response for the query
+is in line with the context information provided.
+
+You have two options to answer. Either YES or NO.
+
+Answer YES, if the response for the query
+is in line with context information otherwise NO.
+```
+
+Below it stand the question, the answer and the text of the documents. The model answers with one word.
 :::
 
 :::step{type=task task=judge_answer title="Your turn: a judge for every answer" file="16-evaluation/src/main/java/com/atlas/EvalController.java" line="69"}
-Finish `GET /ask/judged?q=...`: Atlas's answer is ready in `answer`, the retrieved documents in `used`. Ask a
-`RelevancyEvaluator`, built on `ChatClient.builder(model)`, whether the answer is relevant, and return its verdict:
+Finish `GET /ask/judged?q=...`. Atlas's answer is ready in `answer`, and the documents that were found are in `used`. Now a second model
+grades the answer:
 
-1. `new RelevancyEvaluator(ChatClient.builder(model))`
-2. `judge.evaluate(new EvaluationRequest(q, used, answer)).isPass()`
+- a `RelevancyEvaluator`, on a client of its own, gets the question, the documents and the answer;
+- `relevant` is its verdict: `true` for YES, `false` for NO.
 
-The usual slip: building the judge on Atlas's own builder. The judge then carries Atlas's system prompt and RAG
-advisor (see the quick check below).
+The usual slip: giving the judge a builder that comes from `atlas`. Then the judge carries Atlas's system prompt and its search (see the
+quick check below).
+
+Restart the app: **Ctrl+C** in Terminal 1, then
 
 ```bash run
-curl -s -G localhost:8080/ask/judged --data-urlencode "q=How much is a ticket for a child?" | jq .
+cd /workspace/16-evaluation && mvn -q -o spring-boot:run
+```
+
+Wait for the `ETL:` line, then ask in Terminal 2:
+
+```bash run
+curl -sS -G localhost:8080/ask/judged --data-urlencode "q=How much is a ticket for a child?" | jq .
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="Real verdicts"}
+Three questions, each with an answer and a verdict:
+
+```bash run
+for q in "How much is a ticket for a child?" "When do you open?" "How much do tickets cost for two adults, a girl of 12 and a boy of 4, with the planetarium?"; do echo "[$q]"; curl -sS -G localhost:8080/ask/judged --data-urlencode "q=$q" | jq .; done
+```
+
+Ours (your words will differ, and for the last question the verdict can differ, too):
+
 ```text
-$ curl -s -G localhost:8080/ask/judged --data-urlencode "q=How much is a ticket for a child?" | jq .
+[How much is a ticket for a child?]
 {
-  "answer": "A ticket for a child aged 5 to 15 costs 60 rupees. Children under 5 enter free. Enjoy your visit to the museum!",
+  "answer": "A child’s ticket costs 60 rupees for ages 5 to 15. Children under 5 enter free.",
   "relevant": true
 }
-$ curl -s -G localhost:8080/ask/judged --data-urlencode "q=Do you have a T-rex?" | jq .
+[When do you open?]
 {
-  "answer": "I’m sorry, but we do not have a T-rex in the museum. We do have a cast of the skull of Rajasaurus narmadensis, which is a fascinating dinosaur from India!",
+  "answer": "I’m sorry, I don’t have the museum’s opening hours. I’m the museum’s guide, so please check with the museum for the latest information.",
   "relevant": true
 }
-$ curl -s -G localhost:8080/ask/judged --data-urlencode "q=Which exhibits do you have?" | jq .
+[How much do tickets cost for two adults, a girl of 12 and a boy of 4, with the planetarium?]
 {
-  "answer": "I'm sorry, but I can't answer questions about the exhibits at the museum. However, I can help with other topics or information related to science!",
+  "answer": "Two adults cost ₹240, and the 12-year-old costs ₹60; the 4-year-old enters free. Planetarium tickets add ₹80 per person, so the total is ₹540 for the three paid visitors.",
   "relevant": false
 }
 ```
 
-The ticket answer and the T-rex answer passed: both fit the question and the cards. (Our re-run on 26 November: the
-ticket answer passed and the broad question failed again. The T-rex answer came out vaguer, "I can't answer that
-question, as I don't know if we have a T-rex at the museum. However, we do have a cast of the skull of Rajasaurus",
-and the judge said **false**. Same question, different answer, different verdict.) The third did not, and the judge
-was right: "Which exhibits do you have?" got the useless refusal you met in chapter 14, and the judge flagged it. That
-is the point of a judge: it reads every answer, so a pattern of bad answers shows up in a count, not in a complaint
-from the director.
+**The bill is wrong, and the judge saw it.** Two adults pay 240 rupees, the girl 60, the boy nothing. The planetarium costs 80 rupees for
+each of the four: 320. Together that is **620 rupees**, not 540. The answer looks so good: friendly, with the right prices from the card,
+and a clear total. A visitor would believe it. (You met this fault in chapter 7, with the bill for a school group, and the repair is the
+same: let Java do the sum, in a tool.)
 
-Note what the judge cannot tell you: why. Was the card missing, the retrieval wrong, or the model's reading poor? The
-retrieval report answers the first two; for the third, you read the answer yourself.
+**The opening hours got `true`.** The answer helps nobody. But it is in line with what the model received, and that was nothing. The judge
+cannot see what the search missed. Your retrieval report can. That is why you need both measurements.
+:::
+
+:::step{type=concept title="How far can you trust the judge?"}
+A judge is a model too, so test it. We asked five questions ten times each, and read all 50 answers ourselves:
+
+| Question | Atlas's ten answers | The judge said NO |
+|---|---|---|
+| How much is a ticket for a child? | all right | 0 times |
+| Do you have a T-rex? | all honest: "I can't tell", and the Rajasaurus | 0 times |
+| When do you open? | ten times "I don't know" | 0 times |
+| The family with the planetarium | all wrong: 540, 640 or 680 rupees | 6 times |
+| Is the planetarium free for children under 5? | all right: the card does not say | 4 times |
+
+So this judge
+
+- **finds real faults**: six of the ten wrong bills;
+- **misses some**: the other four wrong bills passed;
+- **raises false alarms**: four good answers were marked as bad.
+
+One verdict proves nothing, in either direction. Many verdicts are useful. Judge a few hundred answers before and after a change, and
+compare the two counts. And let a person read the answers with a NO first: that is where the faults are most likely.
+
+It costs little. The verdict on the ticket answer took 160 tokens in and 4 out, about $0.00002. Many teams pay for a stronger model as the
+judge, and keep the cheap one for the answers.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 You run `/eval/retrieval` twice in a row, without changing anything. Will the numbers be the same?
 :::
-- [x] Yes: embeddings and similarity search have no randomness
-- [ ] No: models are random
-- [ ] Only if the temperature is 0
+- [ ] No: the model words every answer in a new way
+- [ ] Only when the temperature of the model is 0
+- [x] Yes: no model writes anything here
 :::explain
-Embedding models do not sample (chapter 11), and the search is plain arithmetic, so retrieval evaluation is
-repeatable. Judged answers are not: the answer and the judge are both generated. Run judges over many questions and
-read the rate, not a single verdict.
+The questions go to the embedding model, and the rest is plain arithmetic. An embedding model does not pick its words by chance, so you can
+repeat this measurement. Judged answers are different: a model writes the answer, and a model writes the verdict. There you ask many times
+and read the rate.
 :::
 :::
 
@@ -213,12 +341,12 @@ read the rate, not a single verdict.
 :::question
 Why does the judge get a fresh `ChatClient.builder(model)` instead of Atlas's ChatClient?
 :::
-- [ ] Atlas's ChatClient is too slow
-- [x] Atlas's carries its own system prompt and RAG advisor, which would change the judge's question
-- [ ] Evaluators cannot use a ChatClient
+- [x] Atlas's client would change what the judge reads
+- [ ] Atlas's client can answer only one question at a time
+- [ ] An evaluator does not work with a client that has a system prompt
 :::explain
-A judge should see exactly the grading prompt. Atlas's advisors would add a system prompt about the museum and
-retrieved cards about the grading text itself. Many teams even use a different, stronger model as the judge.
+A judge should read the grading prompt and nothing else. Atlas's client would put "You are Atlas, the friendly visitor guide" in front, and
+its advisor would search the museum's cards for the text of the grading prompt itself.
 :::
 :::
 
@@ -226,12 +354,12 @@ retrieved cards about the grading text itself. Many teams even use a different, 
 :::question
 Atlas answers a question wrongly in the lobby. What should happen to that question?
 :::
-- [ ] Nothing: models make mistakes
-- [x] Add it to the golden set, fix the cause, and keep it there so the mistake is caught if it ever comes back
-- [ ] Remove the card it used
+- [ ] Nothing: a model makes mistakes now and then, and nobody can change that
+- [x] It joins the golden set, and stays there
+- [ ] Its card is taken out of the store, so that the mistake cannot happen again
 :::explain
-That is how a golden set grows into a safety net: every real failure becomes a test. The same habit as writing a test
-for every bug in ordinary code.
+Then you repair the cause, and the golden set shows that the repair works, today and after every later change. It is the same habit as
+writing a test for every bug in ordinary code.
 :::
 :::
 
@@ -244,7 +372,8 @@ release, on a bigger set.
 irrelevant chunks come along. For answers: faithfulness (every claim is in the context), completeness, tone, length.
 
 **Custom judges.** `RelevancyEvaluator.builder().promptTemplate(...)` takes your own grading prompt; a judge for
-Atlas could check "suitable for a ten-year-old" as well.
+Atlas could check "suitable for a ten-year-old" as well, or "does it answer the visitor's question?", which would catch the useless
+"I don't know".
 
 **Fact checking with small models.** `FactCheckingEvaluator` was designed for small, cheap judge models trained only
 to say whether a document supports a claim, like Bespoke-MiniCheck, which runs locally with Ollama.
@@ -254,13 +383,13 @@ to say whether a document supports a claim, like Bespoke-MiniCheck, which runs l
 You can now:
 
 - explain why AI features need evaluation, and the two places a RAG answer can fail;
-- build a golden set, and measure retrieval with a hit rate that is exact and almost free;
-- use a model as a judge with Spring AI's `RelevancyEvaluator`, on its own ChatClient;
+- build a golden set, measure retrieval with a hit rate, change one thing, and measure again;
+- use a model as a judge with Spring AI's `RelevancyEvaluator`, on its own ChatClient, and say how far you trust it;
 - treat every real failure as a new golden question.
 
 Next, chapter 17: guardrails, for the questions Atlas should never answer, and the ones that try to trick it.
 
 :::photo{src="/lesson-images/spring-ai/springai-16-notes.webp" alt="Sketchnote, Is Atlas right? (golden questions and a judge model): Measure two things: does the search find the right card, and is the answer right? Run both after every change. The flow: 15 golden questions, Search: top 3, 10 hits, 5 misses, Judge: YES or NO. What we measured: retrieval gave 10 of 15, the same every run; the judge passed the ticket answer; the T-rex answer passed once, failed once; every real mistake joins the golden set." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. The verdicts on it came from an older model.
 :::
 :::

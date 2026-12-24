@@ -18,7 +18,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.Base64;
+
+import javax.imageio.ImageIO;
 
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -71,8 +76,32 @@ class Ch15Check {
     /** A tiny, valid PNG picture (one pixel). */
     static final byte[] PNG = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
 
+    /** A photo of 1600 by 1200 pixels, as a JPEG. */
+    static byte[] bigPhoto() throws Exception {
+        var out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1600, 1200, BufferedImage.TYPE_INT_RGB), "jpg", out);
+        return out.toByteArray();
+    }
+
+    /** The longer side, in pixels, of the picture that travelled to the model in this request (0 when there is none). */
+    static int longerSide(JsonNode request) throws Exception {
+        for (JsonNode m : request.path("messages")) {
+            for (JsonNode p : m.path("content")) {
+                String url = p.path("image_url").path("url").asString("");
+                if (!url.startsWith("data:image/")) continue;
+                BufferedImage picture = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(url.substring(url.indexOf(',') + 1))));
+                return picture == null ? 0 : Math.max(picture.getWidth(), picture.getHeight());
+            }
+        }
+        return 0;
+    }
+
     String send(String path, String... params) throws Exception {
-        var req = multipart(path).file(new MockMultipartFile("image", "photo.png", "image/png", PNG));
+        return send(PNG, path, params);
+    }
+
+    String send(byte[] photo, String path, String... params) throws Exception {
+        var req = multipart(path).file(new MockMultipartFile("image", "photo", "application/octet-stream", photo));
         for (int i = 0; i + 1 < params.length; i += 2) req.param(params[i], params[i + 1]);
         return mvc.perform(req).andReturn().getResponse().getContentAsString();
     }
@@ -96,7 +125,7 @@ class Ch15Check {
             String answer = send("/look", "q", "What is this exhibit?");
             JsonNode req = AI.chat(-1);
             if (!hasPicture(req)) {
-                R.fail("image_question", "the question reached the model without the picture. Put both in one user message: .user(u -> u.text(q).media(type, picture)).");
+                R.fail("image_question", "the question reached the model without the picture. Put both into one user message: the user spec takes a text and media.");
                 return;
             }
             if (!text(req, "user").contains("What is this exhibit?")) {
@@ -105,6 +134,12 @@ class Ch15Check {
             }
             if (!answer.contains("Foucault pendulum")) {
                 R.fail("image_question", "return the model's answer.", "A brass ball on a long wire: the Foucault pendulum.", cut(answer));
+                return;
+            }
+            send(bigPhoto(), "/look", "q", "What is this exhibit?");
+            int side = longerSide(AI.chat(-1));
+            if (side > 1024) {
+                R.fail("image_question", "the visitor's original photo went to the model. Send picture, the small copy: it costs far fewer tokens.", "at most 1024 pixels wide", side + " pixels wide");
                 return;
             }
             R.pass("image_question", "The question and the picture travelled together in one message, as a data URL: Atlas can see.");
@@ -123,7 +158,7 @@ class Ch15Check {
             }
             JsonNode req = AI.chat(-1);
             if (!hasPicture(req)) {
-                R.fail("exhibit_from_photo", "the model was asked without the picture: add .media(type, picture) to the user message.");
+                R.fail("exhibit_from_photo", "the model was asked without the picture. The user message needs both: the question and the picture.");
                 return;
             }
             String user = text(req, "user");
@@ -131,8 +166,18 @@ class Ch15Check {
                 R.fail("exhibit_from_photo", "the question should list every name in EXHIBITS, so the model picks one of the museum's own exhibits.", "a question listing Foucault pendulum, ..., Solar tree", cut(user));
                 return;
             }
+            if (!user.toLowerCase().contains("none")) {
+                R.fail("exhibit_from_photo", "the question does not say what to answer for a photo of something else. Ask for the word none in that case, so that the website can rely on it.", "a question that offers the answer none", cut(user));
+                return;
+            }
             if (!"Prism room".equals(r.path("exhibit").asString(""))) {
-                R.fail("exhibit_from_photo", "return the model's answer as a Sighting, with .entity(Sighting.class).", "{\"exhibit\":\"Prism room\", ...}", cut(r.toString()));
+                R.fail("exhibit_from_photo", "return the model's answer as a Sighting: the chain can end with entity(...) and the class of a record.", "{\"exhibit\":\"Prism room\", ...}", cut(r.toString()));
+                return;
+            }
+            send(bigPhoto(), "/identify");
+            int side = longerSide(AI.chat(-1));
+            if (side > 1024) {
+                R.fail("exhibit_from_photo", "the visitor's original photo went to the model. Send picture, the small copy: it costs far fewer tokens.", "at most 1024 pixels wide", side + " pixels wide");
                 return;
             }
             R.pass("exhibit_from_photo", "A photo in, a Sighting out: the exhibit's name, from the museum's own list, and the clue that gave it away.");

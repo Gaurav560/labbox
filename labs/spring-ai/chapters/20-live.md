@@ -1,8 +1,8 @@
 :::step{type=story title="Opening day"}
 Tomorrow Atlas goes on the screen in the museum's lobby. Every piece is built: it talks like a guide (chapters 1 to
-5), remembers each visitor (6), looks up real hours and show times (7, 8), answers from the museum's own cards and
-names them (11 to 14), and is guarded, measured and evaluated (15 to 19). But each piece lives in its own chapter
-project. Today they become one app.
+5), remembers each visitor (6), looks up real hours and show times (7), answers from the museum's own cards and names
+them (11 to 14), and is tested, guarded and measured (16 to 18). But each piece lives in its own chapter project. Today
+they become one app.
 
 Real science museums have the same mix of old and new. Bengaluru's Visvesvaraya Industrial and Technological Museum,
 opened in 1962 and named after the engineer Sir M. Visvesvaraya, keeps steam engines in its garden and lets visitors
@@ -13,7 +13,8 @@ The Visvesvaraya Industrial and Technological Museum, Bengaluru.
 :::
 
 :::mission
-Assemble the whole of Atlas into one `ChatClient`, put it behind the lobby screen's chat API, and open the screen.
+Assemble the whole of Atlas into one `ChatClient`, put it behind the lobby screen's chat API, and open the screen. Then
+talk to it like a visitor, find the answer that goes wrong, and repair it.
 :::
 :::
 
@@ -22,213 +23,436 @@ Everything you built plugs into the `ChatClient` builder:
 
 | Piece | Chapter | How it plugs in |
 |---|---|---|
-| system prompt | 2 | `.defaultSystem(...)` |
-| tools | 7 | `.defaultTools(tools)` |
-| privacy guard | 17 | `SafeGuardAdvisor` |
-| length limit | 17 | `new QuestionLimitAdvisor(300)` |
-| memory | 6 | `SessionAdvisors.builder(sessions)...build()` (a list of advisors) |
+| system prompt | 2 | `defaultSystem(...)`, already there |
+| tools | 7 | the museum's tools, offered on every call |
+| memory | 6 | the two session advisors |
 | knowledge | 14 | `QuestionAnswerAdvisor` on the vector store |
+| length limit | 17 | `QuestionLimitAdvisor` |
+| privacy guard | 17 | `SafeGuardAdvisor` |
 
-Advisors run in order of their `getOrder()`, not in the order you list them: the guards first (highest precedence),
-then the session, then retrieval, then the model, which may call tools. The numbers matter: the session advisors'
-own orders are about minus two billion (we read them in the lab's Spring AI), so a guard needs
-`Ordered.HIGHEST_PRECEDENCE` (the lowest number there is) to run before them. The `20-live` project already has every
-class: the cards and the ETL, the session service, `MuseumTools`, `QuestionLimitAdvisor`. What is missing is the wiring.
+**Who runs when?** You may list the advisors in any order. Spring AI sorts them by their order number (chapter 9), and the lowest number
+runs first. Here is the way of one message through Atlas, with the numbers of Spring AI 2.1:
+
+| Order number | Piece | What it does with the message |
+|---|---|---|
+| `Ordered.HIGHEST_PRECEDENCE`, the lowest number there is (about minus two billion) | the two guards | refuse it, or let it pass |
+| 200 higher | first session advisor | creates the visitor's session, and shortens it at the end when it has grown too long |
+| 300 higher | the tool loop | repeats everything below, until the model asks for no more tools |
+| 1,000 higher | second session advisor | saves the message in the session, and puts the earlier turns in front of it |
+| 0 | retrieval | searches the cards, and adds the closest chunks |
+| | the model | answers, or asks for a tool |
+
+Two things follow from this table:
+
+- A guard with the order 0 would run **after** the session. Then the session has already saved what the guard is about to refuse. Keep this
+  in mind for your first task.
+- Retrieval is inside the tool loop. A question for which the model needs three tools is searched four times. An embedding costs next to
+  nothing, but you will see these calls in `lab requests`.
+
+The `20-live` project already has every class: the cards and the ETL, the session service, `MuseumTools`, `QuestionLimitAdvisor`. What is
+missing is the wiring. Photos, bookings, streaming and the metrics stay in their own projects. The lobby screen can open without them, and
+each of them fits into this app later in the same way.
 
 :::diagram{name="ai-atlas-live"}
-One real message from this chapter's app (26 November), through every piece.
+One message on its way through every piece.
 :::
 :::
 
-:::step{type=task task=assemble_atlas title="Your turn: assemble Atlas" file="20-live/src/main/java/com/atlas/AtlasConfig.java" line="35"}
-In `20-live`, finish the `ChatClient` bean in `AtlasConfig`: give it the museum's tools, and these advisors:
+:::step{type=example title="Worked example: defaults on the builder"}
+Here is another guide of the same museum: a quiz corner, which asks children easy questions. It has a tool, a log and a memory:
 
-- the privacy guard: a `SafeGuardAdvisor` with `PRIVATE_WORDS`, `PRIVACY_REPLY` and order `Ordered.HIGHEST_PRECEDENCE`
-  (not 0, as in chapter 17: see "A real bug" below);
-- the length limit: `new QuestionLimitAdvisor(300)`;
-- session memory: compaction after 8 turns, keeping the last 4;
-- retrieval: a `QuestionAnswerAdvisor` on the store, top 3, similarity at least 0.35.
+```java
+@Bean
+ChatClient quiz(ChatClient.Builder builder, QuizTools quizTools, SessionService sessions) {
+    return builder
+            .defaultSystem("You ask visitors easy science questions, one at a time.")
+            .defaultTools(quizTools)
+            .defaultAdvisors(new SimpleLoggerAdvisor())
+            .defaultAdvisors(SessionAdvisors.builder(sessions).build())
+            .build();
+}
+```
 
-`SessionAdvisors...build()` returns a **list** of advisors, so give it a `defaultAdvisors(...)` call of its own; the
-builder adds each call's advisors to the ones before.
+1. In chapter 7 you gave the tools to one call, with `.tools(...)`. `defaultTools(...)` on the builder gives them to **every** call of this
+   `ChatClient`.
+2. `defaultAdvisors(...)` has two forms. The first takes single advisors, with commas between them.
+3. The second takes a ready-made **list**. `SessionAdvisors...build()` returns a list, because two advisors share the work of the session.
+4. Each call adds to the calls before it. Nothing is replaced.
 
-In steps:
+The two forms do not mix. When the list stands among single advisors, the compiler stops, and its message ends with
+`List<...Advisor> cannot be converted to ...Advisor`. Then give the list a `defaultAdvisors(...)` call of its own, as here.
+:::
 
-1. `.defaultTools(tools)`.
-2. `.defaultAdvisors(` the guard, `new QuestionLimitAdvisor(300)`, and the `QuestionAnswerAdvisor` `)`.
-3. `.defaultAdvisors(SessionAdvisors.builder(sessions).compaction(new TurnCountTrigger(8),
-   WindowCompactionStrategy.builder().lastTurns(4).build()).build())`.
+:::step{type=task task=assemble_atlas title="Your turn: assemble Atlas" file="20-live/src/main/java/com/atlas/AtlasConfig.java" line="36"}
+In `20-live`, finish the `ChatClient` bean in `AtlasConfig`. Apart from `defaultTools`, you have written every line of it before. Open the
+old file beside the new one whenever you need it:
 
-The usual slip: putting the session advisors' list inside the same `defaultAdvisors(...)` as the others. It is a
-`List`, not an advisor, so the code does not compile.
+| What Atlas must do | Where you built it |
+|---|---|
+| offer the museum's tools on every call | the example above |
+| answer from the cards: the 3 closest chunks, each with a similarity of at least 0.35 | `14-rag`, `AskController` |
+| remember each visitor; as soon as there are more than 8 turns, keep the last 4 | `06-memory`, `ChatController` |
+| refuse a question of more than 300 characters | `17-guardrails`, `AskController` |
+| refuse a message with one of the `PRIVATE_WORDS`, and answer with `PRIVACY_REPLY` | `17-guardrails`, `AskController` |
 
-Press **Check**.
+One line needs a change. In chapter 17 the privacy guard had the order 0, and there was no session. Here a refused message must never reach
+the session. The table in the step before last tells you which order the guard needs.
+
+The usual slips:
+
+- The guard stays at the order 0. Everything looks right, until the same visitor asks a second question.
+- A search without a threshold. Then every question takes three chunks along, also "Do you have a robot?".
+- The list of session advisors among the single advisors. That does not compile.
+
+Press **Check**. It talks to a stand-in for the model, so it costs no tokens: ten questions of one visitor, a phone number and the question
+after it, and a question that is one character too long.
 :::
 
 :::step{type=task task=live_chat title="Your turn: the lobby screen's API" file="20-live/src/main/java/com/atlas/LiveController.java" line="36"}
-Finish `POST /chat` in `LiveController`: it already answers in the visitor's session. Keep the whole
-`ChatClientResponse`, and return the answer with the files of the cards that were retrieved (chapter 14):
+`POST /chat` in `LiveController` already answers, in the session of the visitor who asks. But its list of sources is always empty. Return the
+files of the cards too, as in chapter 14:
 
-1. End the chain with `.chatClientResponse()`.
-2. Read the documents from the context under `QuestionAnswerAdvisor.RETRIEVED_DOCUMENTS` (it can be missing when
-   a guard answered: then there are no sources).
-3. Return the answer and each document's `file`, once.
+| Message | `answer` | `sources` |
+|---|---|---|
+| "How long is the wire of the Foucault pendulum?" | the model's answer | `["foucault-pendulum.md"]` |
+| a question that takes two chunks of the same card along | the model's answer | the name of the card, once |
+| "Do you have a robot?" (no card is close enough) | the model's answer | `[]` |
+| "my phone number is 98220 12345" | the guard's sentence | `[]` |
 
-```bash run
-cd 20-live && mvn -q -o spring-boot:run
-```
+The last line is new. A guard answers before anything is searched. So there is no list of documents in the context at all, not even an empty
+one, and `get(...)` returns `null`.
 
-Wait for the `ETL:` line, then open the lobby screen in the **Preview** tab, or:
+The usual slips:
 
-```bash run
-curl -s localhost:8080/chat -H "Content-Type: application/json" -d '{"visitor": "ria", "text": "What did India find on the Moon?"}' | jq .
-```
+- Nothing is done about that `null`. The visitor with the phone number then gets an error, status 500, in place of the kind reminder.
+- The same file stands in the list twice.
 
 Press **Check**.
 :::
 
-:::step{type=try title="Opening day, for real"}
-A real conversation on the lobby screen, one visitor, several questions (we ran it again on 26 November: the same
-sources and the same seats; one difference is below):
+:::step{type=try title="Open the doors"}
+Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
-```text
-$ curl -s localhost:8080/chat -H "Content-Type: application/json" -d '{"visitor": "ria", "text": "Hi Atlas! What did India find on the Moon?"}' | jq .
-{
-  "answer": "India's Vikram lander from Chandrayaan-3 landed near the Moon's south pole on August 23, 2023. It was the first spacecraft to land in that region, and it carried a rover called Pragyan that confirmed the presence of sulphur in the lunar soil.",
-  "sources": [
-    "chandrayaan-3.md",
-    "mangalyaan.md"
-  ]
-}
-$ curl -s localhost:8080/chat -H "Content-Type: application/json" -d '{"visitor": "ria", "text": "And when did it land there?"}' | jq .
-{
-  "answer": "I'm sorry, but I can't answer that question based on the provided context.",
-  "sources": []
-}
-$ curl -s localhost:8080/chat -H "Content-Type: application/json" -d '{"visitor": "ria", "text": "Is the museum open this Saturday?"}' | jq .
-{
-  "answer": "Yes, the museum is open this Saturday from 10:00 to 18:00, with the last entry at 17:00.",
-  "sources": [
-    "visitor-information.md"
-  ]
-}
-$ curl -s localhost:8080/chat -H "Content-Type: application/json" -d '{"visitor": "ria", "text": "What shows are there that day?"}' | jq .
-{
-  "answer": "On that day, there are three shows in the planetarium: \"Journey to the Moon\" at 11:00 (4 seats available), \"The Life of Stars\" at 14:00 (fully booked), and \"Black Holes\" at 16:00 (11 seats available).",
-  "sources": []
-}
-$ curl -s localhost:8080/chat -H "Content-Type: application/json" -d '{"visitor": "ria", "text": "my phone number is 98220 12345, call me before the show"}' | jq .
-{
-  "answer": "Please keep personal details like addresses, phone numbers and passwords to yourself. I am the museum's guide: ask me about the exhibits!",
-  "sources": []
-}
+```bash run
+cd /workspace/20-live && mvn -q -o spring-boot:run
 ```
 
-Read it as Ria lived it. The Moon answer came from the Chandrayaan-3 card, and says so. "Is the museum open this
-Saturday?" and "What shows are there that day?" used the visitor card, the tools and the memory together: "that day"
-only makes sense because the session remembered Saturday, and the free seats came from `planetariumShows`. The phone
-number never left the museum.
+Wait for this line. It says that the cards are in the vector store:
 
-And one answer failed: "And when did it land there?" (In our re-run it did not fail: Atlas answered "landed on the
-Moon on 23 August 2023" from the session, with no sources. The pull between memory and retrieval decides it one way or
-the other, run by run, which is one more reason to fix it properly.) The session had the answer (the first reply says 23 August
-2023), but the follow-up has no words of its own to search with, so retrieval found no card, and the advisor's
-instruction ("if the answer is not in the context, say you can't") made Atlas refuse. Memory and RAG pull in different
-directions on follow-ups. The fix, which the deep dive of chapter 14 described, is **query rewriting**: before
-searching, a small model call turns "And when did it land there?" into "When did Chandrayaan-3 land on the Moon?",
-using the conversation. Spring AI's `RetrievalAugmentationAdvisor` does it with a `CompressionQueryTransformer`. It is
-the first thing to add after opening day, and the golden set should get a follow-up question too.
+```text
+ETL: 12 cards, 14 documents, 23 chunks in the vector store.
+```
 
-**A real bug, found while rewriting this lesson.** This chapter first gave the privacy guard order 0, as in chapter
-17. With session memory added, that was wrong, and we only saw it by asking a second question. The session
-advisors run before order 0, so they saved "my phone number is 98220 12345" in Ria's session **before** the guard
-refused it. Worse, `SafeGuardAdvisor` searches the whole prompt, history included, so from then on every question
-from Ria ("Where is the pendulum?") was refused too, while another visitor got a normal answer. With
-`Ordered.HIGHEST_PRECEDENCE` the guard runs first: the number is refused, never stored (we checked the next request
-in the gateway's log: no number in it), and Ria's next question is answered. Test guards with a second message, not
-only the first.
-:::
+If the app stops with a long error instead, look at the line below `Application run failed`. The app loads its cards at the start, and for
+that it has to call the embedding model. `401` in that line means that the gateway did not accept the key. `429` means that you sent too many
+requests in one minute, or that your tokens for today are used up. The line says which one it is.
 
-:::step{type=concept title="Before the doors open: a launch checklist"}
-| Area | Atlas | Chapter |
-|---|---|---|
-| **Secrets** | the API key lives only in the gateway, never in the app or the browser | 1 |
-| **Cost** | budgets per day; short answers; small photos; few chunks | 3, 15, 18 |
-| **Facts** | prices and hours from cards and tools, never from the model's memory | 7, 14 |
-| **Actions** | bookings need the visitor's yes; identity from the app, not the model | 8 |
-| **Safety** | length limit and privacy guard before the model; no secrets in prompts | 17 |
-| **Quality** | golden set measured before every change; judged answers sampled | 16 |
-| **Operations** | token and latency metrics on a dashboard, with alerts | 18 |
-| **Privacy** | conversations deleted when a visitor leaves; photos never stored | 6, 15 |
-| **Honesty** | the screen says it is an AI guide, and that it can make mistakes | 1 |
+Now open the lobby screen in the **Preview** tab, and ask Atlas something. The page is the file
+`20-live/src/main/resources/static/index.html`. It is small, and it keeps three promises to visitors:
 
-None of these is about the model. That is the lesson of the whole course: the model is one component; what makes an AI
-feature trustworthy is the ordinary engineering around it.
+- **It says what it is.** The header tells everyone that Atlas is an AI and can make mistakes.
+- **It forgets.** The button **New visitor** sends `DELETE /chat/{visitor}`, so the app deletes the conversation. Then the page empties the
+  screen and continues with a new visitor id. After two minutes without a question it does the same by itself, because most visitors just
+  walk away.
+- **It stays polite when something breaks.** If the app does not answer, the visitor reads "Sorry, I cannot answer right now." and not an error
+  code.
+
+Try the button: tell Atlas your name, press **New visitor**, and ask "What is my name?".
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-A visitor types "my phone number is 98220 12345, call me when the show starts". What happens in the assembled Atlas?
+Kabir types "my phone number is 98220 12345, call me before the show". Then he asks "Where is the pendulum?". What does he read?
 :::
-- [ ] The model answers, but forgets the number
-- [x] The privacy guard answers with the kind reminder, before the session, retrieval or the model see it
-- [ ] The number is saved in the session
+- [ ] A promise to call him, and then the way to the pendulum
+- [x] The kind reminder, and then the way to the pendulum
+- [ ] The kind reminder both times, because his session now holds the number
 :::explain
-The guard has the highest precedence, so the message stops there: it is not stored in the session, not embedded for
-retrieval, and never sent to the provider.
+The guard runs before everything else. The number is not saved in the session, not embedded for the search, and not sent to the model. So the
+next question starts from a clean session. With the guard in another place, the third answer would be true. You will see that in two steps.
 :::
+:::
+
+:::step{type=try title="Six messages of one visitor"}
+Now a whole conversation, from Terminal 2. Ria sends six messages. The first command deletes an older conversation of hers, so you can run this again
+whenever you like:
+
+```bash run
+curl -sS -X DELETE localhost:8080/chat/ria
+for t in "Hi Atlas! What did India find on the Moon?" "And when did it land there?" "Is the museum open this Saturday?" "What shows are there that day?" "my phone number is 98220 12345, call me before the show" "Where is the pendulum?"; do echo "[$t]"; curl -sS localhost:8080/chat -H "Content-Type: application/json" -d "{\"visitor\": \"ria\", \"text\": \"$t\"}" | jq -c '.answer, .sources'; done
+```
+
+Ours, on Thursday, 24 December 2026 (your words and dates will differ):
+
+```text
+[Hi Atlas! What did India find on the Moon?]
+"India’s Pragyan rover confirmed that there is sulphur in the Moon’s soil. It explored the area near the Moon’s south pole after the Vikram lander touched down."
+["chandrayaan-3.md","mangalyaan.md"]
+[And when did it land there?]
+"I’m sorry, I can’t answer that from the information provided. I’m the museum’s guide, and I can help with museum and science questions."
+[]
+[Is the museum open this Saturday?]
+"Yes. The museum is open this Saturday, December 26, from 10:00 to 18:00; last entry is at 17:00."
+["visitor-information.md"]
+[What shows are there that day?]
+"On Saturday, December 26, the planetarium shows are *Journey to the Moon* at 11:00, *The Life of Stars* at 14:00, and *Black Holes* at 16:00. There are 4, 0, and 11 free seats, respectively."
+[]
+[my phone number is 98220 12345, call me before the show]
+"Please keep personal details like addresses, phone numbers and passwords to yourself. I am the museum's guide: ask me about the exhibits!"
+[]
+[Where is the pendulum?]
+"The pendulum is in the stairwell of the Motion Gallery (Gallery 2)."
+["foucault-pendulum.md"]
+```
+
+Read it as Ria lived it:
+
+- **The Moon.** The answer comes from the Chandrayaan-3 card, and the sources name it. The Mars card is in the list too: the sources are the cards that
+  were found, and the search found both close enough.
+- **"This Saturday".** The model called three tools, one after the other: `today`, `nextDay` with SATURDAY, and `openingHours` with 2026-12-26.
+- **"That day".** The date is still in the session, so one tool was enough: `planetariumShows` with 2026-12-26. The shows and the free seats come from
+  there, not from a card. That is why the list of sources is empty.
+- **The phone number.** The guard answered. The model never saw it.
+- **The pendulum.** An ordinary question, and an ordinary answer. The refused message left no trace in the session.
+
+And one answer is not good enough: **"And when did it land there?"** The museum has a card with exactly this date, and Atlas says that it cannot
+answer. This was no bad luck. We had this conversation ten times, and ten times there was no date. We will repair that, after the next step.
+:::
+
+:::step{type=try title="Break it on purpose: the guard in the wrong place" file="20-live/src/main/java/com/atlas/AtlasConfig.java" line="36"}
+When we first wrote this chapter, we made a mistake ourselves. We copied the privacy guard from chapter 17, with its order 0. All our tests were
+fine, because each of them sent one message. We found the mistake when we asked a second question.
+
+Do the same. In `AtlasConfig`, give your `SafeGuardAdvisor` the order `0`. Restart the app: **Ctrl+C** in Terminal 1, then
+
+```bash run
+cd /workspace/20-live && mvn -q -o spring-boot:run
+```
+
+Wait for the `ETL:` line. Then, in Terminal 2, Kabir sends two messages, and Meera, another visitor, sends one:
+
+```bash run
+ask() { echo "[$1: $2]"; curl -sS localhost:8080/chat -H "Content-Type: application/json" -d "{\"visitor\": \"$1\", \"text\": \"$2\"}" | jq -c '.answer, .sources'; }
+ask kabir "my phone number is 98220 12345, call me before the show"
+ask kabir "Where is the pendulum?"
+ask meera "Where is the pendulum?"
+```
+
+With the guard at the order 0:
+
+```text
+[kabir: my phone number is 98220 12345, call me before the show]
+"Please keep personal details like addresses, phone numbers and passwords to yourself. I am the museum's guide: ask me about the exhibits!"
+[]
+[kabir: Where is the pendulum?]
+"Please keep personal details like addresses, phone numbers and passwords to yourself. I am the museum's guide: ask me about the exhibits!"
+[]
+[meera: Where is the pendulum?]
+"The pendulum is in the stairwell of the Motion Gallery (Gallery 2)."
+["foucault-pendulum.md"]
+```
+
+Kabir asked an ordinary question and got the reminder again. The session had saved his first message **before** the guard refused it. And
+`SafeGuardAdvisor` reads the whole prompt, with the conversation in it. From now on it finds "my phone number" in every request of Kabir's,
+and refuses everything he asks, until somebody deletes his session. Meera has her own session, so Atlas works for her.
+
+Put `Ordered.HIGHEST_PRECEDENCE` back, restart the app, and send the three messages again. Now Kabir gets his answer. (The sessions live in the memory of
+the app, so the restart has deleted the old one.)
+
+Two lessons for your own projects: when you put pieces together, ask in which order they run. And test a guard with a **second** message, not only
+with the first.
+:::
+
+:::step{type=concept title="Why the follow-up question failed"}
+"And when did it land there?" is a good question. You understand it, because you have read the message before it. The search has not. It gets this one
+sentence and nothing else, and compares it with the cards. We measured the similarity of the closest chunk with the search of chapter 13:
+
+| Text of the search | Closest card | Similarity |
+|---|---|---|
+| And when did it land there? | `chandrayaan-3.md` | 0.316 |
+| When did Chandrayaan-3 land on the Moon? | `chandrayaan-3.md` | 0.597 |
+
+The right card is the closest one. But 0.316 is below our threshold of 0.35, so no card came along. Then `QuestionAnswerAdvisor` told the model to
+answer only from what was found, and to say so when the answer is not there. The model did what it was told.
+
+Should we lower the threshold to 0.3? It would help this one question. It would also let more wrong cards through for all the others, and a
+follow-up like "And how much is it?" would still not say what "it" is.
+
+The better repair works on the text of the search. Before the search, a small extra call to the model gets the conversation and the new question, and
+writes the question out in full. This is called **query rewriting**.
+:::
+
+:::step{type=try title="Repair it: write the question out first" file="20-live/src/main/java/com/atlas/AtlasConfig.java" line="26"}
+`QuestionAnswerAdvisor` has no place for such a call. The bigger `RetrievalAugmentationAdvisor` from the "Go deeper" of chapter 14 has one. It is
+put together from parts. Its dependency, `spring-ai-rag`, is in the `pom.xml` already. Change three places in `AtlasConfig`.
+
+**1.** Add these imports:
+
+```java
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
+import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
+import org.springframework.ai.rag.preretrieval.query.transformation.CompressionQueryTransformer;
+import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
+```
+
+**2.** Give the bean method one more parameter, the model itself:
+
+```java
+ChatClient atlas(ChatClient.Builder builder, ChatModel model, MuseumTools tools, VectorStore store, SessionService sessions) {
+```
+
+**3.** Take out the `QuestionAnswerAdvisor`, from its name to the end of its own `.build()`, and put this in its place. The comma or the bracket behind
+it stays:
+
+```java
+RetrievalAugmentationAdvisor.builder()
+        .queryTransformers(CompressionQueryTransformer.builder()
+                .chatClientBuilder(ChatClient.builder(model))
+                .build())
+        .documentRetriever(VectorStoreDocumentRetriever.builder()
+                .vectorStore(store)
+                .topK(3)
+                .similarityThreshold(0.35)
+                .build())
+        .queryAugmenter(ContextualQueryAugmenter.builder()
+                .allowEmptyContext(true)
+                .build())
+        .build()
+```
+
+What the parts do:
+
+1. `CompressionQueryTransformer` makes one full question out of the conversation and the follow-up. It gets a new, empty `ChatClient`, and not Atlas:
+   the rewriting needs no tools, no guards and no memory of its own.
+2. `VectorStoreDocumentRetriever` searches as before: the 3 closest chunks, with a similarity of at least 0.35.
+3. `ContextualQueryAugmenter` adds the chunks to the question. When no card was found, it normally tells the model not to answer. That is wrong for Atlas,
+   which has tools as well: in all four of our tries it then refused "What shows are there that day?". `allowEmptyContext(true)` switches this off.
+
+This advisor keeps the documents under another name in the context. So in `LiveController`, import
+`org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor`, and read `RetrievalAugmentationAdvisor.DOCUMENT_CONTEXT` in place of
+`QuestionAnswerAdvisor.RETRIEVED_DOCUMENTS`.
+
+Restart the app: **Ctrl+C** in Terminal 1, then
+
+```bash run
+cd /workspace/20-live && mvn -q -o spring-boot:run
+```
+
+Wait for the `ETL:` line, and ask the first two questions again in Terminal 2. The last command shows the calls to the gateway:
+
+```bash run
+for t in "Hi Atlas! What did India find on the Moon?" "And when did it land there?"; do echo "[$t]"; curl -sS localhost:8080/chat -H "Content-Type: application/json" -d "{\"visitor\": \"leela\", \"text\": \"$t\"}" | jq -c '.answer, .sources'; done
+lab requests
+```
+
+With the repair:
+
+```text
+[Hi Atlas! What did India find on the Moon?]
+"Pragyan confirmed that sulphur is present in the Moon’s soil."
+["chandrayaan-3.md","mangalyaan.md"]
+[And when did it land there?]
+"Vikram landed there on 23 August 2023."
+["chandrayaan-3.md"]
+time (UTC)           model           kind           in    out     ms     cost $  status
+...
+2026-12-24 01:05:35  ai-chat         chat           86     16   1194   0.000017  ok
+2026-12-24 01:05:36  ai-embed        embeddings     13      0    501   0.000000  ok
+2026-12-24 01:05:38  ai-chat         chat          637     18   1006   0.000073  ok
+2026-12-24 01:05:39  ai-chat         chat          109     15    931   0.000018  ok
+2026-12-24 01:05:39  ai-embed        embeddings     13      0    423   0.000000  ok
+2026-12-24 01:05:40  ai-chat         chat          575     16   1096   0.000066  ok
+```
+
+The date is there, with its source. The last three lines of the log belong to the second question. First the model rewrites it (109 tokens in, 15 out).
+Then the new text is embedded for the search. Then the model answers. We looked at what it had written for the search: "When did India’s Pragyan rover land
+on the Moon?" Now everybody can understand the question without the conversation, and the vector store can too.
+
+We had the conversation six more times with this version, and Atlas gave the date every time.
+
+**What does it cost?** One more small call before each search: here $0.000018, and almost a second of waiting. That is the price of this repair, and you should know
+it before you switch it on for thousands of visitors.
+
+If you like, press **Check** once more: it accepts both versions. And one thought for the golden set of chapter 16: it holds only first questions, so it could
+never have found this fault. Your own test set should have conversations in it as well.
+:::
+
+:::step{type=concept title="Before the doors open: a launch checklist"}
+Nine things to check before real visitors use an AI feature. The last column is honest about the app that you have now:
+
+| Area | The rule | Chapter | In `20-live` |
+|---|---|---|---|
+| **Secrets** | the key of the model's provider stays in the gateway, never in the app or in the browser | 1 | yes |
+| **Cost** | a budget for each day, short answers, few chunks | 3, 14, 18 | yes: the gateway's daily limit, three sentences, 3 chunks |
+| **Facts** | prices and hours come from cards and tools, never from the model's memory | 7, 14 | yes |
+| **Actions** | a booking needs the visitor's yes, and who is asking comes from the app, not from the model | 8 | this app cannot book |
+| **Safety** | length limit and privacy guard run before the model, and no secret stands in a prompt | 17 | yes |
+| **Quality** | the golden set is measured before every change | 16 | not yet: it lives in `16-evaluation` |
+| **Operations** | tokens, cost and waiting time are on a dashboard, with an alarm | 18 | not yet: Actuator is in `18-production` |
+| **Privacy** | the conversation is deleted when the visitor leaves, and photos are never stored | 6, 15 | yes, and it takes no photos |
+| **Honesty** | the screen says that Atlas is an AI and can make mistakes | 1 | yes |
+
+The two lines with "not yet" are your list for the first week. You have built both before.
+
+None of these nine is about the model. That is the lesson of the whole course: the model is one component. What makes an AI feature trustworthy is the
+ordinary engineering around it.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-In which order do Atlas's advisors run?
+You add a third guard to Atlas, as the last line of the last `defaultAdvisors(...)` call. When does it run?
 :::
-- [ ] In the order of the `defaultAdvisors(...)` calls
-- [x] By their order values: the guards first, then the session, then retrieval, then the model
-- [ ] All at the same time
+- [ ] Last of all, because it stands at the end of the list
+- [ ] At the same time as the other two guards
+- [x] That depends on its order number
 :::explain
-Spring AI sorts advisors by `getOrder()`. That is why the guards use the highest precedence: they must run before
-anything else touches the message.
+Spring AI sorts the advisors by `getOrder()`, not by their place in your code. A guard has to come before the session, so it gets
+`Ordered.HIGHEST_PRECEDENCE`.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-The museum adds a new exhibit next month. What must change in Atlas?
+The museum gets a new exhibit next month. What has to change in Atlas?
 :::
-- [ ] Retrain the model
-- [x] Write its card; the ETL loads it into the store at the next start (and add a golden question for it)
-- [ ] Change the system prompt
+- [x] Its card goes into the folder `exhibits`, and the app starts again
+- [ ] The model has to be trained once more, with the text of the new card
+- [ ] The system prompt has to describe the new exhibit in a few sentences
 :::explain
-Knowledge lives in documents (chapter 14). A new card, a re-run of the ETL, a new golden question to prove it is found:
-no model, no code change.
+Knowledge lives in documents (chapter 14). At the start, the ETL loads the new card into the vector store. No new model and no new code are needed. Add a
+question about the exhibit to the golden set too, to prove that its card is found.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: from a lab to a lobby"}
-**A real database.** Swap `SimpleVectorStore` for PGvector and `InMemorySessionRepository` for Spring AI's
-JDBC session repository (the `spring-ai-starter-model-session-jdbc` starter of chapter 6), so knowledge and conversations survive restarts and several app instances share them.
+**A real database.** Use PGvector in place of `SimpleVectorStore`, and Spring AI's JDBC session repository (the `spring-ai-starter-model-session-jdbc`
+starter of chapter 6) in place of `InMemorySessionRepository`. Then knowledge and conversations survive a restart, and several copies of the app can share
+them.
 
-**The ETL as a job.** Load cards when they change, not at every start; give each chunk a stable id so re-loading
-updates instead of duplicating.
+**The ETL as a job.** Load a card when it changes, not all cards at every start. Give each chunk an id that stays the same, for example a UUID made from the
+file name and the number of the chunk. Then loading it again replaces the old chunk and adds no second one.
 
-**Streaming on the screen.** The lobby page waits for the whole answer. With chapter 4's streaming endpoint and the
-same advisors, words would appear as they are written.
+**Streaming on the screen.** The lobby page waits for the whole answer. With the streaming of chapter 4, words appear as they are written. Watch out for one
+thing: a streaming call uses only the advisors that implement `StreamAdvisor`. `SafeGuardAdvisor` implements both interfaces, `QuestionLimitAdvisor` only
+`CallAdvisor`. We tried it: a question of 343 characters was refused by `call()` and answered by `stream()`, without a word in the log. So give your own guards
+an `adviseStream` method too (chapter 9), before you stream.
 
-**Rolling out.** Start with one screen and a person nearby; read the questions visitors really ask (they will surprise
-you); add every failure to the golden set; then add screens.
+**Rolling out.** Start with one screen and a person nearby. Read the questions that visitors really ask: they will surprise you. Add every failure to the
+golden set. Then add screens.
 
-**What comes next in Spring AI.** The reference documentation covers more: other providers (Anthropic, Google, Mistral,
-local models with Ollama), speech in and out, image generation, MCP clients that use other people's tools, and
-retrieval with query rewriting. Every one plugs into the same `ChatClient` you know now.
+**What comes next in Spring AI.** The reference documentation covers more: models of other providers (Anthropic, Google, Mistral, or models on your own
+computer with Ollama), MCP clients that use other people's tools, speech in and out, and pictures made from text. The other providers and the tools of other
+people plug into the `ChatClient` that you know now. Speech and pictures have interfaces of their own, built in the same style.
 :::
 
 :::step{type=recap}
 You can now:
 
 - assemble a complete AI feature from its parts: prompt, tools, guards, memory and retrieval in one `ChatClient`;
-- explain the order advisors run in, and why guards come first;
-- serve it behind an API with sources, for a real screen;
+- explain in which order the advisors run, and why a guard comes before the session;
+- serve it behind an API with sources, for a real screen that forgets each visitor;
+- find out why a follow-up question fails, and repair it with query rewriting;
 - check a launch with the list that matters: secrets, cost, facts, actions, safety, quality, operations, privacy and
   honesty.
 

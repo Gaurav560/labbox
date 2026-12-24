@@ -45,16 +45,16 @@ So far every user message carried text. In Spring AI a user message can also car
 (and, for some models, sound or video), each with its MIME type:
 
 ```java
-chat.prompt()
-        .user(u -> u.text("What is this exhibit?")
-                .media(MimeTypeUtils.IMAGE_JPEG, picture))
+String words = chat.prompt()
+        .user(u -> u.text("What is written on this sign?")
+                .media(MimeTypeUtils.IMAGE_PNG, signPhoto))
         .call()
         .content();
 ```
 
 1. `.user(u -> ...)` is the same user spec you used for templates in chapter 2.
-2. `.text(...)` is the question; `.media(type, picture)` adds the picture, here a `Resource` holding the bytes.
-3. The answer is still text: models read pictures, but they write words.
+2. `.text(...)` is the question. `.media(type, picture)` adds the picture: its type, and a `Resource` that holds the bytes.
+3. The answer is still text: this model reads pictures, but it writes words.
 
 On the way to OpenAI, Spring AI turns this into one message with **two parts**, the picture travelling inside the JSON
 as a data URL (the bytes in base64):
@@ -62,159 +62,206 @@ as a data URL (the bytes in base64):
 ```json
 {"role": "user", "content": [
   {"type": "text", "text": "What is this exhibit?"},
-  {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD..."}}
+  {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAAQABAAD..."}}
 ]}
 ```
 
 :::diagram{name="ai-vision"}
-The real pendulum photo from this chapter (26 November), with the token counts from the gateway's log.
+A photo and a question, in one message.
 :::
 :::
 
 :::step{type=concept title="What a picture costs"}
-Pictures are not free. The model turns a picture into tokens, like text, and you pay for them. How many? This
-course measured it, through the gateway, with the pendulum photo at 800 by 600 pixels:
+Pictures are not free. The model turns a picture into tokens, like text, and you pay for them. How many? We sent the pendulum photo,
+800 by 600 pixels, with the question "What is this exhibit?", and looked into the gateway's log:
 
 ```text
-$ lab requests
 time (UTC)           model           kind           in    out     ms     cost $  status
-2026-11-22 21:38:38  ai-chat         chat        25596     51   2676   0.003870  ok
+2026-12-23 23:21:01  ai-chat         chat          668     39   3266   0.000086  ok
 ```
 
-**25,596 input tokens** for one photo and a five-word question; the question alone would have been about 30. At
-gpt-4o-mini's price that is about 0.4 US cents a photo: 1,000 visitor photos a day would cost about 4 dollars, every
-day, before Atlas says a word.
+**668 tokens in.** The system prompt and the question are 97 of them. So the photo took 571.
 
-The reason is in OpenAI's rule for pictures: a detailed picture is cut into **tiles of 512 by 512 pixels**, and each
-tile costs a fixed number of tokens. For gpt-4o-mini a picture costs 2,833 tokens, plus 5,667 for each tile. 800 by 600
-pixels needs 2 tiles across and 2 down, 4 tiles: 2,833 + 4 x 5,667 = 25,501, plus the question's own tokens, gives the
-25,596 measured. Shrink the photo so it fits in one tile, and it
-costs about a third (2,833 + 5,667 = 8,500, plus the question):
+OpenAI's rule for its newer models explains the number. The picture is covered with squares of **32 by 32 pixels**, and each square takes
+1.2 tokens. 800 by 600 pixels need 25 squares across and 19 down. That is 475 squares, and 475 x 1.2 = 570. (Our count was one more.) We
+sent the photo at nine sizes, and the rule fitted every time:
 
-```text
-$ lab requests
-time (UTC)           model           kind           in    out     ms     cost $  status
-2026-11-23 00:39:11  ai-chat         chat         8595     42   1529   0.001314  ok
-```
+| Photo | Squares | Tokens for the photo | Cost |
+|---|---|---|---|
+| 4000 x 3000 (a phone) | 125 x 94 | 14,101 | $0.0014 |
+| 1024 x 768 | 32 x 24 | 922 | $0.00009 |
+| 800 x 600 | 25 x 19 | 571 | $0.00006 |
+| 512 x 384 | 16 x 12 | 231 | $0.00002 |
 
-That is why the `15-vision` project already has a small helper, `Photos.shrink(bytes, 512)`, that every endpoint uses
-before sending a photo: the longer side becomes at most 512 pixels, as a JPEG. An exhibit is still easy to recognise
-at that size. (Your lab account's daily budget is 50,000 tokens: about five photos a day, so choose them well.)
+So shrink a photo before you send it. But how far? The model sees less in a small picture. We asked "What is this exhibit?" six times at
+each size:
+
+| Longer side | Named the pendulum |
+|---|---|
+| 512 pixels | 0 of 6 |
+| 640 pixels | 0 of 6 |
+| 768 pixels | 6 of 6 |
+| 1024 pixels | 6 of 6 |
+
+At 512 pixels Atlas said: "I can't identify this exhibit from the photo alone. It looks like a circular instrument with a central
+compass-like design, ..." The cheapest picture is no bargain when the answer is useless.
+
+That is why the `15-vision` project has a small helper, `Photos.shrink(bytes, 1024)`, that every endpoint uses before it sends a photo. The
+longer side becomes at most 1024 pixels, as a JPEG. A photo from a phone then costs about 920 tokens instead of 14,100, fifteen times
+less, and Atlas still sees the pendulum. (Smaller photos stay as they are. Those in this chapter are 800 pixels wide.)
 :::
 
 :::step{type=task task=image_question title="Your turn: a question about a photo" file="15-vision/src/main/java/com/atlas/LookController.java" line="47"}
-In `15-vision`, finish `POST /look`: send the question `q` and the picture together in one user message. The picture
-is ready, already shrunk, in `picture`, and its type in `type`:
+A photo reaches the app as a **form**, like one on a web page. In Java the file from the form is a `MultipartFile`, and
+`image.getBytes()` gives its content. The method `look` already does that. It shrinks the photo and keeps the result in `picture`, and its
+type in `type`.
 
-1. `.user(u -> u.text(q).media(type, picture))`
-2. `.call().content()` and return it.
+But then `.user(q)` sends only the question. Finish `POST /look` in `15-vision`:
 
-The usual slip: sending the original upload instead of `picture`. It works, and costs three times as many tokens.
+- the question `q` and the picture travel to the model together, in **one** user message;
+- the method returns Atlas's answer as text.
+
+The usual slip: sending `image`, the visitor's original, instead of `picture`. It works, and a photo from a phone then costs fifteen
+times as many tokens.
+
+Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
 ```bash run
-cd 15-vision && mvn -q -o spring-boot:run
+cd /workspace/15-vision && mvn -q -o spring-boot:run
 ```
 
-In a second terminal, send one of the photos in `15-vision/photos/`:
+In Terminal 2, send one of the photos from the folder `photos`:
 
 ```bash run
-cd 15-vision && curl -s -F image=@photos/pendulum.jpg -F q="What is this exhibit?" localhost:8080/look; echo
+cd /workspace/15-vision
+curl -sS -F image=@photos/pendulum.jpg -F q="What is this exhibit?" localhost:8080/look; echo
 ```
+
+`-F` fills in one field of the form. `q=...` is a plain field, and the `@` in `image=@photos/pendulum.jpg` says: send the content of this
+file.
 
 Press **Check**.
 :::
 
 :::step{type=try title="Atlas sees"}
-Two real answers, each from a photo and a question (our re-run on 26 November gave the same two, in other words, at
-8,595 tokens each):
+Our answer for the pendulum photo (your words will differ):
 
 ```text
-$ curl -s -F image=@photos/pendulum.jpg -F q="What is this exhibit?" localhost:8080/look; echo
-This exhibit is likely a Foucault pendulum. It demonstrates the Earth's rotation by showing how the direction of the pendulum's swing changes over time. It’s a fascinating way to see physics in action!
-$ curl -s -F image=@photos/prism.jpg -F q="Why does this happen?" localhost:8080/look; echo
-This happens due to refraction when light passes through the prism. Different colors of light bend at different angles, creating a rainbow effect. This is called dispersion.
+This looks like a Foucault pendulum, which swings to show how Earth rotates beneath it. I can’t confirm whether this particular exhibit is at the Deccan Science Museum.
 ```
 
-Atlas named the pendulum from the photo alone, and explained the rainbow from a picture of a prism. Nothing in the
-question said "pendulum" or "prism".
+Now a photo of a prism, with another question:
+
+```bash run
+cd /workspace/15-vision
+curl -sS -F image=@photos/prism.jpg -F q="Why does this happen?" localhost:8080/look; echo
+```
+
+```text
+The prism bends different colors of light by different amounts, so white light spreads into a rainbow. This is called dispersion.
+```
+
+Atlas named the pendulum from the photo alone, and explained the rainbow from a picture of a prism. Nothing in the questions said
+"pendulum" or "prism".
+
+Look at the second sentence about the pendulum, too. This app has no exhibit cards, so Atlas cannot know what stands in the museum. Its
+system prompt says "never invent facts about the museum", and it obeys.
 :::
 
 :::step{type=example title="Worked example: a picture into a record" file="15-vision/src/main/java/com/atlas/LookController.java" line="58"}
 The museum's website wants more than a sentence: when a visitor sends a photo, it wants to open that exhibit's page.
-That needs the exhibit's **name**, exactly as the museum spells it, as data. Two things you already know do it:
+That needs the exhibit's **name**, exactly as the museum spells it, as data.
+
+The lost-property desk has the same wish. It photographs every umbrella and every bag that somebody finds, and wants to sort them:
 
 ```java
-String names = String.join(", ", EXHIBITS);
-Sighting s = chat.prompt()
-        .user(u -> u.text("Which of these exhibits does the photo show: " + names
-                + "? If it shows none of them, answer none.").media(type, picture))
+record FoundItem(String kind, String colour) {}
+
+FoundItem item = chat.prompt()
+        .user(u -> u.text("Which kind of thing does this photo show: umbrella, bag, jacket or phone? "
+                + "If it is something else, answer other.").media(type, photo))
         .call()
-        .entity(Sighting.class);
+        .entity(FoundItem.class);
 ```
 
-1. Listing the museum's own names turns an open question ("what is this?") into a choice, so the model answers
-   "Rajasaurus skull", not "a dinosaur fossil".
-2. "If it shows none of them, answer none" gives the model an honest way out: without it, a photo of the gift shop would
-   still be matched to some exhibit.
-3. `.entity(Sighting.class)` is chapter 5's structured output, working the same with a picture in the message.
+1. The list turns an open question ("what is this?") into a choice. The desk's program knows these four words. An open question could
+   bring "a folded blue rain umbrella", and no program knows what to do with that.
+2. "If it is something else, answer other" gives the model one fixed word for everything that is not on the list.
+3. `.entity(FoundItem.class)` is the structured output of chapter 5. It works the same with a picture in the message.
 :::
 
 :::step{type=task task=exhibit_from_photo title="Your turn: which exhibit is it?" file="15-vision/src/main/java/com/atlas/LookController.java" line="59"}
-Finish `POST /identify`: ask which of `EXHIBITS` the photo shows (or none), with the picture, and return the answer as
-a `Sighting`:
+Finish `POST /identify`. It returns a `Sighting`: which of the museum's exhibits the photo shows, and the clue that gave it away.
 
-1. Join the names: `String.join(", ", EXHIBITS)`.
-2. The question with the names and "If it shows none of them, answer none.", plus `.media(type, picture)`.
-3. `.call().entity(Sighting.class)`.
+- The question offers the names of all exhibits. They stand in the list `EXHIBITS`, so do not type them again: `String.join(", ", list)`
+  writes a list as one text.
+- When the photo shows something else, the answer is to be the word `none`. The question must say so.
+- The picture (the small one) travels in the same message, and the answer comes back as a `Sighting`.
 
-The usual slip: leaving out "answer none". Then a photo of something else is still matched to one of the exhibits.
+The usual slip: leaving out `none`. We tried that with a photo of a steam engine, four times. The model never chose a wrong exhibit, but it
+wrote "None of the listed exhibits" twice, "none of these" once, and once nothing at all. A program that waits for `none` cannot work with
+that.
+
+Restart the app: **Ctrl+C** in Terminal 1, then
 
 ```bash run
-cd 15-vision && curl -s -F image=@photos/skull.jpg localhost:8080/identify | jq .
+cd /workspace/15-vision && mvn -q -o spring-boot:run
+```
+
+and send a photo in Terminal 2:
+
+```bash run
+cd /workspace/15-vision
+curl -sS -F image=@photos/skull.jpg localhost:8080/identify | jq .
 ```
 
 Press **Check**.
 :::
 
 :::step{type=try title="Three exhibits, and one that is not"}
-Real answers for two of the photos in `photos/`:
+All four photos of the folder, one after the other:
 
-```text
-$ curl -s -F image=@photos/skull.jpg localhost:8080/identify | jq .
-{
-  "exhibit": "Rajasaurus skull",
-  "clue": "Rajasaurus skull"
-}
-$ curl -s -F image=@photos/engine.jpg localhost:8080/identify | jq .
-{
-  "exhibit": "none",
-  "clue": "This is a vintage steam engine."
-}
+```bash run
+cd /workspace/15-vision
+for p in pendulum prism skull engine; do echo "[$p]"; curl -sS -F image=@photos/$p.jpg localhost:8080/identify | jq -c .; done
 ```
 
-The second photo is a steam engine outside another museum, Bengaluru's Visvesvaraya Industrial and Technological
-Museum. It is not one of Atlas's exhibits, and Atlas said so, because the question allowed it.
+```text
+[pendulum]
+{"exhibit":"Foucault pendulum","clue":"A brass pendulum hangs over a marked circular floor."}
+[prism]
+{"exhibit":"Prism room","clue":"A glass prism spreads light into a rainbow."}
+[skull]
+{"exhibit":"Rajasaurus skull","clue":"A large fossil skull with many sharp teeth."}
+[engine]
+{"exhibit":"none","clue":"A red-and-black wheeled machine outdoors."}
+```
 
-The skull's `clue` is weak: it repeats the name. (Our re-run on 26 November gave "Fossil of a dinosaur": a vague
-field gets a different answer each run.) The field's name was all the model had to go on, and "clue" was not
-clear enough. A clearer name (`whatGaveItAway`) or one sentence in the question ("and say what in the photo gave it
-away") fixes it. In structured output, your field names are part of the prompt.
+The last photo is a steam engine outside another museum, Bengaluru's Visvesvaraya Industrial and Technological
+Museum. It is not one of Atlas's exhibits, and Atlas said so, with the word the website waits for. We sent each photo five times, and all
+20 answers named the right exhibit, or `none`. Only the clues came in other words.
 
-(8,595 and 8,815 tokens each: these four photos used most of a day's budget for this course's author. Pictures are the
-most expensive thing you can send.)
+**The clue.** Nobody told the model what a clue is. It saw the name of the field, and that was enough. In structured output your field
+names are part of the prompt, so choose clear ones.
+
+**The skull.** Read its clue again: "a large fossil skull with many sharp teeth". Atlas did not recognise *this* dinosaur. It chose the only
+skull on the list. A photo of another dinosaur's skull could get the same name. A closed list makes answers usable; it does not prove
+them.
+
+**The price.** One such answer took 770 to 890 tokens in, about $0.0001. Your lab account has 50,000 tokens a day, enough for more than 50
+photos.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-Shrinking from 800 to 512 pixels cut the cost to about a third. Would shrinking further, to 256 pixels, cut it
-again?
+A photo is 1024 by 1024 pixels. You shrink it to 512 by 512. What happens to its tokens?
 :::
-- [ ] Yes, to about a third again
-- [x] No: the cost is counted in whole tiles, and a 256 pixel picture is still one tile; you would only lose detail
-- [ ] The model refuses pictures that small
+- [ ] They fall to half, because each side is half as long
+- [x] They fall to about a quarter
+- [ ] Nothing: the model always cuts a picture into the same number of squares
 :::explain
-One tile is the smallest unit you pay for. 512 pixels is the sweet spot: the most detail for the price of one tile.
-Shrinking on your side is the one lever you control, and it also makes the request smaller and faster to send.
+Half as many squares across **and** half as many down: 16 x 16 = 256 squares instead of 32 x 32 = 1,024. But look at the table of sizes
+again before you save those tokens. At 512 pixels, Atlas did not recognise the pendulum any more.
 :::
 :::
 
@@ -222,12 +269,12 @@ Shrinking on your side is the one lever you control, and it also makes the reque
 :::question
 How does the picture travel to the model in this chapter's requests?
 :::
-- [ ] As a separate file upload, before the question
-- [x] Inside the same user message as the question, as a data URL (base64 bytes)
-- [ ] As a link the model downloads
+- [ ] As a file of its own, uploaded before the question
+- [ ] As a link, and the model opens it by itself
+- [x] Inside the user message, next to the question
 :::explain
-Spring AI puts the text and the picture in one message with two parts. (A public URL also works with some models; a
-data URL works for any picture you have, including one a visitor just uploaded.)
+Spring AI puts the text and the picture into one message with two parts. The picture is a data URL, its bytes written as base64 text. (A
+public link also works with some models. A data URL works for any picture you have, such as one that a visitor just sent.)
 :::
 :::
 
@@ -235,9 +282,9 @@ data URL works for any picture you have, including one a visitor just uploaded.)
 :::question
 Why does the identify question list every exhibit's name?
 :::
-- [x] So the model picks one of the museum's own names, which the website can use, or says none
-- [ ] Because the model cannot see without a list
-- [ ] To make the answer longer
+- [x] So that the answer is a name the website knows
+- [ ] Because the model only sees things that the question names
+- [ ] So that the model searches the internet for photos of these exhibits
 :::explain
 A closed list turns recognition into a choice, with names you control. It is the same idea as an enum in structured
 output: the model's freedom is limited to what your program can handle.
@@ -253,6 +300,15 @@ and `TextToSpeechModel`, and an `ImageModel` that draws pictures from text.
 their metadata. Shrinking and re-encoding as JPEG, as `Photos.shrink` does, drops that metadata. Say on the screen
 that photos are sent to an AI service, and do not keep them.
 
+**Photos from phones.** Three things surprise people here. Spring Boot refuses uploads over 1 MB with status 413, so
+`application.properties` allows 10 MB. Some phones save HEIC files, and Java cannot read those: `Photos.shrink` wants a JPEG or a PNG. And a
+phone often stores a photo lying on its side, with a note in the metadata that says how to turn it. Throw the note away, and the picture
+stays on its side; a real app turns it first.
+
+**The `detail` setting.** OpenAI can also shrink a picture for you: with `"detail": "low"` in the request it is made to fit into 512 by 512
+pixels. We tried it with the pendulum: 241 tokens for the question and the photo, and the answer was "a large compass rose set into a
+floor".
+
 **Limits.** Models can misread small text, count objects badly, and be fooled by pictures made to fool them. For a
 museum guide that is fine; for reading a medicine label, it is not.
 :::
@@ -263,11 +319,12 @@ You can now:
 - explain multimodality: one model that reads text and pictures together;
 - send a question and a picture in one user message with `.user(u -> u.text(...).media(type, picture))`;
 - turn a picture into a record, with a closed list of names and an honest "none";
-- measure what a picture costs, and cut it by shrinking it to one 512 pixel tile.
+- measure what a picture costs, and shrink it as far as the model still sees what matters.
 
 Next, chapter 16: how do you know Atlas is right? Evaluation.
 
 :::photo{src="/lesson-images/spring-ai/springai-15-notes.webp" alt="Sketchnote, Atlas sees (a photo and a question in one message): Modern models read pictures as well as words. Send the photo with the question; the answer comes back in words. The flow: Photo, Shrink to 512 px, Text + image, Model, Answer. What we measured: 800 x 600: 4 tiles, 25,596 tokens; 512 px: 1 tile, 8,595 tokens; the steam engine: none, an honest answer; name every field clearly: it is part of the prompt." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. Its token numbers and the 512 pixels belong to an older model; the numbers for today's model are in the
+tables of this chapter.
 :::
 :::

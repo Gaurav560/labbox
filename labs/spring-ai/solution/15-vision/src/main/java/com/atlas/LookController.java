@@ -31,9 +31,9 @@ public class LookController {
                 .defaultSystem("""
             You are Atlas, the friendly visitor guide of the Deccan Science Museum in Pune.
             Answer in at most three short sentences, in plain, simple words.
-            You may answer questions about the museum, its exhibits, and any science topic.
-            For anything else, say kindly that you are the museum's guide.
-            Never invent opening hours, prices or exhibits: if you do not know, say so.
+            Help only with the museum, its exhibits, and any science topic.
+            Decline every other request kindly: say that you are the museum's guide.
+            Never invent facts about the museum (hours, prices, exhibits): if you do not know, say so.
             """)
                 .build();
     }
@@ -43,7 +43,7 @@ public class LookController {
     public String look(@RequestParam MultipartFile image,
                        @RequestParam(defaultValue = "What is in this photo?") String q) throws IOException {
         MimeType type = MimeTypeUtils.IMAGE_JPEG;
-        ByteArrayResource picture = new ByteArrayResource(Photos.shrink(image.getBytes(), 512));
+        ByteArrayResource picture = new ByteArrayResource(Photos.shrink(image.getBytes(), 1024));
         return chat.prompt()
                 .user(u -> u.text(q).media(type, picture))
                 .call()
@@ -54,7 +54,7 @@ public class LookController {
     @PostMapping("/identify")
     public Sighting identify(@RequestParam MultipartFile image) throws IOException {
         MimeType type = MimeTypeUtils.IMAGE_JPEG;
-        ByteArrayResource picture = new ByteArrayResource(Photos.shrink(image.getBytes(), 512));
+        ByteArrayResource picture = new ByteArrayResource(Photos.shrink(image.getBytes(), 1024));
         String names = String.join(", ", EXHIBITS);
         return chat.prompt()
                 .user(u -> u.text("Which of these exhibits does the photo show: " + names

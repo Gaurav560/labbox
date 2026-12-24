@@ -38,7 +38,11 @@ public final class R {
         try {
             check.run();
         } catch (Throwable t) {
-            fail(task, "the check stopped with " + t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()).lines().findFirst().orElse(""));
+            // An exception thrown by the learner's code reaches the check wrapped in a ServletException: show the real one.
+            boolean theirs = t.getClass().getSimpleName().equals("ServletException");
+            Throwable root = t;
+            while (theirs && root.getCause() != null && root.getCause() != root) root = root.getCause();
+            fail(task, (theirs ? "your code stopped with " : "the check stopped with ") + root.getClass().getSimpleName() + ": " + String.valueOf(root.getMessage()).lines().findFirst().orElse(""));
         }
     }
 
