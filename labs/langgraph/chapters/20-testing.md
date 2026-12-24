@@ -184,7 +184,7 @@ Both times `test_big_repair_waits_for_engineer` should fail, and each time at an
 Press **Check**.
 :::
 
-:::step{type=try title="Three green tests, then one red"}
+:::step{type=try title="One red test, and a bug that no test sees"}
 With both tests written:
 
 ```bash run
@@ -202,12 +202,8 @@ test_desk.py::test_big_repair_waits_for_engineer PASSED                  [100%]
 ============================== 3 passed in 0.52s ===============================
 ```
 
-Three tests in half a second, with no model and no network. Now the new developer's change again, in a copy:
-
-```bash run
-rm -rf /tmp/broken && cp -r . /tmp/broken
-(cd /tmp/broken && sed -i 's/"dirty_water": "health team", //' desk.py && grep "^TEAMS" desk.py && python -m pytest -q)
-```
+Three tests in half a second, with no model and no network. On the new developer's desk one of them failed, as you saw in your first
+task. Here is one of our runs on that desk:
 
 ```text
 TEAMS = {"billing": "billing office"}
@@ -233,12 +229,28 @@ FAILED test_desk.py::test_dirty_water_goes_to_health - AssertionError: assert...
 The change is caught before it reaches anyone. pytest names the line, and shows both values.
 
 Look at what did **not** catch it. The two other tests still passed (the two dots around the `F`), because they never send
-brown water. Every rule needs a test of its own.
+brown water. So what happens when the next change hits a rule that none of your tests looks at? Take the other entry out of
+`TEAMS`, the one for the bills:
+
+```bash run
+rm -rf /tmp/broken && cp -r . /tmp/broken
+(cd /tmp/broken && sed -i 's/, "billing": "billing office"//' desk.py && grep "^TEAMS" desk.py && python -m pytest -q)
+```
+
+```text
+TEAMS = {"dirty_water": "health team"}
+...                                                                      [100%]
+3 passed in 0.39s
+```
+
+Three green dots, and on this desk every complaint about a bill now goes to the repair crew. Your tests did nothing wrong. None of
+them sends a bill. Green means only: the rules that somebody wrote a test for still hold. Every rule needs a test of its own.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-Your routing test asserts only `state["kind"] == "dirty_water"`. The bug is planted. What happens?
+Your routing test asserts only `state["kind"] == "dirty_water"`. You run it on the desk that sends dirty water to the repair crew.
+What happens?
 :::
 - [ ] The test fails, because the complaint went to the wrong team
 - [ ] pytest reports an error, because the state holds no team

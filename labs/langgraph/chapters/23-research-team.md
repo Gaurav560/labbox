@@ -271,7 +271,8 @@ state for a person. It is the limit of chapter 14 again: a loop that a model con
 
 :::step{type=try title="Give the review some work"}
 In all our runs the first draft passed, so the way back has never been used. Is it worth its lines? Take the rule about the
-sources out of the writer's prompt, only for one run, and watch (about 10,000 tokens):
+sources out of the writer's prompt, only for one run, and watch (about 10,000 tokens). If it stops with a long error and you read
+`429 - Too many requests` in its last lines, your runs were too close together: wait a minute, and start it again.
 
 ```bash run
 cd /workspace/23-research-team && python - <<'PY'

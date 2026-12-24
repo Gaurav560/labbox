@@ -61,9 +61,11 @@ def test_save_preference(fake, monkeypatch):
     r.task("save_preference", check)
 
 
-def test_use_preference(fake):
+def test_use_preference(fake, monkeypatch):
     def check():
+        import chat
         from langgraph.store.memory import InMemoryStore
+        monkeypatch.setattr(chat, "note_preferences", lambda state: {})  # this task does not depend on what the other one saves
         store = InMemoryStore()
         for phone, language in [("98220", "Marathi"), ("70300", "Hindi")]:
             store.put(("citizens", phone), "profile", {"language": language})
@@ -81,6 +83,8 @@ def test_use_preference(fake):
             system = " ".join(fake.texts(fake.chat_requests[-1], "system"))
             if f"Reply in {language}," not in system:
                 got = system.split("Reply in ", 1)[-1].split(", in at most", 1)[0][:60]
+                if got.startswith(("{", "Item(")):
+                    why = "The instruction holds " + ("the whole dictionary" if got[0] == "{" else "the whole envelope") + ", not the one word in it. Take out the language."
                 return r.failed("use_preference", f"Phone {phone} should be answered in {language}. {why}", f"Reply in {language}", f"Reply in {got}")
         r.passed("use_preference", "A brand-new thread knew the citizen's language from the store, and a new citizen gets English.")
     r.task("use_preference", check)

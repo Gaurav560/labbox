@@ -694,6 +694,286 @@
    "now": "They describe today's runs. They are true as soon as the changes under \"drawings\" are in Diagrams.tsx. The drawing of chapter 22 stands behind the exercise now, because it gives two of the three mistakes away.",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/22-deep-agents.md, a question",
+   "was": "\"You take the permission away\" sounded like forbidding the file; the opposite was meant.",
+   "now": "You delete the permission rule that refuses the file. The prompt still says"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/04-model-nodes.md, a question",
+   "was": "\"Response time\" reads like the speed of a call.",
+   "now": "Why does Python compute when a repair crew will come, and not the model?"
+  },
+  {
+   "round": 3,
+   "where": "agentic-rag, task grade_documents (tests/agentic-rag/test_ch15.py)",
+   "was": "Right code was refused with a message that was not true: the text put below GRADE in the system message (as the node answer in the same file does it), or everything in one text, gave 'the model did not get the instruction in GRADE as its system message'.",
+   "now": "Every call is accepted that carries GRADE, the question and the text that was found, whichever message holds them.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "threads, task thread_memory (tests/threads/test_ch07.py)",
+   "was": "graph.compile(checkpointer=InMemorySaver()), the line of the concept step, passed both tasks with 'The chat survives a restart', although the checkpointer that build_graph is given was ignored and every new process forgot the chat.",
+   "now": "The check looks into the checkpointer it gave: the thread must be in it. The message says that the graph uses another one, and that harsh.db would never hold a chat. The task text says it too. The pass message of sqlite_saver speaks of the file, which is what it tests.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "agentic-rag, task rewrite_question",
+   "was": "Instruction and question in one message were refused: 'did not get the instruction in REWRITE as its system message'. The task never asks for a system message.",
+   "now": "Accepted when REWRITE and the question reached the model.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "agentic-rag, task grade_documents",
+   "was": "An answer in free words, searched for 'true', passed, although the task asks for the shape of the class Grade.",
+   "now": "Refused with the reason. A test on the whole answer object (always true) is explained too.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "long-chats, task summarise_old (tests/long-chats/test_ch08.py)",
+   "was": "prompt and transcript in one message were refused: 'The model did not get prompt as its instruction.' It did.",
+   "now": "Accepted in one or two messages. Refused, with the reason: the two the wrong way round, and the whole chat instead of the old messages (that one passed before).",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "long-chats, steps 'Your turn: fold old messages' and 'The same six messages'",
+   "was": "'Harsh has lost the address and the time', 'the same in all four of our runs'. In my run the trimmed Harsh still knew the time.",
+   "now": "Seven more runs: the house number was gone every time, the time only twice. The lesson says so, and why (his own reply in turn 5 often repeats the time).",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "state, task log_reducer (tests/state/test_ch02.py)",
+   "was": "No reducer at all, with nodes that copy the old lines themselves, passed with 'A reducer says how an update joins the state'.",
+   "now": "The check also joins two updates in a small graph of its own on the learner's Ticket, and says that log still has no reducer.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "state, both tasks",
+   "was": "list.append or list.extend as the reducer ended in 'descriptor append for list objects doesn't apply to a NoneType object', under both tasks. A mistake in one task also failed the other one.",
+   "now": "The message says that the reducer gives nothing back. add_messages, a missing return and a missing rank for the empty text have their own sentences. Each task is judged by itself. One sentence in the lesson: why list.append cannot be a reducer.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "state, two steps",
+   "was": "line=\"19-24\" stopped one line before the line to change.",
+   "now": "19-25",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "state, Go deeper",
+   "was": "How to empty a list that has a reducer was not said (an update of [] changes nothing).",
+   "now": "Three sentences on Overwrite, tried in the lab's machine.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "branches, both tasks (tests/branches/test_ch03.py)",
+   "was": "A forgotten last return in after_find_zone gave 'the check could not use what your code returned. KeyError: None'. A wrong name in choose_team failed the loop task too.",
+   "now": "The message names the attempt and says that nothing was returned, or a name that is no node. Each task is judged by itself.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "branches, step 'Conditional edges' and quiz 2",
+   "was": "'Without the list, LangGraph cannot know where the function might send a run.' A return type -> Literal[...] tells it, and most examples elsewhere are written in that way.",
+   "now": "Three sentences on Literal, tried on choose_team, and the quiz text corrected.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "patterns, task parallel_branches (tests/patterns/test_ch05.py)",
+   "was": "assign joined to one lookup only passed with 'assign waits for both'.",
+   "now": "The drawn graph is looked at too: an edge must lead from each lookup to assign. The message says why it works only by luck.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "patterns, task evaluator_loop",
+   "was": "The text \"END\" and a missing return got only the general rule as message.",
+   "now": "Both have their own sentence.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "patterns, step 'A join, a rewrite, and a loop that gives up'",
+   "was": "'evidence, not proof' without an example.",
+   "now": "The real one from my run: the grader refused a draft and then accepted the next one, which said no more.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "send-command, task command_goto (tests/send-command/test_ch06.py)",
+   "was": "One sentence for four faults: a dictionary instead of a Command, a node that does not exist, a wrong status, a missing update (this one pointed at a line of the given code).",
+   "now": "The check reads plan's own answer first and names the part that is wrong. fan_out: a return inside the loop is named.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "threads, task sqlite_saver",
+   "was": "Returned out of a with block: 'Cannot operate on a closed database. One setting of sqlite3.connect allows it.' No setting helps there. SqliteSaver(path): 'str object has no attribute executescript'.",
+   "now": "The message says that the with block closes the file, or that SqliteSaver needs an open connection.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "threads, step 'Save points and sessions'",
+   "was": "'could lose a power cut's worth of work instead of a night's'",
+   "now": "After a power cut, a job with checkpoints lost only the work since the last one.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "long-chats, task trim_history",
+   "was": "'Ten messages should be cut to the last four' for a missing return, for a result that is thrown away and for a budget in tokens.",
+   "now": "Each of the three is named.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "time-travel, both tasks (tests/time-travel/test_ch11.py)",
+   "was": "A loop that gives up after the first checkpoint was told only about the tuple. The fields given to invoke after the update were told 'ran on from the old checkpoint'.",
+   "now": "Both messages name the real reason.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "stores, step 'Your turn: remember the language'",
+   "was": "'The second reply is still in English.' The first one was too, right after the wish for Marathi.",
+   "now": "The replies are still in English, and why the first one may differ.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "stores, task use_preference (tests/stores/test_ch12.py)",
+   "was": "The whole dictionary in the instruction got the general sentence. A wrong first task failed the second one too.",
+   "now": "The message says that the instruction holds the whole dictionary. The second task no longer depends on the first.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "stores, step 'A store, a namespace, a key'",
+   "was": "does not belong into the state",
+   "now": "does not belong in the state",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/streaming/test_ch18.py, task progress_events",
+   "was": "Each progress event sent after its wait (first sign of life at 0.5 s) passed, although the task says 'before each wait' and 'the first event arrives at once'. The time of the reply node was counted as the second wait.",
+   "now": "The times are measured inside the node lookup (stream mode tasks). Late events are refused: 'they come too late [...] Send each event before its wait.'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/deep-agents/test_ch22.py, _data_copy",
+   "was": "The check copied the learner's whole data/ folder, with the plan.md that python main.py had left there, and took it for a plan that the planner had just written. A fixed folder in place of root passed, and a missing backend got a message about /pipes.csv.",
+   "now": "Only the board's three files are copied. A fixed folder is refused ('Use root, not a fixed folder'), and without a backend the message says that the plan is only in the state of the run.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/22-deep-agents.md, task deep_agent, the small job",
+   "was": "The job asked for 'the helpers that you can give work to'; the lesson promised the line data-analyst. The model wrote the four crews of the board (both full runs), about 7,700 tokens each, so a learner with right code looked for a mistake.",
+   "now": "The job names the list in the description of the task tool. 3 of 3 full runs wrote general-purpose and data-analyst, 4,665 tokens. The lesson shows both lines, says what general-purpose is and what it means when it stands there alone (run too), and tells why the first wording failed.",
+   "kind": "model"
+  },
+  {
+   "round": 3,
+   "where": "chapters/22-deep-agents.md, task analyst_subagent",
+   "was": "16,000 tokens, a third of your day (the day has 200,000)",
+   "now": "a twelfth of your day; 'today or tomorrow' at the end of the chapter is gone too",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/22-deep-agents.md, the sed command for the prompt",
+   "was": "Run twice, it put the new sentence into the prompt twice.",
+   "now": "Its pattern fits only once; the resulting prompt is the same as before.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/multi-agent/test_ch17.py, task specialist_report",
+   "was": "An update without a Command was always refused with 'No edge leads out of a specialist', also when the learner had drawn the two edges back; state['messages'] + [report] was refused as 'every message of its own run'.",
+   "now": "The learner's graph is run: if it comes back to the supervisor and leaves one signed report each, it passes. Without a way back the old message comes.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/multi-agent/test_ch17.py, task supervisor_route",
+   "was": "A count kept by a reducer (Annotated[int, operator.add], update 1) was refused as 'not counted'.",
+   "now": "The update goes through the learner's reducer before it is compared. A wrong number gets a message of its own.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "chapters/17-multi-agent.md, three places",
+   "was": "WATCH and Round in the example not explained; the same paid command twice in a row without a reason; '7 or 8' calls in the table without a word why",
+   "now": "One sentence each.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/functional-api/test_ch19.py, four messages",
+   "was": ".result without brackets, a job that asks for every estimate, and 'refused (None)' got messages that did not name the mistake",
+   "now": "Each slip is named: the missing brackets, 'only a job over Rs 50,000 waits', 'empty brackets, because she left no note'.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/19-functional-api.md, the last try step",
+   "was": "An estimate of Rs 65,000 ends in parts for Rs 18,000; it looks like a mistake in the learner's code.",
+   "now": "One sentence: the pretend board writes the same crew and parts for every job.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/testing/test_ch20.py, task test_routes",
+   "was": "A complaint that rules.py does not take for dirty water ('yellow water') got only 'Look at what this line expects'.",
+   "now": "'The desk does not take your complaint for dirty water. Look into rules.py: which words count?'",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/20-testing.md, the last try step and the first quiz question",
+   "was": "Both commands had been run a few minutes earlier; nothing new.",
+   "now": "The second command plants another bug, the rule for the bills: 3 passed on a broken desk (real output). The question names the desk that it means.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/research-team/test_ch23.py, task check_citations",
+   "was": "Lines after the loop, or a return inside it: 'something is lost or added'",
+   "now": "The message also says how far the lines belong to be indented.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/23-research-team.md, step Give the review some work",
+   "was": "The limit of 60 calls a minute was explained only two steps later, under 'Go deeper'.",
+   "now": "One sentence at the step where it can happen: wait a minute, and start again.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/deep-agents/test_ch22.py, task analyst_subagent",
+   "was": "'tools': [] got 'Its dict needs one more key'.",
+   "now": "The message says whether the key is missing, the list is empty, or another tool is in it.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -711,6 +991,11 @@
    "where": "the course",
    "what": "Of the 35 topics of syllabus/langgraph.json two are left: a user interface (missing), and Deep Agents with skills, sandboxes and long-term memory (partly).",
    "why": "Both need a chapter of their own, with packages or a machine that this lab does not have. A chapter on async graphs also waits for the owner, although the three calls are taught now."
+  },
+  {
+   "where": "notes pictures of patterns, threads, long-chats and agentic-rag",
+   "what": "One line in each comes from an earlier model or an earlier version of the chapter.",
+   "why": "No new pictures are allowed. The text under each picture says so already."
   }
  ],
  "report_was_wrong": [],
@@ -1079,5 +1364,19 @@
    }
   ]
  },
- "model_spend_note_round_2": "0.07 dollars in round 2 (limit 0.20): my test account stood at 0.3445 dollars at its start and stands at 0.4122 now. It went into the new steps of chapters 13, 17 and 21, the counted runs of chapters 12 and 17, and one run of all commands."
+ "model_spend_note_round_2": "0.07 dollars in round 2 (limit 0.20): my test account stood at 0.3445 dollars at its start and stands at 0.4122 now. It went into the new steps of chapters 13, 17 and 21, the counted runs of chapters 12 and 17, and one run of all commands.",
+ "tests_round_3": {
+  "langgraph-a": {
+   "validate": "1 of 1 labs valid (strict); no em dash in the lab",
+   "test_lab": "state, branches, patterns, send-command, threads, long-chats, time-travel, stores, agentic-rag: 'langgraph: starter fails every task, solution passes every task' (0/2 and 2/2 in each of the nine)",
+   "cmds": "44 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 123/145 = 85%. All ended with exit 0. The 13 whose output differs, differ only in the model's words. Run before the last change to the text of long-chats (no command was changed after it).",
+   "answers_tried_by_hand": "210 answers against the nine final checks (22, 19, 21, 23, 23, 28, 22, 23, 29), run with the lab's own run_checks.sh in its image: 0 not as wanted. Among them every solution, starter, right and wrong answer of part 1. The answers that part 1 found wrongly judged in threads and agentic-rag were also tried with the real Check in a learner's machine."
+  },
+  "langgraph-b": {
+   "validate": "langgraph: 1 of 1 labs valid (strict)",
+   "test_lab": "multi-agent, streaming, functional-api, testing, deep-agents, research-team: starter 0/2 and solution 2/2 in each; 'starter fails every task, solution passes every task'",
+   "cmds": "45 commands of the six chapters; 3 end with exit 1, the tests that are meant to fail on the broken desks; the rest differs only in the model's words, times, ids and the width of the terminal; Check after every whole chapter passes. The changed sed command was run twice by hand afterwards.",
+   "answers_tried_by_hand": "about 150 answers against the repaired checks: every right one of part 1 passes, also the three that were refused before; every wrong one is refused, also the two that passed before. The most important ones again with the real Check button."
+  }
+ }
 }

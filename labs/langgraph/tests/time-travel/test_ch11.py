@@ -22,8 +22,8 @@ def test_find_checkpoint():
         for node in ("route", "reply"):
             found, want = snapshot_before(app, "C-1", node), _before(app, "C-1", node)
             if found is None:
-                return r.failed("find_checkpoint", f"The history has a checkpoint just before {node}, but snapshot_before found none. "
-                                "The next of a snapshot is a tuple, not a text.", f"a snapshot with next = {want.next}", "None")
+                return r.failed("find_checkpoint", f"The history has a checkpoint just before {node}, but snapshot_before found none. The next of a snapshot is a tuple, not a text. "
+                                "And the newest checkpoint is the end of the run: look at all of them before you return None.", f"a snapshot with next = {want.next}", "None")
             if not hasattr(found, "values") or not hasattr(found, "next"):
                 return r.failed("find_checkpoint", "Return the snapshot itself: its next, its values and its config are needed later.", "a StateSnapshot", repr(found)[:200])
             if found.config["configurable"]["thread_id"] != "C-1":
@@ -64,6 +64,9 @@ def test_correct_and_rerun(monkeypatch):
                 return r.failed("correct_and_rerun", "Nothing in the history shows a correction. Write the fields into the old checkpoint first, then run on.",
                                 "a checkpoint made by an update", f"{len(history)} checkpoints, none made by an update")
             done = app.get_state(_config(thread)).values
+            if done.get("kind") == "other" and any(s.metadata["source"] == "input" for s in history[:history.index(updates[0])]):
+                return r.failed("correct_and_rerun", "The correction was saved, but then the graph got a new input and began again from the start: triage ran once more and put its old answer back. To carry on from a checkpoint, invoke gets None as its input.",
+                                want, done.get("reply"))
             if done.get("kind") == "other":
                 return r.failed("correct_and_rerun", "The correction was saved, but the graph ran on from the old checkpoint, with the old answer. Writing into a checkpoint makes a new one: run on from that.",
                                 want, done.get("reply"))

@@ -216,8 +216,9 @@ The best repair is one sentence, before the loop even starts: tell the writer wh
 `graph.py`, add the list from `GRADE` to the end of `WRITE` ("A good notice says: which area, ..."), and run the program
 again. In our ten runs the first draft passed every time.
 
-A grader is a model too, so its verdict is evidence, not proof. What Python can check (is the name of each area in the
-text?), check in Python.
+A grader is a model too, so its verdict is evidence, not proof. In another run it refused the first draft because "it only says to
+store water in advance", and it accepted the second one, which said no more than that. What Python can check (is the name of each
+area in the text?), check in Python.
 :::
 
 :::step{type=predict title="Guess first"}

@@ -40,7 +40,7 @@ long as you know its id.
 - **2024** LangGraph checkpointers and threads.
 :::
 
-An IBM System/360 Model 30, one of the machines OS/360 ran on. A job that saved checkpoints on it could lose a power cut's worth of work instead of a night's.
+An IBM System/360 Model 30, one of the machines OS/360 ran on. After a power cut, a job with checkpoints lost only the work since the last one, not the whole night's.
 
 :::photo{src="/lesson-images/langgraph/s360.webp" alt="A large red IBM System/360 cabinet with a grey operator panel full of switches, dials and lamps, beside a desk" credit="ArnoldReinhold" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File:IBM_System_360_model_30_profile.agr.jpg"}
 An IBM System/360 Model 30 at the Computer History Museum.
@@ -96,7 +96,8 @@ The three real runs of this chapter: each process loads its thread from the file
 
 There are two places to work in, and each needs one change:
 
-- `build_graph(checkpointer)` gets a checkpointer, but the compiled graph does not use it yet;
+- `build_graph(checkpointer)` gets a checkpointer, but the compiled graph does not use it yet. (Use the one it gets, not a new
+  `InMemorySaver()`: from the next task on, the chats go into a file.)
 - `ask(app, phone, text)` runs the graph without saying whose message it is. Use the phone number itself as the id of
   the thread.
 

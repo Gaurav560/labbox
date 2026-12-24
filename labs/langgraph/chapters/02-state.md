@@ -16,7 +16,7 @@ serious value.
 :::
 :::
 
-:::step{type=concept title="Reducers: how an update joins the state" file="02-state/graph.py" line="19-24"}
+:::step{type=concept title="Reducers: how an update joins the state" file="02-state/graph.py" line="19-25"}
 Each key of the state can have a reducer. You write it with `Annotated`, from Python's `typing` module.
 `Annotated[type, extra]` attaches something extra to a type, and LangGraph reads that extra as the key's reducer. Here
 is the state of another desk, the one that collects the readings of a water meter during one day:
@@ -37,9 +37,9 @@ Two nodes ran on this state. The first returned `{"note": "read at 7", "readings
 `note` holds only the last text. `readings` holds both numbers, because its reducer joined the lists.
 
 A reducer is a function with two arguments, the current value and the update. It returns the new value. `operator.add` is
-Python's `+` written as a function, and for lists `+` means "join". LangGraph also brings `add_messages`, made for message
-lists (`create_agent` uses it): it adds messages, and replaces one that has the same id. And you can write a reducer of
-your own: `severity` in this file has one, `higher`.
+Python's `+` written as a function, and for lists `+` means "join". (`list.append` cannot be a reducer: it changes a list and
+returns nothing.) LangGraph also brings `add_messages`, made for message lists (`create_agent` uses it): it adds messages, and
+replaces one that has the same id. And you can write a reducer of your own: `severity` in this file has one, `higher`.
 
 | Key | Update | No reducer | With the reducer |
 |---|---|---|---|
@@ -51,7 +51,7 @@ The same two real updates, joined without and with reducers.
 :::
 :::
 
-:::step{type=task task=log_reducer title="Your turn: a log that grows" file="02-state/graph.py" line="19-24"}
+:::step{type=task task=log_reducer title="Your turn: a log that grows" file="02-state/graph.py" line="19-25"}
 **The goal:** the log keeps a line from every node that touched the complaint.
 
 Both nodes already return a list with one line under `log`. In `Ticket`, give the key `log` a reducer that joins these
@@ -218,6 +218,10 @@ test it, but then every other node that sets severity would need the same test.
 **Messages.** For chat-like state use `Annotated[list, add_messages]`, with `add_messages` from `langgraph.graph.message`:
 it appends messages, and replaces a message that has the same id. It can also remove messages, which is how a summary
 can stand in for old ones (chapter 8).
+
+**Emptying a list again.** With a reducer that joins, an update of `[]` changes nothing. We tried it on the meter desk: the readings
+stayed `[410, 455]`. When a new day begins, a node can return `{"readings": Overwrite([])}`, with `Overwrite` from `langgraph.types`.
+It goes past the reducer and replaces the value. After that update, the list was `[]`.
 
 **What comes in, what goes out, and what stays between two nodes.** So far one class describes everything. A bigger desk keeps
 three things apart: what the caller hands in, what comes back to the caller, and what only two nodes need. Here is a small desk

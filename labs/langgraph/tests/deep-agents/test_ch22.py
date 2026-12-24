@@ -8,11 +8,17 @@ from fake_openai import Reply
 PLAN = "1. Station Road: replace the main."
 
 
+BOARD_FILES = ("complaints_2025.csv", "crews.md", "pipes.csv")
+
+
 def _data_copy() -> str:
-    """A fresh copy of data/ in a folder of its own, with a private file next to it that no agent may read."""
+    """A fresh copy of the board's three files in a folder of its own, with a private file next to it that no agent may
+    read. The learner's own plan.md stays behind: this check looks for a plan that the planner has just written."""
     outside = tempfile.mkdtemp()
     root = os.path.join(outside, "data")
-    shutil.copytree("data", root)
+    os.mkdir(root)
+    for file in BOARD_FILES:
+        shutil.copy(os.path.join("data", file), root)
     with open(os.path.join(outside, "private.txt"), "w") as f:
         f.write("a private file")
     return root
@@ -103,8 +109,9 @@ def test_analyst_subagent(fake):
         create_deep_agent(model=planner.model(), system_prompt="Ask the data-analyst.", subagents=[planner.ANALYST],  # this task does not depend on the other one
                           backend=FilesystemBackend(root_dir=_data_copy(), virtual_mode=True)).invoke({"messages": [("user", "Count.")]})
         if "result" not in seen:
-            return r.failed(name, "The analyst got the question, but it has no tool that can count. Its dict needs one more key.",
-                            "count_complaints among the analyst's tools", ", ".join(seen.get("tools", [])) or "no tools")
+            why = ("Its dict needs one more key." if tools is None else "The list under tools is empty." if not tools else
+                   "The list under tools has another tool in it, not count_complaints.")
+            return r.failed(name, f"The analyst got the question, but it cannot count. {why}", "count_complaints among the analyst's tools", ", ".join(seen.get("tools", [])) or "no tools")
         if "Station Road, leak: 41" not in seen["result"]:
             return r.failed(name, "count_complaints ran, but its answer is not the one for the leaks on Station Road.", "Station Road, leak: 41", seen["result"][:200])
         r.passed(name, "The planner asked, and the analyst counted with Python: 41 leaks on Station Road.")

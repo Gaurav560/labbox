@@ -1,0 +1,566 @@
+{
+ "lab": "langgraph",
+ "job": "langgraph-b",
+ "chapters": [
+  {
+   "id": "multi-agent",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "LangChain docs pages 'Multi-agent', 'Subagents' and 'Handoffs', and the supervisor tutorial of LangGraph: those show the shapes, this one also measures them on ten runs each and shows a real double booking",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "17-multi-agent.md:153-166 (task specialist_report)",
+     "quote": "Change what the node returns: the run goes to `supervisor`, and the report joins the shared `messages`.",
+     "what_happens": "I returned {\"messages\": [report]} and added the two edges billing -> supervisor and repairs -> supervisor in build_graph. The graph works, but Check refuses it and says 'No edge leads out of a specialist', which is not true in my file.",
+     "fix": "Judge the finished graph by what it does, or say in the task text that the node must return a Command."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "17-multi-agent.md:153-166 (task specialist_report)",
+     "quote": "It works when the final conversation holds the citizen's message, one report from `billing` and one from `repairs`.",
+     "what_happens": "update={\"messages\": state[\"messages\"] + [report]} gives exactly that final conversation (messages with the same id are merged), but Check refuses it with 'hands over every message of its own run', which is not what the code does.",
+     "fix": "Accept it, or give the true reason (the old messages are already in the state; only the new one belongs in the update)."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "17-multi-agent.md:83-98 (task supervisor_route)",
+     "quote": "`turns`, one more than before",
+     "what_happens": "With turns: Annotated[int, operator.add] and update={\"turns\": 1} (a reducer, chapter 2) the turns are counted and the limit works, but Check says 'the turn is not counted'.",
+     "fix": "Rare; count the turns in a run of the graph instead of in the update, or leave it."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "17-multi-agent.md:177-180",
+     "quote": "python main.py",
+     "what_happens": "The step before ends with the same command. A learner runs the same paid run twice in a row and wonders what should be new.",
+     "fix": "In the second step say: look again at your last run, or run it once more to see whether it goes the same way."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "17-multi-agent.md:271 and 313",
+     "quote": "The desk asked both offices at once",
+     "what_happens": "In my run the desk asked one office, read the answer, then asked the other: 8 calls and 11.4 seconds. The table says '7 or 8' but nothing says why.",
+     "fix": "One sentence: in some runs the desk asks one office after the other, which is one call more."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 31
+   },
+   "tasks": [
+    {
+     "id": "supervisor_route",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "specialist_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "supervisor_route",
+     "what": "match with a guard and goto as a list; a dictionary FINISH -> END with update=None at the end; the limit tested before the model is called at all",
+     "accepted": true,
+     "message": "The supervisor picks who acts next, and the run always ends."
+    },
+    {
+     "task": "supervisor_route",
+     "what": "turns with a reducer (operator.add) and update {\"turns\": 1}",
+     "accepted": false,
+     "message": "Not yet: The specialist is right, but the turn is not counted. Without the count, the limit can never end the run."
+    },
+    {
+     "task": "specialist_report",
+     "what": "one message instead of a list and goto as a list; a dictionary message with role, name and content",
+     "accepted": true,
+     "message": "The specialist reports back under its own name, and the supervisor decides again."
+    },
+    {
+     "task": "specialist_report",
+     "what": "return {\"messages\": [report]} and two edges back to the supervisor",
+     "accepted": false,
+     "message": "Not yet: The node returns only an update. No edge leads out of a specialist, so the run would end here. A Command can say where to go and carry the update."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "supervisor_route",
+     "what": "goto=route.next also for FINISH; no count; > instead of >=; state[\"turns\"] without a default; return of a plain string",
+     "refused": true,
+     "message": "The model said FINISH. That is not a node: the run should end. / the turn is not counted / All four turns are used, and the model still wants billing. / In a new case the state has no turns yet. Count a missing one as 0. / The supervisor should return a Command",
+     "helps": true
+    },
+    {
+     "task": "specialist_report",
+     "what": "an update without a Command; all messages of the agent's run; the unsigned last message; a wrong key",
+     "refused": true,
+     "message": "The node returns only an update. No edge leads out of a specialist, so the run would end here. / hands over every message of its own run / it is not signed / the report does not. Put it into the update, under messages.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "streaming",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "LangGraph docs page 'Streaming' and LangChain's streaming guide: they list the modes; this chapter also measures the waiting, shows the empty pieces and the two-citizens case",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "18-streaming.md:82-92 (task progress_events)",
+     "quote": "Send one event before each wait. [...] It works when the first event arrives at once and the second one half a second later.",
+     "what_happens": "I sent each event after its wait instead of before it. The stream then shows nothing for half a second and prints 0.5 s and 1.0 s instead of 0.0 s and 0.5 s: exactly the silence that the chapter wants to remove. Check says PASS.",
+     "fix": "Check also that the first event comes before the first wait, and say so in the message."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "progress_events",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "stream_tokens",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "progress_events",
+     "what": "get_stream_writer()(...) called twice in place; writer: StreamWriter as a second parameter of the node; runtime.stream_writer",
+     "accepted": true,
+     "message": "The slow lookup now tells the screen what it is doing."
+    },
+    {
+     "task": "stream_tokens",
+     "what": "version=\"v2\" with part[\"type\"] and part[\"data\"] and piece.text; a helper function with yield from; three modes with match",
+     "accepted": true,
+     "message": "Progress first, then the reply piece by piece: nobody stares at an empty screen."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "progress_events",
+     "what": "a bare text; both events before the first wait; a fixed 'found 2'; get_stream_writer(...) without its own brackets; other words; another key; print instead of the writer",
+     "refused": true,
+     "message": "Every event should be a dictionary with the key progress / Both texts are right, but not their moments / Phone 70300 has one ticket / get_stream_writer() takes 0 positional arguments but 1 was given / not the two texts of the table / lookup sends nothing to the stream yet",
+     "helps": true
+    },
+    {
+     "task": "progress_events",
+     "what": "each event after its wait, not before it",
+     "refused": false,
+     "message": "The slow lookup now tells the screen what it is doing.",
+     "helps": false
+    },
+    {
+     "task": "stream_tokens",
+     "what": "no test for empty pieces; no test for the node; the whole message instead of its text; the dictionary instead of its text; a list returned at the end; the finished reply cut into words",
+     "refused": true,
+     "message": "4 of the pieces are empty / its words reached the citizen's screen too. Only the node reply writes to the citizen. / The second part of every pair should be a text / All the pairs arrived together, when the run was over",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "functional-api",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "LangGraph docs pages 'Functional API overview' and 'Use the functional API': the docs explain determinism and idempotency in words; here the double order is seen first, then repaired, and every slip was tried",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "19-functional-api.md:239-245 (task approval_in_flow)",
+     "quote": "`J-302: refused ()` without a note",
+     "what_happens": "With answer.get('note') and no default the line is 'J-302: refused (None)'. The refusal is right, but the message only says 'repair_job should return a list with one line about the refusal', and my code does return such a list. Nothing points to the None.",
+     "fix": "Show the line that came back and the line that was expected."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "19-functional-api.md:234-237 (task approval_in_flow)",
+     "quote": "Rs 50,000 (`APPROVAL_OVER`) or less | no question",
+     "what_happens": "When the question is asked for every job, Check answers for the first task: 'the record of the board shows work that was done twice or not at all. The result of a step is saved only when its function is a task.' All three are tasks; the job only waits for an answer. The second message (Rs 1,200 stopped for approval) is the right one.",
+     "fix": "In the first task, notice a job that waits for approval and say so."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "19-functional-api.md:172-173 (task task_steps)",
+     "quote": "a call without `.result()`",
+     "what_happens": "With .result and no brackets Check says 'repair_job should return the three lines of text', and for the second task 'TypeError: Type is not msgpack serializable: method'. A beginner does not see that the brackets are missing.",
+     "fix": "Name it: a .result without its brackets."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "19-functional-api.md:302-317",
+     "quote": "'estimate': 65000 [...] J-303: parts ordered, Rs 18,000 (200 mm valve, 2 couplings)",
+     "what_happens": "The engineer approves Rs 65,000, and the same job then orders parts for Rs 18,000. I looked for a bug in my code.",
+     "fix": "One sentence: the pretend board writes the same crew and the same parts for every job."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "task_steps",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "approval_in_flow",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "task_steps",
+     "what": "book_crew = task(board.book_crew) in place of the decorated functions; crew and parts side by side with two futures; a list comprehension over the three tasks; @task(name=...); all three started at once",
+     "accepted": true,
+     "message": "The finished steps came from the checkpoint, and only the SMS ran again."
+    },
+    {
+     "task": "approval_in_flow",
+     "what": "the question asked in a task of its own, or in a plain helper that returns yes and the note; {**order, \"question\": ...}; approve is not True with an early return",
+     "accepted": true,
+     "message": "The job waited for the engineer. A yes carried it out, and a no ended it with nothing booked."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "task_steps",
+     "what": "no .result(); one .result() missing; .result without brackets; no decorators; decorators forgotten but .result() written; the board called directly for the parts; send_sms left plain",
+     "refused": true,
+     "message": "A call is left without .result(): the list holds a future, and a checkpoint cannot save that. / One of the three functions is not a task yet: its call gives a text, and a text has no .result(). / shows work that was done twice / send_sms did not run as a task",
+     "helps": true
+    },
+    {
+     "task": "approval_in_flow",
+     "what": "no return after a no; if not answer (a dictionary is always true); asked after the crew; >= in place of >; answer['note']; a plain text returned; another question text",
+     "refused": true,
+     "message": "The engineer said no, and the job was carried out all the same. / something was booked before she answered / A job of Rs 50,000 stopped for approval / the job stopped with KeyError: 'note'. Then the brackets stay empty. / the question is not complete",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "testing",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LangGraph docs page 'Test' (a few snippets) and the mutation-testing chapter of 'Software Engineering at Google': the docs stop at passing tests, this chapter shows a test that passes and protects nothing",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "20-testing.md:86-91 (task test_routes)",
+     "quote": "Think of a complaint that is clearly about dirty water (the words that count are in `rules.py`).",
+     "what_happens": "I wrote 'The water from my tap is yellow'. For a person that is dirty water; for rules.py it is 'other'. Check says 'fails on the correct desk [...] Look at what this line expects.' My line expects the right thing; the complaint is the problem, and the message does not say so.",
+     "fix": "If the desk did not find dirty_water in the complaint, say that, and name rules.py."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "20-testing.md:187-210",
+     "quote": "With both tests written: [...] Now the new developer's change again, in a copy:",
+     "what_happens": "Both commands of this step were run a few minutes earlier, in the two task steps. Nothing new happens on the screen; the new thought is only in the last paragraph.",
+     "fix": "Let the learner plant a bug of another kind here, or say 'look at your last output' and keep the thought."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "test_routes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "test_interrupts",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "test_routes",
+     "what": "three complaints with pytest.mark.parametrize; the updates of a stream; a graph with a checkpointer and raise AssertionError; the node function route called alone",
+     "accepted": true,
+     "message": "Your test passes on the correct desk, and it noticed both planted bugs."
+    },
+    {
+     "task": "test_interrupts",
+     "what": "get_state(...).tasks[0].interrupts and .values; version=\"v2\" with .interrupts and .value; two streams of updates compared with a list",
+     "accepted": true,
+     "message": "Your test passes on the correct desk, and it noticed all 4 planted bugs."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "test_routes",
+     "what": "only the kind asserted; only that some team is there; return or print in place of assert; the real model instead of the fake one",
+     "refused": true,
+     "message": "it also passes on a desk where dirty water goes to the repair crew. Assert which team gets the complaint. / Your test builds the desk with the real model. [...] Hand fake_llm() to build_graph.",
+     "helps": true
+    },
+    {
+     "task": "test_interrupts",
+     "what": "no checkpointer; no thread id; no assert about the reply; no assert about the estimate in the question, or the estimate of the state in its place; only the beginning of the status; only the first call; a yes in place of a no",
+     "refused": true,
+     "message": "it also passes on a desk where the citizen gets a reply although the engineer said no / where the question does not show the estimate / where her reason is lost / ValueError: No checkpointer set",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "deep-agents",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Deep Agents docs (overview, backends, subagents, permissions): they show how to switch each part on; this chapter shows a plan in which every number is right and the plan is still wrong, over twelve runs",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "22-deep-agents.md:104-117 (task deep_agent)",
+     "quote": "You should see a short answer, and then the file's one line, `data-analyst`.",
+     "what_happens": "My code was right (Check passed), but the small job wrote 'North crew, South crew 1, East crew 2, West crew' into helpers.md, in both of my two runs. The model takes 'the helpers that you can give work to' for the board's crews and reads /crews.md. I looked for a mistake in my call, and it cost about 7,700 tokens each time.",
+     "fix": "Ask for the names that the planner's task tool offers, and tell it to read no file."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "22-deep-agents.md:181",
+     "quote": "It takes about 15 seconds and 16,000 tokens, a third of your day, so run it once",
+     "what_happens": "Line 104 says 200,000 tokens a day. 16,000 is a twelfth of that, not a third. A learner believes that three runs use up the day, and does not dare the second run that the end of the chapter offers.",
+     "fix": "a twelfth of your day"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "22-deep-agents.md:93-95 (task deep_agent)",
+     "quote": "They are the files in the folder `root`, the argument of `build_agent`",
+     "what_happens": "After python main.py had left its plan in data/, FilesystemBackend(root_dir=\"data\", virtual_mode=True) passes. build_agent(\"somewhere\") then still works in data/, and the argument does nothing. With no backend at all, the message was about /pipes.csv and not about the missing backend, for the same reason.",
+     "fix": "The check must not take the learner's own plan.md for a plan that the planner has just written."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "22-deep-agents.md:100-102 (task deep_agent)",
+     "quote": "And without a backend nothing stops at all",
+     "what_happens": "The slip that the lesson warns of gets the message 'The planner should find the board's files at the top of its folder, as /pipes.csv'. It does not say that the call has no backend.",
+     "fix": "If the file is not there, name the usual reason: no backend in the call, or another folder than root."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "22-deep-agents.md:172-173 (task analyst_subagent)",
+     "quote": "Give it `count_complaints`",
+     "what_happens": "With \"tools\": [] (the key is there, the list is empty) Check says 'Its dict needs one more key'.",
+     "fix": "Say what the list lacks, not only the key."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 6,
+    "model_calls": 14
+   },
+   "tasks": [
+    {
+     "id": "deep_agent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "analyst_subagent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "deep_agent",
+     "what": "FilesystemBackend(root_dir=root) with the default virtual mode; Path(root).resolve() and a copy of the dict; a CompositeBackend around it and a tuple of helpers",
+     "accepted": true,
+     "message": "The planner can give work to the analyst, and its files are the real files of its folder, and no others."
+    },
+    {
+     "task": "analyst_subagent",
+     "what": "ANALYST[\"tools\"] = [count_complaints] under the dict",
+     "accepted": true,
+     "message": "The planner asked, and the analyst counted with Python: 41 leaks on Station Road."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "deep_agent",
+     "what": "subagents without the list; no backend; no helper; virtual_mode=False; root_dir=\".\"; permissions left out",
+     "refused": true,
+     "message": "subagents is a list, also with one helper / should find the board's files at the top of its folder, as /pipes.csv / it has nobody to give work to / the planner can leave its folder / Keep the argument permissions in the call",
+     "helps": true
+    },
+    {
+     "task": "deep_agent",
+     "what": "the folder written into the call, root_dir=\"data\", so that the argument root is not used",
+     "refused": false,
+     "message": "The planner can give work to the analyst, and its files are the real files of its folder, and no others.",
+     "helps": false
+    },
+    {
+     "task": "analyst_subagent",
+     "what": "the tool without a list; its name in quotes; an empty list; the key tool; the tool given to the planner in place of the analyst; count_complaints() called",
+     "refused": true,
+     "message": "The value of tools is a list, also when there is only one tool in it. / The list should hold the tool itself, not its name in quotes. / it has no tool that can count. Its dict needs one more key.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "research-team",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LangChain's Deep Research example (open_deep_research) and the map-reduce how-to of the LangGraph docs: they stop at a report with sources; this chapter shows a clean review of a report that does not answer the question",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "23-research-team.md:272-289 (try: Give the review some work)",
+     "quote": "One run of the team is 14 model calls. [...] it allows 60 a minute.",
+     "what_happens": "This step is the third run of the team in the chapter. Mine stopped with a long traceback that ends in 'Error code: 429 - Too many requests: the limit is 60 a minute. Wait a few seconds and try again.' (Somebody else used the same account at that moment.) The lesson explains the limit only two steps later, under 'Go deeper'.",
+     "fix": "One sentence here: if it stops with 429, wait a minute and start it again."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "23-research-team.md:153-171 (task check_citations)",
+     "quote": "The loop over the paragraphs is there",
+     "what_happens": "With my lines one level too far to the left (after the loop, a typical slip in Python) only the last paragraph is judged. Check says 'in a whole report with a title and three paragraphs something is lost or added'. It does not say where to look.",
+     "fix": "Add: do your lines stand inside the loop?"
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 46
+   },
+   "tasks": [
+    {
+     "id": "fan_out_questions",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "check_citations",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fan_out_questions",
+     "what": "a loop with append and Send(node=..., arg=dict(...)); list(map(...)); a tuple of Sends",
+     "accepted": true,
+     "message": "Three questions, three researchers, all at the same time."
+    },
+    {
+     "task": "check_citations",
+     "what": "continue after a missing source and filter for the unknown names; sorted(set(cited) - known), and the same in the opposite order; list comprehension with +=",
+     "accepted": true,
+     "message": "A paragraph without a source and an invented record were both caught, in Python."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fan_out_questions",
+     "what": "[\"research\"]; the whole state in every Send; the text without a dictionary; the key questions; all questions in one Send; return inside the loop; a generator; a node researcher that does not exist",
+     "refused": true,
+     "message": "The list should hold Send objects. / research reads its question from a dict, under the key question. / Every question needs a run of its own. / Each researcher should get its question and nothing else. / fan_out should return a list of Send objects. / Each Send names the node that it starts. Here that is research.",
+     "helps": true
+    },
+    {
+     "task": "check_citations",
+     "what": "a problem for every name; the whole paragraph instead of 60 characters; only one of the two rules; one problem for the whole list; only when no name is known; return at the first problem; the lines after the loop",
+     "refused": true,
+     "message": "This paragraph names a real record, so there is nothing to report. / Of a long paragraph, it shows the first 60 characters. / The board has no record called council-notes. / Each of the two is a problem of its own.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every claim was tried, and it holds when you repeat it: the slips give the errors that the lesson quotes, and the real runs show agents that do a job twice, plans that are wrong between right numbers, and a clean review of a report that does not answer the question. The messages of Check name the mistake in plain words.",
+ "weakest_thing": "The model has moved on in one place (the small job of the deep agent answers with the crews, not with the helper), one sentence about the daily tokens is false, and two checks let a beginner's mistake through (progress after the waits, a fixed folder in place of the argument root).",
+ "world_class": "almost",
+ "why": "All 12 tasks passed at the first try from the lesson alone. 37 of 40 different right answers were accepted, and 85 of 87 wrong ones refused. As deep as anything I know on multi-agent shapes, streaming and testing graphs, and more honest. What is missing are repairs, not chapters."
+}

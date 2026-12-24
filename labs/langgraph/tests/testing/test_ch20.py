@@ -11,6 +11,8 @@ import r
 HERE = os.path.dirname(os.path.abspath(__file__))
 REFERENCE = open(os.path.join(HERE, "desk_reference.py")).read()
 TEAMS = '"dirty_water": "health team"'
+# What the desk found, when it does not take the complaint for dirty water: another kind, and so another team.
+OTHER = re.compile(r"assert '(repair crew|billing office|no_water|leak|billing|other)' ==")
 # task: (the test function, [(what is wrong with the desk, the right code, the broken code, what the test should look at)])
 TASKS = {
     "test_routes": ("test_dirty_water_goes_to_health", [
@@ -63,7 +65,10 @@ def check_task(task: str):
             why = _why(logs[0])
             if "credentials" in why or "api_key" in why:
                 return r.failed(task, "Your test builds the desk with the real model. That is slow and costs money, and the answer changes. Hand fake_llm() to build_graph.", "a test without a real model", why)
-            return r.failed(task, f"{name} fails on the correct desk, in {why}." + (" Look at what this line expects." if "AssertionError" in why else ""), "passes on the correct desk", "failed")
+            look = " Look at what this line expects." if "AssertionError" in why else ""
+            if task == "test_routes" and OTHER.search(why):
+                look = " The desk does not take your complaint for dirty water. Look into rules.py: which words count?"
+            return r.failed(task, f"{name} fails on the correct desk, in {why}.{look}", "passes on the correct desk", "failed")
         for (bug, _, _, hint), p in zip(bugs, runs[1:]):
             if p.returncode == 0:
                 return r.failed(task, f"On the correct desk your test passes, which is right. But it also passes on a desk where {bug}. {hint}", "the test fails on the broken desk", "it passed")

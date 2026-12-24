@@ -61,7 +61,8 @@ def choose(state: Round) -> Command[Literal["canal_road", "dam_road", "__end__"]
     return Command(goto=look.next)
 ```
 
-We called it twice, once after the first pump and once after both:
+`WATCH` is the instruction of this supervisor, and `Round` is the state: the messages of the round so far. We called it twice, once
+after the first pump and once after both:
 
 ```text
 the model says: dam_road | canal_road has been checked; dam_road is the remaining pump.
@@ -175,6 +176,9 @@ Press **Check**.
 :::
 
 :::step{type=try title="Two problems handled, and sometimes twice"}
+You have seen one run of your team. A model decides at every turn, so the next run may go another way. Start it once more, and
+compare the lines of the supervisor with those of your first run:
+
 ```bash run
 cd /workspace/17-multi-agent && python main.py
 ```
@@ -268,9 +272,10 @@ cd /workspace/17-multi-agent && python shapes.py subagents
   (7 calls to the model, 8.1 seconds)
 ```
 
-The desk asked both offices at once, and made one answer out of two reports. The citizen hears one voice. But an office sees only the
-task that the desk wrote for it, never the citizen's own words, and it remembers nothing afterwards. So everything it needs must be in
-the task. That is why the description of the tool asks for the phone number.
+The desk asked both offices at once, and made one answer out of two reports. The citizen hears one voice. (In some runs the desk asks
+one office, reads its report, and only then asks the other. That is one call more: 8.) But an office sees only the task that the desk
+wrote for it, never the citizen's own words, and it remembers nothing afterwards. So everything it needs must be in the task. That is
+why the description of the tool asks for the phone number.
 
 **Handoff: an agent passes the case on.** Here nobody sits in the middle. The office that has the case gives it to the next one, with
 a tool that returns a `Command`:

@@ -15,6 +15,14 @@ def _command(got):
     return goto, got.update if isinstance(got.update, dict) else {}
 
 
+def _turns(team, update, before):
+    """The turns after this step: the number in the update, or what a reducer on the key makes of it (chapter 2)."""
+    from typing import get_type_hints
+    value = update.get("turns")
+    reducer = (getattr(get_type_hints(team.Case, include_extras=True).get("turns"), "__metadata__", None) or [None])[-1]
+    return reducer(before, value) if value is not None and callable(reducer) else value
+
+
 def test_supervisor_route(fake, monkeypatch):
     def check():
         from langgraph.graph import END
@@ -42,9 +50,15 @@ def test_supervisor_route(fake, monkeypatch):
                 return r.failed(name, "The supervisor should return a Command: it holds the next step and the update.", f"a Command to {want}", repr(got))
             if goto != want:
                 return r.failed(name, why, r.node(want), r.node(goto))
-            if want != END and update.get("turns") != (turns or 0) + 1:
+            if want == END:
+                continue
+            before = turns or 0
+            after = _turns(team, update, before)
+            if after is None:
                 return r.failed(name, "The specialist is right, but the turn is not counted. Without the count, the limit can never end the run.",
-                                f"turns: {(turns or 0) + 1}", f"turns: {update.get('turns', 'not in the update')}")
+                                f"turns: {before + 1}", "turns: not in the update")
+            if after != before + 1:
+                return r.failed(name, "The specialist is right, but the number of turns is not. It should be one more than before.", f"turns: {before + 1}", f"turns: {after}")
         r.passed(name, "The supervisor picks who acts next, and the run always ends.")
     r.task("supervisor_route", check)
 
@@ -61,14 +75,28 @@ def test_specialist_report(fake, monkeypatch):
         def script(b):  # the agent looks something up first, then it reports
             return Reply(REPORT) if any(m.get("role") == "tool" for m in b["messages"]) else Reply.tool("recent_bills", {"phone": "98220"})
 
+        def whole_run():
+            """The learner's graph with a supervisor that sends billing, then repairs, and then ends the run: how often the
+            run came to this supervisor, and the conversation at the end."""
+            asked = []
+
+            def supervisor(state) -> Command[Literal["billing", "repairs", "__end__"]]:  # this task does not depend on the other one
+                asked.append(state)
+                return Command(goto=["billing", "repairs", END][len(asked) - 1])
+
+            monkeypatch.setattr(team, "supervisor", supervisor)
+            fake.script = lambda b: Reply(REPORT)
+            end = team.build_graph().invoke({"messages": [("user", "My bill doubled, and the meter drips.")]}, {"recursion_limit": 20})
+            return len(asked), end["messages"]
+
         fake.script = script
         got = team.specialist("billing", team.BILLING, team.BILLING_TOOLS)({"messages": [("user", "My number is 98220. My bill doubled.")]})
-        if isinstance(got, dict):
+        if isinstance(got, dict) and (not r.messages(got) or whole_run()[0] < 3):  # an update alone is right too, if the learner drew the edges back
             return r.failed(name, "The node returns only an update. No edge leads out of a specialist, so the run would end here. A Command can say where to go and carry the update.", 'a Command to "supervisor"', repr(got)[:200])
-        goto, update = _command(got)
+        goto, update = ("supervisor", got) if isinstance(got, dict) else _command(got)
         if goto != "supervisor":
             return r.failed(name, "After its work, a specialist hands the case back to the supervisor.", "supervisor", "no Command" if goto is None else r.node(goto))
-        said = r.messages(update)
+        said = [m for m in r.messages(update) if m.type != "human" or m.name]  # the citizen's message may come along: the state has it already
         if not said:
             return r.failed(name, "The run goes back to the supervisor, but the report does not. Put it into the update, under messages.", REPORT, "no message in the update")
         if len(said) > 1:
@@ -78,12 +106,7 @@ def test_specialist_report(fake, monkeypatch):
         if said[0].name != "billing":
             return r.failed(name, "The report is there, but it is not signed. The variable report already carries the specialist's name.", "a message named billing", f"a message named {said[0].name}")
 
-        def supervisor(state) -> Command[Literal["billing", "repairs", "__end__"]]:  # this task does not depend on the other one
-            return Command(goto=["billing", "repairs", END][sum(m.type == "ai" for m in state["messages"])])
-
-        monkeypatch.setattr(team, "supervisor", supervisor)
-        fake.script = lambda b: Reply(REPORT)
-        names = [m.name for m in team.build_graph().invoke({"messages": [("user", "My bill doubled, and the meter drips.")]}, {"recursion_limit": 20})["messages"][1:]]
+        names = [m.name for m in whole_run()[1][1:]]
         if names != ["billing", "repairs"]:
             return r.failed(name, "In the whole graph, each specialist should leave one signed report in the conversation.", ["billing", "repairs"], names)
         r.passed(name, "The specialist reports back under its own name, and the supervisor decides again.")

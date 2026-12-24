@@ -62,6 +62,7 @@ def test_check_citations():
         want = [f"no source: {OLD_PIPE[:60]}", "unknown source [council-notes]"]
         got = check_citations(report, set(KNOWN))
         if sorted(map(str, got)) != sorted(want):
-            return r.failed(name, "Alone, every paragraph is judged well, but in a whole report with a title and three paragraphs something is lost or added.", want, got)
+            why = " Look how far your lines are indented: they belong inside the loop, like the line with cited, and return problems comes after it." if len(got) < len(want) else ""
+            return r.failed(name, f"Alone, every paragraph is judged well, but in a whole report with a title and three paragraphs something is lost or added.{why}", want, got)
         r.passed(name, "A paragraph without a source and an invented record were both caught, in Python.")
     r.task("check_citations", check)

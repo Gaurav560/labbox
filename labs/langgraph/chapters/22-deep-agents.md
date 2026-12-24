@@ -107,14 +107,26 @@ Try it with a small job, about 5,000 of your 200,000 tokens a day:
 cd /workspace/22-deep-agents && python - <<'PY'
 from planner import build_agent
 
-job = "Do not write the plan yet. Write the names of the helpers that you can give work to into /helpers.md, one per line. Then stop."
+job = ("No plan yet. The description of your task tool lists the helpers that you can give work to. "
+       "Write their names into /helpers.md, one per line. Then stop.")
 result = build_agent().invoke({"messages": [("user", job)]})
 print(result["messages"][-1].content)
 PY
 cat data/helpers.md && rm data/helpers.md
 ```
 
-You should see a short answer, and then the file's one line, `data-analyst`.
+You should see a short answer, and then the file:
+
+```text
+general-purpose
+data-analyst
+```
+
+`data-analyst` is your helper. `general-purpose` is one that every deep agent gets, with the same file tools as the planner. If it
+stands there alone, the planner does not have your analyst yet.
+
+(Our first version of this job said only "the helpers that you can give work to". Both times we ran it, the planner read `/crews.md`
+and wrote down the board's four crews. That was not even wrong: crews can be given work too. So say exactly which list you mean.)
 
 Press **Check**.
 :::
@@ -178,8 +190,8 @@ This one is easy to forget, because nothing crashes without it. We left the tool
 the folder, found no complaints that it may read, and said so. The planner wrote its plan all the same, without a single
 complaint in it.
 
-Now let the planner do the real job. It takes about 15 seconds and 16,000 tokens, a third of your day, so run it once and
-keep the plan:
+Now let the planner do the real job. It takes about 15 seconds and 16,000 tokens, a twelfth of your day. Keep the plan, you will
+judge it in the next step:
 
 ```bash run
 cd /workspace/22-deep-agents && python main.py
@@ -253,11 +265,11 @@ cd /workspace/22-deep-agents && cat data/plan.md
 **What helps?** A missing street can be repaired with one more sentence in the prompt: the planner must say what it leaves out.
 
 ```bash run
-cd /workspace/22-deep-agents && sed -i 's/At most 250 words,/End with every street that you leave out, its number of complaints, and the reason. At most 250 words,/' planner.py && grep -n "leave out" planner.py
+cd /workspace/22-deep-agents && sed -i 's/in what order\. At most/in what order. End with every street that you leave out, its number of complaints, and the reason. At most/' planner.py && grep -n "leave out" planner.py
 ```
 
 We ran the planner eight times with that sentence, and all eight plans named Tilak Nagar with its 26 complaints and a reason. (If you
-want to see it, run `python main.py` once more, today or tomorrow. It costs 16,000 tokens again.) The sum was another matter.
+want to see it, run `python main.py` once more. It costs 16,000 tokens again.) The sum was another matter.
 Only three of the eight plans said clearly that the two jobs of the North crew do not fit. One wrote: "North crew's 4+16 days fit
 its 18 days."
 
@@ -267,7 +279,7 @@ model. And a person reads the plan before a crew drives out.
 
 :::step{type=predict title="Guess first"}
 :::question
-You take the permission away. The prompt still says "You may not read /complaints_2025.csv". What changes?
+You delete the permission rule that refuses the file. The prompt still says "You may not read /complaints_2025.csv". What changes?
 :::
 - [ ] The planner now reads all 149 rows itself in every run, because that way is shorter
 - [x] Perhaps nothing that you can see, but the rule is now only a request

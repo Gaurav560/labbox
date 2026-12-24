@@ -11,11 +11,16 @@ def test_progress_events(fake):
     def check():
         from stream import build_graph
         fake.script = lambda b: Reply("ok")
-        start, got, at = time.perf_counter(), [], []
-        for chunk in build_graph().stream({"phone": "98220"}, stream_mode="custom"):
-            got.append(chunk)
-            at.append(time.perf_counter() - start)
-        done = time.perf_counter() - start
+        got, at, began, done = [], [], None, None
+        for mode, chunk in build_graph().stream({"phone": "98220"}, stream_mode=["custom", "tasks"]):
+            now = time.perf_counter()
+            if mode == "custom":
+                got.append(chunk)
+                at.append(now)
+            elif chunk["name"] == "lookup" and "input" in chunk:  # the node starts here, and further down it has finished
+                began = now
+            elif chunk["name"] == "lookup":
+                done = now
         want = [{"progress": FIRST}, {"progress": SECOND}]
         if not got:
             return r.failed("progress_events", "lookup sends nothing to the stream yet. Ask for the stream writer, and give it an event before each wait.", want, "no events")
@@ -26,9 +31,14 @@ def test_progress_events(fake):
         one = [c["progress"] for c in build_graph().stream({"phone": "70300"}, stream_mode="custom")]
         if one != [FIRST, SECOND.replace("2", "1")]:
             return r.failed("progress_events", "Phone 70300 has one ticket. The number in the second event should come from the tickets that were found.", SECOND.replace("2", "1"), one[-1])
+        began, done = began or at[0], done or now  # without a node of this name, only the distance of the two events counts
+        moments = f"{at[0] - began:.1f} s and {at[1] - began:.1f} s after the start of lookup"
+        if at[0] - began > 0.3:
+            return r.failed("progress_events", "Both texts are right, but they come too late. The first event is sent after the first wait, so the screen stays empty for half a second. Send each event before its wait.",
+                            "about 0.0 s and 0.5 s", moments)
         if at[1] - at[0] < 0.3 or done - at[1] < 0.3:
             return r.failed("progress_events", "Both texts are right, but not their moments. The second event belongs between the two waits, half a second after the first.",
-                            "about 0.0 s and 0.5 s", f"{at[0]:.1f} s and {at[1]:.1f} s")
+                            "about 0.0 s and 0.5 s", moments)
         r.passed("progress_events", "The slow lookup now tells the screen what it is doing.")
     r.task("progress_events", check)
 

@@ -265,7 +265,7 @@ For this error you have to name it there, with `retry_on=ValidationError`. Witho
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why does Python compute the response time instead of the model?
+Why does Python compute when a repair crew will come, and not the model?
 :::
 - [ ] Because a model is not able to compare two numbers of hours
 - [ ] Because asking the model for it would cost a second paid call

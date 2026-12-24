@@ -19,7 +19,13 @@ def test_trim_history(fake):
             got = recent(_chat(n))
             got = [m.content for m in got] if got is not None else None
             if got != want:
-                if got and got[0] == "citizen 1" and n > KEEP and len(got) <= KEEP:
+                if got is None:
+                    message = "recent returned nothing. trim_messages gives you a new list: return that one."
+                elif not got:
+                    message += " Nothing is left. max_tokens is a number of whatever token_counter counts, and KEEP is a number of messages."
+                elif len(got) == n and n > KEEP:
+                    message += " All of them came back. trim_messages leaves the old list as it is and gives you a new, shorter one: return that one."
+                elif got and got[0] == "citizen 1" and n > KEEP:
                     message = "The start of the chat was kept, and the newest message was cut off. Keep the end."
                 return r.failed("trim_history", message, want, got)
         fake.script = lambda b: Reply("ok")
@@ -42,16 +48,28 @@ def test_summarise_old(fake):
         written = "Sunita Pawar, 14 Tilak Nagar lane 3, no water since Monday."
         fake.script = lambda b: Reply(written)
         chat = _chat(8)
-        update = summarise({"messages": chat, "summary": "an earlier summary"}) or {}
+        try:
+            update = summarise({"messages": chat, "summary": "an earlier summary"}) or {}
+        except ValueError as e:  # Pydantic's ValidationError is one
+            if "RemoveMessage" not in str(e):
+                raise
+            return r.failed("summarise_old", "RemoveMessage takes the id of a message, which is a text, and it got something else. Every message in old has its id in .id.")
         if not fake.chat_requests:
             return r.failed("summarise_old", "The model was never asked for a summary.")
         body = fake.chat_requests[-1]
-        if "an earlier summary" not in " ".join(fake.texts(body, "system")):
+        # One message with both, or a system and a human message: the model gets the same two things.
+        system, told = " ".join(fake.texts(body, "system")), " ".join(fake.texts(body, "system") + fake.texts(body, "user"))
+        if "an earlier summary" not in told:
             return r.failed("summarise_old", "The model did not get prompt as its instruction. It also carries the summary so far, so nothing earlier is lost.")
-        if "citizen 1" not in " ".join(fake.texts(body, "user")):
-            return r.failed("summarise_old", "The model did not get the old messages to read. Send transcript as the human message.")
+        if "citizen 1" not in told:
+            return r.failed("summarise_old", "The model did not get the old messages to read. Send it transcript too.")
+        if "citizen 1" in system and "an earlier summary" not in system:
+            return r.failed("summarise_old", "The two are the wrong way round: the citizen's chat went to the model as its system message. prompt is the instruction, transcript is the text to read.")
+        if "citizen 4" in told:
+            return r.failed("summarise_old", "The model read the whole chat, also the last two messages. They stay in the state, so they do not belong in the summary: transcript holds only the old ones.")
         if r.text(update.get("summary")) != written or not isinstance(update.get("summary"), str):
-            return r.failed("summarise_old", "Return the text the model wrote under the key summary.", written, repr(update.get("summary"))[:160])
+            whole = " This is the model's whole message, and the text is in its .content." if hasattr(update.get("summary"), "content") else ""
+            return r.failed("summarise_old", f"Return the text the model wrote under the key summary.{whole}", written, repr(update.get("summary"))[:160])
         try:  # what the state's own reducer makes of the update
             left = [m.id for m in add_messages(chat, update.get("messages") or [])]
         except ValueError as e:

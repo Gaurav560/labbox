@@ -13,10 +13,15 @@ def test_parallel_branches():
             if "entrypoint" not in str(e):
                 raise
             return r.failed("parallel_branches", "No edge leaves START yet, so the graph cannot begin. Both lookups should start the run.")
-        final = g.invoke({"street": "Station Road"})
+        want = "step 1: both lookups; step 2: assign"
+        try:
+            final = g.invoke({"street": "Station Road"})
+        except KeyError as e:
+            if e.args[0] not in ("zone", "past"):
+                raise
+            return r.failed("parallel_branches", f"assign ran before both lookups were done (KeyError: {e}). It needs the zone and the history, so it comes after the two of them.")
         steps = [(e["step"], e["payload"]["name"]) for e in g.stream({"street": "Station Road"}, stream_mode="debug") if e["type"] == "task"]
         shown = "; ".join(f"step {n}: {name}" for n, name in steps)
-        want = "step 1: both lookups; step 2: assign"
         for name in ("zone_lookup", "history_lookup", "assign"):
             if name not in [n for _, n in steps]:
                 why = "assign waits for both lookups: does an edge lead to each of them, and from both to assign?" if name == "assign" else "Does an edge lead to it?"
@@ -28,6 +33,13 @@ def test_parallel_branches():
             return r.failed("parallel_branches", "assign should run once, after both lookups are done.", want, shown)
         if final.get("plan") != "South zone crew and a survey of the old main (repeated complaints)":
             return r.failed("parallel_branches", "assign needs the zone and the history.", "South zone crew and a survey of the old main (repeated complaints)", final.get("plan"))
+        # An edge that is missing here does no harm yet, because both branches are one node long.
+        before = {e.source for e in g.get_graph().edges if e.target == "assign"}
+        for name in ("zone_lookup", "history_lookup"):
+            if name not in before and name not in g.builder.branches:
+                return r.failed("parallel_branches", f"The plan is right, but only by luck: no edge leads from {name} to assign, so assign does not wait for it. "
+                                "As soon as that lookup needs one step more, assign runs without its result. Join both of them to assign.",
+                                "zone_lookup and history_lookup lead to assign", f"only {', '.join(sorted(before)) or 'nothing'} leads to assign")
         r.passed("parallel_branches", "Two lookups in the same step, and assign waits for both: fan out, then join.")
     r.task("parallel_branches", check)
 
@@ -45,6 +57,10 @@ def test_evaluator_loop(fake):
         for good, drafts, want, message in cases:
             got = next_step({"good": good, "drafts": drafts, "facts": "", "draft": "", "feedback": ""})
             if got != want:
+                if got is None:
+                    message += " Here next_step returned nothing: this case needs a return too."
+                elif got == "END" and want == END:
+                    message = "next_step returned the text \"END\", and no node has that name. END is a name that graph.py imports from langgraph.graph: return it without quotes."
                 return r.failed("evaluator_loop", f"good={good}, drafts={drafts}: {message}", r.node(want), r.node(got))
         grades = iter([{"good": False, "feedback": "Add the end time."}, {"good": True, "feedback": ""}])
         fake.script = lambda b: Reply(json.dumps(next(grades))) if b.get("response_format") else Reply(f"draft {len(fake.chat_requests)}")

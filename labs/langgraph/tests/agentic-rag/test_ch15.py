@@ -15,6 +15,11 @@ def _state(rewrites=None):
     return state if rewrites is None else {**state, "rewrites": rewrites}
 
 
+def _told(fake, body) -> str:
+    """Everything that reached the model in one request, whichever message carried it."""
+    return "\n".join(text for role in ("system", "user", "assistant", "tool") for text in fake.texts(body, role))
+
+
 def test_grade_documents(fake):
     def check():
         import rag
@@ -36,16 +41,21 @@ def test_grade_documents(fake):
                 return r.failed("grade_documents", "Before the first rewrite, the state has no key rewrites yet. A missing count means 0.", want, "KeyError: 'rewrites'")
             if len(fake.chat_requests) == asked and rewrites is None:
                 return r.failed("grade_documents", "Nobody judged the text that was found. Ask the model first.", "one call to the model", "no call")
+            body = fake.chat_requests[-1]
+            if not body.get("response_format") and not body.get("tools"):
+                return r.failed("grade_documents", "The model answers in free words here, and words are hard to compare. Ask for an answer in the shape of the class Grade, with structured output as in the meter example: then relevant is true or false.",
+                                "an answer in the shape of Grade", "a text")
             if got != want:
+                if got == "answer" and not relevant:
+                    why += " The model said relevant=false, and you went on to answer. An if on the whole answer object is always true: look at its field relevant."
                 return r.failed("grade_documents", why, repr(want), r.node(got))
-        body = fake.chat_requests[-1]
-        if fake.texts(body, "system") != [rag.GRADE]:
-            return r.failed("grade_documents", "The way is right, but the model did not get the instruction in GRADE as its system message.", "GRADE", fake.texts(body, "system") or "no system message")
-        told = " ".join(fake.texts(body, "user"))
+        told = _told(fake, body)
+        if rag.GRADE not in told:
+            return r.failed("grade_documents", "The way is right, but the model did not get the instruction in GRADE.", "GRADE, the question and the text", told or "nothing")
         missing = [name for name, text in (("the question", QUESTION), ("the text that was found", RULE)) if text not in told]
         if missing:
-            return r.failed("grade_documents", f"The model judges a text against a question, and {' and '.join(missing)} did not reach it in the human message.",
-                            "the question and the text", told or "no human message")
+            return r.failed("grade_documents", f"The model judges a text against a question, and {' and '.join(missing)} did not reach it.",
+                            "GRADE, the question and the text", told)
         r.passed("grade_documents", "The search result is checked before anyone answers from it.")
     r.task("grade_documents", check)
 
@@ -80,11 +90,11 @@ def test_rewrite_question(fake, monkeypatch):
             count = (rewrites or 0) + 1
             if update.get("rewrites") != count:
                 return r.failed(name, "The new question is there, but the rewrite is not counted. Without the count, the loop never ends.", f"rewrites: {count}", f"rewrites: {update.get('rewrites', 'not in the update')}")
-        body = fake.chat_requests[-1]
-        if fake.texts(body, "system") != [rag.REWRITE]:
-            return r.failed(name, "The model did not get the instruction in REWRITE as its system message.", "REWRITE", fake.texts(body, "system") or "no system message")
-        if QUESTION not in " ".join(fake.texts(body, "user")):
-            return r.failed(name, "The citizen's question did not reach the model as a human message, so it had nothing to rewrite.", QUESTION, fake.texts(body, "user") or "no human message")
+        told = _told(fake, fake.chat_requests[-1])
+        if rag.REWRITE not in told:
+            return r.failed(name, "The model did not get the instruction in REWRITE.", "REWRITE and the question", told or "nothing")
+        if QUESTION not in told:
+            return r.failed(name, "The citizen's question did not reach the model, so it had nothing to rewrite.", "REWRITE and the question", told)
 
         # The whole graph, with a grade that never fits: search, rewrite, search again with the new words, answer.
         monkeypatch.setattr(rag, "grade_documents", lambda state: "answer" if state.get("rewrites", 0) >= 1 else "rewrite_question")
@@ -93,7 +103,7 @@ def test_rewrite_question(fake, monkeypatch):
         def script(b):
             if b.get("tools"):
                 return Reply.tool("search_rules", {"query": fake.texts(b, "user")[-1]})
-            return Reply(BETTER if fake.texts(b, "system") == [rag.REWRITE] else "I will ask a person at the desk.")
+            return Reply(BETTER if rag.REWRITE in _told(fake, b) else "I will ask a person at the desk.")
 
         fake.script = script
         try:

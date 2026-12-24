@@ -1,0 +1,1073 @@
+{
+ "lab": "langgraph",
+ "job": "langgraph-a",
+ "chapters": [
+  {
+   "id": "state",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "LangChain Academy, Introduction to LangGraph, module 2 (state schema, reducers, private state) and the LangGraph Graph API page",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/02-state.md:57 (task log_reducer)",
+     "quote": "In `Ticket`, give the key `log` a reducer that joins these lists.",
+     "what_happens": "I left `log: list[str]` without a reducer and let both nodes write `state.get('log', []) + [line]` themselves. Check says PASS and praises a reducer that is not there: 'A reducer says how an update joins the state: here, lists are added together.' The learner skips the one thing the chapter teaches.",
+     "fix": "Check that the nodes still return only their own line (or that the key has a reducer), and say so."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check, task log_reducer",
+     "quote": "Not yet: the check could not use what your code returned. TypeError: descriptor 'append' for 'list' objects doesn't apply to a 'NoneType' object",
+     "what_happens": "The natural first guess `Annotated[list[str], list.append]` (or `list.extend`) gets this message, and python main.py ends in a traceback inside LangGraph's binop.py. Neither names the log or the reducer.",
+     "fix": "Say that the function under log changes a list and returns nothing, and that a reducer has to return the joined list."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task log_reducer",
+     "quote": "The log should hold one line from each node, in the order they ran.",
+     "what_happens": "With `add_messages` (the lesson names it two steps before) the log does hold one entry from each node, in order, but as HumanMessage objects. The message describes something that seems to be true already.",
+     "fix": "Say that the log holds message objects, because add_messages is for message lists.",
+     "looked_again": "The tool that I press Check with prints only the message. In the browser, 'Expected' and 'Got' stand below it: Got shows the HumanMessage objects."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-state.md:19 and :54",
+     "quote": "file=\"02-state/graph.py\" line=\"19-24\"",
+     "what_happens": "The marked lines stop at 24. The line to change, `log: list[str]`, is line 25 of the starter.",
+     "fix": "19-25"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-state.md:188",
+     "quote": "Every list that should grow needs `operator.add` (or `add_messages`).",
+     "what_happens": "I wondered how to empty such a list again: returning [] adds nothing. The chapter does not say (LangGraph has Overwrite for it).",
+     "fix": "One or two sentences in Go deeper."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "log_reducer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "severity_reducer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "log_reducer",
+     "what": "a reducer of my own: `Annotated[list, lambda old, more: [*old, *more]]`",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "severity_reducer",
+     "what": "own ranks in a dictionary and an if; also `sorted([current, new], key=([''] + ORDER).index)[-1]`",
+     "accepted": true,
+     "message": "PASS"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "log_reducer",
+     "what": "`operator.add()` with brackets",
+     "refused": true,
+     "message": "line 23 of graph.py fails while your code is loaded, so the check cannot start: `log: Annotated[list[str], operator.add()]`. TypeError: add expected 2 arguments, got 0.",
+     "helps": true
+    },
+    {
+     "task": "log_reducer",
+     "what": "`list.append` or `list.extend` as the reducer",
+     "refused": true,
+     "message": "the check could not use what your code returned. TypeError: descriptor 'append' for 'list' objects doesn't apply to a 'NoneType' object",
+     "helps": false
+    },
+    {
+     "task": "log_reducer",
+     "what": "no reducer, the nodes add to the old list themselves",
+     "refused": false,
+     "message": "PASS: A reducer says how an update joins the state",
+     "helps": false
+    },
+    {
+     "task": "severity_reducer",
+     "what": "no case for the empty string",
+     "refused": true,
+     "message": "higher('', 'high') stopped with ValueError: '' is not in list. On the first update there is no current value yet: handle the empty string before you compare.",
+     "helps": true
+    },
+    {
+     "task": "severity_reducer",
+     "what": "`max(current, new)` without a key (by letters)",
+     "refused": true,
+     "message": "higher('normal', 'high'): it should keep the more serious one.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "branches",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "LangChain Academy, Introduction to LangGraph, module 1 (router, conditional edges) and the LangGraph Graph API page on conditional edges",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task route_by_kind",
+     "quote": "choose_team should send a dirty_water complaint to another node.",
+     "what_happens": "I returned \"health team\" with a space, the very slip the lesson names, and also `{\"team\": \"health_team\"}`. Both times Check says only that the complaint should go 'to another node'. It never shows what my function returned, so I looked for a fault in my if instead of in the name.",
+     "fix": "Name what was returned: choose_team returned 'health team' for dirty_water.",
+     "looked_again": "The tool that I press Check with prints only the message. In the browser, 'Expected' and 'Got' stand below it: Expected health_team, Got health team. So the browser does show it; low, not medium."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check, task retry_loop",
+     "quote": "Not yet: the check could not use what your code returned. KeyError: None",
+     "what_happens": "I forgot the last return (the case with all tries used up). That is the commonest slip in a function with three answers. The message names no function and no street.",
+     "fix": "after_find_zone returned None for a street that was not found after 2 tries."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task retry_loop",
+     "quote": "the check could not use what your code returned. KeyError: 'repair crew'",
+     "what_happens": "Shown under retry_loop while the fault is in choose_team (first task). A learner who works on the loop looks in the wrong function.",
+     "fix": "Say that the run stopped at choose_team, the first task."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/03-branches.md:257",
+     "quote": "Without the list, LangGraph cannot know where the function might send a run until it runs.",
+     "what_happens": "I tried a return type `-> Literal[\"health_team\", \"billing_office\", \"repair_crew\"]` and no list: the diagram was right and compile() refused a misspelled target. The official docs write routers in this way, so a learner meets it at once elsewhere.",
+     "fix": "One sentence in the concept step, and here 'without the list (or such a return type)'."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "route_by_kind",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "retry_loop",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "route_by_kind",
+     "what": "match state[\"kind\"] with three cases instead of a dictionary",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "retry_loop",
+     "what": "the empty zone first, then a conditional expression with tries >= MAX_TRIES, the found street last",
+     "accepted": true,
+     "message": "PASS"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "route_by_kind",
+     "what": "names with a space: \"health team\", \"billing office\", \"repair crew\"",
+     "refused": true,
+     "message": "choose_team should send a dirty_water complaint to another node. (Expected: health_team, Got: health team)",
+     "helps": true
+    },
+    {
+     "task": "retry_loop",
+     "what": "<= instead of <",
+     "refused": true,
+     "message": "\"Shivaji Path\": A street that is not on the map should stop after MAX_TRIES attempts and go to ask_citizen.",
+     "helps": true
+    },
+    {
+     "task": "retry_loop",
+     "what": "no limit at all",
+     "refused": true,
+     "message": "\"Shivaji Path\" never left the loop. A street that is not on the map should stop after MAX_TRIES attempts and go to ask_citizen.",
+     "helps": true
+    },
+    {
+     "task": "retry_loop",
+     "what": "the tries tested before the zone",
+     "refused": true,
+     "message": "\"Station Road\": A street found on the first try should go straight on to route.",
+     "helps": true
+    },
+    {
+     "task": "retry_loop",
+     "what": "the last return forgotten",
+     "refused": true,
+     "message": "the check could not use what your code returned. KeyError: None",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "patterns",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Anthropic, Building effective agents, and the LangGraph page Workflows and agents; this chapter goes further, because it measures why the loop fails and what repairs it",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/05-patterns.md:84 (task parallel_branches)",
+     "quote": "both lookups start the run together, and `assign` waits for the two of them",
+     "what_happens": "I gave assign one edge only, from zone_lookup, and none from history_lookup. Check says PASS and 'assign waits for both', which is not true of this graph. It works here only because both branches are one node long: the lesson itself says that such a graph breaks as soon as one branch is longer.",
+     "fix": "Look at the drawn graph too: an edge must lead from each lookup to assign."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task evaluator_loop",
+     "quote": "good=True, drafts=1: A good notice ends the loop, whichever draft it is.",
+     "what_happens": "I returned the text \"END\" instead of the name END. My code does end the loop in my eyes, and the message only repeats the rule. It does not say what my function returned.",
+     "fix": "Name the returned value, and for the text 'END' say that END is the name imported from langgraph.graph.",
+     "looked_again": "The tool that I press Check with prints only the message. In the browser, 'Expected' and 'Got' stand below it: Got says: the text 'END' (without quotes, END is the name imported from langgraph.graph). My mistake; the sentence above it is still about something else."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 6
+   },
+   "tasks": [
+    {
+     "id": "parallel_branches",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "evaluator_loop",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "parallel_branches",
+     "what": "separate edges written in a loop; also a routing function at START that returns both names",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "evaluator_loop",
+     "what": "the test turned round (not good and drafts left: write again), the end returned as '__end__'",
+     "accepted": true,
+     "message": "PASS"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "parallel_branches",
+     "what": "one lookup after the other",
+     "refused": true,
+     "message": "The two lookups ran one after the other. Let both start the run, so that they share a step.",
+     "helps": true
+    },
+    {
+     "task": "parallel_branches",
+     "what": "the edge from START to history_lookup forgotten",
+     "refused": true,
+     "message": "history_lookup never ran. Does an edge lead to it?",
+     "helps": true
+    },
+    {
+     "task": "parallel_branches",
+     "what": "assign joined to zone_lookup only",
+     "refused": false,
+     "message": "PASS: Two lookups in the same step, and assign waits for both: fan out, then join.",
+     "helps": false
+    },
+    {
+     "task": "evaluator_loop",
+     "what": "and instead of or",
+     "refused": true,
+     "message": "good=True, drafts=1: A good notice ends the loop, whichever draft it is.",
+     "helps": true
+    },
+    {
+     "task": "evaluator_loop",
+     "what": "no ceiling, and > instead of >=",
+     "refused": true,
+     "message": "good=False, drafts=3: After 3 drafts the loop ends, even when the notice is still not good.",
+     "helps": true
+    },
+    {
+     "task": "evaluator_loop",
+     "what": "the text \"END\" returned instead of END",
+     "refused": true,
+     "message": "good=True, drafts=1: A good notice ends the loop, whichever draft it is. (Got: the text 'END', without quotes, END is the name imported from langgraph.graph)",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "send-command",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "LangChain Academy, Introduction to LangGraph, module 4 (parallelization, map-reduce with Send) and the LangGraph Graph API page on Send and Command",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check, task command_goto",
+     "quote": "Rs 65,000: A repair that costs more than APPROVAL_OVER should go to engineer_approval. The status in the update should say the same.",
+     "what_happens": "The same sentence comes for four different faults: a dictionary returned instead of a Command, a node name that does not exist, the old status left in, and a right node with 'Waiting for the engineer.' (capital and full stop) as status. In the last case my repair does go to engineer_approval, so the message tells me to do what I already did.",
+     "fix": "Say which part is wrong and what came back: not a Command, the node it went to, or the status it wrote beside the status the table asks for.",
+     "looked_again": "The tool that I press Check with prints only the message. In the browser, 'Expected' and 'Got' stand below it: the two statuses. That explains the capital and the full stop, not the dictionary and not the wrong node name."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task command_goto",
+     "quote": "your code stopped in graph.py, line 63: `return {\"status\": state[\"status\"] + \" (sent to the executive engineer)\"}`. KeyError: 'status'",
+     "what_happens": "This is the lesson's own usual slip (goto without update). The message points at a line of engineer_approval that I did not write and must not change.",
+     "fix": "Say that plan's Command wrote no status, so the next node found none."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fan_out",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "command_goto",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fan_out",
+     "what": "a loop over positions, OneComplaint(text=...), Send with named arguments",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "command_goto",
+     "what": "node and status chosen by two conditional expressions, one Command at the end",
+     "accepted": true,
+     "message": "PASS"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fan_out",
+     "what": "[\"triage_one\"] instead of Send",
+     "refused": true,
+     "message": "fan_out returned something that is not a Send. A node's name alone starts the node once, with the whole night as its input.",
+     "helps": true
+    },
+    {
+     "task": "fan_out",
+     "what": "the bare text as the input, and also the whole state, another key, a return inside the loop",
+     "refused": true,
+     "message": "Each run should get its own small input: a dictionary with one complaint under the key text.",
+     "helps": true
+    },
+    {
+     "task": "command_goto",
+     "what": ">= instead of >",
+     "refused": true,
+     "message": "Rs 50,000: Only repairs that cost more than APPROVAL_OVER need the engineer. One that costs exactly that much goes to schedule.",
+     "helps": true
+    },
+    {
+     "task": "command_goto",
+     "what": "a dictionary with goto and status instead of a Command",
+     "refused": true,
+     "message": "Rs 65,000: A repair that costs more than APPROVAL_OVER should go to engineer_approval.",
+     "helps": false
+    },
+    {
+     "task": "command_goto",
+     "what": "goto without update",
+     "refused": true,
+     "message": "your code stopped in graph.py, line 63 ... KeyError: 'status'",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "threads",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "LangChain Academy, Introduction to LangGraph, module 1 (agent memory) and module 2 (external memory with SQLite), and the LangGraph Persistence page",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "high",
+     "where": "chapters/07-threads.md:99 (tasks thread_memory and sqlite_saver)",
+     "quote": "`build_graph(checkpointer)` gets a checkpointer, but the compiled graph does not use it yet",
+     "what_happens": "I copied the line of the concept step, `graph.compile(checkpointer=InMemorySaver())`, into build_graph, so the checkpointer it is given is ignored. Check says PASS twice, with 'The chat survives a restart: a new saver on the same file finds the thread'. That is false: with this code `python main.py` says 2 messages in every process, and the next step of the lesson (4 messages) does not come true. The learner sits there with two green marks and a program that forgets.",
+     "fix": "After a run, look into the checkpointer that build_graph was given: the thread must be in it. And let the second task run a chat over a restart."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check, task sqlite_saver",
+     "quote": "LangGraph uses the connection from a worker thread, and sqlite3 refused: ProgrammingError: Cannot operate on a closed database. One setting of sqlite3.connect allows it.",
+     "what_happens": "I put the `with SqliteSaver.from_conn_string(path) as saver:` of the lesson into the function and returned from inside it, the slip the lesson warns about. The message sends me to a setting of sqlite3.connect, but no setting helps: the with block has closed the file.",
+     "fix": "For a closed database say: the with block closes the file when the function returns; open the connection yourself."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task sqlite_saver",
+     "quote": "the check could not use what your code returned. AttributeError: 'str' object has no attribute 'executescript'",
+     "what_happens": "`SqliteSaver(path)` with the path instead of a connection. The message names nothing I wrote.",
+     "fix": "SqliteSaver needs an open connection, not the name of a file."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-threads.md:43",
+     "quote": "could lose a power cut's worth of work instead of a night's",
+     "what_happens": "Read twice. A power cut's worth of work is not an amount.",
+     "fix": "After a power cut such a job lost only the work since its last checkpoint, not the whole night."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 7
+   },
+   "tasks": [
+    {
+     "id": "thread_memory",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sqlite_saver",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "thread_memory",
+     "what": "the short config {\"thread_id\": phone}, a dictionary as the message, named arguments of invoke",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "sqlite_saver",
+     "what": "one expression with named arguments, isolation_level=None, setup() called",
+     "accepted": true,
+     "message": "PASS"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "thread_memory",
+     "what": "config built but not passed",
+     "refused": true,
+     "message": "your code stopped in chat.py, line 34 ... ValueError: Checkpointer requires one or more of the following 'configurable' keys: thread_id, checkpoint_ns, checkpoint_id",
+     "helps": true
+    },
+    {
+     "task": "thread_memory",
+     "what": "compile() left without the checkpointer",
+     "refused": true,
+     "message": "The second message from phone 98220 reached the model without the first one. Is the graph compiled with the checkpointer it was given?",
+     "helps": true
+    },
+    {
+     "task": "thread_memory",
+     "what": "one thread id for everybody",
+     "refused": true,
+     "message": "Phone 70300 got the messages of phone 98220. Each phone number needs a thread of its own.",
+     "helps": true
+    },
+    {
+     "task": "thread_memory",
+     "what": "compile(checkpointer=InMemorySaver()), the given checkpointer ignored",
+     "refused": false,
+     "message": "PASS for both tasks: The chat survives a restart",
+     "helps": false
+    },
+    {
+     "task": "sqlite_saver",
+     "what": "no check_same_thread=False",
+     "refused": true,
+     "message": "LangGraph uses the connection from a worker thread, and sqlite3 refused: ProgrammingError ... One setting of sqlite3.connect allows it.",
+     "helps": true
+    },
+    {
+     "task": "sqlite_saver",
+     "what": "returned from inside a with block",
+     "refused": true,
+     "message": "... Cannot operate on a closed database. One setting of sqlite3.connect allows it.",
+     "helps": false
+    },
+    {
+     "task": "sqlite_saver",
+     "what": "from_conn_string(path) returned as it is",
+     "refused": true,
+     "message": "open_saver should return a SqliteSaver. from_conn_string gives an object for a with block, not a saver. Build the saver from an open connection instead.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "long-chats",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "LangChain Academy, Introduction to LangGraph, module 2 (trim and filter messages, chatbot with summarization); this chapter runs both ways on the same chat and compares what each one forgets",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/08-long-chats.md:153 (also :201 to :204)",
+     "quote": "After `=== trimmed` Harsh has lost the address and the time.",
+     "what_happens": "In my run the trimmed Harsh answered: 'You asked for a tanker after 6 pm, but I don't have your address yet.' He still knew the time, because one of his own replies inside the last four messages repeated it. The lesson says the time is always gone ('The pattern was the same in all four of our runs'), so I looked for a mistake in my trimming.",
+     "fix": "Say that the address is gone, and that the time survives only when a reply that is still in the window repeats it."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/08-long-chats.md:138 (task summarise_old)",
+     "quote": "ask the model for the new summary, with `prompt` as its instruction and `transcript` as the text to read",
+     "what_happens": "I sent both in one message, `model().invoke(prompt + \"\\n\\n\" + transcript)`. It works and gives a right summary, but Check refuses it: 'The model did not get prompt as its instruction.' The model did get it. The text of the task never says that the instruction must be a system message.",
+     "fix": "Accept prompt and transcript in one message; or say in the task that prompt is the system message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task trim_history",
+     "quote": "Ten messages should be cut to the last four.",
+     "what_happens": "The same sentence for a missing return (None), for a result that is thrown away (ten come back) and for KEEP used as a budget in tokens (too few come back). It does not say what my function returned.",
+     "fix": "Say how many messages came back, or that nothing was returned.",
+     "looked_again": "The tool that I press Check with prints only the message. In the browser, 'Expected' and 'Got' stand below it: Got shows the list that came back, or None."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "task summarise_old",
+     "quote": "`old` holds every message except the last two.",
+     "what_happens": "`[SystemMessage(prompt)] + state[\"messages\"]` passes: the last two messages are summarised too, although they stay in the state, so they are paid for twice. The concept step says the summary is of every message except the last two.",
+     "fix": "Refuse a call that also carries the last two messages, and say why."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task summarise_old",
+     "quote": "ValidationError: 1 validation error for RemoveMessage",
+     "what_happens": "`RemoveMessage(m)` with the message instead of its id. The line that explains it (id should be a text) is cut off.",
+     "fix": "Show the reason, or say that RemoveMessage takes the message's id."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 13
+   },
+   "tasks": [
+    {
+     "id": "trim_history",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "summarise_old",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "trim_history",
+     "what": "by hand: a slice of the last KEEP and a while loop that drops a leading reply; also trim_messages with start_on=HumanMessage",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "summarise_old",
+     "what": "messages as (role, text) tuples, RemoveMessage in a loop, .text instead of .content",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "summarise_old",
+     "what": "prompt and transcript joined into one message",
+     "accepted": false,
+     "message": "The model did not get prompt as its instruction. It also carries the summary so far, so nothing earlier is lost."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "trim_history",
+     "what": "strategy=\"first\"",
+     "refused": true,
+     "message": "The start of the chat was kept, and the newest message was cut off. Keep the end.",
+     "helps": true
+    },
+    {
+     "task": "trim_history",
+     "what": "start_on left out, or a bare slice messages[-KEEP:]",
+     "refused": true,
+     "message": "Of seven messages, three should stay: the fourth from the end is a reply whose question was cut off, so it goes too.",
+     "helps": true
+    },
+    {
+     "task": "trim_history",
+     "what": "return forgotten",
+     "refused": true,
+     "message": "Ten messages should be cut to the last four. (Got: None)",
+     "helps": true
+    },
+    {
+     "task": "summarise_old",
+     "what": "every message of the state removed",
+     "refused": true,
+     "message": "Every message left the state, also the last two. The update should remove the messages in old, and only those.",
+     "helps": true
+    },
+    {
+     "task": "summarise_old",
+     "what": "the messages to keep returned, in the hope that they replace the list",
+     "refused": true,
+     "message": "No message left the state. The update should remove the messages in old, and only those.",
+     "helps": true
+    },
+    {
+     "task": "summarise_old",
+     "what": ".content forgotten",
+     "refused": true,
+     "message": "Return the text the model wrote under the key summary.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "time-travel",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LangChain Academy, Introduction to LangGraph, module 3 (time travel, edit state), and the LangGraph page on time travel; here the two worked examples (meter bill, rust complaint) make as_node and branches clearer than either",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task find_checkpoint",
+     "quote": "The history has a checkpoint just before route, but snapshot_before found none. The next of a snapshot is a tuple, not a text.",
+     "what_happens": "I compared correctly, but had an else with return None in the loop, so only the first checkpoint was looked at. The message speaks only of the tuple.",
+     "fix": "Name both reasons: compare with the tuple, and look at every checkpoint before returning None."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task correct_and_rerun",
+     "quote": "The correction was saved, but the graph ran on from the old checkpoint, with the old answer.",
+     "what_happens": "I wrote `app.invoke(fields, fixed)`: the corrected config, but the fields as input. The graph did not run on from the old checkpoint, it began again with a new input and triage ran again. The lesson explains this slip, the message names the other one.",
+     "fix": "Tell the two apart: a new input checkpoint after the update means that something was given to invoke."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "find_checkpoint",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "correct_and_rerun",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "find_checkpoint",
+     "what": "a list of all matching snapshots (next == (node,)) and its first item, or None",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "correct_and_rerun",
+     "what": "as_node left out, stream(None, thread config) instead of invoke, the state read with get_state",
+     "accepted": true,
+     "message": "PASS"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "find_checkpoint",
+     "what": "snapshot.next == node (tuple against text)",
+     "refused": true,
+     "message": "The history has a checkpoint just before route, but snapshot_before found none. The next of a snapshot is a tuple, not a text.",
+     "helps": true
+    },
+    {
+     "task": "find_checkpoint",
+     "what": "the oldest match instead of the newest",
+     "refused": true,
+     "message": "Two complaints came in on this thread, so there are two checkpoints before route. Return the newest one.",
+     "helps": true
+    },
+    {
+     "task": "correct_and_rerun",
+     "what": "runs on from snapshot.config",
+     "refused": true,
+     "message": "The correction was saved, but the graph ran on from the old checkpoint, with the old answer. Writing into a checkpoint makes a new one: run on from that.",
+     "helps": true
+    },
+    {
+     "task": "correct_and_rerun",
+     "what": "the correction written at the end of the thread",
+     "refused": true,
+     "message": "The reply is right, but the correction was added at the end of the old run. Write it into the checkpoint just before route: that is what snapshot holds.",
+     "helps": true
+    },
+    {
+     "task": "correct_and_rerun",
+     "what": "as_node=\"route\"",
+     "refused": true,
+     "message": "The graph ran reply without a team (KeyError: 'team'), so route was skipped. The fields should count as the answer of triage: then route comes next.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "stores",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "LangChain Academy, Introduction to LangGraph, module 5 (memory store, memory schema profile and collection), and the LangGraph page on long-term memory",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task use_preference",
+     "quote": "Phone 98220 should be answered in Marathi. The store holds a profile for this phone, in a new thread too.",
+     "what_happens": "I took `profile.value` (the dictionary) instead of `profile.value[\"language\"]`. The instruction then says 'Reply in {'language': 'Marathi'}', the real model does answer in Marathi, main.py looks right, and Check refuses with a sentence that seems to be true already. It does not say what reached the model.",
+     "fix": "Show the language that the instruction named: a dictionary, English, or nothing.",
+     "looked_again": "The tool that I press Check with prints only the message. In the browser, 'Expected' and 'Got' stand below it: Got: Reply in {'language': 'Marathi'}. So the browser shows it; low, not medium."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/12-stores.md:122",
+     "quote": "The second reply is still in English: nobody reads the fact yet.",
+     "what_happens": "In my run the first reply was in English too, right after 'Please reply in Marathi from now on'. The lesson speaks only of the second, so I wondered whether my code had missed the wish.",
+     "fix": "The replies are still in English."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/12-stores.md:85",
+     "quote": "information about this run that does not belong into the state",
+     "what_happens": "Not good English.",
+     "fix": "does not belong in the state"
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 15
+   },
+   "tasks": [
+    {
+     "id": "save_preference",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "use_preference",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "save_preference",
+     "what": "early return for None, the new language merged into the old profile, named arguments, no return at the end",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "use_preference",
+     "what": "store.search instead of get with .value.get(...); also try and except AttributeError",
+     "accepted": true,
+     "message": "PASS"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "save_preference",
+     "what": "the bare text as the value",
+     "refused": true,
+     "message": "your code stopped in chat.py, line 36 ... ValueError: dictionary update sequence element #0 has length 1; 2 is required",
+     "helps": true
+    },
+    {
+     "task": "save_preference",
+     "what": "saved without asking whether there is a language",
+     "refused": true,
+     "message": "A citizen who asked for no language got a profile too. Save only when prefs.language holds a language.",
+     "helps": true
+    },
+    {
+     "task": "save_preference",
+     "what": "the phone number as the key, namespace only citizens",
+     "refused": true,
+     "message": "The language is in the store, but in another place. The next task looks for it under the namespace citizens and the phone number, with the key profile.",
+     "helps": true
+    },
+    {
+     "task": "use_preference",
+     "what": "brackets on the envelope: profile[\"language\"]",
+     "refused": true,
+     "message": "your code stopped in chat.py, line 42 ... TypeError: 'Item' object is not subscriptable",
+     "helps": true
+    },
+    {
+     "task": "use_preference",
+     "what": "no look for None",
+     "refused": true,
+     "message": "A phone without a profile stopped the run (AttributeError: 'NoneType' object has no attribute 'value'). get returns None when there is nothing: then the language is English.",
+     "helps": true
+    },
+    {
+     "task": "use_preference",
+     "what": "profile.value, the whole dictionary",
+     "refused": true,
+     "message": "Phone 98220 should be answered in Marathi. The store holds a profile for this phone, in a new thread too. (Got: Reply in {'language': 'Marathi'})",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "agentic-rag",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "The LangGraph tutorial 'Build a custom RAG agent with LangGraph'; this chapter explains the limit on rewrites, the forced second search and the honest answer, which the tutorial leaves out",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "chapters/15-agentic-rag.md:88 (task grade_documents)",
+     "quote": "Ask the model with the instruction in `GRADE`.",
+     "what_happens": "GRADE begins 'Does the text below contain what is needed ...', so I put the text below it: `SystemMessage(GRADE + \"\\n\\n\" + found)` and the question as the human message. The node `answer` in the same file is built in exactly this way. It works with the real model, but Check refuses it: 'the model did not get the instruction in GRADE as its system message'. That is not true: it is the beginning of the system message. The same refusal comes for one text with everything in it. Nothing in the lesson says that the system message must be GRADE and nothing else, so a learner cannot find out what is wrong.",
+     "fix": "Accept every call that carries GRADE, the question and the text that was found."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/15-agentic-rag.md:169 (task rewrite_question)",
+     "quote": "Ask the model with the instruction in `REWRITE`. The text to rewrite is the question, `question(state)`.",
+     "what_happens": "`model().invoke(f\"{REWRITE}\\n\\nQuestion: {question(state)}\")` is refused: 'The model did not get the instruction in REWRITE as its system message.' The task never asks for a system message.",
+     "fix": "Accept the instruction and the question in one message too."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task grade_documents",
+     "quote": "The text answers the question, so nothing needs to be rewritten.",
+     "what_happens": "I asked the model without with_structured_output and compared its text with 'true'. The message says what should have happened, but not that the answer needs the shape of the class Grade, which is the second half of the first bullet of the task.",
+     "fix": "When the call did not ask for the shape of Grade, say so."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 21
+   },
+   "tasks": [
+    {
+     "id": "grade_documents",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "rewrite_question",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "grade_documents",
+     "what": "the counter tested first, then the text in the system message below GRADE and the question as the human message",
+     "accepted": false,
+     "message": "The way is right, but the model did not get the instruction in GRADE as its system message."
+    },
+    {
+     "task": "grade_documents",
+     "what": "one text with instruction, question and found text, match on (relevant, rewrites)",
+     "accepted": false,
+     "message": "The way is right, but the model did not get the instruction in GRADE as its system message."
+    },
+    {
+     "task": "rewrite_question",
+     "what": "messages as tuples, one new message without a list, .text instead of .content",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "rewrite_question",
+     "what": "instruction and question in one text",
+     "accepted": false,
+     "message": "The model did not get the instruction in REWRITE as its system message."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "grade_documents",
+     "what": "decided by relevant alone, no counter",
+     "refused": true,
+     "message": "The text does not answer the question, but the one rewrite is used up. A second one would be the start of an endless loop.",
+     "helps": true
+    },
+    {
+     "task": "grade_documents",
+     "what": "state[\"rewrites\"] without a default",
+     "refused": true,
+     "message": "Before the first rewrite, the state has no key rewrites yet. A missing count means 0.",
+     "helps": true
+    },
+    {
+     "task": "grade_documents",
+     "what": "the question, or the text that was found, not sent",
+     "refused": true,
+     "message": "The model judges a text against a question, and the question did not reach it in the human message.",
+     "helps": true
+    },
+    {
+     "task": "rewrite_question",
+     "what": "HumanMessage(the whole answer)",
+     "refused": true,
+     "message": "The model's answer is a whole message object, and a HumanMessage needs text. The text of an answer is in its .content.",
+     "helps": true
+    },
+    {
+     "task": "rewrite_question",
+     "what": "the model's message added as it is",
+     "refused": true,
+     "message": "The rewritten question should be a human message. The model answers those, so it searches again.",
+     "helps": true
+    },
+    {
+     "task": "rewrite_question",
+     "what": "the count left out of the update",
+     "refused": true,
+     "message": "The new question is there, but the rewrite is not counted. Without the count, the loop never ends.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every claim is measured, and the lessons read their own output critically: the urgent complaint that is scheduled for tomorrow, the promise to a stranger, the loop that ends with a refused notice. Each worked example uses another small desk (meters, letters, pumps), so it teaches the idea without giving the task away.",
+ "weakest_thing": "The checks. Two of them refuse right code with a message that is not true (agentic-rag, long-chats), and four pass code that does not do what the message praises (threads: the given checkpointer ignored; state: no reducer at all; patterns: assign joined to one lookup only; long-chats: the whole chat summarised). Some common slips end in an error that names nothing the learner wrote (KeyError: None, 'NoneType' object).",
+ "world_class": "almost",
+ "why": "The lessons are as clear as the best LangGraph courses and go deeper, because they measure what they claim. All 18 tasks passed at my first try. What was missing are checks that accept every right answer, refuse every wrong one and tell the learner what came back.",
+ "note": "Part 1 was done with the learner's tool, which prints a check's message without its Expected and Got lines. Where the browser shows more, looked_again says so."
+}

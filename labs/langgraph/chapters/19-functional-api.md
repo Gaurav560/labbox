@@ -317,6 +317,9 @@ python main.py decide J-303 yes "Go ahead"
   repair_job: ['J-303: crew booked (South zone, tomorrow 8:00)', 'J-303: parts ordered, Rs 18,000 (200 mm valve, 2 couplings)', 'J-303: SMS sent to the citizen']
 ```
 
+(An estimate of Rs 65,000, and then parts for Rs 18,000? That is not a mistake of yours. The pretend board in `board.py` writes the
+same crew and the same parts for every job.)
+
 ```bash run
 cat board_record.txt
 ```

@@ -78,6 +78,10 @@ checks that each target exists. We tried both. A misspelled target stopped the b
 'choose_team' branch found unknown target 'health_teem'`. And with no list at all, the diagram could not know the
 branches and drew a wrong picture: `route --> __end__`, as if `route` were the last step.
 
+You will also see routers without a list, but with a more exact return type: `-> Literal["duty_officer", "letter_tray"]`. `Literal`,
+from `typing`, means "one of these exact texts", and LangGraph reads the targets from it. We tried it on `choose_team`: the diagram was
+right, and `compile()` refused a misspelled name in the same way.
+
 A routing function only **decides**: it returns a name and changes nothing. Updates belong in nodes.
 
 Edsger Dijkstra, whose 1968 letter asked for programs built only from sequence, choice and loop. A routing function is a choice you can name, read and test on its own.
@@ -254,8 +258,8 @@ Why list the possible targets in `add_conditional_edges`?
 - [ ] Because the router may then return any name, even a wrong one
 - [x] So the diagram is right and compile() can check the targets
 :::explain
-Without the list, LangGraph cannot know where the function might send a run until it runs. The graph still compiles, but
-its picture is wrong, and a misspelled name is found only when a complaint takes that branch.
+Without the list (or a return type that names the targets), LangGraph cannot know where the function might send a run until it
+runs. The graph still compiles, but its picture is wrong, and a misspelled name is found only when a complaint takes that branch.
 :::
 :::
 

@@ -5,6 +5,7 @@ import r
 
 STEPS = ["book_crew", "order_parts", "send_sms"]
 FUTURE = "A call is left without .result(): the list holds a future, and a checkpoint cannot save that."
+BRACKETS = "A .result stands there without its brackets. Only .result() waits for the step and gives you its text."
 
 
 def _lines(job):
@@ -30,6 +31,11 @@ def _count(lines):
     return ", ".join(f"{sum(what in line for line in lines)} {name}" for what, name in [("crew booked", "crew"), ("parts ordered", "parts order"), ("SMS sent", "SMS")])
 
 
+def _unfinished(error):
+    """The slip of the first task that a TypeError tells about, or nothing: a future or a method cannot be saved."""
+    return FUTURE if "Future" in str(error) else BRACKETS if "serializable: method" in str(error) else None
+
+
 def test_task_steps():
     def check():
         import board
@@ -38,9 +44,14 @@ def test_task_steps():
         job, config = _fresh(fails=1)
         steps = []
 
+        class Waits(Exception):
+            """The job asks the engineer, which is the next task."""
+
         def run(value):
             for update in repair_job.stream(value, config, stream_mode="updates"):
                 steps.extend(update)
+                if "__interrupt__" in update:
+                    raise Waits
                 if "repair_job" in update:
                     return update["repair_job"]
 
@@ -48,26 +59,30 @@ def test_task_steps():
             run({"job": job, "estimate": 18000})
         except board.SmsTimeout:
             pass
+        except Waits:
+            return r.failed(name, "A job of Rs 18,000 stopped with a question. Only a job over Rs 50,000 waits for the engineer.", "the three steps", "a question")
         except AttributeError as e:
             if "result" not in str(e):
                 raise
             return r.failed(name, "One of the three functions is not a task yet: its call gives a text, and a text has no .result().", "three tasks", str(e))
         except TypeError as e:
-            if "Future" not in str(e):
+            if not _unfinished(e):
                 raise
-            return r.failed(name, FUTURE, "three lines of text", str(e))
+            return r.failed(name, _unfinished(e), "three lines of text", str(e))
         try:
             result = run(None)
         except TypeError as e:
-            if "Future" not in str(e):
+            if not _unfinished(e):
                 raise
-            return r.failed(name, FUTURE, "three lines of text", str(e))
+            return r.failed(name, _unfinished(e), "three lines of text", str(e))
         lines = _record()
         if _count(lines) != "1 crew, 1 parts order, 1 SMS":
             return r.failed(name, "A job crashed at the SMS and was resumed, and the record of the board shows work that was done twice or not at all. The result of a step is saved only when its function is a task.",
                             "1 crew, 1 parts order, 1 SMS", _count(lines))
         if isinstance(result, list) and any(hasattr(x, "result") for x in result):
             return r.failed(name, FUTURE, "three lines of text", result)
+        if isinstance(result, list) and any(callable(x) for x in result):
+            return r.failed(name, BRACKETS, "three lines of text", result)
         if result != _lines(job):
             return r.failed(name, "Nothing was done twice, but repair_job should return the three lines of text, in the order crew, parts, SMS.", _lines(job), result)
         missing = [s for s in STEPS if s not in steps]
@@ -119,10 +134,11 @@ def test_approval_in_flow():
                     return r.failed(name, "The engineer said no, and the job was carried out all the same. A no has to end the function.", "nothing booked", _count(_record()))
                 want = [f"{job}: refused ({answer.get('note', '')})"]
                 if result != want:
-                    return r.failed(name, "Nothing was booked after the no, which is right. But repair_job should return a list with one line about the refusal.", want, result)
+                    note = "her note in the brackets" if answer.get("note") else "empty brackets, because she left no note"
+                    return r.failed(name, f"Nothing was booked after the no, which is right. But repair_job should return a list with one line: the job, the word refused, and {note}.", want, result)
         except TypeError as e:
-            if "Future" not in str(e):
+            if not _unfinished(e):
                 raise
-            return r.failed(name, FUTURE + " That belongs to the first task of this chapter: finish it first.", "three lines of text", str(e))
+            return r.failed(name, _unfinished(e) + " That belongs to the first task of this chapter: finish it first.", "three lines of text", str(e))
         r.passed(name, "The job waited for the engineer. A yes carried it out, and a no ended it with nothing booked.")
     r.task("approval_in_flow", check)

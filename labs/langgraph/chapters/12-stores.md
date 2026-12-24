@@ -82,7 +82,7 @@ Three things are new:
 - **`compile(store=...)`** gives the graph a store. A graph can have a checkpointer and a store at the same time.
 - **`runtime`** is a second argument that LangGraph passes to a node when the node asks for it. `runtime.store` is the
   store.
-- **`context`** is information about this run that does not belong into the state: here, which crew is calling. Its form is
+- **`context`** is information about this run that does not belong in the state: here, which crew is calling. Its form is
   declared with `context_schema`, it is passed to `invoke`, and the node reads it as `runtime.context`.
 
 `put` on the same namespace and key replaces the old value, so each crew has one street for today.
@@ -119,8 +119,9 @@ The usual slip: saving the bare text instead of a dictionary. We tried it: `Valu
 cd /workspace/12-stores && python main.py
 ```
 
-Look for the line that starts with `stored:`. It should show the citizen 98220 and Marathi. The second reply is still in
-English: nobody reads the fact yet.
+Look for the line that starts with `stored:`. It should show the citizen 98220 and Marathi. The replies are still in English:
+nobody reads the fact yet. (If the first one does come in Marathi, the model took the wish from the message itself. The second
+message says nothing about a language.)
 
 Press **Check**.
 :::

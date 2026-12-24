@@ -150,8 +150,8 @@ Run both versions of Harsh on the same six messages (13 model calls, about 20 se
 cd /workspace/08-long-chats && python main.py
 ```
 
-Look at the last answer of each half. After `=== trimmed` Harsh has lost the address and the time. After `=== summarised` he should
-still know both.
+Look at the last answer of each half. After `=== trimmed` Harsh no longer knows the house number. After `=== summarised` he should
+still know the whole address and the time.
 
 Press **Check**.
 :::
@@ -161,8 +161,8 @@ Press **Check**.
 cd /workspace/08-long-chats && python main.py
 ```
 
-One of our runs. Harsh's words will differ in yours, and the numbers a little too. The pattern was the same in all four of
-our runs:
+One of our runs. Harsh's words will differ in yours, and the numbers a little too. In every run of ours, the trimmed Harsh had
+lost the house number at the end, and the summarised one read back the whole address:
 
 ```text
 === trimmed
@@ -202,6 +202,10 @@ The same run as a drawing: the tokens of every turn, and how many messages each 
 state keeps all 12 messages. But from turn 3 on Harsh asks for the house number, three times in a row, although Sunita wrote
 it in her very first message. That message is no longer among the last four, so the model cannot see it. And the last
 question fails: it asks her to send everything again.
+
+(In your run he may still know the time, or the lane. Sunita's messages about them are cut off too, but Harsh's own reply in turn 5
+sometimes repeats a part, such as "a tanker after 6 pm", and that reply is still among the last four. In seven more runs he knew the
+time five times, and the house number never. What a trimmed chat remembers is partly luck.)
 
 **Summarised:** after turn 4 the chat had 8 messages, more than 6, so `summarise` folded the first six into the summary
 and removed them ("2 kept"). The final answer reads back the address and the 6 pm request correctly: the address came
