@@ -21,7 +21,8 @@ online -= 3;              // three turbines stopped for maintenance
 const RATED_POWER_KW: u32 = 2_500;   // a constant: fixed forever, known when compiling
 ```
 
-`online -= 3` is short for `online = online - 3`. `mut` is short for **mutable**, which means "may change".
+`online -= 3` is short for `online = online - 3`. `mut` is short for **mutable**, which means "may change". The `u32` in
+the last line is the constant's type, a whole number. The next step reads it with you.
 
 | | `let` | `let mut` | `const` |
 |---|---|---|---|
@@ -134,7 +135,7 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 ```
 
 A **panic** is Rust's word for a program that stops because something went wrong. Here it says which line it reached:
-line 18 of `src/lib.rs`. That is fine for now.
+line 18 of `src/lib.rs`. That is fine for now. (The number in brackets after `main` is a different one each time.)
 
 The usual slip: dividing first. For 40 turbines, `40 / 1_000` is already 0 in whole numbers, so everything after it is
 0 too.
@@ -168,7 +169,7 @@ know exactly what may move.
 :::
 :::
 
-:::step{type=concept title="Shadowing: the same name, a new value" file="02-variables/src/main.rs" line="10-12"}
+:::step{type=concept title="Shadowing: the same name, a new value" file="02-variables/examples/rotor.rs" line="3-12"}
 A new `let` with a name already in use **shadows** the old one: from that line on, the name means the new value.
 Unlike `mut`, the new value may even have a different **type**.
 
@@ -192,6 +193,24 @@ The new pieces, one by one:
 - `unwrap()` says "I am sure this worked; stop the program if it did not". Chapter 15 replaces that promise with proper
   error handling.
 
+The example prints `rotor` after each of these lines, with `{rotor:?}`. The `:?` puts a text in quotes, so that you can
+see its spaces:
+
+```bash run
+cd /workspace/02-variables && cargo run -q --example rotor
+```
+
+```text
+"  14 rpm "
+"14 rpm"
+"14 "
+"14"
+14
+```
+
+Five lines, and each time the name was `rotor`. The last line has no quotes: that `rotor` is a number, and you can
+calculate with it.
+
 You can write two of these calls in one line, one behind the other: `rotor.trim_end_matches("rpm").trim()`.
 
 This is how Rust code tidies a value step by step without inventing names like `rotor_text`, `rotor_clean` and
@@ -199,7 +218,8 @@ This is how Rust code tidies a value step by step without inventing names like `
 :::
 
 :::step{type=task task=wind_speed title="Your turn: a wind speed from text" file="02-variables/src/lib.rs" line="13-19"}
-Finish `wind_speed(text)`. It gets a wind speed the way the anemometer writes it, and returns the number, an `f64`.
+Finish `wind_speed(text)`. It gets a wind speed the way the anemometer writes it, and returns the number, an `f64`. (The
+input has the type `&str`. That is Rust's type for a piece of text; chapter 8 is about it.)
 
 | The text | The number |
 |---|---|
@@ -245,11 +265,11 @@ Online now: 37, 92 MW
 "25 m/s" -> 25
 ```
 
-The constant, the `mut` counter and the shadows all did their jobs. (`{text:?}` in `main.rs`, with `:?`, prints the
-text in quotes, so you can see the spaces.) This is what happened to one of the texts:
+The constant, the `mut` counter and the shadows all did their jobs. (`{text:?}` in `main.rs` prints the text in quotes,
+like in the rotor example.) This is what happened to one of the texts:
 
 :::diagram{name="rs-shadowing"}
-One name, four values, each made from the one before; the old ones are simply no longer reachable.
+One name, and a new value each time, made from the one before; the old ones are simply no longer reachable.
 :::
 
 Now read the second line of the output. One turbine of 2,500 kW is **2.5** MW, and Windwatch says **2**. So is 37

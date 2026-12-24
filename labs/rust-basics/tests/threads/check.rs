@@ -1,7 +1,23 @@
 use ch25_threads::*;
+use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
+
+/// Notes the largest piece of memory that anybody asks for: a copy of a long log shows here.
+struct Largest;
+static LARGEST: AtomicUsize = AtomicUsize::new(0);
+unsafe impl GlobalAlloc for Largest {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        LARGEST.fetch_max(layout.size(), Ordering::Relaxed);
+        unsafe { System.alloc(layout) }
+    }
+    unsafe fn dealloc(&self, memory: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(memory, layout) }
+    }
+}
+#[global_allocator]
+static MEMORY: Largest = Largest;
 
 /// Runs something and counts the threads it started. Every new thread gets the next free number, so a thread of our own
 /// before and one after show how many numbers were taken in between.
@@ -60,11 +76,25 @@ fn side_by_side<T>(run: impl FnOnce() -> T) -> bool {
 fn labbox_checks() {
     task("scoped_threads", || {
         let logs = |size: usize| -> Vec<Vec<f64>> { (0..12).map(|t| (0..size).map(|i| (i % 997 + t) as f64).collect()).collect() };
-        let small = logs(1000);
-        let want: Vec<f64> = small.iter().map(|l| l.iter().sum()).collect();
-        let (got, started) = threads_started(|| parallel_totals(&small));
-        if got != want {
-            return Err(differs("Twelve logs should give twelve sums, in the order of the logs. The first three:", &want[..3], got.iter().take(3).collect::<Vec<_>>()));
+        // The first log is far longer than the others, so its thread is ready last. Sums in the order in which the threads
+        // finish are then never in the order of the logs.
+        let mut uneven = logs(1000);
+        uneven[0] = uneven[0].repeat(2000);
+        let want: Vec<f64> = uneven.iter().map(|l| l.iter().sum()).collect();
+        LARGEST.store(0, Ordering::Relaxed);
+        let (got, started) = threads_started(|| parallel_totals(&uneven));
+        let copied = LARGEST.load(Ordering::Relaxed) >= size_of_val(&uneven[0][..]);
+        if got.len() != want.len() {
+            return Err(differs("Twelve logs should give twelve sums. How many came back?", want.len(), got.len()));
+        }
+        // Every sum is another one, so each tells from which log it comes.
+        let from: Vec<Option<usize>> = got.iter().map(|sum| want.iter().position(|w| w == sum).map(|i| i + 1)).collect();
+        if let Some(wrong) = from.iter().position(|log| log.is_none()) {
+            return Err(differs(&format!("The sum of log number {} is wrong:", wrong + 1), want[wrong], got[wrong]));
+        }
+        let from: Vec<usize> = from.into_iter().flatten().collect();
+        if !from.is_sorted() || got != want {
+            return Err(differs("The sums are right, but not in the order of the logs. Your list has the sums of these logs, one after the other:", (1..=12).collect::<Vec<_>>(), from));
         }
         if started == 0 {
             return Err(fail("the sums are right, but your code started no thread. Each log should be added up on a thread of its own."));
@@ -82,6 +112,10 @@ fn labbox_checks() {
         if !together {
             return Err(fail("your threads run one after the other: the next one starts only when the one before has finished. Start all \
                 of them first and keep their handles, then join them."));
+        }
+        if copied {
+            return Err(fail("the sums are right, but your code copies the logs. A thread in a thread::scope may borrow them, so nothing \
+                has to be copied."));
         }
         if !parallel_totals(&[]).is_empty() {
             return Err(fail("Without any log there are no sums: an empty list."));

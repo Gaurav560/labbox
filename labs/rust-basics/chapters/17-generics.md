@@ -1,7 +1,7 @@
 :::step{type=story title="The same function, three times"}
-Windwatch needs the highest power reading of a day (an `f64`), the most serious fault code of a week (a `u16`), and the
-latest hour letter in a shift plan (a `char`). Written plainly, that is three functions with the same body and
-different types: three copies to test and three places to fix the next bug.
+Windwatch needs the highest power reading of a day (an `f64`), the highest fault code of a week (a `u16`), and the latest
+hour in a shift plan (a `char`: the plan names the hours of a day with letters, `a`, `b`, `c` and so on). Written plainly, that
+is three functions with the same body and different types: three copies to test and three places to fix the next bug.
 
 **Generics** write it once. `largest<T>` works for any type `T`, and the **bounds** say what `T` must be able to do:
 here, compare (`PartialOrd`) and copy (`Copy`). The compiler checks the body against the bounds once, then makes a
@@ -114,7 +114,9 @@ cd /workspace/17-generics && cargo run -q
 The first four lines should show the answers of the table. Then the program stops at the next task's `todo!`.
 
 The usual slip, tried on this lab's machine: beginning with the first item, but without the star. `best` is then a
-reference, and the compiler says "expected type parameter `T`, found `&T`". Its help line shows where the star belongs.
+reference, and every line that uses it complains. We got three errors, and the first one said "expected type parameter `T`,
+found `&T`". All three have one cause: the line that makes `best`. Look at how `ends` gets its first item, repair that one
+line, and the others are gone.
 
 Press **Check**.
 :::

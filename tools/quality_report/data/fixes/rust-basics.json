@@ -391,6 +391,293 @@
    "now": "Chapter 16 gives the command, `cargo add serde --features derive`, and the line that it writes into Cargo.toml (tried), and points at chapter 23.",
    "kind": "missing",
    "round": 2
+  },
+  {
+   "round": 3,
+   "where": "tests/variables/check.rs, capacity_mw",
+   "was": "turbines * 2500 / 1000 passed and was praised with 'The constant did the remembering', although the task says 'Use the name, not the number.'",
+   "now": "Check looks whether RATED_POWER_KW is used outside comments and says so kindly when it is not; praises that name a tool are true now.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/02-variables.md, step 'Shadowing'; new file examples/rotor.rs (starter and solution)",
+   "was": "The step opened the mut counter in main.rs, and its rotor code was nowhere in the project.",
+   "now": "The rotor code is a small example that prints every shadow; the step opens it, runs it and shows its real output.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/02-variables.md, tasks and try step",
+   "was": "&str and u32 stood in the code before a word about them; the number after 'main' in a panic was a riddle; the diagram's caption promised four values (there are three).",
+   "now": "One sentence for each; the caption says 'a new value each time'.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/run_checks.py (shared, small): first_error, stopped_by, advice",
+   "was": "A semicolon too many was reported with the function's first line and 'Fix that line'; 'mismatched types' did not say which types.",
+   "now": "The message names the semicolon's own line, the expected and the found type, and the line where a value moved away. A new helper, advice(), adds the compiler's own advice ('consider borrowing here'), and own words for = instead of ==, a missing match arm, a star that is missing, max() on decimals and Variant(value) for a variant with a named field. Tried on 26 real compiler messages; it works for all 28 chapters.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/functions/check.rs, capacity_factor; chapters/04-functions.md",
+   "was": "energy_mwh / 1800.0 * 100.0 passed: every row of the table and of the check used 2500 kW and 720 hours. 'It prints three tip speeds. After them it stops' left out a line.",
+   "now": "Check asks about a turbine of another size, and the task says so; the text names the fourth line.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-control-flow.md, step 'Three loops'",
+   "was": "while and loop with break value were only named; their code was only in the file, and Read mode has no editor.",
+   "now": "Both loops are shown and read line by line.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/control-flow/check.rs",
+   "was": "A capital letter ('Generating') was answered with a sentence about the edge at 3; a return inside the loop (1) and an uncounted day (0) got the same sentence.",
+   "now": "The message names the capital letter, the return inside the loop, or the text that never matches.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/06-ownership.md",
+   "was": "The diagram played a move, an owner and clone() one step before these words were taught.",
+   "now": "It stands in the step 'Three rules, and the move', after the words.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "lab.yaml, second hint of add_reading",
+   "was": "'The function owns the log now (it is mut)' : in the starter it is not mut, and that is exactly what the learner has to find.",
+   "now": "The hint says that the parameter has to say mut before the function may change the log.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/borrowing/check.rs",
+   "was": "average_power with / 3.0 passed; a changed copy of the log got no word about the copy.",
+   "now": "A second log with two readings; a return inside the loop is named; when the log is unchanged, the message says that only a copy was changed.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-slices-and-strings.md, step 'String and &str'; starter and solution main.rs",
+   "was": "A table and two sentences for the two text types that 'confuse almost every newcomer'; the marked lines of main.rs were never read; Heartbleed 'was found' in April 2014.",
+   "now": "The two lines of main.rs are shown and read: who owns the text, and how to go from one type to the other. Heartbleed 'became public'. Line 14 of main.rs says what it makes.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/enums/check.rs and tests/generics/check.rs: peak_power, largest, series_peak",
+   "was": "A return inside the loop passed in chapter 10, and in both chapters a loop that compares each item only with the one before it.",
+   "now": "A log that goes up, down and up again; the series gets one more value after its peak.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/match/check.rs, describe_status and parse_line",
+   "was": "*kw == 2500.0 passed; power.parse::<i32>() passed and would throw away good lines like 60.5 kW; a capital letter was answered with the edge; Expected showed \"None\" in quotes.",
+   "now": "2612.5 kW is tested, a good line with 60.5 kW is tested and the task says that both are decimal numbers, the capital letter is named, None is shown as None.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-match.md, history",
+   "was": "'1973 ML: patterns, for a theorem prover'; Hope was called a language for proving things.",
+   "now": "Burstall's NPL (1977) and Hope (1980), then Standard ML (1983). Source: MacQueen, Harper, Reppy, The History of Standard ML, sections 2.2 and 3.1.2.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-match.md, step 'if let and let else'",
+   "was": "collect() stood in the lesson and in the starter without a word, for the first time in the course.",
+   "now": "A paragraph on split and collect.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/hashmap/check.rs",
+   "was": "The message on kW instead of kWh did not show the conversion; the praise named entry() also for other right ways.",
+   "now": "It shows 2100 * 10 / 60 = 350 kWh; a first reading that is counted twice (or_insert(kwh) += kwh) gets its own sentence; the praise is true for every right answer.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/errors/check.rs",
+   "was": "With whole numbers only, the first message was about spaces; the field called 'wind' was answered with 'pass on the error of the wind'.",
+   "now": "The plain 12.4 is tested first; the message names the field as the task does.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/17-generics.md",
+   "was": "'Its help line shows where the star belongs': there are three errors with three different help lines. 'Hour letter' was never explained.",
+   "now": "The text says that three errors have one cause, and where to look; the story explains the letters.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/10-enums.md, two sentences; main.rs of chapters 11, 14 and 15 (starter and solution)",
+   "was": "'enumeration, a numbered list'; a sentence that had to be read twice; lines with tools of later chapters without a word.",
+   "now": "Clear sentences, and a short comment at each such line.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/run_checks.py, OWN['test_curve']; chapters/22-testing.md, task test_curve",
+   "was": "A test with the lesson's own small distance (closer than 0.01) just below 3 m/s was refused: the planted 'start at 2 m/s' gave only -0.003 kW there, so no such test could notice it. Message: 'Add an assert that notices this', although the assert was there.",
+   "now": "The planted bug gives 30 kW from 2 up to 3 m/s. Every test with an assert just below 3 m/s notices it (2.0, 2.5, 2.9, 2.99, 2.999, exact or with a distance). The lesson says where an exact comparison is right: at the three places where nothing is calculated.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/run_checks.py, own_mode; chapters/22-testing.md, usual slips",
+   "was": "A failing assert! was explained with 'Its message in Output shows both values: left and right', which is untrue for assert!, the form that the lesson uses for the calculated value.",
+   "now": "Check names the line and shows what stood there: 'Look at line 7', actual 'assertion failed: (power_curve(7.5) - 1250.0).abs() < 0.01', or 'left: 0.0, right: 2500.0' for assert_eq!. The lesson says that assert! shows no values.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/threads/check.rs, scoped_threads",
+   "was": "Sums in the order in which the threads were ready passed by luck in 4 of 8 runs.",
+   "now": "The first log is far longer than the others, so its thread is always ready last. The same wrong code is now refused in 8 of 8 runs, the right code passes 5 of 5.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/threads/check.rs, scoped_threads",
+   "was": "'The first three' sums: expected and actual could be the same list, with a 'Not yet' above them.",
+   "now": "Check shows which log each sum belongs to: expected [1, 2, 3, ... 12], actual [3, 4, 6, 5, 7, 8, 2, 10, 11, 12, 9, 1]. A wrong sum and a wrong number of sums have messages of their own.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/threads/check.rs, scoped_threads; chapters/25-threads.md, task scoped_threads",
+   "was": "thread::spawn with copied logs passed and was praised for 'borrowed logs', although the task says that nothing is copied.",
+   "now": "A copy of the longest log is noticed by its size: 'your code copies the logs. A thread in a thread::scope may borrow them'. The task text says that Check looks at it.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/iterators/check.rs, total_energy; chapters/21-iterators.md, task total_energy",
+   "was": "A for loop with a counter passed, with the words 'one chain, no counter variable'. The task asks for one chain without a counter.",
+   "now": "A loop, a call of the finished loop below it, or a counter variable is refused with a message that names the three parts of a chain. Accepted and tried: sum, fold, fold with a changing sum, reduce, a helper function in map, comments that contain 'for' or the old loop. The task text says that Check looks at the code too.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/iterators/check.rs, weak_turbines",
+   "was": "The praise 'filter, filter, map, collect' was said to every solution, also to one filter, filter_map or a loop.",
+   "now": "A sentence that is true for every right answer.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/21-iterators.md, table of total_energy",
+   "was": "The table says 0.0 for no readings; a learner who prints it sees -0.",
+   "now": "Two sentences: the sum of no decimal numbers is -0.0 in Rust and equal to 0.0 (tried on the lab's machine).",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/speed/check.rs, borrowed_keys; chapters/27-speed.md, table",
+   "was": "A function that stops at the first unreadable line passed, because the broken line was the last one.",
+   "now": "The broken line stands between good lines; break and map_while are refused with 'A good line from T07, then a broken one, then good lines from T12 and T07'. The table says that the lines after it count as always.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/speed/check.rs, fast_parse",
+   "was": "'Two cuts and one parse' was also said to a solution with split, next and last.",
+   "now": "'The turbine is a slice of the line, and the power is a number: nothing copied.'",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/25-threads.md, One thread against forty",
+   "was": "'About twice as fast, because this machine has 2 CPU threads.' With the lesson's own command the short run was 1.0 to 7.0 times as fast in 13 runs (median 3.0).",
+   "now": "New table with the measured ranges (13 short and 9 long runs); the reason (a quota for every tenth of a second) is tied to the long run; a paragraph says why the short run is no fair measurement (its throttle counter stayed at 0). The quota rule checked in the kernel's cgroup v2 documentation.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/25-threads.md, history",
+   "was": "'a soundness hole was found in their design': explained nowhere in the course.",
+   "now": "In 2015 somebody found a way to use memory through them that was already freed, without the word unsafe (checked in RFC 3151).",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/23-cli.md, A CSV file, read into structs",
+   "was": "'Without any type ... it then complains in a long and confusing way, beginning with the trait bound `!: ...`'. In the lesson's program the compiler says 'type annotations needed' and proposes the type.",
+   "now": "Both cases, each tried: the short message in this program, the long one when no field of the row is used.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/23-cli.md, Where Windwatch stands",
+   "was": "The compiler proposes to remove the csv crate, which the second task needs; the lesson only said that the warning is right.",
+   "now": "Says: do not remove it, you need it soon.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/23-cli.md, story",
+   "was": "'two crates', then three are named.",
+   "now": "'three crates'.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/19-lifetimes.md, Naming a lifetime",
+   "was": "'You write lifetimes only when there is more than one possible source': the rule for &self was missing.",
+   "now": "The compiler connects a method's answer to self, even when other references go in (tried on the machine), and when one writes a lifetime there.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/19-lifetimes.md, A struct that borrows",
+   "was": "'as impl<T> Series<T> did in chapter 17': that line does not stand there.",
+   "now": "impl<T: Copy> Latest<T>, as chapter 17 has it.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/lifetimes/check.rs, stronger",
+   "was": "'the answer lives as long as both inputs'.",
+   "now": "'the answer may be used as long as both inputs are there', the lesson's own words.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/20-closures.md, Without move",
+   "was": "'so it can live anywhere': not when the closure captured a reference (tried: E0597).",
+   "now": "One more sentence about a captured reference, with chapter 19.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "starter and solution 20-closures/src/lib.rs, comment of alerts",
+   "was": "'One alert line per (rule, reading)' names the order the other way round than the task wants it.",
+   "now": "'For each reading, one line per rule that is true'.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/async/check.rs, concurrent_poll",
+   "was": "The same fault as in threads: 'The first one' could show two equal pairs when a later one is wrong.",
+   "now": "Shows the first pair that differs: expected (\"T13\", 1900.0), actual (\"T14\", 2000.0).",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/27-speed.md, history",
+   "was": "'Polars and Ruff are ... called from Python': Ruff is not called from Python.",
+   "now": "Says what each of the two is.",
+   "kind": "untrue"
   }
  ],
  "not_fixed": [
@@ -423,6 +710,16 @@
    "where": "chapters/27-speed.md, the notes page",
    "what": "The handwritten page shows the times of an earlier run (27 ms and 182 ms, copying 2x; now 25 ms, 176 ms and 2.7x).",
    "why": "No new images. A sentence under the lesson says that the page is from an earlier run."
+  },
+  {
+   "where": "chapters/26-async.md, select!: the paragraph about pin!",
+   "what": "I had to read it twice.",
+   "why": "It is right (the quoted compiler message was tried), it says itself that one seldom writes it, and both tasks of the chapter are done before it."
+  },
+  {
+   "where": "chapters/25-threads.md, task channel_alerts",
+   "what": "The text 'T19: 1 low readings' is not good English.",
+   "why": "The task shows this exact text, and it stands in the check, the hints, main.rs and the finished answers of learners. Changing it would break right answers for a small gain."
   }
  ],
  "report_was_wrong": [],
@@ -464,5 +761,19 @@
   "Round 2: six new steps for the gaps (15, 18 twice, 21, 24, 26) and three for the learner's report (3, 9, 12). The builder, the state pattern, rustfmt, Clippy and Weak went into Go deeper with a program each, so that no chapter gets longer than it has to be.",
   "Examples live in each chapter's `examples` folder (Cargo runs them with --example), so the folders and the files learners have keep their names."
  ],
- "model_spend_note": "No model used."
+ "model_spend_note": "No model used.",
+ "tests_round_3": {
+  "rust-basics-a": {
+   "validate": "✓ rust-basics / 1 of 1 labs valid",
+   "test_lab": "variables, functions, control-flow, ownership, borrowing, slices-and-strings, enums, match, hashmap, errors, generics: starter 0/2, solution 2/2 in each; ✓ rust-basics: starter fails every task, solution passes every task",
+   "cmds": "rust-basics: 74 commands; to look at 0; lost folder 0; shown output lines matched 249/251 = 99%. The two lines left are the answers that a person types in the ask example; typed by hand in a terminal, the program prints exactly what the lesson shows.",
+   "answers_tried_by_hand": "After the changes, against the new checks: for each of the 22 tasks my own answer, one to three clearly different right ones (all accepted) and the typical wrong ones (all refused, each with a message that names the slip or shows Expected and Got). In part 1: 61 different right answers accepted, and four typical wrong ones as well (capacity_mw, peak_power, parse_line, largest); three more loose spots were found by reading the checks (capacity_factor, average_power, describe_status). All seven are refused now."
+  },
+  "rust-basics-b": {
+   "validate": "rust-basics valid (strict), 1 of 1 labs valid",
+   "test_lab": "all 8 chapters: starter 0/2, solution 2/2; 'starter fails every task, solution passes every task' (run twice, the second time on the final state)",
+   "cmds": "76 commands of the 8 chapters, 0 that fail or mislead; what differs is times, colour codes and thread numbers",
+   "answers_tried_by_hand": "Against the repaired checks: testing 8 right and 13 wrong tests, threads 5 right and 9 wrong (the wrong order 8 times, the right code 5 times more), iterators 7 right and 11 wrong, speed 4 right and 5 wrong, lifetimes 3 right and 2 wrong, async 3 right and 4 wrong, closures 2 right and 2 wrong. In part 1: 16 of 16 tasks passed at the first try without a hint; for each task at least one clearly different right answer and at least three typical mistakes."
+  }
+ }
 }

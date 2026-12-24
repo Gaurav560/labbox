@@ -15,6 +15,11 @@ fn labbox_checks() {
         if got != Some('q') {
             return Err(differs("largest(&['a', 'm', 'q']) should find the latest letter, here the last one.", Some('q'), got));
         }
+        let got = largest(&[1500.0, 1800.0, 2400.0, 1650.0, 2100.0]);
+        if got != Some(2400.0) {
+            return Err(differs("largest(&[1500.0, 1800.0, 2400.0, 1650.0, 2100.0]) goes up, down and up again. Go through the whole list, and \
+                                compare each item with the largest one so far.", Some(2400.0), got));
+        }
         let got = largest(&[-8.0, -12.0]);
         if got != Some(-8.0) {
             return Err(differs("largest(&[-8.0, -12.0]) should find the largest number, here the first one.", Some(-8.0), got));
@@ -39,6 +44,11 @@ fn labbox_checks() {
         if s.peak() != Some(512) {
             return Err(differs("The peak of the series 204, 512, 87 is its largest value.", Some(512), s.peak()));
         }
-        Ok("A generic struct's method reused the generic function: no copy of the logic.".into())
+        s.push(130);
+        trying("peak() for the series 204, 512, 87, 130");
+        if s.peak() != Some(512) {
+            return Err(differs("The series 204, 512, 87, 130 still has the peak 512: a later value counts only when it is larger than all before.", Some(512), s.peak()));
+        }
+        Ok("One method finds the peak of any series. When it calls `largest`, the loop stands in the program only once.".into())
     });
 }

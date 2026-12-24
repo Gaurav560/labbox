@@ -1,5 +1,11 @@
 use ch02_variables::*;
 
+/// Is the constant used outside the line that makes it? A comment does not count.
+fn uses_the_constant() -> bool {
+    let code = include_str!("../src/lib.rs").lines().map(|line| line.split("//").next().unwrap_or(""));
+    code.map(|line| line.matches("RATED_POWER_KW").count()).sum::<usize>() > 1
+}
+
 #[test]
 fn labbox_checks() {
     task("capacity_mw", || {
@@ -12,6 +18,10 @@ fn labbox_checks() {
             return Err(differs("capacity_mw should give 100 MW for 40 turbines, 2 for one turbine (2.5 without its \
                                 fraction) and 0 for none.", (100, 2, 0), got));
         }
+        if !uses_the_constant() {
+            return Err(fail("the numbers are right, but your calculation does not use RATED_POWER_KW. Write the name instead of the number: \
+                             when the turbines change one day, only the constant has to change."));
+        }
         Ok("40 turbines of 2,500 kW: 100 MW. The constant did the remembering.".into())
     });
     task("wind_speed", || {
@@ -22,6 +32,6 @@ fn labbox_checks() {
                 return Err(differs(&format!("wind_speed({text:?}) should be the number {want}."), want, got));
             }
         }
-        Ok("Three shadows of one name: text, text without the unit, then a number.".into())
+        Ok("From text to a number: first the spaces went, then the unit, and what was left could be parsed.".into())
     });
 }

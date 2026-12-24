@@ -32,6 +32,11 @@ fn labbox_checks() {
                 return Err(differs(&format!("{made} MWh of the 1800 MWh a turbine can make in 720 hours is {want} percent.{hint}"), want, got));
             }
         }
-        Ok("One function calling another: 612 MWh of a possible 1,800 is a 34% capacity factor.".into())
+        let got = capacity_factor(300.0, 3000.0, 200.0);
+        if !close(got, 50.0) {
+            return Err(differs("capacity_factor(300, 3000, 200) should be 50. This turbine is a bigger one: with 3,000 kW it can make 600 MWh \
+                                in 200 hours. Use the rated power and the hours that the caller gives.", 50.0, got));
+        }
+        Ok("612 MWh of a possible 1,800 is a 34% capacity factor, and a turbine of another size gets its own maximum.".into())
     });
 }

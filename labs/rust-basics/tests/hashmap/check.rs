@@ -17,13 +17,18 @@ fn labbox_checks() {
             return Err(differs("only the first reading of T07 is in its total. Is the next one added to it, and does the loop go on after \
                                 a broken line?", want, seen.join(", ")));
         }
+        if close(total("T07"), 1063.333) {
+            return Err(differs("the first reading of each turbine is counted twice. What stands in `or_insert` is the value to start from, before \
+                                any reading is added.", want, seen.join(", ")));
+        }
         if !close(total("T07"), 713.333) || !close(total("T12"), 23.333) {
-            return Err(differs("T07 made 2100 kW and 2180 kW for ten minutes each, T12 made 140 kW for ten minutes. A total is in kWh.", want, seen.join(", ")));
+            return Err(differs("T07 made 2100 kW and 2180 kW for ten minutes each, T12 made 140 kW for ten minutes. A total is in kWh: \
+                                2100 kW for ten minutes are 2100 * 10 / 60 = 350 kWh.", want, seen.join(", ")));
         }
         if got.len() != 2 {
             return Err(differs("Only turbines with a good reading belong in the map: the power of T31 was not a number.", want, seen.join(", ")));
         }
-        Ok("entry().or_insert(0.0) made each turbine's total on its first reading and added to it after.".into())
+        Ok("One total for each turbine: made at its first reading, and every later one was added to it.".into())
     });
     task("silent_turbines", || {
         let cases: [(&[&str], &[&str], &[&str], &str); 4] = [
@@ -38,6 +43,6 @@ fn labbox_checks() {
                 return Err(differs(&format!("silent_turbines({farm:?}, {reported:?}) is wrong: {why}."), want, got));
             }
         }
-        Ok("A HashSet answered \"did we hear from it?\" in one step for each turbine.".into())
+        Ok("Every silent turbine, sorted. A set answers \"did we hear from it?\" in one step, however many turbines there are.".into())
     });
 }

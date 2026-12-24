@@ -94,7 +94,8 @@ error: could not compile `ch20-closures` (example "no_move") due to 1 previous e
 ```
 
 "May outlive" means "may live longer than". `limit_days` ends with the function, and the closure goes on. With `move`, the
-closure owns what it uses (for a number: its own copy), so it can live anywhere.
+closure owns what it uses (for a number: its own copy), so it can go on without the function. (If the thing it uses is a
+reference, it owns only the reference. What that points to must still be there, as in chapter 19.)
 :::
 
 :::step{type=task task=below title="Your turn: a rule that remembers its limit" file="20-closures/src/lib.rs" line="16-22"}

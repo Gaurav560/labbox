@@ -15,11 +15,11 @@ fn main() {
         println!("  {turbine}: {kwh:.1} kWh");
     }
 
-    let sorted: BTreeMap<_, _> = energy.iter().collect();
+    let sorted: BTreeMap<_, _> = energy.iter().collect(); // the same pairs, sorted by key
     println!("BTreeMap, sorted by key: {sorted:?}");
     println!("T07 made {:.1} kWh; T40 made {:?}", energy["T07"], energy.get("T40"));
 
-    let farm: Vec<String> = (1..=40).map(|n| format!("T{n:02}")).collect();
+    let farm: Vec<String> = (1..=40).map(|n| format!("T{n:02}")).collect(); // T01 to T40; chapter 21 explains these lines
     let farm: Vec<&str> = farm.iter().map(|s| s.as_str()).collect();
     let reported: Vec<&str> = lines.iter().map(|l| &l[..3]).collect();
     let silent = silent_turbines(&farm, &reported);

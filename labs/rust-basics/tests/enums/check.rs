@@ -27,8 +27,10 @@ fn labbox_checks() {
         Ok("Every variant built, one of them carrying its power, one its fault code.".into())
     });
     task("peak_power", || {
-        let cases: [(&[f64], Option<f64>, &str); 4] = [
+        let cases: [(&[f64], Option<f64>, &str); 5] = [
             (&[2100.0, 2400.0, 2250.0], Some(2400.0), "The largest of the three is 2400."),
+            (&[1500.0, 1800.0, 2400.0, 1650.0, 2100.0], Some(2400.0), "This log goes up, down and up again. Go through all of it, and compare \
+                                                                       each reading with the largest one so far."),
             (&[5.0], Some(5.0), "One reading is its own peak."),
             (&[], None, "An empty log has no peak."),
             (&[-12.0, -8.0, -10.0], Some(-8.0), "An idle turbine takes power from the grid, so every reading can be below \

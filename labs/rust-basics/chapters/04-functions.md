@@ -80,7 +80,8 @@ Think it through on paper first:
 cd /workspace/04-functions && cargo run -q
 ```
 
-It prints three tip speeds. After them it stops at the `todo!` of the next task, which is fine for now.
+It prints three tip speeds, and one line about the most energy a turbine can make. Then it stops at the `todo!` of the
+next task, which is fine for now.
 
 The usual slip, tried on this lab's machine: writing `2` where Rust needs `2.0`. The compiler answers "cannot multiply
 `{integer}` by `f64`". Both sides must be decimal numbers, so give every number its point.
@@ -182,6 +183,9 @@ that already. Call it from yours, the way `farm_area` called `swept_area`.
 | 612 MWh | 2500 kW | 720 (30 days) | 34.0 |
 | 1080 MWh | 2500 kW | 720 | 60.0 |
 | 1800 MWh | 2500 kW | 720 | 100.0 |
+
+The caller also says how big the turbine is and how long it was watched, so use `rated_kw` and `hours`, not 2500 and 720.
+Check asks about a bigger turbine, too.
 
 ```bash run
 cd /workspace/04-functions && cargo run -q

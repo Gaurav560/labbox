@@ -14,7 +14,7 @@ T07,2026-11-24 10:40,13.1,2210
 T07,2026-11-24 10:50,13.4,22O0
 T07,2026-11-24 11:00,13.0,2190";
     let mut kept = 0;
-    for (n, line) in log.lines().enumerate() {
+    for (n, line) in log.lines().enumerate() { // n counts the lines, from 0 (chapter 13)
         match parse_line(line) {
             Some(r) => {
                 kept += 1;

@@ -30,7 +30,8 @@ fn labbox_checks() {
             if sorted == want {
                 return Err(differs("All 20 answered in time, but they are not sorted by id. The first three ids:", ["T01", "T02", "T03"], got.iter().take(3).map(|a| a.0.as_str()).collect::<Vec<_>>()));
             }
-            return Err(differs("Each turbine should come back with its own answer from poll. The first one:", &want[0], &got[0]));
+            let wrong = (0..20).find(|&i| sorted[i] != want[i]).unwrap_or(0);
+            return Err(differs("Each turbine should come back once, with its own answer from poll. The first wrong one, sorted by id:", &want[wrong], &sorted[wrong]));
         }
         Ok(format!("20 radios answered in {:.2} s, all waiting at the same time.", took.as_secs_f64()))
     });

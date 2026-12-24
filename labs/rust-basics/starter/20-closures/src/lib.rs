@@ -21,7 +21,7 @@ pub fn below(limit_kw: f64) -> impl Fn(&Reading) -> bool {
     |_: &Reading| todo!("this rule")
 }
 
-/// One alert line per (rule, reading) that matches, like "T12: low power". Rules are named closures in boxes.
+/// For each reading, one line per rule that is true, like "T12: low power". Rules are named closures in boxes.
 pub fn alerts(readings: &[Reading], rules: &[(&str, Box<dyn Fn(&Reading) -> bool>)]) -> Vec<String> {
     // TODO (task alerts): try every rule on every reading, and collect a line for each rule that is true.
     todo!("the alerts for {} readings and {} rules", readings.len(), rules.len())

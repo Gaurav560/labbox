@@ -29,12 +29,9 @@ Two types from the right column appear all over this chapter:
   covers it fully.
 - A **`String`** is a text that can grow. `String::from("Kutch Coast")` makes one. Chapter 8 covers it.
 
-Both are two things: a small part on the stack (where the data is, how much there is, how much room there is) and the
-data itself on the heap.
-
-:::diagram{name="rs-move"}
-A move copies the small stack part and makes the old name unusable; the heap data is never copied and never freed twice.
-:::
+Both come in two parts. A small part is on the stack. It says where the data is, how much there is, and how much room there
+is. The data itself is on the heap. What happens to the two parts when you give a `Vec` or a `String` to another variable?
+The next step answers that.
 :::
 
 :::step{type=concept title="Three rules, and the move" file="06-ownership/examples/moved.rs" line="3-7"}
@@ -77,13 +74,17 @@ name. The help offers a way out: **`.clone()`** makes a real second copy of the 
 with its own owner, and both names work.
 
 Without the rule, both names would point at one heap block, and at the end both would free it: a "double free", one of
-C's classic crashes.
+C's classic crashes. This is what happens in memory, with a list of two readings:
+
+:::diagram{name="rs-move"}
+A move copies the small stack part and makes the old name unusable; the heap data is never copied and never freed twice.
+:::
 
 Small values of a fixed size (numbers, `bool`, `char`) are **Copy**: assigning them copies them, and nothing moves. After
 `let also_rated = rated;` with a number, both names work.
 
-(This program is `examples/moved.rs`. You can run it after the next task. Until then nothing in this chapter builds, and
-you are about to see why.)
+(The program with `site` and `label` is `examples/moved.rs`. You can run it after the next task. Until then nothing in this
+chapter builds, and you are about to see why.)
 :::
 
 :::step{type=task task=fix_moved_value title="Your turn: a backup that is really a copy" file="06-ownership/src/lib.rs" line="3-8"}

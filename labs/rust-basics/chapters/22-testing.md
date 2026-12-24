@@ -166,6 +166,9 @@ For the place in the middle, take a wind speed that is easy on paper: 7.5 m/s is
 the function would only prove that the function does what it does. Then compare with a small distance, as the example
 does; closer than 0.01 kW is plenty here.
 
+At the other three places the function calculates nothing. It gives back the `0.0` or the `2_500.0` that stands in its code, so
+there `assert_eq!` is right.
+
 Delete the `todo!()` when your asserts are in, and run this one test. A word after the command is a filter: only tests with
 that text in their name run.
 
@@ -184,7 +187,8 @@ The usual slips, tried on this lab's machine:
 - **Only the easy values.** With asserts at 7.5 and 12 m/s alone the test passes, and Check answers: "it still passes when
   the storm stop starts above 25 m/s instead of at 25".
 - **A wrong expected value**, such as full power at exactly 25 m/s. Then your test fails on correct code. The message says
-  `left: 0.0` (what the function gave) and `right: 2500.0` (what you wrote).
+  `left: 0.0` (what the function gave) and `right: 2500.0` (what you wrote). An `assert!` shows no values. It prints only the
+  condition that did not hold.
 
 Press **Check**. It runs your test on the correct library, where it must pass. Then it plants four bugs, one at a time:
 the storm stop a little too late, the storm stop too early, a start at 2 m/s, and a wrong cube. Your test must fail each

@@ -1,5 +1,39 @@
 use ch21_iterators::*;
 
+/// The code of one function in the learner's src/lib.rs, without comments and texts.
+fn code_of(function: &str) -> String {
+    let source = std::fs::read_to_string("src/lib.rs").unwrap_or_default();
+    let (mut code, mut rest) = (String::new(), source.as_str());
+    while let Some(c) = rest.chars().next() {
+        let end = if rest.starts_with("//") {
+            rest.find('\n').unwrap_or(rest.len())
+        } else if rest.starts_with("/*") {
+            rest.find("*/").map_or(rest.len(), |i| i + 2)
+        } else if c == '"' {
+            rest[1..].find('"').map_or(rest.len(), |i| i + 2)
+        } else {
+            code.push(c);
+            c.len_utf8()
+        };
+        rest = &rest[end..];
+    }
+    let Some(start) = code.find(&format!("fn {function}(")) else { return String::new() };
+    let mut open = 0;
+    for (i, c) in code[start..].char_indices() {
+        open += (c == '{') as i32 - (c == '}') as i32;
+        if c == '}' && open == 0 {
+            return code[start..=start + i].to_string();
+        }
+    }
+    code[start..].to_string()
+}
+
+/// Is there a loop in this code, a call of the loop below it, or a variable that is counted up?
+fn counts_by_hand(code: &str) -> bool {
+    let has = |word: &str| code.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == word);
+    has("for") || has("while") || has("loop") || has("total_energy_loop") || (code.contains("let mut ") && code.contains("+="))
+}
+
 #[test]
 fn labbox_checks() {
     task("total_energy", || {
@@ -11,7 +45,11 @@ fn labbox_checks() {
                 return Err(differs(&format!("total_energy_mwh for readings of {powers:?} kW: {why}."), want, got));
             }
         }
-        Ok("map, then sum: one chain, no counter variable.".into())
+        if counts_by_hand(&code_of("total_energy_mwh")) {
+            return Err(fail("the total is right, but it comes from a loop or a counter variable. This task asks for one chain: take the \
+                readings, turn each one into its energy, and add up what arrives."));
+        }
+        Ok("One chain, no counter variable: the readings go in, and one number comes out.".into())
     });
     task("weak_turbines", || {
         // turbine, wind, power, weak?, why
@@ -33,6 +71,6 @@ fn labbox_checks() {
         if got != ["T12", "T33", "T40", "T44"] {
             return Err(differs("The ids of all weak readings of a list, in the order of the list.", ["T12", "T33", "T40", "T44"], got));
         }
-        Ok("filter, filter, map, collect: each step says one thing.".into())
+        Ok("Strong wind, little power, no storm: the right ids, in the order of the list.".into())
     });
 }

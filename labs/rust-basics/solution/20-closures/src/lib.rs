@@ -19,7 +19,7 @@ pub fn below(limit_kw: f64) -> impl Fn(&Reading) -> bool {
     move |r: &Reading| r.wind_ms >= 6.0 && r.power_kw < limit_kw
 }
 
-/// One alert line per (rule, reading) that matches, like "T12: low power". Rules are named closures in boxes.
+/// For each reading, one line per rule that is true, like "T12: low power". Rules are named closures in boxes.
 pub fn alerts(readings: &[Reading], rules: &[(&str, Box<dyn Fn(&Reading) -> bool>)]) -> Vec<String> {
     let mut lines = Vec::new();
     for r in readings {

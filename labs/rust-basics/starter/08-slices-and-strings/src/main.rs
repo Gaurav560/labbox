@@ -11,7 +11,7 @@ fn main() {
         println!("{} at {} m/s", turbine_id(line), wind_of(line));
     }
 
-    let day: Vec<f64> = (1..=10).map(|i| 1800.0 + 50.0 * i as f64).collect();
+    let day: Vec<f64> = (1..=10).map(|i| 1800.0 + 50.0 * i as f64).collect(); // ten readings; chapter 21 explains this line
     println!("last hour: {:?}", last_hour(&day));
     println!("last hour of 3: {:?}", last_hour(&day[..3]));
 

@@ -194,7 +194,7 @@ chapters:
     xp: 15
     hints:
     - add_reading still says todo!().
-    - The function owns the log now (it is mut), so it may push onto it, and must return it.
+    - The function owns the log now, but it may change it only when the parameter says mut. Then push works, and the log goes back.
     - Push the reading, then give the log back as the last expression.
     examples:
     - call: add_reading(vec![2100.0], 2400.0)

@@ -22,6 +22,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("{good} good readings");
 
     let missing = fs::read_to_string("data/t99.log");
-    println!("t99: {:?}", missing.map(|text| text.len()));
+    println!("t99: {:?}", missing.map(|text| text.len())); // the length of the text, if there is one
     Ok(())
 }

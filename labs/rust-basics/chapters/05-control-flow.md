@@ -122,8 +122,39 @@ fn long_repairs(repairs: [u32; 5]) -> u32 {
 | 5 | 75 | yes | 3 |
 :::
 
-The other two loops are in the same file: a `while` that drains a gearbox, and a `loop` that asks a turbine until it
-answers.
+The other two loops are in the same file. **`while`** repeats its block as long as a condition is true. A gearbox holds 100
+litres of oil and loses 15 a day. After how many days are less than 40 left?
+
+```rust
+let mut oil = 100; // litres in a gearbox that loses 15 a day
+let mut days = 0;
+while oil >= 40 {
+    oil -= 15;
+    days += 1;
+}
+println!("less than 40 litres after {days} days");
+```
+
+Rust looks at the condition before each round. It is true for 100, 85, 70, 55 and 40 litres, so the block runs five times.
+Then 25 litres are left, the condition is false, and the program goes on below the loop. Something in the block has to make
+the condition false one day, here `oil -= 15`. Without that line the loop would never end.
+
+**`loop`** has no condition at all. Only `break` leaves it, and `break` can take a value along:
+
+```rust
+let mut tries = 0;
+let answer = loop {
+    tries += 1;
+    if tries == 3 {
+        break "the turbine answered";
+    }
+};
+println!("{answer} on try {tries}");
+```
+
+The whole `loop` stands on the right of `let answer =`, where you would expect a calculation. Its value is the one that
+`break` brings out, so `answer` is the text. (This program only counts to 3. A real one would call the turbine there, and
+break when it answers.)
 
 ```bash run
 cd /workspace/05-control-flow && cargo run -q --example loops
@@ -275,7 +306,7 @@ You can now:
 - choose between branches with `if`, `else if` and `else`, and use `if` as a value;
 - loop with `for` over arrays and ranges, `while` with a condition, and `loop` with `break value`;
 - count with a `mut` counter;
-- read `Some` and `None`, which chapter 10 explains.
+- recognise `Some` and `None` when you meet them; chapter 10 explains both.
 
 That ends Part 1. Next, chapter 6: ownership, Rust's big idea.
 

@@ -8,8 +8,8 @@ windwatch data/farm.csv --turbine T12 --low-kw 300
 
 That one line holds a lot: a file name, two options with values, a default when an option is missing, a `--help`
 page, and kind errors when someone types `--turbin` or names a file that does not exist. Writing all of that by hand
-takes a lot of careful code. In Rust it is a struct with a few attributes, and two crates from the Rust ecosystem: **clap**
-for the arguments and **csv** with **serde** for the log.
+takes a lot of careful code. In Rust it is a struct with a few attributes, and three crates from the Rust ecosystem: **clap**
+for the arguments, and **csv** with **serde** for the log.
 
 :::mission
 Turn `Args` into a real command line with `--turbine` and `--low-kw` options, then read the CSV log into typed
@@ -128,7 +128,7 @@ Options:
 ```
 
 (The yellow warning at the top, "unused dependency `csv`", is right: nothing uses the csv crate until this chapter's second
-task.)
+task. The warning proposes to remove it. Do not do that: leave the crate in `Cargo.toml`, you need it soon.)
 
 Read the `Usage` line. `<FILE>` in angle brackets must be there, `[TURBINE]` in square brackets may be left out. But all
 three are **positions**. To set a limit of 150 for the whole farm, you would have to name a turbine first, because the
@@ -267,9 +267,10 @@ fn main() -> anyhow::Result<()> {
 - `csv::Reader::from_path(path)` opens the file. That can fail, so it gives a `Result`.
 - `reader.deserialize()` hands out one row after the other. Every row is a `Result` of its own: one broken row does not
   spoil the others, and you decide what happens then. Reading moves forward through the file, so `reader` is `mut`.
-- `let shift: Shift = ...` tells serde which struct to build. Without any type, the compiler cannot know it. It then
-  complains in a long and confusing way, beginning with ``the trait bound `!: serde::de::DeserializeOwned` is not
-  satisfied``. Writing the type is the cure.
+- `let shift: Shift = ...` tells serde which struct to build. Without the type, the compiler cannot know it. In this program it
+  then says "type annotations needed", and proposes to give `shift` a type. In a program that uses no field of the row, the
+  same mistake looks much worse. The message is long and begins with ``the trait bound `!: serde::de::DeserializeOwned` is not
+  satisfied``. The cure is the same: write the type.
 - `with_context` is anyhow's, from chapter 16. It puts a line on top that a person can act on and keeps the real cause
   below it. You need it twice, because two different things can go wrong: the file, and a row.
 

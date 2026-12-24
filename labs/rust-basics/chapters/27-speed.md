@@ -104,8 +104,9 @@ Companies started publishing what Rust changed for them. **Discord** (**2020**) 
 Go's garbage collector paused it every two minutes, and the latency spikes disappeared. **Cloudflare** replaced its
 nginx-based proxy with **Pingora** (**2022**), written in Rust, and reported about **70% less CPU and 67% less memory**
 for the same traffic, across a network that handles a large share of the web's requests. **AWS** built **Firecracker**
-(**2018**), the small virtual machines under AWS Lambda, in Rust. Python is not left out: tools like **Polars** and
-**Ruff** are written in Rust and called from Python, which is how a lot of Rust reaches people who never write it.
+(**2018**), the small virtual machines under AWS Lambda, in Rust. Python is not left out. **Polars**, a Python library for big
+tables, and **Ruff**, a tool that checks Python code, are written in Rust. That is how a lot of Rust reaches people who never
+write it.
 
 :::solved
 **Speed you can bill.** On rented servers, CPU time and memory are money. A program that needs a sixth of the CPU gets by
@@ -172,7 +173,7 @@ energy in kWh.
 |---|---|
 | two lines of T07 with 2100 and 2400 kW | T07: 750.0 |
 | T07 with 2100, T12 with 140, T07 with 2180 | T07: 713.3, T12: 23.3 |
-| a line that `turbine_and_power` cannot read | nothing is added |
+| a line that `turbine_and_power` cannot read | nothing is added for it, and the lines after it count as always |
 
 A reading stands for ten minutes, a sixth of an hour. So 2,100 kW is 350 kWh, as in chapter 14. Your function from the first task
 reads the lines for you, and `text.lines()` hands them out, each one a slice of `text`. The keys of the map are the slices that you

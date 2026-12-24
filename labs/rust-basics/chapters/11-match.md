@@ -140,17 +140,19 @@ Press **Check**.
 Taking a value apart and testing it was a chain of `if`s and type checks; forgetting a case was silent.
 :::
 
-Pattern matching grew up in languages for proving things: **ML** (**1973**, for Robin Milner's theorem prover LCF) and
-**Hope** (**1980**), where taking data apart by its shape was natural. ML's compilers learned to warn when a match
-missed a case, and Haskell, OCaml and Scala followed. Mainstream languages are catching up: Python 3.10 added `match`
-in **2021**, Java 21 pattern matching for `switch` in **2023**. In Rust, a missing case is not a warning but an error.
+Pattern matching grew up in Edinburgh. In Rod Burstall's small language **NPL** (**1977**) and in its successor **Hope**
+(**1980**), a function could take a value apart by its cases. In **1983** the idea went into **Standard ML**, the new version
+of a language that Robin Milner's group had made for LCF, their program for checking proofs. ML's compilers learned to warn
+when a match missed a case, and Haskell, OCaml and Scala followed. Mainstream languages are catching up: Python 3.10 added
+`match` in **2021**, Java 21 pattern matching for `switch` in **2023**. In Rust, a missing case is not a warning but an error.
 
 :::solved
 **Every case handled, checked by the compiler**, with values taken apart in the same step.
 :::
 
 :::timeline
-- **1973** ML: patterns, for a theorem prover.
+- **1980** Hope: a function takes data apart by its cases.
+- **1983** Standard ML takes the idea over.
 - **2015** Rust: exhaustive match.
 - **2021** Python's match; **2023** Java's.
 :::
@@ -172,6 +174,10 @@ fn rotor_speed(text: &str) -> Option<f64> {
     Some(speed)
 }
 ```
+
+The first line cuts the text at every space. `split(' ')` gives the parts one after the other, and **`collect()`** gathers
+them into a list. Which kind of list? The one that you write in front: `Vec<&str>`, a vector of pieces of the text. For
+`14.5 rpm` it holds two pieces, `14.5` and `rpm`.
 
 **`let else`** means: the value on the right must fit the pattern on the left. If it fits, the names in the pattern are
 yours from here on. If it does not fit, the `else` block runs, and that block must leave: with `return`, `break` or
@@ -226,8 +232,8 @@ never panic.
 | an empty line, or five fields | `None` |
 
 The first gate is there: it lets only lines with four fields through, and gives you `turbine`, `time`, `wind` and `power`,
-all four of them texts. Write the gates for the two numbers, then build the `Reading` as in chapter 9. A `Reading` owns
-its texts, so `turbine` and `time` have to become `String`s.
+all four of them texts. Write the gates for wind and power. Both are decimal numbers, `f64`, so a power like `60.5` is a good
+one. Then build the `Reading` as in chapter 9. A `Reading` owns its texts, so `turbine` and `time` have to become `String`s.
 
 ```bash run
 cd /workspace/11-match && cargo run -q

@@ -6,8 +6,18 @@ fn labbox_checks() {
         let log = vec![2100.0, 2250.0, 1950.0];
         let got = average_power(&log);
         if !close(got, 2100.0) {
-            let hint = if close(got, 6300.0) { " Yours is the sum: divide it by the number of readings." } else { "" };
+            let hint = if close(got, 6300.0) {
+                " Yours is the sum: divide it by the number of readings."
+            } else if close(got, 700.0) {
+                " Yours is the first reading divided by three. Is there a `return` inside the loop? It ends the whole function."
+            } else {
+                ""
+            };
             return Err(differs(&format!("the average of 2100, 2250 and 1950 kW is 2100.{hint}"), 2100.0, got));
+        }
+        let got = average_power(&vec![1000.0, 2000.0]);
+        if !close(got, 1500.0) {
+            return Err(differs("the average of 1000 and 2000 kW is 1500. This log has two readings: divide by the length of the log you get.", 1500.0, got));
         }
         trying("average_power(&Vec::new())");
         let got = average_power(&Vec::new());
@@ -20,8 +30,13 @@ fn labbox_checks() {
         let mut log = vec![2100.0, 9999.0, 2500.0, 3100.5];
         cap_readings(&mut log, 2500.0);
         if log != vec![2100.0, 2500.0, 2500.0, 2500.0] {
-            return Err(differs("after cap_readings(&mut log, 2500.0), every reading above 2500 in the caller's log should \
-                                be 2500, and the others should be as they were.", vec![2100.0, 2500.0, 2500.0, 2500.0], log));
+            let hint = if log == vec![2100.0, 9999.0, 2500.0, 3100.5] {
+                " The log is still what it was before the call. If your loop changed something, it was a copy: of the log, or of one number."
+            } else {
+                ""
+            };
+            return Err(differs(&format!("after cap_readings(&mut log, 2500.0), every reading above 2500 in the caller's log should \
+                                         be 2500, and the others should be as they were.{hint}"), vec![2100.0, 2500.0, 2500.0, 2500.0], log));
         }
         let mut log = vec![1500.0, 2100.0];
         cap_readings(&mut log, 2000.0);

@@ -3,8 +3,8 @@ A turbine is always in exactly one of a few states. It is **calm** (waiting for 
 matters how many kW), **stopped** for a storm, or in **fault**, and then it matters which fault code it reported. A
 number or a piece of text cannot say that safely: someone will write `"generatng"`, or forget the fault code.
 
-Rust's **enum** (short for "enumeration", a numbered list) lists the possible states, and each one can carry its own
-data. The compiler then insists that every piece of code handling a status handles **every** state.
+Rust's **enum** (short for "enumeration": to name all cases, one by one) lists the possible states, and each one can carry
+its own data. The compiler then insists that every piece of code handling a status handles **every** state.
 
 The same idea answers a much older question. What is the peak power of a log with no readings in it? Most languages
 answer with **null**, a value that means "nothing" and crashes the program when someone forgets to check for it. Rust
@@ -317,9 +317,9 @@ Done { day: 3, hours: 5 }
 Done { day: 3, hours: 5 }
 ```
 
-There is no repair that is only reported and has hours already, because no variant can say that. And add a fourth stage, and the
-compiler shows you every `match` that has to know about it. In many other languages this needs a class for each stage, the
-**state** pattern.
+A repair that is only reported cannot have hours already: no variant can say that, so the mistake cannot even be written down. If
+you add a fourth stage one day, the compiler shows you every `match` that has to know about it. In many other languages this
+needs a class for each stage, the **state** pattern.
 
 **Option methods.** `.map(|kw| kw / 1000.0)` converts the value inside, `.is_some()` and `.is_none()` ask, `.ok_or(..)`
 turns it into a `Result` (chapter 15).

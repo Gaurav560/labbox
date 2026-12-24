@@ -27,8 +27,31 @@ the day.
 | made by | `String::from("..")`, `format!`, `.to_string()` | `"literal"`, or slicing a `String`: `&site[..11]` |
 | use for | text you build or keep | parameters that only read text |
 
-A text literal like `"T07"` is a `&str` that points into the program itself (that is the `&'static str` of chapter 5).
-A function that only reads text should take `&str`: it then accepts both a literal and a borrowed `String`
+Here is one of each, from this chapter's `main.rs`:
+
+```rust
+let site = String::from("Kutch Coast Wind Farm"); // a String: owns its text, can grow
+let short: &str = &site[..11]; // a &str: borrows part of it
+println!("{short} ({} bytes of {})", short.len(), site.len());
+```
+
+- `site` is a `String`. It owns a text of 21 bytes on the heap. It may grow, and when `site` goes out of scope, the text goes
+  too (chapter 6).
+- `short` is a `&str`. It owns nothing. It only says where a piece of text begins and how long it is. Here that is the first
+  11 bytes of the text that `site` owns. (The next step is about the square brackets, and later in this chapter you see why
+  it counts in bytes.)
+- The last line prints `Kutch Coast (11 bytes of 21)`. There is still only one text in memory. `short` is a view of its
+  beginning.
+
+So the question to ask is: who owns the text? A `String` does. A `&str` looks at text that belongs to somebody else. For a
+text literal like `"T07"`, that somebody is the program itself (that is the `&'static str` of chapter 5).
+
+You often need to go from one to the other:
+
+- From a `String` to a `&str`: lend it, with `&` in front. `&line` works wherever a `&str` is wanted, and copies nothing.
+- From a `&str` to a `String`: `.to_string()` makes a new text of its own. That is a copy.
+
+A function that only reads text should therefore take `&str`. It then accepts both, a literal and a borrowed `String`
 (`turbine_id(&line)` works when `line` is a `String`).
 :::
 
@@ -140,8 +163,8 @@ A slice is a pointer and a length into data someone else owns: no copy, and chec
 In C a list is just a place in memory; nothing stops a program from reading past its end into whatever lies there.
 :::
 
-In **April 2014** the **Heartbleed** bug was found in OpenSSL, the code that encrypted a large part of the web. A
-server trusted a length sent by the other side and copied that many bytes back, up to 64 KB of whatever was in memory
+**OpenSSL** is the code that encrypted a large part of the web. In **April 2014** a bug in it became public: **Heartbleed**.
+A server trusted a length sent by the other side and copied that many bytes back, up to 64 KB of whatever was in memory
 next: passwords, private keys. A Rust slice always carries its length and checks every position against it.
 
 Text had its own past: each country's old encoding could not show another's letters. In **September 1992** Ken Thompson

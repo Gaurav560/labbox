@@ -27,15 +27,15 @@ fn labbox_checks() {
         if got.is_some() {
             return Err(differs("\"T07\" has no comma at all.", "None", got));
         }
-        Ok("Two cuts and one parse: nothing copied.".into())
+        Ok("The turbine is a slice of the line, and the power is a number: nothing copied.".into())
     });
     task("borrowed_keys", || {
-        let text = String::from("T07,a,12,2100\nT12,a,7,140\nT07,b,13,2180\nbroken\n");
+        let text = String::from("T07,a,12,2100\nbroken\nT12,a,7,140\nT07,b,13,2180\n");
         let got = energy_by_turbine(&text);
         let mut ids: Vec<&str> = got.keys().copied().collect();
         ids.sort();
         if ids != ["T07", "T12"] {
-            return Err(differs("Three good lines from T07 and T12, and a broken one. The turbines in the map:", ["T07", "T12"], ids));
+            return Err(differs("A good line from T07, then a broken one, then good lines from T12 and T07. The turbines in the map:", ["T07", "T12"], ids));
         }
         let (t07, t12) = (got["T07"], got["T12"]);
         if !close(t07, 713.333) || !close(t12, 23.333) {

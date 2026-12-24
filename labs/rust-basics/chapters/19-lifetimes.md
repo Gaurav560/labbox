@@ -75,8 +75,9 @@ the longer name is anemometer
 ```
 
 **Most functions need no lifetimes at all.** `fn turbine_id(line: &str) -> &str` in chapter 8 had one reference going in and
-one coming out, so the compiler connected them by itself. These rules are called **elision** ("leaving out"). You write
-lifetimes only when there is more than one possible source.
+one coming out, so the compiler connected them by itself. In a method with `&self` it connects the answer to `self`, even when
+other references go in as well. These rules are called **elision** ("leaving out"). So you write a lifetime when a function has
+more than one possible source, or when a method gives back something that does not come from `self`.
 :::
 
 :::step{type=task task=stronger title="Your turn: connect the inputs and the output" file="19-lifetimes/src/lib.rs" line="16-21"}
@@ -173,7 +174,7 @@ impl<'a> Message<'a> {
 ```
 
 - `Message<'a>` says: a `Message` is valid only as long as the text behind its fields.
-- `impl<'a> Message<'a>` introduces the name first and then uses it, as `impl<T> Series<T>` did in chapter 17.
+- `impl<'a> Message<'a>` introduces the name first and then uses it, as `impl<T: Copy> Latest<T>` did in chapter 17.
 - `read` connects both: from a line that is valid for `'a` comes a `Message` that is valid for `'a`.
 
 `line.split(": ")` gives an **iterator** (chapter 21): something that hands out one piece at a time. Each `parts.next()` gives

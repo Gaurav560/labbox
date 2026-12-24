@@ -38,7 +38,7 @@ fn labbox_checks() {
                 return Err(differs(&format!("stronger of {} and {}: {why}.", first.turbine, second.turbine), want, got));
             }
         }
-        Ok("The signature now says: the answer lives as long as both inputs. It compiles.".into())
+        Ok("The signature now says: the answer may be used as long as both inputs are there. It compiles.".into())
     });
     task("zero_copy", || {
         let line = String::from("T07,2026-11-24 10:10,12.4,2100");

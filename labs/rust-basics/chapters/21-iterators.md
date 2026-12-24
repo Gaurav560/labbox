@@ -85,6 +85,9 @@ minutes, so a reading of 2,100 kW is 2,100 × 10 / 60 = 350 kWh (chapter 14), an
 Write it as one chain, without a counter variable. The last function in the same file does the same with a loop. It is
 there for the speed test later; look at it to compare.
 
+(If you print the answer for no readings, you may see `-0`. In Rust, the sum of no decimal numbers is `-0.0`. It is equal to
+`0.0`, so there is nothing to repair.)
+
 ```bash run
 cd /workspace/21-iterators && cargo run -q
 ```
@@ -93,7 +96,7 @@ The first line should be `energy: 1.008 MWh`. Then the program stops at the next
 
 The usual slip: forgetting the step from kWh to MWh. The answer is then a thousand times too big, 591.7 instead of 0.5917.
 
-Press **Check**.
+Press **Check**. It looks at the numbers, and also at your code: a loop or a counter variable is not a chain.
 :::
 
 :::step{type=history title="Zero-cost abstractions"}

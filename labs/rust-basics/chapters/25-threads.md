@@ -104,7 +104,8 @@ The first line should be `totals: [4280.0, 305.0, 305.0]`. Then the program stop
 The usual slip, tried on this lab's machine: start and join in the same step, in a loop or in one chain. The sums are right,
 so nothing looks wrong. But only one thread works at a time.
 
-Press **Check**. It counts the threads that your code starts, and looks whether they work together.
+Press **Check**. It counts the threads that your code starts, and looks whether they work together and whether the logs were
+copied.
 :::
 
 :::step{type=history title="From semaphores to fearless concurrency"}
@@ -119,8 +120,9 @@ proposed something different: processes that share nothing and **send messages**
 names its partner directly. Later versions of the idea put **channels** between them, and Go built its concurrency on
 those (**2009**). Rust's contribution (**2015**) is to check the rules when compiling,
 with two marker traits: `Send` (this value may move to another thread) and `Sync` (it may be shared between threads).
-The Rust team called it **fearless concurrency**. Scoped threads were in Rust before 1.0, were taken out in **2015**
-when a soundness hole was found in their design, and came back, done safely, in Rust 1.63 (**2022**).
+The Rust team called it **fearless concurrency**. Scoped threads were in Rust before 1.0. In **2015** somebody found a way to
+use memory through them that was already freed, without the word `unsafe`, so they were taken out. They came back, done safely,
+in Rust 1.63 (**2022**).
 
 :::solved
 **Data races caught when compiling.** Sharing something that is not safe to share is a type error, not a bug report.
@@ -401,16 +403,21 @@ one thread: 2852760917 kW expected in total, 594.2 ms
 40 threads: 2852760917 kW expected in total, 371.9 ms
 ```
 
-The totals agree, and your times will differ. We ran both several times, on a server that had other work to do as well:
+The totals agree, and your times will differ. We ran the short one 13 times and the long one 9 times, on a server that had
+other work to do as well:
 
-| Work | One thread | 40 threads |
-|---|---|---|
-| once | 17 to 25 ms | 7 to 20 ms |
-| 30 times | 594 to 797 ms | 331 to 406 ms |
+| Work | One thread | 40 threads | The 40 threads were |
+|---|---|---|---|
+| once | 16 to 25 ms | 3 to 18 ms | sometimes no faster at all, sometimes 7 times as fast |
+| 30 times | 491 to 1,022 ms | 324 to 405 ms | 1.5 to 2.5 times as fast |
 
-About twice as fast, then, and not 40 times. The first line says why: this machine has **2** CPU threads. In your lab that
-number is a **quota**: your programs may use two CPUs' worth of time. 40 threads share it and take turns. More threads than
-CPUs do not make a calculation faster, and starting a thread costs a little time, too.
+Look at the long run first. The threads are nearly twice as fast, and not 40 times. The first line says why: this machine has
+**2** CPU threads. In your lab that number is a **quota**: in every tenth of a second, your programs may use as much CPU time
+as two CPUs have to give. 40 threads share it and take turns. More threads than CPUs do not make a calculation faster, and
+starting a thread costs a little time, too.
+
+The short run is over before its quota is used up. For that moment it may use every CPU that the server has free. So it can be
+faster than two CPUs allow, and it comes out differently each time. To see what threads bring, give them enough work.
 
 It was different with the blades at the beginning. Those threads only **waited**, and waiting needs no CPU. That is the
 subject of the next chapter.

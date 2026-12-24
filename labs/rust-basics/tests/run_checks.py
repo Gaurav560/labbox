@@ -60,7 +60,41 @@ def first_error(log: str) -> tuple[str, str, int]:
         return "see Output", "", 0
     # An error inside a macro names the macro's own file first (/rustc/...), and the learner's line after ":::".
     at = re.search(r"^\s*(?:-->|:::) [^/\s][^/\s]*/([^\n]+?):(\d+):\d+$", m.group(2), re.M)
-    return (m.group(1), at.group(1), int(at.group(2))) if at else (m.group(1), "", 0)
+    text, line = m.group(1), int(at.group(2)) if at else 0
+    if text == "mismatched types":  # say which type the compiler wanted, and which one it got
+        types = re.search(r"\^ (expected .+, found .+)$", m.group(2), re.M)
+        text += f", {types.group(1)}" if types else ""
+        # A semicolon too many: the compiler points at the function's first line, and names the semicolon only in its help.
+        semicolon = re.search(r"^ *(\d+) \|[^\n]*\n[^\n]*- help: remove this semicolon to return this value", m.group(2), re.M)
+        if semicolon:
+            text, line = f"{text}. {SEMICOLON}", int(semicolon.group(1))
+    moved = re.search(r"^ *(\d+) \|[^\n]*\n[^\n]*value moved here", m.group(2), re.M)
+    if moved and "of moved value" in text:
+        text += f". It moved away in line {moved.group(1)}"
+    return (text, at.group(1), line) if at else (text, "", 0)
+
+
+SEMICOLON = "The semicolon at the end of this line throws its value away, so nothing comes back. Remove the semicolon."
+
+
+def advice(log: str) -> str:
+    """The compiler's own advice under its first error, when it gives a usable one: " The compiler's advice: consider borrowing here."."""
+    first = re.split(r"\n(?=error|warning)", log[re.search(r"^error", log, re.M).start():])[0]
+    if "you might have meant to compare for equality" in first:  # its first advice there is about patterns, which is something else
+        return " One `=` stores a value. To ask whether two values are equal, write `==`."
+    if "expected `&str` because of return type" in first and "found `String`" in first:
+        return ""  # it advises to borrow the new String, and then refuses that as well: the String is gone when the function ends
+    if "non-exhaustive patterns" in first:
+        return " Every case needs an arm: add one for what is not covered."
+    if "cannot be applied to type `&mut " in first:
+        return " What stands on the left is a reference. A star in front of it reaches the value itself."
+    if "found struct variant" in first:
+        return " The data of this variant has a name, so it stands in curly brackets: the name, a colon, the value."
+    if re.search(r"`(?:f64|T): Ord` is not satisfied", first):
+        return (" `max`, `min` and `sort` need a complete order (`Ord`), and decimal numbers have none, because of NaN. Compare two values "
+                "at a time with `>`. For sorting there is `total_cmp` (chapter 13).")
+    m = re.search(r"(?:^|- )help: ((?:consider|try|use|add|remove|you might have meant to use the available field)\b[^\n]*?):?$", first, re.M)
+    return f" The compiler's advice: {m.group(1)}." if m else ""
 
 
 def open_it(text: str) -> str:
@@ -88,6 +122,8 @@ def stopped_by(log: str, blocked: str = "") -> str:
         what = (f"{file}, line {line}, stands outside every function ({text}). Move that line into {inside}, or remove it.")
     elif text.endswith("is private"):
         what = f"{file}, line {line}, may not use this: {text}. {open_it(text)}"
+    elif text.endswith(SEMICOLON):
+        what = f"{file}, line {line}, does not compile: {text}"
     elif "Handler<" in text:  # axum's message points at the route, and the mistake is in the function
         what = (f"{file}, line {line}, uses a function that cannot be a handler ({text}). Look at the function itself: are its "
                 "parameters and its return type as in the starter, and does it let go of the lock before any `.await`?")
@@ -100,7 +136,7 @@ def stopped_by(log: str, blocked: str = "") -> str:
         what = (f"{file}, line {line}, asks for a name that is not there: {text}. Does it have the name from the task, and does it "
                 "stand in the right place?")
     else:
-        what = f"{file}, line {line}, does not compile: {text}. Fix that line, or remove it if it was only a try of yours."
+        what = f"{file}, line {line}, does not compile: {text}.{advice(log)} Fix that line, or remove it if it was only a try of yours."
     return f"{what}{blocked if file != 'src/lib.rs' else ''} The compiler's full message is in Output."
 
 
@@ -244,7 +280,10 @@ OWN = {
     "test_curve": ("power_curve_edges", [
         ("the storm stop starts above 25 m/s instead of at 25", "wind_ms >= 25.0", "wind_ms > 25.0"),
         ("the storm stop starts at 24 m/s already", "wind_ms >= 25.0", "wind_ms >= 24.0"),
-        ("the turbine starts at 2 m/s instead of at 3", "wind_ms < 3.0", "wind_ms < 2.0"),
+        # With `wind_ms < 2.0` alone the cube gives -0.003 kW at 2.9 m/s: a test that compares with a small distance, as the
+        # lesson teaches, could never notice it. So this turbine makes 30 kW from 2 m/s on.
+        ("the turbine starts at 2 m/s instead of at 3", "if wind_ms < 3.0 ||",
+         "if (2.0..3.0).contains(&wind_ms) {\n        30.0\n    } else if wind_ms < 2.0 ||"),
         ("the power between 3 and 12 m/s is wrong", ".powi(3)", ".powi(2)"),
     ]),
     "test_parse": ("parse_rejects_broken_lines", [
@@ -287,8 +326,14 @@ def own_mode(cid, folder, tasks, work, pkg):
             result(t, False, f"{name} still says todo!(). Replace the todo!() with your asserts.")
         elif not ok:
             print(log[-1500:])
-            result(t, False, f"{name} fails on the correct code, so it expects something wrong. Its message in Output shows "
-                             "both values: left and right.")
+            # The line that did not hold: assert_eq! shows both values, assert! only its condition.
+            at = re.search(r"panicked at \S*tests/windwatch\.rs:(\d+):\d+:\n([^\n]*)(?:\n\s*left: ([^\n]*)\n\s*right: ([^\n]*))?", log)
+            if at:
+                held = f"left: {at.group(3)}, right: {at.group(4)}" if at.group(3) else at.group(2)
+                result(t, False, f"{name} fails on the correct code, so it expects something wrong. Look at line {at.group(1)}.",
+                       "a line that holds on the correct code", held)
+            else:
+                result(t, False, f"{name} fails on the correct code, so it expects something wrong. Its message is in Output.")
         elif "1 passed" not in log:
             result(t, False, f"Cargo did not find a test called {name}. Keep #[test] above the function, and do not put it "
                              "inside another module.")

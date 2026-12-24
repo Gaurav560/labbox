@@ -3,10 +3,12 @@ use ch15_errors::*;
 #[test]
 fn labbox_checks() {
     task("number", || {
-        trying("number(\" 12.4 \", \"wind speed\")");
-        let got = number(" 12.4 ", "wind speed");
-        if got != Ok(12.4) {
-            return Err(differs("number(\" 12.4 \", \"wind speed\") should be Ok: spaces around a number do no harm.", Ok::<f64, String>(12.4), got));
+        for (field, why) in [("12.4", "it is a decimal number, an f64"), (" 12.4 ", "spaces around a number do no harm")] {
+            trying(format!("number({field:?}, \"wind speed\")"));
+            let got = number(field, "wind speed");
+            if got != Ok(12.4) {
+                return Err(differs(&format!("number({field:?}, \"wind speed\") should be Ok: {why}."), Ok::<f64, String>(12.4), got));
+            }
         }
         for (field, what) in [("windy", "wind speed"), ("22O0", "power")] {
             let want: Result<f64, String> = Err(format!("{what} is not a number: \"{field}\""));
@@ -26,8 +28,8 @@ fn labbox_checks() {
             return Err(differs("A good line gives Ok(...) with the whole Reading.", want, got));
         }
         for (line, message, why) in [("T07,10:20,12.9", "expected 4 fields, found 3", "the lines above your code do this"),
-                                     ("T07,10:30,windy,2180", "wind speed is not a number: \"windy\"", "pass on the error of the wind"),
-                                     ("T07,10:50,13.4,22O0", "power is not a number: \"22O0\"", "pass on the error of the power"),
+                                     ("T07,10:30,windy,2180", "wind speed is not a number: \"windy\"", "pass on the error that `number` gives for the field \"wind speed\""),
+                                     ("T07,10:50,13.4,22O0", "power is not a number: \"22O0\"", "pass on the error that `number` gives for the field \"power\""),
                                      ("T07,11:10,windy,22O0", "wind speed is not a number: \"windy\"", "the first error is the one to pass on")] {
             let want: Result<Reading, String> = Err(message.to_string());
             trying(format!("parse_reading({line:?})"));
@@ -36,6 +38,6 @@ fn labbox_checks() {
                 return Err(differs(&format!("parse_reading({line:?}) gives another answer: {why}."), want, got));
             }
         }
-        Ok("? passed each error up the moment it happened: no unwrap, no panic.".into())
+        Ok("Each error went up to the caller the moment it happened: no unwrap, no panic.".into())
     });
 }
