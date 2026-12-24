@@ -1,7 +1,8 @@
 package com.kaveri.assistant;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.ai.chat.client.ChatClient;
@@ -36,7 +37,7 @@ public class Assistant {
         // TODO (task cite_sources): this question, as Opsdesk calls them (no "opsdesk_" in front), each once, in the order they
         // TODO (task cite_sources): ran. When no tool ran: "Sources: none". The record below can stand between the model and a
         // TODO (task cite_sources): tool. Two engineers may ask at the same time: their sources must not mix.
-        return chat.prompt().user(question).toolCallbacks(opsdesk.getToolCallbacks()).call().content();
+        return chat.prompt().user(question).tools(opsdesk).call().content();
     }
 
     /** A tool callback that does what the wrapped one does, and also notes the tool's name in used. */

@@ -14,9 +14,9 @@ Neither rule can be left to the model: it is the one asking to act. Opsdesk itse
 of the tool call. MCP calls this **elicitation**: the server asks the client to ask the user.
 
 :::mission
-Make `rollback_deploy` ask the engineer to confirm with a form, and handle every answer (accept, decline, cancel) and
-clients that cannot ask; then, during the freeze, send the engineer to the change approval page with a URL elicitation,
-and go on only once it is approved.
+Make `rollback_deploy` ask the engineer to confirm with a form, and handle every answer (accept, decline, cancel, and no
+answer at all) and clients that cannot ask; then, during the freeze, send the engineer to the change approval page with a
+URL elicitation, and go on only once exactly this change is approved.
 :::
 :::
 
@@ -34,7 +34,7 @@ Elicitation gives a server the same loop: before a change, the person who is res
 and answers.
 :::
 
-:::step{type=concept title="Since chapter 6: a tool that talks while it works" file="07-elicitation/src/main/java/com/opsdesk/ExportTools.java" line="31-63"}
+:::step{type=concept title="Since chapter 6: a tool that talks while it works" file="07-elicitation/src/main/java/com/opsdesk/ExportTools.java" line="31-58"}
 Asking the person means talking to the client **during** a tool call. Opsdesk already does a simpler kind of that, and it
 is the place to start. Open `ExportTools.java`: `export_logs` collects a service's logs for the last few hours of 3
 December, so the assistant can say what happened. Every hour comes from cold storage: about a second for 24 hours here,
@@ -72,10 +72,16 @@ cd /workspace/07-elicitation && bash rpc.sh tools/call '{"name":"export_logs","a
 {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Exported 225 lines of checkout logs (the last 3 hours of 3 December); 45 card numbers masked. The last five:\n23:56:32 INFO  order KC-8
 ```
 
-The same method shows the other audience a server has: the people who run it. They get **one** log line per export,
-from an SLF4J logger, with counts instead of the data (line 59), and every log line passes through `Redact.cards`
-before it goes anywhere, so a card number becomes `card **** 4444`. Look at the first tab, where Opsdesk writes its log.
-Captured in this lab for the same 3 hours:
+Check yourself: why does the client, not the server, choose the progress token? (A client may have several requests
+running at once; its own token tells it which progress bar to move.)
+:::
+
+:::step{type=concept title="One log line, and no card numbers" file="07-elicitation/src/main/java/com/opsdesk/ExportTools.java" line="43-60"}
+`export_logs` has a second audience: the people who run Opsdesk. They get **one** log line per export, from an SLF4J logger,
+with counts instead of the data (line 59). And every line of the exported logs passes through `Redact.cards` before it goes
+anywhere, so a card number becomes `card **** 4444` (line 45).
+
+Look at the first tab, where Opsdesk writes its log. Captured in this lab for the export of 3 hours that you just made:
 
 ```text
 2026-12-23T21:27:25.931Z  INFO 448 --- [opsdesk] [nio-8080-exec-8] com.opsdesk.ExportTools                  : export_logs service=checkout hours=3 lines=225 warnings=27 cardNumbersMasked=45
@@ -95,8 +101,8 @@ MCP once had its own way to send log messages to the client (`notifications/mess
 Spring AI still advertises it (`"logging":{}` in the capabilities). The **2026-07-28 specification deprecates it** and
 says to log to stderr or use OpenTelemetry instead, so Opsdesk does not use it.
 
-Check yourself: why does the client, not the server, choose the progress token? (A client may have several requests
-running at once; its own token tells it which progress bar to move.)
+Check yourself: a colleague wants the exported lines in Opsdesk's own log too, "to be safe". What do you answer? (No. The log
+would repeat thousands of lines that are stored already, and the first line that `Redact` misses puts a card number into it.)
 :::
 
 :::step{type=concept title="Elicitation: the server asks the person" file="07-elicitation/src/main/java/com/opsdesk/RollbackConfirmation.java" line="1-5"}
@@ -129,6 +135,23 @@ In Spring AI, a tool method with a `McpSyncRequestContext` parameter (as in `exp
 returns a `StructuredElicitResult` with `action()` and `structuredContent()`, the record filled in. `ctx.elicitEnabled()`
 says whether this client declared elicitation at all.
 
+**How long may a person think?** The tool call stands still until the answer comes, and Spring AI's server waits only 20
+seconds. That is short for somebody who reads the question first. We tried it with an earlier version of `rollback_deploy` and
+an engineer who said nothing. After 20 seconds nothing was rolled back, and the model got the words of a Java exception:
+
+```text
+java.util.concurrent.TimeoutException: Did not observe any item or terminal signal within 20000ms in 'source(MonoCreate)' (and no fallback has been configured)
+```
+
+Two things repair that:
+
+1. **More time.** This chapter's `application.properties` says `spring.ai.mcp.server.request-timeout=5m`. (Is the line missing
+   in your file? Then you began this chapter before we added it. Write it in.)
+2. **Words for the silence.** Five minutes end too: the engineer went to a meeting, or closed the laptop. Then `ctx.elicit`
+   throws an exception. The tool catches it and answers with an error that says what did not happen.
+
+The client has a clock of its own for every tool call. Chapter 10 comes back to it.
+
 Check yourself: why should the question name the versions ("from v413 to v412") and not just say "Roll back checkout?"
 (The person must know exactly what they approve. A vague question gets a reflex yes.)
 :::
@@ -145,7 +168,12 @@ public CallToolResult pageLead(McpSyncRequestContext ctx, @McpToolParam(descript
     if (!ctx.elicitEnabled()) {
         return Results.error("Nobody was paged: this client cannot ask the engineer first.");
     }
-    var answer = ctx.elicit(e -> e.message("Page the " + team + " lead now? It is 02:10 at night."), PageConfirmation.class);
+    StructuredElicitResult<PageConfirmation> answer;
+    try {
+        answer = ctx.elicit(e -> e.message("Page the " + team + " lead now? It is 02:10 at night."), PageConfirmation.class);
+    } catch (RuntimeException e) {
+        return Results.error("Nobody was paged: the engineer did not answer.");
+    }
     return switch (answer.action()) {
         case DECLINE -> Results.ok("Nobody was paged: the engineer said no.");
         case CANCEL -> Results.ok("Nobody was paged: the engineer closed the question.");
@@ -157,8 +185,9 @@ public CallToolResult pageLead(McpSyncRequestContext ctx, @McpToolParam(descript
 ```
 
 We added it to a copy of Opsdesk, and called it with `answer.sh`, a script in this chapter's folder. It is a client that
-can be asked: it declares elicitation, calls a tool, and answers the question as you tell it to. `<-` is a message from
-Opsdesk, `->` is the answer that goes back. Captured in this lab, with the answers `accept` and `decline`:
+can be asked: it declares elicitation, calls a tool, and answers the question as you tell it to. (In chapter 10 your own
+Java client does that.) `<-` is a message from Opsdesk, `->` is the answer that goes back. Captured in this lab, with the
+answers `accept` and `decline`:
 
 ```text
 <- {"jsonrpc":"2.0","method":"elicitation/create","id":"632f5a01-b4d6-4e9b-b60e-23dfc9bda475-0","params":{"message":"Page the payments lead now? It is 02:10 at night.","requestedSchema":{"type":"object","properties":{"confirm":{"type":"boolean"}},"required":["confirm"]},"_meta":{},"mode":"form"}}
@@ -169,14 +198,22 @@ Opsdesk, `->` is the answer that goes back. Captured in this lab, with the answe
 <- {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Nobody was paged: the engineer said no."}],"isError":false}}
 ```
 
+And with the answer `silence`: the same question, nobody answers, and when the server's clock runs out:
+
+```text
+<- {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Nobody was paged: the engineer did not answer."}],"isError":true}}
+```
+
 1. The server sent a **request** (it has an `id`) inside the response stream of the client's `tools/call`: MCP is
    two-way. The answer carries the same `id`.
 2. `requestedSchema` was built from the record `PageConfirmation`: one required boolean. A host draws it as a checkbox.
 3. Only after the answer did the tool finish and send its result, with the `id` 2 of the original call.
 4. "Accept" only means that the form was sent. Whether the box was ticked is in `structuredContent()`, the filled-in record.
+5. "No" and "cancel" are normal results: the tool did its work, and the person decided. Silence is an error result
+   (`isError: true`): the tool could not find out what the person wants.
 :::
 
-:::step{type=task task=confirm_rollback title="Your turn: confirm before production" file="07-elicitation/src/main/java/com/opsdesk/IncidentTools.java" line="169-185"}
+:::step{type=task task=confirm_rollback title="Your turn: confirm before production" file="07-elicitation/src/main/java/com/opsdesk/IncidentTools.java" line="169-187"}
 `rollback_deploy` still acts without asking. Make it ask first. For that, its method needs the request context as well.
 
 1. A client that cannot ask the engineer: nothing is rolled back, and an error says so, and why.
@@ -185,6 +222,8 @@ Opsdesk, `->` is the answer that goes back. Captured in this lab, with the answe
 3. The rollback happens only when the engineer accepts **and** has ticked `confirm`. In the three other cases (decline,
    cancel, accept without the tick) the tool returns a normal result: it says that nothing changed, and which version still
    runs.
+4. When no answer comes, nothing is rolled back either. The tool returns an error in your own words, not in Java's, and it
+   too names the version that still runs.
 
 Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
 
@@ -217,17 +256,38 @@ Nothing was changed: rolling back search in production needs the engineer's conf
 `answer.sh` knows two more answers: `cancel`, and `unticked`, which sends the form without the tick. Try them with search.
 When nothing happened, your result says so clearly; otherwise the model could report a rollback that never took place.
 
-Press **Check**. It plays the engineer: accepts for storefront, then declines, cancels and leaves the box unticked for
-search, and finally calls from a client that cannot ask.
+And an engineer who does not answer? Nobody wants to wait five minutes for that here. Stop Opsdesk with **Ctrl+C**, and start
+it once with a clock of 3 seconds. (A setting on the command line wins over the file.)
+
+```bash run
+cd /workspace/07-elicitation && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--spring.ai.mcp.server.request-timeout=3s
+```
+
+In the second tab:
+
+```bash run
+cd /workspace/07-elicitation && bash answer.sh silence rollback_deploy '{"service":"SEARCH","reason":"INC-2044 stale prices"}'
+```
+
+```text
+<- {"jsonrpc":"2.0","method":"elicitation/create","id":"501104d2-8111-4fa6-9bd4-c5ab96ce3987-0","params":{"message":"Roll search back from v151 to v150 in production? Reason: INC-2044 stale prices","requestedSchema":{"type":"object","properties":{"confirm":{"type":"boolean"}},"required":["confirm"]},"_meta":{},"mode":"form"}}
+   (nobody answers)
+<- {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Not rolled back: no answer came from the engineer. search still runs v151. Ask them in the chat before trying again."}],"isError":true}}
+```
+
+Press **Check**. It plays the engineer: accepts for storefront, then declines, cancels, leaves the box unticked and stays
+silent for search, and finally calls from a client that cannot ask.
 :::
 
-:::step{type=concept title="URL mode: approval somewhere else" file="07-elicitation/src/main/java/com/opsdesk/ApprovalStore.java" line="12-66"}
+:::step{type=concept title="URL mode: approval somewhere else" file="07-elicitation/src/main/java/com/opsdesk/ApprovalStore.java" line="18-66"}
 The change manager's approval cannot be a checkbox in the engineer's chat. It belongs in the approval system, where the
 change manager signs in and the decision is recorded. URL mode is made for this:
 
 1. The server sends `elicitation/create` with `mode: "url"`, a `message`, the `url` and an `elicitationId`.
 2. The client asks the person whether to open the page. `accept` here only means "I opened it", not "it is done".
-3. The work happens on the page, outside MCP: nothing typed there passes through the client or the model.
+3. The work happens on the page, outside MCP: nothing typed there passes through the client or the model. Here, the engineer
+   passes the page on to the change manager. The real page would ask who you are; ours has only a button, so that you can play
+   the change manager too.
 4. When it is done, the server may send `notifications/elicitation/complete` with the same `elicitationId`, so the
    client can retry.
 
@@ -241,21 +301,31 @@ Follow one rollback of checkout through the whole freeze, with every message in 
 |---|---|---|---|---|
 | client | Opsdesk | tools/call rollback_deploy | v413 | the model asks for the rollback |
 | Opsdesk | client | elicitation/create, mode url | v413 | here is the page of approval request CHG-5012 |
-| client | Opsdesk | accept | v413 | the engineer opened the page; nothing is approved yet |
+| client | Opsdesk | accept | v413 | the engineer opened the page and passes it on; nothing is approved yet |
 | Opsdesk | client | result: waiting for approval | v413 | the first tool call is over |
 | change manager | the web page | presses Approve | v413 | outside MCP: the client and the model see nothing of it |
 | Opsdesk | client | notifications/elicitation/complete | v413 | now the client knows that it can try again |
-| client | Opsdesk | tools/call rollback_deploy | v413 | a second call; CHG-5012 is approved, so Opsdesk goes on |
+| client | Opsdesk | tools/call rollback_deploy | v413 | a second call; CHG-5012 approves exactly this change, so Opsdesk goes on |
 | Opsdesk | client | elicitation/create, mode form | v413 | roll back from v413 to v412? |
 | client | Opsdesk | accept, confirm ticked | v413 | the engineer says yes |
 | Opsdesk | client | result: rolled back | v412 | and CHG-5012 is used up |
 :::
 
-Open `ApprovalStore.java` and `ApprovalController.java`. `approvals.request(service, change, sessionId)` opens a request
-(like CHG-5012) and remembers which MCP session asked (`ctx.sessionId()` is the session of the call); `approvals.url(a)` is
-its page; `approvals.approved(service)` finds an approved one that no change has used yet; `approvals.use(id)` uses it up.
-The controller is an ordinary web page with an Approve button; on approval it calls `sendElicitationComplete` on Spring AI's
-`McpSyncServer`, which sends the notification to the session that asked.
+Open `ApprovalStore.java`. It has four methods for your tool:
+
+- `approvals.request(service, from, to, reason, sessionId)` opens a request like CHG-5012. It remembers which MCP session asked
+  (`ctx.sessionId()` is the session of the call).
+- `approvals.url(a)` is the address of its page.
+- `approvals.approved(service, from, to)` finds an approved request for this change that no rollback has used yet.
+- `approvals.use(id)` uses it up.
+
+**An approval is for one exact change**: this service, from this version to that one. The change manager read "roll checkout
+back from v413 to v412" and said yes to that. The next rollback of checkout would go from v412 to v411, and nobody has said yes
+to it. And one approval serves once. If v413 comes back next week and fails again, the change manager decides again.
+
+`ApprovalController.java` is an ordinary web page with an Approve button. On approval it calls `sendElicitationComplete` on
+Spring AI's `McpSyncServer`, which sends the notification to the session that asked. The page shows the reason through
+`HtmlUtils.htmlEscape`, because a model wrote it: a tag in it appears as text and does nothing in the change manager's browser.
 
 In Java, a URL elicitation is an `ElicitUrlRequest`, passed to `ctx.elicit(...)`. If the pager of the worked example had a
 sign-in page of its own, the tool could send the engineer there first:
@@ -281,13 +351,13 @@ agreed to open the page. Approval comes later, on the page, and Opsdesk checks i
 During the freeze, `rollback_deploy` needs the change manager's approval before it may ask the engineer to confirm.
 `deploys.frozen(...)` says whether a service is in the freeze.
 
-1. A frozen service without an approval: open an approval request, with a short text that tells the change manager what is
-   planned. Then send the engineer to its page with a URL elicitation; the request's id is the `elicitationId`. Nothing is
-   rolled back in this call, whatever the engineer does with the page. The answer says that the request is open, and that
-   nothing was changed yet.
+1. A frozen service without an approval for exactly this change: open an approval request. Then send the engineer to its page
+   with a URL elicitation; the request's id is the `elicitationId`. Nothing is rolled back in this call, whatever the engineer
+   does with the page. The answer says that the request is open, and that nothing was changed yet.
 2. A client that did not declare URL mode must not get a URL elicitation. It gets an error that holds the page's address.
-3. A frozen service **with** an approval goes on to the confirmation, as before. After the rollback, the approval is used up
-   (one approval, one change), and the answer names it.
+3. A frozen service **with** an approval for exactly this change goes on to the confirmation, as before. After the rollback,
+   the approval is used up, and the answer names it. When the engineer says no to the confirmation, the approval stays: nothing
+   has used it.
 
 Services outside the freeze work as before.
 
@@ -333,8 +403,8 @@ Nothing was changed: payments-api is in the festival sale change freeze, so the 
 ```
 
 (The numbers go up with every request. A restart begins again at CHG-5012.) Press **Check**. It plays the engineer and the
-change manager for checkout, asks for a second rollback with the same approval, then calls for payments-api from clients
-that cannot open pages.
+change manager for checkout. After the approval the engineer first says no, then yes. Then Check tries to use the approval
+again, for the same change and for the next one, and calls for payments-api from clients that cannot open pages.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -367,6 +437,12 @@ possibly its logs. URL mode keeps it on the page that needs it.
 - **Bind approvals to people, not sessions.** The specification says elicitation state must be tied to the user's
   identity, never to a session id alone. Opsdesk has no users: anyone who can reach it can use CHG-5012. A server with sign-in
   ties each approval to the engineer who asked.
+- **Look again after the answer.** Minutes can pass between the question and the yes. Meanwhile somebody else may have rolled
+  back, or deployed. The finished code compares the running version once more before it acts, and refuses when it is not the one
+  that the engineer read in the question.
+- **Cancelling.** A client that no longer wants an answer can say so: in version 2025-11-25 with the message
+  `notifications/cancelled`. We sent it to Opsdesk in the middle of an export. The library wrote `No handler registered for
+  notification method` into the log, and the export ran to its end. Chapter 12 looks at this again, with the new protocol.
 - **URL safety.** The URL must not carry credentials or personal data, and must not be "pre-signed" so that opening it
   grants access: a malicious client could use it. Clients should show the full address before opening it.
 - **The URL-required error.** In version 2025-11-25, a server may also answer with error code -32042
@@ -386,8 +462,10 @@ You can now:
 
 - explain elicitation: the server asks the client to ask the person, in the middle of a tool call;
 - ask for a confirmation with a form built from a record, and treat accept, decline and cancel differently;
+- give a person enough time to answer, and say something useful when no answer comes;
 - refuse a destructive change when a client cannot ask, and always say what did and did not happen;
 - send the person to another system with URL mode, and continue when `notifications/elicitation/complete` arrives;
+- bind an approval to one exact change, and use it once;
 - keep sensitive input out of forms;
 - report progress only to a client that asked, and write one safe log line instead of `println`.
 

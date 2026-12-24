@@ -73,15 +73,23 @@ class Ch06Check {
                     return;
                 }
                 var first = call(c, "acknowledge_incident", Map.of("id", "INC-2041", "engineer", "meera"));
-                var second = call(c, "acknowledge_incident", Map.of("id", "INC-2041", "engineer", "kabir"));
+                var again = call(c, "acknowledge_incident", Map.of("id", "INC-2041", "engineer", "meera"));
+                var kabir = call(c, "acknowledge_incident", Map.of("id", "INC-2041", "engineer", "kabir"));
+                String after = text(call(c, "acknowledge_incident", Map.of("id", "INC-2041", "engineer", "ravi")));
                 String detail = text(call(c, "get_incident", Map.of("id", "INC-2041")));
                 if (Boolean.TRUE.equals(first.isError()) || !detail.toLowerCase().contains("acknowledged")) {
                     R.fail("idempotent_ack", "acknowledging INC-2041 should mark it ACKNOWLEDGED (store.acknowledge).", "acknowledged", detail);
                     return;
                 }
-                if (Boolean.TRUE.equals(second.isError()) || !text(second).contains("meera") || text(second).contains("acknowledged by kabir")) {
-                    R.fail("idempotent_ack", "a second acknowledge must change nothing and say who acknowledged it first: that is what "
-                            + "idempotent promises.", "already acknowledged by meera", text(second));
+                if (Boolean.TRUE.equals(again.isError()) || !text(again).contains("meera")) {
+                    R.fail("idempotent_ack", "Meera's call was sent a second time, with the same arguments, as a client does after a lost answer. That must be a "
+                            + "success that changes nothing and says who has the incident: it is what the label idempotent promises.",
+                            "a success, already acknowledged by meera", (Boolean.TRUE.equals(again.isError()) ? "an error: " : "") + text(again));
+                    return;
+                }
+                if (Boolean.TRUE.equals(kabir.isError()) || !text(kabir).contains("meera") || text(kabir).contains("acknowledged by kabir") || !after.contains("meera")) {
+                    R.fail("idempotent_ack", "INC-2041 is Meera's. When Kabir asks for it, nothing may change, and the answer is a success that says who has it: in "
+                            + "Opsdesk, whoever comes first keeps the incident.", "already acknowledged by meera", text(kabir) + (after.contains("meera") ? "" : " | the next call: " + after));
                     return;
                 }
                 var growth = call(c, "acknowledge_incident", Map.of("id", "INC-2043", "engineer", "kabir"));
@@ -98,8 +106,13 @@ class Ch06Check {
                             "two errors", text(resolved) + " | " + text(unknown));
                     return;
                 }
+                if (!text(unknown).matches("(?s).*INC-204[134].*")) {
+                    R.fail("idempotent_ack", "INC-2042 does not exist, and the error says so, but it does not name the closest ids. With them, the assistant can "
+                            + "correct a typing mistake on its own, as in chapter 3.", "an error naming INC-2041 and other close ids", text(unknown));
+                    return;
+                }
                 R.pass("idempotent_ack", "The read tools say they only read, and acknowledge_incident says, truthfully, that it writes but can be "
-                        + "repeated: the second call kept meera and changed nothing.");
+                        + "repeated: the same call again changed nothing. And Kabir could not take the incident from Meera.");
             }
         });
     }
@@ -120,10 +133,19 @@ class Ch06Check {
                             + "idempotent. It stays inside Kaveri Cloud's systems.", "readOnly=false, destructive=true, idempotent=false, openWorld=false", hints(rb));
                     return;
                 }
-                var noReason = call(c, "rollback_deploy", Map.of("service", "CHECKOUT", "reason", " "));
-                if (!Boolean.TRUE.equals(noReason.isError())) {
-                    R.fail("destructive_rollback", "a rollback without a reason should be a tool error: the reason goes in the deploy log.", "an error", text(noReason));
+                String description = String.valueOf(rb.description());
+                if (!description.matches("(?is).*\\b(each|every|one more|once|twice|again|another|repeat\\w*|second|further|per call)\\b.*")) {
+                    R.fail("destructive_rollback", "a model reads the description before it calls the tool, and yours does not say what a repeated call does. Say that each "
+                            + "call goes back one more version.", "a description that mentions it", description);
                     return;
+                }
+                for (String reason : List.of("", "   ")) {
+                    var noReason = call(c, "rollback_deploy", Map.of("service", "CHECKOUT", "reason", reason));
+                    if (!Boolean.TRUE.equals(noReason.isError())) {
+                        R.fail("destructive_rollback", "Check sent " + (reason.isEmpty() ? "an empty reason (\"\")" : "a reason of only spaces (\"   \")") + ", and the rollback went "
+                                + "through. That should be a tool error: the reason goes in the deploy log.", "an error", text(noReason));
+                        return;
+                    }
                 }
                 String one = text(call(c, "rollback_deploy", Map.of("service", "CHECKOUT", "reason", "INC-2041 card timeouts")));
                 String two = text(call(c, "rollback_deploy", Map.of("service", "CHECKOUT", "reason", "still failing")));

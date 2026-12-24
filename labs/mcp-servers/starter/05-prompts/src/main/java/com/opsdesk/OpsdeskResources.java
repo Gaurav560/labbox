@@ -16,11 +16,8 @@ public class OpsdeskResources {
         this.runbooks = runbooks;
     }
 
-    @McpResource(uri = "opsdesk://oncall-policy", name = "oncall-policy", title = "On-call policy", mimeType = "text/markdown",
-            description = "Kaveri Cloud's on-call rules: how fast to acknowledge, when to page, when to roll back.")
-    public String oncallPolicy() {
-        return RunbookStore.ONCALL_POLICY;
-    }
+    // TODO (task postmortem_prompt): the on-call policy as a resource too, so that a client can list it and read it. Its text is
+    // TODO (task postmortem_prompt): in RunbookStore.ONCALL_POLICY, its address is opsdesk://oncall-policy
 
     @McpResource(uri = "opsdesk://runbooks/{service}", name = "runbook", title = "Service runbook", mimeType = "text/markdown",
             description = "The runbook of one service (like checkout): what to check first, and what to do, during an incident.")

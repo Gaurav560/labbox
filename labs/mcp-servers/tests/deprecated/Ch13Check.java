@@ -11,13 +11,17 @@ import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTranspor
 import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** Chapter 8: no sampling, no roots; the server brings its own model and its own settings. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ExtendWith(OutputCaptureExtension.class)
 class Ch13Check {
 
     static final FakeOpenAi AI = new FakeOpenAi();
@@ -72,7 +76,7 @@ class Ch13Check {
     }
 
     @Test
-    void summariseLogs() {
+    void summariseLogs(CapturedOutput log) {
         R.task("summarise_logs", () -> {
             AI.reset();
             AI.script = body -> FakeOpenAi.Reply.text("CHECK-SUMMARY: card payments time out for some checkout shops.");
@@ -109,6 +113,7 @@ class Ch13Check {
                     return;
                 }
                 AI.failStatus = 503;
+                int before = log.getAll().length();
                 var down = call(c, "summarise_incident", Map.of("id", "INC-2041"));
                 String t = text(down);
                 String shown = t.length() > 200 ? t.substring(0, 200) + "..." : t;
@@ -132,8 +137,14 @@ class Ch13Check {
                             + "return it with Results.ok.", "isError false", "isError true");
                     return;
                 }
+                String logged = log.getAll().substring(before);
+                if (logged.lines().noneMatch(l -> l.matches(".*\\b(WARN|ERROR)\\b.*") && l.contains("INC-2041"))) {
+                    R.fail("summarise_logs", "with the model switched off, the engineer gets the key events. But the people who run Opsdesk hear nothing of it: write one "
+                            + "warning to the log (log.warn), with the incident's id and the reason.", "a WARN line with INC-2041", "no such line in the log");
+                    return;
+                }
                 R.pass("summarise_logs", "summarise_incident works from a client with no sampling: Opsdesk sent its own system prompt and INC-2041's "
-                        + "timeline to its model, and when the model was down it answered with the key events.");
+                        + "timeline to its model. When the model was down, it answered with the key events, and the reason went to the log.");
             } finally {
                 AI.reset();
             }
@@ -151,15 +162,16 @@ class Ch13Check {
                     return;
                 }
                 String secret = TOP.resolve("secret.txt").toString();
-                for (String bad : new String[]{"../secret.txt", secret, "../runbooks-private/salaries.md", "shortcut.md"}) {
+                for (String bad : new String[]{"../secret.txt", secret, "../runbooks-private/salaries.md", "shortcut.md", "."}) {
                     var r = call(c, "runbook_file", Map.of("name", bad));
                     if (text(r).contains("TOP-SECRET") || !Boolean.TRUE.equals(r.isError())) {
                         String why = bad.contains("private") ? "the folder next door, runbooks-private, begins with the same letters as runbooks. Compare the two as "
                                 + "Path objects (Path.startsWith compares whole folder names), not as text"
+                                : bad.equals(".") ? "it is the folder itself, not a file (Files.isRegularFile tells the difference)"
                                 : bad.startsWith("..") ? "\"..\" climbed out of the runbook folder"
                                 : bad.startsWith("/") ? "an absolute path replaced the folder (Path.resolve does that)"
                                 : "it is a symbolic link: its own name lies inside the folder, the file it leads to does not. Ask for the real path";
-                        R.fail("no_roots", "the name " + bad + " read a file outside the runbook folder: " + why + ". Refuse it with Results.error.",
+                        R.fail("no_roots", "the name " + bad + (bad.equals(".") ? " was accepted: " : " read a file outside the runbook folder: ") + why + ". Refuse it with Results.error.",
                                 "isError true, no secret", text(r));
                         return;
                     }

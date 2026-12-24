@@ -166,7 +166,8 @@ That is all 64.
 That cursor does not belong to checkout's history. Pass back the cursor from the previous page unchanged, or leave cursor out to start from the first page.
 ```
 
-Press **Check**. It walks every page of checkout's history like a client, then tries a made-up cursor and search's.
+Press **Check**. It reads what your description says about the cursor, and walks every page of checkout's history like a
+client. Then it tries a made-up cursor and search's.
 :::
 
 :::step{type=concept title="Answers sized to the question" file="06-pagination/src/main/java/com/opsdesk/TimelineStore.java" line="15-25"}
@@ -228,7 +229,7 @@ Captured in this lab with the finished code:
 
 ```text
 09:12 Opened by an alert: card payment timeouts above 2% on checkout.
-09:18 Acknowledged by the payments on-call engineer.
+09:18 Pager alert sent to the payments team on call.
 09:47 Suspected cause: checkout v413 lowered the gateway connection pool from 200 to 50.
 10:05 Rollback of checkout to v412 proposed; waiting for the change freeze owner.
 13:00 Update for leadership: about 4% of card payments fail; no data lost; rollback pending approval.
@@ -258,8 +259,8 @@ cd /workspace/06-pagination && bash wire.sh incident_timeline '{"id":"INC-2041",
 Tool (incident_timeline) input validation failed: Validation failed: JSON schema validation errors: [/detail: does not have a value in the enumeration ["CONCISE", "DETAILED"]]
 ```
 
-Press **Check**. It asks for INC-2041 concise and detailed, for INC-2044 detailed, whose whole timeline fits, and for an
-incident that does not exist.
+Press **Check**. It asks for INC-2041 concise and detailed, and compares the entries with the timeline. Then it asks for
+INC-2044 detailed, whose whole timeline fits, and for an incident that does not exist.
 :::
 
 :::step{type=history title="Sometimes a picture is the short answer"}
@@ -310,6 +311,14 @@ This is the picture, decoded:
 :::photo{src="/lesson-images/mcp-servers/opsdesk-error-chart.png" alt="A line chart titled checkout error rate, 3 December, flat near zero until a sharp rise around 09:00 that stays high for the rest of the day" credit="Opsdesk, captured in this lab" license="Own work" source="this course"}
 The PNG returned by error_rate_chart for checkout, decoded from its base64. Under 6 KB: enough to read a trend, cheap in a model's context.
 :::
+
+**A picture that you can click** is possible too, and it needs an addition to the protocol. It is called **MCP Apps**, and it is an
+official extension of the MCP project. A tool names a small web page of its own server, a resource whose address begins with
+`ui://`. The host shows that page inside the chat, in a closed frame that cannot reach the rest of the window. Opsdesk's chart
+could have a button for every hour there, and a click would call one of Opsdesk's tools. Claude, VS Code and some other hosts can
+show such pages. All others show only the tool's normal answer, so the text and the picture stay necessary. The page itself is
+written in HTML and JavaScript, so this Java course stops here. To go on, open "MCP Apps" under "Extensions" on
+modelcontextprotocol.io.
 
 The screenshots engineers attach to incidents are binary too, but they are not answers to questions: they are documents
 that belong to an incident, so they are **resources**. `OpsdeskResources.screenshot` serves them through the template

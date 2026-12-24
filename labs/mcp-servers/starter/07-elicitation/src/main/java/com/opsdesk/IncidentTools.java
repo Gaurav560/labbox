@@ -178,9 +178,10 @@ public class IncidentTools {
             return Results.error(service.id() + " runs " + from + ", its only version. There is nothing to roll back to.");
         }
         // TODO (task url_approval): during a change freeze the change manager approves first: open an approval request, send
-        // TODO (task url_approval): the engineer to its page, and go on only with an approval, which is good for one rollback
+        // TODO (task url_approval): the engineer to its page, and go on only with an approval of exactly this change, once
         // TODO (task confirm_rollback): ask the engineer, with the service, both versions and the reason. Roll back only when
-        // TODO (task confirm_rollback): they accept with confirm ticked; in every other case say that nothing changed
+        // TODO (task confirm_rollback): they accept with confirm ticked; in every other case (also when no answer comes) say
+        // TODO (task confirm_rollback): that nothing changed, and which version still runs
         String now = deploys.rollBack(service.id(), reason);
         return Results.ok(service.id() + " rolled back from " + from + " to " + now + ".");
     }

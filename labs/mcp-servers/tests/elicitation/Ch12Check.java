@@ -8,6 +8,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import io.modelcontextprotocol.client.McpClient;
@@ -20,10 +22,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
+import com.opsdesk.ApprovalStore;
 import com.opsdesk.DeployStore;
 
-/** Chapter 7: a person in the loop, through the client. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+/** Chapter 7: a person in the loop, through the client. Opsdesk waits 8 seconds for an answer here, so the check can wait too. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "spring.ai.mcp.server.request-timeout=8s")
 class Ch12Check {
 
     @LocalServerPort
@@ -32,21 +35,25 @@ class Ch12Check {
     @Autowired
     DeployStore deploys;
 
-    /** A client that answers forms with whatever `form` holds, and URL requests with `url`, recording both. */
+    @Autowired
+    ApprovalStore approvals;
+
+    /** A client that answers forms with whatever `form` holds, and URL requests with `url`, recording both. With `silent` set, nobody answers. */
     class Person {
         final AtomicReference<ElicitResult> form = new AtomicReference<>();
         final AtomicReference<ElicitResult> url = new AtomicReference<>(new ElicitResult(ElicitResult.Action.ACCEPT, null));
         final List<McpSchema.ElicitFormRequest> forms = new CopyOnWriteArrayList<>();
         final List<McpSchema.ElicitUrlRequest> urls = new CopyOnWriteArrayList<>();
         final List<String> completed = new CopyOnWriteArrayList<>();
+        volatile CountDownLatch silent;
         McpSyncClient client;
 
         Person(boolean canAsk, boolean canOpenUrls) {
             var transport = HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + port).endpoint("/mcp").build();
-            var spec = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10));
+            var spec = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(45));
             if (canAsk) {
                 spec.capabilities(McpSchema.ClientCapabilities.builder().elicitation(true, canOpenUrls).build())
-                        .elicitation(r -> { forms.add(r); return form.get(); });
+                        .elicitation(r -> { forms.add(r); hold(); return form.get(); });
                 if (canOpenUrls) {
                     spec.urlElicitation(r -> { urls.add(r); return url.get(); })
                             .elicitationCompleteConsumer(n -> completed.add(n.elicitationId()));
@@ -54,6 +61,16 @@ class Ch12Check {
             }
             client = spec.build();
             client.initialize();
+        }
+
+        void hold() {
+            var s = silent;
+            if (s == null) return;
+            try {
+                s.await(40, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
 
         McpSchema.CallToolResult rollback(String service, String reason) {
@@ -73,6 +90,7 @@ class Ch12Check {
     @Test
     void confirmRollback() {
         R.task("confirm_rollback", () -> {
+            String noAnswer;
             var p = new Person(true, false);
             try (var c = p.client) {
                 p.form.set(answer(ElicitResult.Action.ACCEPT, true));
@@ -112,6 +130,25 @@ class Ch12Check {
                         return;
                     }
                 }
+                // Nobody answers: Opsdesk gives up after its request timeout, and the tool must say what that means.
+                p.form.set(answer(ElicitResult.Action.DECLINE, null));
+                p.silent = new CountDownLatch(1);
+                McpSchema.CallToolResult unanswered;
+                try {
+                    unanswered = p.rollback("SEARCH", "INC-2044 stale prices");
+                } finally {
+                    p.silent.countDown();
+                }
+                if (!deploys.current("search").equals("v151")) {
+                    R.fail("confirm_rollback", "nobody answered the question, but search was rolled back. No answer is not a yes.", "v151", deploys.current("search"));
+                    return;
+                }
+                if (!text(unanswered).contains("v151")) {
+                    R.fail("confirm_rollback", "nobody answered the question, and the model got the words of a Java exception. Catch what ctx.elicit throws when "
+                            + "no answer comes, and say that nothing changed and which version still runs, as for the other answers.", "a text with v151", text(unanswered));
+                    return;
+                }
+                noAnswer = text(unanswered);
             }
             var q = new Person(false, false);
             try (var c = q.client) {
@@ -122,10 +159,21 @@ class Ch12Check {
                             "isError " + r.isError() + ", search on " + deploys.current("search"));
                     return;
                 }
+                if (text(r).equals(noAnswer)) {
+                    R.fail("confirm_rollback", "a client that cannot ask gets the same words as an engineer who did not answer. So the model will try again, and again nobody is "
+                            + "asked. Check ctx.elicitEnabled() first, and say why: this client cannot ask the engineer.", "an error that gives this reason", text(r));
+                    return;
+                }
             }
-            R.pass("confirm_rollback", "storefront went back to v301 only after the engineer confirmed. Declined, cancelled, unticked, or a "
-                    + "client that cannot ask: search stayed on v151 every time, and the model was told so.");
+            R.pass("confirm_rollback", "storefront went back to v301 only after the engineer confirmed. Declined, cancelled, unticked, no answer at "
+                    + "all, or a client that cannot ask: search stayed on v151 every time, and the model was told so.");
         });
+    }
+
+    /** The change manager presses Approve on the page of a request. Returns the HTTP status. */
+    static int approve(String page) throws Exception {
+        return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(page + "/approve")).POST(HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofString()).statusCode();
     }
 
     @Test
@@ -156,31 +204,58 @@ class Ch12Check {
                             + "and say that nothing changed yet.");
                     return;
                 }
-                var http = HttpClient.newHttpClient();
-                var resp = http.send(HttpRequest.newBuilder(URI.create(u.url() + "/approve")).POST(HttpRequest.BodyPublishers.noBody()).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                for (int i = 0; i < 20 && p.completed.isEmpty(); i++) Thread.sleep(100);
-                if (resp.statusCode() != 200 || !p.completed.contains(u.elicitationId())) {
+                // The model asks once more while the first request is still open. The change manager approves the first one for now.
+                p.rollback("CHECKOUT", "INC-2041 card timeouts");
+                int status = approve(u.url());
+                for (int i = 0; i < 30 && !p.completed.contains(u.elicitationId()); i++) Thread.sleep(100);
+                if (status != 200 || !p.completed.contains(u.elicitationId())) {
                     R.fail("url_approval", "approving the request on its page should reach the client as notifications/elicitation/complete for the same id. "
                             + "Pass ctx.sessionId() to approvals.request, and use the approval's id as the elicitationId.",
-                            u.elicitationId(), "HTTP " + resp.statusCode() + ", completed " + p.completed);
+                            u.elicitationId(), "HTTP " + status + ", completed " + p.completed);
                     return;
                 }
+                p.form.set(answer(ElicitResult.Action.DECLINE, null));
+                var no = p.rollback("CHECKOUT", "INC-2041 card timeouts");
+                if (!deploys.current("checkout").equals("v413")) {
+                    R.fail("url_approval", "the change was approved, but the engineer declined the confirmation, and checkout was rolled back all the same.",
+                            "v413", deploys.current("checkout") + ": " + text(no));
+                    return;
+                }
+                boolean asked = !p.forms.isEmpty();
+                p.form.set(answer(ElicitResult.Action.ACCEPT, true));
                 var again = p.rollback("CHECKOUT", "INC-2041 card timeouts");
+                if (asked && deploys.current("checkout").equals("v413")) {
+                    R.fail("url_approval", "the change was approved. The engineer declined the confirmation once and said yes the next time, but by then the "
+                            + "approval was gone. Use it up (approvals.use) only after the rollback has happened.", "v412 after confirming",
+                            deploys.current("checkout") + ": " + text(again));
+                    return;
+                }
                 if (!deploys.current("checkout").equals("v412") || p.forms.isEmpty()) {
                     R.fail("url_approval", "once approved, the next rollback_deploy should ask the engineer to confirm and then roll back.",
                             "v412 after confirming", deploys.current("checkout") + ": " + text(again));
                     return;
                 }
-                if (!text(again).contains(u.elicitationId())) {
+                var used = p.urls.stream().map(McpSchema.ElicitUrlRequest::elicitationId).filter(text(again)::contains).findFirst();
+                if (used.isEmpty()) {
                     R.fail("url_approval", "the rollback worked, but its answer does not name the approval it used, so nobody can look it up later.",
                             u.elicitationId(), text(again));
                     return;
                 }
+                if (!approvals.find(used.get()).map(ApprovalStore.Approval::used).orElse(true)) {
+                    R.fail("url_approval", used.get() + " was approved for one rollback. The rollback has happened, but the approval still counts: if v413 is "
+                            + "deployed again tomorrow, it would allow the next one. Use it up after the rollback (approvals.use).",
+                            used.get() + " used", used.get() + " still open");
+                    return;
+                }
+                // The other request for v413 to v412 is approved late. The next rollback would go from v412 to v411, which nobody approved.
+                for (var other : p.urls) {
+                    if (!other.elicitationId().equals(used.get())) approve(other.url());
+                }
                 var third = p.rollback("CHECKOUT", "INC-2041 card timeouts");
                 if (!deploys.current("checkout").equals("v412")) {
-                    R.fail("url_approval", u.elicitationId() + " was approved for one rollback, but a second rollback of checkout went through with it. "
-                            + "Use the approval up after the rollback (approvals.use).", "v412 until a new approval", deploys.current("checkout") + ": " + text(third));
+                    R.fail("url_approval", "the change manager approved checkout from v413 to v412. The next rollback went from v412 to v411, which nobody "
+                            + "approved. An approval is for one exact change: the service, the version it runs and the version it goes back to.",
+                            "v412 until a new approval", deploys.current("checkout") + ": " + text(third));
                     return;
                 }
             }
@@ -189,18 +264,34 @@ class Ch12Check {
                 try (var c = q.client) {
                     q.form.set(answer(ElicitResult.Action.ACCEPT, true));
                     var r = q.rollback("PAYMENTS_API", "INC-2038 settlement stuck");
-                    if (!deploys.current("payments-api").equals("v89") || !Boolean.TRUE.equals(r.isError()) || !text(r).contains("/approvals/")) {
-                        R.fail("url_approval", (canAsk ? "a client that declared only form mode" : "a client that declared no elicitation at all")
-                                + " must not get a URL elicitation (the specification says MUST NOT). Check what ctx.clientCapabilities() holds"
-                                + (canAsk ? ": elicitation().url() is null for this client." : ": elicitation() is null for this client.")
-                                + " Then return Results.error with the approval page's address.",
-                                "isError true, the page's address, v89", "isError " + r.isError() + ", payments-api on " + deploys.current("payments-api") + ": " + text(r));
+                    String who = canAsk ? "a client that declared only form mode" : "a client that declared no elicitation at all";
+                    if (!deploys.current("payments-api").equals("v89")) {
+                        R.fail("url_approval", who + " asked for a rollback of payments-api, which is in the freeze too, and it was rolled back without an approval.",
+                                "v89", deploys.current("payments-api") + ": " + text(r));
+                        return;
+                    }
+                    String where = "In ctx.clientCapabilities(), " + (canAsk ? "elicitation().url()" : "elicitation()") + " is null for this client. ";
+                    String wrong = null;
+                    if (text(r).contains("must be configured with")) {
+                        wrong = " did not say that it can open pages, but rollback_deploy tried to send it a URL elicitation (the specification says MUST NOT, and "
+                                + "the SDK refused). " + where + "Look first, and return Results.error with the approval page's address, so that a person can still open it.";
+                    } else if (text(r).contains("because the return value of")) {
+                        wrong = " made rollback_deploy stop with a NullPointerException. " + where + "Look at each part before you use it, and return Results.error with "
+                                + "the approval page's address.";
+                    } else if (!text(r).contains("/approvals/")) {
+                        wrong = " got an answer without the approval page's address, so nobody can approve the change. Put the address (approvals.url) into the error.";
+                    } else if (!Boolean.TRUE.equals(r.isError())) {
+                        wrong = " got the page's address, but as a normal result. Nothing was rolled back, so return Results.error.";
+                    }
+                    if (wrong != null) {
+                        R.fail("url_approval", who + wrong, "isError true, with the page's address", "isError " + r.isError() + ": " + text(r));
                         return;
                     }
                 }
             }
             R.pass("url_approval", "During the freeze, checkout's rollback opened a change approval page instead of acting; approving it told the "
-                    + "client (elicitation complete), and the next call rolled back after the engineer confirmed. A client without URL support got the address.");
+                    + "client (elicitation complete), and the next call rolled back after the engineer confirmed. The approval counted for that one change only, "
+                    + "and a client that cannot open pages got the address.");
         });
     }
 }

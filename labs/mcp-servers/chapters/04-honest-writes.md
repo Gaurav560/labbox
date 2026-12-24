@@ -69,6 +69,14 @@ So annotations are a promise from an honest server to an honest client. They hel
 and skip the useless ones. They do not protect anything: when the stakes are real, the server itself must check, as you
 will do in chapter 7 by asking the engineer to confirm a production rollback, and in chapter 13 by locking the door.
 
+What do real hosts do with the hints today? Two documented examples, read in December 2026:
+
+- **ChatGPT** asks its user before a tool that writes. OpenAI's guide says how it tells them apart: "We respect the
+  `readOnlyHint` tool annotation", and "Tools without this hint are treated as write actions". With the labels you saw
+  above, it would stop and ask before every search in Opsdesk.
+- **VS Code** warns server authors not to count on it: "Don't assume every call prompts the user or that `readOnlyHint`
+  bypasses approval. Tool annotations describe behavior, not permission grants."
+
 That is also why an honest server must make its labels true. If `acknowledge_incident` says idempotent, a second call
 must really change nothing; if `rollback_deploy` says not idempotent, a client will avoid retrying it, and it had better
 mean it.
@@ -129,29 +137,52 @@ Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
 cd /workspace/04-honest-writes && mvn -q -o spring-boot:run
 ```
 
-Then, in the second tab, two engineers want the same incident:
+Then, in the second tab, ask for every tool's labels again:
 
 ```bash run
-cd /workspace/04-honest-writes
-bash wire.sh acknowledge_incident '{"id":"INC-2041","engineer":"meera"}'
-bash wire.sh acknowledge_incident '{"id":"INC-2041","engineer":"kabir"}'
-bash wire.sh acknowledge_incident '{"id":"INC-2043","engineer":"kabir"}'
+cd /workspace/04-honest-writes && bash rpc.sh tools/list | jq -c '.result.tools[] | {name, annotations}'
 ```
 
 Captured in this lab with the finished code:
 
 ```text
+{"name":"acknowledge_incident","annotations":{"title":"","readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}}
+{"name":"get_incident","annotations":{"title":"","readOnlyHint":true,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}}
+{"name":"incidents_between","annotations":{"title":"","readOnlyHint":true,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}}
+{"name":"rollback_deploy","annotations":{"title":"","readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":false}}
+{"name":"search_incidents","annotations":{"title":"","readOnlyHint":true,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}}
+{"name":"service_status","annotations":{"title":"","readOnlyHint":true,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}}
+```
+
+No search says any more that it may destroy something. (`rollback_deploy` is your next task, so your list has five tools now.)
+
+Now the new tool. Meera takes an incident, and her assistant sends the same call a second time, as it would after a lost
+answer. Then Kabir wants the incident too:
+
+```bash run
+cd /workspace/04-honest-writes
+bash wire.sh acknowledge_incident '{"id":"INC-2041","engineer":"meera"}'
+bash wire.sh acknowledge_incident '{"id":"INC-2041","engineer":"meera"}'
+bash wire.sh acknowledge_incident '{"id":"INC-2041","engineer":"kabir"}'
+bash wire.sh acknowledge_incident '{"id":"INC-2043","engineer":"kabir"}'
+```
+
+```text
 INC-2041 acknowledged by meera.
+INC-2041 was already acknowledged by meera. Nothing changed.
 INC-2041 was already acknowledged by meera. Nothing changed.
 INC-2043 was already acknowledged by the growth team. Nothing changed.
 ```
 
-Kabir's call did not take the incident from Meera: that is what idempotent means in practice. Opsdesk keeps its incidents
-in memory only, so a restart brings back the first state. If your first line says "already acknowledged", you have run the
-commands before; restart Opsdesk to begin again.
+The second line is what **idempotent** means: the same call with the same arguments, and nothing more happens. The third line
+is not covered by that label, because Kabir's call has another argument. It is a rule of Opsdesk's own: whoever comes first
+keeps the incident, and the next one learns who has it.
 
-Press **Check**. It starts a fresh Opsdesk of its own, reads every tool's annotations, then acknowledges twice, and tries a
-resolved incident and an unknown one.
+Opsdesk keeps its incidents in memory only, so a restart brings back the first state. If your first line says "already
+acknowledged", you have run the commands before; restart Opsdesk to begin again.
+
+Press **Check**. It starts a fresh Opsdesk of its own and reads every tool's annotations. Then it acknowledges as Meera, twice,
+and as Kabir, and it tries a resolved incident and an unknown one.
 :::
 
 :::step{type=concept title="A rollback, labelled for what it is" file="04-honest-writes/src/main/java/com/opsdesk/DeployStore.java" line="16-49"}
@@ -206,8 +237,8 @@ notifications runs v20, its only version. There is nothing to roll back to.
 ```
 
 Two calls, two versions back: exactly why the label says not idempotent. (Run them once more, and checkout has only `v411`
-left. A restart brings `v413` back.) Press **Check**. It reads the annotations, then calls the tool without a reason,
-twice for checkout, and for notifications.
+left. A restart brings `v413` back.) Press **Check**. It reads the annotations and the description, then calls the tool with
+an empty reason and with one of only spaces, twice for checkout, and for notifications.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -256,7 +287,7 @@ You can now:
 
 - explain the four tool annotations and what a client may do with each;
 - see why Spring AI's cautious defaults mislabel read tools, and fix them;
-- build a write that is truly idempotent, and say so;
+- build a write that is truly idempotent (the same call again changes nothing), and say so;
 - label a destructive, non-idempotent write honestly, and know that annotations are hints, not protection.
 
 The first part of the course is done: Opsdesk speaks MCP, with tools a model chooses well, structured results, helpful errors and honest

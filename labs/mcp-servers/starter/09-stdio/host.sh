@@ -3,7 +3,9 @@
 # command from another folder (/tmp), over stdio, says hello, lists the tools, and calls one if you name it:
 #   bash host.sh                                   start, initialize, list tools
 #   bash host.sh runbook_file '{"name":"payments-api-settlement.md"}'
-# Like a real host, it stops at the first line on stdout that is not a JSON-RPC message.
+# Like a real host, it stops at the first line on stdout that is not a JSON-RPC message. And like the official TypeScript and
+# Python libraries, it passes only six variables of its own environment on to the server (HOME, LOGNAME, PATH, SHELL, TERM,
+# USER). Whatever else the server needs stands in "env" in mcp.json.
 # Exit code: 0 when every server answered, 1 when one did not.
 set -u
 trap '' PIPE  # a server that is already gone must not end this script too
@@ -12,12 +14,15 @@ CONFIG="$(cd "$(dirname "$0")" && pwd)/mcp.json"
 TOOL=${1:-}
 ARGS=${2:-'{}'}
 cd /tmp
+PASSED_ON=()
+for v in HOME LOGNAME PATH SHELL TERM USER; do [ -n "${!v+x}" ] && PASSED_ON+=("$v=${!v}"); done
 
 for name in $(jq -r '.mcpServers | keys[]' "$CONFIG"); do
   cmd=$(jq -r --arg n "$name" '.mcpServers[$n].command' "$CONFIG")
   mapfile -t args < <(jq -r --arg n "$name" '.mcpServers[$n].args[]?' "$CONFIG")
-  echo "host: starting $name: $cmd ${args[*]}  (in $(pwd))"
-  coproc SERVER { "$cmd" "${args[@]}" 2>"/tmp/host-$name.stderr"; }
+  mapfile -t vars < <(jq -r --arg n "$name" '.mcpServers[$n].env // {} | to_entries[] | "\(.key)=\(.value)"' "$CONFIG")
+  echo "host: starting $name: $(printf '%q ' "$cmd" "${args[@]}") (in $(pwd))"
+  coproc SERVER { exec env -i "${PASSED_ON[@]}" "${vars[@]}" "$cmd" "${args[@]}" 2>"/tmp/host-$name.stderr"; }
   PID=$SERVER_PID
   exec {FROM}<&"${SERVER[0]}" {TO}>&"${SERVER[1]}"  # the server's stdout and stdin
 

@@ -62,6 +62,18 @@ class Ch10Check {
         return m.find() ? m.group(1) : null;
     }
 
+    /** The times at the beginning of the entry lines, in the order in which they stand in the answer. */
+    static List<String> times(String text) {
+        return text.lines().filter(l -> ENTRY.matcher(l).find()).map(l -> l.substring(0, 5)).toList();
+    }
+
+    /** Everything the list of tools says about the cursor: the tool's description and the parameter's. */
+    static String aboutCursor(McpSchema.Tool tool) {
+        Object props = tool.inputSchema().get("properties");
+        Object param = props instanceof Map<?, ?> m ? m.get("cursor") : null;
+        return tool.description() + " " + (param instanceof Map<?, ?> p ? p.get("description") : "");
+    }
+
     static int count(Pattern p, String text) {
         Matcher m = p.matcher(text);
         int n = 0;
@@ -102,6 +114,13 @@ class Ch10Check {
                     R.fail("cursor_pages", "incident_history needs a parameter named cursor that may be left out (required = false): the first page has none.");
                     return;
                 }
+                String about = aboutCursor(t);
+                if (!about.toLowerCase().contains("cursor") || !about.matches("(?is).*\\b(unchanged|back|as (it )?is|as you|exactly|same|verbatim|untouched|unmodified|copy|"
+                        + "(do not|don.?t|never|without) (chang|edit|modify|build|alter)\\w*)\\b.*")) {
+                    R.fail("cursor_pages", "the description does not say what to do with a cursor, so a model may try to build one itself. Tell it to pass the cursor back "
+                            + "unchanged.", "a description that says so", about.strip());
+                    return;
+                }
                 var expected = history.resolved("checkout").stream().map(HistoryStore.Past::id).toList();
                 var seen = new ArrayList<String>();
                 Map<String, Object> args = new HashMap<>(Map.of("service", "CHECKOUT"));
@@ -139,10 +158,20 @@ class Ch10Check {
                             seen.size() + " incidents" + (seen.isEmpty() ? "" : ", " + seen.get(0) + " first"));
                     return;
                 }
+                if (!last.matches("(?is).*\\b(all|last|end|ends|no more|no other|no further|nothing|final|complete|done|finished|oldest)\\b.*")) {
+                    R.fail("cursor_pages", "the last page simply stops, so a model cannot tell whether something is missing. Say on it that this is all.",
+                            "for example: That is all " + expected.size() + ".", last.substring(Math.max(0, last.length() - 200)));
+                    return;
+                }
                 var bad = call(c, "incident_history", Map.of("service", "CHECKOUT", "cursor", "not-a-cursor"));
                 if (!Boolean.TRUE.equals(bad.isError())) {
                     R.fail("cursor_pages", "a cursor Opsdesk never made (\"not-a-cursor\") should be refused with Results.error, saying how to start again.",
                             "isError true", text(bad));
+                    return;
+                }
+                if (!text(bad).toLowerCase().contains("cursor") || !text(bad).matches("(?is).*\\b(start\\w*|first|again|leave|leaving|without|omit|begin\\w*|previous|unchanged|drop|empty)\\b.*")) {
+                    R.fail("cursor_pages", "the cursor \"not-a-cursor\" is refused, but the words do not help the model to go on (when your code throws, they are Java's words). "
+                            + "Say that this cursor is not one of Opsdesk's, and how to start again.", "an error about the cursor that says how to start again", text(bad));
                     return;
                 }
                 String searchCursor = cursor(text(call(c, "incident_history", Map.of("service", "SEARCH"))));
@@ -186,6 +215,11 @@ class Ch10Check {
                             key + " entry lines", count(ENTRY, concise) + " entry lines");
                     return;
                 }
+                if (!times(concise).equals(all.stream().filter(TimelineStore.Entry::key).map(TimelineStore.Entry::time).toList())) {
+                    R.fail("token_budget", "with detail left out, " + key + " entries came back, but not the key ones (Entry.key()), oldest first.",
+                            "from 09:12 to 13:00", String.join(", ", times(concise)));
+                    return;
+                }
                 if (!concise.contains(String.valueOf(all.size())) || !concise.contains("DETAILED")) {
                     R.fail("token_budget", "the " + key + " key events are there, but nothing says that they are not everything. End with a note: how many "
                             + "key events of how many entries, and that DETAILED gives every one.", key + " of " + all.size() + " entries, and DETAILED",
@@ -198,6 +232,11 @@ class Ch10Check {
                     R.fail("token_budget", "DETAILED should add entries, oldest first, until the next one would pass TimelineStore.BUDGET ("
                             + TimelineStore.BUDGET + ") characters, then stop.",
                             "at most about " + TimelineStore.BUDGET + " characters", detailed.length() + " characters, " + shown + " entries");
+                    return;
+                }
+                if (!times(detailed).equals(all.stream().limit(shown).map(TimelineStore.Entry::time).toList())) {
+                    R.fail("token_budget", "DETAILED should begin with the oldest entry (09:12) and go on without a gap until the budget is used up. Yours shows other entries.",
+                            "09:12 first", times(detailed).getFirst() + " first, " + times(detailed).getLast() + " last");
                     return;
                 }
                 Matcher m = MORE.matcher(detailed);

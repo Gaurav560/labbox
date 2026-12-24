@@ -1,7 +1,8 @@
 package com.kaveri.assistant;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.ai.chat.client.ChatClient;
@@ -33,10 +34,11 @@ public class Assistant {
     /** The model's answer, then the Opsdesk tools it rests on, so an engineer can check them. */
     public String ask(String question) {
         Set<String> used = new LinkedHashSet<>();
-        ToolCallback[] tools = Arrays.stream(opsdesk.getToolCallbacks())
-                .map(tool -> new Recorded(tool, used))
-                .toArray(ToolCallback[]::new);
-        String answer = chat.prompt().user(question).toolCallbacks(tools).call().content();
+        List<ToolCallback> tools = new ArrayList<>();
+        for (ToolCallback tool : opsdesk.getToolCallbacks()) {
+            tools.add(new Recorded(tool, used));
+        }
+        String answer = chat.prompt().user(question).tools(tools).call().content();
         return answer + "\n\nSources: " + (used.isEmpty() ? "none" : String.join(", ", used));
     }
 

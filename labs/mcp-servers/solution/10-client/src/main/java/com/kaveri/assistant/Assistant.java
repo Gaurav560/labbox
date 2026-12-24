@@ -16,7 +16,7 @@ public class Assistant {
     private final ChatClient chat;
 
     public Assistant(ChatClient.Builder builder, ToolCallbackProvider opsdesk) {
-        this.chat = builder.defaultSystem(SYSTEM).defaultToolCallbacks(opsdesk).build();
+        this.chat = builder.defaultSystem(SYSTEM).defaultTools(opsdesk).build();
     }
 
     public String ask(String question) {

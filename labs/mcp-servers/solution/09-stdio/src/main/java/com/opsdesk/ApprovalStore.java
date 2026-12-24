@@ -9,12 +9,20 @@ import org.springframework.stereotype.Component;
 
 /**
  * Kaveri Cloud's change approvals. During a change freeze, the change manager approves each production change on a
- * web page (ApprovalController); Opsdesk only opens the request and checks whether it was approved.
+ * web page (ApprovalController); Opsdesk only opens the request and checks whether it was approved. An approval is for one
+ * exact change: this service, from this version to that one.
  */
 @Component
 public class ApprovalStore {
 
-    public record Approval(String id, String service, String change, String sessionId, boolean approved, boolean used) {}
+    public record Approval(String id, String service, String from, String to, String reason, String sessionId,
+                           boolean approved, boolean used) {
+
+        /** The change in words, for the approval page. */
+        public String change() {
+            return "roll " + service + " back from " + from + " to " + to + " (" + reason + ")";
+        }
+    }
 
     private final List<Approval> approvals = new ArrayList<>();
     private final Environment env;
@@ -24,9 +32,9 @@ public class ApprovalStore {
         this.env = env;
     }
 
-    /** Opens an approval request for a change, remembering which MCP session asked, and returns it. */
-    public synchronized Approval request(String service, String change, String sessionId) {
-        var a = new Approval("CHG-" + next++, service, change, sessionId, false, false);
+    /** Opens an approval request for one exact change, remembering which MCP session asked, and returns it. */
+    public synchronized Approval request(String service, String from, String to, String reason, String sessionId) {
+        var a = new Approval("CHG-" + next++, service, from, to, reason, sessionId, false, false);
         approvals.add(a);
         return a;
     }
@@ -36,9 +44,12 @@ public class ApprovalStore {
         return "http://localhost:" + env.getProperty("local.server.port", "8080") + "/approvals/" + a.id();
     }
 
-    /** An approved request for this service that no change has used yet. */
-    public synchronized Optional<Approval> approved(String service) {
-        return approvals.stream().filter(a -> a.service().equals(service) && a.approved() && !a.used()).findFirst();
+    /** An approved request for exactly this change, which no rollback has used yet. */
+    public synchronized Optional<Approval> approved(String service, String from, String to) {
+        return approvals.stream()
+                .filter(a -> a.service().equals(service) && a.from().equals(from) && a.to().equals(to))
+                .filter(a -> a.approved() && !a.used())
+                .findFirst();
     }
 
     public synchronized Optional<Approval> find(String id) {
@@ -46,12 +57,12 @@ public class ApprovalStore {
     }
 
     synchronized Approval approve(String id) {
-        return replace(id, a -> new Approval(a.id(), a.service(), a.change(), a.sessionId(), true, a.used()));
+        return replace(id, a -> new Approval(a.id(), a.service(), a.from(), a.to(), a.reason(), a.sessionId(), true, a.used()));
     }
 
     /** Marks an approval as used: one approval, one change. */
     public synchronized void use(String id) {
-        replace(id, a -> new Approval(a.id(), a.service(), a.change(), a.sessionId(), a.approved(), true));
+        replace(id, a -> new Approval(a.id(), a.service(), a.from(), a.to(), a.reason(), a.sessionId(), a.approved(), true));
     }
 
     private Approval replace(String id, java.util.function.UnaryOperator<Approval> change) {

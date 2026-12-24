@@ -138,16 +138,17 @@ Rules and tools can go with one question. In another app, a weather desk, that l
 ```java
 String answer = chat.prompt()
         .system("You are the weather desk. Use the tools for every number.") // the rules
-        .toolCallbacks(weatherTools)                                          // the tools the model may ask for
+        .tools(weatherTools)                                                  // the tools the model may ask for
         .user(question)
         .call()
         .content();
 ```
 
 Or they can go with **every** question. Then you give them to the `ChatClient.Builder` before `build()`: it has the same
-methods with `default` in front of the name, `defaultSystem(...)` and `defaultToolCallbacks(...)`. The assistant's rules
-are ready in `SYSTEM`: use the tools for every fact, never guess, say that you cannot change anything. (Its last two
-sentences pin the day of this course's story, as in chapter 8.)
+methods with `default` in front of the name, `defaultSystem(...)` and `defaultTools(...)`. (Older examples on the web call
+`toolCallbacks(...)` and `defaultToolCallbacks(...)`. They still work, but Spring AI has marked them for removal.) The
+assistant's rules are ready in `SYSTEM`: use the tools for every fact, never guess, say that you cannot change anything. (Its
+last two sentences pin the day of this course's story, as in chapter 8.)
 
 What happens without tools? Ask the assistant as it is now:
 
@@ -162,6 +163,17 @@ I can’t see your checkout status or any incident updates, so I can’t confirm
 ```
 
 An honest model with nothing to go on. Tools are what turn it into an assistant.
+
+**With a key of your own, you need one line more.** `ai-chat` in `application.properties` is the lab gateway's name for OpenAI's
+`gpt-6-luna`. This model thinks before it answers, unless somebody switches that off, and while it thinks, OpenAI's Chat
+Completions API (the one that Spring AI calls here) takes no tools. The gateway switches the thinking off for you, without a
+word. In a project of your own, leave out the line with `base-url`, write the model's real name, and add
+`spring.ai.openai.chat.reasoning-effort=none`. We switched the thinking on once, and asked the finished assistant about checkout.
+It answered with a 500, and this stood in its log:
+
+```text
+400: The model provider said: On this model, function tools conflict with the requested 'reasoning_effort' in Chat Completions. To disable reasoning in Chat, set 'reasoning_effort' to 'none'. ...
+```
 :::
 
 :::step{type=task task=assistant_answer title="Your turn: answers from Opsdesk" file="10-client/src/main/java/com/kaveri/assistant/Assistant.java" line="18-23"}
@@ -236,6 +248,84 @@ Press **Check**. It plays the model with a fake that asks for `search_incidents`
 along, that Opsdesk's real answer comes back, and that `/ask` returns the final words.
 :::
 
+:::step{type=try title="Opsdesk asks, and your client answers" file="10-client/src/main/java/com/kaveri/assistant/RollbackButton.java" line="36-73"}
+The assistant says that an engineer must roll back. A button for that, right beside its answer, would help. A click is a
+person's decision, so your code may call `rollback_deploy` itself, with no model in between. The filter does not stand in the
+way: it decides only what the **model** is offered.
+
+But Opsdesk asks before it rolls back (chapter 7). There, `answer.sh` played the client. Now the client is your own app, and
+somebody has to write the side that answers. It is ready in your folder, in `RollbackButton.java`. Read its three methods:
+
+- `rollback` is the click. It starts the tool call in a thread of its own, and waits for the first text that it can show.
+- `ask` has the annotation `@McpElicitation(clients = "opsdesk")`. Spring AI calls it when the server of the connection
+  `opsdesk` sends a question. It puts the question on the page and waits for the person. (A client for any server draws a form
+  from the fields in `requestedSchema`. This one knows Opsdesk's form: one checkbox, `confirm`.) When nobody has clicked, it
+  says no at once: then no person has asked for this rollback, and the question can only come from a call of the model.
+- `answer` is the person's yes or no. It goes back to Opsdesk, the tool call goes on, and the page shows the result.
+
+Stop the assistant with **Ctrl+C** in the first tab, and start it like this. The last part is explained below:
+
+```bash run
+cd /workspace/10-client && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--spring.ai.mcp.client.request-timeout=5m
+```
+
+In the second tab you are the engineer, and `curl` is the page. Click the button:
+
+```bash run
+curl -s -X POST localhost:8090/rollback -d service=SEARCH -d reason='INC-2044 old prices'; echo
+```
+
+```text
+Opsdesk asks: Roll search back from v151 to v150 in production? Reason: INC-2044 old prices
+```
+
+The tool call is not over. Opsdesk waits for you, so take your time. Say no first:
+
+```bash run
+curl -s -X POST localhost:8090/answer -d confirm=false; echo
+```
+
+```text
+Not rolled back: the engineer did not tick confirm. search still runs v151.
+```
+
+Then click again, and say yes:
+
+```bash run
+curl -s -X POST localhost:8090/rollback -d service=SEARCH -d reason='INC-2044 old prices'; echo
+curl -s -X POST localhost:8090/answer -d confirm=true; echo
+```
+
+```text
+Opsdesk asks: Roll search back from v151 to v150 in production? Reason: INC-2044 old prices
+search rolled back from v151 to v150.
+```
+
+**The annotation is also a promise.** With it, the client says in its hello that it can answer questions. We took it away and
+clicked again. Opsdesk did not even ask: "this client cannot ask for it. Ask the engineer to roll back from the deploy console
+instead."
+
+**Never answer for the person.** An `ask` that always returns `ACCEPT` with `confirm` true would be shorter, and Opsdesk could
+not tell the difference. Then the question protects nobody. The specification wants a client to show which server is asking,
+and to let people decline.
+
+**Two clocks run while you think.** Opsdesk waits 5 minutes for the answer (chapter 7). Spring AI's client waits 20 seconds for
+the whole tool call, and your thinking is part of it. That is why the command above sets its `request-timeout` too. We left it
+out, and said yes after 25 seconds:
+
+```text
+No result from Opsdesk: java.util.concurrent.TimeoutException: Did not observe any item or terminal signal within 20000ms in 'source(MonoDeferContextual)' (and no fallback has been configured)
+```
+
+That looks as if nothing had happened. But the next click answered `search runs v150, its only version`. The yes had reached
+Opsdesk, and the rollback was done. **A client that stops waiting does not stop the server.** So give the client the longer
+clock. And after an error like this one, find out which version runs before you say yes again. Opsdesk's question names it.
+
+Check yourself: two engineers use this page at the same moment, and both click. A question arrives. Whose click does it belong
+to? (Nobody can say. Both share one MCP connection, and a question does not name a person. This page allows only one open
+question. An app for many people gives each of them a client of their own.)
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 The assistant connects to a second MCP server that also has a tool called `search_incidents`. What problem must the
@@ -271,19 +361,23 @@ the locked door of chapter 13 a third.
 - **Filter on more than annotations.** `McpConnectionInfo` says which server a tool came from, so a filter can keep
   `search_*` from one server and nothing from another. Annotations are hints from the server; trust them only for
   servers you trust.
-- **Elicitation and sampling on the client.** Spring AI's client side has annotations for answering a server's questions
-  (`@McpElicitation`) and other server requests; a server that asks for confirmation needs a client that can show it.
+- **More than questions.** `@McpElicitation` has relatives: with `@McpProgress` your page can show a progress bar while a slow
+  tool works (chapter 7), and with `@McpToolListChanged` your app hears that a server has new tools. The same `ask` method
+  also answers servers that speak the 2026 protocol of chapter 12.
+- **Your keys travel along.** Spring AI's client starts a stdio server with the whole environment of your app. We looked at
+  the running Opsdesk: the assistant's `OPENAI_API_KEY` was there. Opsdesk needs it for its summaries. A server from somebody
+  else must not get it. Start such a server through a command that clears the environment first, as `host.sh` does with
+  `env -i`.
 - **Watch the tool calls.** The debug log above is the simplest way to see what the model asked for. In production a trace
   span per call (OpenTelemetry) does the same job.
-- **Two clocks.** Spring AI's MCP client waits 20 seconds for a tool (`spring.ai.mcp.client.request-timeout`) and then gives
-  up. So a tool that calls something slow must be done, or have a second-best answer, before that. While we tested this
-  chapter, Opsdesk still gave its own model 20 seconds a try. One summary took longer than the client's patience, and the
-  assistant wrote that it "couldn't retrieve the update". Now, with a model that never answers, Opsdesk's two tries end after
-  less than 18 seconds, and the key events still arrive in time.
+- **The clock counts for the model's calls too.** A tool that calls something slow must be done, or have a second-best answer,
+  before the client's 20 seconds are over. While we tested this chapter, Opsdesk still gave its own model 20 seconds a try. One
+  summary took longer than the client's patience, and the assistant wrote that it "couldn't retrieve the update". Now, with a
+  model that never answers, Opsdesk's two tries end after less than 18 seconds, and the key events still arrive in time.
 - **Cost.** Each question that uses a tool needs at least two model requests (one that asks for the tools, one that
   answers), each carrying every tool's description. Fewer, clearer tools cut both cost and mistakes.
-- **Spec and docs:** MCP specification, "Architecture" (hosts, clients, servers); Spring AI reference, "MCP Client Boot
-  Starter" (connections, `McpToolFilter`, `McpToolNamePrefixGenerator`) and "Tool Calling".
+- **Spec and docs:** MCP specification, "Architecture" (hosts, clients, servers) and "Elicitation"; Spring AI reference, "MCP
+  Client" (connections, `McpToolFilter`, `McpToolNamePrefixGenerator`), "MCP Client Annotations" and "Tool Calling".
 :::
 
 :::step{type=recap}
@@ -292,6 +386,7 @@ You can now:
 - connect a Spring AI app to an MCP server as a client, over stdio, from configuration;
 - decide in the client which tools a model may see, with one `McpToolFilter` on the tools' annotations, where unknown means no;
 - give a `ChatClient` a server's tools and a system prompt, and follow the tool calls in the log;
+- answer a server's question in your own client: a person decides, and the client's clock is the longer one;
 - read a real model's answer critically: which facts came from a tool, and which number came from nowhere.
 
 Next, chapter 11: tests for Opsdesk, written by you, that catch a bug before a model does.

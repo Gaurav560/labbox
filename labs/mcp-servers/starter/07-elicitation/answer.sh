@@ -9,6 +9,7 @@
 #   unticked   sends the form, but without ticking confirm
 #   decline    says no
 #   cancel     closes the question without choosing
+#   silence    does not answer at all: Opsdesk waits until its own clock runs out
 #   approve    like accept, and then somebody presses Approve on the page that Opsdesk sent
 # MCP_URL chooses the server (default http://localhost:8080/mcp).
 set -u
@@ -19,8 +20,8 @@ ANSWER=${1:?usage: bash answer.sh ANSWER TOOL 'ARGUMENTS_JSON'}
 TOOL=${2:?usage: bash answer.sh ANSWER TOOL 'ARGUMENTS_JSON'}
 ARGS=${3:-'{}'}
 case $ANSWER in
-  accept | unticked | decline | cancel | approve) ;;
-  *) echo "error: the answer must be accept, unticked, decline, cancel or approve; you wrote $ANSWER" >&2; exit 1 ;;
+  accept | unticked | decline | cancel | silence | approve) ;;
+  *) echo "error: the answer must be accept, unticked, decline, cancel, silence or approve; you wrote $ANSWER" >&2; exit 1 ;;
 esac
 CALL=$(jq -cn --arg t "$TOOL" --argjson a "$ARGS" \
   '{jsonrpc: "2.0", id: 2, method: "tools/call", params: {name: $t, arguments: $a}}' 2> /dev/null) \
@@ -46,6 +47,7 @@ while IFS= read -r message; do
   echo "<- $message"
   [ "$(jq -r '.method // empty' <<< "$message")" = "elicitation/create" ] || continue
   [ "$(jq -r '.params.mode // empty' <<< "$message")" = url ] && PAGE=$(jq -r '.params.url' <<< "$message")
+  if [ "$ANSWER" = silence ]; then echo "   (nobody answers)"; continue; fi
   reply=$(jq -c --arg answer "$ANSWER" '{jsonrpc: "2.0", id: .id, result: (
       if $answer == "decline" or $answer == "cancel" then {action: $answer}
       elif .params.mode == "url" then {action: "accept"}

@@ -128,6 +128,12 @@ How long it waits is set in `application.properties`: one second try (`max-retri
 up to a minute. The client on the other side is not that patient: Spring AI's MCP client, for one, waits 20 seconds for a
 tool and then gives up. Two tries of 8 seconds fit into that, so the engineer always gets an answer.
 
+`ai-chat` in that file is the gateway's name for OpenAI's `gpt-6-luna`, and the gateway does two things for you without a word.
+In a project of your own, with a key from OpenAI, they are your work. Leave out the line with `base-url`, and write the model's
+real name. Add `spring.ai.openai.chat.reasoning-effort=none`: this model otherwise thinks before it answers, and you wait and
+pay for its hidden thoughts too. And call the limit `max-completion-tokens`: OpenAI's newer models want `max-tokens` under that
+name.
+
 Check yourself: Opsdesk's summary now costs Kaveri Cloud money on every call. Name one way to keep that small. (Send only
 what the model needs, as `brief` in `SummaryTools` does with the key events and the ten latest entries, not all 210; cap the
 answer with `max-tokens`.)
@@ -167,7 +173,7 @@ cd /workspace/08-deprecated && bash wire.sh summarise_incident '{"id":"INC-2041"
 Captured in this lab with the finished code (your words will differ a little: the model does not write the same text twice):
 
 ```text
-Some shops are experiencing card payment timeouts, with recent alerts showing 3.6–4.6% of payments timing out against a 2% threshold. The suspected cause is checkout v413 lowering the gateway connection pool from 200 to 50, but this has not been confirmed. A rollback to v412 has been proposed and is pending approval from the change freeze owner.
+Card payments are timing out for some shops, with 4.3% timing out in the latest alert, above the 2% threshold. The suspected cause is checkout v413 reducing the gateway connection pool from 200 to 50; this has not been confirmed. A rollback to checkout v412 has been proposed and is pending approval from the change freeze owner.
 (Written by a language model from 210 timeline entries. Check details with incident_timeline.)
 ```
 
@@ -187,7 +193,7 @@ cd /workspace/08-deprecated && bash wire.sh summarise_incident '{"id":"INC-2041"
 ```text
 The summary model is not reachable right now, so here are INC-2041's key events instead:
 09:12 Opened by an alert: card payment timeouts above 2% on checkout.
-09:18 Acknowledged by the payments on-call engineer.
+09:18 Pager alert sent to the payments team on call.
 09:47 Suspected cause: checkout v413 lowered the gateway connection pool from 200 to 50.
 10:05 Rollback of checkout to v412 proposed; waiting for the change freeze owner.
 13:00 Update for leadership: about 4% of card payments fail; no data lost; rollback pending approval.
@@ -208,14 +214,14 @@ Then stop Opsdesk once more and start it the normal way, so that it has its mode
 cd /workspace/08-deprecated && mvn -q -o spring-boot:run
 ```
 
-Press **Check**. It runs Opsdesk against a fake model of its own: it reads the messages Opsdesk sends, then switches the
-fake model off.
+Press **Check**. It runs Opsdesk against a fake model of its own. It reads the messages Opsdesk sends, then it switches the
+fake model off, reads your second-best answer, and looks for your warning in the log.
 :::
 
 :::step{type=try title="What the model wrote"}
-Read the summary of `INC-2041` once more, slowly. It is right on every fact: the 3.6 to 4.6% of the latest alerts, v413,
-the pool from 200 to 50, the rollback that waits for approval. It even says "not been confirmed", because the timeline
-says "suspected".
+Read the summary of `INC-2041` once more, slowly. It is right on every fact: the 4.3% of the latest alert, v413, the pool
+from 200 to 50, the rollback that waits for approval. It even says "not been confirmed", because the timeline says
+"suspected".
 
 Now a small incident with only four entries. Ask for its summary, and then for its timeline:
 

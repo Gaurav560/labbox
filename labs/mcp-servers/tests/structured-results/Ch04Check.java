@@ -46,6 +46,15 @@ class Ch04Check {
                     R.fail("output_schema", "no tool named service_status yet.");
                     return;
                 }
+                if (tool.description() == null || tool.description().isBlank()) {
+                    R.fail("output_schema", "service_status has no description. A model reads it to decide when to use the tool: say what the tool returns.");
+                    return;
+                }
+                if (tool.title() == null || !tool.title().strip().equalsIgnoreCase("Service status")) {
+                    R.fail("output_schema", "people see a tool's title in their assistant, and service_status has another one or none. Set title on its @McpTool.",
+                            "Service status", tool.title() == null || tool.title().isBlank() ? "(no title)" : tool.title());
+                    return;
+                }
                 if (tool.outputSchema() == null) {
                     R.fail("output_schema", "service_status advertises no output schema. Set generateOutputSchema = true on its @McpTool.");
                     return;

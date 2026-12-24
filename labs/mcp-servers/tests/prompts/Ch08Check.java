@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-/** Chapter 5: prompts and completions, as a host's menu and argument boxes use them. */
+/** Chapter 5: the learner's first resource, then prompts and completions, as a host's menu and argument boxes use them. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class Ch08Check {
 
@@ -32,18 +32,75 @@ class Ch08Check {
         return "";
     }
 
+    /** What the brief for INC-2043 must hold. (Its facts cannot be mistaken for each other, as "payments" can in INC-2041.) */
+    static final Map<String, String> BRIEF = new java.util.LinkedHashMap<>();
+
+    static {
+        BRIEF.put("the title (Coupon codes rejected on the mobile app)", "coupon codes rejected on the mobile app");
+        BRIEF.put("the service (checkout)", "checkout");
+        BRIEF.put("the severity (SEV3)", "sev[- ]?3");
+        BRIEF.put("the status (acknowledged)", "acknowledged");
+        BRIEF.put("the team (growth)", "growth");
+        BRIEF.put("when it was opened (2026-12-03T10:40)", "10:40|2026-12-03|\\b0?3\\.? dec|dec(ember)? 0?3|0?3[./]12|12/0?3");
+        BRIEF.put("the section summary", "summary");
+        BRIEF.put("the section impact", "impact");
+        BRIEF.put("the section timeline", "timeline");
+        BRIEF.put("the section root cause", "root[- ]cause");
+        BRIEF.put("the section actions", "action");
+    }
+
+    /** Many ways to say "do not guess": never invent, use only these facts, write UNKNOWN, mark it TO CONFIRM, ... */
+    static final java.util.regex.Pattern NO_GUESSING = java.util.regex.Pattern.compile("(?is)\\b(guess\\w*|invent\\w*|assum\\w*|speculat\\w*|fabricat\\w*|"
+            + "hallucinat\\w*|mak(e|ing) (\\w+ )?up|made[- ]up|unknown\\w*|(un)?confirm\\w*|missing|not (given|known|listed|sure|certain|in the)|only|stick to|"
+            + "(do not|don.?t) know|leave \\w+ (out|blank|empty|open))\\b");
+
     static McpSchema.EmbeddedResource embedded(McpSchema.GetPromptResult r) {
         for (var m : r.messages()) if (m.content() instanceof McpSchema.EmbeddedResource e) return e;
         return null;
+    }
+
+    /** The first half of the task: the on-call policy as a document that a client can list and read. */
+    static boolean policyIsThere(McpSyncClient c) {
+        var policy = c.listResources().resources().stream().filter(x -> x.uri().equals("opsdesk://oncall-policy")).findFirst().orElse(null);
+        if (policy == null) {
+            R.fail("postmortem_prompt", "the list of documents (resources/list) has no opsdesk://oncall-policy yet. Write a method with "
+                    + "@McpResource and this address in OpsdeskResources; the step \"Your first resource\" says how.",
+                    "opsdesk://oncall-policy", c.listResources().resources().stream().map(McpSchema.Resource::uri).toList().toString());
+            return false;
+        }
+        if (policy.description() == null || policy.description().isBlank()) {
+            R.fail("postmortem_prompt", "give the on-call policy a description: it is all that a person or a model sees before opening the document.");
+            return false;
+        }
+        if (!"text/markdown".equals(policy.mimeType())) {
+            R.fail("postmortem_prompt", "the on-call policy is written in Markdown: say so in its mimeType.", "text/markdown", String.valueOf(policy.mimeType()));
+            return false;
+        }
+        String text;
+        try {
+            text = c.readResource(new McpSchema.ReadResourceRequest("opsdesk://oncall-policy")).contents().stream()
+                    .filter(McpSchema.TextResourceContents.class::isInstance).map(x -> ((McpSchema.TextResourceContents) x).text())
+                    .findFirst().orElse("");
+        } catch (Exception e) {
+            R.fail("postmortem_prompt", "the on-call policy is in the list, but reading it is an error.", "the policy's text", String.valueOf(e.getMessage()));
+            return false;
+        }
+        if (!text.contains("within 15 minutes") || !text.contains("Roll back before you debug")) {
+            R.fail("postmortem_prompt", "opsdesk://oncall-policy should return the text of RunbookStore.ONCALL_POLICY.", "# On-call at Kaveri Cloud ...", text);
+            return false;
+        }
+        return true;
     }
 
     @Test
     void postmortemPrompt() {
         R.task("postmortem_prompt", () -> {
             try (McpSyncClient c = client()) {
+                if (!policyIsThere(c)) return;
                 var p = c.listPrompts().prompts().stream().filter(x -> x.name().equals("write_postmortem")).findFirst().orElse(null);
                 if (p == null) {
-                    R.fail("postmortem_prompt", "no prompt named write_postmortem. Put @McpPrompt(name = \"write_postmortem\", ...) on a method of OpsdeskPrompts.");
+                    R.fail("postmortem_prompt", "your on-call policy is there, now the prompt: no prompt is named write_postmortem. Put "
+                            + "@McpPrompt(name = \"write_postmortem\", ...) on a method of OpsdeskPrompts.");
                     return;
                 }
                 if (p.title() == null || p.title().isBlank() || p.description() == null || p.description().isBlank()) {
@@ -69,6 +126,19 @@ class Ch08Check {
                                 + "write; \"" + must + "\" is missing.", "facts, audience, sections", ask);
                         return;
                     }
+                }
+                String brief = firstText(c.getPrompt(new McpSchema.GetPromptRequest("write_postmortem", Map.of("incident_id", "INC-2043"))));
+                var gaps = BRIEF.entrySet().stream().filter(e -> !java.util.regex.Pattern.compile("(?i)" + e.getValue()).matcher(brief).find())
+                        .map(Map.Entry::getKey).toList();
+                if (!gaps.isEmpty()) {
+                    R.fail("postmortem_prompt", "the check asked for the brief of INC-2043. It leaves out " + String.join(", ", gaps) + ". The model knows only "
+                            + "what the brief says.", "every fact, and the five sections", brief);
+                    return;
+                }
+                if (!NO_GUESSING.matcher(brief).find()) {
+                    R.fail("postmortem_prompt", "the facts and the sections are there, but nothing tells the model what to do where a fact is missing. Then it fills "
+                            + "the gap by itself, and it sounds right. Tell it not to guess.", "an instruction not to guess", brief);
+                    return;
                 }
                 var rb = embedded(r);
                 if (rb == null || !"opsdesk://runbooks/checkout".equals(rb.resource().uri())
@@ -105,8 +175,9 @@ class Ch08Check {
                         return;
                     }
                 }
-                R.pass("postmortem_prompt", "write_postmortem turns a menu click into a full brief: the incident's facts, the audience, the "
-                        + "sections, and the runbook embedded, and it refuses a missing or unknown incident.");
+                R.pass("postmortem_prompt", "The on-call policy is in the list of documents, and a client can read it. write_postmortem turns "
+                        + "a menu click into a full brief: the incident's facts, the audience, the sections, and the runbook embedded. A missing or "
+                        + "unknown incident is refused.");
             }
         });
     }

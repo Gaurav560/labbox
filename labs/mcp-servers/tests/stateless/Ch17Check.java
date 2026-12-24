@@ -45,8 +45,8 @@ class Ch17Check {
                     "_meta", Map.of("progressToken", "check-17")), "export_logs");
             var progress = r.notifications("notifications/progress");
             if (progress.size() < 3 || !Modern.text(r.result()).contains("Exported")) {
-                R.fail("modern_on", "a 3-hour export with a progress token should send progress after each hour (notifier.progress(done, hours, "
-                        + "message)) and then the result.", "3 progress notifications", progress.size() + " notifications; " + r.last());
+                R.fail("modern_on", "a 3-hour export with a progress token should send progress after each hour (notifier.progress(done, (double) "
+                        + "hours, message)) and then the result.", "3 progress notifications", progress.size() + " notifications; " + r.last());
                 return;
             }
             var last = progress.get(progress.size() - 1).path("params");
@@ -58,6 +58,11 @@ class Ch17Check {
             var quiet = m.call("tools/call", Map.of("name", "export_logs", "arguments", Map.of("service", "CHECKOUT", "hours", 2)), "export_logs");
             if (!quiet.notifications("notifications/progress").isEmpty()) {
                 R.fail("modern_on", "without a progress token, send no progress: check ctx.progressToken() first.");
+                return;
+            }
+            if (quiet.result().path("isError").asBoolean(false) || !Modern.text(quiet.result()).contains("Exported")) {
+                R.fail("modern_on", "a client without a progress token should get the same result, only without the progress messages. Here the export failed: "
+                        + "ctx.progressToken() is null then, so look before you use it.", "Exported ...", Modern.text(quiet.result()));
                 return;
             }
             R.pass("modern_on", "Opsdesk speaks 2026-07-28: server/discover answers, " + names.size() + " tools are listed (export_logs back, on the "

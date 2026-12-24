@@ -184,6 +184,13 @@ protected void doFilterInternal(HttpServletRequest request, HttpServletResponse 
 `request.getHeader(name)` reads a header, and gives `null` when the request has none. The `return` matters as much as the
 status: without it, the method goes on to `chain.doFilter`, and the refused request reaches Opsdesk after all.
 
+**The key does not guard the caches.** In chapter 12 you marked the on-call policy and the runbooks `public`, for an hour. From
+now on Opsdesk gives them to nobody without a key. But a shared cache on the way may hand its copy to anyone who asks, and it
+never looks at the key. So ask the second question of chapter 12 again, more strictly: may somebody **without a key** see this?
+For the policy and the runbooks, Kaveri Cloud says yes: they name no customer and no secret, and the only shared caches on the
+way are the company's own. They stay `public`. A document that is not for everyone is `private`. Then a cache keeps it only for
+the key that asked for it.
+
 Check yourself: why is one key for everyone not enough for long? (Everyone who has it is the same person to Opsdesk: you
 cannot tell who rolled back checkout, or take the key away from one engineer who leaves. Sign-in with OAuth, one token per
 caller, fixes that.)
@@ -271,6 +278,11 @@ understood by every HTTP client. With OAuth, that header also says where a clien
   a load balancer or gateway in front of Opsdesk.
 - **Rotate keys.** Accept two keys during a change (the old and the new), then drop the old. Never log the key, even
   partly; log which key id was used.
+- **A real assistant at this door.** Most hosts can send a header with every request. We connected Claude Code (2.1.357) to the
+  finished Opsdesk of this chapter: `claude mcp add --transport http opsdesk http://localhost:8080/mcp --header "Authorization:
+  Bearer <key>"`. Then `claude mcp list` said `✔ Connected`. Without the header it failed, and showed Opsdesk's own sentence
+  about the key. In a settings file that a team shares, write `Bearer ${OPSDESK_API_KEY}` instead of the key. The MCP Inspector
+  has the same `--header`.
 - **Spring Security.** For more than one check, Spring Security's filter chain is the usual tool, OAuth
   included. The community project MCP Security (`mcp-server-security`) has ready pieces for MCP servers, API keys among them.
 - **Spec and docs:** MCP specification 2026-07-28, "Streamable HTTP" (its security warning is about Origin, localhost and
@@ -283,7 +295,8 @@ You can now:
 - explain what `Origin` and `Host` protect against, including DNS rebinding;
 - allow the right web pages and host names with a `ServerHttpHeaderValidator`, and know the port is part of the host;
 - require an API key in `Authorization: Bearer`, from the environment, compared in constant time;
-- answer a missing key with 401 and `WWW-Authenticate`, before MCP runs, and lock every path by default.
+- answer a missing key with 401 and `WWW-Authenticate`, before MCP runs, and lock every path by default;
+- say why a result marked `public` can reach somebody who has no key.
 
 Next, chapter 14, the last: the whole team. The assistant from chapter 10 moves to the shared, locked Opsdesk, and every
 answer shows where its facts came from.

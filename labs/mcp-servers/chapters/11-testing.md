@@ -8,14 +8,16 @@ annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = fal
 
 It compiles. Opsdesk starts. Every tool answers as before. But the line is a label, and the on-call assistant from chapter 10
 decides by that label. We made the change in this lab and started the assistant again: it now offered its model 11 tools
-instead of 10, and `rollback_deploy` was one of them. Asked to roll back search, the model called it. Only Opsdesk's own
-question to the engineer (chapter 7) stood in the way, and the assistant answered:
+instead of 10, and `rollback_deploy` was one of them. We asked it four times to roll search back, and four times the model
+called the tool. Opsdesk still asked its question (chapter 7), and the code of the button said no, because nobody had clicked
+(chapter 10). The assistant's last answer:
 
 ```text
-I couldn’t roll back Search: production rollback requires engineer confirmation, which I can’t provide. Please roll it back from the deploy console and use reason **INC-2044**.
+SEARCH was not rolled back; the engineer declined. It’s still running v151. An engineer must approve and perform the rollback.
 ```
 
-Production had two locks, the label and the question. One of them was gone, and no compiler, log line or error said so.
+(No engineer did anything: "declined" is what the button's code had sent.) Production had three locks, the label, the question
+and the button. The first one was gone, and no compiler, log line or error said so.
 
 Labels, schemas, error messages and refusals are Opsdesk's **contract** with every client. Chapter after chapter, the
 checks behind the Check button have been testing that contract for you. In a real team there is no Check button: the
@@ -195,7 +197,7 @@ Check yourself: your tests all pass. Is Opsdesk correct? (It keeps every promise
 still break; that is why each new bug found in production should become a new test.)
 :::
 
-:::step{type=task task=bug_caught title="Your turn: catch the one-line change" file="11-testing/src/main/java/com/opsdesk/IncidentTools.java" line="164-166"}
+:::step{type=task task=bug_caught title="Your turn: catch the one-line change" file="11-testing/src/main/java/com/opsdesk/IncidentTools.java" line="165-167"}
 Nothing new to write if your label test is right. See it fail first. These lines keep a copy of `IncidentTools.java`, turn
 the two labels of `rollback_deploy` around as the colleague did (`sed` replaces text in a file), run your tests, and put the
 copy back:
@@ -248,8 +250,9 @@ it is not the order in the file. A test that changes state must put it back, or 
   `.elicitation(request -> ...)` handler that answers like a person; the checks of chapter 7 do exactly that.
 - **stdio.** Test the stdio profile by starting the jar as a process, as chapter 9's check does; a single stray log
   line is a failed test.
-- **The MCP Inspector** (`npx @modelcontextprotocol/inspector`, on your own computer) is the official tool for exploring a
-  server by hand. It is good for looking around, not for noticing what changed since yesterday.
+- **The MCP Inspector** (chapter 9) is good for looking around, not for noticing what changed since yesterday. Its
+  command-line mode ends with an exit code, 5 when a tool answers with an error, so a build can call one tool after a release
+  and stop when it fails.
 - **Run tests on every change.** Most teams let a build server run `mvn test` before a change may be merged (this is called
   CI, continuous integration), so nobody can forget it.
 - **Docs:** MCP Java SDK, "MCP Client"; Spring Boot reference, "Testing Spring Boot Applications"; AssertJ, the method

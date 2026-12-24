@@ -15,6 +15,7 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.ai.mcp.annotation.context.McpSyncRequestContext;
+import org.springframework.ai.mcp.annotation.context.StructuredElicitResult;
 import org.springframework.stereotype.Component;
 
 /** Opsdesk's MCP tools: what an engineer's AI assistant may ask Opsdesk to do. */
@@ -178,7 +179,7 @@ public class IncidentTools {
             return Results.error(service.id() + " runs " + from + ", its only version. There is nothing to roll back to.");
         }
         String to = deploys.previous(service.id()).get();
-        var approval = deploys.frozen(service.id()) ? approvals.approved(service.id()) : java.util.Optional.<ApprovalStore.Approval>empty();
+        var approval = deploys.frozen(service.id()) ? approvals.approved(service.id(), from, to) : java.util.Optional.<ApprovalStore.Approval>empty();
         if (deploys.frozen(service.id()) && approval.isEmpty()) {
             return askForApproval(ctx, service, from, to, reason);
         }
@@ -190,9 +191,15 @@ public class IncidentTools {
                     + "confirmation, and this client cannot ask for it. Ask the engineer to roll back from the deploy "
                     + "console instead.");
         }
-        var answer = ctx.elicit(e -> e.message("Roll " + service.id() + " back from " + from + " to " + to
-                + " in production? Reason: " + reason), RollbackConfirmation.class);
         String unchanged = service.id() + " still runs " + from + ".";
+        StructuredElicitResult<RollbackConfirmation> answer;
+        try {
+            answer = ctx.elicit(e -> e.message("Roll " + service.id() + " back from " + from + " to " + to
+                    + " in production? Reason: " + reason), RollbackConfirmation.class);
+        } catch (RuntimeException e) {  // nobody answered within spring.ai.mcp.server.request-timeout, or the client is gone
+            return Results.error("Not rolled back: no answer came from the engineer. " + unchanged
+                    + " Ask them in the chat before trying again.");
+        }
         switch (answer.action()) {
             case DECLINE -> {
                 return Results.ok("Not rolled back: the engineer declined. " + unchanged + " Do not try again unless they ask.");
@@ -207,6 +214,10 @@ public class IncidentTools {
                 }
             }
         }
+        if (!deploys.current(service.id()).equals(from)) {  // somebody else was faster while the question was open
+            return Results.error("Not rolled back: " + service.id() + " runs " + deploys.current(service.id()) + " by now, not "
+                    + from + ". The engineer said yes to another change than this one.");
+        }
         String now = deploys.rollBack(service.id(), reason);
         approval.ifPresent(a -> approvals.use(a.id()));
         return Results.ok(service.id() + " rolled back from " + from + " to " + now + "."
@@ -215,8 +226,7 @@ public class IncidentTools {
 
     /** During a freeze: open an approval request, and send the engineer to its page if the client can open URLs. */
     private CallToolResult askForApproval(McpSyncRequestContext ctx, Service service, String from, String to, String reason) {
-        var a = approvals.request(service.id(), "roll " + service.id() + " back from " + from + " to " + to + " (" + reason + ")",
-                ctx.sessionId());
+        var a = approvals.request(service.id(), from, to, reason, ctx.sessionId());
         String url = approvals.url(a);
         var elicitation = ctx.clientCapabilities() == null ? null : ctx.clientCapabilities().elicitation();
         if (elicitation == null || elicitation.url() == null) {
@@ -224,11 +234,15 @@ public class IncidentTools {
                     + "change manager must approve this rollback first. Approval request " + a.id() + " is open at " + url
                     + ". Once it is approved, call rollback_deploy again.");
         }
-        var opened = ctx.elicit(new McpSchema.ElicitUrlRequest("The festival sale change freeze is on: the change manager "
-                + "must approve rolling " + service.id() + " back from " + from + " to " + to + ".", url, a.id(), null));
-        if (opened.action() != McpSchema.ElicitResult.Action.ACCEPT) {
-            return Results.ok("Not rolled back: the engineer did not open the approval page. " + service.id() + " still runs "
-                    + from + ". Approval request " + a.id() + " stays open.");
+        String unchanged = service.id() + " still runs " + from + ". Approval request " + a.id() + " stays open at " + url + ".";
+        try {
+            var opened = ctx.elicit(new McpSchema.ElicitUrlRequest("The festival sale change freeze is on: the change manager "
+                    + "must approve rolling " + service.id() + " back from " + from + " to " + to + ".", url, a.id(), null));
+            if (opened.action() != McpSchema.ElicitResult.Action.ACCEPT) {
+                return Results.ok("Not rolled back: the engineer did not open the approval page. " + unchanged);
+            }
+        } catch (RuntimeException e) {
+            return Results.error("Not rolled back: no answer came from the engineer. " + unchanged);
         }
         return Results.ok("Waiting for approval: " + a.id() + " was opened for the change manager. Nothing was changed yet. "
                 + "Once it is approved, call rollback_deploy again.");

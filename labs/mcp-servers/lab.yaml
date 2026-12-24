@@ -16,7 +16,7 @@ track: ai
 listed: true
 tags: [java, spring-boot, ai, mcp]
 level: intermediate
-estimated_minutes: 735
+estimated_minutes: 760
 cover_scene: An operations room at night, a wall of service health screens with one turning red, and an engineer's laptop showing an AI assistant connected to it.
 before_you_start:
   summary: Spring Boot and a little Spring AI. This course builds an MCP server and explains the protocol from the
@@ -36,7 +36,7 @@ before_you_start:
     where: chapters 7 and 10
 cover: cover.svg
 cover_credit: { by: "Logos: Spring AI and Java", source: "Spring AI reference documentation; devicon (MIT)" }
-image: labbox/mcp-servers:v2
+image: labbox/mcp-servers:v3
 resources: m
 workspace:
   mount_path: /workspace
@@ -176,10 +176,12 @@ chapters:
     title: write_postmortem
     xp: 20
     hints:
-    - Opsdesk offers no prompts, so an engineer's assistant has no menu entry for a postmortem.
-    - Put @McpPrompt on a method with three @McpArg parameters, return a GetPromptResult, and check incident_id yourself.
-    - One user TextContent with the facts, audience and sections, then an EmbeddedResource of the runbook when there is one.
+    - Two things are missing. No client can find the on-call policy, and no menu offers a postmortem. Check says which one it misses.
+    - The policy is a method with @McpResource that returns the text. The prompt is a method with @McpPrompt and three @McpArg parameters that returns a GetPromptResult and checks incident_id itself.
+    - The prompt's messages are one user TextContent with the facts, audience and sections, then an EmbeddedResource of the runbook when there is one.
     examples:
+    - call: resources/read opsdesk://oncall-policy
+      gives: the on-call rules, as Markdown
     - call: prompts/get write_postmortem INC-2041
       gives: the facts and sections, then checkout's runbook
     - call: prompts/get write_postmortem with no id
@@ -237,9 +239,10 @@ chapters:
     xp: 20
     hints:
     - rollback_deploy changes production without asking the engineer anything.
-    - Take an McpSyncRequestContext, check elicitEnabled, then ask with a message that names the service and both versions.
-    - Switch on the answer's action; only an accept with the confirm box ticked may roll back, every other path says what
-      still runs.
+    - Take an McpSyncRequestContext, check elicitEnabled, then ask with a message that names the service and both versions. Asking
+      ends with an exception when nobody answers.
+    - Switch on the answer's action; only an accept with the confirm box ticked may roll back. Every other path, and the catch
+      for the silence, says what still runs.
     examples:
     - call: rollback_deploy STOREFRONT, engineer accepts
       gives: storefront rolled back from v302 to v301
@@ -250,7 +253,8 @@ chapters:
     xp: 20
     hints:
     - During the freeze, checkout and payments-api are rolled back without the change manager's approval.
-    - When frozen and nothing is approved yet, open a request with approvals.request, passing the MCP session id.
+    - When frozen, look for an approval of exactly this change (service, from, to). Without one, open a request with
+      approvals.request, passing the MCP session id.
     - Send its page as an ElicitUrlRequest only if the client declared URL mode; otherwise put the address in an error.
     examples:
     - call: rollback_deploy CHECKOUT during the freeze
@@ -290,7 +294,7 @@ chapters:
 - id: stdio
   title: Opsdesk over stdio
   file: chapters/09-stdio.md
-  minutes: 45
+  minutes: 60
   folder: 09-stdio
   part: Transports, clients and tests
   tasks:
@@ -317,7 +321,7 @@ chapters:
 - id: client
   title: The assistant, an MCP client
   file: chapters/10-client.md
-  minutes: 50
+  minutes: 55
   folder: 10-client
   tasks:
   - id: client_filter
@@ -337,7 +341,7 @@ chapters:
     hints:
     - The model gets no tools, so it can only say it does not know.
     - Take the ToolCallbackProvider that the MCP client starter makes, in the Assistant's constructor.
-    - Build the ChatClient with defaultSystem(SYSTEM) and defaultToolCallbacks with that provider.
+    - The builder needs two calls before build(), one for the rules in SYSTEM and one for the tools of that provider.
     examples:
     - call: GET /ask?q=Is checkout broken right now?
       gives: INC-2041 and its suspected cause, from Opsdesk's tools
@@ -370,7 +374,7 @@ chapters:
 - id: stateless
   title: No more sessions
   file: chapters/12-stateless.md
-  minutes: 50
+  minutes: 55
   folder: 12-stateless
   part: The 2026 protocol, locked and shared
   tasks:

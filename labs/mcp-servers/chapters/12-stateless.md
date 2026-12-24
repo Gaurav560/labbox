@@ -117,14 +117,20 @@ HTTP 400
 ```
 
 A program may learn both; the specification calls that "dual-era". Such a client tries the new protocol first and falls back to
-the old one, and such a server answers both kinds of request. Spring AI's server speaks one of the two, the one in
-`spring.ai.mcp.server.protocol`. So as long as a company has clients that know only the old one, it may have to run a second
-Opsdesk for them. That is why this course taught the protocol with sessions first: you will meet it for some time.
+the old one, and such a server answers both kinds of request. (The MCP Inspector of chapter 9 is a client that knows both. It
+speaks the older one unless you add `--protocol-era modern`, or `--protocol-era auto`.) Spring AI's server speaks one of the
+two, the one in `spring.ai.mcp.server.protocol`. So as long as a company has clients that know only the old one, it may have to
+run a second Opsdesk for them. That is why this course taught the protocol with sessions first: you will meet it for some time.
 
-**What changes in the Java code.** Most of Opsdesk's tools take only their own parameters, and they work on both protocols as
-they are. A tool that talks to the client while it runs is different. So far it took an `McpSyncRequestContext`, which stands
-for a session. The modern protocol has two types for that work, and Spring AI fills in both (a client never sees them in the
-tool's schema):
+Check yourself: a gateway should let only the monitoring program call `export_logs`. What does it have to read? (Two headers,
+`Mcp-Method` and `Mcp-Name`. It never has to open the JSON, and Opsdesk refuses a request whose headers say something else than
+its body.)
+:::
+
+:::step{type=concept title="What changes in the Java code" file="12-stateless/src/main/java/com/opsdesk/ExportTools.java" line="27-37"}
+Most of Opsdesk's tools take only their own parameters, and they work on both protocols as they are. A tool that talks to the
+client while it runs is different. So far it took an `McpSyncRequestContext`, which stands for a session. The modern protocol
+has two types for that work, and Spring AI fills in both (a client never sees them in the tool's schema):
 
 - `McpModernSyncRequestContext` (package `org.springframework.ai.mcp.annotation.context`) is what this one request said:
   `progressToken()`, `clientInfo()`, `clientCapabilities()`.
@@ -163,19 +169,22 @@ Opsdesk with **Ctrl+C** in the first tab, start it again, and read what it says 
 cd /workspace/12-stateless && mvn -q -o spring-boot:run
 ```
 
-Two lines are marked `WARN` and begin with `Skipping method`. Captured in this lab, the end of the first one:
+Three lines are marked `WARN`. The one from `HmacRequestStateCodec` matters only to tools that ask a question in the new way
+("Go deeper" explains it). The other two begin with `Skipping method`. Captured in this lab, the end of the first one:
 
 ```text
 Skipping method on the 2026-07-28 (modern) server: Modern (2026-07-28) methods must not declare parameter of type org.springframework.ai.mcp.annotation.context.McpSyncRequestContext; use McpModernRequestContext instead. Method: exportLogs in com.opsdesk.ExportTools
 ```
 
 A warning, not an error: Opsdesk starts, and `export_logs` is simply not offered any more. A client that needs it would find out
-on its own.
+on its own. (The message names `McpModernRequestContext`. The type from the step before, `McpModernSyncRequestContext`, is built
+on it, and both work here.)
 
 The second line names `rollbackDeploy`. **Leave that one alone.** The rollback asks the engineer in the middle of the call
-(chapter 7), and a 2026 server cannot do that: it would have to end the call with `input_required` and wait for a second call
-with the answer, which is another way to write the tool. Until somebody writes it, no rollback on this server is the safe
-choice; engineers still have the deploy console.
+(chapter 7), and a 2026 server cannot do that: it has to end the call with `input_required`, and the client calls again with the
+answer. That is another way to write the tool. The course "MCP in production" writes it, in its chapter 3, "Round trips instead
+of waiting". Until then, no rollback on this server is the safe choice; engineers still have the deploy console. (The setting
+`spring.ai.mcp.server.request-timeout` in the same file has no work left now. It limited the wait in the middle of a call.)
 
 **Then, bring `export_logs` back.** In `ExportTools.java`, use the two modern types. For the client nothing may change:
 
@@ -229,7 +238,50 @@ Press **Check**. It discovers Opsdesk, lists its tools, and runs a 3-hour export
 a session.
 :::
 
-:::step{type=concept title="Caching hints: how long, and for whom" file="12-stateless/src/main/resources/application.properties" line="23-25"}
+:::step{type=try title="The client hangs up" file="12-stateless/src/main/java/com/opsdesk/ExportTools.java" line="41-64"}
+A client may lose patience, or the person in front of it presses Escape. How does the server hear about it? With sessions, the
+client sent a message of its own for that, `notifications/cancelled`. Over HTTP, the 2026 revision needs no message: the client
+**closes the connection**, and the specification says that a server must take this as "cancelled".
+
+Be that client. `timeout 0.7` stops `modern.sh` after 0.7 seconds, in the middle of an export that needs a whole one:
+
+```bash run
+cd /workspace/12-stateless && timeout 0.7 bash modern.sh tools/call '{"name":"export_logs","arguments":{"service":"CHECKOUT","hours":24},"_meta":{"progressToken":"e2"}}' export_logs
+```
+
+The progress messages stop halfway, and no result comes. Captured, the last two lines:
+
+```text
+{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"e2","progress":14.0,"total":24.0,"message":"Read hour 14 of 24"}}
+{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"e2","progress":15.0,"total":24.0,"message":"Read hour 15 of 24"}}
+```
+
+Now look into the first tab, at Opsdesk's log. The last lines there:
+
+```text
+2026-12-24T02:51:31.057Z  WARN 115 --- [opsdesk] [nio-8080-exec-5] i.m.modern.server.DefaultAsyncNotifier   : Failed to emit notification notifications/progress for request 1: FAIL_CANCELLED
+2026-12-24T02:51:31.058Z  INFO 115 --- [opsdesk] [nio-8080-exec-5] com.opsdesk.ExportTools                  : export_logs service=checkout hours=24 lines=1719 warnings=135 cardNumbersMasked=279
+```
+
+The library noticed that the client was gone: each later progress message failed with `FAIL_CANCELLED`. But nobody told your
+tool. It read all 24 hours, and finished its work for nobody. (We looked for a method on `ctx` or `notifier` that says "the
+client is gone". Spring AI 2.1.1 has none.)
+
+For an export, that wastes less than a second. For a tool that changes something it means more: **the change is made, and the
+client never hears of it.** Three rules follow from that:
+
+- **Keep a tool short.** What is over after a second hardly ever has to be cancelled.
+- **Make a second call safe.** After a broken connection, a client looks first how things stand, or simply calls again.
+  `acknowledge_incident` is made for that: the second time it answers "already acknowledged by meera. Nothing changed."
+- **Give long work a number.** One tool starts the job and returns at once with its number, a second one tells how far it is, and
+  a third one cancels it. "MCP in production" builds these three in its chapter 5.
+
+Check yourself: the connection breaks while `acknowledge_incident` runs. The client calls it once more with the same engineer.
+Is anything wrong now? (No. The incident has one owner, and the second answer names her. That is the promise of `idempotentHint`
+true, chapter 4.)
+:::
+
+:::step{type=concept title="Caching hints: how long, and for whom" file="12-stateless/src/main/resources/application.properties" line="26-28"}
 Without sessions, a client cannot rely on "I asked once at `initialize`". So the 2026 revision gives every
 `server/discover`, list and `resources/read` result two hints, modelled on HTTP's `Cache-Control`:
 
@@ -242,13 +294,18 @@ Spring AI's defaults are the safest possible, `ttlMs` 0 and `private` everywhere
 `server/discover`: `"ttlMs":0,"cacheScope":"private"`. Safe, but every client asks for everything on every turn. The right
 values come from the data:
 
-| Opsdesk result | Changes | Same for everyone? | Hint |
-|---|---|---|---|
-| `server/discover` | with a release | yes | 1 hour, public |
-| tool, prompt, resource lists | possibly at run time | yes, for now | 5 minutes, public |
-| the on-call policy, runbooks | rarely, by people | yes | 1 hour, public |
-| incident timelines | every few minutes during an incident | yes | 0: ask again every time |
-| incident screenshots | never, but they can show a customer's order | **no** | 0, private |
+| Opsdesk result | Changes | Same for everyone? | May everyone see it? | Hint |
+|---|---|---|---|---|
+| `server/discover` | with a release | yes | yes | 1 hour, public |
+| tool, prompt, resource lists | possibly at run time | yes, for now | yes | 5 minutes, public |
+| the on-call policy, runbooks | rarely, by people | yes | yes, every engineer | 1 hour, public |
+| incident timelines | every few minutes during an incident | yes | yes, every engineer | 0: ask again every time |
+| incident screenshots | never | yes | **no**, they can show a customer's order | 0, private |
+
+`public` needs a yes to both questions. A shared cache hands a public result to the next caller without asking Opsdesk, so
+nobody checks who that caller is. The specification warns about it: a public result may reach other callers even if the server
+itself asks for a key. Today Opsdesk has no door, and this costs nothing. Chapter 13 builds the door, and looks at these hints
+again.
 
 The hints for discovery and for the lists are four settings, all beginning with `spring.ai.mcp.server.modern`: `discover-ttl`,
 `discover-cache-scope`, `list-ttl` and `list-cache-scope`. A time is written like `30s`, `5m` or `1h`, a scope is `PUBLIC` or
@@ -349,7 +406,7 @@ be `private` (or not cached at all).
 - **Paging lists.** `spring.ai.mcp.server.modern.page-size` makes Spring AI page `tools/list` and the other lists with
   cursors (chapter 6).
 - **Spec and docs:** MCP specification 2026-07-28, "Key Changes", "Versioning and Compatibility", "Streamable HTTP",
-  "Discovery" and "Caching"; Spring AI reference, *MCP 2026-07-28 ("Modern") Servers*.
+  "Discovery", "Cancellation" and "Caching"; Spring AI reference, *MCP 2026-07-28 ("Modern") Servers*.
 :::
 
 :::step{type=recap}
@@ -359,7 +416,8 @@ You can now:
 - read a 2026 request: `_meta` with version, client and capabilities; `Mcp-Method`, `MCP-Protocol-Version` and `Mcp-Name`;
 - switch a Spring AI server to `MODERN`, and find the tools it skips at start-up;
 - move a tool from `McpSyncRequestContext` to `McpModernSyncRequestContext` and `McpSyncNotifier`;
-- choose `ttlMs` and `cacheScope` from what the data is, and keep private data private.
+- say what a server does when its client hangs up, and which tools have to be ready for it;
+- choose `ttlMs` and `cacheScope` from what the data is and who may see it, and keep private data private.
 
 Next, chapter 13: locking the door. Who may reach Opsdesk at all, and who may come in.
 :::

@@ -1,6 +1,6 @@
 {
  "lab": "mcp-servers",
- "image": "labbox/mcp-servers:v2",
+ "image": "labbox/mcp-servers:v3",
  "built": true,
  "versions": [
   {
@@ -323,14 +323,324 @@
    "was": "dependency:go-offline alone left out jars that the offline build needs.",
    "now": "dependency:go-offline dependency:resolve (asked for by the coordinator); image v2 built again.",
    "kind": "version"
+  },
+  {
+   "round": 2,
+   "where": "chapters/07-elicitation.md, How long may a person think? and Your turn: confirm before production; IncidentTools.java of chapters 7 to 14 (15 copies); application.properties of Opsdesk in chapters 7 to 12 (12 files); tests/elicitation/Ch12Check.java; answer.sh of chapter 7",
+   "was": "(Learner, high.) Spring AI's server waits 20 seconds for the person. The course never said so. An answer after 30 seconds gave a raw java.util.concurrent.TimeoutException, and nothing was rolled back.",
+   "now": "spring.ai.mcp.server.request-timeout=5m stands in starter and solution of chapters 7 to 12 (13 and 14 are MODERN, where the setting does nothing; chapter 12 says so). The lesson names both clocks, the server's and the client's. The tool catches the silence and says in its own words that nothing changed and which version still runs; that is part of the task confirm_rollback, and Check stays silent once. The learner tries it with `answer.sh silence` and a clock of 3 seconds.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/07-elicitation.md, URL mode: approval somewhere else, and Your turn: the change freeze; ApprovalStore.java (16 copies), IncidentTools.java (15 copies); Ch12Check.java",
+   "was": "(Learner, medium.) An approval belonged to a service: an approval for v413 to v412 was used for v412 to v411.",
+   "now": "An approval is for one exact change (service, from, to), in code, lesson, trace and Check. Check approves a second request late and then tries the next rollback with it. The task text and the trace say \"exactly this change\".",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "tests/elicitation/Ch12Check.java, url_approval; chapters/07-elicitation.md, Your turn: the change freeze",
+   "was": "(Learner, low.) Code that used up the approval before the engineer had answered passed.",
+   "now": "After the approval Check lets the engineer say no first, then yes. The task text says that a no leaves the approval as it is.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "tests/elicitation/Ch12Check.java, url_approval",
+   "was": "(Learner, low.) The message for a client that cannot open pages began with a rule the learner had not broken.",
+   "now": "Four messages for four causes: a URL elicitation was tried, a NullPointerException, the address is missing, or the result is not an error.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 2,
+   "where": "chapters/07-elicitation.md, URL mode: approval somewhere else",
+   "was": "(Learner, low.) The engineer is sent to a page that only the change manager may use, with no word about what to do there.",
+   "now": "The text says who does what: the engineer passes the page on, the real page would ask who you are, ours has only a button so that the learner can play the change manager too.",
+   "kind": "unclear"
+  },
+  {
+   "round": 2,
+   "where": "chapters/07-elicitation.md, One log line, and no card numbers",
+   "was": "(Learner, low.) One step of 64 lines held progress, safe logs, a rule of the card industry, println and the retired logging feature.",
+   "now": "Two steps: progress, and then the log line.",
+   "kind": "unclear"
+  },
+  {
+   "round": 2,
+   "where": "chapters/04-honest-writes.md, Your turn: read-only labels, and a safe acknowledge; tests/honest-writes/Ch06Check.java, idempotent_ack",
+   "was": "(Learner, medium.) \"Kabir's call did not take the incident from Meera: that is what idempotent means.\" Idempotent is about the same call with the same arguments.",
+   "now": "Lesson and Check separate the two things: Meera's call sent twice is what idempotent promises; that Kabir cannot take over the incident is Opsdesk's own rule. I looked the word up in all chapters: it is used rightly everywhere else.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "tests/honest-writes/Ch06Check.java, idempotent_ack and destructive_rollback",
+   "was": "(Learner, low, two problems.) A description without the warning about a second call passed; an error for an unknown id without the closest ids passed; the message about an empty reason did not say that Check had sent spaces.",
+   "now": "Check looks for both, in many wordings, and says which reason it sent: an empty one or one of only spaces.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "chapters/04-honest-writes.md, Your turn: read-only labels, and a safe acknowledge",
+   "was": "(Learner, low.) After the task nobody looked at the labels again.",
+   "now": "The tools/list command stands there once more, with the new labels.",
+   "kind": "unclear"
+  },
+  {
+   "round": 2,
+   "where": "chapters/04-honest-writes.md, Hints, not guarantees",
+   "was": "(Learner, low.) No real host was named, so the labels looked like theory.",
+   "now": "ChatGPT and VS Code, each with a sentence quoted from its own documentation: one reads the labels, the other tells authors not to count on it.",
+   "kind": "unclear"
+  },
+  {
+   "round": 2,
+   "where": "chapters/05-prompts.md, The brief meets a model; ask.sh (starter and solution)",
+   "was": "(Learner, medium.) The prompt never reached a model. The story said that a vague request gives an essay with invented times, which nobody had tried.",
+   "now": "New step: a small script fetches the prompt from Opsdesk and sends it to the lab's model. The learner asks once with the usual words and once with the brief. Both answers are captured. The story now says what really happens with today's model: it asks back, because it knows nothing about the incident.",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/05-prompts.md, Your first resource; OpsdeskResources.java of starter 05; tests/prompts/Ch08Check.java, postmortem_prompt",
+   "was": "(Learner, medium.) Resources arrived as finished code in one step of 83 lines, and the learner never wrote one in the whole course.",
+   "now": "Three smaller steps. In the second one the learner writes the resource opsdesk://oncall-policy. It is the first half of the task postmortem_prompt (no new task), and Check says which half it misses.",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/05-prompts.md, Your turn: write_postmortem",
+   "was": "(Learner, low.) The argument service was asked for without a word on what it is for.",
+   "now": "The task says it: this method does not need it, it narrows the suggestions for incident_id in the next task.",
+   "kind": "unclear"
+  },
+  {
+   "round": 2,
+   "where": "chapters/05-prompts.md, What is not there, and a link instead of a copy",
+   "was": "(Learner, low.) \"A link costs a few words, the runbook a few hundred\": our runbooks have 30 to 54 words.",
+   "now": "Says so, and when a link does save something.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "tests/stdio/Ch14Check.java, prepare.sh; chapters/09-stdio.md, Your turn: mcp.json",
+   "was": "(Learner, medium.) Check refused the absolute runbook folder in the stdio profile, with a wrong reason: it translated only the paths in args.",
+   "now": "Check works in a copy of the project. It now translates the learner's folder wherever it is written: in args, in env, or in the settings files.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 2,
+   "where": "tests/stdio/Ch14Check.java, clean_stdout",
+   "was": "(Learner, medium.) Without web-application-type=none Check passed and said \"No port was opened\", while port 8080 answered.",
+   "now": "Check waits until the start is really over, reads the ports on which this very process listens, and names the one that it found.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "host.sh of chapter 9 (starter and solution)",
+   "was": "(Learner, medium.) When host.sh gave up, it stopped only a shell. Java went on running unseen and kept port 8080, and the next start failed.",
+   "now": "host.sh starts the server with exec, so the process it stops is the server. It gives the server only the six variables that the official libraries pass on.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/09-stdio.md, Telling a host how to start Opsdesk, and What the server does not get",
+   "was": "(Learner, medium.) \"Pass keys through the environment the host already has\": many hosts hand over only a few variables.",
+   "now": "Measured and corrected: the official TypeScript and Python libraries pass HOME, LOGNAME, PATH, SHELL, TERM and USER; Claude Code 2.1.357 and Spring AI's Java client pass everything. A new step lets the learner see a server without its two variables, and says where such values belong and where a key must not stand. Go deeper of chapter 10 says what Spring AI's client hands over, and how to prevent it.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "tests/stdio/Ch14Check.java, host_config; chapters/09-stdio.md, Your turn: mcp.json",
+   "was": "(Learner, medium.) With all arguments in one string, Check gave two different answers by chance and never the cause.",
+   "now": "Check says each time that the server ended before it answered, with java's own sentence, and the cause: the args are one long string, and java takes all of it for the name of one option.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "host.sh and tests/stdio/Ch14Check.java",
+   "was": "(Learner, low.) env in mcp.json was ignored, although a real host uses it.",
+   "now": "Both use env. A profile set there is accepted.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 2,
+   "where": "tests/stdio/Ch14Check.java with ErrorProbe.java, clean_stdout",
+   "was": "(Learner, low.) logging.threshold.console=ERROR passed, so one error would still break the protocol.",
+   "now": "Check makes one error happen during the run and looks at stdout again.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "chapters/09-stdio.md, The stdio transport",
+   "was": "(Learner, low.) \"Chapter 7 already removed Opsdesk's println\": it never did.",
+   "now": "Corrected: Opsdesk has none, and chapter 7 says why.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/12-stateless.md, Your turn: switch to 2026-07-28",
+   "was": "(Learner, medium.) rollback_deploy, the tool of chapters 4 and 7, vanished with \"until somebody writes it\".",
+   "now": "The lesson says why the old way cannot work on the new protocol, that the course MCP in production writes the new one in its chapter 3 (\"Round trips instead of waiting\"), and what engineers do until then.",
+   "kind": "unclear"
+  },
+  {
+   "round": 2,
+   "where": "chapters/12-stateless.md, Caching hints: how long, and for whom; chapters/13-lock-the-door.md, An API key, done properly",
+   "was": "(Learner, medium.) The rule for public was only \"the same for everyone\". The specification warns that a public result may reach other callers even from a server that asks for a key.",
+   "now": "The table has a second question, \"May everyone see it?\". Chapter 13 has a paragraph \"The key does not guard the caches\", and says why the policy and the runbooks stay public.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/12-stateless.md, Your turn: switch to 2026-07-28",
+   "was": "(Learner, low.) A third WARN line was not mentioned, and the warning names another type than the lesson.",
+   "now": "One sentence for each; both types were tried.",
+   "kind": "unclear"
+  },
+  {
+   "round": 2,
+   "where": "tests/stateless/Ch17Check.java, modern_on",
+   "was": "(Learner, low.) The call in Check's message for missing progress did not compile (int is no Double).",
+   "now": "Written with (double) hours, and compiled once.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/12-stateless.md, What changes on the wire, and What changes in the Java code",
+   "was": "(Learner, low.) One step of 94 lines.",
+   "now": "Two steps: the messages, then the Java types with an example from another server.",
+   "kind": "unclear"
+  },
+  {
+   "round": 2,
+   "where": "ApprovalController.java (16 copies); chapters/07-elicitation.md, URL mode",
+   "was": "(Coordinator.) The approval page wrote the id and the reason into HTML as they were. The reason comes from a model, and the id from the address.",
+   "now": "HtmlUtils.htmlEscape for both. One sentence in the lesson says why.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "Assistant.java of chapter 10 (solution) and chapter 14 (starter and solution); lab.yaml, hints of assistant_answer",
+   "was": "(Coordinator.) toolCallbacks(...) and defaultToolCallbacks(...) are deprecated.",
+   "now": "tools(...) and defaultTools(...), in the code, the lessons and the hints. The old calls still pass Check.",
+   "kind": "version"
+  },
+  {
+   "round": 2,
+   "where": "TimelineStore.java (18 copies, chapters 6 to 14); chapters/06-pagination.md, 08-deprecated.md and 09-stdio.md",
+   "was": "(Coordinator.) The timeline said \"Acknowledged by the payments on-call engineer.\" for INC-2041 and INC-2038, which are open.",
+   "now": "\"Pager alert sent to the payments team on call.\", in all copies. The captures that show these lines were made again, and the model's summary in chapter 8 too.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/10-client.md, A model that uses the tools; chapters/08-deprecated.md, Sampling, and what replaces it; chapters/14-whole-team.md, Go deeper",
+   "was": "(Coordinator.) The lab's gateway switches the model's thinking off, and no lesson said so. With a key of one's own, gpt-6-luna thinks at medium (OpenAI's model page), and Chat Completions then refuses tools: the assistant of this course would fail.",
+   "now": "The places where a model is configured say what to write in a project of one's own: no base-url, the model's real name, spring.ai.openai.chat.reasoning-effort=none, and in chapter 8 max-completion-tokens instead of max-tokens. Tried in a learner machine: with medium the assistant answers with a 500, and chapter 10 shows OpenAI's sentence from its log; with none it answers.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "tests/structured-results/Ch04Check.java, output_schema",
+   "was": "(Same kind as the learner's.) An empty description passed, and any title.",
+   "now": "The description must say something, and the title must be the one that the task names.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "tests/prompts/Ch08Check.java, postmortem_prompt; chapters/05-prompts.md",
+   "was": "(Same kind.) Check looked at three facts of the brief, so a prompt with half of the facts passed. The instruction not to guess was never looked for.",
+   "now": "The brief of INC-2043 is read fact by fact, with the five sections and the instruction, in many wordings. The message names the fact that is missing.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "tests/pagination/Ch10Check.java, cursor_pages and token_budget; chapters/06-pagination.md",
+   "was": "(Same kind.) Four demands of the task text were not checked: the description of the cursor, the words on the last page, an own message for a wrong cursor, and which entries the two forms show.",
+   "now": "All four are checked. A Java exception's text no longer counts as a message, and CONCISE and DETAILED are compared with the timeline itself.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "tests/elicitation/Ch12Check.java, confirm_rollback",
+   "was": "(Same kind.) One text for \"cannot ask\" and \"nobody answered\" passed, so a model would try again for ever.",
+   "now": "The two results must differ, and the message says why.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "tests/deprecated/Ch13Check.java, summarise_logs and no_roots; chapters/08-deprecated.md",
+   "was": "(Same kind.) The task asks for a line in the log when the model is down; nobody looked. The name \".\" (the folder itself) was not tried.",
+   "now": "Check reads the log for a WARN or ERROR line with the incident's id, and tries \".\" too.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "tests/stateless/Ch17Check.java, modern_on",
+   "was": "(Same kind.) A call without a progress token was not looked at closely.",
+   "now": "It must still give the export, whatever the tool does with the missing token.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "IncidentTools.java of chapters 7 to 14",
+   "was": "Between the question and the yes, somebody else could deploy or roll back; the tool then changed another version than the one in the question.",
+   "now": "The tool compares the running version once more before it acts. Go deeper of chapter 7 says it.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/11-testing.md, the story",
+   "was": "The captured answer came from an older state of the assistant.",
+   "now": "Asked and captured again (four times): the story has three locks now, the label, the question and the button of chapter 10, and says which of them held.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/09-stdio.md, At home: Opsdesk in the MCP Inspector",
+   "was": "(Gap, five of five courses.) The Inspector was named twice and never opened.",
+   "now": "An optional step for the learner's own computer: pack the project, one request on the command line with its exit code, then the window with its tabs. The commands and their output are real (Inspector 2.20.0 with the finished Opsdesk, in a container of my own without internet).",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/09-stdio.md, At home: a real assistant uses Opsdesk",
+   "was": "(Gap, three of five courses.) No real host ever used the server.",
+   "now": "An optional step: where the entry goes in Claude Desktop, Claude Code and VS Code (each checked against its documentation), what to ask, and three things to look at. Claude Code 2.1.357 was really connected, over stdio and, with the key, over HTTP (chapter 13, Go deeper).",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/10-client.md, Opsdesk asks, and your client answers; RollbackButton.java (starter and solution)",
+   "was": "(Gap, three of five courses.) No learner saw the side that answers a server's question.",
+   "now": "The finished class is read and used: click, say no, click again, say yes. The step also shows what happens when the client's clock is the shorter one (tried: the rollback is done, and the client says it failed).",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/12-stateless.md, The client hangs up",
+   "was": "(Gap, three of five courses.) Stopping a request that is still running was in neither of the two courses.",
+   "now": "The learner breaks off a running export and reads in Opsdesk's log what the server does. Three rules for tools follow. The text says that Spring AI 2.1.1 gives a tool no signal for it.",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/06-pagination.md, Since chapter 5: pictures in a JSON protocol",
+   "was": "(Gap, three of five courses.) MCP Apps was not mentioned.",
+   "now": "One paragraph: what it is, that it is an official extension, how a tool names its screen, and where to read on.",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "Dockerfile; chapters/09-stdio.md, Opsdesk in the MCP Inspector",
+   "was": "The MCP Inspector, which all five compared courses use, was an optional step for the learner's own computer.",
+   "now": "The Inspector in the machine: version 2.20.0 and Node are part of the image (v3), and three of its commands run in the lesson. Its window stays a step for home.",
+   "kind": "new step"
   }
  ],
  "not_fixed": [
-  {
-   "where": "labs/mcp-servers (syllabus)",
-   "what": "Topics that other courses have and this one does not: an MCP server in front of an existing API or database, connecting a real host, a session with the MCP Inspector, one service for old and new clients, a client that answers elicitations or uses two servers, MCP Apps.",
-   "why": "They need new steps or chapters; new chapters wait for the owner."
-  },
   {
    "where": "labs/mcp-servers/chapters/03-tool-errors.md",
    "what": "Spring AI repeats the message of a thrown exception twice in a tool error (issue 6948).",
@@ -340,6 +650,24 @@
    "where": "labs/mcp-servers/chapters/01-on-the-wire.md",
    "what": "Without spring.ai.mcp.server.protocol the server still starts the old SSE transport (issue 7207).",
    "why": "Still so in Spring AI 2.1.1, measured; the first task is about it."
+  },
+  {
+   "round": 2,
+   "where": "COURSE_GAPS.md, Build MCP servers with Spring AI",
+   "what": "Three whole chapters: an MCP server in front of an API or a database that exists already, with tools for whole jobs; moving to 2026-07-28 while old clients still come; MCP Apps. And the rest of the client chapter: resources and prompts in the client, two servers at once.",
+   "why": "They need new chapters, tasks and services, which wait for the owner. Covered in part: the client that answers a question is now a step in chapter 10, and chapter 12 says how old and new clients meet."
+  },
+  {
+   "round": 2,
+   "where": "chapters/09-stdio.md, the two steps At home",
+   "what": "The Inspector and a real assistant do not run in the learner's machine.",
+   "why": "The image has no Node and the machine has no internet. The lines for the Dockerfile are under outside; the text of a step that runs in the machine is written and waiting (/tmp/claude-1000/s/263031574905/scratchpad/mcpfix/r2/inspector_step_in_machine.md)."
+  },
+  {
+   "round": 2,
+   "where": "chapters/12-stateless.md",
+   "what": "rollback_deploy is not offered by the finished server of this course.",
+   "why": "A decision: writing it for the new protocol takes a chapter, and the course MCP in production has it as its chapter 3. The lesson says so where the tool disappears."
   }
  ],
  "report_was_wrong": [
@@ -362,19 +690,46 @@
    "change": "Wrong quiz choices are stored by the option's index. The options have a new order now, so a learner who once chose wrongly may see the right option marked as wrong. Clear the stored wrong choices of the changed quizzes."
   },
   {
-   "file": "labs/mcp-production/*/src/main/java/com/opsdesk/ApiKeyFilter.java",
-   "change": "With OPSDESK_API_KEY set but empty, a request without a key gets in (an empty array equals an empty key). Repaired here: an empty key opens for nobody. Its ApprovalController still has the call that ends in HTTP 500 when the asking client is gone; that shows only on a server with sessions."
-  },
-  {
    "file": "labs/mcp-production",
    "change": "It uses the same image, which I built again on 24 December at 02:30 (Dockerfile only: dependency:resolve added). Tests of that course from before 02:30 should be repeated once, chapters 10 and 11 above all."
+  },
+  {
+   "round": 2,
+   "file": "labs/mcp-servers/Dockerfile (nothing was built; tried by hand in a container of my own from labbox/mcp-servers:v2, without internet; about 290 MB more)",
+   "change": "For the MCP Inspector in the machine:\n# The MCP Inspector (chapter 9), the official tool for looking at a server by hand. It runs on Node; Node 26 needs libatomic1.\nUSER root\nCOPY --from=labbox/node:v2 /opt/node-v26.15.1-linux-x64 /opt/node-v26.15.1-linux-x64\nRUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/* \\\n    && ln -s /opt/node-v26.15.1-linux-x64 /opt/node \\\n    && PATH=/opt/node/bin:$PATH npm install -g @modelcontextprotocol/inspector@2.20.0 \\\n    && ln -s /opt/node/bin/node /usr/local/bin/node && ln -s /opt/node/bin/mcp-inspector /usr/local/bin/mcp-inspector\nENV MCP_INSPECTOR_SECRET_STORE=memory\nUSER 1000\nThe tag must go up, for this lab and for mcp-production, which uses the same image. Then the text in /tmp/claude-1000/s/263031574905/scratchpad/mcpfix/r2/inspector_step_in_machine.md can take the place of the two At home steps (same number of steps, every output captured)."
+  },
+  {
+   "round": 2,
+   "file": "labs/mcp-production, from my chapter 14 code",
+   "change": "Only its chapters 1 and 2 still have the older ApprovalStore.java, where an approval belongs to a service: starter/01-opsdesk-today, solution/01-opsdesk-today, starter/02-handles, solution/02-handles, src/main/java/com/opsdesk/ApprovalStore.java lines 12, 17, 27 to 29, 39 to 41, 49, 54. The only caller is starter/01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java lines 185, 219 and 220, in the old rollback_deploy that a MODERN server skips and that the learner deletes in the first task. So nothing a learner runs is wrong; take the new file and the call approvals.approved(service.id(), from, to) over if both courses should show the same code. From chapter 3 on, an approval belongs to one draft, which is right. Already there: the escaping in ApprovalController.java. Not needed there: spring.ai.mcp.server.request-timeout (its server is MODERN), and it uses no deprecated tool method."
+  },
+  {
+   "round": 2,
+   "file": "labs/mcp-production/*/src/main/java/com/opsdesk/TimelineStore.java lines 52 and 77 (22 copies)",
+   "change": "For information: the same repair in other words. There it says \"The payments on-call engineer starts to look into it.\", here \"Pager alert sent to the payments team on call.\". Both fit an open incident. I would leave both: recorded model answers in each course contain them."
+  },
+  {
+   "round": 2,
+   "file": "backend/app/progress.py (quiz choices and the place in a lesson are stored by the index of the step)",
+   "change": "Steps were added: chapter 5 two after its step 2 and one after its first task, chapter 7 one after step 3, chapter 9 three after the second task, chapter 10 one after the second task, chapter 12 one after step 3 and one after its first task. A learner in the middle of one of these chapters lands a step or two too early, and an old answer to a quick check belongs to another step now."
+  },
+  {
+   "round": 2,
+   "file": "backend/app/containers.py (top_up never overwrites)",
+   "change": "A learner who already opened one of these chapters keeps: IncidentTools.java, ApprovalStore.java and application.properties of chapters 7 to 12 (without request-timeout), host.sh of chapter 9 (java may go on running), answer.sh of chapter 7 (no silence), Assistant.java of chapter 14 (the older call, which works), and the resource opsdesk://oncall-policy of chapter 5 ready made. Check accepts older workspaces as far as the task text allows; in chapter 7 it now asks for the exact approval and for the silence, and its messages say what to change."
+  },
+  {
+   "round": 2,
+   "file": "labs/spring-ai/starter/08-tool-safety and solution/08-tool-safety, src/main/java/com/atlas/BookingController.java",
+   "change": "Line 85 uses the deprecated toolCallbacks(...) of ChatClient. Its replacement in Spring AI 2.1.1 is tools(...), which also takes the object with the @Tool methods itself (not tried in that lab)."
   }
  ],
  "tests": {
-  "validate": "✓ mcp-servers, 1 of 1 labs valid (strict), after the last change",
-  "test_lab": "All 14 chapters: starter 0/2, solution 2/2. ✓ mcp-servers: starter fails every task, solution passes every task (24 December, 05:21). After it only a command and its text in chapter 9 changed.",
-  "cmds": "Whole lab: 118 commands; need the real model 7; to look at 0; lost folder 0; shown output lines matched 172/198 = 87%. The rest is model wording, ids, times, and finished code in steps that show the starter. After its repair chapter 9 alone again: 5 commands; to look at 0.",
-  "answers_tried_by_hand": "About 150 runs of Check in my learner machines, other solutions and typical wrong answers, in every chapter. The largest sets: chapter 10 12, chapter 11 11, chapter 12 13, chapter 13 17, chapter 14 29. In the end all as intended: other correct solutions pass (own validator, both filter types, note after the call, key through a setting of one's own), wrong ones get a message that names the cause."
+  "validate": "Round 2, 24 December, 09:20, after the last change: ✓ mcp-servers, 1 of 1 labs valid (strict)",
+  "test_lab": "Round 2, whole lab (08:34 to 08:47): 14 chapters, every starter 0/2, every solution 2/2. ✓ mcp-servers: starter fails every task, solution passes every task. Seven check files were saved while that run was going on, so their chapters ran once more with the final files: chapters 2 and 9 at 09:04, chapters 5, 6, 7, 8 and 12 from 09:23 to 09:26. Every starter 0/2, every solution 2/2, and both runs end with the same line: ✓ mcp-servers: starter fails every task, solution passes every task. Nothing in starter, solution or tests changed after that.",
+  "cmds": "Round 2, the eleven changed chapters. Chapters 4 to 8: mcp-servers: 55 commands; need the real model 4; to look at 0; lost folder 0; shown output lines matched 102/123 = 83%. Chapters 9 to 14: mcp-servers: 52 commands; need the real model 3; to look at 0; lost folder 0; shown output lines matched 53/83 = 64%. I read every difference: ids, times, the model's own words, and finished code in steps that show the starter. Two that are not of this kind: the resource step of chapter 5 stands before its task, where the tool still has the starter code (it prints null, as the lesson says for an unfinished resource); and the tool stopped watching the tests of chapter 11 too early: run by hand they end after 7.5 seconds, 4 of 4 green. One command of chapter 12 is cut off after 0.7 seconds on purpose. After these runs one clause in the text of chapter 14 changed, no command. Chapters 1 to 3 have the same lessons, starters and solutions as in round 1, where all their commands ran.",
+  "answers_tried_by_hand": "Round 1: about 150 runs of Check in my learner machines, other solutions and typical wrong answers, in every chapter. Round 2: for every check that changed, right answers in other words and the wrong ones it must refuse. With the final checks of chapters 2, 5, 6, 7, 8 and 12: 29 runs, 16 wrong answers refused with their cause, 13 right ones accepted (the finished code among them); before that the sets of chapters 4, 5, 7 and 9 (the learner's own examples among them).",
+  "by_hand_round_2": "In learner machines: the rollback button of chapter 10 with both clocks; an answer after 25 seconds; the silence; Opsdesk started by Claude Code 2.1.357 and by Spring AI's client, with a look at the environment of the running process; the assistant of chapter 10 with reasoning-effort medium (refused by OpenAI, the text is in the lesson) and none (answers). In a container of my own without internet: the MCP Inspector 2.20.0 with the finished Opsdesk."
  },
  "quiz": {
   "questions": 28,
@@ -386,5 +741,17 @@
    9
   ]
  },
- "model_spend_note": "Estimate: about 1.6 million tokens of gpt-6-luna, roughly 16 cents, for captures, repeated questions (how often a slip happens) and two whole runs of the commands. Checks never call a real model."
+ "model_spend_note": "Round 1: about 1.6 million tokens of gpt-6-luna, roughly 16 cents. Round 2: captures, some repeated questions and one run of the commands, an estimated half a million tokens, about 5 cents. Checks never call a real model.",
+ "decisions_round_2": [
+  "An approval is bound to service, from and to; the reason is not part of it, because the engineer may word it anew.",
+  "Silence belongs to the task confirm_rollback and is checked: a tool that asks a person must know what no answer means.",
+  "spring.ai.mcp.server.request-timeout stands only in chapters 7 to 12; from chapter 13 on the server is MODERN and never waits in the middle of a call.",
+  "The learner's first resource is the on-call policy, in chapter 5, as the first half of an existing task; the later chapters have it ready.",
+  "The Inspector and a real assistant are optional steps for the learner's own computer, because the image has no Node and the machine no internet.",
+  "RollbackButton.java is finished code to read and use, without a task. One click allows one question; every other question is declined.",
+  "The client's longer clock in chapter 10 is given on the command line, so that the learner sees the default fail in the text and not in the lab.",
+  "The runbooks and the on-call policy stay public in chapter 13, with the reason written down.",
+  "MCP Apps is one paragraph: its screens cannot be seen in this lab.",
+  "Checks ask for everything that their task text asks for, and accept it in many wordings."
+ ]
 }

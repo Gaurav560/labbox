@@ -38,7 +38,8 @@ answers that say where they come from. That is what you build now.
 
 :::step{type=concept title="The assistant's connection, moved to HTTP" file="14-whole-team/src/main/resources/application.properties" line="10-15"}
 Your folder has two projects again: `opsdesk/` (the server as chapter 13 left it, door locked) and the assistant around it,
-from chapter 10. This time you run Opsdesk yourself, once, for everybody. Stop what still runs in your tabs with **Ctrl+C**:
+from chapter 10. (The button that you tried at the end of that chapter is not here: since chapter 12, Opsdesk offers no
+rollback.) This time you run Opsdesk yourself, once, for everybody. Stop what still runs in your tabs with **Ctrl+C**:
 the Opsdesk of chapter 13 (port 8080) and, if it is still there, the assistant of chapter 10 (port 8090). Then start the
 shared Opsdesk in the first tab, and leave it running for the whole chapter:
 
@@ -222,17 +223,18 @@ the assistant got, shows your filter some tools that Opsdesk does not have yet, 
 connection.
 :::
 
-:::step{type=concept title="Answers that show where they come from" file="14-whole-team/src/main/java/com/kaveri/assistant/Assistant.java" line="33-65"}
+:::step{type=concept title="Answers that show where they come from" file="14-whole-team/src/main/java/com/kaveri/assistant/Assistant.java" line="34-66"}
 An engineer who acts on an answer at 3 a.m. needs to know what it rests on. A fact from Opsdesk can be looked up in Opsdesk. A
 sentence from the model's general knowledge cannot be looked up anywhere, and it may not fit Kaveri Cloud's own rules. The
 model is no reliable witness for which is which. But the **assistant** knows which tools ran, because every tool call passes
 through it.
 
 In Spring AI, a tool that a model can call is a `ToolCallback`: an object with a definition (name, description, input schema)
-and a method `call` that runs the tool. The MCP client makes one for each of Opsdesk's tools, and `getToolCallbacks()` hands
-them out. Open `Assistant.java`. In chapter 10 the tools went into the `ChatClient` once, in the constructor. Here `ask` gives
-them to the model together with the question (line 39). So for each question you can give the model **other** callbacks than the
-real ones.
+and a method `call` that runs the tool. The MCP client makes one for each of Opsdesk's tools. The `ToolCallbackProvider` holds
+them all, and its method `getToolCallbacks()` hands them out. Open `Assistant.java`. In chapter 10 the tools went into the
+`ChatClient` once, in the constructor. Here `ask` gives them to the model together with the question, with `tools(...)` (line 40).
+That method takes a provider, and it takes a list of callbacks just as well. So for each question you can give the model
+**other** callbacks than the real ones.
 
 Such a callback can be a **wrapper**: an object that stands in front of the real one. It shows the model the name and the
 description of the real tool, so nothing changes for the model. When the model calls it, it calls the real tool, and does
@@ -261,18 +263,17 @@ record Timed(ToolCallback tool, Map<String, Long> millis) implements ToolCallbac
 }
 ```
 
-And this puts one in front of every tool. The model then gets `timed`, and after its last word `millis` holds the times:
+And this puts one in front of every tool. The model then gets the list `timed`, and after its last word `millis` holds the times:
 
 ```java
 Map<String, Long> millis = new HashMap<>();
-ToolCallback[] real = provider.getToolCallbacks();
-ToolCallback[] timed = new ToolCallback[real.length];
-for (int i = 0; i < real.length; i++) {
-    timed[i] = new Timed(real[i], millis);
+List<ToolCallback> timed = new ArrayList<>();
+for (ToolCallback real : provider.getToolCallbacks()) {
+    timed.add(new Timed(real, millis));
 }
 ```
 
-`Recorded` in your file (line 43) is a wrapper too. Its second part is a set of names, and so far it only runs the tool. Four
+`Recorded` in your file (line 44) is a wrapper too. Its second part is a set of names, and so far it only runs the tool. Four
 points decide whether the names can be trusted:
 
 - **A new set for every question.** Two engineers may ask at the same time. With one set in a field of the class, each would
@@ -284,7 +285,7 @@ points decide whether the names can be trusted:
 - **Which name.** The model knows `opsdesk_search_incidents`, the engineer knows `search_incidents`. To cut the beginning off a
   text: `"deploys_list_releases".replaceFirst("^deploys_", "")` gives `list_releases` (`^` means: only at the start).
 
-One of the assistant's rules has changed as well (lines 20 and 21): the tools are for every fact **about Kaveri Cloud**, and "a
+One of the assistant's rules has changed as well (lines 21 and 22): the tools are for every fact **about Kaveri Cloud**, and "a
 general question needs no tool". With the old rule, "use the tools for every fact", the model opened a runbook even for "What
 does HTTP status 504 mean?", six times out of six, and `Sources: runbook_file` stood under an answer that had nothing to do with
 it. A line of sources is only useful when tools are asked for a reason.
@@ -293,7 +294,7 @@ Check yourself: why not ask the model, in its rules, to write the line of source
 never called, or leave one out. The wrapper writes down what really ran.)
 :::
 
-:::step{type=task task=cite_sources title="Your turn: Sources, under every answer" file="14-whole-team/src/main/java/com/kaveri/assistant/Assistant.java" line="33-64"}
+:::step{type=task task=cite_sources title="Your turn: Sources, under every answer" file="14-whole-team/src/main/java/com/kaveri/assistant/Assistant.java" line="34-65"}
 `ask` returns the model's words, a blank line, and one last line:
 
 | What ran for this question | The last line |
@@ -324,9 +325,7 @@ Captured in this lab with the finished code:
 Yes. Checkout is unhealthy, with two open incidents: **SEV2** card payment timeouts for some shops, and **SEV3** coupon codes being rejected in the mobile app.
 
 Sources: service_status
-INC-2041 is an open SEV2: some shops’ card payments are timing out, with about 4% of card payments failing and no data lost. The suspected cause is checkout v413 reducing the gateway connection pool from 200 to 50. A rollback to v412 was proposed and is still pending approval.
-
-The incident is owned by the **payments team**; the payments on-call engineer acknowledged it.
+INC-2041 is an open SEV2: some shops’ card payments are timing out, with about 4% failing and no data loss reported. The suspected cause is checkout v413 reducing the gateway connection pool from 200 to 50. A rollback to v412 was proposed and is pending change-freeze approval. **Owner: the payments team.**
 
 Sources: get_incident, incident_timeline
 ```
@@ -362,7 +361,8 @@ Read the last two slowly.
 - **The rollback.** The state of checkout is Opsdesk's, and the line says so. But "an engineer with deployment access must
   perform the rollback" is the model's own sentence. In this week's change freeze, the change manager has to approve a rollback
   first (chapter 7), and the timeline of INC-2041 says that it is waiting for that. The last line shows that the model never
-  opened the timeline. So the line names the tools that ran. It does not promise that every sentence came from them.
+  opened the timeline. So the line names the tools that ran. It does not promise that every sentence came from them. (In some
+  runs the model asks no tool for this wish. Then the line says `none`, and it is right again.)
 - **The postmortem.** It sounds like a company rule, and it is general knowledge. Kaveri Cloud has rules of its own: a postmortem
   for every SEV1 and SEV2 within three working days, with five fixed sections (chapter 5). Nothing of that is in the answer.
   `Sources: none` tells the engineer to look there before using it.
@@ -411,6 +411,9 @@ name of the tool would stand there.
   each server differently by `connection.name()`, and one customizer can give each server its own key.
 - **A key for each caller.** One shared API key makes every assistant the same caller to Opsdesk. Sign-in with OAuth gives
   each caller a token with permissions of its own; the page "Authorization" of the MCP specification describes it.
+- **This assistant with a key of your own.** The lab's gateway did three things for you, and chapter 10 says why they matter. In
+  a project of your own, leave out the line with `base-url`, write the model's real name (`gpt-6-luna`), and add
+  `spring.ai.openai.chat.reasoning-effort=none`. Without that last line, OpenAI refuses every question that comes with tools.
 - **Spec and docs:** MCP specification 2026-07-28, "Streamable HTTP" and "Authorization"; MCP documentation, "Security Best
   Practices"; Spring AI reference, "MCP 2026-07-28 Connections" (settings, names, filters, request customizers) and "Tool
   Calling" (`ToolCallback`).
