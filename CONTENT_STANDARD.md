@@ -374,8 +374,8 @@ Rules from the full quality test (24 December), each one a fault that real teste
 
 ## 6. Done means
 
-- `scripts/labbox validate <lab> --strict` passes, and `scripts/labbox test-lab <lab>`: the starter
-  fails every task and the solution passes every task.
+- `scripts/labbox validate <lab> --strict` passes, and `scripts/labbox test-lab <lab> --repeat 5`: the starter
+  fails every task, and the solution passes every task, all five times.
 - Every typical wrong answer was run and fails with its lesson.
 - `cd frontend && LABBOX_LABS=<lab> npm run test:labs` passes: a real browser opens every chapter, walks through every
   scene, saves the solution, runs in the terminal what the tasks need and presses Check.

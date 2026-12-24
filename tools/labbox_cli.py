@@ -623,7 +623,19 @@ def _test_services(lab: LabConfig) -> bool:
         return _services_run_on(lab, ws)
 
 
-def _test_live(lab: LabConfig, folder: Path) -> bool:
+def _passes_again(check, times: int) -> bool:
+    """A right answer must pass every time. A check that depends on luck (two requests in the same microsecond, a value
+    that a program may print in another order) refuses a learner now and then, and nobody can repeat what they saw."""
+    ok = True
+    for n in range(2, times + 1):
+        for r in check().results:
+            if not r.passed:
+                ok = False
+                print(f"    ✗ {r.task}: passed before, and refused when Check was pressed again ({n} of {times}): {r.message}")
+    return ok
+
+
+def _test_live(lab: LabConfig, folder: Path, repeat: int = 1) -> bool:
     """live labs: a throwaway group (workspace + services) for a test user, then
     setup -> check must FAIL -> apply the solution -> check must PASS -> remove everything."""
     from app import checker, containers, lab_setup, services, workspace_files
@@ -639,7 +651,7 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
         # Chapter by chapter: labs whose setups rebuild one shared system, and labs whose chapters each start their
         # own app (a solution/<folder>/apply.sh per chapter, like the rate limiter's run.sh per chapter).
         if lab.setup_scope == "lab" or any((folder / "solution" / (c.folder or c.id) / "apply.sh").is_file() for c in lab.chapters):
-            return _test_live_by_chapter(lab, ws, folder, vol) and _services_run_on(lab, ws)
+            return _test_live_by_chapter(lab, ws, folder, vol, repeat) and _services_run_on(lab, ws)
         for ch in lab.chapters:
             if ch.setup:
                 lab_setup.exec_setup(lab, ws, ch)
@@ -662,6 +674,7 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
                         ok = False
                         print(f"    ✗ {r.task}: should {'PASS' if want else 'FAIL'} on {label}: {r.message}")
                 ok &= _every_task_answers(res.results)
+                ok &= not want or _passes_again(lambda: checker.check_running(lab, ch.id, ws), repeat)
         return _services_run_on(lab, ws) and ok
 
 
@@ -676,7 +689,7 @@ def _every_task_answers(results) -> bool:
     return not silent
 
 
-def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
+def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path, repeat: int = 1) -> bool:
     """setup_scope lab: the chapters share one system that each setup rebuilds, so each chapter is tested on its own:
     setup -> check must FAIL -> the chapter's solution files and its apply.sh (solution/<folder>/apply.sh) -> PASS."""
     from app import checker, containers, lab_setup, workspace_files
@@ -716,6 +729,7 @@ def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
             if not r.passed:
                 ok = False
                 print(f"    ✗ {r.task}: should PASS on solution: {r.message}")
+        ok &= _passes_again(lambda: checker.check_running(lab, ch.id, ws), repeat)
     return ok
 
 
@@ -744,7 +758,7 @@ def cmd_test_lab(args: argparse.Namespace) -> int:
               "PATH in a file in /etc/profile.d (see labs/postgres-transactions-and-locks/Dockerfile)")
 
     if lab.check.mode in ("live", "machine"):  # machine: the same flow, the checks run inside the machine
-        ok = _test_live(lab, folder) and not lost
+        ok = _test_live(lab, folder, args.repeat) and not lost
         print(f"✓ {lab.id}: starter fails every task, solution passes every task" if ok else f"✗ {lab.id}")
         return 0 if ok else 1
 
@@ -763,6 +777,7 @@ def cmd_test_lab(args: argparse.Namespace) -> int:
             if res.timed_out:
                 ok = False
                 print(f"    ✗ timed out on {label}")
+            ok &= not want or _passes_again(lambda: checker.check_folder(lab, ch.id, src, user_id=0), args.repeat)
     print(f"{'✓' if ok else '✗'} {lab.id}: starter fails every task, solution passes every task" if ok else f"✗ {lab.id}")
     return 0 if ok else 1
 
@@ -1571,6 +1586,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("lab_id")
     t.add_argument("--no-build", action="store_true", help="use the image that is already built")
     t.add_argument("--chapters", help="test only these chapter ids, comma-separated (default: every chapter)")
+    t.add_argument("--repeat", type=int, default=1, metavar="N", help="press Check N times on the solution: a right answer must pass every time")
     t.set_defaults(fn=cmd_test_lab)
 
     pv = sub.add_parser("preview", help="open a lab locally as a dev user")

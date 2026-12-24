@@ -350,6 +350,7 @@ The quick way is the authoring CLI (`scripts/labbox`, it uses the backend's virt
 scripts/labbox new-lab my-lab --track languages --template python   # or --template java
 scripts/labbox validate my-lab            # schema, steps, 3 hints per task, no em dashes, solution/, image built
 scripts/labbox test-lab my-lab            # builds the image; starter must FAIL every task, solution must PASS
+scripts/labbox test-lab my-lab --no-build --repeat 5   # a right answer must pass every time, not by luck
 scripts/labbox preview my-lab             # prints a dev login (fresh password each run) and opens the browser
 ```
 

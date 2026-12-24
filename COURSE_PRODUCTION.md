@@ -306,6 +306,7 @@ subject, major concepts, and key takeaways.
 ```bash
 scripts/labbox validate <lab> --strict         # shape, hints, pictures, files and lines, em dashes
 scripts/labbox test-lab <lab>                  # the starter fails every task, the solution passes every task
+scripts/labbox test-lab <lab> --no-build --repeat 5   # Check pressed five times on every right answer: no check may depend on luck
 cd backend && LABBOX_TEST_DATABASE_URL=... LABBOX_TEST_REDIS_URL=... .venv/bin/pytest    # the full run
 cd frontend && npm run test:e2e                # the browser tests
 ```

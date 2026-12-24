@@ -3,6 +3,7 @@ import importlib.util
 import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -137,6 +138,19 @@ def test_programs_that_the_terminal_does_not_find_are_named():
         if not cli._image_exists(image):
             pytest.skip(f"{image} is not here")
         assert ("pg_ctl" in cli.terminal_loses(image)) is lost, image
+
+
+def test_a_right_answer_must_pass_every_time(capsys):
+    """Until 24 December chapter 9 of the rate limiter refused a right answer now and then: two requests got the same time
+    from Redis. test-lab pressed Check once, and was green."""
+    answers = iter([True, True, False, True])
+
+    def check():
+        return SimpleNamespace(results=[SimpleNamespace(task="window", passed=next(answers), message="a fourth request got through")])
+
+    assert cli._passes_again(check, 1) is True  # without --repeat nothing is asked again
+    assert cli._passes_again(check, 5) is False
+    assert "window: passed before, and refused when Check was pressed again (4 of 5): a fourth request got through" in capsys.readouterr().out
 
 
 def test_cover_writes_lab_yaml(labs_dir: Path):

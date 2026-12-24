@@ -56,7 +56,9 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   Before, they looked only at the last commit, and tested its labs one after the other on one runner, whose disk could not
   have held the images of a release that changes every lab (`scripts/ci_changed_labs.sh`, `.github/workflows/labs.yml`).
 - Tests read image tags from where they are set, so a raised tag no longer makes Docker tests skip themselves.
-- `labbox test-lab <lab> --chapters a,b` tests only the named chapters.
+- `labbox test-lab <lab> --chapters a,b` tests only the named chapters. `--repeat 5` presses Check five times on every right
+  answer: a check that depends on luck (chapter 9 of the rate limiter did) refuses a learner now and then, and one test run
+  does not see it.
 - `npm run test:labs` (frontend) does every chapter of every lab in a real browser, as a learner: opens it, walks through
   every scene, saves the solution, runs its commands in the terminal, presses Check.
 - **Postgres on call: chapters 15, 17 and 18 could not be done in the terminal** (also on the live site until the next
