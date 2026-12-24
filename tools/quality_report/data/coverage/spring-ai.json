@@ -1,0 +1,250 @@
+{
+  "lab": "spring-ai",
+  "topics": [
+    {
+      "topic": "What a language model is, tokens, token usage and the cost of a call",
+      "before": "covered",
+      "now": "covered",
+      "where": "01-why-ai.md: What a language model is, in plain words; What it costs, how long it takes, and where it runs; 03-options.md: Your turn: what did that answer cost?; One answer's receipt; 18-production.md: Your turn: the price of an answer",
+      "why": ""
+    },
+    {
+      "topic": "Inside a model: attention and the context window",
+      "before": "elsewhere",
+      "now": "covered",
+      "where": "03-options.md: maxTokens: a ceiling on length and cost",
+      "why": "Was elsewhere. Doubtful only because it is short and hidden in the step on maxTokens: attention is explained and run with two questions that differ in one word, and the context window has this model's numbers and what follows from them; layers and heads are not there."
+    },
+    {
+      "topic": "First app with ChatClient",
+      "before": "covered",
+      "now": "covered",
+      "where": "01-why-ai.md: Worked example: one call, line by line; Your turn: connect /ask to the model; Your turn: the right model",
+      "why": "Checked at random: read again, nothing was lost."
+    },
+    {
+      "topic": "ChatModel, changing provider, several models in one app",
+      "before": "partly",
+      "now": "covered",
+      "where": "18-production.md: A second model, and a kind sentence; 01-why-ai.md: What it costs, how long it takes, and where it runs; 16-evaluation.md: Your turn: a judge for every answer",
+      "why": "Doubtful: a second model built in code runs beside the first and takes over when it fails, and four settings change the provider; but in the lab both names lead to the same model, and the starters of other providers are only named."
+    },
+    {
+      "topic": "Local models with Ollama",
+      "before": "elsewhere",
+      "now": "partly",
+      "where": "01-why-ai.md: What it costs, how long it takes, and where it runs; 20-live.md: Go deeper: from a lab to a lobby",
+      "why": "Was elsewhere. Doubtful, close to covered: install, pull, the settings and the author's own times and mistakes are there, but only for the learner's own computer; no local model runs in the lab (the author says covered)."
+    },
+    {
+      "topic": "Roles, system prompts and prompt templates",
+      "before": "covered",
+      "now": "covered",
+      "where": "02-prompts.md: Messages have roles; Your turn: Atlas's system prompt; Your turn: explain any exhibit",
+      "why": ""
+    },
+    {
+      "topic": "Prompt techniques: examples in the prompt, step by step reasoning, self-check",
+      "before": "partly",
+      "now": "covered",
+      "where": "02-prompts.md: Show it an example; 03-options.md: A model that thinks first; 19-agents.md: Your turn: review and rewrite",
+      "why": "Two examples in the prompt and a sum step by step are run with and without them and counted; the check of the model's own text is the review loop, which is a task."
+    },
+    {
+      "topic": "Options: temperature and a token limit",
+      "before": "covered",
+      "now": "covered",
+      "where": "03-options.md: Temperature: how adventurous the model is; maxTokens: a ceiling on length and cost; Your turn: steady and short",
+      "why": ""
+    },
+    {
+      "topic": "Reasoning models and reasoning effort",
+      "before": "missing",
+      "now": "covered",
+      "where": "03-options.md: A model that thinks first",
+      "why": "The learner runs one sum with none and with low, sees wrong answers become right, and gets the price of four levels and three traps; there is no task."
+    },
+    {
+      "topic": "Streaming answers",
+      "before": "covered",
+      "now": "covered",
+      "where": "04-streaming.md: Your turn: stream the answer; Your turn: token events and a done event",
+      "why": ""
+    },
+    {
+      "topic": "Structured output into Java records",
+      "before": "covered",
+      "now": "covered",
+      "where": "05-structured.md: Your turn: plan a tour; Your turn: suggest three exhibits; Go deeper: native JSON mode, validation and retries",
+      "why": ""
+    },
+    {
+      "topic": "When the provider fails: retries, timeouts, rate limit errors, error handler, second model",
+      "before": "missing",
+      "now": "covered",
+      "where": "18-production.md: Break it on purpose; A second model, and a kind sentence",
+      "why": "The learner breaks the model with a short timeout and with a provider that answers 429, sees the four calls and the growing pauses, and gets a second model, then a kind sentence with status 503; there is no task, and the error handler is a try and catch in one given class."
+    },
+    {
+      "topic": "Conversation memory, one per user",
+      "before": "covered",
+      "now": "covered",
+      "where": "06-memory.md: Your turn: one session per visitor; Ria and Sam; Your turn: compact long sessions",
+      "why": ""
+    },
+    {
+      "topic": "Memory kept in a database",
+      "before": "partly",
+      "now": "partly",
+      "where": "06-memory.md: Where sessions live",
+      "why": "Doubtful, close to covered: starter, driver, tables, the setting and the author's own table after a restart are there, but only for the learner's own computer; in the lab every conversation lives in memory (the author says covered)."
+    },
+    {
+      "topic": "Tool calling, with tool context, errors and direct return",
+      "before": "covered",
+      "now": "covered",
+      "where": "07-tools.md: Your turn: the opening hours; Go deeper: what else tools can do; 08-tool-safety.md: Your turn: the right visitor; When a request breaks the rules",
+      "why": ""
+    },
+    {
+      "topic": "A person approves before a tool acts",
+      "before": "covered",
+      "now": "covered",
+      "where": "08-tool-safety.md: Propose, then decide; Your turn: no booking without a yes",
+      "why": "Checked at random: read again, nothing was lost."
+    },
+    {
+      "topic": "Advisors: built-in ones and your own",
+      "before": "covered",
+      "now": "covered",
+      "where": "09-advisors.md: Your turn: a token meter; Your turn: answer in the visitor's language",
+      "why": ""
+    },
+    {
+      "topic": "Your app as an MCP server",
+      "before": "covered",
+      "now": "covered",
+      "where": "10-mcp.md: Your turn: switch on the MCP server; Your turn: offer the museum's tools; The newest generation: one request is enough",
+      "why": "Checked at random: read again, nothing was lost; the newest generation without a session is there too, as the author's own run."
+    },
+    {
+      "topic": "Your app as an MCP client",
+      "before": "elsewhere",
+      "now": "covered",
+      "where": "10-mcp.md: The other side: Spring AI as an MCP client",
+      "why": "Was elsewhere: the learner runs a given client that connects to their own server, and its model uses the museum's tools beside one of its own; there is no task, and the client starter is only shown."
+    },
+    {
+      "topic": "Embeddings and search by meaning",
+      "before": "covered",
+      "now": "covered",
+      "where": "11-embeddings.md: Your turn: cosine similarity in Java; Your turn: the nearest exhibit; 12-vector-store.md: Your turn: search by meaning",
+      "why": ""
+    },
+    {
+      "topic": "A real vector database (Qdrant, pgvector)",
+      "before": "partly",
+      "now": "partly",
+      "where": "12-vector-store.md: Real searches, one honest miss, and a real database; Go deeper: real vector databases",
+      "why": "Doubtful, close to covered: pgvector with Docker, the starter, the settings, the author's result and the trap of double rows are there, but only for the learner's own computer; in the lab every search uses SimpleVectorStore, and Qdrant is only a name (the author says covered)."
+    },
+    {
+      "topic": "Reading documents, chunking and metadata",
+      "before": "covered",
+      "now": "covered",
+      "where": "13-etl.md: Your turn: read the cards; Your turn: split and load; Search in one card only",
+      "why": ""
+    },
+    {
+      "topic": "Loading PDF and Word files",
+      "before": "partly",
+      "now": "partly",
+      "where": "13-etl.md: Extract, transform, load; Worked example: the Markdown reader; Go deeper: ETL in production",
+      "why": "Doubtful: for a PDF the dependency, one line of code and the author's output are there, but only for the learner's own computer; Word is a table row and one sentence (the author says covered)."
+    },
+    {
+      "topic": "RAG: answers from your own documents, with sources",
+      "before": "covered",
+      "now": "covered",
+      "where": "14-rag.md: Your turn: answer from the cards; Your turn: answers with sources",
+      "why": ""
+    },
+    {
+      "topic": "Better RAG: query rewriting, filters, re-ranking, own retriever",
+      "before": "partly",
+      "now": "covered",
+      "where": "20-live.md: Repair it: write the question out first; 13-etl.md: Search in one card only; 16-evaluation.md: Change one thing, and measure again; 14-rag.md: Go deeper: modular RAG",
+      "why": "Query rewriting, a metadata filter and re-ranking are run by the learner and measured; a retriever of your own is only an interface in one sentence, and there is no task."
+    },
+    {
+      "topic": "Semantic cache: reuse an answer for a similar question",
+      "before": "missing",
+      "now": "partly",
+      "where": "11-embeddings.md: Meaning, not words; Go deeper: dimensions, models, and what embeddings cannot do; 18-production.md: Speed",
+      "why": "The idea is explained, and the learner measures why no limit is safe for prices, but no cache is built or run, and Spring AI's SemanticCacheAdvisor has one paragraph (the author says covered)."
+    },
+    {
+      "topic": "Pictures as input",
+      "before": "covered",
+      "now": "covered",
+      "where": "15-vision.md: Your turn: a question about a photo; Your turn: which exhibit is it?",
+      "why": ""
+    },
+    {
+      "topic": "Making pictures; speech to text and text to speech",
+      "before": "partly",
+      "now": "partly",
+      "where": "15-vision.md: Go deeper: more than pictures",
+      "why": "The lowest kind of partly, as before the repair: one sentence with the names of the three interfaces and what each is for; nothing is shown or run."
+    },
+    {
+      "topic": "Evaluation: a golden set and a model as judge",
+      "before": "covered",
+      "now": "covered",
+      "where": "16-evaluation.md: Your turn: measure retrieval; Your turn: a judge for every answer",
+      "why": ""
+    },
+    {
+      "topic": "Automated tests for AI code: JUnit, a fake model, Testcontainers",
+      "before": "partly",
+      "now": "covered",
+      "where": "09-advisors.md: Test it without a model",
+      "why": "Three JUnit tests with a fake model run in the lab, and one is made to fail on purpose; the learner writes none, and Testcontainers is explained but not run."
+    },
+    {
+      "topic": "Guardrails, prompt injection, moderation",
+      "before": "covered",
+      "now": "covered",
+      "where": "17-guardrails.md: Two quiet attacks; Your turn: a length limit; Your turn: a privacy guard; The guards at work, and their limits",
+      "why": "Nothing was lost; moderation models are still only named."
+    },
+    {
+      "topic": "Metrics for calls and tokens",
+      "before": "covered",
+      "now": "covered",
+      "where": "18-production.md: Your turn: expose the metrics; The meter, all day",
+      "why": "Checked at random: read again, nothing was lost."
+    },
+    {
+      "topic": "Traces and dashboards (Prometheus, Grafana, Jaeger)",
+      "before": "partly",
+      "now": "partly",
+      "where": "18-production.md: Metrics: watching Atlas all day; Go deeper: running AI in production",
+      "why": "As before the repair: one sentence names Prometheus and Grafana, and two say what a span is; Jaeger is not named, nothing is traced, and no dashboard is shown."
+    },
+    {
+      "topic": "Workflow patterns: routing, chaining, parallel, review loop",
+      "before": "covered",
+      "now": "covered",
+      "where": "19-agents.md: The patterns; Your turn: route to the right desk; Your turn: review and rewrite",
+      "why": "Checked at random: read again, nothing was lost; chaining and parallel calls are still only a table and a paragraph."
+    },
+    {
+      "topic": "Agents that choose their own steps, agent graphs, subagents",
+      "before": "partly",
+      "now": "covered",
+      "where": "19-agents.md: Let the model choose the steps; Go deeper: when to build an agent",
+      "why": "The learner runs an agent with four tools, one of them a subagent, and sets a limit on its calls; agent graphs have one paragraph, and there is no task."
+    }
+  ]
+}

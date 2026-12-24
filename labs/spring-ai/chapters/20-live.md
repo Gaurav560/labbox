@@ -428,7 +428,7 @@ question about the exhibit to the golden set too, to prove that its card is foun
 :::step{type=deep-dive title="Go deeper: from a lab to a lobby"}
 **Atlas on your own computer.** Chapter 1 showed the lines for `application.properties`. Now Atlas needs one more, the model for the embeddings:
 `spring.ai.openai.embedding.model=text-embedding-3-small` with your own OpenAI key. With Ollama it can be `embeddinggemma`, after
-`ollama pull embeddinggemma` (621 MB).
+`ollama pull embeddinggemma` (622 MB).
 
 With OpenAI's model your limit of 0.35 stays right, because it is the model behind `ai-embed`. With another model it does not. We ran the golden set of
 chapter 16 with `embeddinggemma`. For 14 of the 15 questions the right card was among the first three. But the five questions that no card can answer

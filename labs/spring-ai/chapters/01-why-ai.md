@@ -151,9 +151,9 @@ spring.ai.openai.chat.model=gpt-4o
 both variables set: the gateway's address, and a key that works only at the gateway, only for you, only in this
 course. The third line names the **model**. Hold that thought: it is not right yet.
 
-(In older projects, and in many articles, this property is called `spring.ai.openai.chat.options.model`. Spring AI 2.1
-marks that longer name as deprecated: it still works today, and it will be removed one day, so new code uses the short
-one.)
+(In older projects, and in many articles, this property is called `spring.ai.openai.chat.options.model`. Since Spring AI
+2.0 that longer name is marked as deprecated: it still works today, and it will be removed one day, so new code uses the
+short one.)
 :::
 
 :::step{type=example title="Worked example: one call, line by line" file="01-why-ai/src/main/java/com/atlas/AskController.java" line="14"}

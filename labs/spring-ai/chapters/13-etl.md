@@ -12,7 +12,7 @@ A printing press works the same way, in stages: the text is set in pieces of typ
 a mistake at any stage shows on every copy.
 
 :::photo{src="/lesson-images/spring-ai/printing-press.webp" alt="Two old wooden hand printing presses side by side in a museum room, with a wooden statue on the wall between them" credit="Riopelle" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Museum_Plantin-Moretus_Printing_Press.jpg"}
-The two oldest printing presses in the world, built around 1650, in the Plantin-Moretus Museum, Antwerp.
+The two oldest printing presses in the world, about 400 years old, in the Plantin-Moretus Museum, Antwerp.
 :::
 
 :::mission

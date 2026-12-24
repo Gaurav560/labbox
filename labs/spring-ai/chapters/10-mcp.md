@@ -364,9 +364,9 @@ that want MCP features beyond plain tools, such as progress notifications or ask
 copy. `STATELESS` and `MODERN` servers keep no session, and scale behind a load balancer like any REST API.
 
 **Security.** The endpoint `/mcp` asks nobody for a password: whoever can reach it can list the tools and call them. An MCP
-server is an API that models call on someone's behalf, so protect it like one. Use HTTPS and OAuth2 for remote servers (the
-community project MCP Security adds both to Spring AI, on top of Spring Security), give each client the fewest tools it
-needs, and remember that a tool's description is read by a model: never put instructions there that you would not want a
+server is an API that models call on someone's behalf, so protect it like one. Use HTTPS and OAuth2 for remote servers. (HTTPS
+comes from the server, or from the proxy in front of it. OAuth2 for Spring AI comes from the community project MCP Security, on top
+of Spring Security.) Give each client the fewest tools it needs, and remember that a tool's description is read by a model: never put instructions there that you would not want a
 model to follow.
 :::
 
