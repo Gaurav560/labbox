@@ -37,7 +37,10 @@ def ask(name: str, args) -> bool:
 def run(task: str, max_steps: int = MAX_STEPS, confirm=None, dry_run: bool = False) -> str:
     messages = [{"role": "system", "content": notes.system_prompt(SYSTEM)}, {"role": "user", "content": task}]
     for step in range(1, max_steps + 1):
-        reply = llm.chat(context.trim(messages, BUDGET), tools.schemas())
+        sent = context.trim(messages, BUDGET)
+        if len(sent) < len(messages):
+            print(f"  ({len(messages) - len(sent)} of {len(messages)} messages left out)", file=sys.stderr)
+        reply = llm.chat(sent, tools.schemas())
         show(step, reply)
         if not reply.get("tool_calls"):
             return reply["content"]

@@ -1,0 +1,369 @@
+{
+ "lab": "agent-from-scratch",
+ "chapters": [
+  {
+   "id": "the-loop",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "From memory: DeepLearning.AI, AI Agents in LangGraph, lesson 1 (a ReAct agent from scratch), and Thorsten Ball, How to Build an Agent. As clear as both, and it runs several tool calls of one reply, which the first does not. Thinner in one place: nothing on what to do with the facts already found when the limit is reached.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/03-the-loop.md:80",
+     "quote": "The tools' descriptions are in `tools.SCHEMAS`",
+     "what_happens": "I wrote llm.chat(messages) and forgot the schemas. Check gave PASS for both tasks (\"Three model calls, two tools, one answer ...\"). With the real model the same agent answered in one step: \"I don't have lookup tools available in this chat\". The learner is told that an agent without tools is finished.",
+     "fix": "Let the check's pretend model ask for a tool only when the request carries both schemas, or refuse with: pass tools.SCHEMAS to llm.chat on every call."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/03-the-loop.md:81",
+     "quote": "it starts with the system message and the task",
+     "what_happens": "A list that starts with only the task passes, so an agent without its role, its date and its rules counts as right.",
+     "fix": "Look at the first message of the first request: role system, content SYSTEM."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/03-the-loop.md:77",
+     "quote": "text of the first reply that asks for none.",
+     "what_happens": "\"if reply.get('content'): return reply['content']\" passes. A real reply can hold words and tool calls together; this code then stops and never runs the tools.",
+     "fix": "Add one scripted reply that has both, and one sentence in the lesson: the tool calls decide, not the text."
+    },
+    {
+     "kind": "broken",
+     "severity": "low",
+     "where": "chapters/03-the-loop.md:63",
+     "quote": "if places[stop - 1] == \"camp\":",
+     "what_happens": "The example crashes with IndexError when the road has fewer places than the limit, for example drive([\"village\", \"bridge\"]). A curious learner tries exactly that.",
+     "fix": "for stop, place in enumerate(places[:max_stops], start=1): if place == \"camp\": ..."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-the-loop.md:42",
+     "quote": "Each round is chapter 2's round.",
+     "what_happens": "The form of a tool message (role, tool_call_id, content) is nowhere in this chapter. Someone who comes back after a week has to search for it.",
+     "fix": "Name the step (chapter 2, One round trip) or repeat that one line."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-the-loop.md:123",
+     "quote": "If there is still no answer after that, it returns this text",
+     "what_happens": "Everything the agent found in six steps is thrown away, and the chapter does not say that this is the simplest choice.",
+     "fix": "One line in Go deeper: many agents make one last call without tools, so the model answers with what it has."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 9
+   },
+   "tasks": [
+    {
+     "id": "agent_loop",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "step_limit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "agent_loop, step_limit",
+    "what": "A while loop with a private helper, keyword arguments, a new list on each round and the reply appended before the test for tool calls. Eight more styles as well: from llm import chat, recursion, for with else, the reply rebuilt field by field, with and without content, a name field in the tool message, FUNCTIONS called directly, the answer stripped.",
+    "accepted": true,
+    "message": "Three model calls, two tools, one answer, and two tools at once when the model asks. That loop is the agent."
+   },
+   "wrong_answer": {
+    "task": "agent_loop",
+    "what": "Runs only the first tool call of a reply. (14 other mistakes were refused too, with messages that name the cause, such as an off by one range, the constant used in place of the argument, results without their call, a missing return. The three that pass are listed under problems.)",
+    "refused": true,
+    "message": "Not yet: One reply can ask for several tools at once: run every call, one tool message each.",
+    "helps": true
+   }
+  },
+  {
+   "id": "context-and-memory",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "OpenAI cookbook, short-term memory with sessions (trims by whole turns that begin at the user's message, and also summarises); LangChain's trim_messages guide (start_on=\"human\"); from memory, Anthropic, Effective context engineering for AI agents. Thinner: no summary is ever built, trimming is never seen at work in the agent, and the question can be cut, which the first two prevent.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/05-context-and-memory.md:57",
+     "quote": "The newest unit is always sent, even if it is over the budget all by itself. Without it, the model would not see the question.",
+     "what_happens": "True only for the first call. agent.run makes a new list for each task: system, question, then calls and results. From the second call on, the newest unit is a call with its results, and the question is the first thing that trim cuts. With the finished code and the chapter's own BUDGET of 3,000 I asked: \"For every day from 5 to 11 December 2026, how many of each kind of gear are free? Which day has the most ropes?\" The model asked for 35 stock checks. The second request held no user message at all, and Gearlog printed a table and never said which day has the most ropes. With a trim that also keeps the question, the same model answered both halves. Check refuses that better trim (\"in their old order and without a hole\"), and its own message for a missing newest unit repeats the mistake (\"it holds the question\"). Quick check 1 treats the loss as harmless. The same trim is in chapters 6, 7 and 8. The course's short questions stay far below the budget, so nobody notices here; in an agent with long tool results it happens on the second or third step.",
+     "fix": "Always send the newest message from the user as well, and count it, like the system message. Change lines 34 to 35, 57 to 58 and 74 to 77, the table, the check with its message, and context.py in chapters 6 to 8. Say why: without it the agent forgets what it was asked."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/05-context-and-memory.md:124",
+     "quote": "together with the ones that are there already, so that `load()` finds them all",
+     "what_happens": "The check never saves two different notes. A remember() that replaces the file with only the newest note passes. So does one that opens the file with \"a\": after a second note load() stops with JSONDecodeError: Extra data. The most likely beginner bug is praised, and the ROPE-07 warning is lost as soon as another note is saved.",
+     "fix": "Save two different notes in the check and compare load() with both."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-context-and-memory.md:60",
+     "quote": "`agent.py` now sends `context.trim(messages, BUDGET)` on every call",
+     "what_happens": "The learner never sees the agent trim anything. The only command works on an invented list, so what the model gets before and after stays abstract.",
+     "fix": "One command with a small budget, then lab requests --last, or a print of the roles that were sent."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-context-and-memory.md:96",
+     "quote": "Long-term memory for an agent is simpler than it sounds:",
+     "what_happens": "When ROPE-07 is repaired, nothing in Gearlog can take the note back. The question comes up at once, and the only answer is half a sentence in Go deeper (\"let people review and delete them\").",
+     "fix": "Say how to correct a note: edit memory/notes.json, or write a forget tool as an extra."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 8
+   },
+   "tasks": [
+    {
+     "id": "trim_context",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "notes_memory",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "trim_context, notes_memory",
+    "what": "trim that counts down what is left of the budget over slices of units(messages); another that moves a start index back and returns the given list when everything fits. Notes with a fixed folder name, pathlib, indent and ensure_ascii=False, and a prompt that ends with a line break.",
+    "accepted": true,
+    "message": "The system message always stays, the newest turns fit the budget, and no tool result is cut from the call that asked for it."
+   },
+   "wrong_answer": {
+    "task": "notes_memory",
+    "what": "remember() forgets to load the old notes first, so each new note replaces all earlier ones. (For trim_context all eight mistakes I tried were refused with very good messages: message by message, a hole, the system message not counted, the newest unit lost, the wrong order, the oldest first, popping from the agent's list or from a copy. A ninth, >= in place of >, which drops a unit that fits exactly, passes.)",
+    "refused": false,
+    "message": "PASS: A new session started knowing that ROPE-07 must not be issued. Memory is a file and a prompt.",
+    "helps": false
+   }
+  },
+  {
+   "id": "asking-before-acting",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "From memory: LangChain's and LangGraph's human in the loop guides (approve, edit, reject) and the human in the loop lesson of DeepLearning.AI, AI Agents in LangGraph. More convincing than both on why a rule in the prompt is not enough, because it measures it (9 of 10, then 30 runs on the words of a no). Thinner on changing a call before saying yes.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/06-asking-before-acting.md:155",
+     "quote": "A dry run shows what Gearlog would write, and writes nothing.",
+     "what_happens": "remember writes too, but it is not in WRITES, so the gate lets it through. With the finished code I ran agent.run(\"Note for the future: oxygen set OXY-02 is empty, never issue it.\", dry_run=True): the note was in memory/notes.json afterwards, nobody was asked, and Gearlog said \"Noted\". The mission (line 10) promises a gate \"in front of every tool that writes\". Chapter 5, line 115, calls this very tool risky, because a planted note speaks to every later session. Chapters 6 to 8 never say why it stays outside.",
+     "fix": "Put remember into WRITES (tools.py, line 56 of the lesson, the check), or say plainly that notes are not gated, why, and that a dry run still saves them."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/06-asking-before-acting.md:103",
+     "quote": "`gate()` returns JSON **text**, not a dictionary: it takes the place of a tool's result.",
+     "what_happens": "A learner who returns the bare sentence instead of JSON text reads: \"Not yet: the check stopped with JSONDecodeError: Expecting value: line 1 column 1 (char 0)\". That speaks about the check, not about the code. (A dictionary gets a very good message.)",
+     "fix": "Catch it and say: gate() returned text that is not JSON; wrap it as {\"error\": ...} with json.dumps."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/06-asking-before-acting.md:158",
+     "quote": "the model gets the four fields from the table, as JSON text, with exactly the note that you see there.",
+     "what_happens": "Two different mistakes, the arguments left as raw text and a note in other words, get the same message: \"Tell the model what would have happened, and what to say about it.\" It does not say which of the four fields is wrong.",
+     "fix": "Name the first field that differs, with what was expected and what came."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/06-asking-before-acting.md:67",
+     "quote": "with the name of the tool that was asked for",
+     "what_happens": "The error text copied from the table, with reserve_gear fixed in it, passes. After a no to log_callout the model is then told that a reservation was refused, in the chapter about the words of a no.",
+     "fix": "Say no to a log_callout as well in the check."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/06-asking-before-acting.md:67",
+     "quote": "the person says no, or there is nobody to ask",
+     "what_happens": "With nobody at the keyboard Gearlog told me that the quartermaster had declined, though nobody was asked. Lines 136 to 145 warn about just that: words that send a person looking in the wrong place.",
+     "fix": "A second text for \"nobody was asked\", or one sentence that says both cases share a text to keep the code short."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 14
+   },
+   "tasks": [
+    {
+     "id": "confirm_writes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "dry_run",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "confirm_writes, dry_run",
+    "what": "The test turned round (if name in WRITES), the texts in constants, a private helper that dumps named fields in another order with indent, json.loads in place of parsed, callable(confirm). A second one with the no first and a dictionary filled line by line.",
+    "accepted": true,
+    "message": "No yes, no write: the model can ask for anything, and your code decides what happens."
+   },
+   "wrong_answer": {
+    "task": "confirm_writes",
+    "what": "A missing confirm function lets the write run (if confirm is None or confirm(...)).",
+    "refused": true,
+    "message": "Not yet: With no confirm function at all, nothing may be written: the safe default is no.",
+    "helps": true
+   }
+  },
+  {
+   "id": "seeing-and-testing",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "From memory: PydanticAI's testing guide (TestModel, FunctionModel) and the tracing guides of LangSmith and OpenTelemetry. Running the learner's tests on planted bugs goes further than those. The trace is thinner: one file that keeps one run.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/07-seeing-and-testing.md:59",
+     "quote": "the milliseconds of all events together, as a whole number",
+     "what_happens": "Code written from this sentence, sum(e[\"ms\"] for e in events), stops in the terminal and in Check with KeyError: 'ms', because the task event has no ms. The message names the key and the line, not the reason.",
+     "fix": "Write: the milliseconds of all model and tool events together (the task event has none)."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/07-seeing-and-testing.md:159",
+     "quote": "runs `fresh()` around every test in this file.",
+     "what_happens": "fresh() deletes state/ and memory/ in the folder where Gearlog keeps its real records. I booked two ropes and saved the ROPE-07 note, ran the lesson's pytest command, and both were gone. The lesson does not say so, and a chapter about testing hands the learner tests that wipe the data of the program they test.",
+     "fix": "Let each test work in its own folder (monkeypatch.chdir to tmp_path with a copy of data/, or store.STATE and notes.NOTES pointed at tmp_path). At the least, warn before the command."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/07-seeing-and-testing.md:177",
+     "quote": "the error reached the model, and the books hold exactly the 2 new stretchers",
+     "what_happens": "A test that only compares the final answer passes. So does a stop test that never counts the calls (line 178 asks for \"not once more\"). Check says: \"Your tests pass on Gearlog and fail on both planted bugs\". What the table demands is never tested, in the chapter that says a test which passes whatever the code does proves nothing.",
+     "fix": "Plant three more bugs: an error whose text never reaches the model, a booking that is not written or written twice, and a loop that makes one call too many before it gives up."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/07-seeing-and-testing.md:40",
+     "quote": "`start()` (written) records it when a run begins, and empties the file first",
+     "what_happens": "The story asks what Gearlog did when it \"booked the wrong ropes yesterday\" (line 2), and line 8 promises that the trace answers this. It cannot: I ran a booking, then the question Hello, and the booking was no longer in trace.jsonl. The flight recorder is wiped at every take-off, and the lesson does not say that this is a simplification.",
+     "fix": "One file per run with the date and time in its name, or a run id on each line and no emptying. Or say in one sentence that only the last run is kept, and change the story."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-seeing-and-testing.md:51",
+     "quote": "`summary()` turns the trace into the five numbers you look at first:",
+     "what_happens": "When one number is wrong, Check repeats the whole list (\"summary(): model events, tool events, tool results with an error, ...\") and says neither which one nor what it expected.",
+     "fix": "Name the number, with expected and got."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/07-seeing-and-testing.md:57",
+     "quote": "A result is JSON text, as `run_tool` made it",
+     "what_happens": "Looking for the word error in the raw text passes. A good result that only mentions the word would be counted as an error.",
+     "fix": "Put the word error into a normal field of one good result in the check."
+    },
+    {
+     "kind": "broken",
+     "severity": "low",
+     "where": "starter/07-seeing-and-testing/tracelog.py:30",
+     "quote": "def summary(path: str = PATH) -> dict:",
+     "what_happens": "The default is fixed when the file is loaded. In a test of my own, after fresh() had moved PATH, tracelog.summary() still read the old trace.jsonl: 1 step instead of 2.",
+     "fix": "path: str | None = None, and read(path or PATH) inside; the same for read()."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "step_trace",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "scripted_tests",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "step_trace, scripted_tests",
+    "what": "Counters in one loop with int() in place of round(), the time last and not rounded, or as text; a scripted model that uses an index and deepcopy, or an iterator with next(); tests with a named yes function, the default limit, exactly three replies, the new bookings compared row by row, and an endless model written by hand.",
+    "accepted": true,
+    "message": "Your tests pass on Gearlog and fail on both planted bugs, with no network and no cost."
+   },
+   "wrong_answer": {
+    "task": "scripted_tests",
+    "what": "test_recovers_from_an_error only compares the final answer: nothing about the error, nothing about the books. (Empty tests, a missing test, no copy of the messages, no confirm function and a model that crashes when its script is over were all refused.)",
+    "refused": false,
+    "message": "PASS: Your tests pass on Gearlog and fail on both planted bugs, with no network and no cost.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "What a learner has to do works. All 13 lesson commands ran and printed what the lesson shows, almost word for word; all 8 tasks passed on the first try from the lesson alone; 17 other right answers in very different styles were all accepted. Chapter 6's measured experiment, a rule in the prompt that fails 9 times in 10, beats most courses on the subject.",
+ "weakest_thing": "Chapter 5's trim cuts the person's question first, and the lesson says the opposite. Next: checks that say PASS to broken work (tools never offered to the model, notes that overwrite each other, tests that prove nothing about the books).",
+ "world_class": "almost",
+ "why": "The lessons are clear, honest and measured, and no right answer that follows the task text was refused. It is not world class yet because four things it teaches or promises are not true of the finished code: the question can be trimmed away, a dry run still saves notes, the trace forgets yesterday, and running the tests erases the team's records. All are small repairs, and after them it would be."
+}

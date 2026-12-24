@@ -1,11 +1,20 @@
 """Chapter 1: llm.chat() as a plain HTTP call (body, header, usage, errors), and a conversation kept in a list."""
+import httpx
 import r
 from conftest import Reply, scripted
 
+FILES = ("llm", "converse")  # the learner's files, loaded before the check begins
 ACCIDENTS = (KeyError, IndexError, TypeError, AttributeError)  # errors of code that read an error reply like an answer
 
 
-def test_first_call(fake):
+def test_first_call(fake, monkeypatch):
+    waits, send = [], httpx.HTTPTransport.handle_request
+
+    def handle_request(self, request):
+        waits.append((request.extensions.get("timeout") or {}).get("read"))  # seconds until httpx gives up; None is never
+        return send(self, request)
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle_request)
+
     def check():
         import llm
         llm.USAGE.update({"prompt_tokens": 0, "completion_tokens": 0})
@@ -13,7 +22,7 @@ def test_first_call(fake):
         reply, trouble = r.attempt(llm.chat, [{"role": "user", "content": "What do we carry a casualty in?"}])
         if not fake.chat_requests:
             if trouble and not fake.refused and "Connect" in trouble:
-                trouble += ". Take the address from os.environ[\"OPENAI_BASE_URL\"]"
+                trouble += " Take the address from os.environ[\"OPENAI_BASE_URL\"]."
             return r.failed("first_call", trouble or "llm.chat() sent nothing to the model. POST the body to OPENAI_BASE_URL + "
                             "\"/chat/completions\".")
         body = fake.chat_requests[0]
@@ -26,6 +35,10 @@ def test_first_call(fake):
                             "Bearer check-key", fake.headers[0].get("authorization"))
         if trouble:
             return r.failed("first_call", trouble)
+        if waits and not 10 <= (waits[0] or 0) <= 60:
+            return r.failed("first_call", "Wait for the reply, but at most 60 seconds: timeout=60. When you give no time, httpx gives up "
+                            "after 5 seconds without a sign of life, and a model can take longer than that to answer.",
+                            "a wait of 60 seconds", "a wait without an end" if waits[0] is None else f"a wait of {waits[0]:g} seconds")
         if not isinstance(reply, dict) or reply.get("content") != "A Bauman stretcher.":
             return r.failed("first_call", "Return the message inside the reply's first choice: a dict with role and content.",
                             {"role": "assistant", "content": "A Bauman stretcher."}, reply)

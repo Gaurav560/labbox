@@ -244,7 +244,7 @@
   {
    "where": "chapters/01-one-call.md:106; chapters/01-one-call.md:177; chapters/02-first-tool.md:113; chapters/02-first-tool.md:175; chapters/03-the-loop.md:75; chapters/03-the-loop.md:121; chapters/04-many-tools.md:121; chapters/04-many-tools.md:199",
    "was": "The steps printed the answer line by line (httpx.post(...), the whole loop as pseudo-code, the full schema of check_stock).",
-   "now": "Goal, names, cases that must work and what you will see. The technique is shown before on something else: a GET, the schema of road_status, a drive with a limit of stops, the decorator announce.",
+   "now": "Goal, names, cases that must work and what you will see. The technique is shown before on something else: a GET, the schema of road_status, a dice that is rolled only so many times (in round 1: a dice that is rolled only so many times (in round 1: a dice that is rolled only so many times (in round 1: a dice that is rolled only so many times (in round 1: a dice that is rolled only so many times (in round 1: a dice that is rolled only so many times (in round 1: a drive with a limit of stops)))))), the decorator announce.",
    "kind": "task"
   },
   {
@@ -276,6 +276,258 @@
    "was": "Hints for old starter code (\"a dry run is still written\"), old answers in the examples.",
    "now": "Hints fit the starters and climb; examples are new captures; minutes 340 to 380, because the lessons explain more.",
    "kind": "other"
+  },
+  {
+   "where": "context.py:25 in chapters 5 to 8 (starter and solution; in chapter 5 the learner writes it); tests/context-and-memory/test_ch05.py:43; chapters/05-context-and-memory.md:31, :61, :108, :356; lab.yaml (hints and example of trim_context)",
+   "was": "trim() always kept the newest unit and cut the question first, as soon as the first tool result was in the list. The lesson said the opposite, Check refused a trim that keeps the question, and quick check 1 called the loss harmless.",
+   "now": "trim() always sends the system message, the last message from the user (both count towards the budget) and the newest unit, then as many older units as fit. The chapter begins with an experiment (lost_question.py) that shows the loss: in 0 of 20 runs did the agent answer the second half of the question, in 2 of 20 it booked ropes for an invented mission, and with the question it was right in 3 of 3. The walk (playing table with the real sizes), the task with its six cases, the output, the quick check, the recap, the hints and the example are new. Check tries four conversations with budgets in steps of seven tokens, from more than enough down to about 41, accepts eight different right ways and refuses seventeen wrong ones, the old trim among them, each with its reason.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "tests/context-and-memory/test_ch05.py:148; chapters/05-context-and-memory.md:305",
+   "was": "Check saved only one note, so a remember() that replaces the file, or one that opens it with \"a\", passed.",
+   "now": "Check saves two different notes and one of them twice; the message says that the second note has replaced the first, or that the file now holds two lists. The task has a command without a model that shows both notes.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "agent.py:33 in chapter 5 (:42 in 6, :46 in 7 and 8); chapters/05-context-and-memory.md:151",
+   "was": "The learner never saw the agent trim anything.",
+   "now": "agent.py prints \"(2 of 6 messages left out)\" when the model gets less than the whole list, and the new step \"A budget that is too small\" runs the agent with 250 tokens: it goes round in circles until the step limit (8 of 8 runs), with 330 it finishes (3 of 3). The command adds \"Ask for one tool at a time.\" to the system message, and the step says why: without it the model asks for both tools at once in some runs, and then there is nothing to cut. It ends with lab requests --last.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-context-and-memory.md:281",
+   "was": "Nothing said how a note that is no longer true can be corrected.",
+   "now": "A paragraph: a person deletes the line in memory/notes.json; a tool forget(note) is offered as an extra.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "tests/the-loop/test_ch03.py:31; chapters/03-the-loop.md:89; lab.yaml (third hint of agent_loop)",
+   "was": "An agent that never sends tools.SCHEMAS passed.",
+   "now": "Every request must carry both descriptions. The message: \"The model can only ask for tools that it was told about, and each call stands alone. Pass tools.SCHEMAS to llm.chat on every call, as its second argument.\" The task says it as well.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/the-loop/test_ch03.py:35; tests/first-tool/test_ch02.py:66; tests/common/r.py:70",
+   "was": "A list without the system message passed (in chapter 2 too).",
+   "now": "The first request must begin with the system message and the question, in both chapters.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/the-loop/test_ch03.py:61; chapters/03-the-loop.md:51; chapters/02-first-tool.md:178 and :213",
+   "was": "Code that returns as soon as a reply holds text passed, although a reply can hold words and a tool call.",
+   "now": "One scripted reply has both; the lesson says that the tool call decides, not the text. The same in chapter 2.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-the-loop.md:64",
+   "was": "The example drive() crashed with an IndexError on a short road.",
+   "now": "Another example, roll_a_six(max_rolls): a dice that is rolled at most so many times. It has no list that can be too short.",
+   "kind": "broken",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-the-loop.md:42",
+   "was": "The form of a tool message stood only in chapter 2.",
+   "now": "The step names chapter 2's step \"One round trip\" and repeats the line {\"role\": \"tool\", \"tool_call_id\": ..., \"content\": ...}.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-the-loop.md:332",
+   "was": "Nothing said that everything found is thrown away at the step limit.",
+   "now": "Go deeper says that this is the simplest way, and that many agents make one last call without tools.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "tools.py:69 in chapters 6 to 8 (starter and solution); chapters/06-asking-before-acting.md:56, :69 and :182; tests/asking-before-acting/test_ch06.py:9",
+   "was": "\"A dry run writes nothing\" was false for remember: the note was saved and nobody was asked.",
+   "now": "remember is in WRITES. A person now sees each note before it is saved, and a dry run saves none. The lesson says why the tool belongs there, and a second dry run ends with python notes.py, which prints []. Check looks at all three writing tools.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "tests/asking-before-acting/test_ch06.py:56; chapters/06-asking-before-acting.md:110",
+   "was": "The bare sentence instead of JSON text ended in \"the check stopped with JSONDecodeError\".",
+   "now": "\"For reserve_gear, gate() gave back a text that is not a JSON object. It takes the place of a tool's result, so it has the same form: put the sentence under the key \"error\" into a dictionary, and make text of that with json.dumps(...).\" The task names the bare sentence, too.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "tests/asking-before-acting/test_ch06.py:130",
+   "was": "Two different mistakes in the dry run got one vague message.",
+   "now": "The first field that is missing or wrong is named, with what was expected, what came and one sentence about it.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "tests/asking-before-acting/test_ch06.py:78",
+   "was": "An error text with the name reserve_gear fixed in it passed.",
+   "now": "The person says no to every writing tool once; the text must hold the name of the tool that was asked for.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/06-asking-before-acting.md:71",
+   "was": "\"The quartermaster said no\" is not true when nobody was asked.",
+   "now": "The lesson says that both cases share a text to keep the code short, and gives a sentence for the other case. Check accepts a text of the learner's own there.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-seeing-and-testing.md:62; tests/seeing-and-testing/test_ch07.py:24; lab.yaml (third hint of step_trace)",
+   "was": "\"The milliseconds of all events\" led to KeyError: 'ms'.",
+   "now": "\"of all model and tool events together ... (The task event has none)\". If it happens all the same, Check adds: \"The task event has no ms. Only the model events and the tool events have one.\" The same for tokens.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "test_agent.py:17 in chapters 7 and 8 (starter and solution); chapters/07-seeing-and-testing.md:199 and :208; evaluate.py:34 in chapter 8; chapters/08-gearlog.md:110",
+   "was": "The lesson's pytest command deleted the learner's state/ and memory/. The evaluation of chapter 8 did the same (found on the way).",
+   "now": "Each test works in an empty folder of its own with a copy of data/ (tmp_path and monkeypatch.chdir, explained in the table). The evaluation uses evaluation_records/. The team's records and trace stay as they are.",
+   "kind": "broken",
+   "round": 2
+  },
+  {
+   "where": "tests/seeing-and-testing/test_ch07.py:116; chapters/07-seeing-and-testing.md:219 and :242",
+   "was": "Tests that only compare the final answer, or never count the calls, passed.",
+   "now": "Eight broken copies of Gearlog instead of two: the error stops the program, never reaches the model, the booking is not written, is written twice, is made for ropes; the limit is ignored, one call too many, no message. The right one of the two tests must fail on each. The message names the copy and says where to look. A table in the lesson lists all eight, and the learner plants one of these bugs before Check.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tracelog.py:14 to 24 in chapters 7 and 8 (starter and solution); chapters/07-seeing-and-testing.md:48 and :122",
+   "was": "The trace was emptied at every run, so yesterday's booking could never be found.",
+   "now": "The file is never emptied. read() and summary() take the last run. The learner makes a booking, then asks \"Hello\", and finds the booking again with grep and date. Check refuses a record() that empties the file.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "tests/seeing-and-testing/test_ch07.py:51",
+   "was": "Check did not say which of the five numbers is wrong.",
+   "now": "The number is named, with a sentence about it, what was expected and what came.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "tests/seeing-and-testing/test_ch07.py:101; chapters/07-seeing-and-testing.md:60",
+   "was": "Looking for the word error in the raw text passed.",
+   "now": "One good result has the word in a mission (\"error drill\"); the table says that an error has the key error.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tracelog.py:19 and :32 in chapters 7 and 8 (starter and solution)",
+   "was": "The default path was fixed when the file was loaded, so a moved trace was not read.",
+   "now": "path: str | None = None, and PATH is looked up at the call.",
+   "kind": "broken",
+   "round": 2
+  },
+  {
+   "where": "tests/one-call/test_ch01.py:39; chapters/01-one-call.md:101",
+   "was": "Without a timeout chat() passed; httpx then gives up after 5 seconds, which a long answer can take.",
+   "now": "The check wants a time limit in the code, 60 seconds at most, as the task says. The lesson explains why.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/01-one-call.md:138",
+   "was": "The learner could not see before Check whether the code stops at an HTTP error.",
+   "now": "A command with a wrong key shows the 401.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "tests/first-tool/test_ch02.py:31; chapters/02-first-tool.md:123",
+   "was": "A schema whose date says nothing about its form passed, and nothing said what a wrong form does.",
+   "now": "The form must stand in the description. A command shows why: with \"5 December 2026\" the store finds three free stretchers instead of two.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-first-tool.md:137",
+   "was": "The schema task had no way to see what a model makes of it.",
+   "now": "A command sends the learner's schema and prints the tool call; with the unfinished schema it prints '{}'.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "tests/the-loop/test_ch03.py:90",
+   "was": "A loop that throws away an answer on the last allowed call passed.",
+   "now": "The model answers on call 2 of 2; the answer must come back.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-many-tools.md:175 and :233",
+   "was": "The learner could not see default values, a docstring over two lines, and three of the four rows of the error table before Check.",
+   "now": "Two commands with captured output.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "tests/gearlog/test_ch08.py:52 and :146; chapters/08-gearlog.md:82",
+   "was": "A command that takes only the first word of the question, or hands over the list, passed; so did a grader without a reason for a fail.",
+   "now": "Both are refused with the reason. A third command is typed without quotation marks, and the evaluation's grader can be tried on made-up answers before it costs tokens.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/common/conftest.py; tests/common/r.py:33 (all chapters)",
+   "was": "A harmless try-out line at the bottom of a file made right answers fail in chapters 1, 2, 3 and 5.",
+   "now": "The files are loaded before the check begins, and what a try-out line sent or wrote is forgotten. A file that cannot be loaded gets a sentence with file and line.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-the-loop.md:160 and starter/03-the-loop/instructions.py (new file, the same in the solution)",
+   "was": "No step taught how to write an agent's own instructions.",
+   "now": "Step \"Instructions the agent can work by\": the learner's own agent runs with a weak and with a better system message on the same three requests; five parts of good instructions with what happened without each (counted), how to find such sentences, a sentence of the learner's own, and what does not belong in a system message.",
+   "kind": "gap closed (a step)",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-the-loop.md:243 and starter/03-the-loop/morning_report.py (new file)",
+   "was": "Nothing said when not to build an agent.",
+   "now": "Step \"When not to build an agent\": the team's morning report as a script (0 tokens), as a fixed workflow with one model call (274 tokens) and by the agent (1,351 in, 372 out), a table for the choice, and Anthropic's own advice.",
+   "kind": "gap closed (a step)",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-context-and-memory.md:193 and starter/05-context-and-memory/summary.py (new file)",
+   "was": "Summarising old turns was one line in Go deeper.",
+   "now": "Step \"Summarise instead of dropping\": compact() next to trim() on the same conversation, 466 tokens in all, 259 trimmed, 310 with a summary (written once for 217 + 44), what the model does next with each (the same in 6 of 6 runs), then the run that went round in circles, now finished (32 of 33); and three warnings from our own runs.",
+   "kind": "gap closed (a step)",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-gearlog.md:269 and starter/08-gearlog/repeat.py (new file)",
+   "was": "Each request was evaluated once.",
+   "now": "Step \"One run is one sample\": repeat.py runs a request several times and counts. A request with a condition passed 11 of 32 runs, and in the failed ones the answer says that nothing was booked. One more sentence: 14 of 14, and the five usual requests stayed at 10 of 10.",
+   "kind": "gap closed (a step)",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-first-tool.md:243",
+   "was": "OpenAI's newer interface was named in two sentences.",
+   "now": "Step \"The same round in OpenAI's newer API\": the names side by side, the learner's own schema converted by a command, the conversation in the newer form, when to choose which, and a request for the learner's own computer. The lab's gateway does not serve that address (it answers 404), so the conversation is text only, and the step says so.",
+   "kind": "gap closed (a step)",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-gearlog.md:330",
+   "was": "How the parts are cut, and how to change the model, was a table of names.",
+   "now": "In \"What you built, and what frameworks add\": which file a change belongs into, and a command that puts the scripted model in the place of llm.chat without touching the loop.",
+   "kind": "gap closed (a step)",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -303,6 +555,30 @@
    "where": "course",
    "what": "No diagrams.",
    "why": "The brief allows none; two trace tables were added."
+  },
+  {
+   "where": "chapter 5, trim",
+   "what": "A trim with >= in place of > passes.",
+   "why": "On purpose: whether a unit that fills the budget exactly still fits is a matter of taste.",
+   "round": 2
+  },
+  {
+   "where": "chapter 5, notes",
+   "what": "Gearlog has no tool that takes a note back.",
+   "why": "It would be a new given tool with new captures in four chapters. The lesson shows how a person does it, and offers the tool as an extra.",
+   "round": 2
+  },
+  {
+   "where": "chapter 3, run",
+   "what": "At the step limit everything that was found is lost.",
+   "why": "A last call without tools would change what the task checks. Go deeper says that it is the simplest way, and names the better one.",
+   "round": 2
+  },
+  {
+   "where": "course",
+   "what": "Eleven topics of the compared courses: file tools, a sandbox, web search, saving and resuming a conversation, structured output, RAG, planning and reflection, workflow patterns, several agents, MCP, a model as judge.",
+   "why": "Each needs a chapter, a paid service or the internet, and most are courses of their own here. With reasons in coverage_after/agent-from-scratch.json, gaps_left.",
+   "round": 2
   }
  ],
  "report_was_wrong": [
@@ -323,13 +599,24 @@
   {
    "file": "the gateway's limits",
    "change": "None needed. The lessons now rely on: 60 calls a minute, 50,000 tokens a day, reset at midnight UTC, reasoning_effort none added by the gateway, and the command lab requests --last."
+  },
+  {
+   "file": "backend/app/containers.py (top_up), learners who opened chapters 5 to 8 before this release",
+   "change": "They keep the old given files next to the new lesson: context.py (an old trim in 6 to 8, no example() in 5, so summary.py stops there with an AttributeError), tools.py (remember not in WRITES), tracelog.py (the trace is emptied at every run), test_agent.py and evaluate.py (they empty state/ and memory/; repeat.py uses that evaluate.py). Their right answers still pass Check. The same decision as in round 1: replace starter files whose bytes are still those of the old starter, or tell these learners how to begin a chapter's folder afresh (not tried here: whether a deleted folder comes back by itself).",
+   "round": 2
   }
  ],
  "tests": {
   "validate": "✓ agent-from-scratch\n\n1 of 1 labs valid",
-  "test_lab": "starter 0/2 and solution 2/2 in each of the 8 chapters; \"✓ agent-from-scratch: starter fails every task, solution passes every task\" (whole lab, four times, the last time on the final files)",
-  "cmds": "whole lab twice: \"43 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 142/173 = 82%\" and \"... matched 141/173 = 82%\"; then chapters 6 and 8 once more: \"14 commands; ... matched 50/56 = 89%\". After that only words of lesson text, two hints and one check message changed, no command. Every line that differs is the model's wording, one step more or less, a time or an id. One command ends with an error on purpose (chapter 4, the kayak crash, exit 1, the same traceback as in the lesson). Check at the end of each of the 8 chapters: \"all 2 tasks pass\". Before the repair 10 of 15 commands printed something else than the lesson and chapter 3 stopped with a ValueError.",
-  "answers_tried_by_hand": "119 right and wrong answers with the lab's own checks (v1 43, v2 52, v3 24: all as wanted, after four checks were repaired because of them); 18 of them again with the platform's Check in learner machines (chapters 2, 4 and 8): all as wanted."
+  "test_lab": "whole lab, on the final code: starter 0/2 and solution 2/2 in each of the 8 chapters; \"✓ agent-from-scratch: starter fails every task, solution passes every task\"",
+  "cmds": "all 8 chapters, one at a time: 67 commands; need the real model 0 (once 1, the wrong key of chapter 1, on purpose); to look at 0; lost folder 0; shown output lines matched 251/297 = 85%. Every line that differs is the model's wording, an id, a time, the shortened address in chapter 1, one step more or less, or the letters of repeat.py. Check at the end of each chapter: \"all 2 tasks pass\". Chapter 5 was run three times, the last time after its final change (57 of 62 lines). Afterwards only words changed (chapters 3 and 6, the description in lab.yaml), no command.",
+  "answers_tried_by_hand": "194 new right and wrong answers with the lab's own checks (chapters 1 to 4: 55, 5: 39, 6: 38, 7: 48, 8: 14), and the 87 of round 1 that still apply: all as wanted, run on the final files. Each of the 16 tasks has at least three right and four wrong ones. 14 of them once more with the platform's Check in learner machines (chapters 3, 5, 6 and 7), the learner's own wrong answers among them: all as wanted.",
+  "round1": {
+   "validate": "✓ agent-from-scratch\n\n1 of 1 labs valid",
+   "test_lab": "starter 0/2 and solution 2/2 in each of the 8 chapters; \"✓ agent-from-scratch: starter fails every task, solution passes every task\" (whole lab, four times, the last time on the final files)",
+   "cmds": "whole lab twice: \"43 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 142/173 = 82%\" and \"... matched 141/173 = 82%\"; then chapters 6 and 8 once more: \"14 commands; ... matched 50/56 = 89%\". After that only words of lesson text, two hints and one check message changed, no command. Every line that differs is the model's wording, one step more or less, a time or an id. One command ends with an error on purpose (chapter 4, the kayak crash, exit 1, the same traceback as in the lesson). Check at the end of each of the 8 chapters: \"all 2 tasks pass\". Before the repair 10 of 15 commands printed something else than the lesson and chapter 3 stopped with a ValueError.",
+   "answers_tried_by_hand": "119 right and wrong answers with the lab's own checks (v1 43, v2 52, v3 24: all as wanted, after four checks were repaired because of them); 18 of them again with the platform's Check in learner machines (chapters 2, 4 and 8): all as wanted."
+  }
  },
  "quiz": {
   "questions": 16,
@@ -341,5 +628,265 @@
    6
   ]
  },
- "model_spend_note": "about 0.6 million tokens of gpt-6-luna in all (captures, measured rates, two and a half runs of all commands), about 8 cents; no other model, no images"
+ "model_spend_note": "round 1: about 0.6 million tokens of gpt-6-luna, about 8 cents. Round 2: about 0.8 million (estimated), about 10 cents: captures, counted rates (such as 11 of 32), one full run of all commands and two more of chapter 5. No other model, no images.",
+ "round2": {
+  "learner_report": "learner_reports_2/agent-from-scratch.json: 22 problems (1 high, 9 medium, 12 low) and one remark. Each one was tried first, with the code of round 1. All are real, none is wrong. The 22 problems are repaired; what the remark is about (>= in trim) stays on purpose.",
+  "findings": [
+   {
+    "finding": "chapter 5, finding 1",
+    "severity": "high",
+    "where": "context.py:25 in chapters 5 to 8 (starter and solution; in chapter 5 the learner writes it); tests/context-and-memory/test_ch05.py:43; chapters/05-context-and-memory.md:31, :61, :108, :356; lab.yaml (hints and example of trim_context)",
+    "what": "trim() always kept the newest unit and cut the question first, as soon as the first tool result was in the list. The lesson said the opposite, Check refused a trim that keeps the question, and quick check 1 called the loss harmless.",
+    "how": "trim() always sends the system message, the last message from the user (both count towards the budget) and the newest unit, then as many older units as fit. The chapter begins with an experiment (lost_question.py) that shows the loss: in 0 of 20 runs did the agent answer the second half of the question, in 2 of 20 it booked ropes for an invented mission, and with the question it was right in 3 of 3. The walk (playing table with the real sizes), the task with its six cases, the output, the quick check, the recap, the hints and the example are new. Check tries four conversations with budgets in steps of seven tokens, from more than enough down to about 41, accepts eight different right ways and refuses seventeen wrong ones, the old trim among them, each with its reason."
+   },
+   {
+    "finding": "chapter 5, finding 2",
+    "severity": "medium",
+    "where": "tests/context-and-memory/test_ch05.py:148; chapters/05-context-and-memory.md:305",
+    "what": "Check saved only one note, so a remember() that replaces the file, or one that opens it with \"a\", passed.",
+    "how": "Check saves two different notes and one of them twice; the message says that the second note has replaced the first, or that the file now holds two lists. The task has a command without a model that shows both notes."
+   },
+   {
+    "finding": "chapter 5, finding 3",
+    "severity": "low",
+    "where": "agent.py:33 in chapter 5 (:42 in 6, :46 in 7 and 8); chapters/05-context-and-memory.md:151",
+    "what": "The learner never saw the agent trim anything.",
+    "how": "agent.py prints \"(2 of 6 messages left out)\" when the model gets less than the whole list, and the new step \"A budget that is too small\" runs the agent with 250 tokens: it goes round in circles until the step limit (8 of 8 runs), with 330 it finishes (3 of 3). The command adds \"Ask for one tool at a time.\" to the system message, and the step says why: without it the model asks for both tools at once in some runs, and then there is nothing to cut. It ends with lab requests --last."
+   },
+   {
+    "finding": "chapter 5, finding 4",
+    "severity": "low",
+    "where": "chapters/05-context-and-memory.md:281",
+    "what": "Nothing said how a note that is no longer true can be corrected.",
+    "how": "A paragraph: a person deletes the line in memory/notes.json; a tool forget(note) is offered as an extra."
+   },
+   {
+    "finding": "chapter 5, remark under wrong_answer (>= in place of >)",
+    "severity": "a remark",
+    "where": "tests/context-and-memory/test_ch05.py:62",
+    "what": "A trim that drops a unit which fills the budget to the last token passes.",
+    "how": "Kept on purpose: both readings of \"fits\" are sensible and neither loses anything important. The test says so in a comment, and the photo example in the lesson shows that exactly 50 MB still fits."
+   },
+   {
+    "finding": "chapter 3, finding 1",
+    "severity": "medium",
+    "where": "tests/the-loop/test_ch03.py:31; chapters/03-the-loop.md:89; lab.yaml (third hint of agent_loop)",
+    "what": "An agent that never sends tools.SCHEMAS passed.",
+    "how": "Every request must carry both descriptions. The message: \"The model can only ask for tools that it was told about, and each call stands alone. Pass tools.SCHEMAS to llm.chat on every call, as its second argument.\" The task says it as well."
+   },
+   {
+    "finding": "chapter 3, finding 2",
+    "severity": "low",
+    "where": "tests/the-loop/test_ch03.py:35; tests/first-tool/test_ch02.py:66; tests/common/r.py:70",
+    "what": "A list without the system message passed (in chapter 2 too).",
+    "how": "The first request must begin with the system message and the question, in both chapters."
+   },
+   {
+    "finding": "chapter 3, finding 3",
+    "severity": "low",
+    "where": "tests/the-loop/test_ch03.py:61; chapters/03-the-loop.md:51; chapters/02-first-tool.md:178 and :213",
+    "what": "Code that returns as soon as a reply holds text passed, although a reply can hold words and a tool call.",
+    "how": "One scripted reply has both; the lesson says that the tool call decides, not the text. The same in chapter 2."
+   },
+   {
+    "finding": "chapter 3, finding 4",
+    "severity": "low",
+    "where": "chapters/03-the-loop.md:64",
+    "what": "The example drive() crashed with an IndexError on a short road.",
+    "how": "Another example, roll_a_six(max_rolls): a dice that is rolled at most so many times. It has no list that can be too short."
+   },
+   {
+    "finding": "chapter 3, finding 5",
+    "severity": "low",
+    "where": "chapters/03-the-loop.md:42",
+    "what": "The form of a tool message stood only in chapter 2.",
+    "how": "The step names chapter 2's step \"One round trip\" and repeats the line {\"role\": \"tool\", \"tool_call_id\": ..., \"content\": ...}."
+   },
+   {
+    "finding": "chapter 3, finding 6",
+    "severity": "low",
+    "where": "chapters/03-the-loop.md:332",
+    "what": "Nothing said that everything found is thrown away at the step limit.",
+    "how": "Go deeper says that this is the simplest way, and that many agents make one last call without tools."
+   },
+   {
+    "finding": "chapter 6, finding 1",
+    "severity": "medium",
+    "where": "tools.py:69 in chapters 6 to 8 (starter and solution); chapters/06-asking-before-acting.md:56, :69 and :182; tests/asking-before-acting/test_ch06.py:9",
+    "what": "\"A dry run writes nothing\" was false for remember: the note was saved and nobody was asked.",
+    "how": "remember is in WRITES. A person now sees each note before it is saved, and a dry run saves none. The lesson says why the tool belongs there, and a second dry run ends with python notes.py, which prints []. Check looks at all three writing tools."
+   },
+   {
+    "finding": "chapter 6, finding 2",
+    "severity": "medium",
+    "where": "tests/asking-before-acting/test_ch06.py:56; chapters/06-asking-before-acting.md:110",
+    "what": "The bare sentence instead of JSON text ended in \"the check stopped with JSONDecodeError\".",
+    "how": "\"For reserve_gear, gate() gave back a text that is not a JSON object. It takes the place of a tool's result, so it has the same form: put the sentence under the key \"error\" into a dictionary, and make text of that with json.dumps(...).\" The task names the bare sentence, too."
+   },
+   {
+    "finding": "chapter 6, finding 3",
+    "severity": "medium",
+    "where": "tests/asking-before-acting/test_ch06.py:130",
+    "what": "Two different mistakes in the dry run got one vague message.",
+    "how": "The first field that is missing or wrong is named, with what was expected, what came and one sentence about it."
+   },
+   {
+    "finding": "chapter 6, finding 4",
+    "severity": "low",
+    "where": "tests/asking-before-acting/test_ch06.py:78",
+    "what": "An error text with the name reserve_gear fixed in it passed.",
+    "how": "The person says no to every writing tool once; the text must hold the name of the tool that was asked for."
+   },
+   {
+    "finding": "chapter 6, finding 5",
+    "severity": "low",
+    "where": "chapters/06-asking-before-acting.md:71",
+    "what": "\"The quartermaster said no\" is not true when nobody was asked.",
+    "how": "The lesson says that both cases share a text to keep the code short, and gives a sentence for the other case. Check accepts a text of the learner's own there."
+   },
+   {
+    "finding": "chapter 7, finding 1",
+    "severity": "medium",
+    "where": "chapters/07-seeing-and-testing.md:62; tests/seeing-and-testing/test_ch07.py:24; lab.yaml (third hint of step_trace)",
+    "what": "\"The milliseconds of all events\" led to KeyError: 'ms'.",
+    "how": "\"of all model and tool events together ... (The task event has none)\". If it happens all the same, Check adds: \"The task event has no ms. Only the model events and the tool events have one.\" The same for tokens."
+   },
+   {
+    "finding": "chapter 7, finding 2",
+    "severity": "medium",
+    "where": "test_agent.py:17 in chapters 7 and 8 (starter and solution); chapters/07-seeing-and-testing.md:199 and :208; evaluate.py:34 in chapter 8; chapters/08-gearlog.md:110",
+    "what": "The lesson's pytest command deleted the learner's state/ and memory/. The evaluation of chapter 8 did the same (found on the way).",
+    "how": "Each test works in an empty folder of its own with a copy of data/ (tmp_path and monkeypatch.chdir, explained in the table). The evaluation uses evaluation_records/. The team's records and trace stay as they are."
+   },
+   {
+    "finding": "chapter 7, finding 3",
+    "severity": "medium",
+    "where": "tests/seeing-and-testing/test_ch07.py:116; chapters/07-seeing-and-testing.md:219 and :242",
+    "what": "Tests that only compare the final answer, or never count the calls, passed.",
+    "how": "Eight broken copies of Gearlog instead of two: the error stops the program, never reaches the model, the booking is not written, is written twice, is made for ropes; the limit is ignored, one call too many, no message. The right one of the two tests must fail on each. The message names the copy and says where to look. A table in the lesson lists all eight, and the learner plants one of these bugs before Check."
+   },
+   {
+    "finding": "chapter 7, finding 4",
+    "severity": "medium",
+    "where": "tracelog.py:14 to 24 in chapters 7 and 8 (starter and solution); chapters/07-seeing-and-testing.md:48 and :122",
+    "what": "The trace was emptied at every run, so yesterday's booking could never be found.",
+    "how": "The file is never emptied. read() and summary() take the last run. The learner makes a booking, then asks \"Hello\", and finds the booking again with grep and date. Check refuses a record() that empties the file."
+   },
+   {
+    "finding": "chapter 7, finding 5",
+    "severity": "low",
+    "where": "tests/seeing-and-testing/test_ch07.py:51",
+    "what": "Check did not say which of the five numbers is wrong.",
+    "how": "The number is named, with a sentence about it, what was expected and what came."
+   },
+   {
+    "finding": "chapter 7, finding 6",
+    "severity": "low",
+    "where": "tests/seeing-and-testing/test_ch07.py:101; chapters/07-seeing-and-testing.md:60",
+    "what": "Looking for the word error in the raw text passed.",
+    "how": "One good result has the word in a mission (\"error drill\"); the table says that an error has the key error."
+   },
+   {
+    "finding": "chapter 7, finding 7",
+    "severity": "low",
+    "where": "tracelog.py:19 and :32 in chapters 7 and 8 (starter and solution)",
+    "what": "The default path was fixed when the file was loaded, so a moved trace was not read.",
+    "how": "path: str | None = None, and PATH is looked up at the call."
+   }
+  ],
+  "same_kind_found_on_the_way": [
+   {
+    "where": "tests/one-call/test_ch01.py:39; chapters/01-one-call.md:101",
+    "what": "Without a timeout chat() passed; httpx then gives up after 5 seconds, which a long answer can take.",
+    "how": "The check wants a time limit in the code, 60 seconds at most, as the task says. The lesson explains why."
+   },
+   {
+    "where": "chapters/01-one-call.md:138",
+    "what": "The learner could not see before Check whether the code stops at an HTTP error.",
+    "how": "A command with a wrong key shows the 401."
+   },
+   {
+    "where": "tests/first-tool/test_ch02.py:31; chapters/02-first-tool.md:123",
+    "what": "A schema whose date says nothing about its form passed, and nothing said what a wrong form does.",
+    "how": "The form must stand in the description. A command shows why: with \"5 December 2026\" the store finds three free stretchers instead of two."
+   },
+   {
+    "where": "chapters/02-first-tool.md:137",
+    "what": "The schema task had no way to see what a model makes of it.",
+    "how": "A command sends the learner's schema and prints the tool call; with the unfinished schema it prints '{}'."
+   },
+   {
+    "where": "tests/the-loop/test_ch03.py:90",
+    "what": "A loop that throws away an answer on the last allowed call passed.",
+    "how": "The model answers on call 2 of 2; the answer must come back."
+   },
+   {
+    "where": "chapters/04-many-tools.md:175 and :233",
+    "what": "The learner could not see default values, a docstring over two lines, and three of the four rows of the error table before Check.",
+    "how": "Two commands with captured output."
+   },
+   {
+    "where": "tests/gearlog/test_ch08.py:52 and :146; chapters/08-gearlog.md:82",
+    "what": "A command that takes only the first word of the question, or hands over the list, passed; so did a grader without a reason for a fail.",
+    "how": "Both are refused with the reason. A third command is typed without quotation marks, and the evaluation's grader can be tried on made-up answers before it costs tokens."
+   },
+   {
+    "where": "tests/common/conftest.py; tests/common/r.py:33 (all chapters)",
+    "what": "A harmless try-out line at the bottom of a file made right answers fail in chapters 1, 2, 3 and 5.",
+    "how": "The files are loaded before the check begins, and what a try-out line sent or wrote is forgotten. A file that cannot be loaded gets a sentence with file and line."
+   }
+  ],
+  "steps_against_the_best_courses": [
+   {
+    "where": "chapters/03-the-loop.md:160 and starter/03-the-loop/instructions.py (new file, the same in the solution)",
+    "what": "No step taught how to write an agent's own instructions.",
+    "how": "Step \"Instructions the agent can work by\": the learner's own agent runs with a weak and with a better system message on the same three requests; five parts of good instructions with what happened without each (counted), how to find such sentences, a sentence of the learner's own, and what does not belong in a system message."
+   },
+   {
+    "where": "chapters/03-the-loop.md:243 and starter/03-the-loop/morning_report.py (new file)",
+    "what": "Nothing said when not to build an agent.",
+    "how": "Step \"When not to build an agent\": the team's morning report as a script (0 tokens), as a fixed workflow with one model call (274 tokens) and by the agent (1,351 in, 372 out), a table for the choice, and Anthropic's own advice."
+   },
+   {
+    "where": "chapters/05-context-and-memory.md:193 and starter/05-context-and-memory/summary.py (new file)",
+    "what": "Summarising old turns was one line in Go deeper.",
+    "how": "Step \"Summarise instead of dropping\": compact() next to trim() on the same conversation, 466 tokens in all, 259 trimmed, 310 with a summary (written once for 217 + 44), what the model does next with each (the same in 6 of 6 runs), then the run that went round in circles, now finished (32 of 33); and three warnings from our own runs."
+   },
+   {
+    "where": "chapters/08-gearlog.md:269 and starter/08-gearlog/repeat.py (new file)",
+    "what": "Each request was evaluated once.",
+    "how": "Step \"One run is one sample\": repeat.py runs a request several times and counts. A request with a condition passed 11 of 32 runs, and in the failed ones the answer says that nothing was booked. One more sentence: 14 of 14, and the five usual requests stayed at 10 of 10."
+   },
+   {
+    "where": "chapters/02-first-tool.md:243",
+    "what": "OpenAI's newer interface was named in two sentences.",
+    "how": "Step \"The same round in OpenAI's newer API\": the names side by side, the learner's own schema converted by a command, the conversation in the newer form, when to choose which, and a request for the learner's own computer. The lab's gateway does not serve that address (it answers 404), so the conversation is text only, and the step says so."
+   },
+   {
+    "where": "chapters/08-gearlog.md:330",
+    "what": "How the parts are cut, and how to change the model, was a table of names.",
+    "how": "In \"What you built, and what frameworks add\": which file a change belongs into, and a command that puts the scripted model in the place of llm.chat without touching the loop."
+   }
+  ],
+  "demonstrations_counted": [
+   "chapter 3, two stretchers to Hampta Pass: tool by tool in 10 of 13 runs, both at once in 3; the lesson says so",
+   "chapter 3, which kinds have nothing free: five calls in one step in 6 of 6 runs",
+   "chapter 3, the better instructions: asks back in 8 of 8 runs, in one of them after a look-up; the lesson says so",
+   "chapter 4, how many kayaks: asks for a kayak and answers from the error in 12 of 12 runs",
+   "chapter 5, the lost question: the second half unanswered in 20 of 20 runs",
+   "chapter 5, budget 250: in circles in 8 of 8 runs; budget 330: finished in 3 of 3; with summaries: finished in 32 of 33",
+   "chapter 5, summary.py: the same next steps in 6 of 6 runs",
+   "chapter 6, the rule in the prompt: broken in 9 of 10 runs (round 1)",
+   "chapter 8, the next three days: wrong in 10 of 10 runs, right in 10 of 10 with one more sentence; unless snow is forecast: 11 of 32, with one more sentence 14 of 14"
+  ],
+  "decisions": [
+   "remember went into WRITES. The other way, a sentence that notes are not gated, would have left the riskiest tool of chapter 5 without a person in front of it.",
+   "The agent in agent.py keeps its short system message. The better one of chapter 3 lives only in instructions.py, because every capture in chapters 3 to 8 was made with the short one.",
+   "The five example files are new small files, in the starter and in the solution, so they also reach learners who opened a chapter before. No new task, chapter, image or package.",
+   "Checks accept right answers that were written with the given files of round 0 or 1 (tried in chapters 6, 7 and 8).",
+   "Minutes: 40, 50, 60, 50, 60, 45, 60, 60, together 425 (they were 380), because of seven more steps (chapter 2 one, chapter 3 two, chapter 5 three, chapter 8 one). No chapter has more than 13 steps.",
+   "File tools and a sandbox for commands are a chapter each and stay under gaps_left in coverage_after/agent-from-scratch.json."
+  ]
+ },
+ "line_numbers": "Entries without \"round\" name the lines of round 1 (commit 16bff579), entries with \"round\": 2 the lines of the files as they are now."
 }

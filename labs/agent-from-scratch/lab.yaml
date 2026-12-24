@@ -6,16 +6,17 @@ subtitle: Write Gearlog, the equipment desk of a Himalayan mountain-rescue team,
 description: Every agent framework, from LangGraph to the OpenAI Agents SDK, is the same small idea underneath. Call a
   model, run the tools it asks for, send the results back, repeat. In this micro course you write that idea yourself,
   in plain Python with one HTTP client, as Gearlog, the equipment desk of a fictional rescue team in Manali. You make the
-  raw API call, describe tools as JSON schemas, write the loop and its step limit, build schemas from Python functions,
-  turn a model's mistakes into results it can fix, keep the conversation inside a token budget, give the agent notes
-  that survive restarts, make it ask before it writes, trace every step, and test it with a scripted model. It ends with
-  Gearlog as a command the team can use, graded on five real requests.
+  raw API call, describe tools as JSON schemas, write the loop and its step limit, learn what good instructions for an
+  agent look like and when a plain script does the job better, build schemas from Python functions, turn a model's
+  mistakes into results it can fix, keep the conversation inside a token budget, give the agent notes that survive
+  restarts, make it ask before it writes, trace every step, and test it with a scripted model. It ends with Gearlog as a
+  command the team can use, graded on five real requests, more than once.
 language: python
 track: ai
 listed: true
 tags: [python, ai, agents, tool-calling]
 level: intermediate
-estimated_minutes: 380
+estimated_minutes: 425
 cover_scene: A mountain-rescue store room in Manali, stretchers and coiled ropes on racks, snow peaks in the window.
 before_you_start:
   summary: Python. Everything about models, tools and agents is taught from the beginning; you need no AI background,
@@ -71,7 +72,7 @@ chapters:
 - id: first-tool
   title: A tool the model can ask for
   file: chapters/02-first-tool.md
-  minutes: 45
+  minutes: 50
   folder: 02-first-tool
   tasks:
   - id: tool_schema
@@ -83,8 +84,8 @@ chapters:
     - An enum lists the only values a property may take; store.KINDS has the five kinds. The date is a string without
       an enum, and both names are in required.
     examples:
-    - call: python once.py
-      gives: 2 stretchers are free tomorrow (2026-12-05).
+    - call: '"How many ropes are free the day after tomorrow?", sent with tools.SCHEMAS'
+      gives: 'a call of check_stock with {"kind":"rope","date":"2026-12-06"}'
   - id: one_round
     title: run the tool, send the result back
     xp: 20
@@ -99,7 +100,7 @@ chapters:
 - id: the-loop
   title: The loop
   file: chapters/03-the-loop.md
-  minutes: 45
+  minutes: 60
   folder: 03-the-loop
   part: The agent
   tasks:
@@ -109,7 +110,8 @@ chapters:
     hints:
     - run() returns an empty string.
     - It is answer_once from chapter 2 inside a loop that ends when a reply has no tool calls.
-    - One reply can ask for several tools; run every one, a tool message each. The list is made once, before the loop.
+    - One reply can ask for several tools; run every one, a tool message each. The list is made once, before the loop, and
+      the tools' schemas go along on every call.
     examples:
     - call: python agent.py
       gives: "step 1: check_stock ...  step 2: weather ...  step 3: answers"
@@ -155,7 +157,7 @@ chapters:
 - id: context-and-memory
   title: Context and memory
   file: chapters/05-context-and-memory.md
-  minutes: 50
+  minutes: 60
   folder: 05-context-and-memory
   part: An agent you can trust
   tasks:
@@ -164,11 +166,13 @@ chapters:
     xp: 20
     hints:
     - trim() returns every message, however long the conversation grows.
-    - Walk the units from the end, adding their tokens, and stop at the first that does not fit.
-    - The system message counts towards the budget and is always kept; so is the newest unit.
+    - Two messages are always sent, the system message and the question, so count them first. Then walk the units from the
+      end, adding their tokens, and stop at the first that does not fit.
+    - The question is itself one of the units you walk over. Do not count it twice, and leave it at its place in the list.
+      The newest unit is sent even when it does not fit.
     examples:
     - call: python context.py
-      gives: 21 messages, 1316 tokens -> 6 messages, 341 tokens
+      gives: 14 messages, 466 tokens -> 8 messages, 259 tokens
   - id: notes_memory
     title: notes that outlive the program
     xp: 20
@@ -209,7 +213,7 @@ chapters:
 - id: seeing-and-testing
   title: Seeing and testing
   file: chapters/07-seeing-and-testing.md
-  minutes: 55
+  minutes: 60
   folder: 07-seeing-and-testing
   tasks:
   - id: step_trace
@@ -218,25 +222,26 @@ chapters:
     hints:
     - record() writes nothing and summary() returns an empty dictionary.
     - Open the file in append mode and write one json.dumps line per event, the time and the event's own fields together.
-    - Count events by their kind; tool results are JSON text, so parse them to look for an error.
+    - Count events by their kind. Tool results are JSON text, so parse them, and look for the key error. The task event has
+      neither tokens nor ms.
     examples:
     - call: python tracelog.py
-      gives: "{'steps': 3, 'tool_calls': 2, 'errors': 0, 'tokens': 1739, 'ms': 3873}"
+      gives: "{'steps': 3, 'tool_calls': 2, 'errors': 0, 'tokens': 1740, 'ms': 3817}"
   - id: scripted_tests
     title: tests with a scripted model
     xp: 25
     hints:
     - ScriptedModel returns an empty answer, and two of the three tests are not written yet.
     - Pop the first reply left from the list, after saving a copy of the messages.
-    - Assert on the books and on the model's requests, not only on the answer. In the test that writes, hand agent.run a
-      confirm function that says yes.
+    - Look at more than the answer. What reached the model on its second call? How many new bookings are there, and for
+      which gear? How often was the model called? The test that writes hands agent.run a confirm function that says yes.
     examples:
     - call: python -m pytest -q test_agent.py
       gives: 3 passed
 - id: gearlog
   title: Gearlog, finished
   file: chapters/08-gearlog.md
-  minutes: 50
+  minutes: 60
   folder: 08-gearlog
   part: Finished
   tasks:

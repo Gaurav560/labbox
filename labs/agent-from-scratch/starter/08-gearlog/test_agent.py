@@ -15,12 +15,11 @@ from scripted import ScriptedModel, call, text
 
 @pytest.fixture(autouse=True)
 def fresh(tmp_path, monkeypatch):
-    """Every test starts with the team's original records, no notes, and its own trace file."""
-    shutil.rmtree("state", ignore_errors=True)
-    shutil.rmtree("memory", ignore_errors=True)
-    monkeypatch.setattr(agent.tracelog, "PATH", str(tmp_path / "trace.jsonl"))
-    yield
-    shutil.rmtree("state", ignore_errors=True)
+    """Every test works in an empty folder of its own, with a copy of data/. There it can book and write what it likes: the
+    team's real bookings and notes, in state/ and memory/, stay as they are."""
+    shutil.copytree("data", tmp_path / "data")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(agent.tracelog, "PATH", "trace.jsonl")
 
 
 def script(monkeypatch, *replies) -> ScriptedModel:
@@ -46,8 +45,8 @@ def test_recovers_from_an_error(monkeypatch):
     first_result = [m for m in model.requests[1] if m["role"] == "tool"][0]["content"]
     assert "error" in json.loads(first_result)
     new = store.reservations()[before:]
-    assert [r["date"] for r in new] == ["2026-12-05", "2026-12-05"]
-    assert all(r["gear_id"].startswith("STR-") for r in new)
+    assert len(new) == 2
+    assert all(r["gear_id"].startswith("STR-") and r["date"] == "2026-12-05" for r in new)
 
 
 def test_stops_after_max_steps(monkeypatch):

@@ -4,6 +4,7 @@ import json
 import r
 from conftest import Reply, scripted
 
+FILES = ("tools", "agent")  # the learner's files, loaded before the check begins
 WHY = {  # what to say about the first field of the schema that is not right
     "description": "The description is the docstring on one line, its words joined with single spaces.",
     "properties": "Every parameter becomes a property: its name, with the JSON name of its type (JSON_TYPES). What the function "

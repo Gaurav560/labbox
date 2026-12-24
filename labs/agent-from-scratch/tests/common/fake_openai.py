@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 @dataclass
 class Reply:
-    """What the fake model says: text, or one or more tool calls [(name, args_dict), ...]."""
+    """What the fake model says: text, or one or more tool calls [(name, args_dict), ...], or both together."""
     text: str | None = None
     tools: list = field(default_factory=list)
     usage: tuple = (42, 8)
@@ -116,7 +116,7 @@ class FakeOpenAI:
     def completion(self, reply: Reply) -> dict:
         message = {"role": "assistant", "content": reply.text}
         if reply.tools:
-            message = {"role": "assistant", "content": None, "tool_calls": [
+            message = {"role": "assistant", "content": reply.text, "tool_calls": [
                 {"id": f"call_{i + 1}", "type": "function", "function": {"name": n, "arguments": json.dumps(a)}}
                 for i, (n, a) in enumerate(reply.tools)]}
         return {"id": "c1", "object": "chat.completion", "created": 1, "model": "ai-chat",

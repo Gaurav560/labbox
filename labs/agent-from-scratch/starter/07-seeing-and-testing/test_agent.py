@@ -15,12 +15,11 @@ from scripted import ScriptedModel, call, text
 
 @pytest.fixture(autouse=True)
 def fresh(tmp_path, monkeypatch):
-    """Every test starts with the team's original records, no notes, and its own trace file."""
-    shutil.rmtree("state", ignore_errors=True)
-    shutil.rmtree("memory", ignore_errors=True)
-    monkeypatch.setattr(agent.tracelog, "PATH", str(tmp_path / "trace.jsonl"))
-    yield
-    shutil.rmtree("state", ignore_errors=True)
+    """Every test works in an empty folder of its own, with a copy of data/. There it can book and write what it likes: the
+    team's real bookings and notes, in state/ and memory/, stay as they are."""
+    shutil.copytree("data", tmp_path / "data")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(agent.tracelog, "PATH", "trace.jsonl")
 
 
 def script(monkeypatch, *replies) -> ScriptedModel:
@@ -38,8 +37,7 @@ def test_answers_from_stock(monkeypatch):
 
 # TODO (task scripted_tests): test_recovers_from_an_error: a model asks for more stretchers than are free, reads the
 # TODO (task scripted_tests): error, and asks for as many as there are. Prove two things: the error reached the model, and
-# TODO (task scripted_tests): the books hold the second request and nothing else.
+# TODO (task scripted_tests): there are exactly 2 new bookings, both for stretchers.
 
 # TODO (task scripted_tests): test_stops_after_max_steps: a model never stops asking for a tool. Prove two things: the
-# TODO (task scripted_tests): agent gives up with its message, and it called the model as often as it was allowed to, not
-# TODO (task scripted_tests): once more.
+# TODO (task scripted_tests): agent gives up with its message, and it called the model exactly as often as it was allowed to.

@@ -53,8 +53,10 @@ where a person looks.
 :::
 
 :::step{type=concept title="A gate in front of writes" file="06-asking-before-acting/guard.py" line="1-17"}
-`tools.py` now has a fourth tool, `log_callout(area, summary)`, and a set `WRITES = {"reserve_gear", "log_callout"}`:
-the tools that change records.
+`tools.py` has one more tool now, `log_callout(area, summary)`. And it has a set with the names of all tools that write
+something down: `WRITES = {"reserve_gear", "log_callout", "remember"}`. Chapter 5's `remember` belongs there, too. It
+writes to a file, and a wrong note speaks to every later session. So from now on a person sees each note before it is
+saved.
 
 `guard.gate(name, arguments, confirm, dry_run)` stands in front of every tool call. It returns `None` to let the call
 run, or a JSON text that the model gets **instead of** the tool's result:
@@ -65,6 +67,10 @@ run, or a JSON text that the model gets **instead of** the tool's result:
 | a dry run | the four fields `dry_run` (true), `would_call` (the tool's name), `arguments` (the arguments as data) and `note`: "a dry run: nothing was written. Tell the person what would have been done." |
 | the person says yes | `None`: run it |
 | the person says no, or there is nobody to ask | `{"error": "not done: the quartermaster said no to reserve_gear. Do not try again; tell the person it was not done."}`, with the name of the tool that was asked for |
+
+In the last row two cases share one text, to keep the code short. It is not quite true when nobody was asked. If you
+want to be exact, give that case a sentence of its own, such as "not done: nobody was there to allow reserve_gear",
+under the same key `error`.
 
 In `agent.py` the gate needs only one line:
 
@@ -99,8 +105,9 @@ In `guard.py`, finish `gate()` for the tools in `WRITES`. (Leave the dry run for
 - Ask the person once for each write, with the tool's name and the arguments as data. `parsed(arguments)` (written)
   turns the JSON text into a dictionary.
 - After a yes, the tool may run.
-- After a no, or when there is no `confirm` function, nothing runs, and the model gets the error from the table.
-- `gate()` returns JSON **text**, not a dictionary: it takes the place of a tool's result.
+- After a no, or when there is no `confirm` function, nothing runs, and the model gets the error from the table, with
+  the name of the tool that it asked for.
+- `gate()` returns JSON **text**, not a dictionary and not the bare sentence: it takes the place of a tool's result.
 
 In this command, `echo n` types the answer for you. To answer yourself, leave out `echo n |`.
 
@@ -172,10 +179,24 @@ ls: cannot access 'state': No such file or directory
 nothing written
 ```
 
-The last two lines are what you want to see: `ls` finds no `state` folder, because nothing was written.
+The last two lines are what you want to see: `ls` finds no `state` folder, because nothing was written. The same must
+hold for a note:
 
-The note does the same work as the last sentence of the error. gpt-6-luna also understood the result without it, in 10
-of 10 runs. With the note, you do not have to hope that the next model does. Press **Check**.
+```bash run
+cd /workspace/06-asking-before-acting && rm -rf memory && python -c "import agent; print(agent.run('Note for the future: oxygen set OXY-02 is empty, never issue it.', dry_run=True))"; python notes.py
+```
+
+```text
+  step 1: remember {"note":"Oxygen set OXY-02 is empty; never issue it."}
+  step 2: answers
+I would save this note for future sessions: oxygen set OXY-02 is empty and must never be issued. Nothing was written.
+[]
+```
+
+`python notes.py` prints the saved notes. The empty list says that there are none.
+
+The field `note` in the result does the same work as the last sentence of the error. gpt-6-luna also understood the
+result without it, in 10 of 10 runs. With it, you do not have to hope that the next model does. Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -207,6 +228,8 @@ runs. Rules that must hold belong in code. The prompt can still explain them.
 :::step{type=deep-dive title="Go deeper: human approval in practice"}
 - **Approve the right things.** Asking for every call trains people to press y without reading. Ask only for writes, and
   show what will change in plain words.
+- **Yes, no, or change it.** Many programs offer a third answer. The person corrects the arguments (one rope, not two),
+  and the corrected call runs. The model must then read what was really done, not what it had asked for.
 - **Least privilege.** Give each task only the tools it needs: a question about the weather needs no reserve_gear at
   all.
 - **Undo.** Where possible, make writes reversible (draft first, confirm later) so a mistake costs little.
@@ -217,7 +240,7 @@ runs. Rules that must hold belong in code. The prompt can still explain them.
 :::step{type=recap}
 You can now:
 
-- gate every writing tool behind a person's confirmation, failing closed;
+- gate every writing tool behind a person's confirmation, the notes included, failing closed;
 - run an agent in dry-run mode that writes nothing;
 - write tool results that say plainly what happened and what comes next.
 

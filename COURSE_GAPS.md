@@ -44,11 +44,11 @@ In total: 68 steps in existing chapters, 88 chapters, and 6 subjects that need s
 ### Build your own AI agent from scratch (`agent-from-scratch`): 88% of the core topics
 
 - [ ] **File tools with limits: list, read and write files inside one folder, refusing paths outside it** (a chapter). Three of the five benchmark courses build exactly this, and it is what most learners picture when they hear 'agent'. Today every Gearlog tool only reads or writes the team's JSON records.
-- [ ] **Summarise (compact) old turns in code, not only drop them** (a step). Two courses teach it with code; here the learner writes only the version that forgets. The lab itself calls the summary 'a common next step'.
-- [ ] **When not to build an agent: a plain script or a fixed workflow instead** (a step). The official guide opens with it and the book's first chapter covers it. This lab tells the learner what frameworks add, but never when an agent is the wrong tool.
-- [ ] **The same request in OpenAI's newer Responses API** (a step). OpenAI recommends it for new projects, and some of its newest models accept tool calls only there. A learner who opens today's OpenAI docs after chapter 1 meets a different request shape with no warning.
-- [ ] **Run the evaluation several times and report how often each request passes** (a step). The lab says one run is one sample, but its grader runs each request once. Course B spends over a third of its time on evals.
-- [ ] **How to write the agent's own instructions** (a step). Three courses teach it; here every system prompt is supplied ready-made.
+- [x] **Summarise (compact) old turns in code, not only drop them** (a step). Two courses teach it with code; here the learner writes only the version that forgets. The lab itself calls the summary 'a common next step'. **Added 24 December**: as a step in chapter 5, with a small program (summary.py).
+- [x] **When not to build an agent: a plain script or a fixed workflow instead** (a step). The official guide opens with it and the book's first chapter covers it. This lab tells the learner what frameworks add, but never when an agent is the wrong tool. **Added 24 December**: as a step in chapter 3.
+- [x] **The same request in OpenAI's newer Responses API** (a step). OpenAI recommends it for new projects, and some of its newest models accept tool calls only there. A learner who opens today's OpenAI docs after chapter 1 meets a different request shape with no warning. **Added 24 December**: as a step in chapter 2, as text: our gateway does not speak that API.
+- [x] **Run the evaluation several times and report how often each request passes** (a step). The lab says one run is one sample, but its grader runs each request once. Course B spends over a third of its time on evals. **Added 24 December**: as a step in chapter 8 (repeat.py).
+- [x] **How to write the agent's own instructions** (a step). Three courses teach it; here every system prompt is supplied ready-made. **Added 24 December**: as a step in chapter 3 (instructions.py).
 
 ### LangChain (`langchain`): 85% of the core topics
 

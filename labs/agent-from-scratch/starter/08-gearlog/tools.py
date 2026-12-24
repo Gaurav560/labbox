@@ -65,7 +65,8 @@ def log_callout(area: str, summary: str) -> dict:
     return store.log_callout(area, summary)
 
 
-WRITES = {"reserve_gear", "log_callout"}  # tools that change the team's records: a person confirms each call
+# The tools that write something down: a person confirms each call. (remember is in notes.py.)
+WRITES = {"reserve_gear", "log_callout", "remember"}
 
 
 def run_tool(name: str, arguments: str) -> str:

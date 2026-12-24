@@ -98,6 +98,9 @@ Now read the code line by line:
 | `response.json()` | turns the JSON text of the reply into Python dictionaries and lists |
 | `data["data"][0]["id"]` | walks into them: the list called data, its first entry, the id of that entry |
 
+Always say yourself how long to wait. Without a `timeout`, httpx gives up after 5 seconds of silence, and a model that
+writes a long answer can be silent for longer than that.
+
 A GET only asks. To send something along, use `httpx.post(...)`, which takes a body as well: `json=body` turns your
 dictionary into JSON text and sends it. (There is also `data=body`. That one sends a web form, and the gateway refuses
 it: "The request body must be JSON.")
@@ -130,7 +133,24 @@ Captured in this lab with the finished code:
 
 21 tokens in, 15 out. (Your answer may be worded a little differently.) The message has two fields you did not ask for:
 `refusal` holds a text when the model declines to answer, and `annotations` holds links when it has searched the web.
-You can leave both alone. Press **Check**.
+You can leave both alone.
+
+Does your code stop at an error, too? Try it with a wrong key. `OPENAI_API_KEY=wrong` in front of a command sets the
+variable for this one run only, and `tail -n 2` shows the last two lines of the output:
+
+```bash run
+cd /workspace/01-one-call && OPENAI_API_KEY=wrong python llm.py 2>&1 | tail -n 2
+```
+
+Captured in this lab with the finished code (the address is shortened):
+
+```text
+httpx.HTTPStatusError: Client error '401 Unauthorized' for url 'http://.../chat/completions'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401
+```
+
+Status 401 means that the server does not accept the key. The message says what is wrong and where. If you see a
+`KeyError` instead, your code has read the error page as if it were an answer. Press **Check**.
 :::
 
 :::step{type=try title="See what really travelled"}
@@ -247,7 +267,8 @@ says nothing about the cause.
 
 :::step{type=deep-dive title="Go deeper: one call in practice"}
 - **The server's own words.** An error reply has a body too, and it says what is wrong. When a call fails, look at
-  `lab requests --last`, which shows it, or put `print(response.text)` before `raise_for_status()` for a moment.
+  `lab requests --last`, which shows it. Or put `print(response.text)` on the line before `raise_for_status()`, run the
+  program once more, and take that line out again.
 - **Retries.** Real clients send a request again after a 429 or a server error (500 and above), with a wait that grows
   each time (exponential backoff). They never repeat a 400, which would fail the same way again. The OpenAI SDK does
   this for you; here a 429 simply stops.
@@ -255,7 +276,7 @@ says nothing about the cause.
   text sooner. The body is otherwise the same.
 - **Which API?** OpenAI recommends its newer Responses API for new projects and keeps supporting Chat Completions. This
   course uses Chat Completions, because many model servers (vLLM, Ollama and others) accept the same request, and
-  because nothing in it is hidden: you keep the conversation yourself.
+  because nothing in it is hidden: you keep the conversation yourself. Chapter 2 shows the newer one next to it.
 - **Sources:** OpenAI API reference, Chat Completions, and the guide "Migrate to the Responses API"; W3C, "The Original
   HTTP as defined in 1991"; RFC 1945 (HTTP/1.0, 1996) and RFC 9110 (HTTP Semantics); CERN, "The birth of the Web".
 :::

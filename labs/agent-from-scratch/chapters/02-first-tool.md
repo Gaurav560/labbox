@@ -120,7 +120,36 @@ store knows when to use the tool and what to send:
 - `date`, a string. Say in its description which form the date has: YYYY-MM-DD;
 - both must be given, and no other argument exists.
 
-There is nothing to run yet: the next task uses it. Press **Check**.
+Why does the form of the date matter? Because the store compares texts. Ask it in other words, and it does not complain:
+
+```bash run
+cd /workspace/02-first-tool && python -c "import store; print(store.check_stock('stretcher', '5 December 2026'))"
+```
+
+```text
+{'kind': 'stretcher', 'date': '5 December 2026', 'free': 3, 'ids': ['STR-01', 'STR-02', 'STR-03']}
+```
+
+Three are free, it says. But STR-01 is booked for that day, under "2026-12-05". So the model has to write the date in
+exactly that form. (Gearlog's system message mentions the form as well. Still, a tool should say itself what it takes:
+one day it is used with other instructions.)
+
+Now see what a model makes of your schema. This command asks for ropes and prints the tool calls in the reply. Nothing
+runs yet. You only see what the model would like to run:
+
+```bash run
+cd /workspace/02-first-tool && python -c "import llm, once, tools; reply = llm.chat([{'role': 'system', 'content': once.SYSTEM}, {'role': 'user', 'content': 'How many ropes are free the day after tomorrow?'}], tools.SCHEMAS); print(reply.get('tool_calls') or reply['content'])"
+```
+
+Captured in this lab with the finished schema:
+
+```text
+[{'id': 'call_i0zUxxsGPbJfldqVfgDp9aBJ', 'type': 'function', 'function': {'name': 'check_stock', 'arguments': '{"kind":"rope","date":"2026-12-06"}'}}]
+```
+
+It chose the tool, one of your kinds, and a date that the store understands. With the schema as it was at the beginning,
+the same command showed `'arguments': '{}'`: the model asked for the tool, but nobody had told it what to send. Press
+**Check**.
 :::
 
 :::step{type=concept title="One round trip" file="02-first-tool/once.py" line="1-20"}
@@ -146,11 +175,12 @@ many stretchers are free tomorrow?", captured in this lab:
 }
 ```
 
-There is no text in it, only a request. (`content` is `null`, JSON's word for Python's `None`.) The model picked the
-kind from your enum. It also worked out the date, because the system message in `SYSTEM` says which day it is. A model
-has no clock of its own. This one gets the real date from its provider, and the bulletins and bookings in this course
-are for December 2026. So the message says: "For you, today is always Friday 4 December 2026; tomorrow is 2026-12-05.
-Ignore any other current date." In your own programs, put the real date there.
+There is no text in it, only a request. (`content` is `null`, JSON's word for Python's `None`. Some models put a
+sentence there, such as "Let me check the stock.", and ask for the tool all the same.) The model picked the kind from
+your enum. It also worked out the date, because the system message in `SYSTEM` says which day it is. A model has no
+clock of its own. This one gets the real date from its provider, and the bulletins and bookings in this course are for
+December 2026. So the message says: "For you, today is always Friday 4 December 2026; tomorrow is 2026-12-05. Ignore any
+other current date." In your own programs, put the real date there.
 
 Now your code goes on:
 
@@ -180,7 +210,7 @@ Three cases must work:
 
 | The model's first reply | What your code does |
 |---|---|
-| asks for one tool | runs it, sends the result back, returns the second reply's text |
+| asks for one tool, with or without words beside it | runs it, sends the result back, returns the second reply's text |
 | asks for two or more tools at once | runs them all and sends one tool message for each, then asks the model once more |
 | answers in words, for example to "Hello" | returns that text, without a second call |
 
@@ -208,6 +238,63 @@ Hello! How can I help with the team’s gear or mountain weather?
 ```
 
 Press **Check**.
+:::
+
+:::step{type=concept title="The same round in OpenAI's newer API"}
+Open OpenAI's documentation today, and its examples look different. Since March 2025 OpenAI has had a second interface,
+the **Responses API**, and it recommends that one for all new projects. Chat Completions, which you have just used,
+stays supported. The round is the same: the model asks, your code runs the tool, the result goes back, the model
+answers. What differs are the names:
+
+| | Chat Completions (this course) | Responses API |
+|---|---|---|
+| address | `POST /v1/chat/completions` | `POST /v1/responses` |
+| what you send | `messages`, a list of messages | `input`, a text or a list of **items** |
+| the standing instructions | a message with the role `system` | a field of their own, `instructions` |
+| a tool | `{"type": "function", "function": {"name": ..., ...}}` | `{"type": "function", "name": ..., ...}` |
+| what comes back | one message, in `choices[0]` | a list of items, in `output` |
+| the model wants a tool | `tool_calls` in the message, each with an `id` | an item of the type `function_call`, with a `call_id` |
+| your result | `{"role": "tool", "tool_call_id": ..., "content": ...}` | `{"type": "function_call_output", "call_id": ..., "output": ...}` |
+| the tokens | `prompt_tokens`, `completion_tokens` | `input_tokens`, `output_tokens` |
+
+A tool's description is the same, only without the inner "function" around it. This command prints your own schema in
+the newer form:
+
+```bash run
+cd /workspace/02-first-tool && python -c "import json, tools; print(json.dumps({'type': 'function', **tools.CHECK_STOCK['function']}, indent=1))"
+```
+
+And this is the conversation from the task in the newer form, at the moment when your code sends the result. (The lab's
+gateway serves only Chat Completions, so this part is to read, not to run.)
+
+```text
+{"role": "user", "content": "How many stretchers are free tomorrow?"}
+{"type": "function_call", "id": "fc_7", "call_id": "call_7", "name": "check_stock", "arguments": "{\"kind\":\"stretcher\",\"date\":\"2026-12-05\"}"}
+{"type": "function_call_output", "call_id": "call_7", "output": "{\"free\": 2, \"ids\": [\"STR-02\", \"STR-03\"]}"}
+```
+
+You find everything again: the question, the request with its arguments as JSON text, and the result with the id of the
+call that it answers. Which one should you take for a program of your own?
+
+- **Responses**, when it will only talk to OpenAI. There, gpt-6-luna can think before it calls a tool, which it cannot
+  do in Chat Completions, and some of OpenAI's newest models take tools only there. Some tools run on OpenAI's side,
+  such as web search. And OpenAI can keep the conversation: you send only what is new, with `previous_response_id`. (You
+  still pay for the whole conversation on every call.)
+- **Chat Completions**, when the program should also run with other providers, or with a model server of your own. Many
+  of them take exactly this request. And in this course, because nothing is hidden: you see all that is sent.
+
+On your own computer, with a key of your own, this is the smallest request to the newer address. OpenAI saves its
+replies for 30 days, unless you send `"store": false`:
+
+```text
+curl https://api.openai.com/v1/responses \
+  -H "Authorization: Bearer $OPENAI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "gpt-6-luna", "input": "Hello!", "store": false}'
+```
+
+Check yourself: somebody sends this chapter's `tools.SCHEMAS` to the Responses API as they are. What is wrong? (The name
+and the parameters are hidden inside "function". The newer API looks for them one level higher.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -249,7 +336,8 @@ be a response to a preceeding message with 'tool_calls'." (The spelling is the A
 - **Reasoning.** gpt-6-luna can think before it answers, but in Chat Completions it takes tools only with
   `reasoning_effort` set to `none`. The lab's gateway sets that for you. Remember it when you call OpenAI yourself.
 - **Sources:** OpenAI, "Function calling and other API updates" (13 June 2023), the API changelog (6 November 2023), the
-  function calling guide and the gpt-6-luna model page; JSON Schema specification.
+  guides on function calling, on conversation state and "Migrate to the Responses API", and the gpt-6-luna model page;
+  JSON Schema specification.
 :::
 
 :::step{type=recap}
@@ -257,6 +345,7 @@ You can now:
 
 - describe a function to a model as a JSON schema, with an enum and required fields;
 - read a tool call from a reply, run it, and send the result back with its id;
+- find the same round again in OpenAI's Responses API, and say when to choose which;
 - explain why the model never runs anything itself.
 
 Next, chapter 3: one round is not enough. The loop.

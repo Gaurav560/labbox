@@ -172,7 +172,22 @@ You should see three schemas. This is the end of the output, captured with the f
 ]
 ```
 
-Press **Check**.
+None of the three has a parameter that may be left out. `road_status` from the worked example has one, and its docstring
+runs over two lines. This command gives it to your decorator:
+
+```bash run
+cd /workspace/04-many-tools && python -c "import json, peek, tools; tools.tool(peek.road_status); print(json.dumps(tools.TOOLS['road_status'][1]))" | tail -n 1
+```
+
+Captured in this lab. (It is one long line; here it is broken to fit.)
+
+```text
+{"type": "function", "function": {"name": "road_status", "description": "Is a mountain road open today?",
+"parameters": {"type": "object", "properties": {"road": {"type": "string"}, "truck": {"type": "boolean"}},
+"required": ["road"], "additionalProperties": false}}}
+```
+
+The description is one line, `truck` is a boolean, and only `road` is required. Press **Check**.
 :::
 
 :::step{type=concept title="Errors are results" file="04-many-tools/tools.py" line="51-56"}
@@ -215,8 +230,24 @@ cd /workspace/04-many-tools && python -c "import json, tools; print(tools.run_to
 {"error": "unknown kind 'kayak': the kinds are stretcher, rope, transceiver, oxygen, satphone"}
 ```
 
-The same good message, and this time the model gets to read it. Now ask the agent for more than there is. (`rm -rf state`
-deletes the bookings of earlier runs, so you begin with the original ones.)
+The same good message, and this time the model gets to read it. Here are the other three rows of the table: a tool that
+does not exist, arguments that are not JSON, and then one argument too few and one too many:
+
+```bash run
+cd /workspace/04-many-tools && python -c "import tools; print(tools.run_tool('fly', '{}')); print(tools.run_tool('weather', '{oops')); print(tools.run_tool('weather', '{\"area\": \"Solang\"}')); print(tools.run_tool('check_stock', '{\"kind\": \"rope\", \"date\": \"2026-12-05\", \"colour\": \"red\"}'))"
+```
+
+Captured in this lab with the finished code (your words may be different):
+
+```text
+{"error": "there is no tool called fly; the tools are check_stock, weather, reserve_gear"}
+{"error": "the arguments are not valid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"}
+{"error": "missing arguments: ['date']; unknown arguments: []"}
+{"error": "missing arguments: []; unknown arguments: ['colour']"}
+```
+
+Now ask the agent for more than there is. (`rm -rf state` deletes the bookings of earlier runs, so you begin with the
+original ones.)
 
 ```bash run
 cd /workspace/04-many-tools && rm -rf state && python agent.py "Reserve 5 stretchers for the Hampta Pass sweep on 2026-12-05."

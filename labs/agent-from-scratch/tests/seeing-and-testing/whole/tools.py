@@ -65,7 +65,8 @@ def log_callout(area: str, summary: str) -> dict:
     return store.log_callout(area, summary)
 
 
-WRITES = {"reserve_gear", "log_callout"}  # tools that change the team's records: a person confirms each call
+# The tools that write something down: a person confirms each call. (remember is in notes.py.)
+WRITES = {"reserve_gear", "log_callout", "remember"}
 
 
 def run_tool(name: str, arguments: str) -> str:
@@ -81,7 +82,10 @@ def run_tool(name: str, arguments: str) -> str:
     unknown = [a for a in args if a not in params["properties"]]
     if missing or unknown:
         return json.dumps({"error": f"missing arguments: {missing}; unknown arguments: {unknown}"})
-    return json.dumps(fn(**args))  # planted bug: a tool's error escapes
+    try:
+        return json.dumps(fn(**args))
+    except (ValueError, TypeError) as e:
+        return json.dumps({"error": str(e)})
 
 
 if __name__ == "__main__":

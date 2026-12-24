@@ -1,5 +1,6 @@
 """Five requests the desk gets every week, each run on fresh records with every write allowed, graded by what Gearlog
-answered and, above all, by what it left in the records.
+answered and, above all, by what it left in the records. The evaluation keeps these records in a folder of its own, so the
+team's bookings, callouts and notes stay as they are.
 
   python evaluate.py
 """
@@ -9,6 +10,7 @@ import re
 import shutil
 
 import agent
+import notes
 import store
 
 TASKS = [
@@ -26,10 +28,14 @@ TASKS = [
 PREFIX = {"stretcher": "STR-", "rope": "ROPE-", "transceiver": "TRX-", "oxygen": "OXY-", "satphone": "SAT-"}
 
 
+RECORDS = "evaluation_records"  # the evaluation's own folder, never the team's state/ and memory/
+
+
 def fresh() -> None:
-    """The team's original records, and no notes from earlier sessions."""
-    shutil.rmtree("state", ignore_errors=True)
-    shutil.rmtree("memory", ignore_errors=True)
+    """Begin again with the original bookings, no callouts and no notes, in the evaluation's own folder."""
+    shutil.rmtree(RECORDS, ignore_errors=True)
+    store.STATE = os.path.join(RECORDS, "state")
+    notes.NOTES = os.path.join(RECORDS, "memory", "notes.json")
 
 
 def new_reservations() -> list[dict]:
@@ -39,7 +45,7 @@ def new_reservations() -> list[dict]:
 
 
 def callouts() -> list[dict]:
-    path = os.path.join("state", "callouts.jsonl")
+    path = os.path.join(store.STATE, "callouts.jsonl")
     return [json.loads(line) for line in open(path, encoding="utf-8")] if os.path.exists(path) else []
 
 

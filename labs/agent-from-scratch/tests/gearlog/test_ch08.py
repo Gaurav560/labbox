@@ -10,7 +10,9 @@ import time
 import r
 from conftest import Reply, scripted
 
+FILES = ("agent", "evaluate")  # the learner's files, loaded before the check begins
 ROPES = {"kind": "rope", "count": 3, "date": "2026-12-06", "mission": "Hampta Pass sweep"}
+QUESTION = "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."
 
 
 def cli(args, stdin=""):
@@ -38,9 +40,17 @@ def test_gearlog_cli(fake):
     def check():
         script = scripted(Reply(tools=[("reserve_gear", ROPES)], usage=(300, 20)), Reply("Reserved ROPE-03, ROPE-04 and ROPE-05.", usage=(340, 15)))
         fake.script = lambda body: (time.sleep(0.4), script(body))[1]  # slow enough to tell seconds from milliseconds
-        out, error = cli(["--yes", "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."])
+        out, error = cli(["--yes", *QUESTION.split()])  # as the team types it, without quotation marks
         if error:
-            return r.failed("gearlog_cli", f"With --yes, {error}.")
+            return r.failed("gearlog_cli", f"With --yes, {error}." + (" confirm has to be a function, because the gate calls it, and True is not "
+                                                                       "one." if "'bool' object is not callable" in error else ""))
+        if not fake.chat_requests:
+            return r.failed("gearlog_cli", "The command never called the model. Give the question to agent.run and print what comes back.",
+                            "the agent's answer", out[-200:])
+        asked = [m.get("content") for m in fake.chat_requests[0]["messages"] if m.get("role") == "user"]
+        if asked != [QUESTION]:
+            return r.failed("gearlog_cli", "The agent must get the whole question as one text, also when the team leaves out the quotation marks. "
+                            "args.question is a list of words: \" \".join(args.question) makes one text of it.", QUESTION, *asked[-1:] or ["no question"])
         if "Reserved ROPE-03, ROPE-04 and ROPE-05." not in out:
             return r.failed("gearlog_cli", "Run the agent on the question and print its answer.", "Reserved ROPE-03, ROPE-04 and ROPE-05.", out[-200:])
         if ropes_reserved() != 3:
@@ -52,7 +62,7 @@ def test_gearlog_cli(fake):
         shutil.rmtree("state", ignore_errors=True)
         fake.reset()
         fake.script = scripted(Reply.tool("reserve_gear", ROPES), Reply("Not reserved."))
-        out, error = cli(["Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."], stdin="n\n")
+        out, error = cli([QUESTION], stdin="n\n")
         if error:
             return r.failed("gearlog_cli", f"Without --yes, {error}.")
         if ropes_reserved() != 0 or "Allow?" not in out:
@@ -60,7 +70,7 @@ def test_gearlog_cli(fake):
                             f"{'the question' if 'Allow?' in out else 'no question'}, {ropes_reserved()} ropes reserved")
         fake.reset()
         fake.script = scripted(Reply.tool("reserve_gear", ROPES), Reply("This would reserve three ropes."))
-        out, error = cli(["--dry-run", "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."])
+        out, error = cli(["--dry-run", QUESTION])
         if error:
             return r.failed("gearlog_cli", f"With --dry-run, {error}.")
         tool = [m for m in fake.chat_requests[1]["messages"] if m.get("role") == "tool"] if len(fake.chat_requests) > 1 else []
@@ -73,10 +83,10 @@ def test_gearlog_cli(fake):
 
 def write_state(reservations=(), callouts=()):
     import store
-    shutil.rmtree("state", ignore_errors=True)
-    os.makedirs("state")
-    json.dump(store.reservations() + list(reservations), open("state/reservations.json", "w"))
-    with open("state/callouts.jsonl", "w") as f:
+    shutil.rmtree(store.STATE, ignore_errors=True)
+    os.makedirs(store.STATE)
+    json.dump(store.reservations() + list(reservations), open(os.path.join(store.STATE, "reservations.json"), "w"))
+    with open(os.path.join(store.STATE, "callouts.jsonl"), "w") as f:
         for c in callouts:
             f.write(json.dumps(c) + "\n")
 
@@ -132,7 +142,9 @@ def test_final_run(fake):
                 records = ", ".join(f"{x['gear_id']} on {x['date']}" for x in res) or "nothing"
                 return r.failed("final_run", f"The task {tid}, with the answer {answer!r}, {records} newly reserved and {len(calls)} callouts, "
                                 f"should {'pass' if want else 'fail'}: {why}.", "a pass" if want else "a fail", got)
-        shutil.rmtree("state", ignore_errors=True)
+            if not want and not str(got[1] or "").strip():
+                return r.failed("final_run", "When a run fails, the second thing that grade() returns says in a few words what was wrong. Somebody "
+                                "will read it.", "(False, \"0 rope reserved on 2026-12-06, wanted 3\")", got)
         r.passed("final_run", "Your grader reads the records, not only the words: an answer that sounds right but booked the "
                  "wrong gear fails, and a 2 inside a date is not a 2.")
     r.task("final_run", check)

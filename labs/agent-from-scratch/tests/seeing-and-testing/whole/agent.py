@@ -31,15 +31,21 @@ def show(step: int, reply: dict) -> None:
 
 def ask(name: str, args) -> bool:
     """Ask the person at the keyboard before a tool writes anything."""
-    return input(f"Gearlog wants to {name} {args}. Allow? [y/N] ").strip().lower() == "y"
+    try:
+        return input(f"Gearlog wants to {name} {args}. Allow? [y/N] ").strip().lower() == "y"
+    except EOFError:  # no one at the keyboard: that is a no
+        return False
 
 
 def run(task: str, max_steps: int = MAX_STEPS, confirm=None, dry_run: bool = False) -> str:
     tracelog.start(task)
     messages = [{"role": "system", "content": notes.system_prompt(SYSTEM)}, {"role": "user", "content": task}]
-    for step in range(1, 50):  # planted bug: the step limit is ignored
+    for step in range(1, max_steps + 1):
+        sent = context.trim(messages, BUDGET)
+        if len(sent) < len(messages):
+            print(f"  ({len(messages) - len(sent)} of {len(messages)} messages left out)", file=sys.stderr)
         used, t0 = llm.USAGE["prompt_tokens"] + llm.USAGE["completion_tokens"], time.perf_counter()
-        reply = llm.chat(context.trim(messages, BUDGET), tools.schemas())
+        reply = llm.chat(sent, tools.schemas())
         calls = reply.get("tool_calls") or []
         tracelog.record({"kind": "model", "step": step, "tool_calls": [c["function"]["name"] for c in calls],
                       "answer": reply.get("content"), "ms": round((time.perf_counter() - t0) * 1000, 1),
