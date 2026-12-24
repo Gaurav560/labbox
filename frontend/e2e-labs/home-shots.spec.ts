@@ -10,27 +10,37 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { LABS, newLearner, openChapter, startInTerminal, terminalText } from "./learner";
+import { LABS, newLearner, openChapter, saveSolution, startInTerminal, terminalText } from "./learner";
 
-// [lab, chapter, the scene's title, a command of our own in place of the scene's first Run button]. Only scenes that call
-// no AI model: a test site answers with its fake one, and a picture must show what a learner gets.
-const SCENES: [string, string, string, string?][] = [
-  ["agent-from-scratch", "many-tools", "Worked example: a decorator, and a look inside a function"],
-  ["langgraph", "durable", "See the double order first"],
-  ["rag-vector-databases", "chunking", "Six ways to cut the manual, measured"],
-  ["agent-security", "meet-berthdesk", "Run Berthdesk against a model that obeys everything"],
-  ["evals-and-observability", "tool-calls", "Worked example: c001's path"],
-  ["forward-deployed-engineer", "messy-data", "Look before you clean"],
-  ["python-basics", "sorting-and-comprehensions", "zip and enumerate: two lists side by side, and a number in front"],
-  ["java-basics", "03-decisions", "Change the facts, change the path"],
-  ["javascript-basics", "06-arrays", "The sort mystery, solved"],
-  ["go-basics", "13-goroutines", "Three workers, and a channel that ends"],
-  ["rust-basics", "why-rust", "Worked example: a program in Rust"],
-  ["fastapi-first-api", "databases", "Worked example: saving a report, with its SQL"],
-  ["express-api", "validation", "What zod says, field by field"],
-  ["redis-in-practice", "why-redis", "Ask the same question two ways"],
-  ["postgres-transactions-and-locks", "capstone", "What the database says at 02:05"],
-  ["rate-limiter", "01-shared-limit", "Will one Redis be enough? Do the sum first"],
+// Only scenes that call no AI model: a test site answers with its fake one, and a picture must show what a learner gets.
+// `run` stands in for the scene's first Run button; `solved` saves the chapter's finished files first.
+type Scene = { lab: string; chapter: string; title: string; run?: string; solved?: boolean };
+const SCENES: Scene[] = [
+  { lab: "agent-from-scratch", chapter: "many-tools", title: "Worked example: a decorator, and a look inside a function" },
+  { lab: "langgraph", chapter: "durable", title: "See the double order first" },
+  { lab: "langchain", chapter: "tools", title: "What makes a good tool" },
+  { lab: "langchain4j", chapter: "embeddings", title: "Suitcase finds baggage", run: "cd /workspace/05-embeddings && mvn -q compile exec:java", solved: true },
+  { lab: "rag-vector-databases", chapter: "embeddings", title: "A text as a point in space" },
+  { lab: "mcp-servers", chapter: "stdio", title: "Your turn: mcp.json", solved: true },
+  { lab: "agent-security", chapter: "meet-berthdesk", title: "Run Berthdesk against a model that obeys everything" },
+  { lab: "evals-and-observability", chapter: "tool-calls", title: "Worked example: c001's path" },
+  { lab: "forward-deployed-engineer", chapter: "messy-data", title: "Look before you clean" },
+  { lab: "python-basics", chapter: "sorting-and-comprehensions", title: "zip and enumerate: two lists side by side, and a number in front" },
+  { lab: "java-basics", chapter: "03-decisions", title: "Change the facts, change the path" },
+  { lab: "javascript-basics", chapter: "06-arrays", title: "The sort mystery, solved" },
+  { lab: "go-basics", chapter: "13-goroutines", title: "Three workers, and a channel that ends" },
+  { lab: "rust-basics", chapter: "why-rust", title: "Worked example: a program in Rust" },
+  { lab: "spring-boot-first-api", chapter: "02-maven-and-the-project", title: "Look inside the jar" },
+  { lab: "fastapi-first-api", chapter: "databases", title: "Worked example: saving a report, with its SQL" },
+  { lab: "express-api", chapter: "validation", title: "What zod says, field by field" },
+  { lab: "redis-in-practice", chapter: "why-redis", title: "Ask the same question two ways" },
+  { lab: "sql-from-zero", chapter: "window-functions", title: "Your turn: the operators' league table", solved: true },
+  { lab: "postgres-transactions-and-locks", chapter: "capstone", title: "What the database says at 02:05" },
+  { lab: "rate-limiter", chapter: "01-shared-limit", title: "Will one Redis be enough? Do the sum first" },
+  { lab: "linux-on-call", chapter: "01-reading-logs", title: "awk: a tool that understands columns" },
+  { lab: "git-without-fear", chapter: "history", title: "Worked example: looking inside one commit" },
+  { lab: "docker-start-to-ship", chapter: "images-are-layers", title: "The history of an image" },
+  { lab: "kubernetes-from-zero", chapter: "api-objects", title: "Every kind of object" },
 ];
 const shots = process.env.LABBOX_SHOTS ?? "";
 const only = (process.env.LABBOX_LABS ?? "").split(",").filter(Boolean);
@@ -46,11 +56,11 @@ function sceneNumber(file: string, title: string): number {
 test.use({ viewport: { width: 1600, height: 960 }, deviceScaleFactor: 2 });
 test.skip(!shots, "LABBOX_SHOTS names no folder for the pictures");
 
-for (const [lab, chapter, title, command] of SCENES.filter(([l]) => !only.length || only.includes(l))) {
+for (const { lab, chapter, title, run, solved } of SCENES.filter((s) => !only.length || only.includes(s.lab))) {
   test(`${lab}: ${title}`, async ({ page }) => {
     test.setTimeout(10 * 60_000);
     const me = await newLearner(page);
-    const info = (await (await page.request.get(`/api/labs/${lab}`, { headers: me.headers })).json()) as { title: string; ide: boolean; chapters: { id: string; title: string }[] };
+    const info = (await (await page.request.get(`/api/labs/${lab}`, { headers: me.headers })).json()) as { title: string; ide: boolean; chapters: { id: string; title: string; folder: string | null }[] };
     const at = info.chapters.findIndex((c) => c.id === chapter);
     const file = readFileSync(join(LABS, lab, "lab.yaml"), "utf8").split(`- id: ${chapter}\n`)[1].match(/file: (\S+)/)![1];
     await page.evaluate(() => {
@@ -59,13 +69,14 @@ for (const [lab, chapter, title, command] of SCENES.filter(([l]) => !only.length
     });
     try {
       await openChapter(page, lab, chapter);
+      if (solved) await saveSolution(page, me, lab, info.chapters[at].folder ?? chapter);
       await page.locator(".step-dots button").nth(sceneNumber(join(LABS, lab, file), title) - 1).click();
       if (info.ide !== false) { // VS Code, once it shows the scene's own file (or the chapter's, when the scene names none)
         const code = page.frameLocator("iframe.ide-frame");
         await expect(code.locator(".tabs-container .tab").first()).toBeVisible({ timeout: 180_000 });
         await page.waitForTimeout(4000); // the file's colours
       }
-      if (command) await startInTerminal(page, command);
+      if (run) await startInTerminal(page, run);
       else {
         await expect.poll(() => terminalText(page), { timeout: 120_000 }).toMatch(/[$#]\s*$/m);
         await page.locator(".step-card").getByRole("button", { name: "Run in terminal" }).first().click();

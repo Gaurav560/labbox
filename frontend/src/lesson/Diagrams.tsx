@@ -1538,7 +1538,7 @@ function LinuxSignals() {
         { label: "2. The polite one", says: "Closes its files and exits cleanly." },
         { label: "3. The stubborn one", says: "Ignores TERM and keeps running." },
         { label: "4. Wait a few seconds", says: "pgrep -x hogger, every half second." },
-        { label: "5. pkill -KILL -x hogger", says: "The kernel ends it on the spot. No clean-up, so KILL comes last." },
+        { label: "5. pkill -KILL -x hogger", says: "The kernel ends it, and never asks the program. No clean-up, so KILL comes last." },
       ]}
     />
   );
