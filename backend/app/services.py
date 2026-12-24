@@ -219,20 +219,28 @@ def relay_name(ws: Workspace) -> str:
 def _ensure_relay(lab: LabConfig, ws: Workspace) -> None:
     if not lab.llm.enabled:
         return
+    from . import llm_gateway
+
+    port = get_settings().LLM_GATEWAY_PORT
+    command = [f"TCP-LISTEN:{port},fork,reuseaddr,backlog=512", f"TCP:{llm_gateway.bind_host()}:{port}"]
     c = _get(relay_name(ws))
+    if c is not None and c.attrs["Config"]["Cmd"] != command:  # from an earlier release, or for another gateway address
+        c.remove(force=True)
+        c = None
     if c is not None:
         if c.status != "running":
             c.start()
         return
-    from . import llm_gateway
-
-    port = get_settings().LLM_GATEWAY_PORT
+    # socat makes one process per call. When it may not make another one, it ends, and until 24 December that was final: with
+    # a limit of 64, a learner who sent 80 calls at once had no model at all until the lab was opened again. 300 fit now
+    # (about 40 MB), and a relay that ends is started again by Docker at once.
     c = _client().containers.run(
         image=RELAY_IMAGE,
         name=relay_name(ws),
         detach=True,
         labels=_labels("relay", ws),
-        command=[f"TCP-LISTEN:{port},fork,reuseaddr", f"TCP:{llm_gateway.bind_host()}:{port}"],
+        command=command,
+        restart_policy={"Name": "on-failure"},
         network=network_name(ws),
         networking_config=networking_config(ws, GATEWAY_ALIAS),
         user="65534:65534",
@@ -240,9 +248,9 @@ def _ensure_relay(lab: LabConfig, ws: Workspace) -> None:
         security_opt=["no-new-privileges:true"],
         read_only=True,
         nano_cpus=int(0.25e9),
-        mem_limit="32m",
-        memswap_limit="32m",
-        pids_limit=64,
+        mem_limit="96m",
+        memswap_limit="96m",
+        pids_limit=300,
     )
     _client().networks.get("bridge").connect(c)  # the only way out, and it only forwards to the gateway
     log.info("Created LLM relay %s", c.name)

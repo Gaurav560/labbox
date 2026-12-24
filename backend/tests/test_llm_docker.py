@@ -172,3 +172,61 @@ def test_relay_is_locked_down(lab_group):
     hc = relay.attrs["HostConfig"]
     assert hc["CapDrop"] == ["ALL"] and hc["ReadonlyRootfs"] and relay.attrs["Config"]["User"] == "65534:65534"
     assert set(relay.attrs["NetworkSettings"]["Networks"]) == {services.network_name(ws), "bridge"}
+
+
+# Without threads: a small machine may make only 256 of them, and here 900 calls wait at the same moment.
+MANY_CALLS = """
+import asyncio, collections, os, sys
+from urllib.parse import urlsplit
+url, key = urlsplit(os.environ["OPENAI_BASE_URL"]), os.environ["OPENAI_API_KEY"]
+ask = f"GET {url.path}/models HTTP/1.1\\r\\nHost: {url.netloc}\\r\\nAuthorization: Bearer {key}\\r\\nConnection: close\\r\\n\\r\\n".encode()
+async def one():
+    try:
+        answer, sender = await asyncio.open_connection(url.hostname, url.port)
+        sender.write(ask)
+        return (await asyncio.wait_for(answer.read(), 30)).split()[1].decode()
+    except (OSError, IndexError, TimeoutError):
+        return "broken"
+async def main():
+    for n in map(int, sys.argv[1:]):
+        print(n, dict(collections.Counter(await asyncio.gather(*(one() for _ in range(n))))), flush=True)
+asyncio.run(main())
+"""
+
+
+def test_many_model_calls_at_once(lab_group):
+    """Until 24 December the 64th call at the same moment ended the relay, and with it every later call of this machine."""
+    name, ws = lab_group
+    out = subprocess.run(["docker", "exec", name, "python3", "-c", MANY_CALLS, "100", "200"], capture_output=True, text=True, timeout=120)
+    assert out.stdout.splitlines() == ["100 {'200': 100}", "200 {'200': 200}"], out.stdout + out.stderr
+    subprocess.run(["docker", "exec", name, "python3", "-c", MANY_CALLS, "900"], capture_output=True, text=True, timeout=120)  # far too many
+    for _ in range(30):  # some of those broke; the relay is back by itself
+        again = subprocess.run(["docker", "exec", name, "python3", "-c", MANY_CALLS, "1"], capture_output=True, text=True, timeout=60)
+        if again.stdout.strip() == "1 {'200': 1}":
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError(again.stdout + again.stderr)
+
+
+def test_a_relay_of_an_earlier_release_is_replaced(lab_group):
+    """The relays that learners already have keep the command they were made with; opening the lab gives them today's."""
+    from types import SimpleNamespace
+
+    name, ws = lab_group
+    client, relay = containers.client(), services.relay_name(ws)
+    old = client.containers.get(relay)
+    old.remove(force=True)
+    client.containers.run(image=services.RELAY_IMAGE, name=relay, detach=True, labels=old.labels, network=services.network_name(ws),
+                          command=[f"TCP-LISTEN:{TEST_PORT},fork,reuseaddr", f"TCP:{llm_gateway.bind_host()}:{TEST_PORT}"])
+    services._ensure_relay(SimpleNamespace(llm=SimpleNamespace(enabled=True)), ws)
+    new = client.containers.get(relay)
+    assert "backlog" in new.attrs["Config"]["Cmd"][0] and new.attrs["HostConfig"]["RestartPolicy"]["Name"] == "on-failure"
+    for _ in range(20):  # socat needs a moment before it listens
+        out = subprocess.run(["docker", "exec", name, "python3", "-c", MANY_CALLS, "1"], capture_output=True, text=True, timeout=60).stdout
+        if out.strip() == "1 {'200': 1}":
+            break
+        time.sleep(0.5)
+    assert out.strip() == "1 {'200': 1}"
+    services._ensure_relay(SimpleNamespace(llm=SimpleNamespace(enabled=True)), ws)  # a second time: nothing to do
+    assert client.containers.get(relay).id == new.id
