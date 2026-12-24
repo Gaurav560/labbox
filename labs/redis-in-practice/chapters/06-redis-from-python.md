@@ -196,6 +196,10 @@ the second terminal with `curl`, as the lessons do. An error then ends only that
 `Internal Server Error`, the app keeps running, and the end of the message in the first terminal names the line, just as
 here.
 
+And if `curl` stands still and prints nothing at all? Then a mistake like this one has stopped the app, and `--reload` is
+waiting for you to save a better file. `curl` waits too. Look at the first terminal, repair the line that it names, and save:
+`curl` then gets its answer by itself.
+
 If you press **Check** while the app does not answer, it says so, and it names the line that stops your app when it can find
 it in the file.
 :::
