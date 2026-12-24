@@ -107,7 +107,8 @@ FROM (
 ```
 
 1. The inner query makes a small table: one row per trip, with its count `n`.
-2. `AS per_trip` gives that table a name; a subquery in `FROM` must have one.
+2. `AS per_trip` gives that table a name. Postgres before version 16 insisted on one, and MySQL still does, so make it a
+   habit.
 3. The outer query averages the counts: about 32 confirmed bookings per trip that has any.
 
 A subquery can even refer to the outer query's row. "Passengers for whom no booking exists":
@@ -276,8 +277,9 @@ That is a question in two steps, so write it with `WITH`:
    step needs one more join, a plain one. Group by the trip's id and the seats.
 2. **The main query** counts the rows of that step that pass the 90% test.
 
-Do not write it all at once. Put a small main query under the first step, `SELECT * FROM` its name and `LIMIT 5`, and look
-at what it holds. Trip 1 has 0 confirmed bookings and trip 2 has 32. When that is right, write the real main query.
+Do not write it all at once. Put a small main query under the first step: `SELECT * FROM` its name, sorted by the trip's
+id, with `LIMIT 5`. Look at what the step holds: trip 1 has 0 confirmed bookings, and trip 2 has 32. When that is right,
+write the real main query.
 
 The answer is 131.
 

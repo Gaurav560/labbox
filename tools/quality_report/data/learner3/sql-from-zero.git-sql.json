@@ -1,0 +1,524 @@
+{
+ "lab": "sql-from-zero",
+ "chapters": [
+  {
+   "id": "order-and-limit",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "PostgreSQL's own tutorial (querying a table), SQLBolt lessons 4 and 9, Mode's SQL tutorial on ORDER BY and LIMIT: none of them explains ties under LIMIT this clearly",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of longest_routes (message)",
+     "quote": "These are the shortest routes: without DESC, ORDER BY starts with the smallest. The task wants the longest.",
+     "what_happens": "The answer 'ORDER BY id, distance_km DESC' (the tie-breaker put first) returns routes 1, 2 and 3. Check says that DESC is missing, but the learner's query has DESC: the first column is the fault. The learner reads the message, sees DESC in the query, and is puzzled.",
+     "fix": "Say both causes: DESC is missing, or ORDER BY sorts by id first."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "longest_routes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "distinct_operators",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "longest_routes",
+     "what": "ORDER BY 2 DESC, 1 with FETCH FIRST 3 ROWS ONLY; a CTE in small letters without a semicolon; LIMIT 3 OFFSET 0",
+     "accepted": true,
+     "message": "3 rows, all correct."
+    },
+    {
+     "task": "distinct_operators",
+     "what": "GROUP BY operator instead of DISTINCT; DISTINCT ON (operator); an alias used in ORDER BY; block comments around the query",
+     "accepted": true,
+     "message": "5 rows, all correct."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "longest_routes",
+     "what": "no tie-breaker (also refused: no DESC, DESC on both columns, no LIMIT, SELECT *, columns swapped, a misspelt column, an empty file)",
+     "refused": true,
+     "message": "Routes 9 and 10 are both 710 km, and your query does not say which of them comes first, so the database picked one. The task says: the lower id first. Add that second rule to ORDER BY.",
+     "helps": true
+    },
+    {
+     "task": "distinct_operators",
+     "what": "no ORDER BY after DISTINCT (also refused: no DISTINCT, DISTINCT id and operator, from Z to A, two queries in the file, a \\d command in the file)",
+     "refused": true,
+     "message": "03-sorting-and-shaping/q2.sql returns the right rows, in the wrong order. It has no ORDER BY, and then Postgres may return the rows in any order. Add the ORDER BY the task asks for.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "joins",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "PostgreSQL's tutorial (joins between tables), Mode's intermediate SQL lessons on joins, pgexercises.com (joins section): as deep, and the FULL JOIN example (bookings against bank payments) and the self-join with one change of bus are better than theirs",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of route_names (message)",
+     "quote": "05-joins/q1.sql returns no rows: no row passes your WHERE. Text must match letter for letter, so 'Confirmed' is not 'confirmed'.",
+     "what_happens": "The most natural wrong answer of a beginner is one join with both keys: ON c.id = r.from_city_id AND c.id = r.to_city_id. It gives 0 rows, and Check talks about a WHERE and about text, but the query has neither. The same message comes when the second ON names the first alias (ON a.id = r.to_city_id). The learner looks for a fault that is not there.",
+     "fix": "For a query without WHERE, speak about the ON: no city is both ends of a route, so one join cannot serve both keys; look at each ON and its alias."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of never_booked (message)",
+     "quote": "05-joins/q2.sql returns 12008 row(s); the answer has 3. Does every join have the right ON?",
+     "what_happens": "A learner who writes the LEFT JOIN correctly and forgets the WHERE gets a question about ON, and the ON is right. Also with IS NOT NULL (12005 rows).",
+     "fix": "With 12008 or 12005 rows: the join is right, now keep only the rows whose booking side is NULL, with WHERE."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of never_booked (message)",
+     "quote": "No rows. Does your join keep a passenger who has no booking? A plain JOIN drops them. LEFT JOIN keeps them, with NULL on the booking's side.",
+     "what_happens": "FROM bookings b LEFT JOIN passengers p (tables the wrong way round) and a wrong ON (b.id = p.id) get this text too. The learner has a LEFT JOIN already, and does not hear that the table in front of it is the one whose rows stay.",
+     "fix": "Say it: the rows that stay are those of the table in front of LEFT JOIN, so passengers must stand there."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of never_booked (message)",
+     "quote": "Row 1 of 05-joins/q2.sql is different: id should be 304, and yours is None.",
+     "what_happens": "None is Python's word. The learner of SQL knows this value as NULL.",
+     "fix": "Print NULL."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/05-joins.md:164",
+     "quote": "FROM (VALUES (1, 2), (3, 4)) AS pairs(first_id, second_id)",
+     "what_happens": "VALUES is explained, but not that the words after AS name the little table and, in brackets, its columns. The same form comes back six times in this chapter.",
+     "fix": "One sentence: AS pairs(first_id, second_id) names the little table and its two columns."
+    }
+   ],
+   "commands": {
+    "ran": 19,
+    "worked": 19,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "route_names",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "never_booked",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "route_names",
+     "what": "FROM cities first and then routes; three tables with commas and WHERE; two subqueries in SELECT and no join; a CTE with LEFT JOINs",
+     "accepted": true,
+     "message": "16 rows, all correct."
+    },
+    {
+     "task": "never_booked",
+     "what": "RIGHT JOIN from bookings; NOT IN; NOT EXISTS; GROUP BY with HAVING COUNT(b.id) = 0; EXCEPT; FULL JOIN with b.status IS NULL",
+     "accepted": true,
+     "message": "3 rows, all correct."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "route_names",
+     "what": "one join used for both ends (also refused: one join with AND, one with OR, keys swapped, no alias in front of name, no AS names, names swapped, no ORDER BY, ids instead of names, LIMIT 3, an ON missing)",
+     "refused": true,
+     "message": "Both names are the city where the route starts. The city it goes to needs a join of its own, with its own alias, on to_city_id.",
+     "helps": true
+    },
+    {
+     "task": "never_booked",
+     "what": "JOIN instead of LEFT JOIN (also refused: = NULL, tables the wrong way round, ON with the wrong columns, no WHERE, IS NULL inside ON, IS NOT NULL, b.id instead of p.id, other order, the three ids written by hand)",
+     "refused": true,
+     "message": "No rows. Does your join keep a passenger who has no booking? A plain JOIN drops them. LEFT JOIN keeps them, with NULL on the booking's side.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "subqueries-and-ctes",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Mode's advanced SQL lessons (subqueries), pgexercises.com, the PostgreSQL manual on WITH queries: deeper than the first two, and far easier to read than the third",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/07-subqueries-and-ctes.md:110",
+     "quote": "AS per_trip gives that table a name; a subquery in FROM must have one.",
+     "what_happens": "On this lab's Postgres 19 the same query without a name runs and gives the same 32.29. Since Postgres 16 the name may be left out. A learner who tries it sees that the lesson is wrong.",
+     "fix": "Say that Postgres 16 and newer accept it without a name, that older versions and other databases such as MySQL refuse it, and that a name is a good habit."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of above_average (message)",
+     "quote": "07-subqueries-and-ctes/q1.sql failed: aggregate functions are not allowed in WHERE. A condition on a count or a sum belongs in HAVING (chapter 6).",
+     "what_happens": "WHERE distance_km > AVG(distance_km) is the mistake that this chapter opens with. Check sends the learner to HAVING, which cannot solve the task: GROUP BY id, distance_km HAVING distance_km > AVG(distance_km) returns no rows, because every group is one route and its own average. Then the next message speaks about a WHERE and about text.",
+     "fix": "In this chapter: the average needs a step of its own, a subquery in brackets."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of above_average (message)",
+     "quote": "07-subqueries-and-ctes/q1.sql returns no rows: no row passes your WHERE. Text must match letter for letter, so 'Confirmed' is not 'confirmed'.",
+     "what_happens": "Comes for the HAVING answer above, which has no WHERE and no text in it.",
+     "fix": "Speak about the clause that the query really has."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/07-subqueries-and-ctes.md:279",
+     "quote": "Put a small main query under the first step, SELECT * FROM its name and LIMIT 5, and look at what it holds. Trip 1 has 0 confirmed bookings and trip 2 has 32.",
+     "what_happens": "Done as written, the five rows are trips 429, 181, 227, 304 and 189. Trips 1 and 2 are not among them, so the learner cannot compare, and may think that the step is wrong. Chapter 3 taught that without ORDER BY the order is luck.",
+     "fix": "Add ORDER BY the trip's id to the small main query."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of almost_full (message)",
+     "quote": "07-subqueries-and-ctes/q2.sql returns 131 row(s); the answer has 1. Does every join have the right ON?",
+     "what_happens": "A learner who lists the right 131 trips instead of counting them hears a question about ON. The joins are right.",
+     "fix": "Say: these are the right trips, now return how many they are, with COUNT."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of almost_full (message)",
+     "quote": "07-subqueries-and-ctes/q2.sql should hold one query, and it has 2. Keep the one that answers the task.",
+     "what_happens": "Also comes when the learner ends the WITH part with a semicolon, a usual slip. Nothing says that the semicolon is the fault.",
+     "fix": "Add: a WITH and its main query are one query, with one semicolon at the very end."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of above_average (message)",
+     "quote": "07-subqueries-and-ctes/q1.sql failed: syntax error at or near \"SELECT\".",
+     "what_happens": "Forgotten brackets. The message repeats the database's words only; the lesson explains them, Check does not.",
+     "fix": "Add: a query inside a query stands in brackets."
+    }
+   ],
+   "commands": {
+    "ran": 18,
+    "worked": 18,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "above_average",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "almost_full",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "above_average",
+     "what": "a CTE with the average, joined on r.distance_km > a.km; CROSS JOIN with a subquery; AVG(...) OVER (); SUM / COUNT; a rounded average",
+     "accepted": true,
+     "message": "8 rows, all correct."
+    },
+    {
+     "task": "almost_full",
+     "what": "counts in the CTE and the seats joined in the main query; a subquery in FROM with HAVING; division with 1.0; c * 100 >= 90 * seats; a subquery for each trip in WHERE; two CTEs with FILTER; the status in a WHERE; COUNT(*)",
+     "accepted": true,
+     "message": "Correct."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "above_average",
+     "what": "AVG in WHERE (also refused: 485 typed as a number, no brackets, HAVING, shorter than average, the average of the fares, no ORDER BY, only the inner query, sorted by distance)",
+     "refused": true,
+     "message": "07-subqueries-and-ctes/q1.sql failed: aggregate functions are not allowed in WHERE. A condition on a count or a sum belongs in HAVING (chapter 6).",
+     "helps": false
+    },
+    {
+     "task": "almost_full",
+     "what": "a division of whole numbers, confirmed / seats >= 0.9 (also refused: no status, > instead of >=, the bus joined by route_id, 131 typed, the trips instead of their number, GROUP BY without seats, a semicolon after the WITH part, 90 instead of 0.9)",
+     "refused": true,
+     "message": "confirmed / seats divides whole numbers, so 28 / 30 gives 0 (chapter 3). Compare confirmed with 0.9 * seats instead.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "window-functions",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Mode's window functions lesson, the PostgreSQL tutorial's page on window functions, 'SQL for Data Analysis' (Tanimura): as deep as the book's first pages on windows, with a calmer order than the two websites; ties in the default frame are explained, which most courses leave out",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of rank_operators and running_total (message)",
+     "quote": "column \"revenue_paise\" does not exist. If you meant the text revenue_paise, put it in single quotes: 'revenue_paise'.",
+     "what_happens": "The most natural slip of the chapter is to use the new column's name inside the OVER: RANK() OVER (ORDER BY revenue_paise DESC), or OVER (ORDER BY day). Check advises single quotes. We followed the advice: no error any more, but all five operators get rank 1, and with 'day' every row shows the total of the whole month. Then the next message says that an ORDER BY inside the OVER is missing, and it is there. The learner is led away from the answer twice.",
+     "fix": "When the unknown column is a name that the query itself gives with AS, say so: the name does not exist yet inside OVER (or WHERE); write the calculation out again."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/08-window-functions.md:158",
+     "quote": "The usual slips: No DESC inside the OVER. ORDER BY only inside the OVER.",
+     "what_happens": "That a name given with AS is unknown inside OVER is explained only in the next concept step (line 224), after this task. In this task the learner meets the error first: the column is called revenue_paise, and the model query has no sentence about it.",
+     "fix": "Name this slip in the first task too."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of rank_operators (message)",
+     "quote": "Row 1 of 08-window-functions/q1.sql is different: operator should be Kaveri Travels, and yours is Deccan Rides.",
+     "what_happens": "Comes for PARTITION BY operator inside the OVER, copied from the second example of the chapter, and for an empty OVER (). Every operator then has rank 1. The message does not say that, and does not say why.",
+     "fix": "Say: every operator has rank 1. With PARTITION BY each one is alone in its window; with an empty OVER nothing is sorted."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of running_total (message)",
+     "quote": "Row 2 of 08-window-functions/q2.sql is different: running_total should be 52099700, and yours is 27520000.",
+     "what_happens": "Comes for PARTITION BY the day instead of ORDER BY the day. The learner has to guess that the total starts again on every day.",
+     "fix": "Say that the running total equals the day's own revenue in every row, because PARTITION BY starts again on each day."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/08-window-functions.md:368",
+     "quote": "(Keep number 1 in a CTE, since a window function cannot stand in WHERE.)",
+     "what_happens": "Read twice. It sounds as if the filter stands in the CTE. It is the other way round: the numbering stands in the CTE, and the main query keeps number 1.",
+     "fix": "Number the bookings in a CTE, and keep number 1 in the main query."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "lab.yaml, running_total, hint 3",
+     "quote": "The running total is SUM(SUM(b.amount_paise)) OVER (ORDER BY departs_at::date).",
+     "what_happens": "The hint is the finished line of the answer. Nothing is left to think about.",
+     "fix": "Describe it in words: a SUM around the day's SUM, with the day in the ORDER BY of the OVER."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "rank_operators",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "running_total",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "rank_operators",
+     "what": "revenue in a CTE and the rank after it; DENSE_RANK with FILTER; ROW_NUMBER; a named WINDOW; no window function at all, counting the operators with more revenue",
+     "accepted": true,
+     "message": "5 rows, all correct."
+    },
+    {
+     "task": "running_total",
+     "what": "a CTE per day with ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW; date_trunc with LEFT JOIN and COALESCE and a filter on November; CAST(... AS date); a subquery for each day instead of a window; windows over every booking with DISTINCT; date_trunc without ::date (shows 00:00:00 beside the day, and is accepted)",
+     "accepted": true,
+     "message": "30 rows, all correct."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "rank_operators",
+     "what": "the column's own name inside the OVER, ORDER BY revenue_paise DESC (also refused: no DESC, no ORDER BY at the end, cancelled bookings counted, amount_paise without SUM inside the OVER, PARTITION BY operator, no OVER, an empty OVER, the bus joined by route_id, no rank column, another column name, rupees, fare_paise, the ranks typed by hand)",
+     "refused": true,
+     "message": "08-window-functions/q1.sql failed: column \"revenue_paise\" does not exist. If you meant the text revenue_paise, put it in single quotes: 'revenue_paise'.",
+     "helps": false
+    },
+    {
+     "task": "running_total",
+     "what": "one SUM too few (also refused: an empty OVER, booked_at, cancelled bookings, the name day inside the OVER, no ORDER BY at the end, fares without bookings, departs_at with its time, the number of the day, PARTITION BY day, a running count, a wrong ON)",
+     "refused": true,
+     "message": "08-window-functions/q2.sql failed: column \"b.amount_paise\" must appear in the GROUP BY clause or be used in an aggregate function.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "designing-tables",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the first design chapters of 'Database Design for Mere Mortals' and Stanford's relational design lectures: shorter, but the learner really moves the data of a running database, which neither of them makes you do; views and materialized views are measured on real rows",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/13-designing-tables.md:213 and Check of operators_table",
+     "quote": "an id, which the database fills in by itself and which is the primary key",
+     "what_happens": "id uuid DEFAULT gen_random_uuid() PRIMARY KEY does exactly what this sentence asks. Check refuses it with 'A second Deccan Rides was accepted. An operator's name must be UNIQUE', which is not true: the name is UNIQUE. The learner is told a false thing about a correct table. Only the next task says that the id is a whole number.",
+     "fix": "Say 'a whole number' in the task, and let Check name the type of the id when it is another one."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check of operators_table",
+     "quote": "Do not type the names. Let a query find them.",
+     "what_happens": "INSERT INTO operators (name) VALUES with the five names typed by hand passes, although the task forbids it. The other tasks of the course do notice typed results.",
+     "fix": "Run the learner's file once on a copy with one more operator in buses, and see whether it is found; or drop the sentence."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/13-designing-tables.md:250 and Check of buses_operator_id",
+     "quote": "(CASCADE also takes away the foreign keys that point at the table. After the next task there is one.)",
+     "what_happens": "A learner who did both tasks and then has to repair the first one follows the text: DROP TABLE operators CASCADE, corrected file. Now the second task fails, which was right before: 'operator_id should be a foreign key to operators ... correct your file, and run it.' There is nothing to correct in that file, and running it again does not help, because its first statement is refused. The way out (drop the column, then run the unchanged file) has to be guessed from the message.",
+     "fix": "Say it in the lesson: after that, take the column out with ALTER TABLE buses DROP COLUMN operator_id and run operator_id.sql again. In the message: if you have just used CASCADE, your file is fine."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-designing-tables.md:316",
+     "quote": "The spread toes at one end of it, < or >, are called a crow's foot",
+     "what_happens": "The line from trips down to bookings ends in ^, and the text names only < and >.",
+     "fix": "Add ^."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of buses_operator_id (message)",
+     "quote": "buses has no operator_id column yet. 13-designing-tables/operator_id.sql has SQL in it: run it, and read what psql answers",
+     "what_happens": "Comes also when the column is there under another name (operators_id) and the file ran without an error. The learner runs it again and again and sees nothing.",
+     "fix": "When buses has another new column, name it: the task wants operator_id."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-designing-tables.md:630",
+     "quote": "(tools such as Flyway, Liquibase and Alembic do this; the Spring Boot course here uses Flyway)",
+     "what_happens": "A learner of SQL cannot do anything with a pointer into another course.",
+     "fix": "Leave the pointer out."
+    }
+   ],
+   "commands": {
+    "ran": 27,
+    "worked": 27,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "operators_table",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "buses_operator_id",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "operators_table",
+     "what": "serial and varchar with GROUP BY; BY DEFAULT AS IDENTITY, bigint, named constraints and UNION; ON CONFLICT DO NOTHING instead of DISTINCT; IF NOT EXISTS; rules added afterwards with ALTER TABLE. Refused although the task text allows it: a uuid id with gen_random_uuid()",
+     "accepted": false,
+     "message": "A second 'Deccan Rides' was accepted. An operator's name must be UNIQUE. (untrue: this is the message for the uuid id; the five other forms passed)"
+    },
+    {
+     "task": "buses_operator_id",
+     "what": "a subquery in SET instead of FROM; the foreign key added after the UPDATE, with bigint; everything in one transaction; a join in a subquery with ON DELETE RESTRICT; five UPDATEs, one for each operator",
+     "accepted": true,
+     "message": "Every bus points at its operator by id. Renaming an operator now changes one row."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "operators_table",
+     "what": "UNIQUE forgotten (also refused: NOT NULL forgotten, no DISTINCT, an id that nobody fills in, no primary key, one name misspelt, bus kinds instead of operators, the table left empty, INSERT without the column's name; names typed by hand are accepted)",
+     "refused": true,
+     "message": "A second 'Deccan Rides' was accepted. An operator's name must be UNIQUE. To make the table again: run DROP TABLE operators CASCADE; in psql, correct your file, and run it.",
+     "helps": true
+    },
+    {
+     "task": "buses_operator_id",
+     "what": "no WHERE in the UPDATE (also refused: ids matched with ids, NOT NULL in the first statement, no foreign key, no NOT NULL, the column left empty, another column name, SET b.operator_id, JOIN in the UPDATE, the file run before operators.sql, the old column dropped)",
+     "refused": true,
+     "message": "13 of the buses point at the wrong operator. The UPDATE's WHERE has to match the operator's name with the bus's own operator.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every number in the five lessons is real: every query of the lessons, and every number in the text that I counted again, came out the same on a fresh database. Check looks behind the result: it moves half of the trips to another bus, cancels a booking or adds a route for a moment, and so finds answers that are right only by luck, and it says so in plain words.",
+ "weakest_thing": "The general messages of Check when no special case fits. An unknown column is always answered with 'put it in single quotes' (wrong advice when the learner used an AS name inside OVER), an empty result always with 'no row passes your WHERE, text must match letter for letter' (also when the query has no WHERE), too many rows always with 'does every join have the right ON'.",
+ "world_class": "almost",
+ "why": "The lessons are as deep as the best free courses and calmer to read, and all ten tasks passed at the first try from the lesson alone. What keeps it from the top are messages that lead a beginner away from the real mistake, one sentence about subqueries in FROM that is no longer true on Postgres 19, and one step whose five rows do not show the two trips that the text speaks about."
+}

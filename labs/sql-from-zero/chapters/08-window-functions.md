@@ -157,6 +157,8 @@ cd /workspace/08-window-functions && psql -f q1.sql
 
 The usual slips:
 
+- **The name `revenue_paise` inside the `OVER`.** Postgres answers `column "revenue_paise" does not exist`: a name that you
+  give with `AS` is not known in there yet. Write the `SUM(...)` out again, as the model does.
 - **No `DESC` inside the `OVER`.** Then the smallest revenue gets rank 1, and Check says so.
 - **`ORDER BY` only inside the `OVER`.** That order decides the ranks, not the order of the rows. The rows often come out
   right all the same, by luck, and Check asks for an `ORDER BY` at the end.
@@ -365,8 +367,8 @@ number 1. What belongs inside the brackets of the `OVER`?
 - [x] `PARTITION BY passenger_id ORDER BY booked_at`
 :::explain
 The window is split by passenger, and in each part the earliest booking gets number 1. Without `PARTITION BY`, the whole
-table is numbered in one go, and only one booking gets number 1. (Keep number 1 in a CTE, since a window function cannot
-stand in `WHERE`.)
+table is numbered in one go, and only one booking gets number 1. (Number the bookings in a CTE, and keep number 1 in the
+main query: a window function itself cannot stand in `WHERE`.)
 :::
 :::
 

@@ -1,0 +1,444 @@
+{
+ "lab": "git-without-fear",
+ "chapters": [
+  {
+   "id": "branches",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Pro Git chapter 3 (branching), Atlassian's Git tutorials, learngitbranching.js.org: as correct as Pro Git and easier; Atlassian does not explain what happens to a commit made on a detached HEAD, and here the learner makes one and saves it",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/04-branches.md:392",
+     "quote": "The files come from that commit and the commits before it.",
+     "what_happens": "Chapter 1 says that a commit is like a photo of every file at one moment, and chapter 6 that every commit is a complete picture of the folder. This sentence says that Git puts the files together from several commits. It is the wrong picture, in the explanation of the quiz question that asks what a branch is.",
+     "fix": "The files come from that one commit, which holds a complete picture of the folder; it also names the commit before it, and so the whole history hangs on the label."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of combo_branch (message)",
+     "quote": "There is no branch called feature/monsoon.",
+     "what_happens": "The step before works in the practice repository. A learner who stays there and does the whole task there reads this message, runs git branch, and sees feature/monsoon with a star. Nothing says in which repository Check looks.",
+     "fix": "Name the folder: /workspace/04-branches/trails. If the practice repository has the branch, say that."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check of merge_combo",
+     "quote": "You are done when ls on main shows monsoon.md",
+     "what_happens": "Merged, and the file then deleted on main with a commit: Check says that all is well, although ls on main does not show monsoon.md.",
+     "fix": "Also look for monsoon.md on main."
+    }
+   ],
+   "commands": {
+    "ran": 19,
+    "worked": 19,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "combo_branch",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "merge_combo",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "combo_branch",
+     "what": "git checkout -b, git add -A, no newline at the end and a message in Hindi; git branch, git switch and two commits; the file made on main and carried over to the new branch; a commit on main by accident, repaired with git branch and git reset --hard HEAD~1; back on main at the end; a Windows line ending",
+     "accepted": true,
+     "message": "The monsoon page lives on its own branch."
+    },
+    {
+     "task": "merge_combo",
+     "what": "--no-ff with a message of its own; main moved by another commit first, then a real merge commit; the branch deleted after the merge; the label moved with git branch -f. A squash is refused, and the message says why",
+     "accepted": true,
+     "message": "feature/monsoon is merged into main. / ..., and the finished branch is deleted: well tidied."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "combo_branch",
+     "what": "git branch without switching, so the commit lands on main (also refused: nothing committed, added but not committed, commit -am on a new file, a branch called monsoon or feature/monson, another text, the practice repository, only the branch, Monsoon.md, nothing done)",
+     "refused": true,
+     "message": "monsoon.md was committed on main, not on feature/monsoon. git branch makes a branch but leaves you where you were; git switch -c makes it and moves you onto it. To begin the chapter again: bash /lab/setup/04.sh, then cd /workspace/04-branches/trails, and start with git switch -c feature/monsoon.",
+     "helps": true
+    },
+    {
+     "task": "merge_combo",
+     "what": "git merge main while still on the feature branch (also refused: only switched to main, merged in the practice repository, the same file untracked on main so that Git refuses the merge)",
+     "refused": true,
+     "message": "main does not have the feature/monsoon commits yet. Switch to main, then merge.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "02-undo-without-fear",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Pro Git section 2.4 (undoing things) and 7.7 (reset demystified), GitHub's page on removing sensitive data, Atlassian's undoing changes: the table 'the change is ... to undo it' and the order look first, then undo, are clearer than all three; as deep as they are together",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of undo_secret",
+     "quote": "You are done when git show --stat lists .gitignore and README.md and nothing else",
+     "what_happens": "The worked example stages with git add . and many learners will do the same here: git rm --cached secrets.env, .gitignore, git add ., git commit --amend. Now the half-deleted trails.md and notes.md are in the commit too. Check says 'On your branch the secret never happened' and gives the points. Then git restore trails.md, the answer of the next task, does nothing at all, because the last commit now holds the accident. (The second Check explains the way out well.)",
+     "fix": "Let the first Check look at the files of the amended commit, and say that trails.md went in with git add ."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of discard_changes (message)",
+     "quote": "trails.md in your folder is still different from the last commit.",
+     "what_happens": "With git add trails.md before git restore trails.md the command changes nothing, because restore takes the file from the staging area. The message only repeats that the file is different.",
+     "fix": "When trails.md is staged, say so: first git restore --staged trails.md, then git restore trails.md."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "undo_secret",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "discard_changes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "undo_secret",
+     "what": "git reset --soft HEAD~1 and a new commit with *.env in .gitignore; git reset and two commits; .gitignore first and a message of its own; git restore --staged --source=HEAD~1 instead of git rm --cached; an interactive rebase with edit after git stash",
+     "accepted": true,
+     "message": "On your branch the secret never happened, and .gitignore keeps it out."
+    },
+    {
+     "task": "discard_changes",
+     "what": "git checkout -- trails.md; git restore --source=HEAD; git show HEAD:trails.md > trails.md; git diff trails.md | git apply -R; notes.md committed afterwards; notes.md stashed, git restore ., stash pop",
+     "accepted": true,
+     "message": "trails.md is back as it was, and your notes edit survived."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "undo_secret",
+     "what": "a new commit Remove secrets on top (also refused: git rm without --cached, .gitignore forgotten, .gitignore not staged, only .gitignore while the file is still tracked, git reset --hard, the README change lost, a wrong name in .gitignore, git revert, nothing done; accepted although wrong: git add . before the amend)",
+     "refused": true,
+     "message": "You removed the file in a second commit. That is not enough: the commit before it still holds the key. Take your new commit back with git reset --soft HEAD~1, and then replace the one before it with git commit --amend.",
+     "helps": true
+    },
+    {
+     "task": "discard_changes",
+     "what": "git restore . (also refused: git reset --hard, git restore --staged only, notes.md restored instead, the accident staged first, typed back with a line missing, git stash, the accident committed, the practice repository)",
+     "refused": true,
+     "message": "Your good edit to notes.md was thrown away too. It was never committed, so git cannot bring it back. To begin the chapter again: bash /lab/setup/06.sh, then cd /workspace/06-undo-local/trails, and this time name only trails.md.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "undo-shared",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Pro Git 7.8 and 10.7 (maintenance and data recovery), Atlassian's git revert and git reflog pages: the same depth, and the learner loses a commit and finds it again instead of reading about it",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of revert_bad",
+     "quote": "Pushed history kept, mistake undone in the open, and the fix pushed.",
+     "what_happens": "The worked example ends in git revert --no-edit 4c1184b, and the same hash exists in the Trails repository, because both share their first commits. A learner who copies the line reverts 'Add trekking tips' there. Check says only 'Kalsubai is still marked easy on main'. The learner then reverts the right commit too, pushes, and passes, while tips.md is now gone for everyone on the server. That is a second mistake, published, and nobody says a word.",
+     "fix": "When a commit other than 'Make Kalsubai easy' was reverted, name it, and ask for it back: revert that revert."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of revert_bad (message)",
+     "quote": "Your own commit is already pushed, so revert that one first, then the bad commit, and push both.",
+     "what_happens": "Comes also after git rebase -i with the bad commit dropped and git push --force. There the bad commit no longer exists, and there is no own commit to revert. The history on the server was rewritten, and that is what should be said.",
+     "fix": "Look first whether all pushed commits are still in the server's main."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "revert_bad",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "rescue_commit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "revert_bad",
+     "what": "git revert HEAD~1 and git push origin main; the editor opened and closed; git revert --no-commit with git commit; a message with the reason added; the revert on a branch, merged and pushed",
+     "accepted": true,
+     "message": "Pushed history kept, mistake undone in the open, and the fix pushed."
+    },
+    {
+     "task": "rescue_commit",
+     "what": "HEAD@{1} before the revert; git switch -c rescued HASH; git checkout -b with the hash from git log -g; the hash from git fsck --lost-found; the branch merged into main as well; a cherry-pick onto a branch called rescued",
+     "accepted": true,
+     "message": "The \"lost\" commit is back on a branch. Almost nothing in git is ever really gone."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "revert_bad",
+     "what": "not pushed (also refused: the newest commit reverted, the word changed by hand, git reset --hard with and without a forced push, a rebase that drops the commit, the practice repository, a revert of the revert, nothing done; accepted although wrong: the tips commit reverted first, then the right one)",
+     "refused": true,
+     "message": "The fix is only on your machine. Push it, so everyone gets it.",
+     "helps": true
+    },
+    {
+     "task": "rescue_commit",
+     "what": "HEAD@{1} after the revert, as in the example (also refused: git branch rescued without a commit, the name rescue, a tag, Visapur typed again, main reset to the lost commit without a branch, the practice repository, the hash of the lesson's practice repository)",
+     "refused": true,
+     "message": "rescued does not contain the \"Add Visapur\" commit. The reflog's numbers move with every command (after your revert, HEAD@{1} is no longer Visapur), so use the hash on the line that says \"commit: Add Visapur\", and move the branch with git branch -f rescued HASH.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "pull-request",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "GitHub's own Hello World and 'Introduction to GitHub' courses, Pro Git chapter 5 (distributed Git): both roles are played with plain commands, the fork refuses a push for real, and protected branches and the three ways of working are there; GitHub's courses show only the buttons",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of push_branch and merge_reviewed",
+     "quote": "Put this section at the end of trails.md",
+     "what_happens": "A single > instead of >> (chapter 4 warns that it replaces the whole file) leaves trails.md with Torna only. Rajmachi and Kalsubai are gone. Check says 'ready for review' and later 'a pull request, end to end', and the server's main has lost both trails. A review exists to see exactly this.",
+     "fix": "Look whether the other trails are still in the file on the branch, and say that the branch deletes them."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of push_branch",
+     "quote": "main stays as it is.",
+     "what_happens": "Torna committed on main and pushed there: Check refuses it, and rightly. But then git switch -c feature/torna and git push -u are enough for a PASS, while the server's main still has the unreviewed commit. The rule of the chapter, nothing goes into main without a look at it, is broken, and Check no longer mentions it.",
+     "fix": "Keep refusing while the server's main has Torna without the review's line, and give the way out: begin the chapter again."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check of merge_reviewed",
+     "quote": "The Torna section gets one more line, in a new commit on the same branch",
+     "what_happens": "git commit --amend and git push --force pass, although the task asks for a new commit and the quiz of this chapter calls exactly this wrong.",
+     "fix": "Say at least that the pushed commit was replaced, and why a new commit is better."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/10-pull-request.md:498",
+     "quote": "- uses: actions/checkout@v6",
+     "what_happens": "The file works, but it is one major version behind: the action's own README shows actions/checkout@v7 (newest release 7.0.1, July 2026), and every other course here already uses v7. Checked on github.com/actions/checkout.",
+     "fix": "v7."
+    }
+   ],
+   "commands": {
+    "ran": 19,
+    "worked": 19,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "push_branch",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "merge_reviewed",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "push_branch",
+     "what": "git checkout -b, two commits, --set-upstream and no newline at the end; push.autoSetupRemote and a plain push; the commit made on main first and the branch made after it, as the lesson's slip says; the upstream set afterwards; the best season already in the first commit",
+     "accepted": true,
+     "message": "The branch is on the server, ready for review."
+    },
+    {
+     "task": "merge_reviewed",
+     "what": "--no-ff and the branch deleted on both sides; main moved by another commit first; the new line above the difficulty and git push origin feature/torna:main. Squash and cherry-pick are refused, and the message says why",
+     "accepted": true,
+     "message": "Reviewed, fixed, merged and pushed: a pull request, end to end."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "push_branch",
+     "what": "committed, not pushed (also refused: pushed before the commit, edited but not committed, pushed straight to main, a branch called torna, the distance missing or 70 km, the practice repository, a new file torna.md, nothing done; accepted although wrong: the whole file replaced with >, main pushed first)",
+     "refused": true,
+     "message": "The server has no feature/torna branch yet. Commit on that branch, and push it with git push -u, the name of the remote and the name of the branch.",
+     "helps": true
+    },
+    {
+     "task": "merge_reviewed",
+     "what": "merged without the fix (also refused: the fix not pushed on the branch, main not pushed, the fix committed on main, main merged into the branch, another wording of the season, the branch deleted before the merge; accepted although wrong: amend and a forced push)",
+     "refused": true,
+     "message": "The review asked for Torna's best season, on the server's feature/torna. The line \"- Best season: October to February\" is missing. Put it right on the branch, commit, and push the branch.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "good-habits",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Pro Git 2.2 (ignoring files) and 2.6 (tagging), GitHub's page on ignoring files: the line-ends step with .gitattributes, the repair of a wrong tag and the hook that really stops a key go further than both pages for a beginner",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of gitignore_files",
+     "quote": "The three things themselves stay on disk.",
+     "what_happens": "The lesson names the usual slip: git add . and a commit before the rules are there. The repair is git rm -r --cached. A learner who forgets --cached deletes node_modules, build.log and .env from the disk, commits, and Check says 'Dependencies, logs and secrets can never be committed by accident now'. The .env with the key is gone, and nobody says so. In chapter 6 the same slip is noticed.",
+     "fix": "Look whether the three are still in the folder, and give the command that brings .env back from the earlier commit."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of gitignore_files",
+     "quote": "make Git ignore: the folder node_modules, every file that ends in .log, the file .env",
+     "what_happens": "A .gitignore with the single line * passes (git status --short prints nothing, as the task wants). From then on Git ignores every new page of the website, and nobody is told.",
+     "fix": "Ask Git about an ordinary new page too, such as visapur.md: it must not be ignored."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of gitignore_files (message)",
+     "quote": "node_modules/marked/index.js is not ignored by your .gitignore. Correct the file, and commit it again.",
+     "what_happens": "Comes for two usual slips, all three patterns on one line, and a comment behind a pattern. The learner looks at node_modules/ in the file and sees nothing wrong.",
+     "fix": "Say that each line is one pattern, and that everything on the line belongs to it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of tag_release (message)",
+     "quote": "There is no tag called v1.0.",
+     "what_happens": "Comes also when the learner made the tag 1.0 or V1.0, or tagged in the practice repository. The branch chapter names the thing that it found and how to rename it; here the learner gets no pointer.",
+     "fix": "Name the tag that is there, and say in which folder Check looks."
+    }
+   ],
+   "commands": {
+    "ran": 18,
+    "worked": 18,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "gitignore_files",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "tag_release",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "gitignore_files",
+     "what": "node_modules without a slash, **/*.log, /.env, comments and two commits; node_modules/* and *.env; .env* with an exception for .env.example; committed too early and then taken out with git rm -r --cached; a .gitignore with Windows line ends",
+     "accepted": true,
+     "message": "Dependencies, logs and secrets can never be committed by accident now."
+    },
+    {
+     "task": "tag_release",
+     "what": "HEAD~1 and a message from standard input; tagged before the rules were committed; standing on the commit with git switch --detach; -m without -a, with a message in Marathi; a wrong tag replaced with -f; a tag that points at another annotated tag",
+     "accepted": true,
+     "message": "v1.0 is tagged, annotated, on exactly the commit that was released."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "gitignore_files",
+     "what": "git add . before the rules are there (also refused: only build.log, not committed, only staged, .env forgotten, .git/info/exclude, a file called gitignore, all patterns on one line, a comment behind a pattern, the practice repository, /*.log, nothing done; accepted although wrong: git rm -r without --cached, a single *)",
+     "refused": true,
+     "message": ".env is already committed. Ignoring does not untrack: take it out of git with git rm --cached (and -r for a folder), then commit.",
+     "helps": true
+    },
+    {
+     "task": "tag_release",
+     "what": "no hash at the end, so the tag marks the .gitignore commit (also refused: a lightweight tag, the names 1.0 and V1.0, a branch v1.0, the first commit, no message, the practice repository)",
+     "refused": true,
+     "message": "v1.0 points at the wrong commit. Without a hash, git tag marks the commit you are on (after the .gitignore task, that is your .gitignore commit). Delete it with git tag -d v1.0, then tag the hash of \"Ready for the first release\".",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Everything really happens: a server that refuses the push to somebody else's project, a commit that is lost and found again, a tag that is repaired, a hook that stops a key. Every command of the five lessons did what the lesson shows, and most messages of Check name the exact slip and the exact command that repairs it.",
+ "weakest_thing": "Check looks closely at the thing that the task asks for, and not at what was destroyed on the way: trails.md reduced to one trail by a single >, .env deleted from the disk, the tips page taken away for everyone, the half-deleted file committed with git add . All four get a friendly PASS.",
+ "world_class": "yes",
+ "why": "All ten tasks passed at the first try from the lesson alone, and the chapters go as deep as Pro Git while staying easy to read. What is missing are the few looks to the side in Check, and one sentence in chapter 4 that gives the wrong picture of what a commit holds."
+}

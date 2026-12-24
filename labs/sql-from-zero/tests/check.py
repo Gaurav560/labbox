@@ -135,6 +135,10 @@ QUERIES = {
                 "The distances are right. For equal distances the task wants the lower id first, and yours has the higher one first."),
                ("SELECT id, distance_km FROM routes ORDER BY distance_km LIMIT 3",
                 "These are short routes: without DESC, ORDER BY starts with the smallest. The task wants the longest."),
+               ("SELECT id, distance_km FROM routes ORDER BY id LIMIT 3",
+                "Your first rule is the id, so these are simply routes 1, 2 and 3. No two routes share an id, and so the distance never decides "
+                "anything. The distance comes first in ORDER BY, and the id after it, as the second rule.",
+                r"order\s+by\s+(?:(?:\w+\.)?id|1)\b"),
                ("SELECT id, distance_km FROM routes ORDER BY distance_km, id LIMIT 3",
                 "These are the shortest routes: without DESC, ORDER BY starts with the smallest. The task wants the longest."),
                ("SELECT id, distance_km FROM routes", "That is every route. Keep only the first three, with LIMIT.")],
@@ -184,16 +188,31 @@ QUERIES = {
                 "Both names are the city the route goes to. The city where it starts needs a join of its own, with its own "
                 "alias, on from_city_id."),
                ("SELECT r.id, t.name, f.name FROM routes r JOIN cities f ON f.id = r.from_city_id JOIN cities t ON t.id = r.to_city_id",
-                "The two cities are swapped: route 1 starts in Pune and goes to Mumbai. from_city_id is where a route starts.")]),
+                "The two cities are swapped: route 1 starts in Pune and goes to Mumbai. from_city_id is where a route starts."),
+               ("SELECT r.id, c.name, c.name FROM routes r JOIN cities c ON c.id = r.from_city_id OR c.id = r.to_city_id",
+                "Every route is there twice, once with each of its cities, because one join with OR matches both. Both names belong in one row: "
+                "join cities two times, each time with an alias and an ON of its own.")],
+        empty="No rows. Look at each ON. One join cannot match from_city_id and to_city_id together: no route starts and ends in the same city. "
+              "So join cities two times, and let each ON use the alias of its own join."),
     "never_booked": Q("05-joins/q2.sql",
         "SELECT p.id, p.name FROM passengers p LEFT JOIN bookings b ON b.passenger_id = p.id WHERE b.id IS NULL ORDER BY p.id",
         True,
         wrong=[("SELECT p.id, p.name FROM passengers p LEFT JOIN bookings b ON b.passenger_id = p.id AND b.status = 'confirmed' "
                 "WHERE b.id IS NULL",
                 "Your list also has passengers who booked and cancelled later. They did book. Leave the status out: you are "
-                "looking for passengers without any booking.")],
-        empty="No rows. Does your join keep a passenger who has no booking? A plain JOIN drops them. LEFT JOIN keeps them, with "
-              "NULL on the booking's side.",
+                "looking for passengers without any booking."),
+               ("SELECT p.id, p.name FROM passengers p LEFT JOIN bookings b ON b.passenger_id = p.id",
+                "Your join is right: it keeps everybody, the passengers without a booking too. Now keep only those. They have NULL on the booking's "
+                "side, and a WHERE can ask for that."),
+               ("SELECT p.id, p.name FROM passengers p JOIN bookings b ON b.passenger_id = p.id",
+                "These are the passengers who did book, one row for each booking. The task wants the others: those with NULL on the booking's side."),
+               ("SELECT id, name FROM passengers",
+                "That is every passenger. In the ON, IS NULL only decides which bookings match, and the LEFT JOIN keeps everybody. The test belongs in a "
+                "WHERE, after the join.", r"\bis\s+null\b"),
+               ("SELECT id, name FROM passengers", "That is every passenger. Keep only those who have no booking.")],
+        empty="No rows. Does your join keep a passenger who has no booking? A plain JOIN drops them. LEFT JOIN keeps every row of the table in "
+              "front of it, so passengers must stand there, and the ON compares the booking's passenger_id with the passenger's id. Then such a "
+              "passenger has NULL on the booking's side.",
         probes=[(NEW_PASSENGER,
                  "Right today, but a new passenger who has not booked yet does not show up in your list. Let the query find "
                  "them, with a LEFT JOIN from passengers to bookings.")]),
@@ -231,9 +250,11 @@ QUERIES = {
         wrong=[("SELECT id, distance_km FROM routes WHERE distance_km < (SELECT AVG(distance_km) FROM routes)",
                 "These are the routes that are shorter than the average. The task wants the longer ones."),
                ("SELECT id, distance_km FROM routes", "That is every route. Keep those whose distance is above the average.")],
+        empty="No route passes your condition. Compare each distance with the average of all routes, and let a query of its own, in brackets, work "
+              "that average out. (HAVING does not help here: with GROUP BY id every group is one route, and its average is its own distance.)",
         probes=[("INSERT INTO routes (id, from_city_id, to_city_id, distance_km) VALUES (99001, 1, 8, 5000)",
-                 "Right today, but the average in your query is a number you typed. We added one very long route for a moment: "
-                 "the average moved, and your list did not follow. Let a subquery work the average out each time.")]),
+                 "Right today, but your query does not work the average out from the routes. We added one very long route for a moment: the average "
+                 "moved, and your list did not follow. Did you type the number? Let a subquery on routes work it out each time.")]),
     "almost_full": Q("07-subqueries-and-ctes/q2.sql", SOLD.format(only=CONFIRMED, full="confirmed >= 0.9 * seats"),
         wrong=[(SOLD.format(only="", full="confirmed >= 0.9 * seats"),
                 "That counts cancelled seats as sold, so the buses look fuller than they were. Count only confirmed bookings."),
@@ -255,6 +276,12 @@ QUERIES = {
         wrong=[(f"SELECT bu.operator, SUM(b.amount_paise), RANK() OVER (ORDER BY SUM(b.amount_paise)) {SALES} "
                 "WHERE b.status = 'confirmed' GROUP BY bu.operator",
                 "Rank 1 went to the operator with the least revenue. Inside the OVER, sort the revenue from the largest down."),
+               (f"SELECT bu.operator, SUM(b.amount_paise), RANK() OVER () {SALES} WHERE b.status = 'confirmed' GROUP BY bu.operator",
+                "Every operator has rank 1. PARTITION BY gives each of them a window of its own, and there it is alone. A league table is one window "
+                "with all of them in it: leave PARTITION BY out, and sort inside the OVER.", r"partition\s+by"),
+               (f"SELECT bu.operator, SUM(b.amount_paise), RANK() OVER () {SALES} WHERE b.status = 'confirmed' GROUP BY bu.operator",
+                "Every operator has rank 1, because for your OVER they are all equal. Inside it, say what to sort by: the sum of the money itself, "
+                "from the largest down. (A name in single quotes is only a text, and it is the same in every row.)"),
                (f"SELECT bu.operator, SUM(b.amount_paise), RANK() OVER (ORDER BY SUM(b.amount_paise) DESC) {SALES} GROUP BY bu.operator", PAID_TOO),
                (f"SELECT bu.operator, SUM(t.fare_paise), RANK() OVER (ORDER BY SUM(t.fare_paise) DESC) {SALES} "
                 "WHERE b.status = 'confirmed' GROUP BY bu.operator", FARE_ADDED)],
@@ -267,10 +294,17 @@ QUERIES = {
                 "FROM bookings b JOIN trips t ON t.id = b.trip_id GROUP BY 1", PAID_TOO),
                ("SELECT t.departs_at::date, SUM(b.amount_paise), SUM(SUM(b.amount_paise)) OVER () "
                 "FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.status = 'confirmed' GROUP BY 1",
-                "Every row shows the total of the whole month. To grow day by day, the window needs an ORDER BY inside the OVER."),
+                "Every row shows the total of the whole month. To grow day by day, the window needs an ORDER BY inside the OVER, with the date itself."),
+               ("SELECT t.departs_at::date, SUM(b.amount_paise), SUM(b.amount_paise) FROM bookings b JOIN trips t ON t.id = b.trip_id "
+                "WHERE b.status = 'confirmed' GROUP BY 1",
+                "Your running total is only the day's own revenue, in every row. It has to add up all the days so far: a SUM around the day's SUM, and an "
+                "ORDER BY with the date inside the OVER. (PARTITION BY the date starts again on each day.)"),
                ("SELECT b.booked_at::date, SUM(b.amount_paise), SUM(SUM(b.amount_paise)) OVER (ORDER BY b.booked_at::date) "
                 "FROM bookings b WHERE b.status = 'confirmed' GROUP BY 1",
                 "These are the days on which people booked. The task wants the day the trip leaves: departs_at."),
+               ("SELECT t.departs_at, SUM(b.amount_paise), SUM(SUM(b.amount_paise)) OVER (ORDER BY t.departs_at) "
+                "FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.status = 'confirmed' GROUP BY 1",
+                "That is one row for each departure time. The task wants one row for each day: departs_at::date is the day without the time."),
                ("SELECT t.departs_at::date, SUM(t.fare_paise), SUM(SUM(t.fare_paise)) OVER (ORDER BY t.departs_at::date) "
                 "FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.status = 'confirmed' GROUP BY 1", FARE_ADDED)],
         probes=paid_more()),
@@ -323,7 +357,11 @@ ADVICE = [
      "fixed order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT."),
     (r'^relation ".*" does not exist', "No table has that name: \\dt in psql lists them all."),
     (r"syntax error at end of input", "The query stops too early: something is missing at the end, or a bracket is not closed."),
+    (r'syntax error at or near "SELECT"', "A query inside another query needs brackets around it: (SELECT ...). And if this is a second query of "
+                                          "its own, keep only the one that answers the task."),
     (r"unterminated quoted string", "A single quote is opened and never closed."),
+    (r"must appear in the GROUP BY clause", "After GROUP BY there is one row for each group. Every column must be one that you group by, or stand "
+                                            "inside a function such as SUM or COUNT. That goes for the inside of OVER, too."),
     (r"aggregate functions are not allowed in WHERE", "A condition on a count or a sum belongs in HAVING (chapter 6)."),
     (r"is ambiguous", "Two tables have a column with that name: write the table's alias in front of it."),
     (r"statement timeout", "It was still running after 5 seconds. The usual reason is a join whose ON is missing or wrong, so "
@@ -476,11 +514,20 @@ def query_error(file, body, e):
     msg = first_line(e)
     hint = (getattr(getattr(e, "diag", None), "message_hint", None) or "").strip()
     word = re.search(r'column "([^".]+)" does not exist', msg)
-    if word and not hint:
+    name = re.escape(word.group(1)) if word else ""
+    if word and re.search(rf'(?:\bas|\))\s+"?{name}"?\s*(?:,|\bfrom\b)', body, re.I):  # a name from the query's own SELECT
+        hint = (f"{word.group(1)} is the name that your query gives to a column of its answer. The last ORDER BY knows it, when it stands there alone. "
+                "WHERE, HAVING and the inside of OVER do not know it yet: write the calculation out again there.")
+    elif word and not hint and re.search(rf'(?:[=<>]|\bi?like|\bin\s*\([^()]*?)\s*"?{name}\b', body, re.I):  # behind a comparison: a text
         hint = f"If you meant the text {word.group(1)}, put it in single quotes: '{word.group(1)}'."
+    elif word and not hint:
+        hint = "No table in this query has a column with that name. In psql, \\d and the name of a table list its columns."
     for pattern, advice in ADVICE:
         if re.search(pattern, msg):
             hint = advice
+    if file.startswith("07") and "not allowed in WHERE" in msg:  # HAVING would lead away from this chapter's answer
+        hint = ("WHERE looks at one row at a time, before there is any average. Work the average out in a query of its own, and put that query, in "
+                "brackets, where the number would stand.")
     return f"{file} failed: {msg}. {slip(body, msg) or hint}".strip()
 
 
@@ -494,7 +541,9 @@ def check_query(conn, task, q):
     if any(s.startswith("\\") for s in found):
         return report(task, False, f"{file} holds a psql command that starts with \\. Keep only the query itself in the file.")
     if len(found) > 1:
-        return report(task, False, f"{file} should hold one query, and it has {len(found)}. Keep the one that answers the task.")
+        cut = any(re.match(r"with\b", s, re.I) and "select" not in main_query(s) for s in found)  # a ; between WITH and its main query
+        return report(task, False, f"{file} should hold one query, and it has {len(found)}. "
+                      + ("A WITH and the main query under it are one query: no ; stands between them." if cut else "Keep the one that answers the task."))
     body = found[0]
     try:
         _, want = ask(conn, q.ref)
@@ -523,6 +572,18 @@ def check_query(conn, task, q):
     if luck:
         return report(task, False, *luck)
     report(task, True, f"{len(got)} rows, all correct." if len(want) > 1 else "Correct.")
+
+
+def shown(value):
+    return "NULL" if value is None else value
+
+
+def no_rows(file, body):
+    """Nothing came back: name only the parts that this query really has."""
+    plain = re.sub(r"'(?:[^']|'')*'", "''", body)
+    parts = [p for p in ("WHERE", "HAVING", "ON") if re.search(rf"\b{p}\b", plain, re.I)]
+    why = f": a condition in {' or '.join(parts)} lets nothing through." if parts else "."
+    return f"{file} returns no rows{why}" + (" Text must match letter for letter, so 'Confirmed' is not 'confirmed'." if parts and "''" in plain else "")
 
 
 def about_order(body, want, got):
@@ -557,14 +618,17 @@ def explain(conn, q, body, want, got, cols):
             if rows and alike(rows, got):
                 return message, *sizes(want, got)
     if not got:
-        return (q.empty or f"{q.file} returns no rows: no row passes your WHERE. Text must match letter for letter, so 'Confirmed' "
-                "is not 'confirmed'.", *sizes(want, got))
+        return q.empty or no_rows(q.file, body), *sizes(want, got)
     if len(got) > MAX_ROWS:
         return (f"{q.file} returns more than {MAX_ROWS} rows; the answer has {len(want)}. Does every join have its ON?",
                 f"{len(want)} rows", f"more than {MAX_ROWS} rows")
     if len(got) != len(want):
         joins = re.search(r"\bjoin\b|\bfrom\s+\w+(\s+\w+)?\s*,", body, re.I) and len(got) > 10 * len(want)
-        ask_about = "Does every join have the right ON?" if joins else "Which rows are too many, or missing?"
+        if len(want) == len(want[0]) == 1:  # every task with one number counts something
+            return (f"The task asks for one number, and {q.file} returns {len(got)} rows. If they are the right rows, let COUNT(*) count them.",
+                    "one row", f"{len(got)} rows")
+        ask_about = ("Does every join have the right ON, and does a WHERE keep only the rows you want?" if joins else
+                     "Which rows are too many, or missing?")
         return (f"{q.file} returns {len(got)} row(s); the answer has {len(want)}. {ask_about}",
                 f"{len(want)} rows", f"{len(got)} rows")
     if len(want[0]) > 1 and all(by_value(a) == by_value(b) for a, b in zip(got, want)):
@@ -573,13 +637,13 @@ def explain(conn, q, body, want, got, cols):
         if got[0][0] == 0 and re.search(r"'[^']+'", body):
             return (f"{q.file} answers 0: no row passes its conditions. A text must match letter for letter, so 'Cancelled' and 'canceled' "
                     "are not 'cancelled'.", short(want), short(got))
-        return f"{q.file} answers {got[0][0]}, and that is not the right number. Which rows does it count?", short(want), short(got)
+        return f"{q.file} answers {shown(got[0][0])}, and that is not the right number. Which rows does it count?", short(want), short(got)
     if not q.ordered:
         got, want = by_value(got), by_value(want)
     first = next(i for i, (a, b) in enumerate(zip(got, want)) if a != b)
     column = next(i for i, (a, b) in enumerate(zip(got[first], want[first])) if a != b)
     name = cols[column] if len(set(cols)) == len(cols) and cols[column] != "?column?" else f"column {column + 1}"
-    return (f"Row {first + 1} of {q.file} is different: {name} should be {want[first][column]}, and yours is {got[first][column]}.",
+    return (f"Row {first + 1} of {q.file} is different: {name} should be {shown(want[first][column])}, and yours is {shown(got[first][column])}.",
             short(want[first:]), short(got[first:]))
 
 
@@ -995,13 +1059,17 @@ def operators_table(conn):
                       pk or "no primary key")
     if not cols["id"].filled_in:
         return report(t, False, "The database should fill in the id by itself: GENERATED ALWAYS AS IDENTITY." + again, "filled in", "must be given")
+    if cols["id"].type not in WHOLE:
+        return report(t, False, "id should be a whole number, so its type is integer: the next task gives every bus the id of its operator, as a whole "
+                      "number." + again, "integer", cols["id"].type)
     with conn.cursor() as cur:
         cur.execute("SELECT name FROM operators ORDER BY name")
         names = [r[0] for r in cur.fetchall()]
         cur.execute("SELECT DISTINCT operator FROM buses ORDER BY operator")
         want = [r[0] for r in cur.fetchall()]
     if not names:
-        return report(t, False, "The table operators is there, but it is empty. Fill it from the operator names in buses.", json.dumps(want), "[]")
+        return report(t, False, "The table operators is there, but it is empty. Fill it from the operator names in buses. (Did psql answer duplicate key "
+                      "value? Then your SELECT brings the same name several times, and it needs DISTINCT.)", json.dumps(want), "[]")
     if len(names) != len(set(names)):
         return report(t, False, "Some operators are in the table more than once. Each name belongs there exactly once: take the DISTINCT "
                       "names from buses, and make the name UNIQUE." + again, json.dumps(want), json.dumps(names))
@@ -1018,6 +1086,12 @@ def operators_table(conn):
         return report(t, False, f"A second '{names[0]}' was accepted. An operator's name must be UNIQUE." + again, "refused", "accepted")
     if cols["name"].empty_ok:
         return report(t, False, "An operator without a name would be accepted. Make name NOT NULL." + again, "NOT NULL", "may be empty")
+    sql = " ".join(statements(read(file)))
+    if len([n for n in want if f"'{n}'" in sql]) > 2:
+        return report(t, False, "The names in your table are right, but your file has them typed in. With a thousand operators nobody can do that, "
+                      "and one typo makes a new operator. Let a query find them: INSERT INTO operators (name), and after it a SELECT on buses instead "
+                      "of VALUES. Your table is good as it is, so correct the file and press Check. You need not run it again.",
+                      "a SELECT finds the names", "typed names")
     report(t, True, f"{len(names)} operators, each stored once.")
 
 
@@ -1027,15 +1101,23 @@ def buses_operator_id(conn):
         return report(t, False, "Make the operators table first: that is the task before this one (operators.sql).")
     cols = columns(conn, "buses")
     if "operator_id" not in cols:
+        other = [c for c in cols if "operator" in c and c != "operator"]
+        if other:
+            return report(t, False, f"buses has a new column called {other[0]}, and the task asks for operator_id. ALTER TABLE buses RENAME COLUMN "
+                          f"{other[0]} TO operator_id; in psql gives it that name. Correct your file, too.", "operator_id", other[0])
         return report(t, False, not_yet(conn, file, "buses has no operator_id column yet."))
     if "operator" not in cols:
         return report(t, False, "The old operator column is gone from buses. Keep it for now: Check compares with it. "
                       f"{RESTORE} brings it back (then run operators.sql and operator_id.sql again).")
     fk = points_at(conn, "buses", "operator_id")
     if fk != "operators":
-        return report(t, False, "operator_id should be a foreign key to operators, so a bus can only point at a real one. Take the column "
-                      "out with ALTER TABLE buses DROP COLUMN operator_id; in psql, correct your file, and run it.",
-                      "REFERENCES operators(id)", fk or "no foreign key")
+        out = "Take the column out with ALTER TABLE buses DROP COLUMN operator_id; in psql, "
+        if re.search(r"\breferences\s+(?:public\.)?operators\b", " ".join(statements(read(file))), re.I):  # the file is right
+            return report(t, False, "operator_id does not point at operators any more. When you drop the table operators with CASCADE, the foreign key "
+                          f"goes with it. Your file is right as it is. {out}then run the file again: {run_line(file)}",
+                          "REFERENCES operators(id)", fk or "no foreign key")
+        return report(t, False, "operator_id should be a foreign key to operators, so a bus can only point at a real one. " + out
+                      + "correct your file, and run it.", "REFERENCES operators(id)", fk or "no foreign key")
     empty = one(conn, "SELECT COUNT(*) FROM buses WHERE operator_id IS NULL")
     if empty:
         return report(t, False, f"{empty} of the 16 buses have no operator_id yet. Fill it in by matching the operator's name, with "

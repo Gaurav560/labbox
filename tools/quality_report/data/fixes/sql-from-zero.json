@@ -415,6 +415,181 @@
    "now": "restore.sql removes those tables and views too (tried with all of them left behind). The minutes of ten chapters are new: 735 for the course instead of 625.",
    "kind": "stuck",
    "round": 2
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-subqueries-and-ctes.md, Worked example: a subquery as a table, line 110",
+   "was": "a subquery in FROM must have one (a name)",
+   "now": "the name is optional since Postgres 16, MySQL still insists on it, so it is a good habit (checked: the query runs without a name on this lab's Postgres 19; release notes of PostgreSQL 16; MySQL manual, derived tables)",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-subqueries-and-ctes.md, Your turn: the almost full trips",
+   "was": "SELECT * FROM the step with LIMIT 5, 'trip 1 has 0 and trip 2 has 32': the five rows were trips 429, 181, 227, 304 and 189",
+   "now": "sorted by the trip's id, with LIMIT 5: trips 1 to 5, and the two numbers can be compared",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, query_error",
+   "was": "a name given with AS and used inside OVER, WHERE or HAVING was answered with 'put it in single quotes'. Followed, that gave rank 1 for everybody, or the month's total in every row",
+   "now": "the message says that the name comes from the query's own SELECT, who knows it and who does not, and to write the calculation out again. The advice about quotes now comes only behind a comparison, where a text can stand; any other unknown name is sent to \\d",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-window-functions.md, Your turn: the operators' league table",
+   "was": "the slip 'the new column's name inside the OVER' was explained only one step later",
+   "now": "it is the first of the usual slips, with Postgres's own words",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, above_average",
+   "was": "AVG in WHERE was answered with 'belongs in HAVING', which cannot solve this task; HAVING then got 'no row passes your WHERE, text must match letter for letter'",
+   "now": "chapter 7 points to a query of its own in brackets, and an empty result says why HAVING does not help",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, route_names",
+   "was": "one join with both keys (AND), or the wrong alias in the second ON: 'no row passes your WHERE, text must match letter for letter', in a query without WHERE and without text",
+   "now": "the message is about the ON: no route starts and ends in the same city, so two joins, each with its own alias. One join with OR (32 rows) has its own message too",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-joins.md, Your turn: routes with city names",
+   "was": "the slip with both keys in one ON was not named",
+   "now": "named, with the 0 rows it gives",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, never_booked",
+   "was": "a right LEFT JOIN without WHERE (12008 rows) and IS NOT NULL (12005) were asked about their ON; the tables the wrong way round were told to use a LEFT JOIN, which was there",
+   "now": "own messages for: no WHERE, the passengers who did book, IS NULL inside the ON, every passenger; the message for 0 rows says which table must stand in front of LEFT JOIN and what the ON compares",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-joins.md, Your turn: passengers who never booked",
+   "was": "only two slips were named",
+   "now": "bookings in front of LEFT JOIN (0 rows) and no WHERE (12,008 rows) are named too",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-joins.md, The same table twice, line 164",
+   "was": "AS pairs(first_id, second_id) was not explained, and the form comes back six times",
+   "now": "one half sentence says that it names the little table and its columns",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, operators_table; chapters/13-designing-tables.md line 213; starter operators.sql",
+   "was": "an id of type uuid, which the task allowed, was refused with the untrue 'an operator's name must be UNIQUE'",
+   "now": "the task and the starter say 'a whole number', and Check names the type of the id and the reason",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, operators_table",
+   "was": "five names typed by hand passed, although the task forbids it",
+   "now": "refused with the reason; the table may stay, only the file has to be corrected, and Check then passes without another run",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/13-designing-tables.md, line 250; tests/check.py, buses_operator_id",
+   "was": "after DROP TABLE operators CASCADE the finished second task failed with 'correct your file', and the file was right",
+   "now": "the lesson gives the two steps, and Check sees that the file is right and says: drop the column, run the file again",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, buses_operator_id",
+   "was": "a column called operators_id: 'buses has no operator_id column yet, run your file'",
+   "now": "the message names the column that is there and the RENAME that repairs it",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, longest_routes",
+   "was": "ORDER BY id, distance_km DESC was told that DESC is missing",
+   "now": "the message says that the id stands first, so the distance never decides",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, rank_operators",
+   "was": "PARTITION BY operator and an empty OVER: 'operator should be Kaveri Travels, and yours is Deccan Rides'",
+   "now": "the message says that every operator has rank 1, and why, for each of the two",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, running_total",
+   "was": "PARTITION BY the day: only two numbers that differ; departs_at with its time: '172 rows, which are too many'",
+   "now": "each has a message of its own",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, almost_full and every task with one number",
+   "was": "131 right trips instead of their number: 'does every join have the right ON?'",
+   "now": "the task asks for one number; if the rows are right, let COUNT(*) count them",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, check_query",
+   "was": "a semicolon between WITH and its main query: 'keep the one that answers the task'",
+   "now": "says that the two are one query, without a semicolon between them",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ADVICE",
+   "was": "no word of help for a query without its brackets, and for 'must appear in the GROUP BY clause'",
+   "now": "both are explained in one or two sentences",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, explain",
+   "was": "yours is None",
+   "now": "yours is NULL",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-window-functions.md, Quick check (2 of 2)",
+   "was": "Keep number 1 in a CTE, since a window function cannot stand in WHERE",
+   "now": "number the bookings in a CTE, and keep number 1 in the main query",
+   "kind": "quiz"
+  },
+  {
+   "round": 3,
+   "where": "lab.yaml, almost_full hint 3 and running_total hint 3",
+   "was": "both were the finished line of the solution (the validator looks for the line with its semicolon, so it did not notice)",
+   "now": "described in words",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "chapters/13-designing-tables.md, Many to many",
+   "was": "the crow's foot was explained as < or >, and one line of the drawing ends in ^",
+   "now": "<, > or ^",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/13-designing-tables.md, Go deeper",
+   "was": "a pointer to the Spring Boot course",
+   "now": "left out: every course stands alone",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -445,6 +620,16 @@
    "what": "Stored procedures, functions and triggers.",
    "why": "They need a new chapter with tasks; the owner decides.",
    "round": 2
+  },
+  {
+   "where": "Check of running_total",
+   "what": "date_trunc('day', departs_at) without ::date passes, although it shows 00:00:00 beside the day.",
+   "why": "On purpose: Check compares a day and its midnight as the same value, and a refusal would help nobody."
+  },
+  {
+   "where": "lab.yaml, chapter types-and-null, hint 3 of night_trips and of missing_emails",
+   "what": "Both hold the finished WHERE of the solution.",
+   "why": "Not one of my chapters."
   }
  ],
  "report_was_wrong": [
@@ -574,5 +759,13 @@
    14
   ]
  },
- "model_spend_note": "No model was used."
+ "model_spend_note": "No model was used.",
+ "tests_round_3": {
+  "git-sql": {
+   "validate": "sql-from-zero: 1 of 1 labs valid (strict)",
+   "test_lab": "all 14 chapters, because Check's general messages changed too: starter fails every task, solution passes every task (28 of 28), run again after the last change",
+   "cmds": "15 commands of my five chapters: none fails, none differs. The 74 SQL blocks of the five lessons, sent to one psql session in their order, print exactly what the lessons show; no SQL block was changed",
+   "answers_tried_by_hand": "Part 1: 10 of 10 tasks passed at the first try from the lesson alone; then for every task 3 to 8 different right answers and 6 to 15 wrong ones. After the repairs, against the changed checks: 20 right answers accepted, 60 wrong ones refused, each with a message about its own mistake. The ways out that the messages give (rename the column, run the file again after CASCADE, correct only the file with the typed names) were followed and end in a PASS"
+  }
+ }
 }

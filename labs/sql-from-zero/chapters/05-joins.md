@@ -156,8 +156,9 @@ WHERE t.id = 42;
 
 **The same table twice.** Sometimes one row points at the same table two times. Suppose Safar keeps a list of friends who
 want seats side by side, as pairs of passenger ids: 1 with 2, and 3 with 4. (`VALUES` writes such a little table straight
-into the query. It is stored nowhere, which makes it handy for trying things out.) To show both names, join `passengers`
-**twice**, each time with its own alias and its own `ON`:
+into the query, and the words after `AS` name it: the table is called `pairs`, and its columns `first_id` and `second_id`.
+It is stored nowhere, which makes it handy for trying things out.) To show both names, join `passengers` **twice**, each
+time with its own alias and its own `ON`:
 
 ```sql
 SELECT a.name AS first_friend, b.name AS second_friend
@@ -214,6 +215,8 @@ The usual slips:
 
 - **One join, used for both ends.** Then route 1 goes from Pune to Pune. Check says which city is there twice: the other
   end needs a join of its own.
+- **One join with both keys in its `ON`**, `c.id = r.from_city_id AND c.id = r.to_city_id`: 0 rows. That asks for a city
+  that is both ends of a route, and no route has one.
 - **The two keys swapped**: route 1 from Mumbai to Pune. Read each `ON` aloud: "the city whose id is the route's
   `from_city_id`".
 - **`column reference "name" is ambiguous`**: both joined cities have a `name`, so write the alias in front of it.
@@ -342,6 +345,9 @@ The usual slips:
 
 - **`JOIN` instead of `LEFT JOIN`.** The inner join has already dropped the passengers without bookings, so nobody is left
   to find: 0 rows.
+- **`bookings` in front of `LEFT JOIN`.** Then every booking stays, and the passengers without one are dropped after all:
+  0 rows again.
+- **No `WHERE`**: 12,008 rows. The join has kept the three you are looking for, but it does not pick them out.
 - **`= NULL`**: 0 rows again, and Check reminds you to write `IS NULL`.
 
 Press **Check**.

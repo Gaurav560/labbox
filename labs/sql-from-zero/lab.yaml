@@ -250,7 +250,7 @@ chapters:
     hints:
     - 'First, for every trip: its bus''s seats and its confirmed bookings. Then count the full ones.'
     - WITH names the first step. A LEFT JOIN keeps empty trips; the status condition goes in its ON.
-    - Count the rows of that step WHERE confirmed >= 0.9 * seats.
+    - The main query counts the rows of that step, but only those whose confirmed bookings are at least 0.9 times the seats.
     examples:
     - call: psql -f q2.sql
       gives: one number
@@ -278,7 +278,7 @@ chapters:
     hints:
     - Group confirmed revenue by the trip's day, then add a running sum of those daily totals.
     - 'A running sum over the daily sums: SUM(SUM(...)) OVER (ORDER BY ...). Inside the OVER, write the day out again; the name day does not exist there.'
-    - Group by departs_at::date. The running total is SUM(SUM(b.amount_paise)) OVER (ORDER BY departs_at::date). Name the three columns.
+    - Group by the date of departure. The running total is a SUM around the SUM of the day, and the ORDER BY in its OVER is that same date. Name the three columns.
     examples:
     - call: psql -f q2.sql
       gives: 30 rows

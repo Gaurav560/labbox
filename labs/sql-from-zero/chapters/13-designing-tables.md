@@ -210,8 +210,8 @@ a typo like `'AC sleepr'` would have been stored without a word.
 :::step{type=task task=operators_table title="Your turn: an operators table"}
 Now the operators get a table of their own. In `13-designing-tables/operators.sql`, write two statements:
 
-1. **Create the table** `operators` with two columns: an `id`, which the database fills in by itself and which is the
-   primary key, and a `name`, which is a text, must be given, and may never be there twice.
+1. **Create the table** `operators` with two columns: an `id`, a whole number which the database fills in by itself and which
+   is the primary key, and a `name`, which is a text, must be given, and may never be there twice.
 2. **Fill it** with every operator name that appears in `buses`, each name once. Do not type the names. Let a query find
    them.
 
@@ -248,7 +248,8 @@ The usual slips:
   you wrote are already protecting it.
 - **A rule is missing.** Check names it. Correcting the file alone is not enough, because the table already exists. Take it
   away with `DROP TABLE operators CASCADE;` in psql, then run the corrected file. (`CASCADE` also takes away the foreign
-  keys that point at the table. After the next task there is one.)
+  keys that point at the table. So if you have done the next task already, `buses` needs its key back: `ALTER TABLE buses
+  DROP COLUMN operator_id;`, and then run `operator_id.sql` once more.)
 
 Press **Check**.
 :::
@@ -313,8 +314,8 @@ One operator has many buses, and each bus belongs to one operator. That is calle
 it: the foreign key stands on the side of the many.
 
 Teams draw their tables as a map, called an **ER diagram** (E for entity, the thing in a table, and R for relationship).
-Here is Safar's, with your new table. Each line is a foreign key. The spread toes at one end of it, `<` or `>`, are called
-a **crow's foot**, and they stand on the side where there can be many rows:
+Here is Safar's, with your new table. Each line is a foreign key. The spread toes at one end of it, `<`, `>` or `^`, are
+called a **crow's foot**, and they stand on the side where there can be many rows:
 
 ```text
 +-----------+      +-------+      +-------+      +--------+      +--------+
@@ -627,9 +628,9 @@ of thumb from this chapter. Beyond third normal form there are more (Boyce-Codd,
 designs stop at the third.
 
 **Migrations.** In a real app the four steps of the worked example ship as a **migration**: a versioned script the
-deploy runs once, recorded in a table so it never runs twice (tools such as Flyway, Liquibase and Alembic do this;
-the Spring Boot course here uses Flyway). Big tables are migrated in small, safe steps: add the column, fill it
-in batches, switch the code, add `NOT NULL`, and only later drop the old column.
+deploy runs once, recorded in a table so it never runs twice (tools such as Flyway, Liquibase and Alembic do this).
+Big tables are migrated in small, safe steps: add the column, fill it in batches, switch the code, add `NOT NULL`, and
+only later drop the old column.
 :::
 
 :::step{type=recap}
