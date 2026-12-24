@@ -1,0 +1,250 @@
+{
+ "lab": "kubernetes-from-zero",
+ "topics": [
+  {
+   "topic": "What Kubernetes is for, where it came from, and the parts of a cluster",
+   "before": "covered",
+   "now": "covered",
+   "where": "00-first-pod.md: What Compose cannot do; What this machine is; From Borg to Kubernetes; 01-api-objects.md: Spec and status; Why everything is an object",
+   "why": ""
+  },
+  {
+   "topic": "Getting a cluster of your own: a local one (kind, minikube, k3d) or a managed one in a cloud",
+   "before": "missing",
+   "now": "covered",
+   "where": "24-ship.md: On your own computer: a cluster of your own; 00-first-pod.md: What this machine is",
+   "why": "Doubtful: exact commands for kind on three systems, the same moves with minikube and k3d, and a table of what a managed cluster changes; all of it is for the learner's own computer, and nobody starts a managed one."
+  },
+  {
+   "topic": "Pods: the manifest, what is inside one, init containers and sidecars",
+   "before": "covered",
+   "now": "covered",
+   "where": "00-first-pod.md: Pods, manifests and the pull policy; Your turn: Busboard's API as a pod; Every pod has two containers; 02-inside-a-pod.md: Init containers and sidecars; Your turn: Redis as a sidecar; Your turn: a job that finishes",
+   "why": ""
+  },
+  {
+   "topic": "kubectl and the API: apply, dry run, diff, explain, namespaces, labels, output formats",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-api-objects.md: kubectl is an HTTP client; Every kind of object; create, apply, dry runs and diff; Namespaces and labels; Your turn: Busboard's namespace; Asking the cluster anything; Your turn: four facts from the live cluster",
+   "why": ""
+  },
+  {
+   "topic": "Deployments and ReplicaSets: copies that are replaced by themselves",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-deployments.md: Deployment, ReplicaSet, pod; Your turn: the API as a Deployment; Kill a pod, get a pod; Your turn: two copies, and why",
+   "why": ""
+  },
+  {
+   "topic": "Services, DNS names inside the cluster, NodePort and LoadBalancer",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-services-dns.md: A Service: a name, an address, a selector; Your turn: one name for the API; DNS from inside a pod; The address that is nowhere; Your turn: fix the cache, open a port; 15-gateway.md: Three objects, three owners",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Settings from outside the image: ConfigMaps, Secrets, environment variables, command and args",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-config-secrets.md: ConfigMaps: settings outside the image; Your turn: the API's settings from a ConfigMap; A Secret as a file, never an environment variable; Your turn: the feed's token from the Secret; 06-storage.md: Claims, volumes and classes; Your turn: a Redis that remembers; 08-whole-board.md: Your turn: nginx's config from a ConfigMap",
+   "why": ""
+  },
+  {
+   "topic": "Keeping secret values safe: encryption at rest, External Secrets, Sealed Secrets, SOPS",
+   "before": "partly",
+   "now": "partly",
+   "where": "05-config-secrets.md: Secrets: what they protect, and what they do not",
+   "why": "Close to covered: the learner reads a Secret in clear from the cluster's own database, which shows the hole, but no protection runs: encryption at rest stays off, and External Secrets, Sealed Secrets and SOPS are a table (the author says covered)."
+  },
+  {
+   "topic": "Storage that outlives a pod: volumes, claims and storage classes",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-storage.md: Claims, volumes and classes; Two pods, one disk; Your turn: a Redis that remembers; Sizes, and what Delete means; Your turn: a class that keeps data",
+   "why": ""
+  },
+  {
+   "topic": "StatefulSets for databases, and who should run the database: you, an operator or the cloud",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-postgres.md: What a StatefulSet promises; Your turn: Postgres as a StatefulSet; Delete the database's pod",
+   "why": ""
+  },
+  {
+   "topic": "Jobs and CronJobs, and backing up the database",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-postgres.md: Jobs: run once, until it works; Your turn: the schema by a Job; 14-backups.md: CronJobs make Jobs; See one fire; Your turn: a nightly backup; Your turn: the restore drill",
+   "why": ""
+  },
+  {
+   "topic": "DaemonSets: one pod on every node",
+   "before": "missing",
+   "now": "covered",
+   "where": "19-disruptions.md: One copy on every node: a DaemonSet",
+   "why": "The learner starts a log collector as a DaemonSet, reads what it finds on the node, deletes its pod and sees it come back; there is one node, and no task for it."
+  },
+  {
+   "topic": "Health checks: startup, readiness and liveness probes",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-probes.md: Three questions; Your turn: started, ready, alive; The same outage, with the right probes; Four ways to ask, and who needs which probe; Your turn: survive the outage",
+   "why": ""
+  },
+  {
+   "topic": "Finding out why something is broken: events, logs, exec, ephemeral containers, port-forward",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-debugging.md: A routine, in order; Fault 1, together: the API; Your turn: the API and the feed; Ephemeral containers and port-forward; Your turn: the report and the Service",
+   "why": ""
+  },
+  {
+   "topic": "Requests, limits and quotas for memory and CPU",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-resources.md: Requests reserve, limits cap; Measure before you reserve; Rules for a whole namespace; Your turn: resources for every container; The two rules at work",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "New versions without downtime: rolling updates, rollback, canary and blue-green",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-rolling-updates.md: How a rolling update moves; Measure what a restart loses; Your turn: 1.2.0, with no request lost; The way back; Your turn: take the hotfix back; From scripts to strategies; 15-gateway.md: A canary with two numbers; Your turn: a 90/10 canary",
+   "why": "Checked at random: read again, nothing was lost; blue-green is still one sentence."
+  },
+  {
+   "topic": "Adding copies automatically under load",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-autoscaling.md: How the HPA decides; Your turn: an autoscaler for the API; A crowd at the stops; Your turn: more copies under a crowd",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Ingress: HTTP routes by host and path",
+   "before": "partly",
+   "now": "covered",
+   "where": "15-gateway.md: The same door as an Ingress",
+   "why": "The learner adds a second path to an Ingress, sees which program answers each path, reads it with kubectl describe and narrows the path to one exact address; there is no task for it."
+  },
+  {
+   "topic": "The Gateway API, the successor of Ingress",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-gateway.md: Three objects, three owners; A route, rule by rule; Your turn: a Gateway and a route; When a route goes wrong; Your turn: a 90/10 canary",
+   "why": ""
+  },
+  {
+   "topic": "Who may do what: service accounts, roles, kubeconfig",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-rbac.md: Who, then what; A Role and its binding, line by line; Your turn: a deployment robot; A kubeconfig for a robot or a team; Your turn: a dispatcher, and no tokens in pods",
+   "why": ""
+  },
+  {
+   "topic": "Locking pods down, and rules the cluster enforces: security contexts, Pod Security Standards, admission policies",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-pod-security.md: Three levels, one label; Your turn: a restricted namespace; Rules of your own, in CEL; Two policies to try; Your turn: Busboard's guardrails",
+   "why": ""
+  },
+  {
+   "topic": "NetworkPolicy: which pod may talk to which",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-network-policy.md: Policies select pods, and add up; Busboard's doors; Your turn: deny by default, keep the board; Your turn: the connection matrix",
+   "why": ""
+  },
+  {
+   "topic": "Choosing where pods run: node labels, affinity, taints and tolerations",
+   "before": "partly",
+   "now": "covered",
+   "where": "19-disruptions.md: Where pods run; Pods that ask, and a node that pushes away; Your turn: spread, priority, and a message",
+   "why": "The learner labels the node and sees one pod run and one wait, does the same with a taint and a toleration, and writes a pod anti-affinity in a task; affinity to a node's labels is one table row."
+  },
+  {
+   "topic": "Planned maintenance: draining a node and disruption budgets",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-disruptions.md: Evictions and budgets; Stopping cleanly; Your turn: budgets and a grace period; A drain that stops at the database",
+   "why": ""
+  },
+  {
+   "topic": "Upgrading the cluster, API versions and deprecated APIs",
+   "before": "missing",
+   "now": "partly",
+   "where": "14-backups.md: A file that is too old for this cluster; 19-disruptions.md: A drain that stops at the database; 01-api-objects.md: Every kind of object",
+   "why": "Close to covered: the learner corrects a file with an API version that is gone and reads a deprecation warning; the upgrade of a cluster is only explained (order, distance between versions, drains), as chapter 24 says itself (the author says covered)."
+  },
+  {
+   "topic": "Metrics and alerts: kubectl top and Prometheus",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-resources.md: Measure before you reserve; 20-observability.md: Metrics, Prometheus and four golden signals; Your turn: Prometheus scraping the API; Asking Prometheus; Alerts; Your turn: two alerts, one proven",
+   "why": ""
+  },
+  {
+   "topic": "Dashboards, and logs collected in one place: Grafana, Loki",
+   "before": "partly",
+   "now": "partly",
+   "where": "20-observability.md: Logs across copies; Asking Prometheus",
+   "why": "Close to covered: the learner sees Prometheus' own graph in the Preview; Grafana and Loki are explained with one query and the commands for the learner's own computer, and neither runs."
+  },
+  {
+   "topic": "Kustomize: one set of files for several environments",
+   "before": "covered",
+   "now": "covered",
+   "where": "21-kustomize.md: A base and its overlays; Your turn: one base, two overlays; Your turn: a setting that rolls out by itself",
+   "why": ""
+  },
+  {
+   "topic": "Helm: your own chart, releases, upgrade and rollback",
+   "before": "covered",
+   "now": "covered",
+   "where": "22-helm.md: How a template is written; Your turn: a chart that lints, labels and refuses; A release and its history; Your turn: install, upgrade, roll back, test",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Helm: finding and installing charts that other people wrote",
+   "before": "partly",
+   "now": "covered",
+   "where": "22-helm.md: Charts you did not write; Install one, with two values of your own",
+   "why": "The learner reads a stranger's chart, finds two settings in Traefik's values, compares the result before and after, installs it and looks into the release; searching a repository is only for the learner's own computer, and there is no task for it."
+  },
+  {
+   "topic": "New kinds of object and operators: CRDs and controllers",
+   "before": "covered",
+   "now": "covered",
+   "where": "23-operator.md: A new kind of object; Your turn: the kind BusRoute; An operator: a reconcile loop you write; Your turn: run the operator",
+   "why": ""
+  },
+  {
+   "topic": "Images from a registry: pushing, private images, pull secrets",
+   "before": "missing",
+   "now": "covered",
+   "where": "16-rbac.md: A login for the node: an image behind a password",
+   "why": "The learner pushes an image to a small registry with a password, sees ErrImagePull, makes the pull secret and gives it to the pod; there is no task for it."
+  },
+  {
+   "topic": "From a git push to the cluster: CI, CD and GitOps (Argo CD, Flux)",
+   "before": "partly",
+   "now": "partly",
+   "where": "12-rolling-updates.md: The way back; 16-rbac.md: Your turn: a deployment robot; A login for the node: an image behind a password; 21-kustomize.md: Template-free; 24-ship.md: What you built, and what one node does not teach",
+   "why": "The lowest kind of partly: pipelines, GitOps, Argo CD and Flux get a sentence here and there, the rights of a CI job are a task and one image is pushed by hand; there is no pipeline, and nothing applies a repository to the cluster."
+  },
+  {
+   "topic": "A service mesh: encrypted traffic and traffic numbers between services",
+   "before": "partly",
+   "now": "partly",
+   "where": "18-network-policy.md: From flat networks to zero trust",
+   "why": "The lowest kind of partly: one sentence, as before; traffic numbers between services are not in it."
+  },
+  {
+   "topic": "Working on code inside the cluster: live reload with Tilt or Skaffold",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "Neither tool is in a chapter, a starter file or the lab's settings; every change is built and applied by hand."
+  }
+ ]
+}

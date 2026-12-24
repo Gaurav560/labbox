@@ -199,8 +199,8 @@ up again.
      progress for one minute;
    - let an old pod wait 5 seconds before it is told to stop;
    - give the reason for this version in its `change-cause`. Mention 1.2 in it.
-3. Apply it and follow the update. (`k8s/web.yaml` comes along, and there is nothing to do in it: it is chapter 11's web front, and
-   its nginx has the pause already.)
+3. Apply it and follow the update. (`k8s/web.yaml` comes along, and there is nothing to do in it: it is chapter 11's web front, with
+   the same pause added for its nginx.)
 
 ```bash run
 cd /workspace/12-rolling-updates && kubectl apply -f k8s/web.yaml -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard && curl -s 127.0.0.1:30081/version; echo

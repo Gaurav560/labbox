@@ -471,12 +471,12 @@ You need not write this into every pod. A **ServiceAccount** has the same field,
 kubectl patch serviceaccount default -n library -p '{"imagePullSecrets": [{"name": "depot-login"}]}'
 ```
 
-With a real registry only the names change. On your own computer, with GitHub's registry:
+With a real registry only the names change. On your own computer, with GitHub's registry and an image that you built there, called `my-app:1.0` here:
 
 ```bash
 docker login ghcr.io -u YOUR_NAME                                    # it asks for an access token
-docker tag busboard-api:1.2.0 ghcr.io/YOUR_NAME/busboard-api:1.2.0
-docker push ghcr.io/YOUR_NAME/busboard-api:1.2.0
+docker tag my-app:1.0 ghcr.io/YOUR_NAME/my-app:1.0
+docker push ghcr.io/YOUR_NAME/my-app:1.0
 ```
 
 Give the cluster a login of its own that may only read, and never your own password. In a cloud's cluster the nodes often bring the right to read

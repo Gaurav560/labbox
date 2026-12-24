@@ -657,6 +657,41 @@
    "now": "'The one in the cluster says nothing about it.'",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 3,
+   "kind": "untrue",
+   "where": "chapters/24-ship.md",
+   "was": "The page said that the course covers all of the CKAD list; building images is on it and is not taught here. Two commands for home used an image that nobody has there.",
+   "now": "building and running applications on Kubernetes | everything on its list but its first line, building container images (the LabBox course Docker from zero to ship teaches that): pods,"
+  },
+  {
+   "round": 3,
+   "kind": "untrue",
+   "where": "chapters/16-rbac.md",
+   "was": "The commands for GitHub's registry used an image that nobody has at home.",
+   "now": "With a real registry only the names change. On your own computer, with GitHub's registry and an image that you built there, called `my-app:1.0` here:"
+  },
+  {
+   "round": 3,
+   "kind": "untrue",
+   "where": "chapters/05-config-secrets.md",
+   "was": "\"Not on the node's disk\" contradicted the next lines, where the learner finds the Secret in the database on that disk.",
+   "now": "| The file that a pod reads the token from | kept in memory (`tmpfs`): the kubelet never writes a Secret volume to the node's disk |"
+  },
+  {
+   "round": 3,
+   "kind": "untrue",
+   "where": "chapters/12-rolling-updates.md",
+   "was": "The file was called chapter 11's, with the pause \"already\" in it; chapter 11's file has none.",
+   "now": "(`k8s/web.yaml` comes along, and there is nothing to do in it: it is chapter 11's web front, with\n   the same pause added for its nginx.)"
+  },
+  {
+   "round": 3,
+   "kind": "untrue",
+   "where": "chapters/19-disruptions.md",
+   "was": "\"Nobody the second\" meant \"no node the second\".",
+   "now": "Give your node the first label, and no node the second:"
   }
  ],
  "not_fixed": [

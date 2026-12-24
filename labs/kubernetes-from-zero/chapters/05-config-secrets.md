@@ -313,7 +313,7 @@ can reverse it with one command, as you just did. So what does a Secret really p
 | Anyone who can read **pods** sees it | gone: pods only name the Secret; `kubectl get pod -o yaml` shows `secretName: feed-token`, not the token |
 | Anyone who can read **Secrets** in the namespace | can read it: access rules (RBAC, chapter 16) must keep `get secrets` to the few who need it |
 | Someone who gets at the cluster's own database | can read it, unless **encryption at rest** is switched on (you will see it below) |
-| The token on the node's disk | not there: the kubelet keeps Secret volumes in memory (`tmpfs`), never on disk |
+| The file that a pod reads the token from | kept in memory (`tmpfs`): the kubelet never writes a Secret volume to the node's disk |
 
 **Look at the fourth row yourself.** The cluster keeps every object in a small database, a file on this machine's disk (chapter 1).
 Only root may open it. But you may start containers with the Docker of this node, and a container can be given any folder of

@@ -227,7 +227,7 @@ Those are the next things to practise. The first one you can have this evening.
 |---|---|
 | macOS | `brew install kind kubectl` |
 | Windows | `winget install Kubernetes.kind`, then `winget install Kubernetes.kubectl` |
-| Linux | `curl -Lo ./kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64 && chmod +x ./kind && sudo mv ./kind /usr/local/bin/kind`, and `kubectl` from the page "Install Tools" on kubernetes.io |
+| Linux | `curl -Lo ./kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64 && chmod +x ./kind && sudo mv ./kind /usr/local/bin/kind`, and `kubectl` from the page "Install Tools" on kubernetes.io. (On an ARM computer the file is `kind-linux-arm64`.) |
 
 Here is what this course could not give you: more than one node. Write this into a file `three-nodes.yaml`:
 
@@ -240,13 +240,13 @@ nodes:
   - role: worker
 ```
 
-Then make the cluster, look at it, and bring an image in. (A cluster does not see the images on your computer. Without the third command you
-meet chapter 0's `ErrImageNeverPull` again.)
+Then make the cluster, look at it, and bring an image in. (A cluster does not see the images on your computer. Without the third command an
+image that you built yourself ends in chapter 0's `ErrImageNeverPull` again. `my-app:1.0` stands for such an image.)
 
 ```bash
 kind create cluster --name practice --config three-nodes.yaml
 kubectl get nodes
-kind load docker-image busboard-api:1.1.0 --name practice
+kind load docker-image my-app:1.0 --name practice
 ```
 
 From here on it is the kubectl that you know. Run four copies of something, look with `kubectl get pods -o wide` which node each one is on,
@@ -289,10 +289,10 @@ hours of tasks, on Kubernetes 1.37, at USD 445 each (one retake included, valid 
 
 | Exam | Tests | This course covered |
 |---|---|---|
-| **CKAD** (application developer) | building and running applications on Kubernetes | all of its list: pods, init containers and sidecars, Deployments and rollouts, Jobs, DaemonSets, ConfigMaps and Secrets, probes, requests and quotas, security contexts, ServiceAccounts, Services, Gateway and Ingress, NetworkPolicy, Helm, Kustomize, CRDs, API versions that go away, debugging |
+| **CKAD** (application developer) | building and running applications on Kubernetes | everything on its list but its first line, building container images (the LabBox course Docker from zero to ship teaches that): pods, init containers and sidecars, Deployments and rollouts, Jobs, DaemonSets, ConfigMaps and Secrets, probes, requests and quotas, security contexts, ServiceAccounts, Services, Gateway and Ingress, NetworkPolicy, Helm, Kustomize, CRDs, API versions that go away, debugging |
 | **CKA** (administrator) | running clusters | workloads, storage, networking and RBAC, as above; not installing, upgrading or repairing clusters |
 
-Take the CKAD first. Everything on its list has been in this course, and most of it under your own hands. What the exam adds is the clock:
+Take the CKAD first. Apart from building images, everything on its list has been in this course, and most of it under your own hands. What the exam adds is the clock:
 two hours for a long row of small tasks, on clusters that you have never seen. So practise speed, on the cluster of the step before this one:
 
 - **Let kubectl write the first draft.** `kubectl create deployment`, `kubectl create cronjob`, `kubectl create ingress`, `kubectl expose` and

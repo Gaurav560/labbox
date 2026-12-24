@@ -281,7 +281,7 @@ spec:
   containers: ...
 ```
 
-Give your node the first label, and nobody the second:
+Give your node the first label, and no node the second:
 
 ```bash run
 kubectl label node lab disk=ssd && kubectl apply -f /workspace/19-disruptions/practice/pickers.yaml && sleep 6; kubectl get pods wants-ssd wants-tape -n default; kubectl describe pod wants-tape -n default | tail -1
