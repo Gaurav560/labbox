@@ -38,7 +38,7 @@ you, so you will see the long one only when you look at the raw request.)
 A setting is easiest to understand on real answers. The next step shows three of them at work, before you choose Navin's.
 :::
 
-:::step{type=example title="See it: the same question, five times" file="08-parameters/try_settings.py" line="20-30"}
+:::step{type=example title="See it: the same question, five times" file="08-parameters/try_settings.py" line="22-32"}
 `try_settings.py` is ready to run. It asks the model for a slogan for the co-op's onion stall: five times at temperature 0,
 five times at temperature 1, and five times at temperature 1 with a very low `top_p`.
 
@@ -132,7 +132,7 @@ Onion prices often rise during the monsoon because heavy rains damage crops and 
 Press **Check**.
 :::
 
-:::step{type=concept title="Models that think before they answer" file="08-parameters/try_settings.py" line="33-38"}
+:::step{type=concept title="Models that think before they answer" file="08-parameters/try_settings.py" line="35-41"}
 In chapter 4 a model wrote its answer token by token, from the first word on. A **reasoning model** can do something else
 first: it writes notes for itself, checks them, and only then writes the answer. You never see those notes, but you pay for
 them, because OpenAI counts them as output tokens. `reasoning_effort` says how much of this the model should do.
@@ -147,9 +147,10 @@ cd /workspace/08-parameters && python try_settings.py reasoning
 ```
 
 ```text
-none    Rs 7,436        8 tokens out, 1.8 seconds
-low     Rs 5,526      345 tokens out, 3.5 seconds
-medium  Rs 5,526      720 tokens out, 5.8 seconds
+none    Rs 6,882        8 tokens out, 1.8 seconds
+low     Rs 5,526      228 tokens out, 3.3 seconds
+medium  Rs 5,526      699 tokens out, 7.1 seconds
+none    Rs 5,526      115 tokens out, 2.1 seconds  <- step by step
 ```
 
 One run proves little, so we asked ten times with each setting:
@@ -159,10 +160,21 @@ One run proves little, so we asked ten times with each setting:
 | `none` | 0 of 10 | 8 | 1.1 to 1.6 |
 | `low` | 9 of 10 | 234 to 526 | 2.5 to 4.4 |
 | `medium` | 9 of 10 | 350 to 862 | 3.5 to 7.8 |
+| `none`, and "step by step" in the question | 9 of 10 | 102 to 170 | 1.6 to 5.1 |
 
 Without thinking, the model wrote ten different wrong amounts, all in the same sure tone. With it, nine of ten were right,
-for 30 to 100 times the output tokens and two to five times the wait. And one in ten was still wrong. So reasoning helps,
-but a bill belongs to plain Python, which is right every time. In chapter 10 the model learns to ask your Python code.
+for 30 to 100 times the output tokens and two to five times the wait.
+
+**The last row needs no setting at all.** The first three questions end with "Answer with the amount only." The last one ends
+with "Work it out step by step. Write the amount alone in the last line." Chapter 4 explains why that helps: a model writes one
+token after the other, and for each new one it reads everything that stands there already. When it has written "37 × 49 =
+1,813", it can go on from there. When the first thing it writes must be the final amount, there is nothing to go on from. This
+way of asking is called **chain of thought**. Researchers at Google described it in 2022, and reasoning models do the same in
+their hidden notes. The sentence costs nothing to try, on any model. Your program then has to pick the answer out of the text,
+and that is why we ask for the amount in the last line.
+
+And one in ten was still wrong. So all of this helps, but a bill belongs to plain Python, which is right every time. In
+chapter 10 the model learns to ask your Python code.
 
 Two surprises wait for anyone who switches reasoning on in an existing program:
 
@@ -335,6 +347,7 @@ You can now:
 
 - set temperature and `max_tokens`, and explain what each does to answers and cost;
 - say what `top_p` and `reasoning_effort` do, and what reasoning costs;
+- make a model work step by step, with a setting or with one sentence in the question;
 - stream an answer with `model.stream` and handle every piece;
 - measure time to first piece, from a real run;
 - handle empty chunks at the start and end of a stream.

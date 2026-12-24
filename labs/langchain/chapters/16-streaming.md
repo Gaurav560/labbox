@@ -250,7 +250,7 @@ Members pressed the button a second time while they waited. Why does showing the
 - [ ] The app can block the button until the first run is over
 - [x] They see that the run is working, and on what
 :::explain
-The run takes as long as before. What changes is the wait: people stay calm when they see progress, as Myers found in 1985.
+The run takes as long as before. What changes is the wait: people prefer to see progress, as Myers found in 1985.
 :::
 :::
 
@@ -258,8 +258,31 @@ The run takes as long as before. What changes is the wait: people stay calm when
 **Several modes at once.** `stream_mode=["updates", "messages"]` gives you both kinds of parts in one run, so the co-op does
 not pay for two. Then ask each part what it is: `part["type"]` is `"updates"` or `"messages"`.
 
-**A tool's own progress.** A slow tool can report how far it is. Inside the tool, `runtime.stream_writer({"progress":
-"checking 3 markets"})` sends a part in the mode `custom` (the `runtime` is the one from chapter 12).
+**A tool's own progress.** A slow tool can say how far it is. It gets the `runtime` of chapter 12, and sends a part in the mode
+`custom` whenever it wants. This tool asks three bus stands, one after the other:
+
+```python
+for stop, leaves in {"Pimpalgaon": "14:20", "Ozar": "14:45", "Niphad": "15:10"}.items():
+    runtime.stream_writer({"progress": f"asking the bus stand of {stop}"})
+```
+
+`bus_progress.py` is finished, and listens to both modes in one run, `stream_mode=["updates", "custom"]`:
+
+```bash run
+cd /workspace/16-streaming && python bus_progress.py
+```
+
+```text
+ 1.26s  updates: model has finished
+ 1.28s  custom: {'progress': 'asking the bus stand of Pimpalgaon'}
+ 2.28s  custom: {'progress': 'asking the bus stand of Ozar'}
+ 3.28s  custom: {'progress': 'asking the bus stand of Niphad'}
+ 4.28s  updates: tools has finished
+ 5.54s  updates: model has finished
+```
+
+Without the three lines in the middle, a member would see nothing for three seconds. `part["data"]` is exactly what the tool sent,
+so you choose what stands in it.
 
 **Many members at once.** `astream` does the same as `stream` for asynchronous code, with `async for`. A web server can
 stream to many members at the same time with it, and send each piece as a Server-Sent Event (chapter 8).

@@ -171,6 +171,130 @@ do. Later chapters narrow that down: facts to answer from (chapter 9), tools tha
 guardrails (chapter 24).
 :::
 
+:::step{type=example title="Examples in the prompt, and a chain" file="07-first-app/register.py" line="20-23"}
+Two things that you will meet in many programs with LangChain, on one small job. The clerk at the counter writes every request
+into a register, in a notation of his own:
+
+| The member says | The register says |
+|---|---|
+| Please keep 40 crates of onions for 10 days. | `S/ONI/40/10` |
+| What is the rate for tomatoes today? | `R/TOM` |
+| I want a loan for 3 acres. | `L/3` |
+
+Can the model do that? `register.py` is finished, and asks in three ways: with the rule in words, with the three examples from
+the table, and with both.
+
+**An example in a prompt** is a pair of messages that never took place: a question, and the answer as it should be. They stand
+in front of the real question, and the model goes on in the same way. The usual name is **few-shot prompting**: a "shot" is one
+example. It became known with the paper on GPT-3 in 2020.
+
+**A chain** is a style of writing LangChain programs. You find it in most code and tutorials from the years 2023 to 2025:
+
+```python
+prompt = ChatPromptTemplate.from_messages([
+    ("system", RULE),
+    ("human", "Please keep 40 crates of onions for 10 days."), ("ai", "S/ONI/40/10"),    # an example
+    ("human", "{message}"),                                                              # the real question
+])
+chain = prompt | chat_model() | StrOutputParser()
+line = chain.invoke({"message": "What do onions bring at the market today?"})
+```
+
+- `ChatPromptTemplate` is a list of messages with gaps. `("human", "...")` is short for a `HumanMessage`, and `{message}` is a
+  gap. `invoke` gets a dictionary that says what goes into it.
+- `|` joins two parts: what comes out of the left one goes into the right one. The template gives messages. The model gives an
+  `AIMessage`. `StrOutputParser` takes the text out of it.
+
+So the last two lines do the same as these three:
+
+```python
+messages = prompt.invoke({"message": "What do onions bring at the market today?"})
+reply = chat_model().invoke(messages)
+line = reply.content
+```
+
+LangChain calls every such part a **runnable**: a thing with the methods `invoke`, `batch` and `stream`. A chain of runnables is
+a runnable too, so the whole chain has these methods. `register.py` uses `batch`, which asks several questions at the same time.
+
+```bash run
+cd /workspace/07-first-app && python register.py
+```
+
+A real run (your lines will differ a little in the first two parts):
+
+```text
+the members write
+    Can you store 25 crates of grapes for me? For two weeks.
+    What do onions bring at the market today?
+    I farm one and a half acres. Can I get a loan?
+the rule alone
+    Sgra25/2
+    R/onions/market today
+    L/loan/1.5 acres
+three examples alone
+    S/GRP/25/14
+    R/ONI
+    L/1.5?
+the rule and three examples
+    S/GRA/25/14
+    R/ONI
+    L/1.5
+```
+
+- **The rule alone** leaves too much open. Is it days or weeks? What does a loan look like, which has no crop?
+- **Three examples alone** give the form at once. The model even turned two weeks into 14 days, because the example counted days.
+  But what the examples do not show, it guesses: `GRP` for grapes, and in every second run `P/ONI`, with a P for "price".
+- **Both together** were right each time, in all seven runs that we made. Say the rule, and show it.
+
+Use examples when the **form** of an answer matters: a notation, a label from a fixed list, a tone. Their price is tokens, because
+they travel with every call. And mind the curly brackets: in a template they always mean a gap. If an example should contain a
+real one, write it twice, `{{` and `}}`. What a member types is safe, because it is put into the gap as it is.
+
+This way of joining parts is called **LCEL**, LangChain Expression Language. It still works, and a chain of three parts is easy to
+read. This course writes one call after the other instead, so that you can look at every result in between, and put an `if`
+where you need one.
+:::
+
+:::step{type=concept title="A model on your own computer" file="07-first-app/app.py" line="8-11"}
+Navin's model runs at OpenAI. Every question travels there, and every call has its price. There is another kind of model: an **open**
+one. Its makers publish the learned numbers, the parameters of chapter 4, so that everybody can download the model and run it. Then no
+question leaves the house, no call costs money, and it works without the internet.
+
+**This one is for your own computer.** The machine of this lab has no way to the internet, so it cannot download a model. At home you
+need three steps:
+
+1. Install **Ollama** from ollama.com. It is a free program that downloads open models and runs them. Your programs reach it at the
+   address `http://localhost:11434`, on your own computer.
+2. Get a model, and LangChain's package for Ollama:
+
+   ```bash
+   ollama pull llama3.2                      # a download of 2.0 GB
+   pip install langchain langchain-ollama
+   ```
+
+3. Change one line in `chat_model()`:
+
+   ```python
+   return init_chat_model("ollama:llama3.2", temperature=0)
+   ```
+
+`ask`, the messages and `main.py` stay as they are. This is what the provider in front of the colon is good for: a co-op that may not
+send its members' questions to another company changes one line, and not its program.
+
+What you get, and what you give up:
+
+| | Navin's model, at OpenAI | `llama3.2`, on your computer |
+|---|---|---|
+| Who gets the questions | OpenAI | nobody else |
+| The price of a call | by the token | electricity |
+| Its size | OpenAI does not say | 3 billion parameters (GPT-3 in chapter 4 had 175 billion) |
+| Languages | it answers in Marathi too | its makers name eight. Hindi is one of them, Marathi is not |
+| How fast | a second or two | as fast as your computer. Without a strong graphics card you wait |
+
+So expect more mistakes from the small one, and try it with your own questions before you trust it. If you choose another model, look at
+its page on ollama.com first: only a model with the word `tools` there can use tools, and Navin needs that from chapter 10 on.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 The co-op switches to a model from another provider. What has to change in this program?
@@ -206,7 +330,7 @@ Where do you tell the model how to behave?
 - [x] In a `SystemMessage`, first in the list
 :::explain
 The system message carries your instructions; the human message carries what the member typed. Keep the two apart: the
-member's text is something to answer, not something to obey.
+member's text is something to answer, not something to obey. (A text can give orders all the same. Chapter 24 shows one that does.)
 :::
 :::
 
@@ -227,6 +351,9 @@ You can now:
 - explain what LangChain adds on top of a provider's SDK;
 - create a chat model with `init_chat_model("provider:model")`;
 - send `SystemMessage` and `HumanMessage` objects and read the `AIMessage`;
+- teach a model a form of answer, with a rule and a few examples in the prompt;
+- read a chain, `prompt | model | parser`, and write the same as single calls;
+- say how an open model runs on your own computer, and what you give up for it;
 - notice when a model promises more than your system message asked for.
 
 Next, chapter 8: model parameters, and answers that stream in piece by piece.

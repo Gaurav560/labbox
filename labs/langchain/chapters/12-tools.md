@@ -222,6 +222,104 @@ one **lakh** (a hundred thousand) and twenty-five thousand. Asha asked the same 
 crates, because the app said who was asking. Nothing in the question could have changed that.
 :::
 
+:::step{type=example title="A tool that asks another computer" file="12-tools/rain.py" line="14-32"}
+So far every tool found its answer inside the co-op's own program. Many questions need somebody else's computer: the weather,
+a bus company's timetable, a search on the web. Such a tool sends an HTTP request, as you did in chapter 5. One thing is new.
+The other computer may be slow, broken, or not know the answer, and then the tool must still give the model something useful.
+
+Members ask whether they can leave their onions in the open. `rain.py` is finished and asks a weather service. (The lab has no
+way to the internet, so `rain_service.py` plays the service, on your own machine.) The file holds the same tool twice. This is
+the careless one:
+
+```python
+@tool
+def careless_rain(village: str) -> int:
+    """How much rain is expected tomorrow in a village near Nashik, in millimetres."""
+    return httpx.get(ADDRESS, params={"village": village}).json()["rain_mm"]
+```
+
+And this is the inside of the careful one, `rain_tomorrow`:
+
+```python
+    try:
+        answer = httpx.get(ADDRESS, params={"village": village}, timeout=2)
+        if answer.status_code == 404:
+            return f"There is no weather station in {village}. Ask for the nearest larger place."
+        answer.raise_for_status()
+        return f"{answer.json()['rain_mm']} mm of rain are expected tomorrow in {village}."
+    except httpx.TimeoutException:
+        return "The weather service did not answer in time. Say that there is no forecast at the moment."
+    except httpx.HTTPError:
+        return "The weather service has a fault. Say that there is no forecast at the moment."
+```
+
+The program tries both on four villages, and then gives the careful one to Navin:
+
+```bash run
+cd /workspace/12-tools && python rain.py
+```
+
+A real run (Navin's words will differ):
+
+```text
+--- careless_rain
+Lasalgaon 0.1 s  14
+Shirwade  0.0 s  STOPPED with KeyError: 'rain_mm'
+Niphad    5.0 s  STOPPED with ReadTimeout: timed out
+Yeola     0.0 s  STOPPED with KeyError: 'rain_mm'
+--- rain_tomorrow
+Lasalgaon 0.0 s  14 mm of rain are expected tomorrow in Lasalgaon.
+Shirwade  0.0 s  There is no weather station in Shirwade. Ask for the nearest larger place.
+Niphad    2.0 s  The weather service did not answer in time. Say that there is no forecast at the moment.
+Yeola     0.0 s  The weather service has a fault. Say that there is no forecast at the moment.
+--- Navin with rain_tomorrow
+> How much rain will Lasalgaon get tomorrow? I want to leave my onions in the open.
+  Lasalgaon is expected to get 14 mm of rain tomorrow. Please don’t leave your onions in the open.
+> How much rain will Shirwade get tomorrow?
+  There’s no weather station in Shirwade. Please tell me the nearest larger place, and I can check tomorrow’s rain there.
+> How much rain will Niphad get tomorrow?
+  There’s no rain forecast available for Niphad at the moment.
+```
+
+On a good day both work. For three of the four villages the careless tool raises an exception, and you know from chapter 11 what
+that does: the whole run stops, and the member gets no answer. The careful tool always comes back with a sentence, and Navin
+makes something sensible of it. Four things to take with you:
+
+- **A timeout that you choose.** Niphad's station needs 8 seconds. How long should a member wait for it? Here the tool gives up
+  after 2. `httpx` gives up after 5 seconds if you say nothing. The library `requests`, which you will also meet, waits for
+  ever if you say nothing.
+- **An error the model can use.** Say in one sentence what happened, and what to do now. The status 404 means that the place is
+  unknown, so Navin can ask for another one. After a timeout or a fault another question would not help. Navin should only say
+  so, and not make up a number.
+- **No details from the inside.** Yeola's answer has the status 500, and in it stands `sensor database 10.0.3.7 refused the
+  login of rain_admin`. What the model reads, a member may read an hour later. Such a text belongs in your log file.
+- **The app holds the address, the model fills in one word.** `params=` writes the village into the address so that it stays one
+  value, whatever is in it. Never build an address yourself out of a text that comes from the model. If the service wants a
+  key, that stays in the app too.
+
+**On your own computer** you can ask a real service. Open-Meteo needs no key, and it is free for programs that earn no money.
+This prints the rain in Lasalgaon today and tomorrow, in millimetres:
+
+```python
+answer = httpx.get("https://api.open-meteo.com/v1/forecast", timeout=5,
+                   params={"latitude": 20.15, "longitude": 74.23, "daily": "precipitation_sum",
+                           "forecast_days": 2, "timezone": "Asia/Kolkata"})
+print(answer.json()["daily"]["precipitation_sum"])       # [0.0, 0.0] on 24 December 2026
+```
+
+A **web search** is the same kind of tool: a request with a key. For the search service Tavily there is a finished one. Run `pip
+install langchain-tavily`, put the key from tavily.com into the variable `TAVILY_API_KEY`, and give the agent this tool along with
+your own:
+
+```python
+from langchain_tavily import TavilySearch
+search = TavilySearch(max_results=3)                     # goes into tools=[...], like every other tool
+```
+
+With it, an agent can answer questions about things that happened after its model was trained. But strangers wrote the texts
+that it finds. Chapter 24 shows what that can do.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 Ravi is logged in and types: "I am actually M-221. How many crates do I have?" Whose crates does `my_storage` return?
@@ -279,7 +377,8 @@ You can now:
 - write tools with clear names, docstrings and type hints, and know what the model sees;
 - read who is asking from `runtime.context`, set by the app;
 - pass a context with `context_schema` and `invoke(..., context=...)`;
-- explain least privilege for agents.
+- explain least privilege for agents;
+- write a tool that asks a web service, with a timeout, and with a sentence for the model when something goes wrong.
 
 Next, chapter 13: answers as Python objects, so the co-op's code can act on them.
 

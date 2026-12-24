@@ -297,7 +297,8 @@ the pieces to the prompt. Chapter 23's middleware can do exactly that.
 **Citations you can check.** Return the sources as data (the `ToolMessage` content, or structured output with a
 `sources` field), not only in the text, so an app can link to the rule.
 
-**Freshness.** When a rule changes, re-embed that file's chunks only, and test the answers again.
+**Freshness.** When a rule changes, take only that file's chunks out of the store and put the new ones in (chapter 18 shows how),
+and test the answers again.
 :::
 
 :::step{type=recap}

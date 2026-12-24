@@ -304,7 +304,7 @@ in between:
 cd /workspace/27-capstone && bash try.sh
 ```
 
-One run uses about 15,500 tokens, a third of your AI budget of 50,000 a day. If answers turn into `Internal Server Error`,
+One run uses about 15,500 of the 200,000 AI tokens that you have for a day. If answers turn into `Internal Server Error`,
 read the last line of the error in the first terminal. "Your AI budget for today is used up" means: go on tomorrow (it is
 filled up again at midnight UTC, 5:30 in the morning in India).
 
@@ -475,7 +475,7 @@ things are your work that the gateway did for you in this lab:
 | the embedding model is called `ai-embed` | `text-embedding-3-small` (in `knowledge.py`) |
 | the gateway switches reasoning off | nobody does, and `gpt-6-luna` then thinks at `medium` (chapter 8). Set `reasoning_effort="none"` |
 | every call goes to Chat Completions | LangChain sends a `gpt-6` model that has tools to OpenAI's newer Responses API. The `content` of an answer is then a list of parts, not a text. Set `use_responses_api=False` |
-| after 50,000 tokens a day comes a 429 | nothing stops you. Look at the usage page of your OpenAI account |
+| after 200,000 tokens a day comes a 429 | nothing stops you. Look at the usage page of your OpenAI account |
 
 So make the model once, and put it in both places where `navin.py` has the name:
 
@@ -507,6 +507,11 @@ kept about them.
 
 **The checklist.** A golden set and judge before every change (26), budgets and rate limits per member, logs without
 personal data (24), and the rule from chapter 10: numbers come from tools, never from the model.
+
+**Where to go from here.** Three courses go on where this one ends. **LangGraph** opens the box behind `create_agent`: you draw the graph
+yourself, with a search that checks its own finds and tries again (corrective RAG), and with several agents that share the work.
+**Evals and observability** makes daily work of the golden set and the traces, with a week of traffic to read. **Agent security** attacks
+an agent chapter after chapter, and shows which walls hold.
 :::
 
 :::step{type=recap}

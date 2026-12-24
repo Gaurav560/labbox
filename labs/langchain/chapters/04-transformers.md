@@ -246,7 +246,7 @@ needs its own pass, one after another. That is a large part of why output tokens
 (chapter 9).
 
 **Context and cost.** Attention compares every token with every other, so its work grows with the square of the
-context length. Long prompts are slower as well as dearer.
+context length. Long prompts are slower, and they cost more as well.
 :::
 
 :::step{type=recap}

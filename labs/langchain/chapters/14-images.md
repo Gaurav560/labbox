@@ -219,8 +219,8 @@ other sizes, and measured:
 | 2,000 x 1,500 | 63 x 47 | 3,553 | $0.00036 |
 | 4,000 x 3,000, straight from a phone | 125 x 94 | 14,100 | $0.0014 |
 
-A photo straight from a phone would use more than a quarter of your 50,000 tokens a day, and nobody needs 4,000 pixels to
-see a white patch on a leaf. So make photos smaller before you send them.
+A photo straight from a phone costs as much as four photos of 2,000 x 1,500: it would use 14,100 of your 200,000 tokens a day.
+And nobody needs 4,000 pixels to see a white patch on a leaf. So make photos smaller before you send them.
 
 There is a second way. Give the image block one more entry, `"extras": {"detail": "low"}`, and OpenAI makes the photo
 smaller for you. With it, even the largest copy cost 230 tokens.

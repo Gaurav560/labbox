@@ -51,7 +51,7 @@ Ticket(town='Nashik', seats=2)
 90
 ```
 
-- `with_structured_output(Ticket)` does not ask anything yet. It gives you a second runnable, made from the model.
+- `with_structured_output(Ticket)` does not ask anything yet. It gives you a second runnable (chapter 7), made from the model.
 - That one has an `invoke` too. It takes a text or a list of messages, and returns a `Ticket` instead of an `AIMessage`.
 - You pass the **class**, `Ticket`. `Ticket()` with brackets would build a ticket, and Python stops at once with
   `ValidationError: 2 validation errors for Ticket`, because its two fields are missing.

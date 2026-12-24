@@ -30,14 +30,26 @@ def test_tools_used():
         result = {"messages": [HumanMessage("q"),
                                AIMessage("", tool_calls=[{"name": "mandi_price", "args": {"crop": "onion"}, "id": "1"},
                                                          {"name": "storage_cost", "args": {"crates": 1, "days": 1}, "id": "2"}]),
-                               ToolMessage("1850", tool_call_id="1"), ToolMessage("2", tool_call_id="2"),
+                               ToolMessage("1850", tool_call_id="1", name="mandi_price"), ToolMessage("2", tool_call_id="2", name="storage_cost"),
                                AIMessage("", tool_calls=[{"name": "mandi_price", "args": {"crop": "tomato"}, "id": "3"}]),
-                               ToolMessage("1200", tool_call_id="3"), AIMessage("done")]}
+                               ToolMessage("1200", tool_call_id="3", name="mandi_price"), AIMessage("done")]}
         try:
             got = tools_used(result)
-        except AttributeError as e:
-            return r.failed("tools_used", f"{e}. Only the model's messages have tool_calls: ask with getattr(m, \"tool_calls\", None), which gives None for the others.")
+        except (AttributeError, TypeError) as e:
+            if "no attribute 'tool_calls'" in str(e):
+                return r.failed("tools_used", f"{e}. Only the model's messages have tool_calls: ask with getattr(m, \"tool_calls\", None), which gives None for the others.")
+            if "'dict' object has no attribute 'messages'" in str(e):
+                return r.failed("tools_used", f"{e}. The result of a run is a dictionary, so its list is read with square brackets: result[\"messages\"].")
+            if "'dict' object has no attribute" in str(e):
+                return r.failed("tools_used", f"{e}. One call is a dictionary, so its name is read with square brackets: call[\"name\"].")
+            if "'NoneType' object is not iterable" in str(e):
+                return r.failed("tools_used", "a message without tool calls stopped your loop, because there was None instead of a list. With \"or []\" behind it, None becomes an empty list.")
+            return r.failed("tools_used", r.explain(e))
         want = ["mandi_price", "storage_cost", "mandi_price"]
+        if got is None:
+            return r.failed("tools_used", "tools_used gives back None: the return is missing.", want, None)
+        if isinstance(got, list) and any(isinstance(g, dict) for g in got):
+            return r.failed("tools_used", "you give back whole calls. Only the name of each call is wanted.", want, got)
         if got != want:
             return r.failed("tools_used", "this run has three calls in two messages: first mandi_price and storage_cost together, then mandi_price again. List all three names, in order.", want, got)
         got = tools_used({"messages": [HumanMessage("Hello!"), AIMessage("Hello, how can I help?")]})

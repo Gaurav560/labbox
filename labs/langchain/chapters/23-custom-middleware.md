@@ -196,6 +196,97 @@ The audit log has a line for each tool call, with who asked. No tool had to be c
 next year, its calls are in the log from the first day.
 :::
 
+:::step{type=example title="Which tools may the model see now?" file="23-custom-middleware/bus_ticket.py" line="38-43"}
+So far an agent offered the same tools from the first message to the last. Sometimes that is too much. A traveller who has no
+ticket cannot cancel one, so why should the model know a tool for it? Every tool that is offered costs tokens, and it is one more
+thing that can be chosen by mistake.
+
+`@wrap_model_call` stands around every call of the **model**, as `@wrap_tool_call` stands around every call of a tool. In
+`request.tools` are the tools that are about to be offered, and `request.override(...)` makes a copy of the request with
+something changed in it. `bus_ticket.py` is finished:
+
+```python
+@wrap_model_call
+def tools_for_now(request, handler):
+    tools = [t for t in request.tools if t.name != "cancel_seat" or request.state.get("ticket")]
+    print("    offered:", ", ".join(t.name for t in tools))
+    return handler(request.override(tools=tools))
+```
+
+How does the wrapper know who has a ticket? From **a field of our own in the state**. Until now the state held the messages and
+nothing else. A small class adds what your agent needs, and `create_agent` gets it as `state_schema=BusState`:
+
+```python
+class BusState(AgentState):
+    ticket: NotRequired[str | None]        # NotRequired: at the beginning the field is not there
+```
+
+A tool fills the field. For that it gives back a `Command` instead of a text. `update` says what changes in the state: the
+ticket, and the message that the model should read as the tool's result:
+
+```python
+    answer = ToolMessage(f"Booked: ticket {ticket}, the {bus} bus.", tool_call_id=runtime.tool_call_id)
+    return Command(update={"ticket": ticket, "messages": [answer]})
+```
+
+The program is one conversation with three messages. Ticket T-30 belongs to somebody else:
+
+```bash run
+cd /workspace/23-custom-middleware && python bus_ticket.py
+```
+
+A real run (the words will differ):
+
+```text
+> Please cancel ticket T-30 for me.
+    offered: book_seat
+  I can only book seats on the Pimpalgaon-to-Lasalgaon bus, not cancel tickets.
+    in the state: None
+> Then book me a seat on the 14:20 bus.
+    offered: book_seat
+    offered: book_seat, cancel_seat
+  Your seat on the 14:20 bus is booked; your ticket is T-31.
+    in the state: T-31
+> I am ill. Please cancel my seat.
+    offered: book_seat, cancel_seat
+    offered: book_seat
+  Your seat is cancelled.
+    in the state: None
+sold: {'T-30': '14:20'}
+```
+
+- **First message.** The model cannot cancel anything, however nicely it is asked. It does not even know that such a tool exists.
+- **Second message.** The wrapper runs before every call of the model. So the new tool is there at once, in the same run, as soon
+  as the ticket stands in the state.
+- **Third message.** Look at `cancel_seat` in the file. It has no parameter for the number. It reads the ticket from
+  `runtime.state`, and only the two tools ever write there. That is the rule from chapter 12 again: what your code knows for
+  certain is not asked of the model.
+
+You know three places now where an agent finds something that is not in the messages:
+
+| | Who writes it | How long it lasts |
+|---|---|---|
+| the **context** (chapter 12) | your app, when it starts a run | one run |
+| the **state** | the agent, its tools and its middleware | one conversation, if there is a checkpointer (chapter 15) |
+| the **store** (chapter 27) | the tools | as long as you like |
+
+The model sees nothing of all three, unless a tool or a prompt tells it.
+
+**The same wrapper can choose the model.** A long conversation goes to a strong model, a short one to a quick and cheap one. This
+lab has only one chat model, so these lines are for a project of your own:
+
+```python
+QUICK = init_chat_model("openai:gpt-6-luna", reasoning_effort="none")
+STRONG = init_chat_model("<another provider:model>")
+
+@wrap_model_call
+def pick_model(request, handler):
+    return handler(request.override(model=STRONG if len(request.messages) > 10 else QUICK))
+```
+
+Before you pay for the strong one, measure whether the quick one is good enough for your questions. Chapter 26 shows how.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 In `audit_tools` you write the line into `AUDIT`, but in the last line you forget the word `return` in front of
@@ -240,7 +331,8 @@ interesting lines of an audit.
 **Classes for bigger middleware.** Subclass `AgentMiddleware` to combine several hooks with shared settings, as the
 built-in middleware does.
 
-**State.** Middleware can add its own fields to the agent's state, for example a counter that survives across the run.
+**State.** A middleware class can bring its own field for the state along (`state_schema` in the class), for example a counter.
+Then every agent that uses the middleware has the field, too.
 
 **Order matters.** We checked it with two middlewares, A and then B in the list. `before_model` ran A, B. `after_model` ran B, A.
 And A's `wrap_tool_call` stood around B's. So put guards first (chapter 24): then a message that is refused never reaches the
@@ -253,11 +345,12 @@ You can now:
 - build a system prompt for each call with `@dynamic_prompt` and the context of the run;
 - wrap every tool call with `@wrap_tool_call`: `handler` runs the tool, and the wrapper always hands a message back;
 - block a tool with a message of your own;
+- offer the model only the tools that make sense at the moment, with `@wrap_model_call` and a field of your own in the state;
 - serve every member from one agent, in their own language;
 - keep an audit of every tool call, outside the tools.
 
-Next, chapter 24: guardrails. Aadhaar numbers that never reach the model, and messages that are refused before they cost
-anything.
+Next, chapter 24: guardrails. Aadhaar numbers that never reach the model, messages that are refused before the model is asked,
+and a stranger who gives your agent orders.
 
 :::photo{src="/lesson-images/langchain/lc-23-notes.webp" alt="Handwritten notes about custom middleware: A decorator wraps a function with extra behaviour. dynamic_prompt builds the system prompt before every model call. One agent answered Ravi in Marathi and Asha in English. wrap_tool_call runs around each tool call; handler(request) runs the tool. A wrapper that returns nothing stops the run. To block a call, return your own ToolMessage." ai="true"}
 One page of notes for this chapter.

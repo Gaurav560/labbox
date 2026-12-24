@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><title>Rates today</title></head>
+<body>
+<nav><a href="/">Home</a> <a href="/harvest.html">Grape harvest</a> <a href="/rates.html">Rates today</a> <a href="/office.html">Office</a></nav>
+<div>This website uses cookies. <button>Accept all</button> <button>Settings</button></div>
+<main id="rates"></main>
+<footer>48,213 visitors since 2019</footer>
+<script>
+fetch("/rates.json").then(answer => answer.json()).then(rates => {
+  document.getElementById("rates").textContent = Object.entries(rates).map(([crop, rate]) => `${crop}: Rs ${rate}`).join(", ");
+});
+</script>
+</body>
+</html>

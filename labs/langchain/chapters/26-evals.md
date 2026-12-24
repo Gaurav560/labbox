@@ -198,7 +198,7 @@ Press **Check**.
 
 :::step{type=try title="Navin gets its marks" file="26-evals/main.py" line="7-19"}
 Now everything together: Navin answers the six questions, your `pass_rate` looks for the phrases, and your judge marks the five answers
-that have a rule. This takes about half a minute, and about 7,800 tokens of your 50,000 for the day.
+that have a rule. This takes about half a minute, and about 7,800 tokens of your 200,000 for the day.
 
 A real run:
 

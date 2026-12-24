@@ -49,6 +49,8 @@ PLAIN = {
     "on_tool_error() missing 2 required positional arguments": "Give the function itself to the middleware: its name, without brackets behind it.",
     "must be followed by tool messages": "A message with tool calls was sent before every call had its result. OpenAI refuses such a conversation.",
     "must be a response to a preceeding message": "A tool result was sent without the model's message that asked for it. That message must stand in the list first.",
+    "'Document' object is not subscriptable": "A Document is an object. Read its metadata with a dot, and then the name in square brackets.",
+    "'Document' object has no attribute": "What you keep about a Document stands in its metadata, which is a dictionary.",
 }
 
 
@@ -78,8 +80,10 @@ def explain(e: BaseException) -> str:
     """What went wrong, in which file and line, in plain words."""
     kind, lines = type(e).__name__, str(e).splitlines()
     text = " ".join(line.strip() for line in lines[:3 if "validation error" in str(e) else 1])  # pydantic names the field in the lines below
-    text = text.replace(" \u2014 ", ", ").split(". To run a local MCP server")[0]
+    text = text.replace(" \u2014 ", ", ").split(". To run a local MCP server")[0] or "(it says no more than its name)"
     plain = next((" " + words for part, words in PLAIN.items() if part in str(e)), "")
+    if isinstance(e, NotImplementedError) and not str(e):
+        plain = " LangChain has this method for some classes only, and the one you use does not have it. Take another method."
     if isinstance(e, SyntaxError):
         return f"Python cannot read {short(e.filename or 'your file')}. Line {e.lineno} is not correct Python: {kind}: {e.msg}. The line is: {(e.text or '').strip()}"
     own = own_frames(e)

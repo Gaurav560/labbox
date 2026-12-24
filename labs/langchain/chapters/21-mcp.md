@@ -326,7 +326,8 @@ choices, and fewer tokens spent on tool descriptions.
 in the client.
 
 **Servers of other people.** The descriptions of a server's tools go to your model, and their results too. A bad server can put
-instructions into them. Connect Navin only to servers whose owner you trust.
+instructions into them. This is called prompt injection, and chapter 24 shows how well it works. Connect Navin only to servers whose
+owner you trust.
 :::
 
 :::step{type=recap}
@@ -339,9 +340,4 @@ You can now:
 - keep a stdio server's standard output clean.
 
 That ends Part 4. Next, chapter 22: middleware, the hooks that make an agent production-ready.
-
-:::photo{src="/lesson-images/langchain/lc-21-notes.webp" alt="Handwritten notes about MCP: MCP lets AI apps list and call tools from a server. Write a tool once with FastMCP; every MCP client can use it. Over stdio, the client starts the server and talks through stdin and stdout. Never print to stdout in a stdio server: log to stderr. Run the agent inside async with MCPAdapter, then the server stops. Our answer: 4600 and 120, computed by the server." ai="true"}
-One page of notes for this chapter. (One detail has changed since it was drawn: the server does not stop at the end of the
-block, but with your program.)
-:::
 :::

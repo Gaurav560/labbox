@@ -89,6 +89,42 @@ same meaning costs a different number of tokens in different languages and spell
 :::
 :::
 
+:::step{type=example title="How the pieces are found" file="02-tokens/merges.py" line="9-18"}
+Nobody wrote a list of 200,000 pieces by hand. A program found them in a very large amount of text, with the one rule of byte
+pair encoding: look for the two neighbours that stand side by side most often, join them into a new piece, and begin again.
+
+`merges.py` is finished. It does this with the names of four villages. At first every letter is a piece of its own, and `|` shows
+where the cuts are:
+
+```bash run
+cd /workspace/02-tokens && python merges.py
+```
+
+```text
+start                      P|i|m|p|a|l|g|a|o|n M|a|l|e|g|a|o|n J|a|l|g|a|o|n K|o|p|a|r|g|a|o|n
+1. g + a, seen 4 times     P|i|m|p|a|l|ga|o|n M|a|l|e|ga|o|n J|a|l|ga|o|n K|o|p|a|r|ga|o|n
+2. ga + o, seen 4 times    P|i|m|p|a|l|gao|n M|a|l|e|gao|n J|a|l|gao|n K|o|p|a|r|gao|n
+3. gao + n, seen 4 times   P|i|m|p|a|l|gaon M|a|l|e|gaon J|a|l|gaon K|o|p|a|r|gaon
+4. a + l, seen 3 times     P|i|m|p|al|gaon M|al|e|gaon J|al|gaon K|o|p|a|r|gaon
+```
+
+Read the first name from top to bottom. `g` and `a` are neighbours in all four names, and no pair is seen more often, so they are
+joined first. Next come `ga` and `o`, and then `gao` and `n`. After three rounds `gaon` is one piece. It means "village", and many
+names end with it. Nobody told the program this word. It only counted.
+
+OpenAI's vocabulary grew in the same way, from far more text and with almost 200,000 rounds. That is why it cuts "Pimpalgaon" into
+`P`, `imp`, `al` and `gaon`: these four are frequent enough to have become pieces, and the whole name is too rare.
+
+The number of a piece even tells you how early it was made. The first 256 numbers belong to the single bytes. `al` has the number 280,
+so it was the 25th pair to be joined. `gaon` came much later: 141287.
+
+Try words of your own. Which piece is found first in these four?
+
+```bash run
+cd /workspace/02-tokens && python merges.py onion onions opinion union
+```
+:::
+
 :::step{type=task task=count_tokens title="Your turn: count tokens" file="02-tokens/tokens.py" line="7-9"}
 `count_tokens(text)` returns 0 for everything. Make it return the number of tokens in `text`, counted with the `ENCODING`
 at the top of the file:
@@ -141,25 +177,27 @@ tokens you choose), oldest dropped first. The real counts for this chapter's con
 
 Notice what is lost: "I grow onions on 3 acres". Windows forget, and chapter 15 shows what that does to a conversation.
 
-The pattern in that table, "start at the end, add up, stop when it is too much", works for many things. Here it loads a
-small van. The van takes 70 kg, and the newest sacks must go first:
+The pattern in that table, "start at the end, add up, stop in time", works for many things. Here a farmer loads his van.
+The newest sacks go first, and he drives as soon as he has at least 60 kg:
 
 ```python
 sacks = [40, 35, 30, 25]            # kilograms, the oldest sack first
 load, total = [], 0
 for weight in reversed(sacks):      # 25, then 30, then 35: from the last one backwards
-    if total + weight > 70:
-        break                       # this one does not fit: stop here
     load.append(weight)
     total += weight
-print(load, total)                  # [25, 30] 55
+    if total >= 60:
+        break                       # enough for a trip: stop here
+print(load, total)                  # [25, 30, 35] 90
 ```
 
 - `reversed(sacks)` walks a list from its end to its start. The list itself stays as it is.
-- The question comes **before** the sack is loaded: would it be too much *with* this one?
 - `break` leaves the loop, so nothing older is looked at.
 - `load` is now in the order we picked things up, newest first. To get the old order back, turn the list around once
-  more: `list(reversed(load))` gives `[30, 25]`.
+  more: `list(reversed(load))` gives `[35, 30, 25]`.
+- The farmer asks his question **after** he has loaded a sack, and ends with 90 kg. For him that is fine. A budget is
+  stricter: it must never be passed, not even by one message. Where does the question have to stand then, and what does it
+  ask? That is for you to find out in the task.
 :::
 
 :::step{type=task task=fit_window title="Your turn: fit the window" file="02-tokens/tokens.py" line="17-20"}
@@ -269,12 +307,18 @@ question, 18 extra for this chapter's four messages. An application that works c
 models it knows. Ours (tiktoken 0.14.0) does not list this one yet: `tiktoken.encoding_for_model("gpt-6-luna")` stops with
 a `KeyError` that says "Could not automatically map gpt-6-luna to a tokeniser". That is why `tokens.py` asks for
 `o200k_base`, and why we compared our counts with the bill before trusting them.
+
+**A text that looks like a mark.** The vocabulary also has a few marks that are not normal text. `<|endoftext|>` is one: in
+training it stands between two documents. If somebody types exactly these letters, `encode` stops with a `ValueError`
+("Encountered text corresponding to disallowed special token"), so one such message could stop a help desk that anyone may write
+to. `ENCODING.encode(text, disallowed_special=())` reads the letters like any other text: `hello <|endoftext|> world` is then 9
+tokens. Check accepts your function with this addition too.
 :::
 
 :::step{type=recap}
 You can now:
 
-- explain what tokens and a tokenizer's vocabulary are, and why tokenizers cut text into pieces;
+- explain what tokens and a tokenizer's vocabulary are, how the pieces are found, and why "gaon" is one and "Pimpalgaon" is not;
 - count tokens with tiktoken and `o200k_base`;
 - keep the newest messages within a token budget;
 - show, with real numbers, that the same question costs different amounts in different scripts.

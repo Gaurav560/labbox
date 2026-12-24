@@ -5,8 +5,18 @@ run. Writing all that well is a lot of work, and every team would write it diffe
 
 LangChain's `create_agent` is that loop, finished: one function that takes a model, tools and instructions, and
 returns an agent you `invoke`. Underneath it is a small **LangGraph** graph: a program drawn as boxes (**nodes**)
-joined by arrows (**edges**). Here there are two nodes, `model` and `tools`, with an arrow back from `tools` to
-`model`. Everything later in this course (memory, streaming, middleware, human approval) plugs into it.
+joined by arrows (**edges**). Here there are two nodes, `model` and `tools`, and one arrow leads back:
+
+```text
+question ---> [ model ] --- no tool call ---> answer
+               |     ^
+    tool calls |     | tool results
+               v     |
+              [ tools ]
+```
+
+That is your loop from chapter 10 as a drawing. Everything later in this course (memory, streaming, middleware, human
+approval) plugs into it.
 
 :::mission
 Build Navin as an agent with `create_agent`, then read a finished run to list the tools it used.
@@ -41,15 +51,17 @@ The next bus from Pimpalgaon leaves at 2:20 PM.
 ```
 
 The input and the output of `invoke` have the same shape, a **state**: a dict the graph passes from node to node, here
-with a list of `messages`. The result holds every message of the run, exactly like the list your `agent_loop` grew: the
-question, the model's tool calls, the tool results, the answer.
+with a list of `messages`. The result holds every message of the run, like the list your `agent_loop` grew: the question,
+the model's tool calls, the tool results, the answer. Only the instructions are missing in it. `create_agent` sends the
+`system_prompt` along with every call of the model, but it does not keep it in the list.
 
 | Chapter 10 (by hand) | Chapter 11 (`create_agent`) |
 |---|---|
 | `model.bind_tools(tools)` | done for you |
 | your loop, `max_steps` | the graph loops between `model` and `tools`, up to a recursion limit you should set |
 | exceptions turned into error messages | **not** by default: a tool's exception stops the run (chapter 22 changes that) |
-| no streaming, no memory | `stream`, `checkpointer` and middleware, one argument each |
+| no streaming | call `stream` instead of `invoke` (chapter 16) |
+| no memory, no approval by a person | `checkpointer` and `middleware`, one more argument each (chapters 15, 22 and 25) |
 :::
 
 :::step{type=history title="Agents, from experiments to a library function"}
@@ -196,6 +208,91 @@ Chapter 22 adds the missing piece: middleware that turns a tool's error into a m
 end in an answer.
 :::
 
+:::step{type=example title="See a run from the inside: a trace" file="11-create-agent/show_trace.py" line="35-41"}
+The messages tell you what was said in a run. They do not tell you which part was slow, what each call of the model cost, or
+where exactly an error began. For that there is the **trace**: a record of every part of a run, with its start and its end,
+what went in and what came out. When a member says "yesterday it took ten seconds", the trace is where you look first.
+
+LangChain reports every part of a run when it starts and when it ends. Whoever wants to listen goes into the second argument
+of `invoke`, under the name `callbacks`. `show_trace.py` is finished. It listens with an object that LangChain has for this
+job, and it prints what was heard when the run is over:
+
+```python
+record = RunCollectorCallbackHandler()
+agent.invoke({"messages": [{"role": "user", "content": question}]}, {"callbacks": [record]})
+show(record.traced_runs[0])          # the whole run; its parts are in it
+```
+
+```bash run
+cd /workspace/11-create-agent && python show_trace.py
+```
+
+A real run (your times will differ):
+
+```text
+> What does it cost to keep 25 crates of tomatoes for a week?
+ 3.00 s  LangGraph
+ 1.47 s     model
+ 1.46 s        ChatOpenAI     251 tokens in, 22 out
+ 0.00 s     tools
+ 0.00 s        storage_cost   {'crates': 25, 'days': 7} -> 350
+ 1.53 s     model
+ 1.53 s        ChatOpenAI     285 tokens in, 17 out
+
+> Look up today's garlic rate with your tool.
+The run stopped with an error. Where did it begin?
+ 1.31 s  LangGraph            ERROR ValueError('The co-op has no rate for garlic: it...
+ 1.30 s     model
+ 1.30 s        ChatOpenAI     245 tokens in, 19 out
+ 0.00 s     tools             ERROR ValueError('The co-op has no rate for garlic: it...
+ 0.00 s        mandi_price    ERROR ValueError('The co-op has no rate for garlic: it...
+```
+
+A line that stands further to the right is a part of the line above it. `LangGraph` is the whole run. `model` and `tools` are
+the two boxes of the drawing at the beginning of this chapter, and under each box you see the call that was made in it.
+
+Three things you can read at one look:
+
+- **Where the time goes.** The two calls of the model take 3 seconds together, the tool takes almost nothing. If Navin is too
+  slow, a faster tool will not help. Fewer calls of the model will.
+- **What each call costs.** The second call reads 285 tokens instead of 251. The tool call and the tool's result came on top of
+  what the first call read.
+- **Where an error begins.** Three lines say `ERROR`. Go to the one that is furthest to the right: `mandi_price` raised it.
+  The lines above only stopped because of it.
+
+Now trace a question that needs both tools. Run it three or four times and count the lines with `ChatOpenAI`:
+
+```bash run
+cd /workspace/11-create-agent && python show_trace.py "What is the onion rate, and what does it cost to keep 40 crates for 10 days?"
+```
+
+You will probably see both of these. The model asks for both tools at once, or for one after the other:
+
+| | calls of the model | tokens read | time |
+|---|---|---|---|
+| both tools at once | 2 | 257 + 331 = 588 | 2.86 s |
+| one after the other | 3 | 257 + 290 + 324 = 871 | 4.32 s |
+
+The answer is the same, and a member never sees the difference. The trace shows it.
+
+**On your own computer**, nobody reads traces in a terminal for long. A service collects them, draws them and lets you search
+them. LangChain's own service is **LangSmith** (Langfuse and Arize Phoenix are two others, which can run on a server of your
+own). The sender is part of LangChain, so your code stays as it is. Make a free account and an API key at
+smith.langchain.com. There choose **+ Agent**, **Connect**, **Connect an existing agent**, and give your agent a name and an id.
+Then set four variables before you start your program:
+
+```bash
+export LANGSMITH_TRACING=true
+export LANGSMITH_API_KEY="<your key>"
+export LANGSMITH_AGENT_ID="<the id you gave>"
+export LANGSMITH_AGENT_ENVIRONMENT="local"
+```
+
+(An account outside the US region also needs `LANGSMITH_ENDPOINT`, for the EU `https://eu.api.smith.langchain.com`.) Before
+you switch it on for real members, think of what a trace holds: every question, word for word. It leaves your server. So ask
+first whether it may. In this lab nothing is sent, because the machine has no way to the internet.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 A member writes "Hello!". How many messages will the result hold?
@@ -253,12 +350,8 @@ You can now:
 - build an agent with `create_agent`: model, tools, system prompt;
 - invoke it with a state of messages and read the answer;
 - read a run's messages and list the tools it used;
-- say what happens when a tool raises an error inside an agent, and why one good test run is not enough.
+- say what happens when a tool raises an error inside an agent, and why one good test run is not enough;
+- look at a run as a trace: where the time went, what each call of the model read, and where an error began.
 
 Next, chapter 12: writing tools well, and tools that know which member is asking.
-
-:::photo{src="/lesson-images/langchain/lc-11-notes.webp" alt="Handwritten notes about create_agent: create_agent takes a model, tools and a system prompt. A run returns every message: question, tool calls, results, answer. For garlic, the tool's description made a call unnecessary. By default, a tool's exception stops the whole run. In the lab's LangGraph the default limit is 10,007: set your own. Underneath is a graph: model, tools, and back to model." ai="true"}
-One page of notes for this chapter. It was drawn for an earlier model and version. Today the model often does call the
-tool for garlic, and the limit of an agent from `create_agent` is 9,999 steps, not 10,007.
-:::
 :::

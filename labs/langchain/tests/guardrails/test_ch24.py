@@ -40,7 +40,8 @@ def test_aadhaar_detector(fake, monkeypatch):
             for mine, right in zip(got, want):
                 missing = [k for k in right if k not in mine]
                 if missing:
-                    return r.failed("aadhaar_detector", f"{case} In your dictionary {' and '.join(missing)} is missing.", right, mine)
+                    names = ", ".join(missing[:-1]) + " and " + missing[-1] if missing[1:] else missing[0]
+                    return r.failed("aadhaar_detector", f"{case} In your dictionary {names} {'are' if missing[1:] else 'is'} missing.", right, mine)
                 wrong = [k for k in right if mine[k] != right[k]]
                 if wrong:
                     return r.failed("aadhaar_detector", f"{case} In your dictionary {wrong[0]} is not right.", right, mine)
@@ -77,11 +78,13 @@ def test_length_guard(fake, monkeypatch):
             return r.failed("length_guard", "a guard gives back a dictionary, with the messages to add and where to jump, or None.")
         texts = [m.content for m in result]
         if fake.chat_requests:
-            back = own.length_guard.before_agent({"messages": [HumanMessage(long["content"])]}, None)
+            back = own.length_guard.before_agent({"messages": [HumanMessage(long["content"], id="1")]}, None)
             if back is not None and not isinstance(back, dict):
                 return r.failed("length_guard", "a guard gives back a dictionary, with the messages to add and where to jump, or None.", "a dictionary", type(back).__name__)
             if back and back.get("jump_to") not in (None, "end"):
                 return r.failed("length_guard", "the model was asked all the same, because the agent does not know this place to jump to. It is the word end, in small letters.", "end", back["jump_to"])
+            if TOO_LONG in texts and back and back.get("jump_to") == "end":
+                return r.failed("length_guard", 'your dictionary says where to jump, but the agent did not know this way, so it went on and asked the model all the same. The line above the function announces the jump: @before_agent(can_jump_to=["end"]).', "no model call", f"{len(fake.chat_requests)} model call")
             if TOO_LONG in texts:
                 return r.failed("length_guard", "the refusal was added, but the run went on, and the model was asked all the same. The dictionary also has to say where to jump.", "no model call", f"{len(fake.chat_requests)} model call")
             return r.failed("length_guard", f"a message with {MAX_CHARS + 1} characters still reached the model.", "no model call", f"{len(fake.chat_requests)} model call")
@@ -99,5 +102,5 @@ def test_length_guard(fake, monkeypatch):
         result = run(short, {"role": "assistant", "content": "Rs 1,850."}, long)
         if fake.chat_requests:
             return r.failed("length_guard", "a member sent a short message first and a long one after it, and the long one went through. Look at the newest message, the last one in the list.")
-        r.passed("length_guard", "A message that is too long gets a friendly answer and costs nothing: the model is never asked.")
+        r.passed("length_guard", "A message that is too long gets a friendly answer, and the model is not asked.")
     r.task("length_guard", check)

@@ -271,7 +271,7 @@ wrong field, or more tokens than the window holds). `raise_for_status()` turns e
 handle.
 
 **Your own limits.** Every call in this course goes to a real model and costs real money, so the gateway gives each
-learner two limits: **60 calls a minute** and **50,000 tokens a day**, for all courses and the tutor together. One run of
+learner two limits: **60 calls a minute** and **200,000 tokens a day**, for all courses and the tutor together. One run of
 this chapter's `main.py` takes about 85 tokens. `lab requests` lists your last ten calls and shows how many tokens you have
 used today. Over a limit, the gateway answers with a `429`: after the first one a few seconds of waiting help; the daily
 count starts again at midnight UTC, which is 5:30 in the morning in India. **Check** never calls a real model, so it works

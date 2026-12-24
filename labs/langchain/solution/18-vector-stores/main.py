@@ -12,3 +12,8 @@ for question in ["Can I store 80 crates of onions?", "How much loan can I get fo
     print(question)
     print("   all three:", ", ".join(f"{s:.3f} {d.metadata['source']}" for d, s in everything))
     print("   kept     :", ", ".join(f"{s:.3f} {d.metadata['source']}" for d, s in kept) or "nothing")
+
+question = "Who can tell me what is wrong with my vines?"
+print(f"{question} (only spraying.txt, from 0.25 on)")
+kept = search(store, question, min_score=0.25, source="spraying.txt")
+print("   kept     :", ", ".join(f"{s:.3f} {d.metadata['source']}" for d, s in kept) or "nothing")

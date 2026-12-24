@@ -47,7 +47,7 @@ def test_fit_window():
             elif messages is gap and got == [gap[0], gap[2]]:
                 why += " The middle message does not fit, and your function went on to an older one. That leaves a gap in the conversation: stop there."
             elif got and size(got) > budget:
-                why += f" Those messages are {size(got)} tokens."
+                why += f" Those messages are {size(got)} tokens, more than the budget. Ask whether a message still fits before you take it, not after."
             elif got and got == messages[:len(got)]:
                 why += " Those are the oldest messages. Start at the end of the list."
             return r.failed("fit_window", why, want, got)

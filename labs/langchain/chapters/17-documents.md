@@ -31,8 +31,9 @@ print(notice.metadata["source"])      # notice board
 a date, who may see it. The metadata travels with the text through splitting, embedding and search, so that an answer can
 say **where** it came from.
 
-A **loader** is anything that turns files (PDFs, web pages, databases) into Documents. For plain text files, a few lines of
-Python are the clearest loader of all. They need four small tools from Python's `pathlib`:
+A **loader** is anything that turns files (PDFs, web pages, databases) into Documents. PDFs and web pages come later in this
+chapter. For plain text files, a few lines of Python are the clearest loader of all. They need four small tools from Python's
+`pathlib`:
 
 | Code | Gives |
 |---|---|
@@ -51,6 +52,8 @@ cd /workspace/17-documents && python -c 'from pathlib import Path; [print(path.n
 bus_times.py | """A bus timetable, cut into pieces in two ways. Run with  python bus_times.py"""
 loader.py | """The co-op's rule book as LangChain Documents, cut into pieces small enough to search."""
 main.py | """Chapter 17: run with  python main.py"""
+pdf_pages.py | """What is inside a PDF, and how its pages become Documents. Run with  python pdf_pages.py"""
+web_pages.py | """The pages of a website as Documents. Run with  python web_pages.py"""
 ```
 :::
 
@@ -216,6 +219,162 @@ Neither chunk alone says what happens to a booking of 80 crates. Keep these two 
 what they do to a real answer, and chapter 20 measures and repairs them.
 :::
 
+:::step{type=example title="A PDF is a page, not a text" file="17-documents/pdf_pages.py" line="26-30"}
+The rule book came as text files. Much of what a co-op gets does not. A buyer of grapes sends his quality sheet as a PDF,
+`grape_quality.pdf`: two pages, with a small table of classes and prices. How do they become Documents?
+
+A PDF is made to look the same on every screen and from every printer. So it does not hold paragraphs and tables. It holds
+commands for drawing. `pdf_pages.py` is finished. It unpacks these commands and shows what one can make of them:
+
+```bash run
+cd /workspace/17-documents && python pdf_pages.py
+```
+
+```text
+--- grape_quality.pdf has 2 pages. Page 1 begins with these commands
+/F1 9 Tf 1 0 0 1 72 800 Tm (Quality sheet for grapes, season 2027) Tj
+/F1 18 Tf 1 0 0 1 72 745 Tm (Grapes for export) Tj
+/F1 11 Tf 1 0 0 1 72 712 Tm (We buy grapes in three classes. A crate gets the class of its) Tj
+
+--- page 1 in the order of the file, cut into chunks: the last chunk
+15 Brix
+Price
+Rs 92 per kg
+Rs 71 per kg
+Rs 46 per kg
+Page 1 of 2
+
+--- one Document for each page, in the order in which a person reads
+{'source': 'grape_quality.pdf', 'page': 1}
+Grapes for export
+We buy grapes in three classes. A crate gets the class of its
+weakest bunch. The money comes within 10 days after the delivery.
+Class  Berries, at least  Sugar, at least  Price
+A  18 mm  17 Brix  Rs 92 per kg
+B  16 mm  16 Brix  Rs 71 per kg
+C  14 mm  15 Brix  Rs 46 per kg
+
+{'source': 'grape_quality.pdf', 'page': 2}
+Packing
+Each box holds 5 kg. Lay the bunches in one layer, with the stem up.
+Cool the grapes to 4 degrees within 6 hours after the harvest.
+Boxes with wet grapes are sent back.
+```
+
+**The commands.** `/F1 18 Tf` takes the letters in size 18. `1 0 0 1 72 745 Tm (Grapes for export) Tj` goes to the place 72 from
+the left and 745 from the bottom, and paints the words. Nothing says "this is a heading" or "this is a table".
+
+**The last chunk** shows where that leads. The program that made this file drew the table column by column: first the classes,
+then the sizes, then the sugar, and the prices at last. If you take the texts in this order and cut them as you have just
+learned, one chunk holds three prices and not a single class. Whoever finds it cannot say what class B brings.
+
+**The Documents** are sorted by place instead: from the top to the bottom, and in one line from the left to the right. Now `B` and
+`Rs 71 per kg` stand together again. The header and the page number, which every page repeats, are gone. And each page is a
+Document of its own, with its number in the metadata. So an answer can say "quality sheet, page 1".
+
+Our reader can only do files as simple as this one. **On your own computer** the package `pypdf` does the work (`pip install
+pypdf`):
+
+```python
+from pypdf import PdfReader
+
+docs = []
+for number, page in enumerate(PdfReader("grape_quality.pdf").pages, start=1):
+    text = page.extract_text(extraction_mode="layout")
+    docs.append(Document(page_content=text, metadata={"source": "grape_quality.pdf", "page": number}))
+```
+
+We ran it on the same file. With `extraction_mode="layout"` the table came row by row. Without it, the texts came in the order of
+the file, and the prices stood apart from their classes again. So whatever you use: **print the text of a few pages, and read it,
+before you build on it.** If a page gives no text at all, it is a picture, from a scanner for example. Then show it to the model
+as an image (chapter 14), or let a program for text recognition (OCR) read it first.
+:::
+
+:::step{type=example title="A page from the web" file="17-documents/web_pages.py" line="47-58"}
+The office writes its news on the co-op's website and not into the rule book. The folder `web` holds this website, four small
+pages. `web_pages.py` is finished. It starts a small web server on your own machine, because the lab has no way to the internet.
+Then it reads the pages with `httpx`, as it would read any website:
+
+```bash run
+cd /workspace/17-documents && python web_pages.py
+```
+
+The number behind `127.0.0.1` is a different one in each run:
+
+```text
+--- all the text of harvest.html
+The cold store in the grape harvest
+Home Grape harvest Rates today Office
+This website uses cookies. Accept all Settings
+The cold store in the grape harvest
+From 1 February to 31 March 2027 the cold store is open every day from 5:00 to 22:00.
+A lorry has 20 minutes at the gate. Book your time at the office, one day before.
+Grapes that are warmer than 15 degrees wait in the cooling room first. That costs Rs 1 per crate.
+48,213 visitors since 2019
+
+--- only the text inside <main>
+The cold store in the grape harvest
+From 1 February to 31 March 2027 the cold store is open every day from 5:00 to 22:00.
+A lorry has 20 minutes at the gate. Book your time at the office, one day before.
+Grapes that are warmer than 15 degrees wait in the cooling room first. That costs Rs 1 per crate.
+
+--- the whole website
+http://127.0.0.1:42903/ 100 characters
+http://127.0.0.1:42903/harvest.html 301 characters
+http://127.0.0.1:42903/rates.html 0 characters
+http://127.0.0.1:42903/office.html 88 characters
+
+--- rates.json
+{"onion": 1850, "tomato": 1200, "grapes": 4600}
+```
+
+**Too much text.** The menu, the note about cookies and the number of visitors stand on every page. As chunks they would be
+stored and found again and again. Most websites mark the place of the real content, with `<main>` or `<article>`. Open a page in
+your browser, choose "View page source", and look for it.
+
+**The whole website.** `read_site` starts with the first page and follows the links. This is called **crawling**:
+
+```python
+    docs, waiting, seen = [], [start], set()
+    while waiting:
+        address = waiting.pop(0)
+        if address in seen or not address.startswith(start):
+            continue
+        seen.add(address)
+        page = read_page(address)
+        docs.append(Document(page_content=tidy(page.main), metadata={"source": address}))
+        waiting += [urldefrag(urljoin(address, link)).url for link in page.links]
+    return docs
+```
+
+`waiting` holds the addresses that are still to be read, and `seen` those that are done. Without `seen` the program would run in
+circles, because every page links back to the first one. `startswith(start)` keeps it on this website: the first page also links
+to Open-Meteo, and nobody followed that link. (`urljoin` turns a short link like `/office.html` into a full address, and `urldefrag`
+cuts off a place inside the page, like `#prices`.)
+
+**The empty page.** `rates.html` gave 0 characters. In a browser you would see today's rates there. A small program in the page
+fetches them after the page has opened, and `httpx` fetches a page but does not run the programs in it. So look for Documents that
+are empty or very short. Here the way out is even better than the page. The program gets its numbers from `/rates.json`, and so
+can you: the data alone, without anything around it.
+
+Before you read a website that is not yours, find out whether you may. Its file `/robots.txt` says which parts programs should
+leave alone, and its terms say the rest. Fetch one page after the other, not a hundred at once. And keep in mind that a stranger
+wrote the text. Chapter 24 shows what such a text can try with your agent.
+
+**On your own computer**, the library Beautiful Soup reads HTML with less code (`pip install beautifulsoup4`):
+
+```python
+from bs4 import BeautifulSoup
+
+soup = BeautifulSoup(httpx.get(address, timeout=10).text, "html.parser")
+text = soup.main.get_text(" ", strip=True)
+links = [a["href"] for a in soup.find_all("a", href=True)]
+```
+
+From here on nothing is special about these Documents. They are split, embedded and searched like the rule book, wherever they
+came from.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 You raise `chunk_size` from 300 to 2,000 characters. What happens to the rule book?
@@ -256,16 +415,16 @@ fell between two long lines.
 :::
 
 :::step{type=deep-dive title="Go deeper: loading real documents"}
-**PDFs and more.** Loaders for PDFs, Word files, web pages and databases come in packages of their own. The page "Document
-loader integrations" of the LangChain documentation lists them. A PDF loader usually gives one Document per page, with the
-page number in the metadata.
+**Finished loaders.** For Word files, databases, chat exports and many other sources somebody has written a loader already. The
+page "Document loader integrations" of the LangChain documentation lists them, each in a package of its own.
 
-**An old package.** In many tutorials you will meet `langchain-community`, one package with hundreds of loaders. It is no
-longer maintained: its last version, 0.4.2, is from May 2026. For new work, take the separate package of the thing you want
-to load.
+**An old package.** In many tutorials you will meet `langchain-community`, one package with hundreds of loaders, `PyPDFLoader`
+among them. It is no longer maintained: its last version, 0.4.2, is from May 2026, and LangChain's own page says that its PDF
+loaders should no longer be used. For new work, take the separate package of the thing you want to load, or a few lines of your
+own around `pypdf`.
 
-**Clean before you split.** Joining lines that were broken by force, removing headers and footers, and keeping headings with
-their paragraphs often matter more than the splitter's settings.
+**Clean before you split.** You have seen it with the header of the PDF and the menu of the website. Joining lines that were broken
+by force, and keeping headings with their paragraphs, often matters more than the splitter's settings.
 
 **Splitting by structure.** Markdown and HTML splitters cut at headings, and code splitters at functions, so each chunk is a
 meaningful unit.
@@ -276,6 +435,7 @@ You can now:
 
 - represent text as `Document`s with metadata;
 - write a simple loader in Python, with `glob`, `sorted` and `read_text`;
+- make Documents of a PDF and of a website, and say why their text has to be looked at first;
 - split documents with `RecursiveCharacterTextSplitter`, with overlap and start positions;
 - read chunks critically, after seeing a heading alone and a rule cut in half.
 

@@ -1,3 +1,4 @@
+import inspect
 from pathlib import Path
 
 import r
@@ -41,19 +42,26 @@ def test_store_chunks(fake):
 def test_search_threshold(fake):
     def check():
         from store import search
+        by_file = "source" in inspect.signature(search).parameters  # an older answer to this task has no source, and it is still right
         store = InMemoryVectorStore(OpenAIEmbeddings(model="ai-embed"))
         store.add_documents([Document("onion storage crates", metadata={"source": "storage.txt"}), Document("crop loan per acre", metadata={"source": "loans.txt"}),
                              Document("storage of tomato and grapes", metadata={"source": "cold.txt"})])
         question = "onion storage"
         every = store.similarity_search_with_score(question, k=3)  # 0.816 storage.txt, 0.408 cold.txt, 0.0 loans.txt
 
-        def names(k, min_score):
+        def names(k, min_score, **file):
             try:
-                got = search(store, question, k=k, min_score=min_score)
+                got = search(store, question, k=k, min_score=min_score, **file)
+            except NotImplementedError:
+                return r.failed("search_threshold", "similarity_search_with_relevance_scores needs a store that can turn its scores into numbers from 0 to 1. InMemoryVectorStore cannot, "
+                                "and LangChain says so with an empty NotImplementedError. Take similarity_search_with_score, and compare each score with min_score yourself.")
             except (ValueError, TypeError) as e:
-                if "unpack" not in str(e):
-                    raise
-                return r.failed("search_threshold", r.explain(e) + " The store's similarity_search gives Documents without scores. The method that gives pairs is similarity_search_with_score.")
+                if "unpack" in str(e):
+                    return r.failed("search_threshold", r.explain(e) + " The store's similarity_search gives Documents without scores. The method that gives pairs is similarity_search_with_score.")
+                if "object is not callable" in str(e):
+                    return r.failed("search_threshold", f"your code stopped with {type(e).__name__}: {e}. The filter of this store is a function, given by its name. The store calls it "
+                                    "with each document, and it answers True or False.")
+                raise
             if got is None:
                 r.failed("search_threshold", "search gives back None: the return is missing.")
             elif not isinstance(got, list):
@@ -66,6 +74,8 @@ def test_search_threshold(fake):
         got = names(3, 0.3)
         if got is None:
             return
+        if not got and by_file and names(3, 0.3, source="storage.txt"):
+            return r.failed("search_threshold", "nobody named a file here, so source is None, and your filter let nothing through. None means the whole rule book.", ["storage.txt", "cold.txt"], got)
         if len(got) == 3:
             return r.failed("search_threshold", "search still gives back every result, also one with the score 0.0. Keep the pairs whose score is at least min_score.", ["storage.txt", "cold.txt"], got)
         if got != ["storage.txt", "cold.txt"]:
@@ -83,5 +93,19 @@ def test_search_threshold(fake):
         got = names(3, 0.9)
         if got != []:
             return r.failed("search_threshold", "with min_score=0.9 no pair is good enough, so the list is empty.", [], got)
-        r.passed("search_threshold", "The closest chunk is not always close: a threshold turns the least bad match into no match.")
+        if by_file:
+            got = names(3, 0.3, source="cold.txt")
+            if got is None:
+                return
+            if got != ["cold.txt"]:
+                why = " source is not used yet." if got == ["storage.txt", "cold.txt"] else ""
+                return r.failed("search_threshold", f"with source=\"cold.txt\" only chunks of this file may come back. It has one, with the score 0.408.{why}", ["cold.txt"], got)
+            got = names(1, 0.3, source="cold.txt")
+            if got != ["cold.txt"]:
+                return r.failed("search_threshold", "with source=\"cold.txt\" and k=1 nothing came back. The nearest chunk of all is one of storage.txt. If you search first and choose the file afterwards, "
+                                "it takes the only place, and then it is thrown away. Give the store a filter, so that it looks at the chunks of cold.txt only.", ["cold.txt"], got)
+            got = names(3, 0.5, source="cold.txt")
+            if got != []:
+                return r.failed("search_threshold", "min_score counts with a file too. The chunk of cold.txt has 0.408, and min_score is 0.5.", [], got)
+        r.passed("search_threshold", "The closest chunk is not always close: a threshold turns the least bad match into no match." + (" And with a filter, the search stays in one file." if by_file else ""))
     r.task("search_threshold", check)

@@ -1,0 +1,417 @@
+{
+ "lab": "langchain",
+ "chapters": [
+  {
+   "id": "tokens",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Hugging Face LLM Course chapter 6 and Karpathy's 'Let's build the GPT Tokenizer' (both show how the pieces are learned, this chapter does not); OpenAI Cookbook 'How to count tokens with tiktoken' (this chapter is clearer for a beginner and, like the Cookbook, compares its count with the real bill)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-tokens.md:72",
+     "quote": "repeatedly replace the most\ncommon pair of symbols with a new symbol",
+     "what_happens": "This one sentence is all a learner gets about how the 200,000 pieces came to be. After the chapter I could count tokens but could not say why 'gaon' is a piece and 'Pimpalgaon' is not. The courses named above build a small vocabulary step by step.",
+     "fix": "Add a worked example of four or five merges on a short text, as a table."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-tokens.md:30",
+     "quote": "`encode(text)` returns a Python list with one number for each token.",
+     "what_happens": "Not for every text. count_tokens('hello <|endoftext|> world') stops with ValueError: Encountered text corresponding to disallowed special token. Any member could stop a public help desk with such a message. The lesson never says so.",
+     "fix": "One sentence in Go deeper: ENCODING.encode(text, disallowed_special=()) or encode_ordinary counts such a text like any other. Check accepts both."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/02-tokens.md:150",
+     "quote": "for weight in reversed(sacks):      # 25, then 30, then 35: from the last one backwards",
+     "what_happens": "The van example is the answer to fit_window with other names, line by line. For someone comfortable with Python the task is a translation, not a problem to solve.",
+     "fix": "Let the example leave one decision open, for example show the walk backwards but not where the question 'too much?' stands."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 2
+   },
+   "tasks": [
+    {
+     "id": "count_tokens",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "I saw this task's hints by accident while reading lab.yaml for before_you_start, before I wrote the code. I did not need them: the lesson was enough."
+    },
+    {
+     "id": "fit_window",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "I saw this task's hints by accident while reading lab.yaml for before_you_start, before I wrote the code. I did not need them: the lesson was enough."
+    }
+   ],
+   "different_answer": {
+    "task": "fit_window",
+    "what": "Move a start index forward until sum(tokens of messages[start:]) fits, with encode_ordinary and a counting loop for count_tokens. Two more were tried: messages.pop(0) on the list itself, and a budget counted down with insert(0).",
+    "accepted": true,
+    "message": "With a budget of 25 tokens the two newest messages stay, 19 tokens. The oldest messages fall out first."
+   },
+   "wrong_answer": {
+    "task": "fit_window",
+    "what": "Skips a message that does not fit and goes on with older ones (no break). Seven more slips were tried in the two tasks: words instead of tokens, the list of numbers, newest first, < instead of <=, the newest always kept, starting at the oldest, reversed(...) without list. All were refused.",
+    "refused": true,
+    "message": "Not yet: fit_window(['Yes.', 'My cold storage booking is 40 crates and it ends on Friday.', 'Can I add 20 more crates next week?'], 15) does not give the right messages. The middle message does not fit, and your function went on to an older one. That leaves a gap in the conversation: stop there.",
+    "helps": true
+   }
+  },
+  {
+   "id": "create-agent",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "LangChain's own documentation page on agents and LangChain Academy's LangChain Essentials. This chapter is better on failure (20 measured runs of one question), and thinner on what the graph looks like",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/11-create-agent.md:260",
+     "quote": "In the lab's LangGraph the default limit is 10,007: set your own.",
+     "what_happens": "The handwritten notes page is what a learner keeps, and its one highlighted number is wrong (I measured 9,999). The garlic line is out of date too, and the drawing shows three boxes (model, tools, model) although the lesson says there are two nodes. The caption corrects the number and the garlic line, but not the drawing. It is also the only drawing of the graph in a chapter about a graph.",
+     "fix": "Take the page out until it is redrawn, and put a small diagram of the two nodes with the arrow back in the first step."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/11-create-agent.md:141 (Check, tools_used)",
+     "quote": "Not yet: this run has three calls in two messages: first mandi_price and storage_cost together, then mandi_price again. List all three names, in order.",
+     "what_happens": "Taking the names from the tool results, [m.name for m in result['messages'] if m.type == 'tool'], gives the right list on every real run and in main.py, but Check refuses it, and the message does not say why. The tool results in Check's own run have no name (None), which never happens in a real run.",
+     "fix": "Give the ToolMessages in Check's run a name, as LangGraph does. Or say in the task that the names must come from tool_calls, and why."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-create-agent.md:140 (Check, tools_used)",
+     "quote": "Not yet: 'dict' object has no attribute 'name'. Only the model's messages have tool_calls: ask with getattr(m, \"tool_calls\", None), which gives None for the others.",
+     "what_happens": "A very common slip is call.name instead of call['name']. Check then gives the advice for another mistake, one that the learner has already avoided. The same advice comes for result.messages instead of result['messages'].",
+     "fix": "Give the getattr advice only when the missing attribute is tool_calls. For 'dict' object say: a call is a dictionary, write call[\"name\"]."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/11-create-agent.md:52",
+     "quote": "| no streaming, no memory | `stream`, `checkpointer` and middleware, one argument each |",
+     "what_happens": "stream is a method of the agent, like invoke, not an argument of create_agent. A learner may look for create_agent(stream=...).",
+     "fix": "Write: `stream` instead of `invoke`; `checkpointer` and `middleware`, one argument each."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-create-agent.md:44",
+     "quote": "The result holds every message of the run, exactly like the list your `agent_loop` grew",
+     "what_happens": "Not exactly: chapter 10's list starts with the SystemMessage, and this one does not have it. I looked for the instructions in the result and did not find them.",
+     "fix": "Add: only your instructions are missing. create_agent sends them with every call, but does not keep them in the list."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 13
+   },
+   "tasks": [
+    {
+     "id": "first_agent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "tools_used",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "tools_used",
+    "what": "A comprehension over isinstance(m, AIMessage) and m.tool_calls, with navin_agent built from an init_chat_model object, a tuple of tools in the other order and a SystemMessage. A second one with hasattr and extend was accepted too. A third, which reads the names from the ToolMessages, was refused (see problems).",
+    "accepted": true,
+    "message": "The messages list is the whole story of a run: who asked what, and what came back."
+   },
+   "wrong_answer": {
+    "task": "tools_used",
+    "what": "call.name instead of call['name']. Thirteen other slips in the two tasks were refused as well, nearly all with exact advice: mandi_price(), no return, no provider, no SYSTEM, one tool, m.tool_calls without getattr, only the first call, a set.",
+    "refused": true,
+    "message": "Not yet: 'dict' object has no attribute 'name'. Only the model's messages have tool_calls: ask with getattr(m, \"tool_calls\", None), which gives None for the others.",
+    "helps": false
+   }
+  },
+  {
+   "id": "streaming",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LangChain's own documentation page on streaming and LangChain Academy's streaming lesson. As far as I know neither shows what a late or an unfiltered stream looks like, and this chapter does. The documentation goes further on custom progress and on streaming the arguments of a tool call",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/16-streaming.md:253",
+     "quote": "people stay calm when they see progress, as Myers found in 1985",
+     "what_happens": "His experiment measured which version people prefer (the first step of this chapter says it correctly). That progress bars make people less anxious was his argument, not the result of the experiment.",
+     "fix": "Write: people prefer to see progress, as Myers found in 1985."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-streaming.md:261",
+     "quote": "**A tool's own progress.** A slow tool can report how far it is.",
+     "what_happens": "The mode custom is in the table, in a quiz answer and here, but a learner never sees what arrives. I tried it, and it works as described.",
+     "fix": "Add three lines of code and the one line of output: {'type': 'custom', 'ns': (), 'data': {'progress': 'checking 3 markets'}}."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/16-streaming.md:286",
+     "quote": "In our runs the tools were asked for after about 1.5 to 2.4 seconds.",
+     "what_happens": "The notes page has times from an earlier model, and the caption has to correct it.",
+     "fix": "Redraw the page without times, or leave it out."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 14
+   },
+   "tasks": [
+    {
+     "id": "stream_steps",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "stream_answer_text",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "stream_steps",
+    "what": "stream_mode='values' with a counter of the messages already seen, and for the answer every piece whose step is not 'tools'. Two more were tried: the older shape without version='v2' with isinstance filters, and a generator with both modes in one call.",
+    "accepted": true,
+    "message": "Every step is reported the moment it has finished: the model asked, the tools ran, the model answered."
+   },
+   "wrong_answer": {
+    "task": "stream_steps",
+    "what": "Collects the lines and calls on_line after the loop. Twelve more slips were tried in the two tasks (no filter, empty pieces, the chunk instead of its text, everything in one go, no version, invoke instead of stream and others). All were refused, each with its own advice.",
+    "refused": true,
+    "message": "Not yet: the lines are right, but on_line got them only after the whole run had ended. Call it inside the loop, as soon as a line exists.",
+    "helps": true
+   }
+  },
+  {
+   "id": "vector-stores",
+   "clarity": 5,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "DeepLearning.AI 'Vector Databases: from Embeddings to Applications' and 'LangChain: Chat with Your Data' (between them you run filters, updates and a store that lasts); LangChain's semantic search tutorial. This chapter is better on what a threshold costs, with real scores",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/18-vector-stores.md:108",
+     "quote": "`store.similarity_search_with_score(question, k=3)` gives you the three closest chunks",
+     "what_happens": "LangChain has a ready method for exactly this task, similarity_search_with_relevance_scores(question, k=k, score_threshold=min_score), and its reference page for InMemoryVectorStore lists it. With this store it does not work, and Check shows an error without a text: 'your code stopped with NotImplementedError:  (store.py, line 19).' The learner has nothing to go on.",
+     "fix": "One sentence in the lesson: the ready method exists, but this small store does not support it. And a sentence of advice in Check for NotImplementedError."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/18-vector-stores.md:132",
+     "quote": "dear = [(crop, rate) for crop, rate in rates if rate >= 1850]",
+     "what_happens": "Each task is one line, and the step above it shows that line with other names (here, and in line 45 for the first task). The real skill, choosing the threshold from scores, is done for the learner.",
+     "fix": "Let the learner choose: give six questions with the right chunk marked, print the scores, and ask for a threshold that keeps the most right chunks."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/18-vector-stores.md:238",
+     "quote": "real app embeds them once, into a database such as PostgreSQL with pgvector, and keeps the vectors.",
+     "what_happens": "Filters, deleting a changed rule and a store that lasts are named in Go deeper but never run, although two of the three work in this very store (I tried filter= and delete(ids)).",
+     "fix": "Show the filter and the delete on the notices in four lines, with their output."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/18-vector-stores.md:132",
+     "quote": "dear = [",
+     "what_happens": "'dear' for 'expensive' is not known to every reader, and the word is not explained.",
+     "fix": "Name the variable expensive."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 32
+   },
+   "tasks": [
+    {
+     "id": "store_chunks",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "search_threshold",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "store_chunks",
+    "what": "InMemoryVectorStore.from_documents, add_texts with metadatas, one add_documents call per chunk, and own ids. For the search: list(filter(...)), a loop with break, search by vector, and deleting from the list backwards. (The 32 calls above are all embedding requests.)",
+    "accepted": true,
+    "message": "12 chunks, each embedded once and kept with its text and its metadata."
+   },
+   "wrong_answer": {
+    "task": "store_chunks",
+    "what": "return store.add_documents(chunks). Fifteen more slips were tried in the two tasks (InMemoryVectorStore(chunks), no return, no metadata, a single Document, added twice, > instead of >=, a fixed 0.3, k forgotten, only the documents and others). All were refused. Only scores rounded to three places went through, which is harmless.",
+    "refused": true,
+    "message": "Not yet: build_store gives back a list. add_documents returns the ids of the new entries; give back the store itself.",
+    "helps": true
+   }
+  },
+  {
+   "id": "guardrails",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LangChain's own documentation page on guardrails and DeepLearning.AI 'Safe and Reliable AI via Guardrails'. This chapter is deeper on personal data (four strategies, checksum, older states, proof in the request log), and thinner on prompt injection and on checking the answer",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/24-guardrails.md:244",
+     "quote": "The long message is not in the list. It cost no token\nand no rupee.",
+     "what_happens": "True only while the agent has no memory. I gave this agent the checkpointer of chapter 15: the long message was refused, but it stayed in the conversation, and the next short question sent all 724 characters to the model. So the guard only delays the cost. I searched the other chapters and found no word about it. (The Aadhaar number in it was masked on that second turn, so no number leaks.)",
+     "fix": "Say it, and show the cure: return RemoveMessage(id=last.id) together with the AIMessage. Check already accepts that answer."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/24-guardrails.md:287",
+     "quote": "Go deeper: guardrails in production",
+     "what_happens": "Prompt injection, the best-known attack on an agent, is not named in this chapter or anywhere in the course. Chapter 7 has half a sentence about it and chapter 21 two sentences. A learner leaves the guardrails chapter believing that these two guards cover the subject. LangChain's own guardrails page lists it among the common uses.",
+     "fix": "Add a paragraph with a real run: a message or a rule-book text that gives orders to the model, and the plain statement that neither of these two guards stops it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/24-guardrails.md:293",
+     "quote": "**Output too.** `apply_to_output=True` checks what the model writes",
+     "what_happens": "It also ends the word-by-word streaming of chapter 16. With a stand-in model the same answer came in 9 pieces without it and in 1 piece with it.",
+     "fix": "Add half a sentence: the answer then arrives in one piece."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/24-guardrails.md:177 (Check, length_guard)",
+     "quote": "Not yet: the refusal was added, but the run went on, and the model was asked all the same. The dictionary also has to say where to jump.",
+     "what_happens": "Someone who tries what the lesson tells about, and leaves out can_jump_to, reads that the dictionary is incomplete, although it has jump_to.",
+     "fix": "If the dictionary has jump_to, name can_jump_to=[\"end\"] in the decorator instead."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/24-guardrails.md:29",
+     "quote": "covers all personal data",
+     "what_happens": "The Act covers personal data in digital form (or digitised later), not data that exists only on paper.",
+     "fix": "Write: covers personal data of every kind, as long as it is digital."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/24-guardrails.md:185",
+     "quote": "That depends on the hook, before it depends on the list.",
+     "what_happens": "I had to read this sentence twice.",
+     "fix": "Write: the kind of hook decides first. The order in the list only decides between hooks of the same kind."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/24-guardrails.md:114 (Check, aadhaar_detector)",
+     "quote": "In your dictionary value and start and end is missing.",
+     "what_happens": "Wrong grammar when several names are missing.",
+     "fix": "Write: In your dictionary value, start and end are missing."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 2
+   },
+   "tasks": [
+    {
+     "id": "aadhaar_detector",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "length_guard",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "aadhaar_detector",
+    "what": "A while loop with AADHAAR.search(text, pos) and span(). Also accepted: a pattern that allows dashes too (the quiz suggests it), the library's PIIMatch, and for length_guard an early return with .text, a role/content dictionary, a message outside a list, and a refusal that also removes the long message.",
+    "accepted": true,
+    "message": "The model was sent \"My Aadhaar is ****1176.\" The whole number never reached it."
+   },
+   "wrong_answer": {
+    "task": "aadhaar_detector",
+    "what": "AADHAAR.search finds only the first number. Fifteen more slips were tried in the two tasks (findall, other names in the dictionary, end off by one, no jump, len of the message, >= 500, the first message instead of the newest, a plain text and others). All were refused.",
+    "refused": true,
+    "message": "Not yet: the text was \"482133901176 is mine, 7305 1182 6649 is my wife's. The bill is number 1234 5678 9012.\". It has 2 numbers, and you give back 1.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The honesty of the numbers and the quality of Check. Every command worked, and every number I could repeat came out as printed: 6 extra tokens on the bill, 249 tokens for the masked question, the limit of 9,999, the search scores to within one in the third digit. Check accepted 16 of the 17 different right solutions I tried and refused about 65 typical slips, mostly naming the exact one.",
+ "weakest_thing": "The vector-stores chapter is the thinnest: two one-line tasks whose answer stands in the step above, and filters, updates and lasting stores only named. Next, the handwritten notes pages: in three of the five chapters the caption has to correct the picture, and in create-agent the highlighted number is wrong.",
+ "world_class": "almost",
+ "why": "All ten tasks passed on the first try, all 17 commands worked, and the explanations are clearer and more honest about failure than LangChain's own documentation. It is not fully there because vector stores are thinner than in the best courses, guardrails never name prompt injection, and the guard against long messages only delays the cost once the agent has a memory. In one task Check refuses code that gives the right answer on every real run."
+}

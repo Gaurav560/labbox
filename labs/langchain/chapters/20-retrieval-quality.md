@@ -304,7 +304,8 @@ so the same mistake cannot return unnoticed.
 built from it is right.
 
 **More techniques.** Hybrid search (keywords plus vectors), re-ranking the top results with a second model, and
-searching smaller chunks but sending their larger parent section. Add each one only when the numbers say it helps.
+searching smaller chunks but sending their larger parent section. The course **RAG and vector databases** builds the first two.
+Add each one only when the numbers say it helps.
 :::
 
 :::step{type=recap}

@@ -622,13 +622,254 @@
    "was": "Right option longest in 75, never at place 3.",
    "now": "Longest in 25, places 27, 27, 27.",
    "kind": "quiz"
+  },
+  {
+   "where": "chapters/11-create-agent.md (first step, recap)",
+   "was": "MEDIUM. The notes page was wrong about LangChain itself: 10,007 as the default limit (it is 9,999) and three boxes for a graph of two nodes. It was the only drawing of the graph in the chapter.",
+   "now": "The page is out of the lesson (the file stays). The first step draws the two nodes and the arrow back as text: the loop of chapter 10 as a graph.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "tests/create-agent/test_ch11.py (tools_used)",
+   "was": "MEDIUM. Names taken from the tool results, [m.name for m in ... if m.type == 'tool'], are right on every real run, but Check refused them: the ToolMessages of its own run had no name.",
+   "now": "They have one now, as LangGraph gives it. Two ways to write it were tried, and both pass.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/create-agent/test_ch11.py (tools_used)",
+   "was": "MEDIUM. call.name got the advice for another slip (getattr for tool_calls); result.messages too.",
+   "now": "The getattr advice comes only when tool_calls is the missing name. call.name: a call is a dictionary, write call['name']. Own messages also for result.messages, None as an answer, a missing 'or []' and whole calls instead of names. All other places of this kind in the 27 checks were read: they name the right attribute already.",
+   "kind": "misleading",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-vector-stores.md (Scores, and a threshold), tests/vector-stores/test_ch18.py, tests/common/r.py",
+   "was": "MEDIUM. LangChain's ready method similarity_search_with_relevance_scores looks made for the task, does not work with this store, and Check showed 'NotImplementedError:' without a word.",
+   "now": "The lesson says that it exists and that this small store cannot do it. Check names the reason. For the whole lab: an error without a text of its own gets a sentence instead of an empty place.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/24-guardrails.md (A masked number, and a refusal without a model call), tests/guardrails/test_ch24.py",
+   "was": "MEDIUM. 'It cost no token and no rupee': true only for an agent without memory. With a checkpointer the refused message stays in the thread and is paid for with every later question.",
+   "now": "Said and measured: the next short question reads 430 tokens with the refused message in the thread, 271 without it. The cure is shown, RemoveMessage(id=last.id) together with the AIMessage; Check accepts the guard with it and without it. Title, pass message and the caption of the notes page follow.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/24-guardrails.md, new step 'An order in a stranger's text: prompt injection' (lorry_offers.py)",
+   "was": "MEDIUM. Prompt injection had no name in the course, and a learner left the chapter believing that two guards cover the subject.",
+   "now": "A running example: the third of three lorry offers holds a lie. Both guards of the chapter are on, and neither sees it. Counted in ten runs each: as a rule, 0 right answers of 10, with a warning in the system prompt 10, with only three checked fields 10; as a piece of news 0, 0 and 10. So a warning makes the mistake rarer, and only code rules it out. Direct and indirect, OWASP 2025 and 2026, least privilege, approval, and the course Agent security. Chapters 7, 12, 17 and 21 point to it.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-tokens.md, new step 'How the pieces are found' (merges.py)",
+   "was": "One sentence said how 200,000 pieces came to be; nobody could say why 'gaon' is one and 'Pimpalgaon' is not.",
+   "now": "The learner runs byte pair encoding on four names of villages: after three rounds 'gaon' is one piece. Then the link to the real vocabulary (al is number 280, the 25th pair; gaon 141287), and words of the learner's own.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-tokens.md (Go deeper)",
+   "was": "encode stops with a ValueError when somebody types <|endoftext|>, and the lesson did not say so.",
+   "now": "Said, with disallowed_special=(). Check accepts this and encode_ordinary (both tried).",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-tokens.md (The context window), tests/tokens/test_ch02.py",
+   "was": "The van example was fit_window with other names, line by line.",
+   "now": "The farmer now loads until he has at least 60 kg, and asks after each sack. A budget must never be passed: where the question has to stand, and what it asks, is left to the learner. Copying the example is refused, with exactly this advice.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "chapters/11-create-agent.md (table)",
+   "was": "'stream' stood among the arguments of create_agent.",
+   "now": "'stream instead of invoke'; checkpointer and middleware are the arguments.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/11-create-agent.md (create_agent)",
+   "was": "The result holds 'every message, exactly like the list your agent_loop grew': the instructions are not in it.",
+   "now": "Said: only the instructions are missing; create_agent sends them with every call and does not keep them in the list.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-streaming.md (Quick check 2)",
+   "was": "'people stay calm when they see progress, as Myers found in 1985'.",
+   "now": "'people prefer to see progress': that is what he measured.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-streaming.md (Go deeper), new file bus_progress.py",
+   "was": "The mode custom was named three times and never seen.",
+   "now": "A tool that asks three bus stands reports each one with runtime.stream_writer; the learner runs it with two modes at once.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-vector-stores.md (task search_threshold), lab.yaml, tests",
+   "was": "Each task was one line that stood in the step above.",
+   "now": "search also gets source=None: only the k best pieces of one file, and still a threshold. The learner has to see that choosing after the search is too late (a filter before it), and to write a function inside a function. Old right answers without source still pass; eleven slips get their own message.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-vector-stores.md, new steps 'Search in a part of the store: a filter' (boards.py) and 'A store that lasts, and a notice that changes' (lasting.py)",
+   "was": "Filters, changes and a lasting store were described, and never run.",
+   "now": "Both run: a filter before the search against choosing after it; a store saved to a file and read again without paying, a notice that is added against one that takes the place of the old one, ids and delete. pgvector as exact lines for the learner's own computer (we ran them against PostgreSQL 16).",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-vector-stores.md:132, 04-transformers.md, 09-hallucinations.md, 22-middleware.md, tests/hallucinations/test_ch09.py",
+   "was": "'dear' and 'dearer' for expensive.",
+   "now": "'expensive', 'costs more'.",
+   "kind": "unexplained word",
+   "round": 2
+  },
+  {
+   "where": "chapters/24-guardrails.md (Go deeper)",
+   "was": "apply_to_output=True also ends the streaming of chapter 16, and nobody said so.",
+   "now": "Said, with our count: 38 pieces without it, one piece with it. New beside it: a trace (chapter 11) holds the question as it was typed (looked at), and LANGSMITH_HIDE_INPUTS.",
+   "kind": "missing",
+   "round": 2
+  },
+  {
+   "where": "tests/guardrails/test_ch24.py (length_guard)",
+   "was": "Who left out can_jump_to read that the dictionary is not complete, although it had jump_to.",
+   "now": "The message now names the line above the function, @before_agent(can_jump_to=['end']).",
+   "kind": "misleading",
+   "round": 2
+  },
+  {
+   "where": "chapters/24-guardrails.md (history)",
+   "was": "The act of 2023 'covers all personal data'.",
+   "now": "Personal data of every kind, as long as it is digital; a paper form counts from the day it is scanned (section 3 of the act).",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/24-guardrails.md (Refusing before the agent starts)",
+   "was": "'That depends on the hook, before it depends on the list.'",
+   "now": "'The kind of hook decides that. ... The order in the list only decides between hooks of the same kind.'",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "tests/guardrails/test_ch24.py (aadhaar_detector)",
+   "was": "'In your dictionary value and start and end is missing.'",
+   "now": "'value, start and end are missing'.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-mcp.md (recap)",
+   "was": "Same kind as chapter 11: its notes page says that the server stops at the end of the block. It lives until the program ends.",
+   "now": "The page is out of the lesson (the file stays); the text has it right.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-first-app.md, new step 'Examples in the prompt, and a chain' (register.py)",
+   "was": "Few-shot examples, prompt templates and prompt | model | parser were missing.",
+   "now": "A chain that turns a member's message into a line of the register: a rule alone, examples alone, both together; the same as single calls; batch; what {{ }} is for.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/11-create-agent.md, new step 'See a run from the inside: a trace' (show_trace.py)",
+   "was": "LangSmith was one sentence, and nobody saw a trace.",
+   "now": "The learner prints the trace of a run: where the time goes, what each call reads, where an error begins; then the same question with two calls against three. LangSmith's four settings for the learner's own computer, and what a trace holds.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-tools.md, new step 'A tool that asks another computer' (rain.py, rain_service.py)",
+   "was": "Every tool read a dictionary in the same file.",
+   "now": "A small HTTP service in the lab, asked by a careless and by a careful tool: a timeout, an unknown place, a fault, no details from the inside. Open-Meteo and a web search as exact lines for the learner's own computer.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/17-documents.md, new step 'A PDF is a page, not a text' (pdf_pages.py, grape_quality.pdf)",
+   "was": "PDFs were one paragraph.",
+   "now": "A real PDF with a table, read twice: in the order of the file the prices stand under the wrong grade, in the order of the page they are right. pypdf and scanned pages in the text.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/17-documents.md, new step 'A page from the web' (web_pages.py, web/)",
+   "was": "No web page anywhere in the course.",
+   "now": "A small site served inside the lab: links followed, menus and scripts left out, title and address kept, and a page that is empty because a program fills it (its data is fetched instead).",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/23-custom-middleware.md, new step 'Which tools may the model see now?' (bus_ticket.py)",
+   "was": "Own fields in the state and choosing tools or model at run time were single sentences.",
+   "now": "A field of its own in the state, written by a tool with Command, read by @wrap_model_call, which gives the model only the tools that make sense now. Context, state and store side by side.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-first-app.md, step 'A model on your own computer'",
+   "was": "Ollama stood in Go deeper, although all five compared courses teach it in the main lesson.",
+   "now": "In the main lesson: three steps, one changed line, and what one gives up. Said plainly that it is for the learner's own computer.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-parameters.md (Models that think before they answer)",
+   "was": "Step by step in the prompt was missing.",
+   "now": "A fourth run in try_settings.py: 9 of 10 right without reasoning, 102 to 170 tokens. (Reasoning models themselves are in this chapter since round 1.)",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "tests/hallucinations/test_ch09.py (answer_cost)",
+   "was": "Same kind as tools_used, found by looking at every hand-made message in the checks: the reply in Check's run had no response_metadata, so a right answer that reads the counts there stopped with a KeyError.",
+   "now": "The reply holds the counts twice, as a real one does. The other right way was tried and passes; two slips written that way are refused with their own message.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/27-capstone.md (Go deeper: before real members)",
+   "was": "No word on where to go on.",
+   "now": "LangGraph (a search that checks itself, several agents), Evals and observability, Agent security.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml",
+   "was": "Minutes of the nine chapters that grew.",
+   "now": "65 minutes more: 1,230 in all; the description names traces, PDF and web pages, and prompt injection.",
+   "kind": "other",
+   "round": 2
   }
  ],
  "not_fixed": [
   {
    "where": "the handwritten notes pages of the chapters (lc-NN-notes.webp)",
-   "what": "Some pages still show numbers or prices of the older model.",
-   "why": "No new images are allowed now. The pictures stay, and each caption says which of its facts are older and what holds today."
+   "what": "Some pages still show numbers, times or answers of the older model (the second learner names chapter 16's times).",
+   "why": "The owner wants the pages kept, and no new images are allowed now. Each caption says in one sentence what is older and what holds today. Only two pages were wrong about LangChain itself, chapters 11 and 21, and those two are out of the lessons."
+  },
+  {
+   "where": "how-tos for the learner's own computer: Ollama (chapter 7), LangSmith (chapter 11), Tavily (chapter 12)",
+   "what": "Not run against the real service.",
+   "why": "There is no account for LangSmith and Tavily in this work, and local models are not allowed on this computer. Checked instead: the official pages of December 2026, and that the real packages build the objects with exactly these lines. The lines for pgvector, pypdf, Beautiful Soup and Open-Meteo were really run."
+  },
+  {
+   "where": "chapters/27-capstone.md",
+   "what": "No chat screen for the finished help desk.",
+   "why": "A seventh new step, in a chapter that already has 16, and the Preview tab has to be switched on for the lab. It needs no package. The owner decides; it stands in coverage_after/langchain.json under gaps_left."
   },
   {
    "where": "starter files of learners who began before this repair",
@@ -642,49 +883,13 @@
   }
  ],
  "report_was_wrong": [],
- "outside": [
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):2994-2995 (lc-chat-request)",
-   "change": "'OpenAI: gpt-4o-mini' becomes 'OpenAI: gpt-6-luna'; 'usage: 61 in, 38 out' becomes 'usage: 60 in, 30 out'."
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3119 (lc-agent-loop)",
-   "change": "\"Today's onion rate is ₹1850 per quintal. The cost|to store 60 crates for 10 days is ₹1200.\" becomes \"Today's onion rate is ₹1,850 per quintal.|Storing 60 crates for 10 days costs ₹1,200.\""
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3151 (lc-memory-threads)",
-   "change": "'Please tell me the number...' becomes 'How many crates do you have?'"
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3211, 3214 (lc-mcp)",
-   "change": "'the answer; then the block ends' becomes 'the answer'; '...grapes ₹4600 per quintal ... ₹120. The server stops.' becomes '...grapes ₹4,600 per quintal ... ₹120.'; in the svg label 'and the server stops when the block ends' becomes 'and the server ends with the program' (tried: it lives until the whole program ends)."
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3235-3236 (lc-middleware)",
-   "change": "'here: asks for mandi_price(onion) and (garlic)' becomes 'here: asks for mandi_price(garlic)'; \"ToolErrorMiddleware: 1850, and garlic's error as a message\" becomes \"ToolErrorMiddleware: garlic's error becomes a message\"."
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3288 (lc-guards)",
-   "change": "'165 tokens in, 27 out' becomes '249 tokens in, 32 out'."
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3339 (lc-long-memory)",
-   "change": "'key \"1\": Ravi Patil farms 3 acres of onions' becomes 'a random key: Ravi Patil farms 3 acres of onions' (a fixed key is the slip the task warns about)."
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3354 (lc-human-loop, optional)",
-   "change": "'I have booked 50 crates of onions for 10 days.' becomes 'The manager approved and booked 50 crates of onions ...'."
-  },
-  {
-   "file": "labs/agent-security, evals-and-observability, forward-deployed-engineer, langgraph, rag-vector-databases",
-   "change": "None of them says that our gateway switches reasoning off. In a learner's own project gpt-6-luna reasons at medium (OpenAI's model page): temperature=0 is then refused, and so are tools on Chat Completions (error texts tried). One sentence with reasoning_effort=\"none\" would do; labs/langchain, chapter 8 and the end of chapter 27, has the wording."
-  }
- ],
+ "outside": [],
  "tests": {
   "validate": "✓ langchain / 1 of 1 labs valid",
-  "test_lab": "whole lab, on the final code and checks: every chapter starter 0/2, solution 2/2 / ✓ langchain: starter fails every task, solution passes every task. (After it only lesson text changed, and one example line in lab.yaml; chapter 10 was then tested again: same result.)",
-  "cmds": "whole lab, final run: langchain: 155 commands; need the real model 1; to look at 0; lost folder 0; shown output lines matched 435/506 = 86%. (The 1 is a word match, nothing fails: chapter 6 prints the gateway's address.) One more command came into chapter 13 afterwards; its commands were run again: 6 commands, 8/8 = 100%. Every command ended with exit code 0 and all 27 Checks say 'all 2 tasks pass'. The other 14% were read one by one: the model's words, call ids, times. newterm.py: 0 of 94 scenes.",
-  "answers_tried_by_hand": "about 850 answers, right and wrong, for all 54 tasks. Among them: a working and a failing last line in each of the 30 task files (Check names the line that stops the file), the untouched starters, other correct ways to write every task, and the usual slips. Every verdict was read, not only counted."
+  "test_lab": "round 2, whole lab, on the final code and checks, chapter by chapter (Docker was too slow for one long run): for all 27 chapters starter 0/2, solution 2/2. Last line each time: ✓ langchain: starter fails every task, solution passes every task. (After it only the text of chapters 2, 12 and 23 changed.)",
+  "cmds": "round 2, sixteen chapters in two runs. langchain: 63 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 278/296 = 94%. langchain: 47 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 162/189 = 86%. All commands ended with exit code 0 (one is a server that keeps running), and each of the sixteen Checks said 'all 2 tasks pass'. The lines that differ were read one by one: the model's words, call ids, times, ports. Of the other eleven chapters only 4, 13 and 22 changed, by one phrase each; their last run is the one of round 1.",
+  "scans": "newterm.py: langchain: 0 of 105 scenes with a Run button. quiz_fix.py: 81 questions; the right option is the longest in 25 (30%); places 27, 27, 27. No em dash in the lab. Every file= and line= of every step was compared with the starter code.",
+  "answers_tried_by_hand": "round 1: about 850 answers for all 54 tasks. Round 2: 52 more for the changed checks (chapter 2: 7, chapter 9: 5, chapter 11: 15, chapter 18: 16, chapter 24: 9): right ones in other ways of writing, right answers from before this round, slips, and the untouched starters."
  },
  "quiz": {
   "questions": 81,
@@ -696,5 +901,5 @@
    27
   ]
  },
- "model_spend_note": "6,694 calls, $0.292 in all on this lab's test account (about $0.015 of it before this repair began); 2.25 million tokens in, 0.16 million out. Below the 40 cents. Checks never call a real model."
+ "model_spend_note": "Both rounds together: 8,327 calls, $0.338 on this lab's test account, below the 40 cents. Round 2 alone: 1,633 calls, $0.046, the final command runs included. Checks never call a real model."
 }

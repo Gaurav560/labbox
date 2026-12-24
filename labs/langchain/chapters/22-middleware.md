@@ -4,7 +4,7 @@ Navin works. Before the whole co-op uses it, the volunteer who runs the server l
 - A tool error (a crop the co-op does not trade) stops the whole run with a Python exception (chapter 11).
 - A confused model could go on for a long time, calling tools and costing money. The only limit so far is 9,999 steps
   (chapter 11).
-- A member who chats all season makes every call longer and dearer, until the conversation no longer fits the context
+- A member who chats all season makes every call longer and more expensive, until the conversation no longer fits the context
   window (chapters 2 and 15).
 
 Each worry could be fixed inside the agent loop, if you wrote the loop. With `create_agent` you do not change the loop. You

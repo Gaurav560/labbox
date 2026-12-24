@@ -45,7 +45,9 @@ def test_answer_cost(fake):
             return abs(a - b) < 6e-7  # an answer rounded to six places is fine
 
         for tokens_in, tokens_out in ((1000, 200), (40_000, 9_000)):
-            reply = AIMessage("x", usage_metadata={"input_tokens": tokens_in, "output_tokens": tokens_out, "total_tokens": tokens_in + tokens_out})
+            total = tokens_in + tokens_out  # a real reply holds the counts twice: as LangChain names them, and as OpenAI does
+            reply = AIMessage("x", usage_metadata={"input_tokens": tokens_in, "output_tokens": tokens_out, "total_tokens": total},
+                              response_metadata={"token_usage": {"prompt_tokens": tokens_in, "completion_tokens": tokens_out, "total_tokens": total}})
             got = honest.answer_cost(reply)
             if isinstance(got, bool) or not isinstance(got, (int, float)):
                 return r.failed("answer_cost", "answer_cost must return a number." + (" None means that the return is missing." if got is None else " Leave the dollar sign to main.py."), "a number", repr(got))
@@ -69,5 +71,5 @@ def test_answer_cost(fake):
             elif close(got, (tokens_in + tokens_out) * pi / 1_000_000) or close(got, (tokens_in + tokens_out) * po / 1_000_000):
                 why = "all tokens got the same price. Input and output have different prices, so count them apart."
             return r.failed("answer_cost", why, f"{want:.6f}", f"{got:.6f}")
-        r.passed("answer_cost", f"1,000 tokens in and 200 out cost ${(1000 * honest.INPUT_PER_MILLION + 200 * honest.OUTPUT_PER_MILLION) / 1_000_000:.6f}: an output token is the dearer one.")
+        r.passed("answer_cost", f"1,000 tokens in and 200 out cost ${(1000 * honest.INPUT_PER_MILLION + 200 * honest.OUTPUT_PER_MILLION) / 1_000_000:.6f}: an output token costs more than an input token.")
     r.task("answer_cost", check)

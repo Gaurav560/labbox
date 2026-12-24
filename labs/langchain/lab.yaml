@@ -4,15 +4,15 @@ title: "LangChain"
 subtitle: Build Navin, the help desk of a farmers' cooperative, with LangChain and Python, from how language models work to agents in production.
 description: "Learn AI engineering in Python with LangChain 1.7: how language models work (rules and learning, tokens,
   embeddings, attention, in plain Python), calling a model over HTTP, with the OpenAI SDK and with LangChain, model
-  parameters, streaming, hallucinations and token costs, agents built by hand and with create_agent, tools, structured
-  output, images, memory, streaming agents, documents, vector stores, RAG, retrieval quality, MCP, middleware,
-  guardrails, human in the loop, testing and evals, by building Navin, the help desk of the Pimpalgaon Farmers'
-  Cooperative near Nashik."
+  parameters, streaming, hallucinations and token costs, agents built by hand and with create_agent, traces, tools, structured
+  output, images, memory, streaming agents, documents (text, PDF and web pages), vector stores, RAG, retrieval quality,
+  MCP, middleware, guardrails, prompt injection, human in the loop, testing and evals, by building Navin, the help desk
+  of the Pimpalgaon Farmers' Cooperative near Nashik."
 language: python
 track: ai
 tags: [python, ai, langchain]
 level: intermediate
-estimated_minutes: 1165
+estimated_minutes: 1230
 cover_scene: "A friendly help desk assistant at a farmers' cooperative near Nashik, onion fields and grape vineyards behind it."
 cover: cover.svg
 cover_credit: { by: "Logo: LangChain", source: "Simple Icons (CC0)" }
@@ -81,7 +81,7 @@ chapters:
 - id: tokens
   title: Tokens and the context window
   file: chapters/02-tokens.md
-  minutes: 40
+  minutes: 45
   folder: 02-tokens
   tasks:
   - id: count_tokens
@@ -241,7 +241,7 @@ chapters:
 - id: first-app
   title: Your first LangChain app
   file: chapters/07-first-app.md
-  minutes: 40
+  minutes: 50
   folder: 07-first-app
   tasks:
   - id: chat_model
@@ -269,7 +269,7 @@ chapters:
 - id: parameters
   title: Model parameters and streaming
   file: chapters/08-parameters.md
-  minutes: 40
+  minutes: 45
   folder: 08-parameters
   tasks:
   - id: steady_model
@@ -362,7 +362,7 @@ chapters:
 - id: create-agent
   title: create_agent
   file: chapters/11-create-agent.md
-  minutes: 40
+  minutes: 45
   folder: 11-create-agent
   tasks:
   - id: first_agent
@@ -390,7 +390,7 @@ chapters:
 - id: tools
   title: Tools that are easy to use right
   file: chapters/12-tools.md
-  minutes: 45
+  minutes: 50
   folder: 12-tools
   tasks:
   - id: loan_tool
@@ -541,7 +541,7 @@ chapters:
 - id: documents
   title: Documents and chunking
   file: chapters/17-documents.md
-  minutes: 40
+  minutes: 50
   folder: 17-documents
   part: Knowledge and MCP
   tasks:
@@ -568,7 +568,7 @@ chapters:
 - id: vector-stores
   title: Embeddings and vector stores
   file: chapters/18-vector-stores.md
-  minutes: 40
+  minutes: 50
   folder: 18-vector-stores
   tasks:
   - id: store_chunks
@@ -582,15 +582,19 @@ chapters:
     - call: build_store(chunks)
       gives: a store holding 12 chunks
   - id: search_threshold
-    title: search with a threshold
+    title: search with a threshold, and in one file
     xp: 20
     hints:
-    - search gives back every result, however unrelated.
-    - Work in store.py, in search. The store's answer is a list of pairs, a document and its score. The lesson chooses pairs from a list of rates.
-    - Go through the pairs, and keep a pair only if its score is at least min_score. Exactly min_score is still good enough.
+    - search gives back every result, however unrelated, and it does not look at source at all.
+    - Work in store.py, in search. Two things are missing. For the threshold, the lesson chooses pairs from a list of rates. For the file,
+      boards.py gives the store's search a filter, and nearest_rate shows a function inside another one.
+    - Inside search, write a small function that gets a document and compares the source in its metadata with the argument. It says yes to every
+      document if source is None. Give it to the store's search as the filter. Then keep a pair only if its score is at least min_score.
     examples:
     - call: search(store, "What is the capital of France?")
       gives: an empty list
+    - call: search(store, "When may I spray?", min_score=0.2, source="spraying.txt")
+      gives: two pairs, both from spraying.txt
 - id: rag
   title: Retrieval-augmented generation
   file: chapters/19-rag.md
@@ -706,7 +710,7 @@ chapters:
 - id: custom-middleware
   title: Custom middleware
   file: chapters/23-custom-middleware.md
-  minutes: 40
+  minutes: 45
   folder: 23-custom-middleware
   tasks:
   - id: member_prompt
@@ -732,7 +736,7 @@ chapters:
 - id: guardrails
   title: Guardrails
   file: chapters/24-guardrails.md
-  minutes: 40
+  minutes: 50
   folder: 24-guardrails
   tasks:
   - id: aadhaar_detector
