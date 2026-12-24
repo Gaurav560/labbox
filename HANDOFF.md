@@ -20,7 +20,10 @@ update it at the end of every session. Earlier, longer versions of it are in git
   3. In `/srv/labbox/prod/shared/.env`: `LLM_MODELS` must not name gpt-4o-mini (switched off by OpenAI on 14 January 2027). Best: delete the
      line, then the new default (gpt-6-luna) counts. The same for `LLM_RPM` (default 60 now), `LLM_DAILY_TOKENS` (default 200,000 now) and `CUSTOM_LAB_MODEL` if they are there.
   4. Images: build them on the server while it is large, or copy them from the laptop (`deploy/aws/README.md`, "New lab images"). They are
-     built on the laptop with the same fingerprints.
+     built on the laptop with the same fingerprints. `scripts/build_lab_images.sh --missing` builds in the right order; by hand, the ones
+     that others need come first: the bases (python, java, node, go, rust, checker, docker, kube), then `spring-ai:v2`, then
+     `mcp-servers:v3` (needs node:v2 and spring-ai:v2), `langchain4j:v2` (java:v2 and node:v2), `redis-in-practice:v2` before
+     `rate-limiter:v3`, and `forward-deployed-engineer:v2` before `evals-and-observability:v2`.
   5. Merge `design/ukiyo-quality-fixes` into `design/ukiyo`, push, and run the Deploy workflow
      (`gh workflow run deploy --ref master -f ref=design/ukiyo`). Its tests run every changed lab: about an hour or more.
   6. Look at one lab of each kind as a learner (Python, an AI lab, Postgres, Docker), then remove the old images.
