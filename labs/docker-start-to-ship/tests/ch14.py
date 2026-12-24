@@ -2,10 +2,11 @@
 import json
 import os
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
-from common import Fail, docker
+from common import Fail, compose_config, docker, need_container, need_project
 
 
 def _compose(here: str, *args: str) -> subprocess.CompletedProcess:
@@ -14,38 +15,45 @@ def _compose(here: str, *args: str) -> subprocess.CompletedProcess:
 
 def watch_rules(here: str) -> str:
     if not (Path(here) / "compose.override.yaml").exists():
-        raise Fail("There is no compose.override.yaml in 14-dev-loop.")
-    r = _compose(here, "config", "--format", "json")
-    if r.returncode != 0:
-        raise Fail(f"The Compose files are not valid: {r.stderr.strip()[-300:]}")
-    watch = (json.loads(r.stdout)["services"]["api"].get("develop") or {}).get("watch") or []
-    sync = [w for w in watch if w.get("action") == "sync" and w.get("path", "").rstrip("/").endswith("/api/app")
-            and w.get("target", "").rstrip("/") == "/app/app"]
+        raise Fail("There is no compose.override.yaml in 14-dev-loop.", expected="compose.override.yaml", actual="no such file")
+    watch = (compose_config(here)["services"]["api"].get("develop") or {}).get("watch") or []
+    code = f"{here}/api/app"
+    sync = [w for w in watch if w.get("action") == "sync" and f"{code}/".startswith(w.get("path", "").rstrip("/") + "/")
+            and os.path.normpath(w.get("target", "") + "/" + os.path.relpath(code, w.get("path", "/"))) == "/app/app"]
     rebuild = [w for w in watch if w.get("action") == "rebuild" and w.get("path", "").endswith("/api/requirements.txt")]
     if not sync or not rebuild:
-        raise Fail("api's develop.watch needs two rules: sync ./api/app to /app/app, and rebuild on ./api/requirements.txt.",
-                   expected="sync + rebuild", actual=", ".join(f"{w.get('action')} {w.get('path')}" for w in watch) or "no rules")
-    if docker("inspect", "-f", "{{.State.Running}}", "busboard-api-1").stdout.strip() != "true":
-        raise Fail("busboard-api-1 is not running, so the checks cannot try the watch: docker compose up -d --build --wait")
+        lacks = " and ".join(x for x, there in (("a sync of api/app to the folder where the image keeps the code", sync),
+                                                 ("a rebuild when api/requirements.txt changes", rebuild)) if not there)
+        raise Fail(f"api's watch rules lack {lacks}.", expected="one rule that syncs, one that rebuilds",
+                   actual="; ".join(f"{w.get('action')} {w.get('path')} {w.get('target', '')}".strip() for w in watch) or "no rules")
+    need_project(here)
+    need_container("busboard-api-1", "docker compose up -d --build --wait")
     probe = Path(here) / "api" / "app" / "_labbox_probe.py"
-    watcher = subprocess.Popen(["docker", "compose", "watch", "--no-up"], cwd=here, stdout=subprocess.DEVNULL,
-                               stderr=subprocess.DEVNULL, start_new_session=True)
+    log = tempfile.NamedTemporaryFile("w+", suffix=".log")
+    watcher = subprocess.Popen(["docker", "compose", "watch", "--no-up"], cwd=here, stdout=log, stderr=log, start_new_session=True)
     try:
-        time.sleep(4)
+        for _ in range(180):  # the watch must be on before the file is written: what was there before is not synced
+            if "Watch enabled" in Path(log.name).read_text() or watcher.poll() is not None:
+                break
+            time.sleep(0.5)
+        said = Path(log.name).read_text()
+        time.sleep(1)
         probe.write_text("# written by the checks to see whether Compose Watch syncs it\n")
         arrived = False
-        for _ in range(30):
+        for _ in range(120):
             if docker("exec", "busboard-api-1", "test", "-f", "/app/app/_labbox_probe.py").returncode == 0:
                 arrived = True
                 break
             time.sleep(0.5)
     finally:
-        os.killpg(watcher.pid, 15)
+        if watcher.poll() is None:
+            os.killpg(watcher.pid, 15)
         probe.unlink(missing_ok=True)
         docker("exec", "busboard-api-1", "rm", "-f", "/app/app/_labbox_probe.py")
     if not arrived:
         raise Fail("The checks ran docker compose watch and wrote a file into api/app, but it never reached the running "
-                   "container. Is the sync rule's target /app/app?", expected="the file in /app/app within 15 s", actual="not synced")
+                   f"container. The watch said: {said.strip()[-300:] or '(nothing)'}", expected="the file in /app/app",
+                   actual="not there after a minute")
     return ("Compose Watch copied a new file into the running API within seconds: with uvicorn's --reload from the "
             "override file, an edit is live with no rebuild, and a change to requirements.txt rebuilds the image.")
 
@@ -53,10 +61,12 @@ def watch_rules(here: str) -> str:
 def profiles_include(here: str) -> str:
     text = (Path(here) / "compose.yaml").read_text()
     if "include:" not in text or "tools.yaml" not in text:
-        raise Fail("compose.yaml does not include tools.yaml yet.", expected="include:\\n  - tools.yaml")
+        raise Fail("compose.yaml does not include tools.yaml yet.", expected="tools.yaml in an include: list", actual="not there")
     tools = Path(here) / "tools.yaml"
     if not tools.exists() or "adminer" not in tools.read_text():
-        raise Fail("tools.yaml is missing, or has no adminer service.")
+        raise Fail("tools.yaml is missing, or has no adminer service.", expected="tools.yaml with a service adminer",
+                   actual="no adminer in it" if tools.exists() else "no such file")
+    compose_config(here)  # says what is wrong when the files do not fit together
     plain = _compose(here, "config", "--services").stdout.split()
     tooled = _compose(here, "--profile", "tools", "config", "--services").stdout.split()
     if "adminer" in plain:
@@ -64,5 +74,12 @@ def profiles_include(here: str) -> str:
                    expected="no adminer without --profile tools", actual=" ".join(plain))
     if "adminer" not in tooled:
         raise Fail("With --profile tools, adminer is still not there.", expected="adminer listed", actual=" ".join(tooled))
+    merged = json.loads(_compose(here, "--profile", "tools", "config", "--format", "json").stdout)["services"]["adminer"]
+    ports = {(str(p.get("published")), p.get("target")) for p in merged.get("ports") or []}
+    server = (merged.get("environment") or {}).get("ADMINER_DEFAULT_SERVER")
+    if merged.get("image") != "adminer:6.3.2" or server != "db" or ("8090", 8080) not in ports:
+        raise Fail("adminer is there, but not as asked: the image adminer:6.3.2, the default server db, and its port 8080 published "
+                   "as 8090.", expected="adminer:6.3.2, db, 8090 to 8080",
+                   actual=f"{merged.get('image')}, {server or 'no default server'}, " + (", ".join(f"{a} to {b}" for a, b in ports) or "no port"))
     return ("The tools live in their own file, included by compose.yaml, and adminer starts only with --profile tools: "
-            "Busboard itself stays exactly the five services that run in production.")
+            "Busboard itself stays exactly as it runs in production.")

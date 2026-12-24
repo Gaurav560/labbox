@@ -4,34 +4,82 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from common import Fail, docker, http_get
+from common import Fail, build_error, docker, get_json, http_get, last_words, reason
 
 IMAGE = "busboard-api:0.5"
 BUDGET_MB = 200
+LABEL = "org.opencontainers.image.version"
 
 
 def small_image(here: str) -> str:
-    r = docker("image", "inspect", IMAGE)
-    if r.returncode != 0:
-        raise Fail(f"There is no image {IMAGE} yet. Build it: docker build --build-arg VERSION=0.5.0 -t {IMAGE} .")
-    size_mb = json.loads(r.stdout)[0]["Size"] / 1e6
+    r0 = docker("image", "inspect", IMAGE)
+    if r0.returncode != 0:
+        raise Fail(f"There is no image {IMAGE} yet. Build it: docker build --build-arg VERSION=0.5.0 -t {IMAGE} .",
+                   expected=f"an image {IMAGE}", actual="none")
+    size_mb = json.loads(r0.stdout)[0]["Size"] / 1e6
     if size_mb > BUDGET_MB:
         raise Fail(f"{IMAGE} is {size_mb:.0f} MB. Its last stage must start from python:3.15-slim and copy in only the "
                    "virtual environment and the app.", expected=f"under {BUDGET_MB} MB", actual=f"{size_mb:.0f} MB")
     gcc = docker("run", "--rm", "--entrypoint", "sh", IMAGE, "-c", "command -v gcc")
     if gcc.returncode == 0:
-        raise Fail(f"{IMAGE} still contains a C compiler ({gcc.stdout.strip()}): the final stage is not the slim one.")
+        raise Fail(f"{IMAGE} still contains a C compiler ({gcc.stdout.strip()}): the final stage is not the slim one.",
+                   expected="no compiler", actual=gcc.stdout.strip())
     if docker("run", "--rm", "--entrypoint", "python", IMAGE, "-c", "import pytest").returncode == 0:
-        raise Fail(f"{IMAGE} still contains pytest: the test tools belong in the test stage only.")
+        raise Fail(f"{IMAGE} still contains pytest: the test tools belong in the test stage only.", expected="no pytest",
+                   actual="pytest is installed")
+    builder = docker("build", "--progress=plain", "--target", "builder", "-t", "labbox-check-09-builder", here, timeout=400)
+    try:
+        if "target stage" in builder.stderr and "could not be found" in builder.stderr:
+            raise Fail("The Dockerfile has no stage named builder. The task asks for two stages: builder, on the full python:3.15, "
+                       "and runtime, on the slim image.", expected="a stage named builder", actual="none")
+        if builder.returncode != 0:
+            raise Fail(f"docker build --target builder fails on your folder as it is: {build_error(builder)}",
+                       expected="the builder stage builds", actual="the build stops")
+        tools = docker("run", "--rm", "--entrypoint", "sh", "labbox-check-09-builder", "-c", "command -v gcc; ls /opt/venv/bin").stdout
+        if "gcc" not in tools or "uvicorn" not in tools:
+            raise Fail("The stage builder is there, but it " + ("has no compiler: it must start from the full python:3.15."
+                       if "gcc" not in tools else "has no uvicorn in /opt/venv/bin: make the virtual environment there and "
+                       "install requirements.txt with its own pip."), expected="gcc, and uvicorn in /opt/venv/bin",
+                       actual=" ".join(tools.split())[:120] or "neither")
+    finally:
+        docker("rmi", "-f", "labbox-check-09-builder")
+    prefix = docker("run", "--rm", "--entrypoint", "python", IMAGE, "-c", "import sys; print(sys.prefix)").stdout.strip()
+    if prefix != "/opt/venv":
+        raise Fail(f"In {IMAGE}, `python` is not the one of the virtual environment. The runtime stage copies /opt/venv from the "
+                   "builder and puts /opt/venv/bin first on its own PATH.", expected="python from /opt/venv", actual=f"python from {prefix or '(none)'}")
+    held = docker("run", "--rm", "--entrypoint", "ls", IMAGE, "-A", "/app")
+    extra = [f for f in held.stdout.split() if f not in ("app", "__pycache__")]
+    if held.returncode != 0 or "app" not in held.stdout.split():
+        raise Fail(f"{IMAGE} has no folder /app/app: the program itself is missing. Your folder's app/ belongs in /app.",
+                   expected="/app/app in the image", actual=(held.stdout + held.stderr).strip()[-120:] or "an empty /app")
+    if extra:
+        raise Fail(f"/app in {IMAGE} holds more than the program: {', '.join(extra)}. The runtime stage needs only app/ from "
+                   "your folder.", expected="only app/", actual=", ".join(["app"] + extra))
     name = "labbox-check-09"
     docker("rm", "-f", name)
-    docker("run", "-d", "--name", name, "--label", "labbox.check=1", "-p", "18089:8080", IMAGE, check=True)
+    r = docker("run", "-d", "--name", name, "--label", "labbox.check=1", "-p", "18089:8080", IMAGE)
     try:
-        code, _ = http_get("http://127.0.0.1:18089/health", wait=20)
+        if r.returncode != 0:
+            raise Fail(f"{IMAGE} is small, but a container of it does not start: {reason(r)}",
+                       expected="the API starts", actual="it does not")
+        try:
+            code, _ = http_get("http://127.0.0.1:18089/health", wait=45)
+        except Fail:
+            raise Fail(f"{IMAGE} is small, but the API in it does not answer. Its last log lines: {last_words(name)}",
+                       expected="an answer at /health", actual="none")
+        version = get_json("http://127.0.0.1:18089/version").get("version")
+        config = get_json("http://127.0.0.1:18089/api/config")
     finally:
         docker("rm", "-f", name)
     if code != 200:
         raise Fail(f"{IMAGE} is small, but the API in it does not answer /health.", expected=200, actual=code)
+    if config != {"city": "Varunpur", "refresh_s": 5}:
+        raise Fail("The runtime stage does not have the defaults of chapter 8 any more.",
+                   expected={"city": "Varunpur", "refresh_s": 5}, actual=config)
+    if version != "0.5.0" or (json.loads(r0.stdout)[0]["Config"].get("Labels") or {}).get(LABEL) != "0.5.0":
+        raise Fail(f"{IMAGE} does not know that it is version 0.5.0. The argument, the label and the variable of chapter 8 belong in "
+                   "the runtime stage, and the build needs --build-arg VERSION=0.5.0.",
+                   expected="0.5.0 in the label and at /version", actual=f"/version says {version}")
     return (f"{IMAGE} is {size_mb:.0f} MB, with no compiler and no test tools, and it still runs the API: the build "
             "stages did their work, and only their result was shipped.")
 
@@ -40,17 +88,19 @@ def test_stage(here: str) -> str:
     tmp = Path(tempfile.mkdtemp(prefix="check09-")) / "ctx"
     shutil.copytree(here, tmp, ignore=shutil.ignore_patterns("__pycache__"))
     try:
-        ok = docker("build", "-q", "--target", "test", "-t", "labbox-check-09-test", str(tmp), timeout=400)
+        ok = docker("build", "--progress=plain", "--target", "test", "-t", "labbox-check-09-test", str(tmp), timeout=400)
         out = ok.stderr + ok.stdout
         if "target stage" in out and "could not be found" in out:
-            raise Fail("The Dockerfile has no stage named test yet: add FROM builder AS test.")
+            raise Fail("The Dockerfile has no stage named test yet. It starts from the builder and gets its name with AS.",
+                       expected="a stage named test", actual="none")
         if ok.returncode != 0:
-            raise Fail(f"docker build --target test fails on your folder as it is: {out.strip()[-400:]}")
+            raise Fail(f"docker build --target test fails on your folder as it is: {build_error(ok)}",
+                       expected="the tests pass", actual="the build stops")
         routes = tmp / "app" / "routes.json"
         data = json.loads(routes.read_text())
         data["routes"] = data["routes"][:-1]  # a planted bug: a route disappears from the board
         routes.write_text(json.dumps(data))
-        bad = docker("build", "-q", "--no-cache-filter", "test", "--target", "test", "-t", "labbox-check-09-test",
+        bad = docker("build", "--progress=plain", "--no-cache-filter", "test", "--target", "test", "-t", "labbox-check-09-test",
                      str(tmp), timeout=400)
         if bad.returncode == 0:
             raise Fail("With a route removed from app/routes.json, docker build --target test still passed: does the test "

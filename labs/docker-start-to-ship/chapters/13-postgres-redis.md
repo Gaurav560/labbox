@@ -1,42 +1,57 @@
-:::step{type=story title="Route 7 never arrived"}
-Varunpur City Bus is adding route 7, Lake Road to the Textile Market. A colleague wrote its three stops as SQL and
-did what a blog post suggested: put the file in `13-postgres-redis/initdb/` and mount that folder at
-`/docker-entrypoint-initdb.d` in the Postgres container, "so Postgres runs it". They restarted everything. Route 7 is
-not on the board. No error anywhere.
+:::step{type=story title="Route 7's stops never arrived"}
+The board already shows the buses of route 7. But its three stops, from Lake Road to the Textile Market, are not in the
+database, which so far knows only those of route 1. A colleague wrote them as SQL and did what a blog post suggested:
+put the file in `13-postgres-redis/initdb/` and mount that folder at `/docker-entrypoint-initdb.d` in the Postgres
+container, "so Postgres runs it". They restarted everything. `/api/stops` still lists the stops of route 1 and no
+others. No error anywhere.
 
-The same week, the depot's server crashed (a power cut, no clean shutdown), and the board showed no buses for a
-minute and a half: every live position in Redis was gone, and the feed had to start again from nothing.
+The same week, the depot's server crashed (a power cut, no clean shutdown). When it came back, everything Redis had
+held was gone, every live position of every bus, and the feed had to start again from nothing.
 
 Both are about running real data stores in containers, which is where Docker meets the data that actually matters.
 Today: why the init script "did nothing", how changes reach an existing database (**migrations**, as a one-off job in
 Compose), and how to make Redis keep what it was told even when it is killed.
 
 :::mission
-Find out why the init script was skipped, ship route 7 with a migration job that runs before the API, then make Redis
-survive `kill -9` without losing a key.
+Find out why the init script was skipped, ship route 7's stops with a migration job that runs before the API, then make
+Redis survive `kill -9` without losing a key.
 :::
 :::
 
 :::step{type=try title="The script that did nothing" file="13-postgres-redis/compose.yaml" line="5-15"}
 Look at `13-postgres-redis/compose.yaml`: `db` now mounts `./initdb` at `/docker-entrypoint-initdb.d`, and
-`initdb/002_route_7.sql` inserts route 7's stops. Start this chapter's Busboard. Your database volume already has
-chapter 12's data (route 1's stops):
+`initdb/002_route_7.sql` inserts route 7's stops. Start this chapter's Busboard. Your database volume already has data from
+before, route 1's stops:
 
 ```bash run
+docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/13-postgres-redis
-docker compose up -d --build --wait >/dev/null 2>&1
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
 docker compose exec db ls /docker-entrypoint-initdb.d
 docker compose exec db psql -U postgres -tAc "SELECT route, count(*) FROM stops GROUP BY route ORDER BY route"
 ```
 
 ```text
+ Image busboard-api:0.8 Building
+ Image busboard-feed:2.0 Building
+ Image busboard-api:0.8 Built
+ Image busboard-feed:2.0 Built
+ Container busboard-cache-1 Healthy
+ Container busboard-db-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-web-1 Healthy
+ Container busboard-db-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-cache-1 Healthy
+ Container busboard-feed-1 Healthy
 002_route_7.sql
 1|3
 ```
 
-The script is in the container; route 7 is not in the database. The database's own log says why:
+The script is in the container; route 7's stops are not in the database. The database's own log says why:
 
 ```bash run
+cd /workspace/13-postgres-redis
 docker compose logs db 2>&1 | grep -E "Skipping|running /" | tail -2
 ```
 
@@ -48,17 +63,38 @@ The official Postgres image runs the files in `/docker-entrypoint-initdb.d` **on
 the first start on an **empty** data volume. On every later start it sees the data and skips them, on purpose: an
 init script that re-ran on every start could wipe or duplicate real data.
 
-And on an empty volume the scripts run in the middle of setting up the database, before anything else. When this
-lesson was written, a fresh start ran `002_route_7.sql` before Busboard had created the `stops` table, and the error
-stopped Postgres altogether:
+And on an empty volume the scripts run in the middle of setting up the database, before anything else. See it with a
+throwaway Postgres that gets a new, empty volume and the same folder:
 
-```text
-db-1  | /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/002_route_7.sql
-db-1  | psql:/docker-entrypoint-initdb.d/002_route_7.sql:6: ERROR:  relation "stops" does not exist
+```bash run
+cd /workspace/13-postgres-redis
+docker run --name fresh -e POSTGRES_PASSWORD=x -v ./initdb:/docker-entrypoint-initdb.d:ro postgres:19-alpine 2>&1 | grep -E "running /|ERROR"
+docker inspect -f "exit code {{.State.ExitCode}}" fresh; docker rm -v fresh
 ```
 
-Init scripts are for creating a database once (users, extensions, a starting schema). Changes to a database that
-already lives somewhere need something else.
+```text
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/002_route_7.sql
+2026-12-23 23:53:40.480 UTC [124] ERROR:  relation "stops" does not exist at character 13
+psql:/docker-entrypoint-initdb.d/002_route_7.sql:6: ERROR:  relation "stops" does not exist
+exit code 3
+fresh
+```
+
+The script ran before Busboard had created its `stops` table, and the error stopped Postgres altogether. So this line in
+the Compose file does nothing on an old volume, and does harm on a new one. Init scripts are for creating a database once
+(users, extensions, a starting schema). Changes to a database that already lives somewhere need something else.
+
+Take the line out of `compose.yaml` now; the rest of the chapter does not need it:
+
+```bash run
+cd /workspace/13-postgres-redis
+sed -i '/docker-entrypoint-initdb.d/d' compose.yaml
+docker compose config | grep initdb || echo "no initdb mount any more"
+```
+
+```text
+no initdb mount any more
+```
 :::
 
 :::step{type=concept title="Migrations, as a job"}
@@ -71,78 +107,148 @@ it again changes nothing that is already done. `13-postgres-redis/migrations/` h
 Real projects use a migration tool (Alembic for Python, Flyway or Liquibase for Java, Prisma for Node) that also
 records which migrations ran. The idea is the same: **migrations run on every deploy, before the new code starts**.
 
-In Compose, that is a **one-off service**: a container that runs one command and exits.
+In Compose, that is a **one-off service**: a container that runs one command and exits. Here is one in the small shop of
+chapter 12. Before the door opens, a job puts up every sign in a folder, in order:
 
-```yaml
-  migrate:
-    image: postgres:19-alpine
-    command: ["sh", "-c", "for f in /migrations/*.sql; do echo \"applying $$f\"; psql -q -h db -U postgres -v ON_ERROR_STOP=1 -f $$f || exit 1; done"]
-    environment:
-      PGPASSWORD: busboard
+```bash run
+mkdir -p /tmp/shop/signs && cd /tmp/shop
+echo "Open from 9 to 6" > signs/1_hours.txt; echo "Bus passes here" > signs/2_passes.txt
+cat > compose.yaml <<'END'
+name: shop
+services:
+  signs:
+    image: busybox:1.38
+    command: ["sh", "-c", "for f in /signs/*.txt; do echo \"putting up $$f\"; cat $$f || exit 1; done"]
     volumes:
-      - ./migrations:/migrations:ro
+      - ./signs:/signs:ro
+  door:
+    image: busybox:1.38
+    command: echo "the shop is open"
     depends_on:
-      db: { condition: service_healthy }
+      signs: { condition: service_completed_successfully }
+END
+docker compose up -d 2>&1 | grep Container
+docker compose logs
+docker compose ps -a --format "table {{.Service}}\t{{.Status}}"
+docker compose down 2>&1 | grep Removed
 ```
 
-It uses the Postgres image only for its `psql` program, connects to `db` by name, applies every file in order, and
-stops at the first error (`ON_ERROR_STOP=1`, `|| exit 1`). `$$f` is how Compose writes a literal `$f`: a single `$`
-would make Compose replace it with an environment variable. Then the API waits for the job to **finish successfully**:
-
-```yaml
-    depends_on:
-      migrate: { condition: service_completed_successfully }
+```text
+ Container shop-signs-1 Creating
+ Container shop-signs-1 Created
+ Container shop-door-1 Creating
+ Container shop-door-1 Created
+ Container shop-signs-1 Starting
+ Container shop-signs-1 Started
+ Container shop-signs-1 Waiting
+ Container shop-signs-1 Exited
+ Container shop-door-1 Starting
+ Container shop-door-1 Started
+signs-1  | putting up /signs/1_hours.txt
+signs-1  | Open from 9 to 6
+signs-1  | putting up /signs/2_passes.txt
+signs-1  | Bus passes here
+door-1   | the shop is open
+SERVICE   STATUS
+door      Exited (0) Less than a second ago
+signs     Exited (0) 2 seconds ago
+ Container shop-door-1 Removed
+ Container shop-signs-1 Removed
+ Network shop_default Removed
 ```
+
+Three things to take from it:
+
+- The `command` is a small shell loop. It handles one file after the other, and `|| exit 1` stops the job at the first one
+  that fails.
+- `$$f` is how Compose writes a literal `$f`. A single `$` would make Compose put in an environment variable of its own.
+- `door` has the condition **`service_completed_successfully`**: it starts when the job has ended with exit code 0.
+
+For a database the job needs `psql`, which the Postgres image has. Applied to one file, on a database in another
+container, the command is:
+
+```bash
+psql -q -h db -U postgres -v ON_ERROR_STOP=1 -f FILE
+```
+
+`-h db` names the database's container, `ON_ERROR_STOP=1` turns the first SQL error into a failed command, and `psql` takes
+the password from the environment variable `PGPASSWORD`.
 
 If a migration fails, the job exits with an error, and the new API never starts against a half-changed database.
 :::
 
 :::step{type=task task=migrate_route title="Your turn: route 7 by migration" file="13-postgres-redis/compose.yaml" line="25-33"}
-In `13-postgres-redis/compose.yaml`:
+In `13-postgres-redis/compose.yaml`, replace the `migrate_route` TODO with a one-off service named **`migrate`**:
 
-1. replace the `migrate_route` TODO with the `migrate` service above;
-2. in `api`'s `depends_on`, replace `db: { condition: service_healthy }` with
-   `migrate: { condition: service_completed_successfully }` (the job already waits for `db`).
+- it runs `postgres:19-alpine`, with the folder `migrations` mounted read-only at `/migrations`;
+- it applies every `.sql` file in that folder to `db`, in order, and stops at the first error;
+- it knows the password (`busboard`), and starts only when `db` is healthy.
 
-Apply it and read what the job did:
+Then change `api`: it no longer waits for `db` itself, but for `migrate` to have completed successfully (the job already
+waits for `db`). Apply it and read what the job did:
 
 ```bash run
 cd /workspace/13-postgres-redis
-docker compose up -d --wait 2>&1 | grep -E "migrate" | tail -2
+docker compose up -d --wait 2>&1 | grep -E "migrate|rror"
 docker compose logs migrate
 docker compose ps -a --format "table {{.Service}}\t{{.Status}}" | grep -E "SERVICE|migrate|api"
 docker compose exec db psql -U postgres -tAc "SELECT route, count(*) FROM stops GROUP BY route ORDER BY route"
 ```
 
 ```text
- Container busboard-migrate-1 Waiting 
- Container busboard-migrate-1 Exited 
+ Container busboard-migrate-1 Creating
+ Container busboard-migrate-1 Created
+ Container busboard-migrate-1 Starting
+ Container busboard-migrate-1 Started
+ Container busboard-migrate-1 Waiting
+ Container busboard-migrate-1 Exited
+ Container busboard-migrate-1 Waiting
+ Container busboard-migrate-1 Exited
 migrate-1  | applying /migrations/001_stops.sql
 migrate-1  | psql:/migrations/001_stops.sql:6: NOTICE:  relation "stops" already exists, skipping
 migrate-1  | applying /migrations/002_route_7.sql
 SERVICE   STATUS
-api       Up 26 seconds (healthy)
-migrate   Exited (0) 2 seconds ago
+api       Up 39 seconds (healthy)
+migrate   Exited (0) 1 second ago
 1|3
 7|3
 ```
 
-Route 7 is in. `migrate` is `Exited (0)`: a finished job is the expected state, not a failure. Run the whole thing
-again, as the next deploy will, and nothing is doubled:
+Route 7 is in. `migrate` is `Exited (0)`: a finished job is the expected state, not a failure. (The `NOTICE` is not an error
+either: Postgres says that the table was there already, so `IF NOT EXISTS` left it alone.) Run the whole thing again, as the next
+deploy will, and nothing is doubled:
 
 ```bash run
-docker compose down >/dev/null 2>&1; docker compose up -d --wait >/dev/null 2>&1
+cd /workspace/13-postgres-redis
+docker compose down 2>&1 | grep Removed
+docker compose up -d --wait 2>&1 | grep -E "Healthy|rror"
 docker compose logs migrate | tail -2; docker compose exec db psql -U postgres -tAc "SELECT count(*) FROM stops"
 ```
 
 ```text
+ Container busboard-web-1 Removed
+ Container busboard-api-1 Removed
+ Container busboard-migrate-1 Removed
+ Container busboard-db-1 Removed
+ Container busboard-feed-1 Removed
+ Container busboard-cache-1 Removed
+ Network busboard_default Removed
+ Container busboard-cache-1 Healthy
+ Container busboard-db-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-feed-1 Healthy
+ Container busboard-cache-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-web-1 Healthy
+ Container busboard-db-1 Healthy
 migrate-1  | psql:/migrations/001_stops.sql:6: NOTICE:  relation "stops" already exists, skipping
 migrate-1  | applying /migrations/002_route_7.sql
 6
 ```
 
 The usual slip: **`$f` with one dollar.** Compose replaces it with an (empty) environment variable before the shell
-ever sees it, and the job runs `psql -f` with no file. `docker compose config` shows what the command became.
+ever sees it, and the job runs `psql -f` with no file. Compose even warns: `The "f" variable is not set. Defaulting to a
+blank string.` `docker compose config` shows what the command became.
 
 Press **Check**.
 :::
@@ -153,7 +259,7 @@ that ordinary databases could not keep up with the writes. He wrote his own in-m
 (REmote DIctionary Server). Keeping everything in memory is what makes it fast; it also means that, by itself, a
 crash loses whatever was in memory.
 
-Salvatore Sanfilippo, known online as antirez, who wrote Redis and looked after it for more than a decade.
+Sanfilippo, known online as antirez, looked after Redis for more than a decade.
 
 :::photo{src="/lesson-images/docker/salvatore-sanfilippo.webp" alt="Salvatore Sanfilippo, a man with curly hair, glasses and a beard, in a checked shirt, speaking on a stage" credit="dotconferences" license="CC BY 3.0" source="https://commons.wikimedia.org/wiki/File%3ASalvatore_Sanfilippo.png"}
 Salvatore Sanfilippo speaking at dotScale.
@@ -180,63 +286,97 @@ chapter's cache, which runs with Redis's defaults:
 ```bash run
 cd /workspace/13-postgres-redis
 docker compose exec cache redis-cli set marker "route 21 opens on Monday"; sleep 2
-docker kill --signal KILL busboard-cache-1 >/dev/null
-docker compose start cache 2>&1 | tail -1; sleep 2
+docker kill --signal KILL busboard-cache-1
+docker compose start cache 2>&1 | grep Started; sleep 2
 docker compose exec cache redis-cli get marker
 ```
 
 ```text
 OK
- Container busboard-cache-1 Started 
-
+busboard-cache-1
+ Container busboard-cache-1 Started
+(nil)
 ```
 
-The key was written, the server answered `OK`, and after the crash the answer is empty: the key never reached the
-disk. With the defaults, a key is safe only after the next snapshot.
+The key was written, the server answered `OK`, and after the crash the answer is `(nil)`, which is Redis's word for "there is
+nothing": the key never reached the disk. With the defaults, a key is safe only after the next snapshot.
+
+Now the same crash with a Redis of its own, started with the append-only file. The image runs `redis-server`; what you write
+behind the image's name replaces that command, so it is written again, with one option more. Redis keeps its files in
+`/data`, and here that is a named volume:
+
+```bash run
+docker rm -f keeper
+docker run -d --name keeper -v keeper-data:/data redis:8.12-alpine redis-server --appendonly yes; sleep 2
+docker exec keeper redis-cli set marker "route 21 opens on Monday"; sleep 2
+docker kill --signal KILL keeper
+docker start keeper; sleep 2
+docker exec keeper redis-cli get marker
+docker rm -f keeper; docker volume rm keeper-data
+```
+
+```text
+ffc94e0c4e4a9fbd7680e0ea5c43de9b19bf875a77a74660a1a9a940dd4cff97
+OK
+keeper
+keeper
+route 21 opens on Monday
+keeper
+keeper-data
+```
+
+The key is still there: Redis read the log of writes and did them again.
 :::
 
 :::step{type=task task=redis_persist title="Your turn: a cache that survives a crash" file="13-postgres-redis/compose.yaml" line="17-23"}
-In `13-postgres-redis/compose.yaml`, replace the `redis_persist` TODO under `cache` with:
+In `13-postgres-redis/compose.yaml`, replace the `redis_persist` TODO under `cache`, so that Busboard's Redis survives the
+same crash:
 
-1. `command: ["redis-server", "--appendonly", "yes"]` (the image's default command, plus the AOF switch);
-2. a named volume `cache-data` at `/data` (where the Redis image keeps its files), declared at the end of the file
-   next to `db-data`.
+1. it runs with the append-only file on (in a Compose file, `command:` is what you wrote behind the image's name);
+2. its data lives in a named volume `cache-data`, declared at the end of the file next to `db-data`.
 
 Apply it and crash it again:
 
 ```bash run
 cd /workspace/13-postgres-redis
-docker compose up -d --wait >/dev/null 2>&1
+docker compose up -d --wait 2>&1 | grep -E "cache|rror"
 docker compose exec cache redis-cli config get appendonly
 docker compose exec cache redis-cli set marker "route 21 opens on Monday"; sleep 2
-docker kill --signal KILL busboard-cache-1 >/dev/null
-docker compose start cache 2>&1 | tail -1; sleep 2
+docker kill --signal KILL busboard-cache-1
+docker compose start cache 2>&1 | grep Started; sleep 2
 docker compose exec cache redis-cli get marker
 docker compose exec cache ls /data /data/appendonlydir
 ```
 
 ```text
-appendonly
-yes
+ Volume busboard_cache-data Creating
+ Volume busboard_cache-data Created
+ Container busboard-cache-1 Recreate
+ Container busboard-cache-1 Recreated
+ Container busboard-cache-1 Starting
+ Container busboard-cache-1 Started
+ Container busboard-cache-1 Waiting
+ Container busboard-cache-1 Healthy
+ Container busboard-cache-1 Waiting
+ Container busboard-cache-1 Healthy
+1) "appendonly"
+2) "yes"
 OK
- Container busboard-cache-1 Started 
-route 21 opens on Monday
+busboard-cache-1
+ Container busboard-cache-1 Started
+"route 21 opens on Monday"
 /data:
 appendonlydir
-dump.rdb
 
 /data/appendonlydir:
-appendonly.aof.1.base.rdb
-appendonly.aof.1.incr.aof
-appendonly.aof.manifest
+appendonly.aof.1.base.rdb  appendonly.aof.1.incr.aof  appendonly.aof.manifest
 ```
 
 The key survived. On start-up Redis read the snapshot (`base.rdb`) and replayed the writes logged since
 (`incr.aof`). Check writes its own key, waits two seconds, kills Redis with signal 9, and expects the key back.
 
-The usual slip: **`--appendonly yes` without the volume.** The crash test passes (the container keeps its own
-files), but `docker compose down` and `up` make a new container, and the data is gone. The volume is what outlives
-the container.
+The usual slip: **the append-only file without the volume.** The crash test passes (the container keeps its own files),
+but `docker compose down` and `up` make a new container, and the data is gone. The volume is what outlives the container.
 
 Press **Check**.
 :::
@@ -245,25 +385,26 @@ Press **Check**.
 :::question
 A teammate adds `003_route_9.sql` to `initdb/` on the production server and restarts Postgres. What happens?
 :::
-- [ ] Route 9 is added
-- [x] Nothing: the data volume already holds a database, so the init scripts are skipped
-- [ ] Postgres runs every init script again, duplicating routes 1 and 7
+- [x] Nothing
+- [ ] Route 9 is added, because the file is new
+- [ ] Every init script runs again, and adds routes 1 and 7 twice
 :::explain
-Init scripts belong to the first start of an empty volume. Changes go in `migrations/`, applied by the job on every
-deploy.
+The data volume already holds a database, so the init scripts are skipped. They belong to the first start of an empty
+volume. Changes go in `migrations/`, applied by the job on every deploy.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Busboard's Redis holds live positions that expire after 90 seconds anyway. Is AOF worth it there?
+Busboard's Redis runs with the append-only file and its default settings. The machine loses power. What can be lost?
 :::
-- [ ] No: data that expires never needs saving
-- [x] It is a judgement: losing 90 seconds of positions after a crash is tolerable for a board, but AOF costs little, and the same Redis may hold things that matter more (sessions, queues); knowing the trade-off is the point
-- [ ] Yes: Redis always needs AOF
+- [ ] Everything since the last snapshot
+- [ ] Nothing at all, because every write is on the disk before the answer
+- [x] About the last second of writes
 :::explain
-Durability costs disk writes. For a pure cache, many teams turn persistence off entirely; for anything that must not
-be lost, they turn AOF on. Choose on purpose, not by default.
+By default Redis syncs the log to the disk once a second. Is that worth it for positions that expire after 90 seconds
+anyway? It is a judgement. Durability costs disk writes: for a pure cache, many teams turn persistence off entirely; for
+anything that must not be lost (sessions, queues), they turn the log on. Choose on purpose, not by default.
 :::
 :::
 
@@ -275,8 +416,8 @@ What matters is the same either way: where the data lives, how it is backed up (
 tested.
 
 **Upgrading Postgres across major versions** (18 to 19) needs `pg_upgrade` or a dump and restore; a new image on the
-old volume does not convert the files. This is why the Postgres 18 images keep data under a versioned folder
-(`/var/lib/postgresql/19/docker`, chapter 4).
+old volume does not convert the files. This is why the images since Postgres 18 keep the data in a folder with the
+version in its name (`/var/lib/postgresql/19/docker`, chapter 4).
 
 **Tuning in a container.** Postgres sizes its memory from its configuration, not from the container's limit: on a
 small limit, set `shared_buffers` and `work_mem` with `command: ["postgres", "-c", "shared_buffers=128MB"]`, or the

@@ -19,9 +19,9 @@ board's file system read-only, with one small place it may still write.
 You start Postgres with no options, load three stops, then remove the container and start a fresh one the same way.
 How many stops does the new one have?
 :::
-- [ ] Three: Docker keeps a database's data automatically
-- [x] None: the new container starts with an empty database
-- [ ] It refuses to start until you delete the old data
+- [ ] Three: Docker keeps the data of a database by itself
+- [ ] It refuses to start until you delete the data of the old one
+- [x] None: it starts with an empty database
 :::explain
 Each container starts from the image, which has no stops in it. Where the old data went is more interesting than you
 might think: see the next step.
@@ -30,20 +30,26 @@ might think: see the next step.
 
 :::step{type=try title="Losing the stops"}
 Open `04-volumes/stops.sql`: a small table of the stops on route 1. Start a throwaway Postgres, load the stops, and
-read them back. `docker exec -i` passes your terminal's input (here, the file) into a command in the container:
+read them back:
 
 ```bash run
 cd /workspace/04-volumes
-docker run -d --name throwaway -e POSTGRES_PASSWORD=busboard postgres:19-alpine >/dev/null
-sleep 5
+docker rm -f -v throwaway
+docker run -d --name throwaway -e POSTGRES_PASSWORD=busboard postgres:19-alpine
+for i in $(seq 30); do docker exec throwaway pg_isready -h 127.0.0.1 && break; sleep 1; done
 docker exec -i throwaway psql -U postgres < stops.sql
 docker exec throwaway psql -U postgres -c "SELECT * FROM stops"
 ```
 
 ```text
+af010642af62a1fdcbe4d1647428176858e64ee63d36f4fa5e0e194422e3d133
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - accepting connections
 CREATE TABLE
 INSERT 0 3
- id | route |      name       
+ id | route |      name
 ----+-------+-----------------
   1 | 1     | Railway Station
   2 | 1     | Clock Tower
@@ -51,17 +57,33 @@ INSERT 0 3
 (3 rows)
 ```
 
-`-e POSTGRES_PASSWORD=busboard` sets an **environment variable** in the container; the official Postgres image
-refuses to start without a password. Now replace the container, as an upgrade would:
+Four things in there are new:
+
+- `-e POSTGRES_PASSWORD=busboard` sets an **environment variable** in the container. The official Postgres image refuses
+  to start without a password.
+- The `for` line waits for Postgres. A new database needs a few seconds to set itself up, and `pg_isready`, a small
+  program that comes with Postgres, says whether it takes connections yet. The loop asks once a second, up to 30 times,
+  and stops at the first yes.
+- `psql` is Postgres's own command-line client: it sends SQL to the database and prints the answer. `-U postgres` is the
+  user, and `-c "..."` is one command to send.
+- `docker exec -i` passes your terminal's input (here, the file `stops.sql`) into a command in the container.
+
+Now replace the container, as an upgrade would:
 
 ```bash run
-docker rm -f throwaway >/dev/null
-docker run -d --name throwaway -e POSTGRES_PASSWORD=busboard postgres:19-alpine >/dev/null
-sleep 5
+docker rm -f throwaway
+docker run -d --name throwaway -e POSTGRES_PASSWORD=busboard postgres:19-alpine
+for i in $(seq 30); do docker exec throwaway pg_isready -h 127.0.0.1 && break; sleep 1; done
 docker exec throwaway psql -U postgres -c "SELECT count(*) FROM stops"
 ```
 
 ```text
+throwaway
+846d4aae27898d4310e9bb309f637585083f17f3fff07b44e01ee1f1d00bbc35
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - accepting connections
 ERROR:  relation "stops" does not exist
 LINE 1: SELECT count(*) FROM stops
                              ^
@@ -76,25 +98,27 @@ docker inspect -f "{{range .Mounts}}{{.Type}} {{.Name}} -> {{.Destination}}{{end
 
 ```text
 DRIVER    VOLUME NAME
-local     0cc52969abf0fbaba6d34596ec2009e5c93a7c9a319f84770204f44f33ac9f9a
-local     8d83f0ad5587b4f40e75e6c268f2c7d0d81f5cacff5397e4f9bf15627233b1c1
-volume 8d83f0ad5587b4f40e75e6c268f2c7d0d81f5cacff5397e4f9bf15627233b1c1 -> /var/lib/postgresql
+local     15c57c31fec2f7c876ac68d372a447c7b2854e0f3ee164c7d89aa877dde6461d
+local     ca28be599eaa9aa3a153d798bc451a9153b0a9ef0e71a27fa413e1a86049119f
+volume 15c57c31fec2f7c876ac68d372a447c7b2854e0f3ee164c7d89aa877dde6461d -> /var/lib/postgresql
 ```
 
-Two volumes with long random names appeared, one for each container, and the new container uses the second. The Postgres image **declares** that
-`/var/lib/postgresql` should be a volume, so when you gave none, Docker made an **anonymous volume** for each
-container. The first one still holds your three stops; nothing points to it any more. These orphans pile up quietly
-on real servers, each with its own copy of a database (41 MB each here). Remove the container together with its
-anonymous volume using `-v`, and clear the orphans:
+Two volumes with long random names appeared, one for each container; the last line says which one the new container uses.
+The Postgres image **declares** that `/var/lib/postgresql` should be a volume, so when you gave none, Docker made an
+**anonymous volume** for each container. The other one still holds your three stops, and nothing points to it any more.
+These orphans pile up quietly on real servers, each with its own copy of a database (41 MB each here).
+
+Remove the container together with its anonymous volume using `-v`, and then clear the orphan:
 
 ```bash run
-docker rm -f -v throwaway >/dev/null
+docker rm -f -v throwaway
 docker volume prune -f
 ```
 
 ```text
+throwaway
 Deleted Volumes:
-0cc52969abf0fbaba6d34596ec2009e5c93a7c9a319f84770204f44f33ac9f9a
+ca28be599eaa9aa3a153d798bc451a9153b0a9ef0e71a27fa413e1a86049119f
 
 Total reclaimed space: 40.96MB
 ```
@@ -104,7 +128,8 @@ add `-a`.
 :::
 
 :::step{type=concept title="Three places to keep files"}
-A named volume works like a bank's safe-deposit box: you can move out of the rented room (the container), and what you keep in the box stays there, waiting for whoever comes with the right key (the next container that mounts it).
+A named volume works like a bank's safe-deposit box: you can move out of the rented room (the container), and what you
+keep in the box stays there, waiting for whoever comes with the right key (the next container that mounts it).
 
 :::photo{src="/lesson-images/docker/safe-deposit-boxes.webp" alt="A bank's safe-deposit room: walls of small numbered steel boxes from floor to ceiling, with a trolley in the middle" credit="Asanagi" license="CC0" source="https://commons.wikimedia.org/wiki/File%3ASafe_deposit_boxes_in_Japan_2024-12-19.jpg"}
 Safe-deposit boxes in a bank in Japan, 2024.
@@ -114,27 +139,55 @@ A container can be given storage from outside its own layer in three ways:
 
 | Kind | Option | What it is | Use it for |
 |---|---|---|---|
-| **named volume** | `-v busdb-data:/var/lib/postgresql` | storage that Docker creates and manages, with a name, independent of any container | databases and any data the app owns |
+| **named volume** | `-v notes:/data` | storage that Docker creates and manages, with a name, independent of any container | databases and any data the app owns |
 | **bind mount** | `-v "$PWD":/app` | a folder of this machine, shown inside the container | your source code while you work on it (chapter 0), config files |
-| **tmpfs** | `--tmpfs /tmp:size=16m` | a folder in memory, never written to disk, gone when the container stops | scratch files, caches, anything secret that must not touch a disk |
+| **tmpfs** | `--tmpfs /scratch:size=4m` | a folder in memory, gone when the container stops | scratch files and caches that nobody needs afterwards |
 
-A **named volume** lives until you delete it (`docker volume rm`). Containers come and go; the volume stays, and any
-new container that mounts it sees the same files. Docker keeps it in its own folder on the machine:
+A **named volume** lives until you delete it. Try one: the first container writes a note into the volume `notes` and is
+gone (`--rm`), a second one reads it:
 
 ```bash run
-docker volume create busdb-demo
-docker volume inspect -f "{{.Mountpoint}}" busdb-demo
-docker volume rm busdb-demo
+docker run --rm -v notes:/data busybox:1.38 sh -c "echo route 7 runs late today > /data/today.txt"
+docker run --rm -v notes:/data busybox:1.38 cat /data/today.txt
+docker volume inspect -f "{{.Mountpoint}}" notes
+docker volume rm notes
 ```
 
 ```text
-busdb-demo
-/var/lib/docker/volumes/busdb-demo/_data
-busdb-demo
+route 7 runs late today
+/var/lib/docker/volumes/notes/_data
+notes
 ```
 
-(`docker run -v name:/path` creates the volume by itself if it does not exist yet, so `docker volume create` is
-optional.)
+Two containers, one file. `-v notes:/data` reads "the volume `notes`, shown at `/data`"; a name without a `/` means a
+volume, a path means a folder of this machine. Docker made the volume by itself when it was first used, keeps its files
+in its own folder on the machine (the third line), and deleted it only when you said so.
+
+A **tmpfs** is a piece of memory that looks like a folder:
+
+```bash run
+docker run --rm --tmpfs /scratch:size=4m busybox:1.38 sh -c "df -h /scratch; dd if=/dev/zero of=/scratch/big bs=1M count=5"
+```
+
+```text
+Filesystem                Size      Used Available Use% Mounted on
+tmpfs                     4.0M         0      4.0M   0% /scratch
+dd: error writing '/scratch/big': No space left on device
+5+0 records in
+4+0 records out
+4194304 bytes (4.0MB) copied, 0.001803 seconds, 2.2GB/s
+```
+
+`df` shows the 4 MB, and writing a fifth megabyte fails: a tmpfs with a size cannot eat the whole machine. What is in it
+also counts as memory of the container, so it needs room under the `--memory` limit of chapter 1. And one promise a tmpfs
+does **not** make: that nothing ever reaches a disk. When a machine runs short of memory it may move parts of it to its
+swap file, a tmpfs included. For secrets that must never be written down, the machine's swap has to be off or encrypted.
+
+**The longer spelling.** Each of the three can also be written with `--mount`, where every part has a name:
+`--mount type=volume,src=notes,dst=/data`, `--mount type=bind,src="$PWD",dst=/app` or
+`--mount type=tmpfs,dst=/scratch,tmpfs-size=4m`. Docker's documentation prefers this form because it is clearer. It is
+also stricter: if the folder of a bind mount does not exist, `-v` quietly makes an empty one, and `--mount` stops with an
+error.
 
 **Volume or bind mount?** A bind mount depends on a folder existing on that particular machine, with the right owner
 and permissions, which breaks easily when the container moves. A named volume depends on nothing but Docker. Use bind
@@ -159,12 +212,15 @@ docker image inspect -f "{{json .Config.Volumes}}" postgres:19-alpine
 `/var/lib/postgresql/data`. Try what they say:
 
 ```bash run
-docker run -d --name oldguide -e POSTGRES_PASSWORD=busboard -v oldguide-data:/var/lib/postgresql/data postgres:19-alpine >/dev/null
-sleep 6
-docker logs oldguide 2>&1 | head -8
+docker rm -f -v oldguide
+docker run -d --name oldguide -e POSTGRES_PASSWORD=busboard -v oldguide-data:/var/lib/postgresql/data postgres:19-alpine
+echo "exit code: $(docker wait oldguide)"
+docker logs oldguide 2>&1 | head -12
 ```
 
 ```text
+8ed5185571525a76301bc4cd1755a60988a631f5aaf1200269ebd81f5d59f035
+exit code: 1
 Error: in 18+, these Docker images are configured to store database data in a
        format which is compatible with "pg_ctlcluster" (specifically, using
        major-version-specific directory names).  This better reflects how
@@ -173,7 +229,13 @@ Error: in 18+, these Docker images are configured to store database data in a
        See also https://github.com/docker-library/postgres/pull/1259
 
        Counter to that, there appears to be PostgreSQL data in:
+         /var/lib/postgresql/data (unused mount/volume)
+
+       This is usually the result of upgrading the Docker image without
+       upgrading the underlying database using "pg_upgrade" (which requires both
 ```
+
+(`docker wait` waits until the container has ended and prints its exit code.)
 
 From version 18 the image keeps each major version's data in its own folder under `/var/lib/postgresql` (here
 `/var/lib/postgresql/19/docker`), so a future upgrade can keep the old and the new side by side. The image refuses the
@@ -181,32 +243,50 @@ old layout instead of silently mixing them. The lesson is bigger than Postgres: 
 and `docker image inspect` for the current version**, because guides age. Clean up:
 
 ```bash run
-docker rm -f oldguide && docker volume rm oldguide-data
+docker rm -f -v oldguide && docker volume rm oldguide-data
 ```
 :::
 
 :::step{type=task task=postgres_volume title="Your turn: a database that survives" file="04-volumes/run.sh" line="1-3"}
 Give Busboard a database whose data outlives every container.
 
-1. In `04-volumes/run.sh`, replace the TODO lines with two commands: remove any old `busdb` (`docker rm -f`, sending
-   the error to `/dev/null` for the first run), then run, in the background, `postgres:19-alpine` named `busdb`, with
-   `POSTGRES_PASSWORD=busboard` and the named volume `busdb-data` mounted at `/var/lib/postgresql`.
-2. Run it, wait a few seconds for Postgres to be ready, and load the stops:
+In `04-volumes/run.sh`, write the commands that start it: the image `postgres:19-alpine`, in the background, as a
+container named `busdb`, with the password `busboard`, and its data in a named volume called `busdb-data`. Where the
+volume has to be mounted you found out one step ago. The script must work every time, also while an older `busdb` is
+still there.
+
+Run it, wait for Postgres, and load the stops:
 
 ```bash run
 cd /workspace/04-volumes && bash run.sh
-sleep 5; docker exec -i busdb psql -U postgres < stops.sql
-```
-
-3. Now the real test, the one Check runs too: remove the container, run `run.sh` again, and look for the stops.
-
-```bash run
-docker rm -f busdb
-bash run.sh >/dev/null; sleep 4; docker exec busdb psql -U postgres -c "SELECT * FROM stops"
+for i in $(seq 30); do docker exec busdb pg_isready -h 127.0.0.1 && break; sleep 1; done
+docker exec -i busdb psql -U postgres < stops.sql
 ```
 
 ```text
- id | route |      name       
+ac6a3199b3be6fb50d3bedf9a27bbcc2c550fba3dc0f201c01c7fe9d40d377a9
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - accepting connections
+CREATE TABLE
+INSERT 0 3
+```
+
+Now the real test: throw the container away, run the script again, and look for the stops.
+
+```bash run
+cd /workspace/04-volumes && docker rm -f busdb && bash run.sh
+for i in $(seq 30); do docker exec busdb pg_isready -h 127.0.0.1 && break; sleep 1; done
+docker exec busdb psql -U postgres -c "SELECT * FROM stops"
+```
+
+```text
+busdb
+9381bcd8024b942e1a66469e41793b8d5964bad68b6ebe06b3f44a60b247c183
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - rejecting connections
+127.0.0.1:5432 - accepting connections
+ id | route |      name
 ----+-------+-----------------
   1 | 1     | Railway Station
   2 | 1     | Clock Tower
@@ -214,14 +294,16 @@ bash run.sh >/dev/null; sleep 4; docker exec busdb psql -U postgres -c "SELECT *
 (3 rows)
 ```
 
-A brand-new container, the same three stops. Check removes `busdb` and runs your `run.sh` again by itself, so make
-sure `run.sh` works from a clean start.
+A brand-new container, the same three stops. (`rejecting connections` means that Postgres is up but still busy. The old
+one was killed without time to finish, so the new one first reads through its log to make sure that nothing is lost.)
+Check does the same: it runs your `run.sh` once more, and counts the stops in the new container.
 
 The usual slips:
 
-- **`/var/lib/postgresql/data`.** The old path: the container stops at once with the error above.
-- **`psql: error: connection to server ... failed`** right after starting: Postgres takes a few seconds to set up a
-  new database. Wait and try again; chapter 12 makes Docker wait for you.
+- **`container ... is not running`**, again and again while it waits: Postgres stopped as soon as it had started. Press
+  Ctrl+C and read `docker logs busdb`. The usual reason is the old path, `/var/lib/postgresql/data`.
+- **`relation "stops" already exists, skipping`** is no error: you loaded the file twice, and `stops.sql` is written so
+  that this does no harm.
 
 Press **Check**.
 :::
@@ -232,9 +314,9 @@ This chapter's `board.py` writes its last answer to `/tmp/busboard-cache.json` o
 `--read-only`, which makes the container's whole file system read-only. What happens when the board is asked for
 arrivals?
 :::
-- [ ] Nothing changes: /tmp is always writable
-- [x] The request fails: the program cannot write its cache file
-- [ ] Docker makes /tmp writable automatically
+- [x] The request fails: the cache file cannot be written
+- [ ] Nothing changes, because `/tmp` is writable in every container
+- [ ] Docker sees the write and makes `/tmp` writable by itself
 :::explain
 `--read-only` means read-only everywhere, /tmp included. That is the point of it; the next step shows the failure,
 and the fix that keeps the protection.
@@ -248,20 +330,26 @@ its libraries or its settings. Try it without any place to write:
 
 ```bash run
 cd /workspace/04-volumes
-docker run -d --name ro-try -p 8085:8080 --read-only -v "$PWD":/app:ro -w /app python:3.15-slim python board.py >/dev/null
-sleep 1; curl -s -o /dev/null -w "%{http_code}\n" localhost:8085/api/arrivals; docker logs ro-try 2>&1 | tail -4
+docker rm -f ro-try
+docker run -d --name ro-try -p 8085:8080 --read-only -v "$PWD":/app:ro -w /app python:3.15-slim python board.py
+curl -s --retry 5 --retry-all-errors localhost:8085/health; echo
+curl -sS localhost:8085/api/arrivals
+docker logs ro-try 2>&1 | tail -4
 ```
 
 ```text
-000
+34d6d16a650b524bc1d035f9d1ab41fd90648b1982a613df5c8504d6963ee676
+ok
+curl: (52) Empty reply from server
     return io.open(self, mode, buffering, encoding, errors, newline)
            ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 OSError: [Errno 30] Read-only file system: '/tmp/busboard-cache.json'
 ----------------------------------------
 ```
 
-`000` means curl got no HTTP answer at all: the request crashed inside the program, and the log says why. The `:ro`
-after the bind mount makes your folder read-only inside the container too. The protection works both ways:
+`/health` says `ok`, because it writes nothing. `/api/arrivals` gives an empty reply: the request crashed inside the
+program, and the log says why. The `:ro` after the bind mount makes your folder read-only inside the container too. The
+protection works both ways:
 
 ```bash run
 docker exec ro-try sh -c "echo hacked > /app/board.py"; docker exec ro-try sh -c "echo x > /usr/local/bin/python3"
@@ -272,39 +360,51 @@ sh: 1: cannot create /app/board.py: Read-only file system
 sh: 1: cannot create /usr/local/bin/python3: Read-only file system
 ```
 
-Nobody in this container can change the program or Python itself. Now give it exactly one place to write, in memory:
-a **tmpfs** at `/tmp`, limited to 16 MB. That is the next task.
+Nobody in this container can change the program or Python itself. What it still needs is one place to write, and the
+tmpfs you met before fits exactly. `--read-only` and `--tmpfs` work together:
 
 ```bash run
 docker rm -f ro-try
+docker run --rm --read-only --tmpfs /scratch:size=4m busybox:1.38 sh -c "echo ok > /scratch/a && ls /scratch; echo no > /etc/b"
 ```
+
+```text
+ro-try
+a
+sh: line 0: can't create /etc/b: Read-only file system
+```
+
+Writing to `/scratch` works, writing anywhere else does not.
 :::
 
 :::step{type=task task=read_only_proto title="Your turn: read-only, with a tmpfs" file="04-volumes/run-ro.sh" line="1-3"}
-In `04-volumes/run-ro.sh`, replace the TODO lines with: remove any old `board-ro`, then run `board.py` from this folder
-as `board-ro`, publishing port `8084` to `8080`, with the folder mounted read-only at `/app` (`-v "$PWD":/app:ro`),
-working folder `/app`, a read-only file system, and a tmpfs at `/tmp` of 16 MB. The tmpfs option is
-`--tmpfs /tmp:size=16m`.
+Start the board in a container that cannot be changed. In `04-volumes/run-ro.sh`, write the commands for a container named
+`board-ro` (the script works every time, as before) that
+
+- runs this chapter's `board.py` with `python:3.15-slim`, and answers on port 8084 of this machine;
+- has a read-only file system, and sees your folder at `/app` read-only too;
+- can write in one place only: 16 MB of memory at `/tmp`, where the board keeps its cache.
 
 ```bash run
-cd /workspace/04-volumes && bash run-ro.sh >/dev/null
-sleep 1; curl -s localhost:8084/api/arrivals | head -c 80; echo
+cd /workspace/04-volumes && bash run-ro.sh
+curl -s --retry 5 --retry-all-errors localhost:8084/api/arrivals | head -c 80; echo
 docker exec board-ro ls -la /tmp
 docker exec board-ro df -h /tmp
 ```
 
 ```text
-{"city": "Varunpur", "updated": "03:26:44", "served_by": "de519036b9a9", "routes
+f82d2e481ac0dd5fc8cf58eefbaaa082da9bb2f807c43d1dd6e4d494394af04a
+{"city": "Varunpur", "updated": "21:29:57", "served_by": "f82d2e481ac0", "routes
 total 8
-drwxrwxrwt 2 root root   60 Dec  9 03:26 .
-drwxr-xr-x 1 root root 4096 Dec  9 03:26 ..
--rw-r--r-- 1 root root  587 Dec  9 03:26 busboard-cache.json
+drwxrwxrwt 2 root root   60 Dec 23 21:29 .
+drwxr-xr-x 1 root root 4096 Dec 23 21:29 ..
+-rw-r--r-- 1 root root  586 Dec 23 21:29 busboard-cache.json
 Filesystem      Size  Used Avail Use% Mounted on
 tmpfs            16M  4.0K   16M   1% /tmp
 ```
 
-The board answers, its cache lives in a 16 MB memory folder, and everything else is locked. Chapter 17 builds on
-this, adding a non-root user and dropped privileges.
+The board answers, its cache lives in a 16 MB memory folder, and everything else is locked. Chapter 17 builds on this,
+adding a non-root user and dropped privileges.
 
 The usual slip: **`-v /tmp`.** That makes an anonymous volume, written to disk and left behind after the container is
 gone (you met those orphans above). A tmpfs is in memory and disappears with the container.
@@ -316,32 +416,32 @@ Press **Check**.
 :::question
 You run `docker rm -f busdb`. What happens to the named volume `busdb-data`?
 :::
-- [ ] It is deleted with the container
-- [x] It stays, with all its data, until you remove it yourself with `docker volume rm`
-- [ ] It is kept for 24 hours
+- [ ] It is deleted together with the container that used it
+- [x] It stays until you remove it yourself
+- [ ] Docker keeps it for 24 hours and then deletes it to save space
 :::explain
-Named volumes are independent of containers on purpose. Even `docker rm -v` removes only anonymous volumes. To delete
-a named one you must say so: `docker volume rm busdb-data`.
+Named volumes are independent of containers on purpose, and all their data stays. Even `docker rm -v` removes only
+anonymous volumes. To delete a named one you must say so: `docker volume rm busdb-data`.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
 Which kind of storage would you choose for each? Busboard's Postgres data; Busboard's source code while you edit it;
-a file of one-time login codes that must never be written to disk.
+the board's cache, which nobody needs once its container has stopped.
 :::
-- [x] named volume; bind mount; tmpfs
 - [ ] bind mount; named volume; tmpfs
 - [ ] tmpfs; bind mount; named volume
+- [x] named volume; bind mount; tmpfs
 :::explain
-Data the program owns goes in a volume; files you edit come in through a bind mount; anything that must vanish goes in
-a tmpfs.
+Data the program owns goes in a volume; files you edit come in through a bind mount; scratch files that may vanish go
+in a tmpfs.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: backups, drivers and permissions"}
 **Back up a volume** with a throwaway container that mounts it and writes a tar archive to a bind-mounted folder:
-`docker run --rm -v busdb-data:/data:ro -v "$PWD":/backup busybox:1.37 tar -czf /backup/busdb.tgz -C /data .`. For a
+`docker run --rm -v busdb-data:/data:ro -v "$PWD":/backup busybox:1.38 tar -czf /backup/busdb.tgz -C /data .`. For a
 running database, prefer the database's own tool (`pg_dump`, chapter 22): copying the files of a database that is
 writing can give a broken copy.
 
@@ -355,8 +455,10 @@ problem on Linux servers. Named volumes avoid it by taking the owner from the im
 
 **Is a volume faster than the container's layer?** Writing a new 300 MB file here was about the same speed in both (1.2
 to 1.4 GB per second). The overlay file system costs most when a program changes a large file that came from the
-image, because the whole file is first copied up into the writable layer. Databases do exactly that kind of work, one
-more reason their data belongs in a volume.
+image, because the whole file is first copied up into the writable layer. A database's own files are made after the
+container starts, so nothing is copied up for them. Docker still recommends a volume for a program that writes a lot,
+because a volume goes straight to the disk, past the overlay file system. And the first reason stays the strongest: the
+data has to outlive the container.
 :::
 
 :::step{type=recap}

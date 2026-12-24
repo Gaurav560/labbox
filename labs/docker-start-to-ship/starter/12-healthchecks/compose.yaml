@@ -8,11 +8,11 @@ services:
       POSTGRES_PASSWORD: busboard
     volumes:
       - db-data:/var/lib/postgresql
-    # TODO (task healthchecks): a healthcheck with pg_isready -U postgres (every 2 s, 15 retries)
+    # TODO (task healthchecks): a healthcheck: does Postgres accept connections? (every 2 s, 15 retries)
 
   cache:
-    image: redis:8.6-alpine
-    # TODO (task healthchecks): a healthcheck with redis-cli ping (every 2 s, 15 retries)
+    image: redis:8.12-alpine
+    # TODO (task healthchecks): a healthcheck: does Redis answer? (every 2 s, 15 retries)
 
   api:
     build: ./api

@@ -11,11 +11,11 @@ services:
       - "5432:5432"
 
   cache:
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
 
-  # TODO (task compose_up): add three services: api (built from ./api), feed (built from ./feed, with init: true)
-  #   and web (nginxinc/nginx-unprivileged:1.30-alpine, with web/nginx.conf and web/html mounted read-only, and
-  #   port 8080 published).
+  # TODO (task compose_up): three more services: api and feed, built from their folders (feed with Docker's init), and web,
+  #   an nginx with the two files from web/ mounted read-only, reachable from outside on port 8080. Each starts after the
+  #   services it needs.
 
-# TODO (task compose_tidy): remove the version line (Compose ignores it now and warns), publish no database port,
-#   and keep the database's data in a named volume db-data at /var/lib/postgresql.
+# TODO (task compose_tidy): no warning from Compose, no database port open to the world, and the database's data in a
+#   named volume db-data.

@@ -24,18 +24,38 @@ log file. This is the Twelve-Factor rule again (chapter 8): "treat logs as event
 Which driver, and with what limits? Start this chapter's Busboard and ask:
 
 ```bash run
+docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/16-logs
-docker compose up -d --build --wait >/dev/null 2>&1
-docker info --format "{{.LoggingDriver}}"; cat /etc/docker/daemon.json | grep -A1 log-
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
+docker info --format "{{.LoggingDriver}}"; grep log- /etc/docker/daemon.json
 docker inspect -f "{{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}} {{.LogPath}}" busboard-api-1
 ```
 
 ```text
+ Image nginxinc/nginx-unprivileged:1.30-alpine Pulling
+ Image postgres:19-alpine Pulling
+ Image postgres:19-alpine Pulling
+ Image redis:8.12-alpine Pulling
+ Image redis:8.12-alpine Pulled
+ Image nginxinc/nginx-unprivileged:1.30-alpine Pulled
+ Image postgres:19-alpine Pulled
+ Image postgres:19-alpine Pulled
+ Image busboard-feed:2.1 Building
+ Image busboard-api:0.9 Building
+ Image busboard-api:0.9 Built
+ Image busboard-feed:2.1 Built
+ Container busboard-cache-1 Healthy
+ Container busboard-db-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-cache-1 Healthy
+ Container busboard-web-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-feed-1 Healthy
+ Container busboard-db-1 Healthy
 json-file
   "log-driver": "json-file",
   "log-opts": {"max-size": "5m", "max-file": "2"},
-  "features": {"containerd-snapshotter": false}
-json-file {"max-file":"2","max-size":"5m"} /var/lib/docker/containers/293687c96f103287b216defecd12058637cc45783f6a6033a5ce21a4b59483ac/293687c96f103287b216defecd12058637cc45783f6a6033a5ce21a4b59483ac-json.log
+json-file {"max-file":"2","max-size":"5m"} /var/lib/docker/containers/3fcf53716a668d0aff2f56d746e492b57290b76e39b8e1603c832469435255c2/3fcf53716a668d0aff2f56d746e492b57290b76e39b8e1603c832469435255c2-json.log
 ```
 
 The driver is **json-file**: one file per container, under `/var/lib/docker/containers/`, every line wrapped in a small
@@ -47,26 +67,67 @@ grows until it is removed, or the disk is full. A debug message in a loop can wr
 production incidents with Docker are exactly that. Never rely on the server being set up for you: put the limits in
 your Compose file, where they travel with the project.
 
-| Driver | Keeps | Rotation by default | `docker logs` works |
-|---|---|---|---|
-| `json-file` | JSON lines in a file | **no** (unless the daemon sets it) | yes |
-| `local` | a compact, compressed format | yes (5 files of 20 MB) | yes |
-| `journald`, `syslog` | the machine's own log system | that system's | `journald` only |
-| `awslogs`, `gcplogs`, `fluentd`, ... | sent straight to a log service | the service's | mostly not |
+| Driver | Keeps | Rotation by default |
+|---|---|---|
+| `json-file` | JSON lines in a file | **no** (unless the daemon sets it) |
+| `local` | a compact, compressed format | yes (5 files of 20 MB) |
+| `journald`, `syslog` | the machine's own log system | that system's |
+| `awslogs`, `gcplogs`, `fluentd`, ... | sent straight to a log service | the service's |
+
+`docker logs` works with every one of them. When a driver sends the lines away and cannot read them back, Docker keeps a small
+copy on the machine (5 files of 20 MB, in the `local` format) just for that command.
+
+What does rotation do to the lines? Try it on a chatty container with a very small limit: `local`, two files of 1 MB. It
+writes 200,000 lines, about 6 MB:
+
+```bash run
+docker rm -f chatty
+docker run -d --name chatty --log-driver local --log-opt max-size=1m --log-opt max-file=2 busybox:1.38 \
+  sh -c 'i=1; while [ $i -le 200000 ]; do echo "line $i: the board is fine"; i=$((i+1)); done'
+docker wait chatty
+docker logs chatty | head -1
+docker logs chatty | tail -1
+docker rm -f chatty
+```
+
+```text
+4260d347068ccd9676d4b8a3779d5f55defb6c18ae89050c4ae167ace7237f75
+0
+line 174334: the board is fine
+line 200000: the board is fine
+chatty
+```
+
+The first line you can still read is line 174,334. The oldest lines are gone, the newest are all there, and the disk is safe. That is
+the deal: a limit throws old lines away. A limit of a few files of 10 MB keeps days of a normal service.
+
+In a Compose file the same three settings are a `logging:` key of the service:
+
+```yaml
+    logging:
+      driver: local
+      options:
+        max-size: 1m
+        max-file: "2"
+```
+
+(The number of files is in quotes because Docker wants the option as text.)
 :::
 
 :::step{type=try title="Reading logs"}
 Ask the board for arrivals, tagging the request with an id of your own, and read the API's last lines:
 
 ```bash run
-curl -s -H "X-Request-ID: stn-0001" localhost:8080/api/arrivals >/dev/null
+cd /workspace/16-logs
+curl -s -H "X-Request-ID: stn-0001" localhost:8080/api/arrivals | head -c 70; echo
 docker compose logs api --no-log-prefix | tail -3
 ```
 
 ```text
+{"city":"Varunpur","updated":"00:35:16","served_by":"3fcf53716a66","so
 INFO: stops table ready
 INFO: Application startup complete.
-INFO: GET /api/arrivals 200 1.7 ms id=stn-0001
+INFO: GET /api/arrivals 200 6.4 ms id=stn-0001
 ```
 
 Version 0.9 of the API writes one line per request: method, path, status, time taken, and a **request id** (from the
@@ -89,7 +150,7 @@ The commands you will use every day:
 A **structured log** line is data, not prose: one JSON object per line, with fixed field names.
 
 ```json
-{"time": "2026-12-09T04:51:26", "level": "info", "msg": "request", "method": "GET", "path": "/api/arrivals", "status": 200, "ms": 1.7, "request_id": "stn-0002"}
+{"time": "2026-12-24T00:39:26", "level": "info", "msg": "request", "method": "GET", "path": "/api/arrivals", "status": 200, "ms": 15.3, "request_id": "stn-0002"}
 ```
 
 Every log tool (Loki, Elasticsearch, CloudWatch, and `jq` or Python on your own machine) can filter, count and
@@ -105,35 +166,41 @@ Busboard's API can already write that; `app/main.py` switches with one environme
 :::
 
 :::step{type=task task=json_logs title="Your turn: JSON logs" file="16-logs/compose.yaml" line="55"}
-In `16-logs/compose.yaml`, replace the `json_logs` TODO under `api` with an `environment:` that sets `LOG_FORMAT` to
-`json`. Apply it, send two requests, and read the lines:
+In `16-logs/compose.yaml`, give the API the setting it needs to write JSON, in its environment, where the `json_logs` TODO
+stands. (`db` in the same file shows what an environment looks like in Compose.) Apply it, send two requests, and read the lines:
 
 ```bash run
 cd /workspace/16-logs
-docker compose up -d --wait >/dev/null 2>&1
-curl -s -H "X-Request-ID: stn-0002" localhost:8080/api/arrivals >/dev/null; curl -s -o /dev/null localhost:8080/api/stops
+docker compose up -d --wait 2>&1 | grep -E "Started|rror"
+curl -s -H "X-Request-ID: stn-0002" localhost:8080/api/arrivals | head -c 70; echo
+curl -s localhost:8080/api/stops | head -c 70; echo
 docker compose logs api --no-log-prefix | tail -3
 ```
 
 ```text
-{"time": "2026-12-09T04:51:22", "level": "info", "msg": "Application startup complete."}
-{"time": "2026-12-09T04:51:26", "level": "info", "msg": "request", "method": "GET", "path": "/api/arrivals", "status": 200, "ms": 1.7, "request_id": "stn-0002"}
-{"time": "2026-12-09T04:51:26", "level": "info", "msg": "request", "method": "GET", "path": "/api/stops", "status": 200, "ms": 8.8, "request_id": "f73503bcf3794d6d"}
+ Container busboard-migrate-1 Started
+ Container busboard-api-1 Started
+{"city":"Varunpur","updated":"00:39:26","served_by":"3ca8ffe22a93","so
+[{"route":"1","name":"Railway Station"},{"route":"1","name":"Clock Tow
+{"time": "2026-12-24T00:39:23", "level": "info", "msg": "Application startup complete."}
+{"time": "2026-12-24T00:39:26", "level": "info", "msg": "request", "method": "GET", "path": "/api/arrivals", "status": 200, "ms": 15.3, "request_id": "stn-0002"}
+{"time": "2026-12-24T00:39:26", "level": "info", "msg": "request", "method": "GET", "path": "/api/stops", "status": 200, "ms": 57.1, "request_id": "23c67258fd654a5d"}
 ```
 
 Now a program can answer questions. The station's request, by its id:
 
 ```bash run
+cd /workspace/16-logs
 docker compose logs api --no-log-prefix | grep stn-0002 | python3 -c "import sys,json; l=json.loads(sys.stdin.readline()); print(l['status'], l['ms'], 'ms', l['path'])"
 docker compose logs web --no-log-prefix | grep arrivals | tail -1
 ```
 
 ```text
-200 1.7 ms /api/arrivals
-10.251.0.1 - - [09/Dec/2026:04:51:26 +0000] "GET /api/arrivals HTTP/1.1" 200 563 "-" "curl/8.5.0" "-"
+200 15.3 ms /api/arrivals
+10.251.0.1 - - [24/Dec/2026:00:39:26 +0000] "GET /api/arrivals HTTP/1.1" 200 563 "-" "curl/8.5.0" "-"
 ```
 
-The API took 1.7 ms; nginx's own log shows the same request arriving at 04:51:26. (nginx passes the caller's
+The API took 15.3 ms, and nginx's own log shows the same request in the same second, 00:39:26. (nginx passes the caller's
 `X-Request-ID` header on to the API untouched.)
 
 One honest detail: in development, the first lines of the API's log are still plain text,
@@ -151,44 +218,82 @@ Press **Check**.
 :::
 
 :::step{type=task task=log_rotation title="Your turn: logs with a size limit" file="16-logs/compose.yaml" line="8-9"}
-Give every service the same logging setting, written once. YAML has **anchors**: `&name` labels a block, `*name`
-refers to it, and `<<: *name` merges it into a mapping. Compose ignores any top-level key that starts with `x-`, so
-that is where shared blocks live:
-
-```yaml
-x-logging: &logging
-  logging:
-    driver: local
-    options:
-      max-size: 10m
-      max-file: "3"
-```
-
-Then, in each of the five services (`db`, `cache`, `api`, `feed`, `web`), add the line `<<: *logging`. Replace the
-`log_rotation` TODO with the block above. (`max-file` is in quotes because Docker wants the option as text.) Apply it:
+Five services need the same `logging:` block. Copied five times, it would soon differ in one place. YAML can write a block once
+and use it many times, with an **anchor**: `&name` labels a block, `*name` points to it, and `<<: *name` puts its keys into
+another block. Compose ignores every top-level key that begins with `x-`, so that is where shared blocks live. Here two gates
+share one setting:
 
 ```bash run
-cd /workspace/16-logs
-docker compose up -d --wait >/dev/null 2>&1
-docker inspect -f "{{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}}" busboard-api-1 busboard-db-1
+mkdir -p /tmp/gates && cd /tmp/gates
+cat > compose.yaml <<'END'
+name: gates
+x-gate: &gate
+  image: busybox:1.38
+  environment:
+    CITY: Varunpur
+services:
+  north:
+    <<: *gate
+    command: sh -c 'echo "north gate of $$CITY"'
+  south:
+    <<: *gate
+    command: sh -c 'echo "south gate of $$CITY"'
+END
+docker compose up 2>&1 | grep "gate of"
+docker compose down 2>&1 | grep Removed
 ```
 
 ```text
-local {"max-file":"3","max-size":"10m"}
-local {"max-file":"3","max-size":"10m"}
+south-1  | south gate of Varunpur
+north-1  | north gate of Varunpur
+ Container gates-north-1 Removed
+ Container gates-south-1 Removed
+ Network gates_default Removed
+```
+
+Both services got the image and the environment, and each added its own command. (`$$` is one dollar sign for the container;
+a single one would be filled in by Compose.)
+
+Now `16-logs/compose.yaml`. Every one of the five services (`db`, `cache`, `api`, `feed`, `web`) logs with the `local` driver, and
+keeps at most three files of 10 MB. Write the setting once, where the `log_rotation` TODO stands, and use it five times. Then
+apply it:
+
+```bash run
+cd /workspace/16-logs
+docker compose up -d --wait 2>&1 | grep -E "Started|rror"
+docker inspect -f "{{.Name}} {{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}}" $(docker compose ps -q)
+```
+
+```text
+ Container busboard-cache-1 Started
+ Container busboard-db-1 Started
+ Container busboard-feed-1 Started
+ Container busboard-migrate-1 Started
+ Container busboard-api-1 Started
+ Container busboard-web-1 Started
+/busboard-api-1 local {"max-file":"3","max-size":"10m"}
+/busboard-cache-1 local {"max-file":"3","max-size":"10m"}
+/busboard-db-1 local {"max-file":"3","max-size":"10m"}
+/busboard-feed-1 local {"max-file":"3","max-size":"10m"}
+/busboard-web-1 local {"max-file":"3","max-size":"10m"}
 ```
 
 At most 30 MB of logs per service, compressed, whatever happens. `docker compose logs` works exactly as before. One
 block, five services: change the size once, and every service follows.
 
-The usual slip: **the anchor defined after it is used.** YAML reads top to bottom, so `x-logging: &logging` must come
-before the first `<<: *logging`; otherwise `docker compose config` stops with an error about an unknown anchor.
+The usual slip: **the anchor stands below the place that uses it.** YAML reads from top to bottom, so the shared block must
+come first. With the gates' shared block moved to the end of the file, every command of Compose stops with this error:
+
+```text
+yaml: line 3: unknown anchor 'gate' referenced
+```
 
 Press **Check**.
 :::
 
 :::step{type=history title="From syslog to log streams"}
-The word itself comes from ships. Every watch, an officer wrote the time, the wind, the course and what happened into the ship's log, a record of events in order that nobody could argue with later. Here, a gale hour by hour.
+The word itself comes from ships. Every watch, an officer wrote the time, the wind, the course and what happened into the
+ship's log, a record of events in order that nobody could argue with later. Here, a gale hour by hour.
 
 :::photo{src="/lesson-images/docker/ship-log-hms-nimrod.webp" alt="A page of a ship's log printed in small type: entries by the hour about strong gales, sails reefed and a heavy sea" credit="Samuel Sparshott (died 1851)" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ALog_of_HMS_Nimrod_13-15_January_1827_%281%29.JPG"}
 From the log of HMS Nimrod, a Royal Navy ship of the early 1800s: events in order, with their times.
@@ -213,11 +318,12 @@ kept with a size limit, shipped to a store that can search it.
 :::question
 A teammate's service writes its logs to `/var/log/app.log` inside its container. What goes wrong?
 :::
-- [ ] Nothing: the file works the same
-- [x] `docker logs` shows nothing, the file grows in the container's writable layer with no rotation, and it disappears when the container is replaced
-- [ ] Docker refuses to start the container
+- [ ] Docker refuses to start a container that writes its own log file
+- [x] `docker logs` shows nothing
+- [ ] The file is kept, but `docker logs` shows its lines twice
 :::explain
-Docker only sees standard output and standard error. Point the program's logging there (most frameworks can), or link
+Docker only sees standard output and standard error. The file grows in the container's writable layer, with no limit, and it
+is gone when the container is replaced. Point the program's logging there (most frameworks can), or link
 the log file to `/dev/stdout`, as the official nginx image does.
 :::
 :::
@@ -226,9 +332,9 @@ the log file to `/dev/stdout`, as the official nginx image does.
 :::question
 Why does every log line carry a request id?
 :::
-- [ ] To make lines longer
-- [x] To follow one request through every service it touched (nginx, the API, later a worker), by searching for one value
-- [ ] Docker needs it to rotate logs
+- [ ] Docker needs it to put the lines of several containers in order
+- [ ] It counts the requests, so you see how busy the API is
+- [x] To follow one request through every service
 :::explain
 With five services and thousands of requests a minute, time alone does not tie lines together. An id passed from
 service to service does. Tracing systems (OpenTelemetry) take the same idea further, with timings for every step.
@@ -240,10 +346,10 @@ service to service does. Tracing systems (OpenTelemetry) take the same idea furt
 `log-opts` limits) makes every new container safe, whatever its Compose file says. Changing it affects only containers
 created afterwards.
 
-**Shipping logs off the machine.** A collector container (Fluent Bit, Vector, Promtail, the OpenTelemetry Collector)
+**Shipping logs off the machine.** A collector container (Fluent Bit, Vector, Grafana Alloy, the OpenTelemetry Collector)
 reads the log files, or receives logs from a driver, and sends them to a central store, keeping them after the
-containers and even the machine are gone. Keep a local driver that `docker logs` can read, so the newest lines are
-always at hand.
+containers and even the machine are gone. (Older guides name Promtail. Grafana ended it in March 2026; Alloy took its place.)
+Whatever collects them, `docker logs` still shows the newest lines on the machine itself.
 
 **Levels are a dial.** `debug` in development, `info` in production, `warning` for a noisy library: read the level from
 the environment (`LOG_LEVEL`), like everything else, so you can turn it up during an incident without a new build.

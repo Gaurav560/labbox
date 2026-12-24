@@ -17,92 +17,195 @@ one-off job and prove the backup by restoring it into a scratch database.
 :::
 
 :::step{type=concept title="More than one copy of a service"}
-In Compose, `deploy.replicas` sets how many containers a service runs:
+In Compose, `deploy.replicas` sets how many containers a service runs. Here are three ticket gates, each a tiny web server
+that knows its own name:
 
-```yaml
-  api:
+```bash run
+mkdir -p /tmp/gates && cd /tmp/gates
+cat > compose.yaml <<'END'
+name: gates
+services:
+  gate:
+    image: busybox:1.38
+    init: true
+    command: sh -c "hostname > /tmp/index.html; httpd -f -p 8000 -h /tmp"
     deploy:
-      replicas: 2
+      replicas: 3
+END
+docker compose up -d 2>&1 | grep Started
+docker compose exec gate nslookup -type=a gate | grep -A1 Name
+docker compose down 2>&1 | grep Removed
 ```
 
-Compose names them `busboard-api-1` and `busboard-api-2`, and Docker's DNS answers the service name `api` with
-**both** addresses (chapter 10). nginx, in the web front, looks `api` up when it starts and spreads requests over every
-address it got, in turn (round-robin), skipping one that stops answering. So a second copy needs no change to
-`nginx.conf`.
+```text
+ Container gates-gate-1 Started
+ Container gates-gate-2 Started
+ Container gates-gate-3 Started
+Name:   gate
+Address: 10.251.2.3
+Name:   gate
+Address: 10.251.2.4
+Name:   gate
+Address: 10.251.2.2
+ Container gates-gate-2 Removed
+ Container gates-gate-3 Removed
+ Container gates-gate-1 Removed
+ Network gates_default Removed
+```
+
+Compose numbers the containers, and Docker's DNS answers the one name `gate` with **three** addresses (chapter 10). What happens
+with them is up to the program that asked. nginx, in Busboard's web front, looks `api` up when it starts, and takes every
+address it gets: it passes requests to them in turn (round-robin), and when one does not answer, it tries the next.
+
+How long does it wait before it tries the next? By default up to 60 seconds, far too long for a board. So this chapter's
+`web/nginx.conf` has one new line, `proxy_connect_timeout 1s;`. Measured with one of two copies stopped: 100 of 100 requests
+got their answer, and the slowest took 1.02 seconds. (Without that line, one of them took 38 seconds.)
 
 Two things a replicated service cannot have:
 
-| Setting | Why not |
-|---|---|
-| `container_name:` | two containers cannot share one name |
-| a fixed published port (`ports: ["8080:8080"]`) | two containers cannot publish the same port; publish the front (web) instead |
+| Setting | Why not | What Docker says |
+|---|---|---|
+| `container_name:` | two containers cannot share one name | `can't set container_name and deploy.replicas as container name must be unique` |
+| a fixed published port (`ports: ["8080:8080"]`) | two containers cannot publish the same port; publish the front (web) instead | `Bind for 0.0.0.0:8080 failed: port is already allocated` |
 
 Busboard's API has neither: only `web` is published, exactly so it can stand in front of several copies.
 :::
 
 :::step{type=task task=two_replicas title="Your turn: two copies of the API" file="22-prod-compose/compose.yaml" line="56-58"}
-In `22-prod-compose/compose.yaml`, replace the TODO under `api` with `deploy:` and, under it, `replicas: 2`. Start
-this chapter's Busboard:
+In `22-prod-compose/compose.yaml`, replace the TODO under `api`: the service runs **two** copies. Start this chapter's Busboard:
 
 ```bash run
+docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/22-prod-compose
-docker compose up -d --build --wait 2>&1 | grep -E "api-[12] (Started|Healthy)" | head -4
-docker compose ps --format "{{.Name}} {{.Status}}" | grep api
+docker compose up -d --build --wait 2>&1 | grep -E "Image|api-[12] Healthy|rror"
+docker compose ps --format "table {{.Name}}\t{{.Status}}"
 ```
 
 ```text
- Container busboard-api-1 Started 
- Container busboard-api-2 Started 
- Container busboard-api-1 Healthy 
- Container busboard-api-2 Healthy 
-busboard-api-1 Up 6 seconds (healthy)
-busboard-api-2 Up 6 seconds (healthy)
+ Image busboard-api:1.0 Building
+ Image busboard-feed:2.2 Building
+ Image busboard-api:1.0 Built
+ Image busboard-feed:2.2 Built
+ Container busboard-api-2 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-api-2 Healthy
+ Container busboard-api-1 Healthy
+NAME               STATUS
+busboard-api-1     Up 12 seconds (healthy)
+busboard-api-2     Up 10 seconds (healthy)
+busboard-cache-1   Up 18 seconds (healthy)
+busboard-db-1      Up 19 seconds (healthy)
+busboard-feed-1    Up 14 seconds
+busboard-web-1     Up 2 seconds
 ```
 
 Every answer says which container served it (`served_by`, the container's hostname). Ask through the web front, many
 times:
 
 ```bash run
-for i in $(seq 200); do curl -s localhost:8080/api/arrivals | python3 -c "import sys,json; print(json.load(sys.stdin)['served_by'])"; done | sort | uniq -c
+ask() { for i in $(seq $1); do curl -s localhost:8080/api/arrivals | grep -o '"served_by":"[0-9a-f]*"'; done | sort | uniq -c; }
+echo "20 requests:";  ask 20
+echo "200 requests:"; ask 200
+cd /workspace/22-prod-compose
+echo "nginx workers: $(docker compose exec web ps | grep -c 'worker process')"
+docker compose exec web nslookup -type=a api | grep -A1 Name
 ```
 
 ```text
-    100 07409c7f9588
-    100 83d86b948cec
-```
-
-Exactly half each. (With only 20 requests, this lesson saw 18 and 2: nginx runs one worker process per CPU, 18 on the
-machine this was written on, and each worker keeps its own turn, so a short burst leans towards the first address.
-Over many requests it evens out.) nginx sees both addresses:
-
-```bash run
-docker compose exec web sh -c "nslookup api 127.0.0.11 2>/dev/null | grep -A3 Name"
-```
-
-```text
-Name:	api
+20 requests:
+     18 "served_by":"4de062dd4822"
+      2 "served_by":"849c4b73fa01"
+200 requests:
+    100 "served_by":"4de062dd4822"
+    100 "served_by":"849c4b73fa01"
+nginx workers: 16
+Name:   api
 Address: 10.251.0.6
-Name:	api
+Name:   api
 Address: 10.251.0.5
 ```
 
+200 requests go half to one copy and half to the other. nginx found two addresses behind the name `api` (the last lines), and
+passes requests to them in turn. Then why 18 and 2 for the first twenty? nginx runs one worker process for each CPU it sees, 16 when
+this was written, and every worker counts for itself, beginning with the first address. Twenty requests reach many workers for
+the first time. The more requests come, the more even it gets.
+
 The usual slip: **scaling while web runs.** nginx resolves `api` when it starts. If you add a second API copy to a
-running project, nginx keeps using the one address it knew until it is restarted: `docker compose up -d
+running project, nginx keeps using the one address it knew until you start it again: `docker compose up -d
 --force-recreate web`. Check sends 60 requests through the web front and expects answers from two containers.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Updating a running service"}
-A new release of the API (`docker compose up -d` after the image changed) replaces its containers. What a learner
-should know, honestly:
+A new release of the API (`docker compose up -d` after the image or the file has changed) replaces its containers. Does the board
+notice? Measure it. This asks for arrivals ten times a second while Compose replaces both copies:
 
-- Compose stops the old containers and starts the new ones. With two replicas there is usually a moment when both are
-  being replaced, so it is **not** a guaranteed zero-downtime update.
-- A gentler update by hand: start more copies of the new version, wait for them to be healthy, then remove the old
-  ones (`docker compose up -d --scale api=4 --no-recreate`, then scale back), or replace one container at a time.
-- Real zero-downtime rollouts, with automatic rollback when the new version is unhealthy, are what orchestrators do:
-  Kubernetes' Deployments (the next course) do exactly that, one replica at a time, by default.
+```bash run
+cd /workspace/22-prod-compose
+for i in $(seq 150); do curl -s -m 5 -o /dev/null -w "%{http_code}\n" localhost:8080/api/arrivals; sleep 0.1; done > /tmp/codes.txt &
+sleep 1; docker compose up -d --no-deps --force-recreate --wait api 2>&1 | grep -E "Started|Healthy"
+wait; echo "answers by HTTP code:"; sort /tmp/codes.txt | uniq -c
+```
+
+```text
+ Container busboard-api-1 Started
+ Container busboard-api-2 Started
+ Container busboard-api-1 Healthy
+ Container busboard-api-2 Healthy
+answers by HTTP code:
+    112 200
+     37 502
+      1 504
+```
+
+`502` and `504` are what nginx says when none of its copies answers. Compose replaced both copies at nearly the same moment, and
+until the new ones listened, there was nobody to ask. (Your numbers will differ: the longer a program needs to start, the more
+requests fail.) The board asks again five seconds later, so a passenger hardly notices. In a shop at noon, somebody could not pay.
+
+You can do it more gently by hand: first the new copies, then the old ones away. Measure again:
+
+```bash run
+cd /workspace/22-prod-compose
+old=$(docker compose ps -q api)
+for i in $(seq 250); do curl -s -m 5 -o /dev/null -w "%{http_code}\n" localhost:8080/api/arrivals; sleep 0.1; done > /tmp/codes.txt &
+sleep 1; docker compose up -d --no-deps --no-recreate --scale api=4 --wait api 2>&1 | grep Started
+docker compose exec web nginx -s reload
+sleep 1; docker stop $old; docker compose exec web nginx -s reload; docker rm $old
+wait; echo "answers by HTTP code:"; sort /tmp/codes.txt | uniq -c
+docker compose down 2>&1 | grep -c Removed
+docker compose up -d --wait 2>&1 | grep -E "api-[12] Healthy|rror"
+```
+
+```text
+ Container busboard-api-3 Started
+ Container busboard-api-4 Started
+2026/12/24 01:42:26 [notice] 111#111: signal process started
+8586713fedf66e969b1370daefdfae65f6a761c625418936c093c0da31e0056a
+276722743bd83bfab204cb8a01bbd6802bbd69f2ac55639d264919edc90ea951
+2026/12/24 01:42:30 [notice] 133#133: signal process started
+8586713fedf66e969b1370daefdfae65f6a761c625418936c093c0da31e0056a
+276722743bd83bfab204cb8a01bbd6802bbd69f2ac55639d264919edc90ea951
+answers by HTTP code:
+    250 200
+8
+ Container busboard-api-1 Healthy
+ Container busboard-api-2 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-api-2 Healthy
+```
+
+1. `--scale api=4` asks for four copies, and `--no-recreate` leaves the two old ones alone. So two new ones start beside them, and
+   `--wait` waits until they are healthy. After a `docker compose build`, the new ones would have the new version.
+2. `nginx -s reload` makes nginx read its configuration again and look `api` up again. Now it knows all four. Without this step the
+   new copies would never get a request.
+3. The two old copies finish what they are doing and stop (chapter 7). A second reload makes nginx forget their addresses, and
+   `docker rm` removes them.
+
+Not one request failed. (The last two lines start Busboard afresh, only so that the copies have the numbers 1 and 2 again.)
+
+This is what an orchestrator such as Kubernetes does for you: it replaces a few copies at a time, a quarter of them by default, and
+waits until the new ones are ready.
 
 Compose's honest strength on one server: the same file, the same images by digest (chapter 20), restarts, health,
 limits and logs. Its honest limit: one machine, and simple updates.
@@ -125,31 +228,98 @@ For Postgres, the safest backup of a running database is its own dump tool, `pg_
 database, taken while it keeps working (copying the data files of a running database can give a broken copy). With
 `-Fc` it writes a compressed archive that `pg_restore` can read.
 
-Large organisations still keep backups on tape, in robotic libraries like this one: a copy on another kind of storage, often in another building, survives what destroys the original.
+Here is the whole life of a backup, with a small database of room keys. It is dumped, then an accident happens, and then the dump
+goes into a **new** Postgres that has never seen the keys:
+
+```bash run
+docker rm -f keys keys-test
+docker run -d --name keys -e POSTGRES_PASSWORD=scratch postgres:19-alpine
+for i in $(seq 60); do docker exec keys pg_isready -h 127.0.0.1 && break; sleep 1; done
+docker exec keys psql -U postgres -c "CREATE TABLE keys (room int)" -c "INSERT INTO keys VALUES (101), (102), (201)"
+mkdir -p /tmp/keys && cd /tmp/keys
+docker exec keys pg_dump -U postgres -Fc postgres > monday.dump; ls -l
+docker exec keys psql -U postgres -c "DROP TABLE keys"
+echo "== into a new Postgres:"
+docker run -d --name keys-test -e POSTGRES_PASSWORD=scratch postgres:19-alpine
+for i in $(seq 60); do docker exec keys-test pg_isready -h 127.0.0.1 && break; sleep 1; done
+docker cp monday.dump keys-test:/tmp/restore.dump
+docker exec keys-test pg_restore -U postgres -d postgres /tmp/restore.dump
+echo "restored: $(docker exec keys-test psql -U postgres -tAc 'SELECT count(*) FROM keys') keys"
+docker rm -f keys keys-test
+```
+
+```text
+3fb81185e6d1002bcae56cca49545e244e2d80c92b4f43720279707879104792
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - accepting connections
+CREATE TABLE
+INSERT 0 3
+total 4
+-rw-r--r-- 1 learner learner 1477 Dec 24 01:43 monday.dump
+DROP TABLE
+== into a new Postgres:
+273fade92b421eb6a13289ed9f6693ab2a96458406d3c0b479389ff97eaf0a80
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - accepting connections
+Successfully copied 1.48kB (transferred 3.07kB) to keys-test:/tmp/restore.dump
+restored: 3 keys
+keys
+keys-test
+```
+
+`docker cp` copies a file into a container. The loop waits until the server answers over the network address, as in chapter 12.
+`psql -tAc` prints only the value.
+
+Large organisations still keep backups on tape, in robotic libraries like this one: a copy on another kind of storage, often in
+another building, survives what destroys the original.
 
 :::photo{src="/lesson-images/docker/tape-library-robot.webp" alt="A narrow aisle inside a tape library, walls of tape cartridges on both sides and a robotic arm on a column between them" credit="D Coetzee" license="CC0" source="https://commons.wikimedia.org/wiki/File%3ARobotic_arm_in_StorageTek_tape_library_at_NERSC.jpg"}
 Inside a StorageTek tape library at NERSC: a robot fetches backup tapes from walls of cartridges.
 :::
 
-In Compose, a backup is one more one-off job, kept out of normal starts with a profile (chapter 14):
+In Compose, a backup is one more one-off job, kept out of normal starts with a profile (chapter 14). Here is such a job for the
+gates. It writes a list into a folder of this machine:
 
-```yaml
-  backup:
-    image: postgres:19-alpine
+```bash run
+mkdir -p /tmp/gates/lists && cd /tmp/gates
+cat > compose.yaml <<'END'
+name: gates
+services:
+  gate:
+    image: busybox:1.38
+    command: sleep 1000
+  list:
+    image: busybox:1.38
     profiles: [ops]
     user: "1000"
-    command: ["sh", "-c", "pg_dump -h db -U postgres -Fc -f /backups/busboard-$$(date +%Y%m%d-%H%M%S).dump postgres && ls -l /backups"]
-    environment:
-      PGPASSWORD: busboard
+    command: ["sh", "-c", "echo 'gate 3 is closed' > /lists/gates-$$(date +%Y%m%d-%H%M%S).txt && ls -l /lists"]
     volumes:
-      - ./backups:/backups
-    depends_on:
-      db: { condition: service_healthy }
+      - ./lists:/lists
+END
+docker compose config --services
+docker compose --profile ops run --rm list
+docker compose down 2>&1 | grep Removed
 ```
 
-`user: "1000"` writes the file as you, not as root, so you can move or delete it. `$$(date ...)` names each file by
-its time (the doubled `$` again, so Compose leaves it to the shell). Run it with
-`docker compose --profile ops run --rm backup`; on the depot's server, a timer would run it every night.
+```text
+gate
+[+] run 2/2
+ ✔ Network gates_default                 Created  0.1s
+ ✔ Container gates-list-run-e16bd0fad2d8 Created  0.2s
+total 4
+-rw-r--r--    1 1000     root            17 Dec 24 01:43 gates-20261224-014353.txt
+ Network gates_default Removed
+```
+
+`config --services` shows only `gate`: a normal start leaves the job out. `user: "1000"` writes the file as you, not as root, so
+you can move or delete it. `$$(date ...)` names each file by its time (the doubled `$` again, so that Compose leaves it to the
+shell). `run --rm` starts the job once and removes its container; on the depot's server, a timer would do that every night.
 
 A backup only on the same server protects against mistakes, not against losing the server. The usual rule, from
 photography: **3 copies, on 2 kinds of storage, 1 somewhere else**. The next step after this chapter is copying
@@ -157,50 +327,73 @@ photography: **3 copies, on 2 kinds of storage, 1 somewhere else**. The next ste
 :::
 
 :::step{type=task task=backup_restore title="Your turn: a backup, proven" file="22-prod-compose/restore.sh" line="1-3"}
-1. In `22-prod-compose/compose.yaml`, replace the `backup_restore` TODO with the `backup` service above, and run it:
+Two parts: the job that makes a backup, and the script that proves it.
+
+**The job.** In `22-prod-compose/compose.yaml`, replace the `backup_restore` TODO with a service `backup`, a job like the gates'
+`list`:
+
+- it runs `postgres:19-alpine` as user 1000, belongs to the profile `ops`, and starts only when `db` is healthy;
+- it dumps the database `postgres` of `db` in the `-Fc` form into the folder `backups` next to the Compose file. The file's name is
+  `busboard-DATE-TIME.dump`.
+
+From another container, `pg_dump` needs to know where to go: `-h db -U postgres`. It takes the name of the file with `-f`, and the
+password (`busboard`) from the environment variable `PGPASSWORD`. Run the job:
 
 ```bash run
 cd /workspace/22-prod-compose
-docker compose --profile ops run --rm backup 2>&1 | tail -2
+docker compose --profile ops run --rm backup 2>&1 | grep -vE "Container|Network"
+ls -l backups
 ```
 
 ```text
 total 4
--rw-r--r--    1 1000     root          3270 Dec  9 15:28 busboard-20261209-152858.dump
+-rw-r--r--    1 1000     root          3271 Dec 24 01:43 busboard-20261224-014357.dump
+total 4
+-rw-r--r-- 1 learner root 3271 Dec 24 01:43 busboard-20261224-014357.dump
 ```
 
-2. In `22-prod-compose/restore.sh`, replace the TODO lines with a script that proves the newest dump restores. Every
-   piece is a command you know:
+The first list comes from the job, if yours ends with `ls -l` like the gates' job. The second is your own look at the same file: the
+owner is number 1000 in there, and here that number has your name, `learner`.
 
-```bash
-set -e
-dump=$(ls -t backups/*.dump | head -1)
-docker rm -f restore-test >/dev/null 2>&1 || true
-docker run -d --name restore-test -e POSTGRES_PASSWORD=scratch postgres:19-alpine >/dev/null
-until docker exec restore-test pg_isready -U postgres -q; do sleep 1; done; sleep 2
-docker cp "$dump" restore-test:/tmp/restore.dump
-docker exec restore-test pg_restore -U postgres -d postgres /tmp/restore.dump
-echo "backup $dump"
-echo "live:     $(docker exec busboard-db-1 psql -U postgres -tAc 'SELECT count(*) FROM stops') stops"
-echo "restored: $(docker exec restore-test psql -U postgres -tAc 'SELECT count(*) FROM stops') stops"
-docker rm -f restore-test >/dev/null
-```
+**The proof.** `22-prod-compose/restore.sh` takes the newest dump and does with it what you saw with the keys:
 
-`docker cp` copies a file into a container; `set -e` stops the script at the first failing command, so a broken
-dump cannot pass quietly. Run it:
+1. it starts a fresh Postgres in a container named `restore-test`, and waits until it is ready;
+2. it copies the newest file of `backups/` into it and restores it (`ls -t backups/*.dump` lists the newest first);
+3. it prints how many stops the live database has (container `busboard-db-1`, table `stops`) and how many came back, in two lines:
+   `live: N stops` and `restored: N stops`;
+4. it removes `restore-test`.
+
+Begin the script with `set -e`: it then stops at the first command that fails, so a broken dump cannot pass quietly. And it has to
+work a second time, too. Run it:
 
 ```bash run
+cd /workspace/22-prod-compose
 bash restore.sh
 ```
 
 ```text
-backup backups/busboard-20261209-152858.dump
+c5ec4931cab384ab59651d67134cca882556c36a3806301b080803d4b4dc0b03
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - no response
+127.0.0.1:5432 - accepting connections
+Successfully copied 3.27kB (transferred 5.12kB) to restore-test:/tmp/restore.dump
+backup backups/busboard-20261224-014357.dump
 live:     6 stops
 restored: 6 stops
+restore-test
 ```
 
-The backup restores into a database that never saw Busboard, with the same six stops. Check restores your newest dump
-itself, compares the counts, and runs your `restore.sh`.
+The backup restores into a database that never saw Busboard, with the same six stops. Check runs your job once more, restores that
+dump itself, compares the counts, and runs your `restore.sh`.
+
+The usual slip: **no wait before the restore.** A new Postgres needs some seconds. A `pg_restore` that comes too early finds
+nobody:
+
+```text
+pg_restore: error: connection to server on socket "/run/postgresql/.s.PGSQL.5432" failed: No such file or directory
+        Is the server running locally and accepting connections on that socket?
+```
 
 Press **Check**.
 :::
@@ -209,12 +402,12 @@ Press **Check**.
 :::question
 Why is the web front published on port 8080, and not the API?
 :::
-- [ ] nginx is faster than the API
-- [x] Two API copies cannot publish the same port; one published front spreads requests over however many copies run behind it
-- [ ] The API cannot listen on 8080
+- [ ] nginx answers faster than Python, so it has to stand in front
+- [x] Two containers cannot publish the same port
+- [ ] The API listens on another port inside its container
 :::explain
-That is the shape of almost every production service: one published entry point (a reverse proxy or load balancer),
-many private copies behind it.
+One published front spreads the requests over however many copies run behind it. That is the shape of almost every production
+service: one published entry point (a reverse proxy or load balancer), many private copies behind it.
 :::
 :::
 
@@ -222,11 +415,12 @@ many private copies behind it.
 :::question
 Your nightly backup job has run for a year without errors. Are your backups good?
 :::
-- [ ] Yes: no errors means good backups
-- [x] You do not know until you restore one: test restores, automatically and regularly, compare what comes back, and keep copies off the machine
-- [ ] Only if the files are large
+- [x] You cannot know yet
+- [ ] Yes, because a job that fails would have said so
+- [ ] Yes, if the files grow a little every night
 :::explain
-GitLab's backup jobs "ran" too. Make the restore test part of the schedule, and alert on it, the same as the backup.
+You know it when you have restored one. GitLab's backup jobs "ran", too. Test restores automatically and regularly, compare what
+comes back, and keep copies off the machine. Make the restore test part of the schedule, and let it raise an alarm like the backup.
 :::
 :::
 
@@ -241,8 +435,8 @@ prefer a pipeline step they can see.
 **Secrets on the server.** The `secrets/feed_token.txt` file is created on the server from a secret store, with tight
 permissions, never copied from a laptop.
 
-**When to move on.** Several servers, automatic rescheduling when one dies, rolling updates with rollback, autoscaling:
-that is the point where a team moves from Compose to Kubernetes. The images, health checks, limits, secrets and logs
+**When to move on.** Several servers, a new home for the containers when one server dies, updates copy by copy that wait until each
+new one is ready, more copies when the load grows: that is the point where a team moves from Compose to Kubernetes. The images, health checks, limits, secrets and logs
 you built carry over unchanged.
 :::
 

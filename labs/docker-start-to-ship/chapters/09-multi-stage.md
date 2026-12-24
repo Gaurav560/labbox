@@ -1,12 +1,12 @@
-:::step{type=story title="A 1.18 GB arrivals board"}
+:::step{type=story title="A 1.17 GB arrivals board"}
 A new developer joined the Busboard team and changed the Dockerfile. A package would not install on the slim image,
 an old guide said "use the full `python` image", and it worked. They also added the tests and their tools (pytest)
 to the image, so the tests could run anywhere.
 
-Version 0.5 now weighs **1.18 GB**. Every display in the city downloads 1.18 GB to show six lines of arrivals. The
-image carries a C compiler that the board never uses, and test tools that have no business on a railway station's
-screen. Every extra program in an image is also something an attacker can use, and something a security scanner
-will flag (chapter 19).
+Version 0.5 now takes **1.17 GB** of disk, and more than 400 MB of it must be downloaded, on every display in the city,
+to show six lines of arrivals. The image carries a C compiler that the board never uses, and test tools that have no
+business on a railway station's screen. Every extra program in an image is also something an attacker can use, and
+something a security scanner will flag (chapter 19).
 
 The developer had two good reasons (a compiler to build packages, tests to check every build) and one bad result.
 **Multi-stage builds** keep both reasons and drop the result: build with every tool you need, test, and ship only
@@ -20,32 +20,52 @@ that runs the tests inside the build, and a slim runtime that ships only what ru
 
 :::step{type=try title="Weigh the single-stage image" file="09-multi-stage/Dockerfile" line="6-16"}
 Open `09-multi-stage/Dockerfile`: one stage on `python:3.15`, installing both `requirements.txt` and
-`requirements-dev.txt` (pytest and httpx, which the tests need). Build it as `0.5-fat`. The full Python image is a 405
-MB download, so this takes a minute the first time:
+`requirements-dev.txt` (pytest, and httpx2, the web client the tests use). Build it as `0.5-fat`. The full Python image is a
+420 MB download, so the build takes about a minute the first time:
 
 ```bash run
 cd /workspace/09-multi-stage
-time docker build -q -t busboard-api:0.5-fat . >/dev/null
-docker images --format "table {{.Repository}}:{{.Tag}}\t{{.Size}}" | grep -E "python|busboard"
+time docker build --progress=plain -t busboard-api:0.5-fat . 2>&1 | grep -E "^#[0-9]+ (\[stage|DONE)"
+docker images --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | grep 0.5-fat
 ```
 
 ```text
-real	0m50.477s
-busboard-api:0.5-fat   1.18GB
+#1 DONE 0.1s
+#2 DONE 0.8s
+#3 DONE 0.1s
+#4 [stage-0 1/5] FROM docker.io/library/python:3.15@sha256:df4a11766eb1fc814c2c6ee97f40f2b1344721187b8ba625cd4339577823c1c3
+#5 DONE 0.5s
+#4 [stage-0 1/5] FROM docker.io/library/python:3.15@sha256:df4a11766eb1fc814c2c6ee97f40f2b1344721187b8ba625cd4339577823c1c3
+#4 DONE 19.0s
+#6 [stage-0 2/5] WORKDIR /app
+#6 DONE 0.2s
+#7 [stage-0 3/5] COPY requirements.txt requirements-dev.txt ./
+#7 DONE 0.3s
+#8 [stage-0 4/5] RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt -r requirements-dev.txt
+#8 DONE 16.0s
+#9 [stage-0 5/5] COPY . .
+#9 DONE 0.3s
+#10 DONE 7.8s
+
+real    0m46.009s
+user    0m0.148s
+sys     0m0.070s
+busboard-api:0.5-fat  1.17GB
 ```
 
-**1.18 GB**, against 175 MB for chapter 5's image on the slim base. What is in it that the board does not need?
+**1.17 GB**, against 151 MB for chapter 8's image on the slim base. What is in it that the board does not need?
 
 ```bash run
-docker run --rm busboard-api:0.5-fat sh -c "command -v gcc make; python -c \"import pytest; print(pytest.__version__)\""
+docker run --rm busboard-api:0.5-fat sh -c "command -v gcc; command -v make; python -m pytest --version"
 ```
 
 ```text
 /usr/bin/gcc
-9.2.0
+/usr/bin/make
+pytest 9.2.0
 ```
 
-A C compiler, and pytest 9.2.0. The full `python` image is Debian with the tools for building software: compilers,
+A C compiler, `make`, and pytest 9.2.0. The full `python` image is Debian with the tools for building software: compilers,
 headers for many libraries, version control. Those are exactly what you need to **build** some Python packages, and
 nothing you need to **run** Busboard.
 :::
@@ -53,36 +73,135 @@ nothing you need to **run** Busboard.
 :::step{type=concept title="Stages"}
 A Dockerfile can have several `FROM` lines. Each one starts a new **stage**: a separate image being built, with its
 own base. A stage can be named with `AS`, and a later stage can copy files out of an earlier one with
-`COPY --from=NAME`:
+`COPY --from=NAME`.
 
-```dockerfile
-FROM python:3.15 AS builder          # stage 1: every tool
-RUN python -m venv /opt/venv
-...
+Here is a small one. The first stage uses Python to write a timetable. The second stage is `busybox`, about 4 MB, and
+takes only the finished file:
 
-FROM python:3.15-slim AS runtime     # stage 2: a fresh, small base
-COPY --from=builder /opt/venv /opt/venv
+```bash run
+mkdir -p /tmp/timetable && cd /tmp/timetable
+cat > Dockerfile <<'END'
+FROM python:3.15-slim AS printer
+RUN python -c "for hour in range(6, 10): print(f'{hour:02}:15 Airport')" > /timetable.txt
+
+FROM busybox:1.38
+COPY --from=printer /timetable.txt /timetable.txt
+CMD ["cat", "/timetable.txt"]
+END
+docker build -q -t timetable:1 .
+docker run --rm timetable:1
+docker images --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | grep timetable
+docker run --rm timetable:1 python --version
 ```
 
-The image you get is **the last stage**. Everything else (the full Python image, the compiler, pip's work) stays
-behind in the builder stage and is never shipped. Only what you copy across arrives.
+```text
+sha256:b0597d33b7e3e6def98415ae96aec6ca4fd07d2c4fe721574649e8f8cf9dde02
+06:15 Airport
+07:15 Airport
+08:15 Airport
+09:15 Airport
+timetable:1  4.44MB
+docker: Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "python": executable file not found in $PATH
 
-Rockets have worked this way since the 1960s. A Saturn V's huge first stage burned for less than three minutes, did its job, and fell away; only what sat on top went on to the Moon. The builder stage is your first stage.
+Run 'docker run --help' for more information
+```
+
+The image you get is **the last stage**. Python wrote the file, and there is no Python in the image. Everything else stays
+behind in the first stage and is never shipped. Only what you copy across arrives.
+
+Big rockets work this way. A Saturn V's huge first stage burned for less than three minutes, did its job, and fell away;
+only what sat on top went on to the Moon. The builder stage is your first stage.
 
 :::photo{src="/lesson-images/docker/saturn-v-stage-separation.webp" alt="A Saturn V rocket high in a dark blue sky, its upper stages flying on with a bright flame while the spent first stage falls away below" credit="NASA" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AApollo_11_first_stage_separation.jpg"}
 Apollo 11's Saturn V dropping its first stage, 16 July 1969, filmed from an aircraft.
 :::
 
-What to copy across: a **virtual environment** (`python -m venv /opt/venv`) is a folder with its own `python` and
-`site-packages`, holding exactly the installed packages. Put `/opt/venv/bin` first on the `PATH` (`ENV
-PATH=/opt/venv/bin:$PATH`) and `pip install` fills it; copy the folder and the packages come with it. Both stages use
-the official Python 3.15 build in `/usr/local`, so the environment works in either.
+:::
 
-Two more things make stages powerful:
+:::step{type=try title="Carry installed packages across"}
+A file is easy to copy. But what do you copy when `pip` has installed packages? They would lie in many places under
+`/usr/local`. The answer is a **virtual environment**: a folder with its own `python` and its own `site-packages`, which
+holds exactly the packages you install into it. Copy the folder, and the packages come with it.
+
+`python -m venv FOLDER` makes one. Its programs are in `FOLDER/bin`; when that folder stands first on the `PATH`, `pip`
+and `python` are the environment's own. Here is one with a single small package, `six`:
+
+```bash run
+mkdir -p /tmp/tools && cd /tmp/tools
+cat > Dockerfile <<'END'
+FROM python:3.15-slim AS maker
+RUN python -m venv /opt/tools
+ENV PATH=/opt/tools/bin:$PATH
+RUN pip install -q six==1.17.0
+
+FROM python:3.15-slim
+COPY --from=maker /opt/tools /opt/tools
+END
+docker build -q -t tools:1 .
+echo "the environment's python:"; docker run --rm tools:1 /opt/tools/bin/python -c "import six; print(six.__version__)"
+echo "the image's python:";       docker run --rm tools:1 python -c "import six" 2>&1 | tail -1
+```
+
+```text
+sha256:559667c68d58ebff617408ad8a10d2fbf79a6191ee09025a62ce759647da4932
+the environment's python:
+1.17.0
+the image's python:
+ModuleNotFoundError: No module named 'six'
+```
+
+The package arrived, but plain `python` does not see it. The reason is the `PATH`: an `ENV` line belongs to its own stage
+and **does not carry over** to the next one. A final stage that should use the environment sets the `PATH` again.
+
+Two rules for this trick:
+
+- the environment must live at **the same path** in both stages, because it remembers its own path;
+- both stages need the same Python. `python:3.15` and `python:3.15-slim` have the same official build in `/usr/local`, so
+  an environment made in the full image works in the slim one.
+:::
+
+:::step{type=try title="A stage that only checks"}
+A stage does not have to end up in the image at all. It can be there just to say no. This adds a stage `check` to the
+timetable, between the two others, with one `RUN` line. It prints the number of buses, then tests that it is 4:
+
+```bash run
+cd /tmp/timetable
+cat > Dockerfile <<'END'
+FROM python:3.15-slim AS printer
+RUN python -c "for hour in range(6, 10): print(f'{hour:02}:15 Airport')" > /timetable.txt
+
+FROM printer AS check
+RUN wc -l /timetable.txt; [ "$(wc -l < /timetable.txt)" = 4 ]
+
+FROM busybox:1.38
+COPY --from=printer /timetable.txt /timetable.txt
+CMD ["cat", "/timetable.txt"]
+END
+docker build --progress=plain --target check . 2>&1 | grep -E "^#.* [0-9] /timetable.txt$|^ERROR"
+sed -i "s/range(6, 10)/range(6, 9)/" Dockerfile
+docker build --progress=plain --target check . 2>&1 | grep -E "^#.* [0-9] /timetable.txt$|^ERROR"
+echo "and a normal build:"; docker build --progress=plain -t timetable:1 . 2>&1 | grep -E "^#[0-9]+ (\[[a-z0-9-]+ [1-9]|ERROR)"
+```
+
+```text
+#6 1.129 4 /timetable.txt
+#6 0.911 3 /timetable.txt
+ERROR: failed to build: failed to solve: process "/bin/sh -c wc -l /timetable.txt; [ \"$(wc -l < /timetable.txt)\" = 4 ]" did not complete successfully: exit code: 1
+and a normal build:
+#5 [printer 1/2] FROM docker.io/library/python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
+#6 [printer 2/2] RUN python -c "for hour in range(6, 9): print(f'{hour:02}:15 Airport')" > /timetable.txt
+#7 [stage-2 1/2] FROM docker.io/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+#8 [stage-2 2/2] COPY --from=printer /timetable.txt /timetable.txt
+```
+
+`--target check` builds that stage and what it needs, and stops there. The first time there were four buses. Then the
+range was made one shorter: three buses, the command ended with exit code 1, and **a `RUN` line that fails stops the
+build**. The last build is the normal one. It never ran the check, because BuildKit builds only the stages that the last
+stage needs.
 
 | Feature | Command | Use |
 |---|---|---|
-| build one stage | `docker build --target test .` | run the tests, or build a debug image, without building the rest |
+| build one stage | `docker build --target NAME .` | run the tests, or build a debug image, without building the rest |
 | BuildKit skips unused stages | a plain `docker build .` builds only the stages the last stage needs | the test stage costs nothing in a normal build |
 
 So a single Dockerfile can describe how to build, how to test and how to run, and each command builds only what it
@@ -107,53 +226,71 @@ builds let one Dockerfile say both.
 :::
 
 :::step{type=task task=small_image title="Your turn: a builder and a slim runtime" file="09-multi-stage/Dockerfile" line="1-16"}
-Rewrite `09-multi-stage/Dockerfile` into two stages (the test stage comes in the next task):
+Rewrite `09-multi-stage/Dockerfile` in two stages (the test stage comes in the next task):
 
-1. **builder**, `FROM python:3.15 AS builder`: create a virtual environment at `/opt/venv`, put `/opt/venv/bin` first
-   on the `PATH`, copy `requirements.txt` and install it (keep the pip cache mount from chapter 6).
-2. **runtime**, `FROM python:3.15-slim AS runtime`: copy `/opt/venv` from the builder, put it on the `PATH` again (an
-   `ENV` does not carry over between stages), work in `/app`, copy only the `app/` folder, then the `ENV` defaults,
-   the `ARG VERSION`, `LABEL` and `ENV BUSBOARD_VERSION`, `EXPOSE` and `CMD` from chapter 8.
+1. **`builder`**, on the full `python:3.15`. It installs `requirements.txt`, and nothing else, into a virtual environment
+   at `/opt/venv`. Keep the cache mount for pip from chapter 6.
+2. **`runtime`**, on `python:3.15-slim`. It works in `/app`, as before. It gets the finished environment from the builder,
+   and from your folder only `app/`: no tests, no requirement files. What describes the image stays as it was in chapter 8:
+   the two defaults, the version in its label and its variable, `EXPOSE` and `CMD`. All of that belongs in this stage.
 
-Delete the `small_image` TODO. Build version 0.5.0 and compare:
+Delete the `small_image` TODO. Build version 0.5.0 and look at the result:
 
 ```bash run
 cd /workspace/09-multi-stage
-time docker build -q --build-arg VERSION=0.5.0 -t busboard-api:0.5 . >/dev/null
-docker images --format "table {{.Repository}}:{{.Tag}}\t{{.Size}}" | grep busboard-api:0.5
-docker run --rm busboard-api:0.5 sh -c "command -v gcc || echo no gcc; python -c \"import pytest\" 2>&1 | tail -1; ls /app; which python uvicorn"
+time docker build --progress=plain --build-arg VERSION=0.5.0 -t busboard-api:0.5 . 2>&1 | grep -E "^#[0-9]+ (\[[a-z]+ [1-9]|ERROR)"
+docker images --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | grep busboard-api:0.5
+docker run --rm busboard-api:0.5 sh -c "command -v gcc || echo no gcc; ls /app; which python uvicorn; python -m pytest --version"
 ```
 
 ```text
-real	0m8.292s
-busboard-api:0.5       178MB
-busboard-api:0.5-fat   1.18GB
+#5 [builder 1/4] FROM docker.io/library/python:3.15@sha256:df4a11766eb1fc814c2c6ee97f40f2b1344721187b8ba625cd4339577823c1c3
+#6 [runtime 1/4] FROM docker.io/library/python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
+#8 [builder 2/4] RUN python -m venv /opt/venv
+#9 [builder 3/4] COPY requirements.txt .
+#10 [builder 4/4] RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
+#11 [runtime 2/4] COPY --from=builder /opt/venv /opt/venv
+#12 [runtime 3/4] WORKDIR /app
+#13 [runtime 4/4] COPY app/ ./app/
+
+real    0m18.398s
+user    0m0.097s
+sys     0m0.060s
+busboard-api:0.5  154MB
+busboard-api:0.5-fat  1.17GB
 no gcc
-ModuleNotFoundError: No module named 'pytest'
 app
 /opt/venv/bin/python
 /opt/venv/bin/uvicorn
+/opt/venv/bin/python: No module named pytest
 ```
 
-**178 MB instead of 1.18 GB**: 85% smaller, no compiler, no pytest, only `app/` in `/app`, and `python` and `uvicorn`
-come from the virtual environment. Check that it still works:
+**154 MB instead of 1.17 GB**: 87% smaller, no compiler, no pytest, only `app/` in `/app`, and `python` and `uvicorn`
+come from the virtual environment. Check that it still works. (The first line removes a container of an earlier chapter that
+still holds port 8080.)
 
 ```bash run
-docker run -d --name api-05 -p 8080:8080 busboard-api:0.5 >/dev/null; sleep 2
-curl -s localhost:8080/health; echo; curl -s localhost:8080/version; echo; docker rm -f api-05 >/dev/null
+docker ps -q --filter publish=8080 | xargs -r docker rm -f
+docker rm -f api-05
+docker run -d --name api-05 -p 8080:8080 busboard-api:0.5
+curl -s --retry 5 --retry-all-errors localhost:8080/health; echo
+curl -s localhost:8080/version; echo
+docker rm -f api-05
 ```
 
 ```text
+66815171cd51472f3de9dca6485158f417aa4ab9bf8887885b8df112410f3522
 {"status":"ok"}
 {"version":"0.5.0"}
+api-05
 ```
 
 The usual slips:
 
-- **`uvicorn: executable file not found`** when the container starts: the runtime stage has no `ENV
-  PATH=/opt/venv/bin:$PATH`, so it looks for `uvicorn` in the wrong places.
-- **`COPY --from=builder`** to a different path than `/opt/venv`. A virtual environment remembers its own path; it
-  must live at the same path in both stages.
+- **`exec: "uvicorn": executable file not found in $PATH`** when the container starts: the last stage does not have the
+  environment's `bin` folder on its `PATH`. The first stage's `ENV` does not count here.
+- **The environment lands in another folder.** Then its programs do not start: the first line of `/opt/venv/bin/uvicorn`
+  names the `python` of the folder where it was made.
 
 Press **Check**.
 :::
@@ -163,114 +300,164 @@ Open `09-multi-stage/tests/test_arrivals.py`: three tests that start Busboard's 
 `TestClient` and check `/health`, that all six routes are on the board, and that the next bus always comes before the
 one after.
 
-Add a **test** stage between the builder and the runtime:
+Add a stage named **`test`** between the builder and the runtime. It starts from the builder, because everything the program
+needs is installed there already. Give it what is still missing:
 
-1. `FROM builder AS test` (it starts from everything the builder made);
-2. work in `/app`, copy `requirements-dev.txt` and install it (with the cache mount);
-3. copy the whole folder (code and tests);
-4. set `BOARD_REFRESH_S=5` (the app needs it to start, and the builder stage has no `ENV` defaults);
-5. `RUN pytest -q`.
+- the packages of `requirements-dev.txt` (with the cache mount);
+- the whole folder in `/app`, code and tests;
+- a value for `BOARD_REFRESH_S`, `5` for example: without one the program refuses to start, and the builder has no defaults.
 
-Delete the `test_stage` TODO. Run only the test stage:
+Its last line runs `pytest -q`. When a test fails, pytest ends with exit code 1, and you have just seen what a build does
+then. Delete the `test_stage` TODO. Build only the test stage:
 
 ```bash run
 cd /workspace/09-multi-stage
-docker build --progress=plain --target test . 2>&1 | grep -E "^#[0-9]+ \[|pytest -q|passed|failed" | grep -v "^#[0-9]* \[internal\]"
+docker build --progress=plain --target test . 2>&1 | grep -E "^#[0-9]+ (\[[a-z]+ [1-9]|ERROR)|passed|failed"
 ```
 
 ```text
-#4 [builder 1/4] FROM docker.io/library/python:3.15@sha256:53c23e1694e2079144ccbbf3906a1a0738c9ee86afbd16cf82196aa4275f2a5e
-#6 [builder 2/4] RUN python -m venv /opt/venv
-#7 [builder 3/4] COPY requirements.txt .
+#4 [builder 1/4] FROM docker.io/library/python:3.15@sha256:df4a11766eb1fc814c2c6ee97f40f2b1344721187b8ba625cd4339577823c1c3
+#6 [builder 3/4] COPY requirements.txt .
+#7 [builder 2/4] RUN python -m venv /opt/venv
 #8 [builder 4/4] RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 #9 [test 1/5] WORKDIR /app
 #10 [test 2/5] COPY requirements-dev.txt .
 #11 [test 3/5] RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements-dev.txt
 #12 [test 4/5] COPY . .
 #13 [test 5/5] RUN pytest -q
-#13 0.777 3 passed, 1 warning in 0.16s
+#13 1.565 3 passed in 0.29s
 ```
 
-Builder, then test; the runtime stage is not built at all. Now break something on purpose: remove route 15 from
-`app/routes.json` and build the test stage again. The build stops:
+Builder, then test; the runtime stage is not built at all. The step numbers count only what is needed. (Build it a second time
+without a change, and the `passed` line is missing: the step comes from the cache, so pytest does not run.)
+
+Now break something on purpose: take route 7 off the board and build the test stage again. The last line puts the route back:
+
+```bash run
+cd /workspace/09-multi-stage
+cp app/routes.json /tmp/routes.json
+sed -i '/"route": "7"/d' app/routes.json
+docker build --progress=plain --target test . 2>&1 | grep -E "^#.*( E  |FAILED|passed)|^ERROR"
+cp /tmp/routes.json app/routes.json
+```
 
 ```text
-#13 0.784 E       AssertionError: assert ['1', '4', '7', '9', '12'] == ['1', '4', '7...', '12', '15']
-#13 0.784 E         
-#13 0.784 E         Right contains one more item: '15'
-#13 0.784 E         Use -v to get more diff
-#13 0.784 FAILED tests/test_arrivals.py::test_every_route_is_on_the_board - AssertionEr...
-#13 0.784 1 failed, 2 passed, 1 warning in 0.17s
+#13 1.654 E       AssertionError: assert ['1', '4', '9', '12', '15'] == ['1', '4', '7...', '12', '15']
+#13 1.654 E
+#13 1.654 E         At index 2 diff: '9' != '7'
+#13 1.654 E         Right contains one more item: '15'
+#13 1.654 E         Use -v to get more diff
+#13 1.654 FAILED tests/test_arrivals.py::test_every_route_is_on_the_board - AssertionEr...
+#13 1.654 1 failed, 2 passed in 0.32s
 ERROR: failed to build: failed to solve: process "/bin/sh -c pytest -q" did not complete successfully: exit code: 1
 ```
 
-A failing test is now a failing build, so a broken Busboard can never become an image. Put the route back. And a
-normal build skips the tests entirely, because the runtime stage does not need the test stage:
+A failing test is now a failing build, so a broken Busboard cannot get past this stage. A normal build skips the tests
+entirely, because the runtime stage does not need the test stage:
 
 ```bash run
-docker build --progress=plain -t busboard-api:0.5 . 2>&1 | grep -E "^#[0-9]+ \[(builder|test|runtime)"
+cd /workspace/09-multi-stage
+docker build --progress=plain --build-arg VERSION=0.5.0 -t busboard-api:0.5 . 2>&1 | grep -E "^#[0-9]+ \[[a-z]+ [1-9]"
 ```
 
 ```text
-#5 [builder 1/4] FROM docker.io/library/python:3.15@sha256:53c23e1694e2079144ccbbf3906a1a0738c9ee86afbd16cf82196aa4275f2a5e
-#6 [runtime 1/4] FROM docker.io/library/python:3.15-slim@sha256:41ffdbb4535cfbbf0217721cee1e491b961b3e72f2bd53b5504317a11f3ad381
+#5 [runtime 1/4] FROM docker.io/library/python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
+#6 [builder 1/4] FROM docker.io/library/python:3.15@sha256:df4a11766eb1fc814c2c6ee97f40f2b1344721187b8ba625cd4339577823c1c3
 #8 [builder 2/4] RUN python -m venv /opt/venv
-#9 [builder 4/4] RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
-#10 [runtime 3/4] WORKDIR /app
+#9 [builder 3/4] COPY requirements.txt .
+#10 [builder 4/4] RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 #11 [runtime 2/4] COPY --from=builder /opt/venv /opt/venv
-#12 [builder 3/4] COPY requirements.txt .
+#12 [runtime 3/4] WORKDIR /app
 #13 [runtime 4/4] COPY app/ ./app/
 ```
 
-No `test` lines at all. (The lines come out of order because BuildKit runs the two stages at the same time.) Check
-builds `--target test` on a copy of your folder, then plants a missing route and expects the build to fail.
+No `test` lines at all. (The lines come out of order because BuildKit runs the two stages at the same time.) So the tests
+guard you only when somebody builds that stage: before every release, or by a build server on every change.
+
+Check builds `--target test` on a copy of your folder, then plants a missing route and expects the build to fail.
 
 Press **Check**.
 :::
 
 :::step{type=try title="Clean up"}
-The full Python image and the 1.18 GB build are still on this machine. `docker system df` shows what Docker's
-images, containers, volumes and build cache take:
+The big image has done its job. Remove it, and look at the disk before and after. Docker keeps every layer in the folder
+`/var/lib/docker/overlay2`. You may not look in there yourself, so a small container gets the folder, read-only, and
+measures it. The numbers here come from a machine that did only this chapter. After the earlier chapters yours are bigger,
+because their images, containers and volumes count too. Look at how the numbers change:
 
 ```bash run
-docker rmi busboard-api:0.5-fat >/dev/null
-docker images -a --format "table {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}"
+docker pull -q busybox:1.38
+docker run --rm -v /var/lib/docker/overlay2:/layers:ro busybox:1.38 du -xsh /layers
+docker rmi busboard-api:0.5-fat
+docker run --rm -v /var/lib/docker/overlay2:/layers:ro busybox:1.38 du -xsh /layers
 ```
 
 ```text
-REPOSITORY:TAG     IMAGE ID       SIZE
-busboard-api:0.5   54ed830ba64b   178MB
-<none>:<none>      c0005104ef71   178MB
-<none>:<none>      fc49884259dd   1.19GB
+docker.io/library/busybox:1.38
+1.4G    /layers
+Untagged: busboard-api:0.5-fat
+Deleted: sha256:67ed2f709b886a2c3f9caa49a354f86a8aa5e499fdf6f6723c0565870ea94077
+1.4G    /layers
 ```
 
-`<none>:<none>` images have no name: older builds whose tag moved on to a newer image, and the base the builder stage
-pulled by digest. They are called **dangling** images, and `docker image prune` removes them:
+The name is gone, and the disk is as full as before. Something else still holds those layers. First, there are images
+without a name:
 
 ```bash run
-docker image prune -f | tail -1; docker system df | head -2
+docker images --filter dangling=true
+```
+
+```text
+                                                                      i Info →   U  In Use
+IMAGE        ID             DISK USAGE   CONTENT SIZE   EXTRA
+<untagged>   912f51655290       1.18GB             0B
+<untagged>   daa9bfb198d7        123MB             0B
+<untagged>   b0597d33b7e3       4.44MB             0B
+```
+
+They are called **dangling** images (some versions of Docker print `<none>` for the missing name). Your list is longer if you
+built images in earlier chapters. Each one was made on this machine: an older build, whose name moved on to the next build,
+or a base image that a build took by its digest. Second,
+there is the **build cache**: the layers BuildKit keeps so that the next build is fast. Each has its own command:
+
+```bash run
+docker image prune -f | tail -1
+docker run --rm -v /var/lib/docker/overlay2:/layers:ro busybox:1.38 du -xsh /layers
+docker builder prune -f | tail -1
+docker run --rm -v /var/lib/docker/overlay2:/layers:ro busybox:1.38 du -xsh /layers
+docker system df
 ```
 
 ```text
 Total reclaimed space: 0B
+1.4G    /layers
+Total:  123.5MB
+186.1M  /layers
 TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
-Images          1         0         177.9MB   177.9MB (100%)
+Images          4         0         171.2MB   43.43MB (25%)
+Containers      0         0         0B        0B
+Local Volumes   0         0         0B        0B
+Build Cache     10        0         43.43MB   0B
 ```
 
-One image left, 178 MB. (prune printed 0B here, but `docker system df` shows what it freed: images went from about
-1.4 GB to 178 MB. Trust `docker system df`.) The full Python image comes back from the shared cache in seconds the next time the builder stage
-needs it. On build servers, cleaning up on a schedule is a real job: unused images and build cache fill disks.
+Look at the `du` lines, not at what the commands say about themselves. Removing the images freed nothing you can see, because the
+build cache still used the same layers. Only after `docker builder prune` was the space free. `docker system df` is the summary: what
+images, containers, volumes and build cache take, and how much of that nothing uses.
+
+The price is one slow build: the full Python image and the packages must be fetched once more. On build servers, where old
+images and cache fill the disk week after week, cleaning up on a schedule is a real job.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 In a multi-stage Dockerfile, which stage becomes the image when you run `docker build -t busboard-api:0.5 .`?
 :::
-- [ ] The first stage
+- [ ] The first stage, because the others are built on it
 - [ ] All stages, joined together
-- [x] The last stage, unless `--target` names another one
+- [x] The last stage
 :::explain
-Earlier stages are tools for building the last one. Only what the last stage copies from them ends up in the image.
+Earlier stages are tools for building the last one. Only what the last stage copies from them ends up in the image. With
+`--target NAME` you can ask for another stage.
 :::
 :::
 
@@ -278,12 +465,12 @@ Earlier stages are tools for building the last one. Only what the last stage cop
 :::question
 Why does the runtime stage copy only `app/` instead of `COPY . .`?
 :::
-- [ ] `COPY . .` is not allowed in a runtime stage
-- [x] The tests and their requirements are not needed to run, so they stay out of the shipped image; the image is smaller and has less in it to go wrong
-- [ ] It makes the build faster
+- [x] The image should hold only what runs
+- [ ] `COPY . .` is not allowed in a stage that has a base image of its own
+- [ ] The builder has copied everything else already
 :::explain
-Ship what runs, nothing more. The test stage gets the whole folder because it needs the tests; the runtime gets only
-the program.
+Ship what runs, nothing more: the image is smaller, and there is less in it that can go wrong or be attacked. The test stage
+gets the whole folder because it needs the tests; the runtime gets only the program.
 :::
 :::
 
@@ -313,7 +500,7 @@ You can now:
 - move installed Python packages between stages with a virtual environment;
 - run tests inside the build with a test stage and `--target`, so a failing test fails the build;
 - explain why a normal build skips stages it does not need;
-- find and remove dangling images with `docker images -a` and `docker image prune`.
+- find dangling images, and free the disk with `docker image prune` and `docker builder prune`.
 
 Part 2 is done: Busboard has a small, tested, versioned image that stops cleanly. Next, Part 3 and chapter 10: more
 than one container. Busboard's API meets Postgres and Redis on a network of their own.

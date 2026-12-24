@@ -2,7 +2,7 @@
 # compose.override.yaml (development settings) is merged in automatically when it is next to this file.
 name: busboard
 
-# TODO (task profiles_include): include tools.yaml, which you will write: an adminer service behind the profile tools.
+# TODO (task profiles_include): make tools.yaml, which you will write, a part of this project.
 
 services:
   db:
@@ -12,12 +12,12 @@ services:
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 2s
       retries: 15
 
   cache:
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - cache-data:/data

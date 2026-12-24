@@ -22,17 +22,17 @@ before_you_start:
     Busboard is a small Python program you read but never have to write from scratch. Docker itself is taught from
     the start.
   needs:
-  - know: Moving around in a terminal, files, processes and ports
-    why: Docker is driven from the terminal, and a container is a process with its own files and ports.
+  - know: Moving around in a terminal, files, processes, environment variables and ports
+    why: Docker is driven from the terminal, and a container is a process with its own files, settings and ports.
     lab: linux-on-call
-    where: chapters 1 to 4
+    where: chapters 1 to 4, 8, 12 and 13
   - know: Reading a small Python program
     why: Busboard is Python; you change a line here and there and read what it does.
     lab: python-basics
     where: chapters 1 to 6
 cover: cover.svg
 cover_credit: { by: "Logos: docker", source: "devicon (MIT)" }
-image: labbox/docker-start-to-ship:v1
+image: labbox/docker-start-to-ship:v2
 runtime: sysbox
 resources: { cpus: 2, memory: 2g, pids_limit: 2048 }
 workspace:
@@ -58,19 +58,22 @@ chapters:
         title: run the board in a container
         xp: 15
         hints:
-          - "Nothing named board-proto is running yet: `docker ps` shows what runs."
-          - "One docker run does it all: -d to run in the background, --name, -p for the port, -v for the folder, -w for the working folder, then the image and the command."
-          - "Mount this folder with -v \"$PWD\":/app, set the working folder to /app, and run python board.py in the python:3.15-slim image."
+          - "Nothing named board-proto is running yet, or run.sh does not hold the command that starts it: `docker ps` shows what runs."
+          - "It is the docker run line of first-board, with another name and another port on the left of -p. Before it comes a line that removes an old board-proto."
+          - "Two commands in run.sh: remove board-proto by force, then docker run -d with its name, -p 8080:8080, this folder at /app, -w /app, the image and python board.py."
         examples:
-          - call: bash run.sh && curl -s localhost:8080/api/arrivals
+          - call: curl -s --retry 5 --retry-all-errors localhost:8080/api/arrivals
             gives: '{"city": "Varunpur", "updated": "...", "served_by": "...", "routes": [...]}'
+            note: after bash run.sh
+          - call: cd /workspace/00-why-containers && bash run.sh && bash run.sh
+            gives: a new board-proto each time, no Conflict
       - id: restart_and_edit
         title: a restart policy and a seventh route
         xp: 15
         hints:
-          - "A container's restart policy is set when it is created, so this one has to be made again."
-          - "docker rm -f board-proto, then the same docker run with --restart unless-stopped added before the image name."
-          - "Add one more line to the routes list in routes.json (mind the comma after the line before it), then reload the board."
+          - "The board-proto that run.sh starts has no restart policy yet, or routes.json still has its six routes."
+          - "The policy is one option on the docker run line in run.sh, before the image name; docker update would change only the container that runs now."
+          - "Add --restart unless-stopped to run.sh and run the script again; in routes.json, put a comma after the last route and add yours below it."
         examples:
           - call: docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' board-proto
             gives: unless-stopped
@@ -86,9 +89,9 @@ chapters:
         title: a box with limits
         xp: 15
         hints:
-          - "There is no container named boxed yet, or it lacks one of the four settings."
+          - "There is no container named boxed yet, it lacks one of the four settings, or run.sh does not start it."
           - "Four options before the image name: --hostname, --memory, --cpus and --pids-limit."
-          - "--hostname depot-7 --memory 64m --cpus 0.5 --pids-limit 50, then busybox:1.37 sleep 3600; start run.sh with docker rm -f boxed."
+          - "--hostname depot-7, --memory 64m, --cpus 0.5 and --pids-limit 50 on one docker run -d line, and before it a line that removes an old boxed."
         examples:
           - call: docker inspect -f "{{.Config.Hostname}} {{.HostConfig.Memory}}" boxed
             gives: depot-7 67108864
@@ -99,8 +102,8 @@ chapters:
         xp: 15
         hints:
           - "memhog has to exist as a stopped container, killed at its limit."
-          - "Run it without --rm, with --memory 64m --memory-swap 64m, then look under State in docker inspect memhog."
-          - "One flag under State is true when the kernel's out-of-memory killer ended a container; its name goes in answer.txt."
+          - "Run it without --rm, with --memory 64m --memory-swap 64m, then read State in docker inspect memhog."
+          - "Among the lines with true or false under State, one is true for memhog and was false for killed-by-hand; its name goes in answer.txt."
         examples:
           - call: docker inspect -f "{{.State.ExitCode}}" memhog
             gives: "137"
@@ -118,10 +121,11 @@ chapters:
           - "docker image inspect prints the digest with -f and the RepoDigests field; it starts with python@sha256:."
           - "Write python:3.15-slim@ and then the sha256:... part of RepoDigests, all on the empty line."
         examples:
-          - call: docker image inspect -f "{{index .RepoDigests 0}}" python:3.15-slim
-            gives: python@sha256:41ffdbb4...
-          - call: grep -v '^#' pins.txt
-            gives: python:3.15-slim@sha256:41ffdbb4...
+          - call: grep "^python" /workspace/02-images-are-layers/pins.txt
+            gives: python:3.15-slim@sha256:0f67aa50...
+          - call: docker pull -q "$(grep '^python' /workspace/02-images-are-layers/pins.txt)"
+            gives: docker.io/library/python:3.15-slim@sha256:0f67aa50...
+            note: Docker accepts your pin
       - id: find_layer
         title: find the layer that holds Python
         xp: 15
@@ -130,28 +134,32 @@ chapters:
           - "docker save the image into a tar, unpack it with tar -xf, and list each file in blobs/sha256 with tar -tf."
           - "Loop over blobs/sha256/*, grep -qx for usr/local/bin/python3.15, and write the file name that matches."
         examples:
-          - call: for l in blobs/sha256/*; do ... done
-            gives: found in blobs/sha256/44e3836e...
+          - call: tar -tf /tmp/py/blobs/sha256/$(tail -1 /workspace/02*/layer.txt) | grep bin/python3.15
+            gives: usr/local/bin/python3.15, and python3.15-config
+            note: the layer you wrote down, opened
   - id: debugging
     title: Debugging a container that will not work
     file: chapters/03-debugging.md
     minutes: 45
     folder: 03-debugging
-    setup: ["sh", "/lab/setup/03-debugging.sh"]
+    setup: ["sh", "/lab/setup/03-debugging.sh", "after-break"]
     setup_user: learner
+    setup_every_start: true  # its two broken containers stop when the machine does
     tasks:
       - id: fix_entrypoint
         title: fix board-broken-1
         xp: 15
         hints:
           - "board-broken-1 exited with 127: its command was not found. docker logs board-broken-1 shows the word."
-          - "A container's command cannot be changed: remove the container, then run a new one with the same name, port and folder."
+          - "A container's command cannot be changed: remove the container, then run a new one with the same name, port and folder. Both commands go in fix1.sh."
           - "In fix1.sh: force-remove the old container first, then docker run -d with its name, -p 8081:8080, the folder at /app, -w /app, python:3.15-slim and python board.py."
         examples:
           - call: docker logs board-broken-1
             gives: "sh: 1: pyhton: not found"
-          - call: curl -s localhost:8081/health
+            note: before the repair
+          - call: curl -s --retry 5 --retry-all-errors localhost:8081/health
             gives: ok
+            note: after it
       - id: fix_bind_address
         title: fix board-broken-2 and say why
         xp: 15
@@ -160,8 +168,12 @@ chapters:
           - "board.py takes its address from the BIND environment variable; inside a container, 127.0.0.1 is the container itself."
           - "Recreate it in fix2.sh without BIND (or with BIND=0.0.0.0), keep -p 8082:8080, and write in cause.txt that it listened only on 127.0.0.1."
         examples:
-          - call: docker run --rm --network container:board-broken-2 busybox:1.37 netstat -tln
+          - call: docker run --rm --network container:board-broken-2 busybox:1.38 netstat -tln
             gives: "tcp 0 0 127.0.0.1:8080 0.0.0.0:* LISTEN"
+            note: before the repair
+          - call: curl -s --retry 5 --retry-all-errors localhost:8082/health
+            gives: ok
+            note: after it
   - id: volumes
     title: "Data that survives: volumes, bind mounts, tmpfs"
     file: chapters/04-volumes.md
@@ -173,13 +185,13 @@ chapters:
         xp: 15
         hints:
           - "busdb is missing, has no named volume busdb-data, or its stops table is not loaded yet."
-          - "Mount the named volume with -v busdb-data: followed by the folder the image declares (docker image inspect shows it)."
-          - "From Postgres 18 that folder is /var/lib/postgresql; load the stops with docker exec -i busdb psql -U postgres reading stops.sql."
+          - "A volume goes in with -v, its name first and then the folder in the container, as with notes; docker image inspect shows which folder Postgres 19 declares."
+          - "From Postgres 18 that folder is /var/lib/postgresql. In run.sh: remove busdb by force, then docker run -d with its name, the password with -e, -v and the image."
         examples:
-          - call: docker inspect -f "{{range .Mounts}}{{.Name}} -> {{.Destination}}{{end}}" busdb
-            gives: busdb-data -> /var/lib/postgresql
-          - call: docker rm -f busdb && bash run.sh
-            gives: the same 3 stops in a new container
+          - call: docker volume ls --filter name=busdb-data
+            gives: local     busdb-data
+          - call: docker exec busdb psql -U postgres -c "SELECT count(*) FROM stops"
+            gives: "3, also after docker rm -f busdb and a new bash run.sh"
       - id: read_only_proto
         title: read-only, with a tmpfs for the cache
         xp: 15
@@ -188,8 +200,10 @@ chapters:
           - "--read-only locks the file system; --tmpfs gives one folder in memory."
           - "Use --read-only and --tmpfs /tmp:size=16m, publish -p 8084:8080, and mount the folder with :ro at the end."
         examples:
-          - call: docker inspect -f "{{.HostConfig.ReadonlyRootfs}} {{json .HostConfig.Tmpfs}}" board-ro
-            gives: 'true {"/tmp":"size=16m"}'
+          - call: docker exec board-ro df -h /tmp
+            gives: "tmpfs   16M  4.0K   16M   1% /tmp"
+          - call: docker exec board-ro touch /app/x
+            gives: "touch: cannot touch '/app/x': Read-only file system"
   - id: first-dockerfile
     title: Your first Dockerfile
     file: chapters/05-first-dockerfile.md
@@ -207,17 +221,18 @@ chapters:
           - "Six instructions: FROM, WORKDIR, COPY, RUN, EXPOSE and CMD, then docker build -t with the name and tag and the folder."
           - "Start from python:3.15-slim, work in /app, copy the whole context there, run pip with --no-cache-dir on requirements.txt, expose 8080, and put the uvicorn line in CMD."
         examples:
-          - call: docker build -t busboard-api:0.1 .
-            gives: "#9 naming to docker.io/library/busboard-api:0.1 done"
-          - call: curl -s localhost:8080/health
+          - call: docker run --rm busboard-api:0.1 pwd
+            gives: /app
+          - call: curl -s --retry 5 --retry-all-errors localhost:8080/health
             gives: '{"status":"ok"}'
+            note: while a container of it publishes 8080
       - id: dockerignore
         title: keep the recordings and the token out
         xp: 15
         hints:
-          - ".dockerignore has no rules yet, or the image was built before them and still holds .env or recordings."
-          - "One pattern per line, like .gitignore: a folder ends with a slash."
-          - "One rule each for the recordings folder, the .env file, Python's cache folder and compiled files, then build busboard-api:0.1 again."
+          - ".dockerignore lacks a rule, a rule matches only at the top of the folder, or the image was built before the rules."
+          - "One pattern per line. The recordings and .env are at the top of the folder; Python's cache can be in any folder, like the logs in the example."
+          - "One rule each for the recordings folder and the .env file, and two that begin with **/ for the __pycache__ folders and the .pyc files. Then build busboard-api:0.1 again."
         examples:
           - call: docker run --rm busboard-api:0.1 ls -a /app
             gives: ". .. .dockerignore Dockerfile app requirements.txt"
@@ -231,12 +246,15 @@ chapters:
         title: the slow step before the code
         xp: 15
         hints:
-          - "After a one-line change to app/main.py, the pip step still runs again: a COPY of the code comes before it."
-          - "The pip step should depend only on requirements.txt, so copy that file alone before it."
-          - "COPY requirements.txt first, then the pip RUN line, then COPY . . after it, with no other copy of the code above pip."
+          - "After a one-line change to app/main.py, the pip step still runs again (a copy of the code comes before it), or the code is no longer in the image."
+          - "The pip step should depend only on requirements.txt, so copy that file alone before it, as stops.txt in the example."
+          - "Three lines in this order: a COPY of requirements.txt, the pip RUN line, and the COPY of the whole folder last."
         examples:
-          - call: docker build --progress=plain -t busboard-api:0.2 .
-            gives: "#8 [4/5] RUN pip install ... CACHED"
+          - call: docker build -t busboard-api:0.2 /workspace/06-layer-cache 2>&1 | grep -A1 "pip install"
+            gives: "#8 [4/5] RUN pip install ... and below it #8 CACHED"
+            note: after a change to app/main.py
+          - call: docker run --rm busboard-api:0.2 tail -1 app/main.py
+            gives: the line you changed last
       - id: cache_mount
         title: a cache mount for pip
         xp: 15
@@ -245,8 +263,9 @@ chapters:
           - "A cache mount goes on the RUN line itself: --mount=type=cache,target= and the folder pip keeps its downloads in."
           - "The folder is /root/.cache/pip; take --no-cache-dir off that line, or the mount stays empty."
         examples:
-          - call: docker build --progress=plain -t busboard-api:0.2 .
-            gives: "Using cached fastapi-0.166.0-py3-none-any.whl"
+          - call: docker build -t busboard-api:0.2 /workspace/06-layer-cache 2>&1 | grep -c "Using cached"
+            gives: more than 0
+            note: after adding six to requirements.txt
   - id: pid1-signals
     title: CMD, ENTRYPOINT, PID 1 and signals
     file: chapters/07-pid1-signals.md
@@ -262,7 +281,7 @@ chapters:
           - "Write the uvicorn command as a JSON list of its six words, and docker build --check says no warnings."
         examples:
           - call: time docker stop api-exec
-            gives: real 0m0.323s
+            gives: well under a second, instead of ten
           - call: docker inspect -f "{{.State.ExitCode}}" api-exec
             gives: "0"
       - id: no_zombies
@@ -273,7 +292,7 @@ chapters:
           - "Docker has a built-in init: one option on docker run, before the image name."
           - "In run-feed.sh: force-remove the old feed, then run busboard-feed:0.1 in the background named feed, with --init before the image name."
         examples:
-          - call: docker run --rm --pid container:feed busybox:1.37 ps -o pid,ppid,stat,args
+          - call: docker run --rm --pid container:feed busybox:1.38 ps -o pid,ppid,stat,args
             gives: "1 0 S /sbin/docker-init -- python feed.py"
   - id: configuration
     title: "Configuration: ENV, ARG, labels"
@@ -289,22 +308,23 @@ chapters:
           - "One ENV instruction can set several variables, each written NAME=value, separated by spaces."
           - "Set BOARD_CITY to Varunpur and BOARD_REFRESH_S to 5 on one ENV line where the TODO is, then rebuild."
         examples:
-          - call: docker run -d -p 8080:8080 busboard-api:0.4 && curl -s localhost:8080/api/config
+          - call: docker run -d --name api-04 -p 8080:8080 busboard-api:0.4
+            gives: runs, with no settings at all
+          - call: curl -s --retry 5 --retry-all-errors localhost:8080/api/config
             gives: '{"city":"Varunpur","refresh_s":5}'
-          - call: docker run -e BOARD_CITY=Testpur ...
-            gives: '{"city":"Testpur",...}'
       - id: version_label
         title: a version from a build argument
         xp: 15
         hints:
           - "busboard-api:0.4 has no org.opencontainers.image.version label of 0.4.0, or /version does not report it."
-          - "Three lines after FROM: ARG with a default, a LABEL that uses $VERSION, and an ENV that copies it."
+          - "Three lines after the pip step: ARG with a default, a LABEL that uses $VERSION, and an ENV that copies it."
           - "Declare the argument VERSION with the default dev, set the label and BUSBOARD_VERSION to $VERSION, and build with --build-arg VERSION=0.4.0."
         examples:
           - call: docker image inspect -f "{{json .Config.Labels}}" busboard-api:0.4
             gives: '{"org.opencontainers.image.version":"0.4.0"}'
           - call: curl -s localhost:8080/version
             gives: '{"version":"0.4.0"}'
+            note: while a container of the image runs
   - id: multi-stage
     title: Multi-stage builds and small images
     file: chapters/09-multi-stage.md
@@ -319,8 +339,8 @@ chapters:
           - "Two FROM lines: the full python:3.15 named builder, then python:3.15-slim; the second takes /opt/venv from the first with COPY --from."
           - "In the builder, python -m venv /opt/venv and put /opt/venv/bin first on PATH before pip; in the runtime, copy /opt/venv and set the same PATH, then copy only app/."
         examples:
-          - call: docker images busboard-api:0.5
-            gives: 178MB
+          - call: docker images busboard-api:0.5 --format "{{.Size}}"
+            gives: 154MB, not 1.17GB
           - call: docker run --rm busboard-api:0.5 sh -c "command -v gcc || echo no gcc"
             gives: no gcc
       - id: test_stage
@@ -331,8 +351,10 @@ chapters:
           - "A stage named test starts FROM builder, installs requirements-dev.txt, copies the whole folder and runs pytest."
           - "The app needs BOARD_REFRESH_S to import, so give the test stage that variable (5) before the RUN line that calls pytest."
         examples:
-          - call: docker build --target test .
-            gives: "#13 0.777 3 passed, 1 warning in 0.16s"
+          - call: docker build -q --target test /workspace/09-multi-stage
+            gives: "sha256:d8f0... (an image id: every test passed)"
+          - call: "the same, with a route missing in app/routes.json"
+            gives: "ERROR: ... process \"/bin/sh -c pytest -q\" did not complete: exit code: 1"
   - id: networking
     title: Container networking
     file: chapters/10-networking.md
@@ -345,12 +367,12 @@ chapters:
         xp: 15
         hints:
           - "busnet is missing, or db, cache or api is not on it, so the API cannot find the others by name."
-          - "docker network create, then --network busnet on all three docker run lines."
-          - "Create busnet safely (2>/dev/null || true), run db with its password and the busnet-db volume, cache, and api with -p 8080:8080, all with --network busnet; then load stops.sql."
+          - "The lesson's desk on the network hall shows both parts: make the network, then name it on every docker run line."
+          - "Remove busnet with -f and create it again (the containers are gone by then); then db with its password and the volume, cache, and api with port 8080, each with --network busnet; then load stops.sql."
         examples:
-          - call: curl -s localhost:8080/api/deps
+          - call: curl -s --retry 5 --retry-all-errors localhost:8080/api/deps
             gives: '{"db":"ok","cache":"ok"}'
-          - call: curl -s localhost:8080/api/stops
+          - call: curl -s --retry 5 --retry-all-errors localhost:8080/api/stops
             gives: '[{"route":"1","name":"Railway Station"},...]'
       - id: publish_only_api
         title: publish only the API
@@ -378,9 +400,9 @@ chapters:
           - "Each new service sits under services:, indented like db: build or image, then its own keys; web needs two bind mounts and the published port."
           - "web must start after api (depends_on), or nginx may start before the name api exists; feed needs Docker's init; then docker compose up -d --build."
         examples:
-          - call: docker compose ps
+          - call: cd /workspace/11-compose && docker compose ps
             gives: api cache db feed web, all running
-          - call: curl -s localhost:8080/api/arrivals
+          - call: curl -sf --retry 5 --retry-all-errors localhost:8080/api/arrivals
             gives: '{"source": "live", "age_s": 1.5, ...}'
       - id: compose_tidy
         title: a tidy compose.yaml
@@ -390,7 +412,7 @@ chapters:
           - "Delete the version line and db's ports; give db a volumes: entry and declare the volume at the end of the file."
           - "db gets db-data:/var/lib/postgresql, and a top-level volumes: key lists db-data: with nothing after it."
         examples:
-          - call: docker compose config --services
+          - call: cd /workspace/11-compose && docker compose config --services
             gives: "api cache db feed web (and no warning)"
   - id: healthchecks
     title: "Running is not ready: healthchecks and startup order"
@@ -404,9 +426,9 @@ chapters:
         hints:
           - "db or cache has no healthcheck in compose.yaml, the API image has no HEALTHCHECK asking /health/ready, or a service is not healthy."
           - "In Compose, a healthcheck key with a test list that starts with CMD; in the Dockerfile, HEALTHCHECK with the four timings and an exec-form CMD."
-          - "pg_isready -U postgres for db, redis-cli ping for cache, and Python's urllib opening /health/ready for the API; start with up -d --build --wait."
+          - "pg_isready with -U postgres -h 127.0.0.1 for db, redis-cli ping for cache, and the lesson's line of Python for the API; start with up -d --build --wait."
         examples:
-          - call: docker compose ps
+          - call: cd /workspace/12-healthchecks && docker compose ps
             gives: "api Up 6 seconds (healthy)"
       - id: startup_order
         title: start only when dependencies are healthy
@@ -416,13 +438,14 @@ chapters:
           - "The long form maps each dependency to a condition."
           - "api waits for db and cache, feed for cache, web for api, each with condition service_healthy."
         examples:
-          - call: docker compose up -d --wait
+          - call: cd /workspace/12-healthchecks && docker compose up -d --wait
             gives: "Container busboard-db-1 Healthy ... Container busboard-api-1 Started"
   - id: postgres-redis
     title: Postgres and Redis as real dependencies
     file: chapters/13-postgres-redis.md
     minutes: 55
     folder: 13-postgres-redis
+    setup: ["sh", "/lab/setup/13-postgres-redis.sh"]
     tasks:
       - id: migrate_route
         title: route 7 by migration
@@ -432,10 +455,10 @@ chapters:
           - "A one-off service on the postgres image whose command applies every file in /migrations with psql against db."
           - "Write the shell loop with $$f (two dollars) so Compose leaves it alone, and give api the condition service_completed_successfully on migrate."
         examples:
-          - call: docker compose logs migrate
+          - call: docker logs busboard-migrate-1
             gives: "applying /migrations/002_route_7.sql"
-          - call: psql -tAc "SELECT route, count(*) FROM stops GROUP BY route"
-            gives: "1|3 and 7|3"
+          - call: docker exec busboard-db-1 psql -U postgres -tAc "SELECT DISTINCT route FROM stops" | sort
+            gives: 1 and 7, each on its line
       - id: redis_persist
         title: a cache that survives kill -9
         xp: 15
@@ -444,7 +467,7 @@ chapters:
           - "Override the command to start redis-server with the AOF switch, and mount a named volume where the image keeps its data."
           - "The switch is --appendonly yes; the volume is cache-data at /data, declared under the top-level volumes: too."
         examples:
-          - call: docker compose exec cache redis-cli config get appendonly
+          - call: docker exec busboard-cache-1 redis-cli config get appendonly
             gives: appendonly yes
   - id: dev-loop
     title: "The development loop: watch, overrides, profiles"
@@ -460,8 +483,8 @@ chapters:
           - "Two rules under develop.watch: a sync from the code folder into the container, and a rebuild for the requirements."
           - "sync path ./api/app with target /app/app (where the image keeps the code), and rebuild path ./api/requirements.txt."
         examples:
-          - call: docker compose watch --no-up
-            gives: Syncing service "api" after 2 changes were detected
+          - call: cd /workspace/14-dev-loop && docker compose watch --no-up
+            gives: "Watch enabled, then one line for each change (Ctrl + C stops it)"
       - id: profiles_include
         title: tools behind a profile
         xp: 15
@@ -470,8 +493,8 @@ chapters:
           - "include: at the top level of compose.yaml lists other Compose files; profiles: on a service lists its profiles."
           - "tools.yaml: adminer with image adminer:6.3.2, profiles [tools], ADMINER_DEFAULT_SERVER db and port 8090:8080."
         examples:
-          - call: docker compose --profile tools config --services
-            gives: "... adminer"
+          - call: cd /workspace/14-dev-loop && docker compose --profile tools config --services
+            gives: "seven services, adminer among them"
   - id: restarts-limits
     title: Restarts, limits and failure
     file: chapters/15-restarts-limits.md
@@ -484,8 +507,8 @@ chapters:
         xp: 15
         hints:
           - "One of db, cache, api, feed or web has no memory, CPU or process limit."
-          - "Three keys on each service: mem_limit with a unit, cpus, and pids_limit."
-          - "db and api 256m, cache and feed 64m, web 32m; cpus 0.5 and pids_limit 200 on all five; then docker compose up -d."
+          - "The three keys of the lesson's bulb, on each service: the memory with its unit, the CPUs, and the processes."
+          - "db and api get 256m, cache and feed 64m, web 32m; half a CPU and 200 processes for all five; then docker compose up -d."
         examples:
           - call: docker stats --no-stream
             gives: "busboard-feed-1 26.66MiB / 64MiB"
@@ -494,8 +517,8 @@ chapters:
         xp: 15
         hints:
           - "feed has no restart policy, so after a crash it stays down."
-          - "One key under feed: restart, with the policy that restarts after any exit unless you stopped it yourself."
-          - "The policy is unless-stopped; then docker compose up -d so the container is recreated with it."
+          - "One key under feed: restart. Read the table of the four policies against the order in the task: any exit, a reboot, a stop by hand."
+          - "The policy says it in its name: always, but not when you stopped it. Then docker compose up -d, so the container is made again with it."
         examples:
           - call: docker inspect -f "{{.RestartCount}}" busboard-feed-1
             gives: "2 (after the leak)"
@@ -509,19 +532,20 @@ chapters:
         title: JSON logs with a request id
         xp: 15
         hints:
-          - "The API still writes text logs: LOG_FORMAT is not json in its environment."
-          - "One environment variable under the api service switches the format; then docker compose up -d."
+          - "The API still writes its log as text."
+          - "One environment variable under the api service switches the format; the step before names it. Then docker compose up -d."
           - "Give api an environment with LOG_FORMAT set to json, and send a request with an X-Request-ID header to see it."
         examples:
-          - call: docker compose logs api --no-log-prefix | tail -1
+          - call: docker logs --tail 1 busboard-api-1
             gives: '{"level": "info", "msg": "request", "status": 200, "request_id": "stn-0002", ...}'
+            note: after a request with that X-Request-ID
       - id: log_rotation
         title: a size limit on every log
         xp: 15
         hints:
           - "A service still uses json-file, or has no max-size, so its log can grow until the disk is full."
-          - "Write one logging block under an x-logging key with an anchor, and merge it into each service."
-          - "The x-logging block (anchor &logging) holds logging with driver local, max-size 10m and max-file \"3\"; each service merges it with the <<: key."
+          - "Write one block with an anchor under a key that begins with x-, as the two gates do, and merge it into each of the five services."
+          - "The shared block holds the key logging: driver local, and the options max-size 10m and max-file \"3\". Each service merges it with <<: and the anchor's name."
         examples:
           - call: docker inspect -f "{{.HostConfig.LogConfig.Type}}" busboard-api-1
             gives: local
@@ -537,12 +561,12 @@ chapters:
         xp: 15
         hints:
           - "api runs as root, can write its own files, keeps Docker's default capabilities, or may gain new ones."
-          - "A user in the Dockerfile's runtime stage with USER before CMD, and four keys under api in compose.yaml."
-          - "A user with uid 10001 made by useradd and set with USER; then read_only true, tmpfs [/tmp], cap_drop [ALL] and no-new-privileges in security_opt."
+          - "The booth in the lesson has all of it: a user made and set in the Dockerfile, and four keys under the service in compose.yaml."
+          - "The user has the number 10001 and is set just before CMD. The four keys are the booth's, only the folder in memory is another one: /tmp."
         examples:
-          - call: docker compose exec api id
+          - call: docker exec busboard-api-1 id
             gives: uid=10001(busboard)
-          - call: docker compose exec api grep CapEff /proc/1/status
+          - call: docker exec busboard-api-1 grep CapEff /proc/1/status
             gives: "CapEff: 0000000000000000"
       - id: docker_group_root
         title: read a root-only file without being root
@@ -566,18 +590,18 @@ chapters:
         xp: 15
         hints:
           - "token.txt does not hold the token from busboard-feed:leaky yet; the top layer has no token file."
-          - "docker save the image into /tmp, unpack it, and list each layer for feed_token.txt."
+          - "The lesson's loop unpacks the image under /tmp/leaky and names the layers that mention feed_token.txt."
           - "One layer has only the .wh. whiteout; the other has the real file: print it with tar -xOf and that layer's name."
         examples:
-          - call: tar -tvf LAYER | grep feed_token
+          - call: cd /tmp/leaky/blobs/sha256 && for l in *; do tar -tvf $l 2>&1 | grep feed_token; done
             gives: "feed/.wh.feed_token.txt (0 bytes) and feed/feed_token.txt (26 bytes)"
       - id: no_leak
         title: a secret used, never stored
         xp: 15
         hints:
           - "The token is still in busboard-feed:2.2, still in the build folder, or the running feed has no /run/secrets/feed_token."
-          - "A secret mount on the RUN step replaces the COPY; Compose passes the secret under build: and to the service."
-          - "RUN --mount=type=secret,id=feed_token, delete feed/feed_token.txt, secrets [feed_token] in both places, and a top-level secrets key with file ./secrets/feed_token.txt."
+          - "Compare with the locker in the lesson: one mount on the RUN step, the secret under build: and under the service, and its file at the end."
+          - "The mount has the id feed_token, and fetch_map.py gets the path /run/secrets/feed_token. The file for Compose is ./secrets/feed_token.txt. Delete feed/feed_token.txt."
         examples:
           - call: docker save busboard-feed:2.2 | grep -a -c vcb-live-feed-3f9a71c2
             gives: "0"
@@ -591,22 +615,23 @@ chapters:
         title: zero fixable HIGH and CRITICAL findings
         xp: 15
         hints:
-          - "trivy image --severity CRITICAL,HIGH --ignore-unfixed busboard-api:1.0 still lists findings."
-          - "Most come from the full base image in the runtime stage; the last one comes from a tool the running API never uses."
-          - "Put the runtime stage on the slim Python image, and after the COPY from the builder, uninstall pip from the system Python and from /opt/venv."
+          - "The image that ships still has a finding with a fix, or still stands on the full Python image. python3 count.py scan.json shows which."
+          - "Only the runtime stage changes: its FROM line, and one new line behind the COPY from the builder, while the stage still runs as root."
+          - "The base is the slim one of chapter 9. Then uninstall pip twice in one RUN: Python's own, and the one in /opt/venv/bin."
         examples:
-          - call: trivy image --severity CRITICAL,HIGH --ignore-unfixed busboard-api:1.0
-            gives: "Clean (no security findings detected)"
+          - call: cd /workspace/19-supply-chain && python3 count.py scan.json
+            gives: "53 findings in 21 packages. With a fix: 0"
+            note: after Trivy wrote scan.json for the new image
       - id: sbom
         title: a CycloneDX SBOM of the image
         xp: 15
         hints:
-          - "sbom.cdx.json is missing, not CycloneDX, or does not describe the current busboard-api:1.0."
-          - "docker save the image to a tar, then run anchore/syft:v1.57.2 on docker-archive:FILE with a CycloneDX JSON output."
-          - "Run Syft as your user with a tmpfs at /tmp and HOME=/tmp, the tar mounted read-only and this folder at /out."
+          - "sbom.sh does not run Syft yet, or sbom.cdx.json is missing, not CycloneDX, or made from an older busboard-api:1.0."
+          - "It is the web front's example with three things changed: the image, the saved file, and the name of the list."
+          - "Four steps: save the image to a file in /tmp, run Syft on that file with this folder at /out, and delete the file."
         examples:
-          - call: bash sbom.sh
-            gives: "sbom.cdx.json, CycloneDX 1.7, 2798 components"
+          - call: cd /workspace/19-supply-chain && bash sbom.sh && ls sbom.cdx.json
+            gives: "sbom.cdx.json (CycloneDX 1.7, 2798 entries)"
   - id: registries
     title: Registries, tags and digests
     file: chapters/20-registries.md
@@ -618,9 +643,9 @@ chapters:
         title: push to your own registry
         xp: 15
         hints:
-          - "Nothing answers on port 5000, or the registry has no busboard-api tags 1.0.0 and 1.0 for the same image."
-          - "registry:3 in a container on port 5000, then docker tag with names that start with localhost:5000, then docker push."
-          - "Tag busboard-api:1.0 as localhost:5000/busboard-api:1.0.0 and as localhost:5000/busboard-api:1.0, and push both names."
+          - "No registry of yours answers on port 5000 yet, or it does not have busboard-api under both tags, 1.0.0 and 1.0."
+          - "The lesson does it all for the image sand. Your registry needs three options more: port 5000, a volume, a restart policy."
+          - "First the registry, then curl until it answers. Then twice: give busboard-api:1.0 the name with localhost:5000 in front, and push that name."
         examples:
           - call: curl -s localhost:5000/v2/busboard-api/tags/list
             gives: '{"name":"busboard-api","tags":["1.0","1.0.0"]}'
@@ -628,12 +653,12 @@ chapters:
         title: production by digest
         xp: 15
         hints:
-          - "compose.prod.yaml does not give api an image by digest yet, or the digest is not the registry's for 1.0.0."
-          - "The digest is in the push output and in docker image inspect's RepoDigests; the !reset tag on build removes it."
-          - "api's image is localhost:5000/busboard-api@sha256 followed by that digest's hex, plus the build reset line."
+          - "compose.prod.yaml does not name api's image by the registry's digest for 1.0.0 yet, or build is still there after the merge."
+          - "Two keys under api, as for sand's box: the image with @ and the digest, and the line that takes build away."
+          - "The digest is at the end of what push.sh prints (sha256 and 64 characters). Copy it behind the repository's name and an @ sign."
         examples:
-          - call: docker compose -f compose.yaml -f compose.prod.yaml config
-            gives: "image: localhost:5000/busboard-api@sha256:63bcf1e0..."
+          - call: cd /workspace/20-registries && docker compose -f compose.yaml -f compose.prod.yaml config
+            gives: "api's image is localhost:5000/busboard-api@sha256:..., and it has no build"
   - id: bake
     title: Buildx, Bake and two kinds of CPU
     file: chapters/21-bake.md
@@ -644,19 +669,19 @@ chapters:
         title: one command, three images
         xp: 15
         hints:
-          - "The Bake file has no default group with api, feed and web, a target lacks its tag, or bake fails."
-          - "A group block lists the targets; each target block has a context and a tags list using ${TAG}; feed also has a secret list."
-          - "Targets api (./api, args VERSION = TAG), feed (./feed, secret id=feed_token,src=secrets/feed_token.txt) and web (./web), tagged localhost:5000/busboard-NAME:${TAG}."
+          - "The Bake file has no default group with api, feed and web yet, or one of the three lacks its folder, its tag, its argument or its secret."
+          - "The lesson's file has all the parts: the sign has arguments like api, the locker has a secret like feed, and web is the simplest of the three."
+          - "One group, three targets. Each has a context and a tags list that ends with the variable TAG; api has args with VERSION, feed has a secret list."
         examples:
-          - call: docker buildx bake --print
-            gives: "{'default': {'targets': ['api', 'feed', 'web']}}"
+          - call: cd /workspace/21-bake && docker buildx bake --print
+            gives: "a plan with the group default (api, feed, web) and three targets"
       - id: two_platforms
         title: the web front for amd64 and arm64
         xp: 15
         hints:
-          - "The registry has no busboard-web:1.0, or it is a single image instead of an index for two CPUs."
-          - "A docker-container builder on the host network with buildkitd.toml, then a build for two platforms with --push."
-          - "Create the builder multi once, then build web for linux/amd64,linux/arm64 with --builder multi, the tag localhost:5000/busboard-web:1.0 and --push."
+          - "Your registry has no busboard-web:1.0 yet, or it is a single image instead of an index for two kinds of CPU."
+          - "The lesson built a plate for two platforms. platforms.sh does the same for the folder web, after the line that makes sure the builder exists."
+          - "Two commands: the one with inspect and create, and docker buildx build with the builder, both platforms, the tag for busboard-web and --push."
         examples:
           - call: docker buildx imagetools inspect localhost:5000/busboard-web:1.0
             gives: "Platform: linux/amd64 ... Platform: linux/arm64"
@@ -670,21 +695,21 @@ chapters:
         title: two copies of the API
         xp: 15
         hints:
-          - "The api service runs one container, or all requests through the web front reach the same one."
-          - "deploy: with replicas under the api service; nginx finds both copies by the name api when it starts."
-          - "Set replicas to 2 under api's deploy key, docker compose up -d, and recreate web if it was already running."
+          - "The service api runs in one container, or all requests through the web front reach the same one."
+          - "The ticket gates of the lesson have three copies through two lines in the Compose file. api needs the same two lines, with another number."
+          - "Under api comes the key deploy, under it replicas. Then docker compose up -d, and make web again if it was already running."
         examples:
-          - call: docker compose ps
+          - call: cd /workspace/22-prod-compose && docker compose ps
             gives: "busboard-api-1 and busboard-api-2, both healthy"
       - id: backup_restore
         title: a backup proven by a restore
         xp: 15
         hints:
-          - "backups/ has no dump yet, the newest dump does not restore with the live stops, or restore.sh fails."
-          - "A backup service in the ops profile runs pg_dump -Fc into ./backups as user 1000; restore.sh restores the newest into a scratch Postgres."
-          - "Run the job with docker compose --profile ops run and the remove-after flag, then write restore.sh from the lesson's script and run it."
+          - "The job backup is missing or writes no dump into backups, or restore.sh does not end with the stops of both databases."
+          - "The job is the gates' list with another image and another command. The script is the second half of the room keys, with your newest dump."
+          - "backup: image, profiles, user, command (sh -c with pg_dump and a name from date), PGPASSWORD, the folder, depends_on. restore.sh: start, wait, copy, restore, count twice, remove."
         examples:
-          - call: bash restore.sh
+          - call: cd /workspace/22-prod-compose && bash restore.sh
             gives: "live: 6 stops / restored: 6 stops"
   - id: ship
     title: "Conclusion: ship Busboard 1.0"
@@ -696,19 +721,19 @@ chapters:
         title: a releasable image
         xp: 20
         hints:
-          - "python3 release_check.py lists the image items that fail: labels, pinned bases or another."
-          - "Pin each FROM with @sha256 from docker image inspect's RepoDigests; declare ARG SOURCE and ARG REVISION and label them."
-          - "Pass SOURCE and REVISION as build args under api in compose.yaml, rebuild busboard-api:1.0.0, and run the checklist again."
+          - "python3 release_check.py image lists the image items that fail, and what it found instead."
+          - "Two places in api/Dockerfile: the FROM lines (the digest goes behind the tag), and the version label, which shows how the other two are made."
+          - "SOURCE and REVISION are declared in the runtime stage, used in two labels, and get their values from api's build args in compose.yaml. Then build again."
         examples:
-          - call: python3 release_check.py | head -12
-            gives: "ten [PASS] lines for the image"
+          - call: cd /workspace/23-ship && python3 release_check.py image
+            gives: "ten [PASS] lines, then: 10 of 10 pass"
       - id: release_stack
         title: a releasable stack, 31 of 31
         xp: 20
         hints:
-          - "python3 release_check.py lists the stack items that fail: restart policies, the production digest or another."
-          - "Every long-running service needs a restart policy; push 1.0.0 to localhost:5000 and name it by digest in compose.prod.yaml."
-          - "Add restart unless-stopped to db, cache, api and web, set api's image by digest with build reset in compose.prod.yaml, and up with both files."
+          - "python3 release_check.py lists the stack items that fail, and what it found instead: restart policies, the digest, or what really runs."
+          - "Four services need what feed already has (chapter 15). The image goes to the registry, and compose.prod.yaml names it, both as in chapter 20."
+          - "In this order: the policies, tag and push 1.0.0, its digest into compose.prod.yaml with the build taken away, then up with both files."
         examples:
-          - call: python3 release_check.py
+          - call: cd /workspace/23-ship && python3 release_check.py
             gives: "31 of 31 pass: ship it."

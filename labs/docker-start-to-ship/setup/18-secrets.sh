@@ -9,7 +9,7 @@ fi
 tmp=$(mktemp -d)
 cp /lab/setup/18-leaky/Dockerfile "$tmp/"
 printf 'vcb-feed-%s\n' "$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')" > "$tmp/feed_token.txt"
-docker pull -q busybox:1.37 >/dev/null
+docker pull -q busybox:1.38 >/dev/null
 docker build -q -t busboard-feed:leaky "$tmp" >/dev/null
 cp "$tmp/feed_token.txt" /root/.leaky-token && chmod 600 /root/.leaky-token
 rm -rf "$tmp"

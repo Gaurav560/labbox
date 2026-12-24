@@ -3,7 +3,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from common import Fail, docker, need_container
+from common import Fail, build_error, docker, last_words, need_container, reason, run_again
 
 TAG = "labbox-check-07"
 
@@ -13,21 +13,29 @@ def clean_stop(here: str) -> str:
     chk = docker("build", "--check", api, timeout=120)
     if "JSONArgsRecommended" in chk.stdout + chk.stderr:
         raise Fail("docker build --check still warns JSONArgsRecommended: the CMD in api/Dockerfile is in shell form, "
-                   "so /bin/sh is process 1 and never passes docker stop's signal on. Write it as a JSON list.",
-                   expected='CMD ["uvicorn", "app.main:app", ...]', actual="shell form")
-    r = docker("build", "-q", "-t", TAG, api, timeout=300)
+                   "so /bin/sh is process 1 and never passes docker stop's signal on. The feed worker's Dockerfile shows the other "
+                   "form.", expected="a JSON list of words", actual="shell form")
+    r = docker("build", "--progress=plain", "-t", TAG, api, timeout=300)
     if r.returncode != 0:
-        raise Fail(f"api/Dockerfile did not build: {(r.stderr or r.stdout).strip()[-300:]}")
+        raise Fail(f"api/Dockerfile did not build: {build_error(r)}", expected="a build without errors",
+                   actual="it stopped")
     name = "labbox-check-07-api"
     docker("rm", "-f", name)
-    docker("run", "-d", "--name", name, "--label", "labbox.check=1", TAG, check=True)
+    r = docker("run", "-d", "--name", name, "--label", "labbox.check=1", TAG)
     try:
-        for _ in range(40):
-            if "Application startup complete" in docker("logs", name).stderr + docker("logs", name).stdout:
+        if r.returncode != 0:
+            raise Fail(f"A container from api/Dockerfile could not start: {reason(r)}. In the list, every word is a "
+                       "string of its own.", expected="uvicorn starts", actual="Docker found no such program")
+        for _ in range(120):
+            if "Application startup complete" in last_words(name, 20, 3000):
                 break
+            if docker("inspect", "-f", "{{.State.Running}}", name).stdout.strip() != "true":
+                raise Fail(f"A container from api/Dockerfile stopped by itself. Its last log lines: {last_words(name)}",
+                           expected="uvicorn runs", actual="stopped")
             time.sleep(0.5)
         else:
-            raise Fail("A container from api/Dockerfile never reported that uvicorn had started. Look at its logs.")
+            raise Fail(f"A container from api/Dockerfile runs, but uvicorn did not say that it had started. Its last log lines: "
+                       f"{last_words(name)}", expected="Application startup complete", actual="not in the logs")
         start = time.monotonic()
         docker("stop", name, timeout=30)
         took = time.monotonic() - start
@@ -35,9 +43,9 @@ def clean_stop(here: str) -> str:
     finally:
         docker("rm", "-f", name)
         docker("rmi", "-f", TAG)
-    if took > 3 or code == "137":
-        raise Fail("docker stop still waited and then killed it.", expected="under 3 s, exit code 0 or 143",
-                   actual=f"{took:.1f} s, exit code {code}")
+    if took > 9 or code == "137":
+        raise Fail("docker stop still waited ten seconds and then killed it: process 1 did not hear the signal.",
+                   expected="a stop within a second or two, exit code 0", actual=f"{took:.1f} s, exit code {code}")
     return (f"docker stop took {took:.1f} s and uvicorn exited with code {code}: it is process 1 now, it heard the TERM "
             "signal, and it shut down cleanly instead of being killed after ten seconds.")
 
@@ -49,16 +57,21 @@ def no_zombies(here: str) -> str:
         raise Fail("feed does not run the busboard-feed:0.1 image.", expected="busboard-feed:0.1", actual=c["Config"]["Image"])
     if not c["HostConfig"].get("Init"):
         raise Fail("feed has no init process: python feed.py is process 1, and the orphaned fetches it inherits are never "
-                   "reaped. Recreate it with --init.", expected="Init true", actual="false")
+                   "reaped.", expected="Docker's init as process 1", actual="python feed.py as process 1")
+    c = run_again(here, "run-feed.sh", "feed")
+    if not c["HostConfig"].get("Init") or c["Config"]["Image"] != "busboard-feed:0.1":
+        raise Fail("Check ran your run-feed.sh again, and the feed it starts is not the one you had: it has no init process, or "
+                   "another image.", expected="busboard-feed:0.1 with Docker's init", actual=c["Config"]["Image"])
     started = datetime.fromisoformat(c["State"]["StartedAt"][:26].rstrip("Z") + "+00:00")
     age = (datetime.now(timezone.utc) - started).total_seconds()
     if age < 12:
         time.sleep(12 - age)  # let a few batches run
-    ps = docker("run", "--rm", "--pid", "container:feed", "busybox:1.37", "ps", "-o", "stat,args", timeout=120)
+    ps = docker("run", "--rm", "--pid", "container:feed", "busybox:1.38", "ps", "-o", "stat,args", timeout=120)
     if ps.returncode != 0:
         raise Fail(f"The checks could not look at feed's processes: {ps.stderr.strip()[-200:]}")
     zombies = [l for l in ps.stdout.splitlines()[1:] if l.strip().startswith("Z")]
     if zombies:
-        raise Fail(f"feed has {len(zombies)} zombie processes.", expected="0 zombies", actual=f"{len(zombies)}")
+        raise Fail(f"feed has {len(zombies)} zombie processes: nothing collects its finished fetches.", expected="0 zombies",
+                   actual=f"{len(zombies)}")
     return ("feed runs under docker-init: it is process 1, it passes docker stop's signal to the worker, and it reaps "
             "every orphaned fetch. No zombies, however long it runs.")

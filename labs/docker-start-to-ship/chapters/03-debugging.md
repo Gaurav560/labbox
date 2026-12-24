@@ -18,7 +18,8 @@ working container, and explain the second fault in one line.
 
 :::step{type=try title="The scene" file="03-debugging/board.py" line="17-20"}
 When you opened this chapter, its setup planted both boards (from the same `board.py` as chapter 0, copied into
-`03-debugging/`). If they are ever missing (after a reset of your machine), plant them again; the script replaces both:
+`03-debugging/`). Start with a fresh pair: this script removes both and plants them again. Run it whenever you want the two
+faults back. (After a break you need not: the machine brings both boards back by itself, and one you have fixed stays fixed.)
 
 ```bash run
 bash /lab/setup/03-debugging.sh
@@ -37,12 +38,13 @@ docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 
 ```text
 NAMES            STATUS                       PORTS
-board-broken-2   Up 2 seconds                 0.0.0.0:8082->8080/tcp, [::]:8082->8080/tcp
-board-broken-1   Exited (127) 2 seconds ago   
+board-broken-2   Up 3 seconds                 0.0.0.0:8082->8080/tcp, [::]:8082->8080/tcp
+board-broken-1   Exited (127) 4 seconds ago
 ```
 
-Two different problems, visible in one line each. `board-broken-1` **exited** with code 127, two seconds after it
-started. `board-broken-2` is **up**, with port 8082 published, and yet the board is blank. Take them one at a time.
+Two different problems, visible in one line each. (Containers of the earlier chapters may be in your list too. Only these
+two count today.) `board-broken-1` **exited** four seconds ago, with code 127: it ended almost as soon as it had started.
+`board-broken-2` is **up**, with port 8082 published, and yet the board is blank. Take them one at a time.
 :::
 
 :::step{type=concept title="The routine"}
@@ -63,7 +65,7 @@ And the exit codes you will meet most:
 | 1 | the program raised an error (Python prints a traceback in the logs) |
 | 126 | the command was found but could not be run (not executable) |
 | 127 | **the command was not found** |
-| 137 | killed with signal 9: `docker stop` after its timeout, or the out-of-memory killer (chapter 1) |
+| 137 | killed with signal 9: by `docker stop` after its timeout, by `docker kill`, or by the out-of-memory killer (chapter 1) |
 | 143 | ended by signal 15 (TERM): a polite stop that the program obeyed |
 
 Codes above 128 are always 128 plus the number of the signal that ended the program.
@@ -73,9 +75,9 @@ Codes above 128 are always 128 plus the number of the signal that ended the prog
 :::question
 `board-broken-1` exited with code 127. Before you look at its logs: what kind of problem do you expect?
 :::
-- [ ] It ran out of memory
-- [x] The command it was told to run does not exist in the image
-- [ ] Its port is already taken
+- [ ] It used more memory than it was allowed, and was killed
+- [ ] The port it wants on this machine is already taken
+- [x] The command it was told to run was not found
 :::explain
 127 is the shell's "command not found". A typo in the command, a program the image does not have, or a script whose
 path is wrong all give 127. The logs will show which.
@@ -149,12 +151,12 @@ start a throwaway tool container that **joins the broken container's network nam
 `--network container:NAME`: it sees exactly the network the board sees.
 
 ```bash run
-docker run --rm --network container:board-broken-2 busybox:1.37 netstat -tln
+docker run --rm --network container:board-broken-2 busybox:1.38 netstat -tln
 ```
 
 ```text
 Active Internet connections (only servers)
-Proto Recv-Q Send-Q Local Address           Foreign Address         State       
+Proto Recv-Q Send-Q Local Address           Foreign Address         State
 tcp        0      0 127.0.0.1:8080          0.0.0.0:*               LISTEN      
 ```
 
@@ -162,15 +164,30 @@ tcp        0      0 127.0.0.1:8080          0.0.0.0:*               LISTEN
 that matter? Inspect its environment:
 
 ```bash run
-docker inspect -f "{{json .Config.Env}}" board-broken-2
+docker inspect -f "{{range .Config.Env}}{{println .}}{{end}}" board-broken-2
 ```
 
 ```text
-["BIND=127.0.0.1","PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin","LANG=C.UTF-8","PYTHON_VERSION=3.15.3","PYTHON_SHA256=56662f9aa410e0477977b21dcda5f81884e5e0083c915e7259d2f4ccde4fb1a8"]
+BIND=127.0.0.1
+HTTP_PROXY=http://10.88.92.114:8888
+http_proxy=http://10.88.92.114:8888
+HTTPS_PROXY=http://10.88.92.114:8888
+https_proxy=http://10.88.92.114:8888
+NO_PROXY=localhost,127.0.0.1,mirror
+no_proxy=localhost,127.0.0.1,mirror
+PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+LANG=C.UTF-8
+PYTHON_VERSION=3.15.3
+PYTHON_SHA256=56662f9aa410e0477977b21dcda5f81884e5e0083c915e7259d2f4ccde4fb1a8
 ```
 
-`BIND=127.0.0.1`, set with `-e` when the container was created, and `board.py` reads `BIND` (line 19) to choose its
-address.
+(`{{range ...}}{{println .}}{{end}}` prints one setting per line.) Read it from the bottom: the last four lines come
+from the image. The six `proxy` lines come from this lab machine: it has no open internet and downloads packages through
+a helper called a proxy, so its Docker tells every container where that helper is. A Docker on your laptop does not add
+them. Ignore them here, and wherever else you see them in this course.
+
+The first line is the interesting one: `BIND=127.0.0.1`. Whoever started this board set it with `-e`, and `board.py`
+reads `BIND` (line 19) to choose its address.
 :::
 
 :::step{type=concept title="Whose 127.0.0.1?"}
@@ -182,17 +199,20 @@ to the container's own network card, `eth0`, at the container's address. Find th
 `Networks`; older guides use `.NetworkSettings.IPAddress`, which no longer exists):
 
 ```bash run
-docker inspect -f "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" board-broken-2
-curl -sS --max-time 3 http://10.250.0.2:8080/health; echo " (exit $?)"
+ip=$(docker inspect -f "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" board-broken-2); echo $ip
+curl --noproxy "*" -sS http://$ip:8080/health; echo "curl exit: $?"
 ```
 
 ```text
 10.250.0.2
 curl: (7) Failed to connect to 10.250.0.2 port 8080 after 0 ms: Couldn't connect to server
+curl exit: 7
 ```
 
-Nothing listens on 10.250.0.2, so the forwarded traffic finds no one. (Your address may differ; use the one
-`inspect` printed.)
+(`--noproxy "*"` makes `curl` go to that address directly. Without it, `curl` would ask the machine's download proxy to
+fetch the page, and the proxy refuses addresses it does not know.)
+
+Nothing listens on port 8080 of that address, so the traffic Docker forwards there finds no one.
 
 | The program listens on | Reachable from | Through a published port? |
 |---|---|---|
@@ -200,7 +220,7 @@ Nothing listens on 10.250.0.2, so the forwarded traffic finds no one. (Your addr
 | `0.0.0.0` (every address it has) | inside, and anything that reaches the container's address | **yes** |
 
 This is one of the most common container bugs in the world, because `127.0.0.1` is the safe default for programs on a
-laptop (Flask, many Node servers and database tools start that way). In a container, a server must listen on
+laptop (Flask, Vite and Postgres all start that way). In a container, a server must listen on
 `0.0.0.0`; the published port, not the program, decides who outside may connect.
 :::
 
@@ -224,27 +244,32 @@ read the record, look inside. Grace Hopper, who worked on the Mark II, told the 
 :::
 
 :::step{type=task task=fix_entrypoint title="Your turn: fix board 1" file="03-debugging/fix1.sh" line="1-3"}
-Replace `board-broken-1` with a working board. In `03-debugging/fix1.sh`, write two commands, then run
-`bash fix1.sh`:
+Replace `board-broken-1` with a working board. Write the commands in `03-debugging/fix1.sh`, so that whoever is on call
+next time can run the script again.
 
-1. remove the broken container (`docker rm -f`, which works on stopped containers too);
-2. run it again: the same name (`board-broken-1`), the same published port (`8081` to `8080`), the same folder
-   mounted at `/app` (`/workspace/03-debugging`), the working folder `/app`, image `python:3.15-slim`, and the right
-   command. You may drop the `sh -c` wrapper: `python board.py` is enough.
+The new container keeps everything that was right about the old one: the name `board-broken-1`, port 8081 of this
+machine leading to its port 8080, the folder `/workspace/03-debugging` at `/app`, the working folder `/app` and the image
+`python:3.15-slim`. Only the command changes. (It does not need the `sh -c` around it.)
+
+Then run the script and ask the board:
 
 ```bash run
 cd /workspace/03-debugging && bash fix1.sh
-sleep 1; curl -s localhost:8081/health; echo
+curl -s --retry 5 --retry-all-errors localhost:8081/health; echo
 ```
 
 ```text
+board-broken-1
+a9baed61b9443fba883d5f9c6055cacb53742314f7bc775c7639a68fa650ec06
 ok
 ```
 
+The first line is the old container's name, from its removal; the second is the new container's id.
+
 The usual slips:
 
-- **`docker run` before `docker rm`.** The name is still taken by the dead container, and Docker answers
-  `Conflict. The container name "/board-broken-1" is already in use`.
+- **The old container is still there.** A dead container keeps its name, and Docker answers
+  `Conflict. The container name "/board-broken-1" is already in use`. The script removes it first.
 - **`docker start board-broken-1`.** It starts the same broken container with the same broken command, and it dies
   again with 127. A container's command cannot be changed; make a new one.
 
@@ -252,22 +277,28 @@ Press **Check**.
 :::
 
 :::step{type=task task=fix_bind_address title="Your turn: fix board 2, and say why" file="03-debugging/fix2.sh" line="1-3"}
-Replace `board-broken-2` with a board that can be reached on port 8082, in `03-debugging/fix2.sh`, the same way as
-board 1: remove it, then run it again with the same name, port (8082), folder and image. `board.py` listens on
-`0.0.0.0` when `BIND` is not set, so either leave `-e BIND=...` out, or set it to `0.0.0.0` (clearer for the next
-person).
+Replace `board-broken-2` with a board that answers on port 8082 of this machine. Write the commands in
+`03-debugging/fix2.sh`, as you did for board 1: same name, same folder and image, port 8082 this time.
 
-Then, in `03-debugging/cause.txt`, write one line: why could nothing reach the old one from outside?
+What has to change is the address `board.py` listens on. Read line 19 of `board.py`: where does the address come from,
+and what is it when nobody sets it? There are two good ways to fix this. One is to say nothing; the other writes
+the right address down, which is clearer for the next person.
+
+Then write one line in `03-debugging/cause.txt`: why could nothing reach the old board from outside?
 
 ```bash run
 cd /workspace/03-debugging && bash fix2.sh
-sleep 1; curl -s localhost:8082/health; echo
-docker run --rm --network container:board-broken-2 busybox:1.37 netstat -tln | tail -1
+curl -s --retry 5 --retry-all-errors localhost:8082/health; echo
+docker run --rm --network container:board-broken-2 busybox:1.38 netstat -tln
 ```
 
 ```text
+board-broken-2
+bca2171cff74cc71eb215e61803d42c092cc7b8ec8b36614320235ac693c16c2
 ok
-tcp        0      0 0.0.0.0:8080            0.0.0.0:*               LISTEN      
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State
+tcp        0      0 0.0.0.0:8080            0.0.0.0:*               LISTEN
 ```
 
 Listening on `0.0.0.0` now, and reachable. Both boards are back.
@@ -283,12 +314,14 @@ Press **Check**.
 A container shows `Exited (0)` a second after you start it, and its logs are empty. The image is a web server. What
 is the most likely cause?
 :::
-- [ ] It ran out of memory
-- [x] Its command did nothing long-running (for example a command that only printed a version, or a server started in the background inside the container), so it finished at once
-- [ ] Its port is not published
+- [x] Its command finished at once: it did not start a server that keeps running
+- [ ] It ran out of memory, and Docker stopped it before it could print anything
+- [ ] Its port is not published, so Docker stopped a server that nobody can reach
 :::explain
-A container lives exactly as long as its main process. Exit code 0 means that process ended normally. A server
-container needs a command that keeps running in the foreground; chapter 7 looks closely at the main process.
+A container lives exactly as long as its main process. Exit code 0 means that process ended normally: for example, the
+command only printed a version, or it started the server in the background and then had nothing left to do. A server
+container needs a command that keeps running in the foreground; chapter 7 looks closely at the main process. Running
+out of memory gives 137, and Docker never stops a container because of its ports.
 :::
 :::
 
@@ -297,9 +330,9 @@ container needs a command that keeps running in the foreground; chapter 7 looks 
 Why use `docker run --network container:board-broken-2 busybox ...` instead of installing tools in the broken
 container?
 :::
-- [ ] Installing tools is impossible in containers
-- [x] The tool container shares the broken one's network namespace, so it sees exactly what the program sees, and the broken container stays untouched
-- [ ] busybox is faster
+- [ ] Nothing can be installed in a container once it has been started
+- [x] It sees the same network, and the broken container stays as it is
+- [ ] The tools of busybox are newer than the ones in the broken container's image
 :::explain
 Containers should stay as they were built: what you change by hand inside one is lost when it is replaced, and makes
 it differ from every other copy. Sharing a namespace gives you tools without changing the patient. The same works for
@@ -311,6 +344,29 @@ processes: `--pid container:NAME` lets a tool container see the other's processe
 **Events.** `docker events` streams what the engine does, as it happens: every container created, started, killed,
 stopped, dying and restarting, with a time for each. When a container restarts on its own at night, `docker events
 --since 1h --filter container=NAME` shows when and how often.
+
+**A container that never starts.** Board 1's typo was inside a `sh -c "..."`: the shell started, and then did not find the
+program. Without that shell, Docker itself has to find the program, and cannot even start the container:
+
+```bash run
+docker rm -f typo
+docker run -d --name typo python:3.15-slim pyhton board.py; echo "docker run exit: $?"
+docker ps -a --filter name=typo --format "{{.Names}}: {{.Status}}"
+docker rm typo
+```
+
+```text
+1b6009af06a3c5875b5c4e699af4f6e1b6d5fb2dae1f930cee5b38cf1319ed93
+docker: Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "pyhton": executable file not found in $PATH
+
+Run 'docker run --help' for more information
+docker run exit: 127
+typo: Created
+typo
+```
+
+Read such a long error from its end: `exec: "pyhton": executable file not found in $PATH`. The same mistake, the same 127,
+but the status is `Created` and `docker logs` stays empty, because no program ever ran.
 
 **A container that dies too fast to exec into.** Start a copy of it with a different command, so it stays up and you
 can look around: `docker run --rm -it --entrypoint sh python:3.15-slim` (chapter 7 explains entrypoints). Or run the
@@ -324,8 +380,9 @@ changed.
 Chapter 16 makes logs structured and keeps them from filling the disk.
 
 **Docker Desktop's `docker debug`** attaches a toolbox shell to any container, even one built from an image with no
-shell at all. It needs a paid Docker subscription and Docker Desktop, so it is not on this machine; the
-`--network container:` and `--pid container:` sidecars above do the same with plain Docker.
+shell at all. It once needed a paid subscription; since Docker Desktop 4.50 (November 2025) it is free for everybody. It
+still comes with Docker Desktop only, so it is not on this machine; the `--network container:` and `--pid container:`
+helpers above do much the same with plain Docker.
 :::
 
 :::step{type=recap}

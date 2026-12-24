@@ -1,7 +1,7 @@
 :::step{type=story title="Ten seconds, every time"}
-You have seen it twice already. In chapter 0, `docker stop board-proto` took 10.16 seconds and the container ended
-with exit code 137: killed. In chapter 5, uvicorn said `Started server process [67]`, not 1, and BuildKit warned about
-`JSONArgsRecommended`.
+You have seen it twice already. In chapter 0, `docker stop first-board` took ten and a half seconds and the container
+ended with exit code 137: killed. In chapter 5, uvicorn said `Started server process [68]`, not 1, and BuildKit warned
+about `JSONArgsRecommended`.
 
 Ten seconds sounds harmless. It is not. Every deploy stops the old containers: ten seconds each, for every service,
 on every release. Worse, a killed program gets no chance to finish what it was doing: the request half answered, the
@@ -20,7 +20,9 @@ the zombie processes in the feed worker and get rid of them with an init process
 :::
 
 :::step{type=concept title="How docker stop works"}
-A signal to a program is like a railway signal to a train driver: a message the driver must be watching for. A train whose driver ignores the signal keeps going until something stronger stops it, which is exactly what happens to a container that ignores `docker stop`.
+A signal to a program is like a railway signal to a train driver: a message the driver must be watching for. A train whose
+driver ignores the signal keeps going until something stronger stops it, which is exactly what happens to a container that
+ignores `docker stop`.
 
 :::photo{src="/lesson-images/docker/semaphore-signal-mettupalayam.webp" alt="A tall railway semaphore signal with a red and white arm beside tracks at a small Indian station with a long platform building" credit="David Brossard" license="CC BY-SA 2.0" source="https://commons.wikimedia.org/wiki/File%3ASemaphore_Signal_in_the_Mettupalayam_Railway_Station_%2815382871336%29.jpg"}
 A semaphore signal at Mettupalayam railway station, Tamil Nadu.
@@ -50,9 +52,9 @@ took ten seconds means one thing: **process 1 ignored `SIGTERM`**.
 `api/Dockerfile` ends with `CMD uvicorn app.main:app --host 0.0.0.0 --port 8080`. When a container starts, which
 program is process 1?
 :::
-- [ ] uvicorn
-- [x] `/bin/sh`, which then starts uvicorn as its child
-- [ ] Docker itself
+- [ ] `uvicorn`, because it is the first word of the command
+- [ ] `docker`, which starts and watches every container
+- [x] `/bin/sh`, a shell
 :::explain
 A `CMD` written as plain words is the **shell form**: Docker runs it as `/bin/sh -c "your words"`. The shell is
 process 1, and uvicorn is its child. The next step proves it.
@@ -65,20 +67,23 @@ Build version 0.3 as it is, start it, and list its processes. (`python:3.15-slim
 
 ```bash run
 cd /workspace/07-pid1-signals
-docker build -q -t busboard-api:0.3 api >/dev/null
-docker run -d --name api-shell busboard-api:0.3 >/dev/null; sleep 2
+docker build -q -t busboard-api:0.3 api
+docker rm -f api-shell
+docker run -d --name api-shell busboard-api:0.3; sleep 2
 docker top api-shell -o pid,ppid,cmd
 docker exec api-shell cat /proc/1/cmdline | tr "\0" " "; echo
 ```
 
 ```text
+sha256:7f1a0f80232cf533daec9509d43b342a8f76c4917ba36efd0a9cb10dc181d4ef
+0cb39bba51b653dc66a28daddc69ef2bf9ad8f2c54fad24e96b29e3239a67268
 PID                 PPID                CMD
-952                 930                 /bin/sh -c uvicorn app.main:app --host 0.0.0.0 --port 8080
-1094                952                 /usr/local/bin/python3.15 /usr/local/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080
-/bin/sh -c uvicorn app.main:app --host 0.0.0.0 --port 8080 
+926                 903                 /bin/sh -c uvicorn app.main:app --host 0.0.0.0 --port 8080
+1066                926                 /usr/local/bin/python3.15 /usr/local/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080
+/bin/sh -c uvicorn app.main:app --host 0.0.0.0 --port 8080
 ```
 
-Two processes: the shell (952 seen from outside, and process 1 inside, as `/proc/1/cmdline` shows) and uvicorn, its
+Two processes: the shell (926 seen from outside, and process 1 inside, as `/proc/1/cmdline` shows) and uvicorn, its
 child. Docker stored the command exactly as it will run it:
 
 ```bash run
@@ -98,7 +103,9 @@ time docker stop api-shell; docker inspect -f "exit={{.State.ExitCode}}" api-she
 ```text
 api-shell
 
-real	0m10.130s
+real    0m10.533s
+user    0m0.013s
+sys     0m0.013s
 exit=137
 ```
 
@@ -116,19 +123,47 @@ Two facts explain the ten seconds:
    so the kernel guards it. In a container, whatever you start is process 1, and gets the same protection, wanted or
    not. `/bin/sh` installs no handler for `SIGTERM`, so it simply carries on.
 
-The fix is the **exec form**: write `CMD` as a JSON list of words.
+The fix is the **exec form**: write the command as a JSON list of words, each in double quotes. The Dockerfile of
+Busboard's new feed worker (`feed/Dockerfile`, line 5) does it already:
 
 ```dockerfile
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["python", "feed.py"]
 ```
 
-Docker then starts uvicorn directly, with no shell, so uvicorn is process 1. Uvicorn installs a handler for `SIGTERM`
-and uses it to shut down gracefully: stop taking new requests, finish the ones in progress, exit with code 0.
+Docker then starts the program directly, with no shell in between, so the program itself is process 1. The feed worker has
+a handler for `SIGTERM` (you will read it in a moment), so it can answer:
+
+```bash run
+cd /workspace/07-pid1-signals
+docker build -q -t busboard-feed:0.1 feed
+docker rm -f feed-try
+docker run -d --name feed-try busboard-feed:0.1; sleep 2
+docker exec feed-try cat /proc/1/cmdline | tr "\0" " "; echo
+time docker stop feed-try; docker inspect -f "exit={{.State.ExitCode}}" feed-try
+docker rm feed-try
+```
+
+```text
+sha256:c3b8dba1d6b464c16fab1040a6b00689aed7d4ebe8ec4923c1290b53b6d38ac6
+d956bbd8c48ad61c1e005c7b209edeb6b5a0a0cf3cd35f9da400c0099c694cc7
+python feed.py
+feed-try
+
+real    0m0.627s
+user    0m0.018s
+sys     0m0.008s
+exit=0
+feed-try
+```
+
+Process 1 is the worker, and it stopped by itself, with exit code 0, long before the ten seconds were over. Uvicorn has
+such a handler too: it stops taking new requests, finishes the ones in progress, and exits with code 0. It only has to
+hear the signal.
 
 | Form | Written as | Process 1 is | Hears `docker stop` |
 |---|---|---|---|
-| shell form | `CMD uvicorn app.main:app` | `/bin/sh` | no (10 s, then killed) |
-| exec form | `CMD ["uvicorn", "app.main:app"]` | uvicorn | yes |
+| shell form | `CMD python feed.py` | `/bin/sh` | no (10 s, then killed) |
+| exec form | `CMD ["python", "feed.py"]` | `python` | yes, if it has a handler |
 
 :::diagram{name="docker-stop"}
 Why the shell form takes ten seconds to stop and ends with exit code 137.
@@ -141,6 +176,7 @@ FastAPI do.
 This is what BuildKit's warning meant:
 
 ```bash run
+cd /workspace/07-pid1-signals
 docker build --check api 2>&1 | tail -9
 ```
 
@@ -150,34 +186,42 @@ JSON arguments recommended for CMD to prevent unintended behavior related to OS 
 api/Dockerfile:9
 --------------------
    7 |     EXPOSE 8080
-   8 |     # TODO (task clean_stop): the exec form, so uvicorn itself is process 1 and hears docker stop.
+   8 |     # TODO (task clean_stop): make uvicorn itself process 1, so that it hears docker stop.
    9 | >>> CMD uvicorn app.main:app --host 0.0.0.0 --port 8080
-  10 |     
+  10 |
 --------------------
 ```
 :::
 
 :::step{type=task task=clean_stop title="Your turn: a stop in a fraction of a second" file="07-pid1-signals/api/Dockerfile" line="8-9"}
-In `07-pid1-signals/api/Dockerfile`, rewrite the `CMD` in the exec form and delete the TODO. Then confirm the check is
-clean, and stop a container from the new image:
+In `07-pid1-signals/api/Dockerfile`, change the last instruction so that uvicorn itself is process 1. The command stays the
+same, word for word; only the form changes. Delete the TODO. Then confirm that the build check is clean, and stop a
+container of the new image:
 
 ```bash run
 cd /workspace/07-pid1-signals
 docker build --check api 2>&1 | tail -1
-docker rm -f api-shell >/dev/null
-docker build -q -t busboard-api:0.3 api >/dev/null
-docker run -d --name api-exec busboard-api:0.3 >/dev/null; sleep 2
+docker build -q -t busboard-api:0.3 api
+docker rm -f api-shell api-exec
+docker run -d --name api-exec busboard-api:0.3
+for i in $(seq 30); do docker logs api-exec 2>&1 | grep "startup complete" && break; sleep 1; done
 docker top api-exec -o pid,ppid,cmd
 time docker stop api-exec; docker inspect -f "exit={{.State.ExitCode}}" api-exec; docker logs api-exec 2>&1 | tail -4
 ```
 
 ```text
 Check complete, no warnings found.
+sha256:54488703d732c60fcc11370fc06edae4cde6a3b8e13354f203c127a221e2bcb8
+api-shell
+e0bd47231247c508f4e15b6c31c73abcdd61250bd40cc4a5806f6f4db4afd84e
+INFO:     Application startup complete.
 PID                 PPID                CMD
-1708                1685                /usr/local/bin/python3.15 /usr/local/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080
+6108                6084                /usr/local/bin/python3.15 /usr/local/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080
 api-exec
 
-real	0m0.323s
+real    0m0.679s
+user    0m0.024s
+sys     0m0.011s
 exit=0
 INFO:     Shutting down
 INFO:     Waiting for application shutdown.
@@ -186,14 +230,14 @@ INFO:     Finished server process [1]
 ```
 
 One process, uvicorn, which is process 1 (`Finished server process [1]`). It heard `SIGTERM`, shut down in order, and
-exited with 0, in **0.32 seconds** instead of 10.13.
+exited with 0, in **0.7 seconds** instead of ten and a half.
 
 The usual slips:
 
-- **Single quotes.** `CMD ['uvicorn', ...]` is not JSON (JSON needs double quotes), so Docker treats the whole line as
-  shell form again, and the warning stays.
-- **One string with spaces.** `CMD ["uvicorn app.main:app --host 0.0.0.0"]` asks Docker to run a program whose name is
-  that whole sentence. Each word is its own string.
+- **Single quotes.** `['python', 'feed.py']` is not JSON (JSON needs double quotes), so Docker treats the whole line as
+  shell form again. The warning stays, and the shell looks for a program with a strange name: `[python,: not found`.
+- **One string with spaces.** `["python feed.py"]` asks Docker to run a program whose name is that whole sentence:
+  `exec: "python feed.py": executable file not found in $PATH`. Each word is its own string.
 
 Press **Check**.
 :::
@@ -231,37 +275,60 @@ On a normal machine, process 1 is `init`, and one of init's oldest duties is exa
 of the orphans it adopts. Programs like `feed.py`, or uvicorn, or Node, were never written to be init.
 
 The cure is to put a real (tiny) init in front: a program whose only jobs are to start your program, **pass signals
-on to it**, and **reap every orphan**. Docker ships one: `docker run --init` makes `docker-init` (a build of **tini**)
-process 1, with your command as its child.
+on to it**, and **reap every orphan** (collect its exit code, so that its record can go). Docker ships one: with the option
+`--init`, `docker-init` (a build of **tini**) becomes process 1, and your command is its child. See it with a container that
+does nothing but list its own processes, without and with the option:
+
+```bash run
+docker run --rm busybox:1.38 ps
+docker run --rm --init busybox:1.38 ps
+```
+
+```text
+Unable to find image 'busybox:1.38' locally
+1.38: Pulling from library/busybox
+0fbb91084aa0: Pull complete
+Digest: sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+Status: Downloaded newer image for busybox:1.38
+PID   USER     TIME  COMMAND
+    1 root      0:00 ps
+PID   USER     TIME  COMMAND
+    1 root      0:00 /sbin/docker-init -- ps
+   74 root      0:00 ps
+```
 :::
 
 :::step{type=try title="Find the zombies"}
-Build the worker and run it without an init for 21 seconds:
+Build the worker and run it without an init for 20 seconds:
 
 ```bash run
 cd /workspace/07-pid1-signals
-docker build -q -t busboard-feed:0.1 feed >/dev/null
-docker run -d --name feed-noinit busboard-feed:0.1 >/dev/null; sleep 21
+docker build -q -t busboard-feed:0.1 feed
+docker rm -f feed-noinit
+docker run -d --name feed-noinit busboard-feed:0.1; sleep 20
 docker top feed-noinit -o pid,ppid,stat,cmd
 ```
 
 ```text
+sha256:c3b8dba1d6b464c16fab1040a6b00689aed7d4ebe8ec4923c1290b53b6d38ac6
+439ebb3b392856ec79225617f09663d926e5e0c8b59462a5932bac7f7642b5da
 PID                 PPID                STAT                CMD
-3233                3210                Ss                  python feed.py
+5404                5382                Ss                  python feed.py
 ```
 
-Looks healthy: one process. But `docker top` lists the processes in the container's **cgroup**, and with cgroup v2 a
-process that has ended leaves its cgroup: zombies are invisible here. Look from inside the container's process
-namespace instead, with a busybox tool container that shares it (`--pid container:NAME`, the same trick as
-`--network container:` in chapter 3):
+Looks healthy: one process. But `docker top` asks the kernel for the list of the container's **cgroup**, and that list
+leaves out every process that has ended: zombies are invisible here. Look from inside the container's process namespace
+instead, with a busybox tool container that shares it (`--pid container:NAME`, the same trick as `--network container:`
+in chapter 3):
 
 ```bash run
-docker run --rm --pid container:feed-noinit busybox:1.37 ps -o pid,ppid,stat,args
+docker run --rm --pid container:feed-noinit busybox:1.38 ps -o pid,ppid,stat,args
 ```
 
 ```text
 PID   PPID  STAT COMMAND
     1     0 S    python feed.py
+   68     1 Z    [python]
    70     1 Z    [python]
    72     1 Z    [python]
    74     1 Z    [python]
@@ -272,15 +339,13 @@ PID   PPID  STAT COMMAND
    84     1 Z    [python]
    86     1 Z    [python]
    88     1 Z    [python]
-   90     1 Z    [python]
-   92     1 Z    [python]
-   94     1 Z    [python]
-   95     0 R    ps -o pid,ppid,stat,args
+   89     0 R    ps -o pid,ppid,stat,args
 ```
 
-Thirteen zombies (`STAT` **Z**), every one a finished fetch, every one with parent `1`. In a day that is 43,200. The
-kernel's process table is limited (and this container's `--pids-limit`, if it had one, would be reached much sooner),
-and when it is full, nothing can start: not a fetch, not a shell to investigate. Stop it; the worker's own
+Eleven zombies (`STAT` **Z**), every one a finished fetch, every one with parent `1`. (A line `python fetch.py` with
+`STAT` **S** is a fetch that is still at work.) In a day that is 43,200. The
+kernel's process table is limited (and a container with a `--pids-limit` reaches its own limit much sooner, because zombies
+count), and when it is full, nothing can start: not a fetch, not a shell to investigate. Stop it; the worker's own
 `SIGTERM` handler works:
 
 ```bash run
@@ -290,49 +355,58 @@ time docker stop feed-noinit; docker logs feed-noinit | tail -2
 ```text
 feed-noinit
 
-real	0m0.961s
+real    0m2.434s
+user    0m0.016s
+sys     0m0.008s
 got signal 15: finishing this batch, then stopping
 feed stopped cleanly
 ```
 :::
 
 :::step{type=task task=no_zombies title="Your turn: an init for the feed worker" file="07-pid1-signals/run-feed.sh" line="1-3"}
-In `07-pid1-signals/run-feed.sh`, replace the TODO lines with: remove any old `feed` container, then run
-`busboard-feed:0.1` in the background, named `feed`, with Docker's init process. Then look again after 21 seconds:
+In `07-pid1-signals/run-feed.sh`, write the commands that start the feed worker for good: the image `busboard-feed:0.1`,
+in the background, as a container named `feed`, with Docker's own init process in front of it. As always, the script works
+again and again. Then look after 20 seconds, as before:
 
 ```bash run
 cd /workspace/07-pid1-signals
-docker rm -f feed-noinit >/dev/null 2>&1
-bash run-feed.sh >/dev/null; sleep 21
-docker run --rm --pid container:feed busybox:1.37 ps -o pid,ppid,stat,args
+docker rm -f feed-noinit
+bash run-feed.sh; sleep 20
+docker run --rm --pid container:feed busybox:1.38 ps -o pid,ppid,stat,args
 ```
 
 ```text
+feed-noinit
+b1678d0a64de9951b0e466f332b4e5c8f758fc8e1b960ad55347dcf9bb38e56c
 PID   PPID  STAT COMMAND
     1     0 S    /sbin/docker-init -- python feed.py
-   73     1 S    python feed.py
-   96     0 R    ps -o pid,ppid,stat,args
+   67     1 S    python feed.py
+   90     0 R    ps -o pid,ppid,stat,args
 ```
 
 Process 1 is `docker-init`; the worker is its child; not one zombie. The init collected every orphaned fetch as it
 finished. And `docker stop` still works, because the init passes `SIGTERM` on to the worker:
 
 ```bash run
-time docker stop feed; docker logs feed | tail -2; docker start feed >/dev/null
+time docker stop feed; docker logs feed | tail -2; docker start feed
 ```
 
 ```text
 feed
 
-real	0m0.948s
+real    0m0.981s
+user    0m0.015s
+sys     0m0.008s
 got signal 15: finishing this batch, then stopping
 feed stopped cleanly
+feed
 ```
 
 (The last command starts it again, for Check.)
 
-The usual slip: **`--init` after the image name.** It becomes an argument to the worker's command and the container
-fails. Docker options go before the image.
+The usual slip: **the option after the image name.** What stands behind the image replaces the image's `CMD`, so Docker
+looks for a program called `--init`: `exec: "--init": executable file not found in $PATH`. Docker's own options go before
+the image.
 
 Press **Check**.
 :::
@@ -360,34 +434,36 @@ class of problems: ignored signals and piling zombies.
 A container takes ten seconds to stop and exits with 137. Its Dockerfile has `CMD ["python", "worker.py"]`, the exec
 form. What is the most likely cause?
 :::
-- [ ] The exec form is wrong; use the shell form
-- [x] `worker.py` is process 1 and has no handler for `SIGTERM`, so the kernel does not apply the default "terminate"
-- [ ] The container ran out of memory
+- [x] `worker.py` has no handler for `SIGTERM`
+- [ ] The exec form is wrong here: a shell would pass the signal on
+- [ ] The container reached its memory limit while it was stopping
 :::explain
-Exec form makes your program process 1, but process 1 still only gets signals it handles. Python installs no
-`SIGTERM` handler by default. Either add one (as `feed.py` does) or run with `--init`, whose `docker-init` receives
-the signal and passes it on to the worker, which is no longer process 1 and so gets the default "terminate".
+Exec form makes your program process 1, but process 1 only gets the signals it handles: the kernel does not apply the
+default "terminate" to it. Python installs no `SIGTERM` handler by default. Either add one (as `feed.py` does) or run with
+`--init`: then `docker-init` receives the signal and passes it on to the worker, which is no longer process 1 and so gets
+the default "terminate".
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why did `docker top` show no zombies, while the busybox `ps` showed thirteen?
+Why did `docker top` show no zombies, while the busybox `ps` showed one for every finished fetch?
 :::
-- [ ] busybox invents them
-- [x] `docker top` lists the container's cgroup, and with cgroup v2 a process that has ended has already left its cgroup; `ps` in the shared process namespace sees every process number in use
-- [ ] Zombies are hidden from root
+- [ ] Zombies are hidden from the user who starts `docker top`
+- [ ] The zombies belong to the busybox container, not to the feed worker
+- [x] The list that `docker top` reads leaves out ended processes
 :::explain
-Tools see what they look at. When something "cannot be there" but the symptoms say it is, look from another angle:
-here, from inside the process namespace.
+`docker top` asks the kernel which processes the container's cgroup has, and zombies are not on that list. `ps` in the
+shared process namespace sees every process number that is still in use. Tools see what they look at. When something "cannot
+be there" but the symptoms say it is, look from another angle: here, from inside the process namespace.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: ENTRYPOINT, STOPSIGNAL and exec in scripts"}
-**`ENTRYPOINT` and `CMD`.** `ENTRYPOINT` is the program; `CMD` is its default arguments. With
-`ENTRYPOINT ["uvicorn"]` and `CMD ["app.main:app", "--port", "8080"]`, `docker run IMAGE --port 9000` replaces only
-the `CMD` part. Images of command-line tools use this so the image behaves like the tool. Both should be in the exec
-form.
+**`ENTRYPOINT` and `CMD`.** `ENTRYPOINT` is the program; `CMD` is its default arguments. What you write after the image's
+name replaces only the `CMD` part. With `ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0"]` and
+`CMD ["--port", "8080"]`, `docker run IMAGE --port 9000` starts the same program on another port. Images of command-line
+tools use this so the image behaves like the tool. Both should be in the exec form.
 
 **Start-up scripts.** Many images run a shell script first (to wait for something, or set things up). The script's
 last line must be `exec your-program`, so the program replaces the shell as process 1; otherwise you are back to a

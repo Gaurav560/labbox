@@ -27,9 +27,9 @@ docker run --rm busboard-feed:leaky ls -la /feed
 
 ```text
 total 12
-drwxr-xr-x    1 root     root          4096 Dec  9 05:30 .
-drwxr-xr-x    1 root     root          4096 Dec  9 05:30 ..
--rw-r--r--    1 root     root            24 Dec  9 05:30 route-map.json
+drwxr-xr-x    1 root     root          4096 Dec 24 00:53 .
+drwxr-xr-x    1 root     root          4096 Dec 24 00:53 ..
+-rw-r--r--    1 root     root            24 Dec 24 00:53 route-map.json
 ```
 
 No token file. And the history tells the story of its build:
@@ -49,7 +49,9 @@ Read it bottom up: copy the token, use it, remove it. Each line is a layer. What
 :::
 
 :::step{type=concept title="Deleting is a new layer"}
-Parchment was expensive, so medieval scribes scraped old writing off and wrote new text over it. In the 2000s, imaging brought the scraped text back: lost works of Archimedes, under a prayer book. A deleted file in an image is the same: hidden, not gone.
+Parchment was expensive, so medieval scribes scraped old writing off and wrote new text over it. In the 2000s, imaging
+brought the scraped text back: lost works of Archimedes, under a prayer book. A deleted file in an image is the same:
+hidden, not gone.
 
 :::photo{src="/lesson-images/docker/archimedes-palimpsest.webp" alt="A page of old parchment covered in faded lines of handwriting, with fainter older writing visible underneath" credit="The Walters Museum" license="CC BY 3.0" source="https://commons.wikimedia.org/wiki/File%3AArPalimTypPage.jpg"}
 A page of the Archimedes Palimpsest: the old text was scraped off and written over, and still recovered.
@@ -58,18 +60,20 @@ A page of the Archimedes Palimpsest: the old text was scraped off and written ov
 Layers are only ever added (chapter 2). So how does a layer "delete" a file that lives in a layer below it, which it
 cannot change? It adds a **whiteout**: an empty marker file named `.wh.` plus the file's name. When the layers are
 stacked, the union file system sees the marker and hides the file. Unpack the leaky image and look in every layer
-for the token:
+for the token. (`docker save` writes the image as one archive. In it, every layer is an archive of its own, next to a few small
+JSON files, which the `file` test skips.)
 
 ```bash run
-mkdir -p /tmp/leaky && docker save busboard-feed:leaky | tar -x -C /tmp/leaky
-for l in /tmp/leaky/blobs/sha256/*; do tar -tf $l 2>/dev/null | grep -q feed_token && echo "in $l:" && tar -tvf $l | grep feed_token; done
+rm -rf /tmp/leaky && mkdir -p /tmp/leaky && docker save busboard-feed:leaky | tar -x -C /tmp/leaky
+cd /tmp/leaky/blobs/sha256
+for l in *; do head -c 1 $l | grep -q "{" && continue; tar -tvf $l | grep feed_token && echo "   in layer $l"; done
 ```
 
 ```text
-in /tmp/leaky/blobs/sha256/5f8b88e66e71d1dfbdf62e28f2fb5d699a88ac144bc64152fbf866614a68b79b:
--rw------- 0/0               0 2026-12-09 05:30 feed/.wh.feed_token.txt
-in /tmp/leaky/blobs/sha256/88c5adf3fcf96e7fd20056816c997829d04526047dbaedb3ad841660a0b7499f:
--rw-r--r-- 0/0              26 2026-12-09 05:30 feed/feed_token.txt
+-rw------- 0/0               0 2026-12-24 00:53 feed/.wh.feed_token.txt
+   in layer 29628e60a5ae2937dfe222590e5972140cd84dbcb98065ecaf222ea9dbe6e9ca
+-rw-r--r-- 0/0              26 2026-12-24 00:53 feed/feed_token.txt
+   in layer 5d126cb1f78814f76208e54ace618bbc96ba7a7bdc64cc7678c1778705750a56
 ```
 
 Two layers mention it. One holds `.wh.feed_token.txt`, the whiteout: 0 bytes, it only hides. The other holds the real
@@ -87,8 +91,11 @@ The same is true of every way a secret can end up in an image:
 :::
 
 :::step{type=task task=recover_token title="Your turn: recover the token" file="18-secrets/token.txt" line="1-2"}
-Finish the job: print the token from the layer that holds it (`tar -xOf LAYER feed/feed_token.txt` prints one file
-from an archive), and write it on the empty line of `18-secrets/token.txt`. Use the layer name your own loop printed.
+Finish the job: print the token from the layer that holds it, and write it on the empty line of `18-secrets/token.txt`. Two things
+help:
+
+- `tar -xOf ARCHIVE PATH` prints one file of an archive on the screen (the letter `O` is a capital o, for "output");
+- the archive is the layer whose name your own loop printed, and the path is the one `tar` listed in it.
 
 When this lesson was written:
 
@@ -96,7 +103,7 @@ When this lesson was written:
 vcb-feed-b120546777c251e3
 ```
 
-Yours is different (every machine gets its own). Then tidy up: `rm -rf /tmp/leaky`.
+Yours is different (every machine gets its own).
 
 In real life, the only fix for a leaked token is to **revoke it** at the provider and issue a new one. Deleting the
 image is not enough: it may have been pulled, cached, mirrored or copied long ago.
@@ -108,34 +115,65 @@ Press **Check**.
 Two different moments, two tools:
 
 **At build time: a secret mount.** BuildKit can mount a secret into **one** `RUN` step, as a file at
-`/run/secrets/ID`, that exists only while that step runs and is never written to a layer:
+`/run/secrets/ID`, that exists only while that step runs and is never written to a layer. The secret comes from outside the
+build context: the command that builds names the file.
 
-```dockerfile
-RUN --mount=type=secret,id=feed_token python fetch_map.py /run/secrets/feed_token
-```
+**At run time: a secret file.** A Compose secret is a file that Compose mounts into the container, also at
+`/run/secrets/NAME`, and the program reads it like any file. It is not in the environment (so `docker inspect`, crash
+reports and child processes do not see it) and not in the image.
 
-The secret comes from outside the build context, given by the command that builds:
-`docker build --secret id=feed_token,src=secrets/feed_token.txt`, or in Compose under `build:`.
+Here is a locker with a door code. Its image needs the code once, while it is built. The running container needs it too:
 
-**At run time: a secret file.** A Compose secret is a file that Compose mounts into the container at
-`/run/secrets/NAME`, read by the program like any file. It is not in the environment (so `docker inspect`, crash
-reports and child processes do not see it) and not in the image. Busboard's feed worker reads `/run/secrets/feed_token`.
-
-```yaml
+```bash run
+rm -rf /tmp/locker && mkdir -p /tmp/locker/box && cd /tmp/locker
+echo "4471-east" > door_code.txt
+cat > box/Dockerfile <<'END'
+FROM busybox:1.38
+RUN --mount=type=secret,id=door_code wc -c < /run/secrets/door_code > /length.txt
+CMD ["sh", "-c", "echo \"characters: $(cat /length.txt)\"; echo \"code: $(cat /run/secrets/door_code)\""]
+END
+cat > compose.yaml <<'END'
+name: locker
 services:
-  feed:
+  box:
     build:
-      context: ./feed
-      secrets: [feed_token]     # for RUN --mount=type=secret,id=feed_token
-    secrets: [feed_token]       # for the running container
+      context: ./box
+      secrets: [door_code]
+    image: locker-box:1
+    secrets: [door_code]
 secrets:
-  feed_token:
-    file: ./secrets/feed_token.txt
+  door_code:
+    file: ./door_code.txt
+END
+docker compose build 2>&1 | grep -E "RUN|Built|rror"
+docker compose run --rm box
+echo "the same image, without Compose:"; docker run --rm locker-box:1
+echo "copies of the code in the image: $(docker save locker-box:1 | grep -a -c 4471-east)"
 ```
 
-The token file lives in `18-secrets/secrets/`, outside the feed's build context (`./feed`), so not even a careless
-`COPY . .` could reach it. In real projects that folder is also in `.gitignore`, and on servers the file comes from a
-secret store (a vault, the cloud's secret manager), never from the repository.
+```text
+#6 [stage-0 2/2] RUN --mount=type=secret,id=door_code wc -c < /run/secrets/door_code > /length.txt
+ Image locker-box:1 Built
+[+] run 2/2
+ ✔ Network locker_default                Created  0.3s
+ ✔ Container locker-box-run-31153aba149a Created  0.5s
+characters: 10
+code: 4471-east
+the same image, without Compose:
+characters: 10
+cat: can't open '/run/secrets/door_code': No such file or directory
+code:
+copies of the code in the image: 0
+```
+
+Read `compose.yaml` from the end. `secrets:` on the left margin says where the secret comes from: a file on this machine. The service
+lists it twice: under `build:`, for the `RUN --mount=type=secret` step (that is why `build:` needs its long form, with `context:`),
+and once more for the running container. Started without Compose, the same image has no code: it was never inside.
+
+`docker build` alone can do the first half: `docker build --secret id=door_code,src=door_code.txt ./box`.
+
+In real projects the secret's file is also in `.gitignore`, and on servers it comes from a secret store (a vault, the
+cloud's secret manager), never from the repository.
 :::
 
 :::step{type=try title="Busboard's feed leaks too" file="18-secrets/feed/Dockerfile" line="6-10"}
@@ -145,46 +183,66 @@ token inside the image:
 
 ```bash run
 cd /workspace/18-secrets
-docker compose build -q feed 2>&1 | tail -1
+docker compose build feed 2>&1 | grep -E "RUN python|Built|rror"
 docker save busboard-feed:2.2 | grep -a -c "vcb-live-feed-3f9a71c2"
 ```
 
 ```text
- Image busboard-feed:2.2 Built 
+#12 [stage-0 7/7] RUN python fetch_map.py /tmp/feed_token.txt && rm /tmp/feed_token.txt
+ Image busboard-feed:2.2 Built
 1
 ```
 
-One copy in the image. And at run time the worker cannot even start: nobody gave it its token.
+One copy in the image. And at run time the worker cannot even start: nobody gave it its token. (The first start of this chapter's
+Busboard builds the API too, so it takes a minute or two.)
 
 ```bash run
-docker compose up -d --wait >/dev/null 2>&1; docker compose logs feed 2>&1 | tail -1
+docker ps -q --filter publish=8080 | xargs -r docker rm -f
+cd /workspace/18-secrets
+docker compose up -d --wait 2>&1 | grep -E "Image|Healthy|rror"
+docker compose logs feed 2>&1 | tail -1
 ```
 
 ```text
+ Container busboard-cache-1 Healthy
+ Container busboard-db-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-db-1 Healthy
+ Container busboard-cache-1 Healthy
+ Container busboard-web-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-feed-1 Healthy
 feed-1  | feed: no GPS provider token at /run/secrets/feed_token: give the container the feed_token secret
 ```
+
+Compose calls `feed` Healthy all the same. The service has no health check (chapter 12), so for Compose it is enough that its
+container started. Its log tells the truth: it stops at once, and is started again and again.
 :::
 
 :::step{type=task task=no_leak title="Your turn: no copies left" file="18-secrets/compose.yaml" line="73-80"}
-1. In `18-secrets/feed/Dockerfile`, replace the TODO, the `COPY feed_token.txt ...` line and the `RUN ... && rm ...`
-   line with the single `RUN --mount=type=secret,...` line above.
-2. Delete `18-secrets/feed/feed_token.txt`.
-3. In `18-secrets/compose.yaml`, give `feed` the secret twice, as shown above (its `build:` becomes the long form with
-   `context` and `secrets`), and replace the TODO near the end with the top-level `secrets:` key.
+The feed's token is called `feed_token`. Its file is `18-secrets/secrets/feed_token.txt`, outside the feed's build folder. Three
+things must become true:
 
-Build and look:
+1. **The build uses the token without keeping it.** In `18-secrets/feed/Dockerfile`, `fetch_map.py` still runs, and gets the path of a
+   secret instead of a copied file. Nothing copies the token, and nothing has to be deleted.
+2. **No copy lies around in the build folder.** `18-secrets/feed/feed_token.txt` is gone.
+3. **The service gets the token twice.** In `18-secrets/compose.yaml`, `feed` has the secret for its build and for its running
+   container, and the file says once where it comes from. The locker shows all the places.
+
+Delete the TODOs. Build and look:
 
 ```bash run
 cd /workspace/18-secrets
-docker compose build feed 2>&1 | grep -E "fetch_map|secret" | head -3
+docker compose build feed 2>&1 | grep -E "RUN|fetch_map:|Built|rror"
 docker save busboard-feed:2.2 | grep -a -c "vcb-live-feed-3f9a71c2"
 docker history --no-trunc --format "{{.CreatedBy}}" busboard-feed:2.2 | grep fetch_map
 ```
 
 ```text
-#10 [stage-0 5/6] COPY feed.py routes.json fetch_map.py ./
+#9 [stage-0 4/6] RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 #11 [stage-0 6/6] RUN --mount=type=secret,id=feed_token python fetch_map.py /run/secrets/feed_token
-#11 0.253 fetch_map: route map for 6 routes downloaded
+#11 2.934 fetch_map: route map for 6 routes downloaded
+ Image busboard-feed:2.2 Built
 0
 RUN /bin/sh -c python fetch_map.py /run/secrets/feed_token # buildkit
 COPY feed.py routes.json fetch_map.py ./ # buildkit
@@ -194,17 +252,20 @@ The step used the token (the route map downloaded), and the image holds **0** co
 command, not the secret. Now run it:
 
 ```bash run
-docker compose up -d --wait >/dev/null 2>&1
+cd /workspace/18-secrets
+docker compose up -d --wait 2>&1 | grep -E "Started|rror"
 docker compose exec feed ls -la /run/secrets/
 docker compose exec feed sh -c "env | grep -ci token"
 docker compose logs feed 2>&1 | tail -1
 ```
 
 ```text
+ Container busboard-feed-1 Started
+ Container busboard-migrate-1 Started
 total 12
-drwxr-xr-x 2 root root 4096 Dec  9 05:32 .
-drwxr-xr-x 1 root root 4096 Dec  9 05:32 ..
--rw-rw-r-- 1 1000 1000   23 Dec  9 05:30 feed_token
+drwxr-xr-x 2 root root 4096 Dec 24 00:55 .
+drwxr-xr-x 1 root root 4096 Dec 24 00:55 ..
+-rw-rw-r-- 1 1000 1000   23 Dec 23 20:03 feed_token
 0
 feed-1  | round 1: 40 buses, arrivals published
 ```
@@ -223,11 +284,12 @@ Press **Check**.
 :::question
 Why is a token in an environment variable (`environment: FEED_TOKEN: ...`) worse than a secret file?
 :::
-- [ ] Environment variables are slower
-- [x] It shows in `docker inspect`, is inherited by every child process, and often ends up in crash reports and logs that print the environment
-- [ ] Programs cannot read environment variables
+- [ ] Compose writes it into a layer of the image when it starts
+- [x] It is seen in many more places
+- [ ] It can hold only short values, and tokens are often long
 :::explain
-It is still far better than baking it into an image, and many platforms pass secrets that way. A file at
+An environment variable shows in `docker inspect`, every child process inherits it, and it often ends up in crash reports and in
+logs that print the environment. It is still far better than baking it into an image, and many platforms pass secrets that way. A file at
 `/run/secrets/` is the safer habit, and the one Kubernetes and Docker Swarm use too.
 :::
 :::
@@ -237,11 +299,12 @@ It is still far better than baking it into an image, and many platforms pass sec
 A token was baked into an image that has been in your registry for a year. You rebuild the image without it and delete
 the old one. Are you safe?
 :::
-- [ ] Yes: the old image is gone
-- [x] No: it may have been pulled, cached or copied anywhere in that year; revoke the token and issue a new one
-- [ ] Only if nobody ran it
+- [ ] Yes, because the token was only ever in that one image
+- [ ] Yes, if the registry shows that nobody started the image
+- [x] No, the token must be revoked
 :::explain
-A secret that has left your control is not a secret. Rotate it. Then make the leak impossible next time with secret
+The image may have been pulled, cached or copied anywhere in that year. A secret that has left your control is not a secret.
+Revoke it, and issue a new one. Then make the leak impossible next time with secret
 mounts, and catch it with a scanner (chapter 19 scans images; secret scanners look for tokens in layers and in Git).
 :::
 :::

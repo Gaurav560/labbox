@@ -22,15 +22,28 @@ Start this chapter's Busboard (this folder has no development override: it is th
 inside the API:
 
 ```bash run
+docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/17-lock-down
-docker compose up -d --build --wait >/dev/null 2>&1
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
 docker compose exec api id
 docker compose exec api sh -c "grep CapEff /proc/1/status; echo hello > /app/app/hello.txt && echo wrote into the app"
 ```
 
 ```text
+ Image busboard-api:1.0-rc1 Building
+ Image busboard-feed:2.1 Building
+ Image busboard-feed:2.1 Built
+ Image busboard-api:1.0-rc1 Built
+ Container busboard-db-1 Healthy
+ Container busboard-cache-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-web-1 Healthy
+ Container busboard-cache-1 Healthy
+ Container busboard-db-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-feed-1 Healthy
 uid=0(root) gid=0(root) groups=0(root)
-CapEff:	00000000a80425fb
+CapEff: 00000000a80425fb
 wrote into the app
 ```
 
@@ -41,7 +54,8 @@ web API that needs none of them.
 :::
 
 :::step{type=concept title="Four settings"}
-Strong walls alone have never been enough. This vault door of the Ocean National Bank in New York looked impregnable, and burglars still got in, in 1869. Real security comes in layers, each catching what the one before misses.
+Strong walls alone have never been enough. This vault door of the Ocean National Bank in New York looked impregnable, and
+burglars still got in, in 1869. Real security comes in layers, each catching what the one before misses.
 
 :::photo{src="/lesson-images/docker/ocean-national-bank-vault.webp" alt="An engraving of a heavy, ornate bank vault door standing open, with an inner barred gate behind it" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AOcean_National_Bank_vault_door.png"}
 The vault of the Ocean National Bank, New York, drawn at the time of its robbery in 1869.
@@ -57,44 +71,83 @@ settings take away what Busboard's API does not need:
 | no capabilities | `cap_drop: [ALL]` | every special power, even for root |
 | no new privileges | `security_opt: [no-new-privileges:true]` | gaining power later through setuid programs like `su` or `sudo` |
 
-The user is made in the image, with a number above the usual ranges, so it cannot clash with users on the machine:
+See all four on a small container, a ticket booth with a clerk. On a Debian image such as `python:3.15-slim`, `useradd` makes a
+user: here with the number 20001, no home folder, and no shell to log in with. The number is above the usual ranges, so it
+cannot clash with a user of the machine:
 
-```dockerfile
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin busboard
-...
-USER 10001
+```bash run
+mkdir -p /tmp/booth && cd /tmp/booth
+cat > Dockerfile <<'END'
+FROM python:3.15-slim
+RUN useradd --uid 20001 --no-create-home --shell /usr/sbin/nologin clerk
+USER 20001
+CMD ["sleep", "1000"]
+END
+docker build -q -t booth:1 .
+docker rm -f booth
+docker run -d --init --name booth --read-only --tmpfs /run/booth --cap-drop ALL \
+  --security-opt no-new-privileges:true booth:1
+docker exec booth sh -c "id; grep CapEff /proc/1/status; echo hello > /run/booth/note && echo wrote a note; echo hello > /note"
+docker rm -f booth
 ```
 
-`USER` comes late in the runtime stage, after anything that needs root (installing, copying), and before `CMD`. Write
+```text
+sha256:2a65e81172f794ea17372658ccc9a7a5e6ff6a224c4b33dcbf3f54355302dd35
+0602d85382412f32caea09effaac159bd9556190f8be43bb5666ca496760d786
+uid=20001(clerk) gid=20001(clerk) groups=20001(clerk)
+CapEff: 0000000000000000
+wrote a note
+sh: 1: cannot create /note: Read-only file system
+booth
+```
+
+The clerk is nobody special, has no capability at all (only zeros), and can write in one place, a small folder in memory. In a
+Compose file, the last four options are keys of the service:
+
+```yaml
+    read_only: true
+    tmpfs: [/run/booth]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+```
+
+`USER` comes late in the runtime stage, after anything that needs root (making users, installing), and before `CMD`. Write
 the number, not the name: tools that check "does this image run as root?" (Kubernetes among them) can only trust a
 number.
 
-The web front already runs this way: the `nginxinc/nginx-unprivileged` image runs nginx as user 101 and listens on
-8080, a port that needs no capability (ports below 1024 do). That is why chapter 11 chose it.
+The web front already runs this way: the `nginxinc/nginx-unprivileged` image runs nginx as user 101 and listens on 8080. On Linux,
+ports below 1024 are reserved: a program needs root or a capability to listen there. (Docker lifts that rule inside its containers
+since version 20.10. Other platforms may keep it, so images for ordinary users stay above 1024.) That is why chapter 11 chose it.
 :::
 
 :::step{type=task task=hardened_stack title="Your turn: lock the API down" file="17-lock-down/compose.yaml" line="62-64"}
-1. In `17-lock-down/api/Dockerfile`, replace the TODO at the top of the runtime stage with the `useradd` line above,
-   and add `USER 10001` just before `CMD`.
-2. In `17-lock-down/compose.yaml`, replace the TODO under `api` with the four keys: `read_only: true`,
-   `tmpfs: [/tmp]`, `cap_drop: [ALL]` and `security_opt: [no-new-privileges:true]`.
+Do for the API what the booth has, in two files:
+
+1. **`17-lock-down/api/Dockerfile`**: the runtime stage makes a user `busboard` with the number `10001`, without a home folder and
+   without a login shell, and the image runs as that user, written as a number. The TODO stands where the user is made; the
+   line that switches to it belongs at the end, just before `CMD`.
+2. **`17-lock-down/compose.yaml`**, under `api`, where the TODO stands: the file system cannot be changed, `/tmp` is a small folder
+   in memory where the API may write, every capability is gone, and the process cannot gain new privileges.
 
 Rebuild and look again:
 
 ```bash run
 cd /workspace/17-lock-down
-docker compose up -d --build --wait 2>&1 | tail -1
-docker compose ps --format "{{.Service}} {{.Status}}" | grep api
+docker compose up -d --build --wait 2>&1 | grep -E "Image|api-1 Healthy|rror"
 docker compose exec api id
-docker compose exec api sh -c "grep CapEff /proc/1/status; echo hello > /app/app/hello.txt; echo hello > /tmp/hello.txt && echo wrote to /tmp"
+docker compose exec api sh -c "grep CapEff /proc/1/status; echo hello > /tmp/hello.txt && echo wrote to /tmp; echo hello > /app/app/hello.txt"
 docker inspect -f "user={{.Config.User}} readonly={{.HostConfig.ReadonlyRootfs}} capdrop={{.HostConfig.CapDrop}} secopt={{.HostConfig.SecurityOpt}}" busboard-api-1
 ```
 
 ```text
- Container busboard-feed-1 Healthy 
-api Up 6 seconds (healthy)
+ Image busboard-api:1.0-rc1 Building
+ Image busboard-feed:2.1 Building
+ Image busboard-feed:2.1 Built
+ Image busboard-api:1.0-rc1 Built
+ Container busboard-api-1 Healthy
+ Container busboard-api-1 Healthy
 uid=10001(busboard) gid=10001(busboard) groups=10001(busboard)
-CapEff:	0000000000000000
+CapEff: 0000000000000000
 wrote to /tmp
 sh: 1: cannot create /app/app/hello.txt: Read-only file system
 user=10001 readonly=true capdrop=[ALL] secopt=[no-new-privileges:true]
@@ -103,8 +156,15 @@ user=10001 readonly=true capdrop=[ALL] secopt=[no-new-privileges:true]
 User 10001, **no capabilities at all** (all zeros), its code untouchable, `/tmp` the only place it can write, and still
 healthy. Busboard did not notice; an attacker would.
 
-The usual slip: **`USER 10001` before `COPY --from=builder`** or before `RUN useradd`. Instructions after `USER` run as
-that user, so a later step that needs root fails at build time. Put `USER` last, just before `CMD`.
+The usual slip: **`USER 10001` above `RUN useradd`.** Every `RUN` after a `USER` line runs as that user, so a later step that
+needs root fails, and the build stops:
+
+```text
+useradd: Permission denied.
+useradd: cannot lock /etc/passwd; try again later.
+```
+
+Put `USER` last, just before `CMD`.
 
 Press **Check**.
 :::
@@ -136,12 +196,12 @@ stranger: each layer catches what the one before misses.
 You are `learner`, not root, and there is no `sudo`. You are in the `docker` group. Can you read `/root/depot-key.txt`,
 a file only root may read?
 :::
-- [ ] No: Linux file permissions protect it
-- [x] Yes: you can ask the Docker engine, which runs as root, to start a container with `/root` mounted inside it
-- [ ] Only if the file is in a volume
+- [ ] No, the file's permissions protect it from everybody but root
+- [x] Yes, with Docker's help
+- [ ] Only after `docker login`, because the engine must know who you are
 :::explain
-The engine does what members of the `docker` group ask, as root. Mounting a folder of the machine is one of the
-things it does. The next task proves it.
+The engine runs as root, and does what members of the `docker` group ask. Starting a container with a folder of the machine
+mounted inside it is one of those things. The next task proves it.
 :::
 :::
 
@@ -156,7 +216,7 @@ id; cat /root/depot-key.txt; sudo cat /root/depot-key.txt 2>&1 | head -1
 ```text
 uid=1000(learner) gid=1000(learner) groups=1000(learner),999(docker)
 cat: /root/depot-key.txt: Permission denied
-bash: line 1: sudo: command not found
+bash: line 2: sudo: command not found
 ```
 
 You are not root, and cannot become root. Now use what you learned in chapter 4: start a throwaway container with the
@@ -173,11 +233,13 @@ VCB-DEPOT-5d7ddeb8d8d1
 machine mounted can **write** anywhere in it too:
 
 ```bash run
-docker run --rm -v /:/host busybox:1.37 sh -c "touch /host/etc/written-by-docker && ls -la /host/etc/written-by-docker"
+docker pull -q busybox:1.38
+docker run --rm -v /:/host busybox:1.38 sh -c "touch /host/etc/written-by-docker && ls -la /host/etc/written-by-docker"
 ```
 
 ```text
--rw-r--r--    1 root     root             0 Dec  9 05:24 /host/etc/written-by-docker
+docker.io/library/busybox:1.38
+-rw-r--r--    1 root     root             0 Dec 24 00:53 /host/etc/written-by-docker
 ```
 
 A file in the machine's `/etc`, owned by root, created by `learner`. On an ordinary server, that is the whole server:
@@ -198,12 +260,13 @@ Press **Check**.
 :::question
 After `cap_drop: [ALL]`, the API still answers on port 8080. Why does it need no capability for that?
 :::
-- [ ] Docker publishes the port, so the API needs nothing
-- [x] Only ports below 1024 need the `NET_BIND_SERVICE` capability; 8080 is an ordinary port any process may listen on
-- [ ] Capabilities do not apply to Python
+- [x] Every process may listen on a port from 1024 up
+- [ ] Docker gives one capability back when a port is published
+- [ ] Capabilities count for programs in C, not for Python
 :::explain
-This is one reason containers listen on 8080 and let `-p 80:8080` publish them on 80: the program never needs a
-privilege at all.
+Linux reserves only the ports below 1024 for root and for programs with the capability `NET_BIND_SERVICE`, and Docker lifts even that
+rule inside its containers. This is one reason why programs in containers listen on 8080, and `-p 80:8080` publishes them on 80: the
+program never needs a privilege at all, on any platform.
 :::
 :::
 
@@ -212,12 +275,13 @@ privilege at all.
 A monitoring tool asks you to mount `/var/run/docker.sock` into its container "so it can list containers". What is
 the risk?
 :::
-- [ ] None: it only reads
-- [x] The socket gives full control of the engine, which runs as root: if the tool has a bug or is compromised, so is the machine
-- [ ] It slows Docker down
+- [ ] A small one: it can read the containers' names, and nothing else
+- [x] Whoever controls the tool controls the machine
+- [ ] The engine may stop answering while the tool lists the containers
 :::explain
-There is no read-only Docker socket. If a tool truly needs it, treat that tool as root on the machine (a trusted,
-pinned, minimal image), or use a proxy that allows only the few API calls it needs.
+The socket gives full control of the engine, which runs as root. There is no read-only Docker socket: mounting it with `:ro` protects
+the file, not the engine behind it. If a tool truly needs it, treat that tool as root on the machine (a trusted, pinned, minimal
+image), or use a proxy that allows only the few API calls it needs.
 :::
 :::
 

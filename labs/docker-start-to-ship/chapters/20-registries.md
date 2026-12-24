@@ -64,44 +64,99 @@ same problem the same way: a pull-through cache (often the same `registry` progr
 :::diagram{name="docker-pull"}
 One pull on this machine, through the shared cache.
 :::
+
+A registry is a program like any other, and it runs in a container. The official image `registry:3` holds the open-source
+registry (the CNCF Distribution project); inside the container it listens on port 5000. Start a small one named `shelf`, on
+port 5001 of this machine, and put an image on it:
+
+```bash run
+docker pull -q registry:3; docker pull -q busybox:1.38
+docker rm -f shelf
+docker run -d --name shelf -p 5001:5000 registry:3
+curl -s --retry 5 --retry-all-errors localhost:5001/v2/; echo
+docker tag busybox:1.38 localhost:5001/tools/sand:2.1.0
+docker push localhost:5001/tools/sand:2.1.0
+curl -s localhost:5001/v2/_catalog; echo
+```
+
+```text
+docker.io/library/registry:3
+docker.io/library/busybox:1.38
+ec5cecda446038415259bcc4eca674b34262b36da9f8132bb2519995ed4ce78a
+{}
+The push refers to repository [localhost:5001/tools/sand]
+4dd7911f7abf: Pushed
+2.1.0: digest: sha256:218cca3b6f98673d72077ebdb3464c950eab5a95df6bba4d26ffd10658602b59 size: 527
+{"repositories":["tools/sand"]}
+```
+
+Line by line:
+
+- `curl` waits until the registry answers. (`/v2/` is the address every registry has; `{}` means "I am here".) Without this
+  line, a push right after the start can come too early.
+- `docker tag` gives the image a second name. `localhost:5001` says **where** it goes, `tools/sand` **what** it is, `2.1.0`
+  **which** one.
+- `docker push` sends the layer, and prints the **digest** of what it has pushed. Keep an eye on that line: production will
+  need it.
+- `/v2/_catalog` lists what the registry holds. A registry is a plain HTTP server, so you can talk to it with `curl`.
 :::
 
 :::step{type=task task=push_tags title="Your turn: your own registry" file="20-registries/push.sh" line="1-4"}
-The official image `registry:3` is the open-source registry (the CNCF Distribution project) in a container. In
-`20-registries/push.sh`, replace the TODO lines with:
+Write `20-registries/push.sh`. After it has run, two things are true:
 
-1. start it, unless it already runs: `docker inspect registry >/dev/null 2>&1 ||` followed by a `docker run -d` named
-   `registry`, `--restart unless-stopped`, publishing `5000:5000`, with a named volume `registry-data` at
-   `/var/lib/registry` (where it keeps the images);
-2. `docker tag busboard-api:1.0` as `localhost:5000/busboard-api:1.0.0`, and again as `localhost:5000/busboard-api:1.0`;
-3. `docker push` both names.
+1. **A registry runs on this machine**: a container named `registry`, made from `registry:3`, with its port 5000 published as
+   5000. It keeps its images in a named volume `registry-data` (inside the container they are in `/var/lib/registry`), and it
+   comes back by itself after a restart of the machine (chapter 15).
+2. **Busboard's API is in it under two tags**: the image `busboard-api:1.0` as `localhost:5000/busboard-api:1.0.0` (exactly this
+   release) and as `localhost:5000/busboard-api:1.0` (the newest 1.0.x).
 
-Build the image first, then run it:
+The script has to work every time you run it. So it begins like the scripts of chapter 0 and chapter 10: it removes an old
+`registry` container first. The images are safe in the volume.
+
+Build the image first (the first build takes a minute or two), then run your script:
 
 ```bash run
 cd /workspace/20-registries
-docker compose build -q api 2>&1 | tail -1
-bash push.sh 2>&1 | grep -E "Pushed|digest" | tail -5
+docker compose build api 2>&1 | grep -E "Image|rror"
+bash push.sh 2>&1 | grep -E "Pushed|exists|digest|rror|denied"
 curl -s localhost:5000/v2/_catalog; echo; curl -s localhost:5000/v2/busboard-api/tags/list; echo
 ```
 
 ```text
- Image busboard-api:1.0 Built 
-ce71dbd9ea9e: Pushed
-44e3836ee343: Pushed
-54ae9782e24f: Pushed
-1.0.0: digest: sha256:63bcf1e0aba77a8e4b7c48085cc1f7068097c2a7f5fdab02faab2f59f607258f size: 2204
-1.0: digest: sha256:63bcf1e0aba77a8e4b7c48085cc1f7068097c2a7f5fdab02faab2f59f607258f size: 2204
+ Image busboard-api:1.0 Building
+ Image busboard-api:1.0 Built
+7a815793bf5f: Pushed
+d6e503a4aa6f: Pushed
+41ea0da245d9: Pushed
+649bb871f7ab: Pushed
+298216bf50fe: Pushed
+eb72f696257e: Pushed
+e4eef4c80026: Pushed
+c72472cd28a7: Pushed
+5b1103265679: Pushed
+1.0.0: digest: sha256:60c2152aa739ed508107637e41567eb0d93ecd5374686e3d4ea3576f838944cf size: 2204
+649bb871f7ab: Layer already exists
+41ea0da245d9: Layer already exists
+d6e503a4aa6f: Layer already exists
+7a815793bf5f: Layer already exists
+c72472cd28a7: Layer already exists
+eb72f696257e: Layer already exists
+e4eef4c80026: Layer already exists
+298216bf50fe: Layer already exists
+5b1103265679: Layer already exists
+1.0: digest: sha256:60c2152aa739ed508107637e41567eb0d93ecd5374686e3d4ea3576f838944cf size: 2204
 {"repositories":["busboard-api"]}
+
 {"name":"busboard-api","tags":["1.0","1.0.0"]}
 ```
 
-The first push sent each layer (by its short id) and reported the **digest** of what it pushed. The second push sent
-nothing new (it reports each layer as `Layer already exists`) and only added a tag: the same digest. The registry is a plain HTTP API, and you just talked to
-it with `curl`: `/v2/_catalog` lists repositories, `/v2/NAME/tags/list` lists tags.
+The first push sent each layer (by its short id) and reported the **digest** of what it pushed. The second push sent nothing new:
+`Layer already exists`, one line per layer. It only added a tag, with the same digest. `/v2/_catalog` lists the registry's
+repositories, `/v2/NAME/tags/list` the tags of one.
 
-The usual slip: **pushing `busboard-api:1.0`.** Without a registry in the name, Docker pushes to Docker Hub, which
-refuses (you are not signed in, and `busboard-api` is not your namespace). The registry is part of the name.
+The usual slip: **pushing `busboard-api:1.0`.** Without a registry in the name, Docker pushes to Docker Hub, which refuses:
+`denied: requested access to the resource is denied`. You are not signed in, and `library/busboard-api` is not yours. The
+registry is part of the name.
 
 Press **Check**.
 :::
@@ -114,8 +169,8 @@ for t in 1.0.0 1.0; do curl -sI -H "Accept: application/vnd.docker.distribution.
 ```
 
 ```text
-Docker-Content-Digest: sha256:63bcf1e0aba77a8e4b7c48085cc1f7068097c2a7f5fdab02faab2f59f607258f
-Docker-Content-Digest: sha256:63bcf1e0aba77a8e4b7c48085cc1f7068097c2a7f5fdab02faab2f59f607258f
+Docker-Content-Digest: sha256:60c2152aa739ed508107637e41567eb0d93ecd5374686e3d4ea3576f838944cf
+Docker-Content-Digest: sha256:60c2152aa739ed508107637e41567eb0d93ecd5374686e3d4ea3576f838944cf
 ```
 
 Two tags, one digest. Now the **manifest** itself, the document that digest is the hash of:
@@ -130,53 +185,55 @@ curl -s -H "Accept: application/vnd.docker.distribution.manifest.v2+json" localh
     "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
     "config": {
         "mediaType": "application/vnd.docker.container.image.v1+json",
-        "size": 8446,
-        "digest": "sha256:61f313070108d05cdc21b1b1f9c02981e20babd7b20a573a8cbeefc38e176e62"
+        "size": 8426,
+        "digest": "sha256:4d62567716bdacb4a916f4f222769d979062bdb5d6c4807500be66b745645984"
     },
     "layers": [
         {
             "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
-            "size": 31613686,
-            "digest": "sha256:1a0b02e25a58fa9485c22beb0e9b8e6a39236a76b488e4499e4460bbd707f5ce"
+            "size": 31705523,
+            "digest": "sha256:1007131c4daec1f4ec4c071c1cd5adf2114b75d4b61e1011849bbe7fb5874def"
         },
         {
             "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
-            "size": 4360540,
-            "digest": "sha256:9043643f342ae89e7fb4ea956a9534bd4ff6cec23ff5a7d9574fb28e4dfbde31"
+            "size": 1273020,
+            "digest": "sha256:eb6c79be2d25912bf30b251b3383c7efcbe8276cde3f8df7f44fbe515bdd9728"
         },
         {
 ```
 
 A registry stores **blobs**, each named by the hash of its contents (the config, and each layer compressed with
-gzip: 31.6 MB for the Debian layer that is 78 MB unpacked), and **manifests** that list blobs by hash. A pull reads
+gzip: 31.7 MB for the Debian layer that is 79 MB unpacked), and **manifests** that list blobs by hash. A pull reads
 the manifest, then fetches only the blobs the machine does not have, and checks each one against its hash. That is
 why the same digest means the same bytes on every machine in the world, and why a damaged download is always
 caught.
 
-A library's card catalogue lets you find any book by its entry, without walking every shelf; the card says exactly where the book is. A registry's manifests do the same for layers: each entry names a blob by its hash.
+A library's card catalogue lets you find any book by its entry, without walking every shelf; the card says exactly where the
+book is. A registry's manifests do the same for layers: each entry names a blob by its hash.
 
 :::photo{src="/lesson-images/docker/library-card-catalog.webp" alt="Rows of small wooden drawers of a library card catalogue, each with a brass handle and a label holder" credit="MarkBuckawicki" license="CC0" source="https://commons.wikimedia.org/wiki/File%3AWooden_Card_Catalog_Furniture.jpg"}
 A library card catalogue: find the item by its entry, then fetch exactly that.
 :::
 
-Docker now remembers where the image lives:
+Docker now remembers under which digest a registry has the image:
 
 ```bash run
-docker image inspect -f "{{json .RepoDigests}}" busboard-api:1.0
+docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' busboard-api:1.0
 ```
 
 ```text
-["localhost:5000/busboard-api@sha256:63bcf1e0aba77a8e4b7c48085cc1f7068097c2a7f5fdab02faab2f59f607258f"]
+localhost:5000/busboard-api@sha256:60c2152aa739ed508107637e41567eb0d93ecd5374686e3d4ea3576f838944cf
 ```
 :::
 
 :::step{type=history title="Docker Hub and the open registry"}
-Docker Hub opened with Docker 1.0 on 9 June 2014: the first public place where anyone could publish an image and
-anyone could pull it. Docker also released the registry program itself as open source; it became the **Distribution**
-project, now looked after by the Cloud Native Computing Foundation, and its protocol became the **OCI Distribution
-Specification**, so Docker Hub, GitHub's registry, every cloud's registry and Harbor all speak the same API you just
-used with `curl`. In late 2020 Docker Hub introduced pull limits for anonymous and free users, and pull-through caches
-became standard in every company that builds with containers.
+Docker had a public place for images from its first year, 2013: the Docker Index, where anyone could publish an image and
+anyone could pull it. **Docker Hub** took its place on 9 June 2014, together with Docker 1.0, and began with more than
+15,000 images. Docker also released the registry program itself as open source. Its second version, written anew in Go,
+became the **Distribution** project (the `registry:3` you run here comes from it), now looked after by the Cloud Native
+Computing Foundation. Its protocol became the **OCI Distribution Specification**, so Docker Hub, GitHub's registry, every
+cloud's registry and Harbor all speak the same API you just used with `curl`. In late 2020 Docker Hub introduced pull limits
+for anonymous and free users, and more and more companies put a pull-through cache in front of it.
 
 :::solved
 **A store addressed by content.** Blobs named by their hashes, manifests that list them: simple enough to run on a
@@ -184,52 +241,103 @@ laptop, strong enough to move the world's software.
 :::
 :::
 
-:::step{type=task task=prod_digests title="Your turn: production by digest" file="20-registries/compose.prod.yaml" line="1-6"}
-Production must run exactly what was tested and pushed, and never build anything itself. In
-`20-registries/compose.prod.yaml`, replace the TODO under `api` with two keys:
-
-- `image:` set to `localhost:5000/busboard-api@` followed by the digest your push printed;
-- `build: !reset null`: the `!reset` tag removes the `build:` that `compose.yaml` gives `api`, so Compose will never
-  build on the server.
-
-Compose merges the two files in order (chapter 14):
+:::step{type=task task=prod_digests title="Your turn: production by digest" file="20-registries/compose.prod.yaml" line="1-5"}
+Production must run exactly what was tested and pushed, and never build anything itself. Here is how that looks for the image
+`sand` on your small registry. `compose.yaml` is the developers' file: it builds. `compose.prod.yaml` comes on top of it
+(chapter 14) and changes two keys:
 
 ```bash run
+mkdir -p /tmp/sand && cd /tmp/sand
+cat > compose.yaml <<'END'
+name: sand
+services:
+  box:
+    build: .
+    image: sand:dev
+    command: echo "sand, exactly as tested"
+END
+cat > compose.prod.yaml <<END
+services:
+  box:
+    image: $(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' localhost:5001/tools/sand:2.1.0 | grep 5001)
+    build: !reset null
+END
+cat compose.prod.yaml
+echo "== both files, merged:"; docker compose -f compose.yaml -f compose.prod.yaml config | head -8
+echo "== run:"; docker compose -f compose.yaml -f compose.prod.yaml run --rm box
+docker compose down 2>&1 | grep Removed
+```
+
+```text
+services:
+  box:
+    image: localhost:5001/tools/sand@sha256:218cca3b6f98673d72077ebdb3464c950eab5a95df6bba4d26ffd10658602b59
+    build: !reset null
+== both files, merged:
+name: sand
+services:
+  box:
+    command:
+      - echo
+      - sand, exactly as tested
+    image: localhost:5001/tools/sand@sha256:218cca3b6f98673d72077ebdb3464c950eab5a95df6bba4d26ffd10658602b59
+    networks:
+== run:
+[+] run 2/2
+ ✔ Network sand_default                Created  0.3s
+ ✔ Container sand-box-run-e32d04dffb76 Created  0.2s
+sand, exactly as tested
+ Network sand_default Removed
+```
+
+- After the `@` stands the digest, instead of a tag. (The shell put it there; in your file you copy it from the push.)
+- `!reset null` takes a key of the first file away. Without it, `build:` would still be there after the merge. This folder does
+  not even have a Dockerfile: Compose can only fetch the finished image.
+
+Now Busboard. Finish `20-registries/compose.prod.yaml`, so that with both files `api`
+
+- runs the image that your registry has as `1.0.0`, named by its digest;
+- has no `build` any more.
+
+Then start Busboard the way production does:
+
+```bash run
+docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/20-registries
 docker compose -f compose.yaml -f compose.prod.yaml config --format json | python3 -c "import sys,json; a=json.load(sys.stdin)['services']['api']; print(a['image']); print('build:', a.get('build'))"
-docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E "api" | tail -2
+docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E "Image|api-1 Healthy|rror"
 docker inspect -f "{{.Config.Image}}" busboard-api-1
 ```
 
 ```text
-localhost:5000/busboard-api@sha256:63bcf1e0aba77a8e4b7c48085cc1f7068097c2a7f5fdab02faab2f59f607258f
+localhost:5000/busboard-api@sha256:60c2152aa739ed508107637e41567eb0d93ecd5374686e3d4ea3576f838944cf
 build: None
- Container busboard-api-1 Waiting 
- Container busboard-api-1 Healthy 
-localhost:5000/busboard-api@sha256:63bcf1e0aba77a8e4b7c48085cc1f7068097c2a7f5fdab02faab2f59f607258f
+ Container busboard-api-1 Healthy
+ Container busboard-api-1 Healthy
+localhost:5000/busboard-api@sha256:60c2152aa739ed508107637e41567eb0d93ecd5374686e3d4ea3576f838944cf
 ```
 
 The running API is the image with that digest, pulled from the registry. A real depot server would have only
 `compose.yaml`, `compose.prod.yaml` and access to the registry: no source code, no builder.
 
-The usual slip: **the image ID instead of the manifest digest.** `docker images` and `docker image inspect -f "{{.Id}}"`
-show the image's config hash, which the registry does not know as a manifest. Use the digest from the push output or
-from `RepoDigests`.
+The usual slip: **the image ID instead of the digest.** `docker images` shows the hash of the image's config. The registry does
+not know it as a manifest, and the pull fails:
+`received unexpected HTTP status: 500 Internal Server Error`. Use the digest from the push, or from `RepoDigests`.
 
 Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-You push `busboard-api:1.0.1` and move the `1.0` tag to it. A server whose Compose file says
-`localhost:5000/busboard-api@sha256:63bcf1e0...` restarts. Which image does it run?
+You push `busboard-api:1.0.1` and move the `1.0` tag to it. A server whose Compose file names the API by the digest of 1.0.0
+restarts. Which image does it run?
 :::
-- [ ] 1.0.1: the tag moved
-- [x] The 1.0.0 image: it asked for those exact bytes, and tags do not affect a digest
-- [ ] It fails: the digest is out of date
+- [ ] 1.0.1, because the tag has moved to it
+- [x] Still 1.0.0
+- [ ] None, because the digest is out of date
 :::explain
-That is the point of deploying by digest: nothing changes on a server until someone changes the file that names the
-digest, reviewed and recorded like any other change.
+It asked for those exact bytes, and moving a tag does not change a digest. That is the point of deploying by digest: nothing
+changes on a server until someone changes the file that names the digest, reviewed and recorded like any other change.
 :::
 :::
 
@@ -237,19 +345,20 @@ digest, reviewed and recorded like any other change.
 :::question
 Why does the second push (`busboard-api:1.0`, same image) send no layers?
 :::
-- [ ] Docker caches pushes for an hour
-- [x] The registry already has every blob of that image (named by their hashes), so only the new tag is written
-- [ ] The second tag is a link on this machine only
+- [x] The registry already has them all
+- [ ] Docker remembers for an hour what it has pushed
+- [ ] The second tag exists only on this machine
 :::explain
-Content addressing again: a blob the registry already has is never sent twice, whichever image or tag refers to it. Base
-image layers shared by many images are stored once.
+Blobs are named by their hashes, so the registry knows what it has, and only the new tag is written. A blob is never sent
+twice, whichever image or tag refers to it. Base image layers shared by many images are stored once.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: TLS, authentication, cleaning up and other registries"}
-**Plain HTTP only on localhost.** Docker refuses plain HTTP to a registry unless it is on this machine or listed as an
-"insecure registry" in `daemon.json` (this machine lists `localhost:5000` and the mirror). A real registry uses TLS,
-usually behind a reverse proxy like nginx or Caddy, and authentication (`docker login`).
+**Plain HTTP only where it is allowed.** Docker speaks plain HTTP only to registries that are listed under `insecure-registries`
+in its `daemon.json`. This machine lists `localhost:5000`, `localhost:5001` and the mirror. (Where there is no such list, Docker
+allows it for registries on the machine itself.) A real registry uses TLS, usually behind a reverse proxy like nginx or
+Caddy, and authentication (`docker login`).
 
 **Hosted registries.** GitHub Container Registry (`ghcr.io`), Amazon ECR, Google Artifact Registry, Azure ACR, GitLab's
 registry, and self-hosted Harbor all speak the same API, and add access control, scanning on push and retention rules.
@@ -267,7 +376,7 @@ You can now:
 
 - read a full image name: registry, namespace, repository, tag or digest;
 - choose release tags (`1.0.0`, `1.0`, a commit tag) and know which ones move;
-- run your own registry and push to it, and talk to it with `curl` (catalog, tags, manifests, digest headers);
+- run your own registry in a container, push to it, and talk to it with `curl` (catalog, tags, manifests, digest headers);
 - explain what a registry stores: blobs and manifests named by their hashes;
 - deploy by digest with a production override file and `build: !reset null`;
 - explain Docker Hub's pull limits and the pull-through cache this machine uses.

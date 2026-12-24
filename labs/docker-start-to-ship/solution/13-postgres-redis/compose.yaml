@@ -8,14 +8,13 @@ services:
       POSTGRES_PASSWORD: busboard
     volumes:
       - db-data:/var/lib/postgresql
-      - ./initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 2s
       retries: 15
 
   cache:
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - cache-data:/data

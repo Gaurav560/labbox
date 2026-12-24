@@ -21,7 +21,7 @@ FROM python:3.15-slim AS runtime
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin busboard
 COPY --from=builder /opt/venv /opt/venv
 # pip is for building, not running: out of the image, with the old setuptools code it carries.
-RUN pip uninstall --yes --quiet pip && /opt/venv/bin/python -m pip uninstall --yes --quiet pip
+RUN pip uninstall --yes pip && /opt/venv/bin/pip uninstall --yes pip
 ENV PATH=/opt/venv/bin:$PATH
 WORKDIR /app
 COPY app/ ./app/

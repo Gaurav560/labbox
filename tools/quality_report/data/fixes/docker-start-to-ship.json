@@ -1,0 +1,1198 @@
+{
+ "lab": "docker-start-to-ship",
+ "image": "labbox/docker-start-to-ship:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "lab image labbox/docker-start-to-ship (base labbox/docker)",
+   "from": "v1 (Docker 29.10.1, Compose 5.8.1)",
+   "to": "v2 (Docker 29.10.2, Compose 5.8.1)"
+  },
+  {
+   "what": "Trivy vulnerability database in the lab image",
+   "from": "9 December 2026",
+   "to": "23 December 2026"
+  },
+  {
+   "what": "fastapi",
+   "from": "0.166.0",
+   "to": "0.168.4"
+  },
+  {
+   "what": "uvicorn",
+   "from": "0.56.0",
+   "to": "0.58.0"
+  },
+  {
+   "what": "psycopg[binary]",
+   "from": "3.3.10",
+   "to": "3.3.11"
+  },
+  {
+   "what": "redis (Python client)",
+   "from": "8.2.0",
+   "to": "8.2.1"
+  },
+  {
+   "what": "httpx (test client)",
+   "from": "0.29.0",
+   "to": "httpx2 2.18.2 (Starlette's TestClient asks for it now)"
+  },
+  {
+   "what": "redis image",
+   "from": "redis:8.6-alpine",
+   "to": "redis:8.12-alpine"
+  },
+  {
+   "what": "busybox image",
+   "from": "busybox:1.37",
+   "to": "busybox:1.38"
+  },
+  {
+   "what": "anchore/syft image",
+   "from": "v1.57.2",
+   "to": "v1.58.0"
+  },
+  {
+   "what": "already the newest, unchanged",
+   "from": "pytest 9.2.0, six 1.17.0, Trivy 0.77.0, Compose 5.8.1",
+   "to": "python:3.15-slim (3.15.3), postgres:19-alpine, nginx-unprivileged:1.30-alpine, adminer:6.3.2, registry:3 pulled again"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "chapters/00-why-containers.md:519-547 and lab.yaml hint of restart_and_edit",
+   "was": "'The restart policy is fixed when the container is created': untrue, docker update --restart changes it",
+   "now": "New step 'A container that comes back by itself' shows docker update on a running container, says which settings can be changed later and which need a new container, and why the script still has to change",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/00-why-containers.md:396-433",
+   "was": "run.sh was run twice by the steps, the second run stopped with 'Conflict. The container name is already in use'",
+   "now": "The task asks for a script that works every time (it removes the old board-proto first); the Conflict message is explained where it can appear; Check runs run.sh again and names a missing rm line",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/00-why-containers.md:415 and lab.yaml cards of run_board_proto",
+   "was": "curl ran before the server was up and printed nothing",
+   "now": "curl -s --retry 5 --retry-all-errors, introduced and explained in one paragraph (--retry-connrefused does not help here: Docker's proxy resets the connection, tried)",
+   "kind": "stuck"
+  },
+  {
+   "where": "lab.yaml:25-28",
+   "was": "before_you_start sent learners to the wrong Linux chapters",
+   "now": "Chapters 1 to 4, 8, 12 and 13 (processes 8, environment variables 12, ports 13)",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/00-why-containers.md:300,319",
+   "was": "served_by in the captured answer was another container's id than the one shown by docker ps",
+   "now": "All outputs of the step come from one run, with one id",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/00-why-containers.md:222",
+   "was": "price of loading loose cargo without its unit and rounding",
+   "now": "nearly six dollars a ton, as in the source",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/00-why-containers.md:241-433",
+   "was": "three reading steps in a row, and the task was a copy of the step before it",
+   "now": "The try step runs first-board on port 9000, the task asks for board-proto on 8080 with goals only; 'The story of Docker' moved behind the first task",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/00-why-containers.md:24-54",
+   "was": "nothing said what a learner finds after a break",
+   "now": "Note 'When you come back another day': images and files stay, containers are stopped; Reset lab removes everything",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/ch00.py:48 (run_board_proto)",
+   "was": "messages such as 'not running' for a restarting container, wrong or swapped ports, an empty run.sh with a container started by hand, --restart written after the image name, broken JSON, a route twice",
+   "now": "Each case has its own exact message, tried by hand with 17 answers",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/01-namespaces-cgroups.md:33-45",
+   "was": "the first command used board-proto, which exists only when chapter 0's task was finished",
+   "now": "The chapter's first command starts board-proto itself; proven on a fresh machine",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-namespaces-cgroups.md:219-237",
+   "was": "'The next steps show both limits': the CPU limit was never shown",
+   "now": "New step 'Less CPU, the same program' with measured times at 1, 0.5 and 0.25 CPU",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-namespaces-cgroups.md:198-217,355-386",
+   "was": "limits-demo printed the answer of boxed_limits; the leak step printed the answer of oom_answer",
+   "now": "Worked examples use other names and numbers (128m, 0.25, 100); new step reads State on a container killed by hand; the tasks state goals",
+   "kind": "task"
+  },
+  {
+   "where": "tests/ch01.py:33 (boxed_limits)",
+   "was": "boxed_limits read only Docker's configuration (refused --cpu-quota) and did not notice that run.sh lacks the command; oom_answer refused State.OOMKilled",
+   "now": "Reads the limits in the kernel's files inside the container, runs run.sh once more, accepts every spelling of the flag; tried by hand with 19 answers",
+   "kind": "check too strict"
+  },
+  {
+   "where": "chapters/01-namespaces-cgroups.md:501-504",
+   "was": "cgroup v1 described as simply old",
+   "now": "Deprecated since Docker 29, support promised until May 2029 (Docker's release notes)",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/00-why-containers.md:44 (outputs of chapters 0 and 1)",
+   "was": "outputs of Docker 29.10.1 and busybox 1.37",
+   "now": "Docker 29.10.2, busybox 1.38, python:3.15-slim of 24 December: all outputs captured again",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:205-240 and task find_layer",
+   "was": "The task printed the whole loop that finds the layer, and Check printed the answer (full digest, full layer hash) under 'expected' for an empty file",
+   "now": "Worked example finds the layer that brings bash and explains the loop; the task asks the same question about another file; Check describes the form, never the answer",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:321 (task pin_digest)",
+   "was": "The task gave the exact command and answer; its proof command broke with 'invalid reference format' when a blank line stood above the pin",
+   "now": "Digest and ID are shown on busybox; the proof command reads the line that begins with python; the message 'invalid reference format' is explained",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:240-300",
+   "was": "'the tag pointed to different bytes on different days' without evidence",
+   "now": "Real evidence: the digests and sizes of 9 and 24 December, and the learner pulls the old image by its digest and sees it come back untagged",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:190",
+   "was": "a hard-coded layer hash of the old image: the command failed on today's image",
+   "now": "the layer's name is read from manifest.json",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:424 (deep dive)",
+   "was": "'Everything in this chapter works the same in both' image stores: with the containerd store the image ID is the digest and sizes count compressed layers too (compared on Docker 29.10.2)",
+   "now": "Both differences are described",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:77 (all outputs)",
+   "was": "sizes, ids, layer lists of the image of 9 December (147 MB)",
+   "now": "all outputs captured again (123 MB)",
+   "kind": "version"
+  },
+  {
+   "where": "tests/ch02.py:24 (pin_digest)",
+   "was": "'a restart or reset removes pulled images' (a restart does not); layer size written in the text; a line with a short hash got 'has no layer yet'",
+   "now": "exact messages for 10 tried answers, size computed",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-debugging.md:44-46",
+   "was": "'Exited (127) 2 seconds ago' read as 'two seconds after it started'",
+   "now": "read correctly: it ended four seconds ago",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-debugging.md:186",
+   "was": "curl to the container's address went through the lab machine's package proxy: the learner got a '403 Filtered' page instead of the lesson's 'Failed to connect'; the address was hard-coded",
+   "now": "curl --noproxy \"*\" with the address read by docker inspect, both explained",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/03-debugging.md:155-175",
+   "was": "the learner's environment list has six proxy lines the lesson did not show or explain",
+   "now": "the real list, one setting per line, and where the proxy lines come from",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/03-debugging.md:326-328",
+   "was": "docker debug needs a paid subscription",
+   "now": "free for everybody since Docker Desktop 4.50 (November 2025); still Docker Desktop only",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-debugging.md:246 (both tasks, and tests/ch03.py)",
+   "was": "tasks listed every option; Check passed with empty scripts",
+   "now": "tasks state goals and names; Check runs fix1.sh and fix2.sh again; 10 answers tried by hand",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/03-debugging.md:348 (deep dive)",
+   "was": "a container that never starts (wrong command without sh -c) was not covered, though a learner makes one easily",
+   "now": "captured example: status Created, empty logs, how to read the long error",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/04-volumes.md:184 (tmpfs row, and quick check 2)",
+   "was": "'a folder in memory, never written to disk ... anything secret that must not touch a disk', repeated in the quiz for login codes",
+   "now": "a tmpfs is gone when the container stops, but may be moved to the machine's swap file (Docker's tmpfs page), and counts against the memory limit (tried: exit 137 at --memory 16m); the quiz asks about the board's cache",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/ch04.py:84 (read_only_proto)",
+   "was": "a correct --mount type=tmpfs was refused with 'has no tmpfs at /tmp'",
+   "now": "Check reads /proc/mounts inside the container, so every spelling is accepted, and it checks the 16 MB",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/ch04.py:84 (read_only_proto)",
+   "was": "without :ro the task passed, although board.py could be changed from inside",
+   "now": "the /app mount must be read-only, with its own message",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/04-volumes.md:108 (where the data went)",
+   "was": "'its data lives in the container's own layer and dies with it'",
+   "now": "the data went into an anonymous volume that the next busdb will not use",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/04-volumes.md:250 (task text and Check)",
+   "was": "the lesson said that Check removes busdb first; it did not",
+   "now": "text and check agree: Check runs run.sh once more while busdb is there, and compares the number of stops (more than 3 are fine too)",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/04-volumes.md:458 (deep dive)",
+   "was": "'Databases do exactly that kind of work' (copy-up)",
+   "now": "copy-up is for files from the image; the real reasons are named",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/04-volumes.md:184",
+   "was": "docker rm -f oldguide left an anonymous volume behind",
+   "now": "docker rm -f -v",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/04-volumes.md:39 (the steps before the tasks)",
+   "was": "sleep 5 / sleep 6 before Postgres is ready (fails on a busy machine); psql not introduced; pg_isready can answer during the image's private first start",
+   "now": "a loop with pg_isready -h 127.0.0.1, docker wait for the container that must fail; psql, pg_isready and docker exec -i are explained",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/04-volumes.md:130 (worked examples)",
+   "was": "no worked example of a named volume in use, of a tmpfs or of --mount",
+   "now": "three short captured examples (a note shared by two containers, a 4 MB tmpfs that fills up, --read-only with --tmpfs) and the --mount spelling",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/04-volumes.md:380 (both tasks)",
+   "was": "the task text gave every option, path and size",
+   "now": "goals, names and what must be true at the end",
+   "kind": "task"
+  },
+  {
+   "where": "setup/05-first-dockerfile.sh:7 (the missing .env)",
+   "was": "the .env file the chapter is about is missing in every git checkout (the repository ignores .env), so 'cat .env' failed and the leak could not be seen",
+   "now": "the setup writes the file with the lesson's text when it is missing",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/05-first-dockerfile.md:72-73, quiz 344-352",
+   "was": "'The whole folder is sent to the builder before any instruction runs'; quiz: without a rule, 2 GB are sent on every build",
+   "now": "BuildKit sends only what the COPY lines ask for (Docker's BuildKit page; tried: 204 bytes sent next to a 50 MB data folder); the quiz asks what the rule still protects from",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/05-first-dockerfile.md:219-232",
+   "was": "a second build was said to send 125.86MB again; it sends only changes, so the learner saw a few hundred bytes",
+   "now": "the first build's own output shows the number, and 'Read the build' first makes the builder forget its copy of the folder (docker builder prune --filter type=source.local)",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/05-first-dockerfile.md:382 (and all .dockerignore files of chapters 5 to 23)",
+   "was": "__pycache__/ and *.pyc match only at the top of the context, so app/__pycache__ was shipped by the course's own solution (tried)",
+   "now": "**/__pycache__/ and **/*.pyc everywhere, the difference from .gitignore is taught, and Check tries the rules on a folder with caches",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/05-first-dockerfile.md:94 (worked example, and the .dockerignore example)",
+   "was": "the table held the six lines of the answer, the example was the complete .dockerignore of the task",
+   "now": "a five-instruction image of a night bus notice (which also shows RUN once, CMD every time) and a JavaScript project's .dockerignore",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/05-first-dockerfile.md:237 (Read the build)",
+   "was": "a build of another state than the learner's, not runnable",
+   "now": "the learner runs the build with --progress=plain; the output is explained by step names, because the numbers can differ",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/ch05.py:20 (build_api)",
+   "was": "a missing WORKDIR or EXPOSE and a kept pip cache passed",
+   "now": "exact messages for each, 11 answers tried by hand",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/05-first-dockerfile.md:32 (all outputs)",
+   "was": "fastapi 0.166.0, uvicorn 0.56.0, image sizes 301/175 MB",
+   "now": "0.168.4, 0.58.0, 277/151 MB, all outputs captured again",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/06-layer-cache.md:4-6 and tests/ch06.py (cache_mount)",
+   "was": "The lesson tells the learner to build with the mount and with six added, then to press Check. Check then built exactly the same thing: the pip step came from the layer cache, printed nothing, and Check said 'pip downloaded FastAPI again'. Everyone who followed the lesson was refused.",
+   "now": "Check adds a unique comment to its copy of requirements.txt, so pip has to run and its output shows what the cache mount holds. Twelve answers tried by hand.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/ch06.py:59 (cache_mount)",
+   "was": "Only one exact spelling of the mount passed (target=/root/.cache/pip on one line): dst=, the parent folder /root/.cache and RUN lines split with a backslash were refused.",
+   "now": "Check joins split lines and decides by what pip prints and by the absence of a pip cache in the image; every spelling Docker accepts passes.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/ch06.py:33 (cache_order)",
+   "was": "A Dockerfile that never copied the code after pip passed: the pip step was cached, but the image had no program in it.",
+   "now": "Check changes app/main.py, builds again and looks for the changed line in the finished image.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/06-layer-cache.md:100 (concept steps before both tasks)",
+   "was": "Both concept steps printed the exact lines the tasks ask for.",
+   "now": "Each technique is shown on another small image first (a slow sort of stops.txt, a diary in a cache mount), with real output; the tasks state the goal.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/05-first-dockerfile.md:301 (load metadata, also in chapter 6)",
+   "was": "The lessons said BuildKit asks the registry for the base image on every build.",
+   "now": "It asks only when the machine does not have the image yet (seen in the output: 0.0 s, no digest behind FROM).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-layer-cache.md:82 (how the cache decides)",
+   "was": "The key of a COPY was described as the files' contents only.",
+   "now": "Contents, name and permissions, not the date (tried in the machine).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-layer-cache.md:157 (history)",
+   "was": "'It is still on almost every Unix machine, including this one (make --version)': this machine has no make.",
+   "now": "The sentence names the Linux kernel, which is built with make.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-layer-cache.md:241 (all outputs)",
+   "was": "Outputs of FastAPI 0.166.0, uvicorn 0.56.0 and an older python:3.15-slim.",
+   "now": "Every output captured again with fastapi 0.168.4, uvicorn 0.58.0 and python 3.15.3; line numbers of the steps corrected.",
+   "kind": "version"
+  },
+  {
+   "where": "starter/11-compose/api/app/main.py:110 (the page the API serves itself, starter and solution 11 to 23)",
+   "was": "The page's script held a stray 'X}' instead of the line that writes 'updated ... by ...', so the API's own page always said 'arrivals frozen: ReferenceError'.",
+   "now": "The line of chapters 0 to 10 is back in all 26 files.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/07-pid1-signals.md:104-116 and 165-171",
+   "was": "The concept step printed the exact CMD line the first task asks for.",
+   "now": "The feed worker's Dockerfile is the worked example (process 1, a stop in 0.6 s, exit code 0, all captured); the task only states the goal. The same for --init: shown with a container that lists its own processes.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/07-pid1-signals.md:236-238 and the second quick check",
+   "was": "'With cgroup v2 a process that has ended leaves its cgroup'. It stays in the cgroup until it is collected; only the list cgroup.procs leaves it out (kernel documentation, cgroup v2).",
+   "now": "Text and quiz say that the list docker top reads leaves out ended processes. Tried: with --pids-limit 8 the zombies do count ('Cannot fork').",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/07-pid1-signals.md:340-344 (deep dive)",
+   "was": "ENTRYPOINT [\"uvicorn\"] with CMD [\"app.main:app\", \"--port\", \"8080\"]: 'docker run IMAGE --port 9000' would drop app.main:app and fail.",
+   "now": "The entry point holds the program and the application, CMD only the port; tried in the machine with both ports.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/ch07.py:11 (clean_stop)",
+   "was": "Check allowed 3 seconds for the stop, too little on a busy computer, and answered a container that did not start with a docker error.",
+   "now": "It decides by exit code 137 or more than nine seconds, and shows Docker's reason or the last log lines when the container does not come up.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/ch07.py:53 (no_zombies)",
+   "was": "A feed started by hand passed although run-feed.sh was still empty or worked only once.",
+   "now": "Check runs run-feed.sh again and looks at the container it starts.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/07-pid1-signals.md:140-142",
+   "was": "docker build --check api failed when the terminal was not in the chapter's folder; demo containers failed with a name conflict the second time; docker logs could come before uvicorn was up.",
+   "now": "Every block starts with its full cd, removes its own old container, and waits for 'startup complete'.",
+   "kind": "stuck"
+  },
+  {
+   "where": "setup/03-debugging.sh:1 (with lab.yaml and chapters/03-debugging.md:19-24)",
+   "was": "after a break of the learner (the machine stops ten minutes after the page is closed) the two planted boards were both Exited, not in the state the lesson describes",
+   "now": "setup_every_start: true; the setup plants them again at every start of the machine, and only starts a board the learner has fixed already",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/common.py:115 (need_container; chapters 0 and 11 say it too)",
+   "was": "after a break Check said a container 'stopped with exit code 255' and to look for a cause; the lessons did not say how to start a project again",
+   "now": "Check recognises a container that stopped with the machine and gives the exact command (docker start NAME, or cd FOLDER && docker compose up -d --wait); chapters 0 and 11 say the same",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/08-configuration.md:262 (and quiz, recap)",
+   "was": "'BuildKit rebuilds from the first instruction that uses a changed argument': untrue, every RUN below the ARG line counts as using it",
+   "now": "says exactly that, and shows it on two small images (captured): with ARG above the slow step it runs again, with ARG below it is CACHED; the recap says to put ARG below the slow steps",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/08-configuration.md:117 (the list of a container's variables)",
+   "was": "the learner's list shows six proxy variables that the lesson never explained",
+   "now": "one sentence says what they are: this machine reaches the package registry through a proxy",
+   "kind": "other"
+  },
+  {
+   "where": "tests/ch08.py:34 (env_config)",
+   "was": "an ARG in front of FROM failed the other, correct task with a wrong message; version_label passed although the Dockerfile did not build",
+   "now": "each task is judged by itself, the ARG-before-FROM case has its own message, a failing build is said first",
+   "kind": "check too strict"
+  },
+  {
+   "where": "lab.yaml:64 (examples of chapters 0 and 8)",
+   "was": "bash run.sh / curl right after docker run printed nothing (3 of 3), and the example left a nameless container on port 8080",
+   "now": "examples start with cd /workspace/..., curl retries, containers have names and are removed",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/08-configuration.md:69 (worked example before the tasks)",
+   "was": "the concept step printed the answer of both tasks",
+   "now": "worked example on another small image, the task states goals",
+   "kind": "task"
+  },
+  {
+   "where": "tests/ch09.py:14 (small_image)",
+   "was": "a single slim stage passed the multi-stage task",
+   "now": "two real stages are asked for, the image 0.5.0, and only app/ is copied into it",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/09-multi-stage.md:6 (story, sizes)",
+   "was": "1.18 GB, and 'trust docker system df'",
+   "now": "1.17 GB as measured now; docker system df counts shared layers, said how",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-networking.md:194 (waiting loops)",
+   "was": "a wait of up to a minute without any output, and curl before the API answered",
+   "now": "visible waiting loops, curl with retries",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/ch10.py:62 (wire_by_name)",
+   "was": "Check needed 242 s when the API was not published",
+   "now": "it looks at the published port first and waits 60 s at most",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/10-networking.md:101 (worked examples: hall here, kiosk in chapter 11, lamp and shop in chapter 12)",
+   "was": "the task text or the step before it showed the finished lines",
+   "now": "a small shop as worked example (kiosk, lamp), tasks state goals and names",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/12-healthchecks.md:27 (asking /health/ready)",
+   "was": "nginx answers with the board's page, so the learner would see HTML",
+   "now": "the lesson asks /api/deps, and says why /health/ready is an address for the inside",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/ch12.py:49 (healthchecks)",
+   "was": "a missing interval was explained with 'must ask /health/ready', although it did",
+   "now": "the message names the interval and the number of failures",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/ch13.py:77 (redis_persist)",
+   "was": "a right answer failed when Redis was still loading its files after the restart ('LOADING Redis is loading the dataset in memory' was taken for the key's value)",
+   "now": "Check waits up to a minute until Redis answers PONG",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/ch13.py:18 (migrate_route)",
+   "was": "pressed early, Check said 'migrate has not finished successfully. Its last lines: (none)'",
+   "now": "Check waits up to 90 s while the job is still running, and says why it never started (database down, condition not met)",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/ch13.py:18 (migrate_route)",
+   "was": "a job that does not wait for a healthy database passed",
+   "now": "Check asks for the condition that the task text asks for",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/13-postgres-redis.md:23 (with the new setup/13-postgres-redis.sh)",
+   "was": "opened first, there was no database volume with data: the first step showed something else, and db stopped at the init script",
+   "now": "a setup makes the volume that chapter 12 leaves behind; the lesson shows what the script does on an empty volume, and takes the line out",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/ch14.py:16 (watch_rules)",
+   "was": "a wider sync rule that works (./api to /app) was refused",
+   "now": "the rule is judged by where api/app ends up in the container",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/common.py:115 (need_container)",
+   "was": "after a broken-off docker compose up, Check said 'Docker's reason: (none given). Fix the command'",
+   "now": "it says that docker compose up gave up before this service, and to read its last lines",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/15-restarts-limits.md:251 (the leak)",
+   "was": "'Every 30 seconds or so the worker dies'; the list of events counted those of the container before it, too",
+   "now": "measured: 13 times in two and a half minutes, back within a second; the events of this container only, in order: start oom die start oom die start",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-lock-down.md:120 (ports below 1024)",
+   "was": "a rule about ports below 1024 that Docker lifts inside containers since 20.10 was told as valid there (text and quiz)",
+   "now": "says what Linux does, what Docker does, and why images still use 8080 (measured: port 80 opens without any capability; Docker 20.10 release notes)",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-dev-loop.md:269 (profiles)",
+   "was": "docker compose down leaves adminer running and the network behind; six in requirements.txt was taken out while Watch still ran, which built again",
+   "now": "the tool is put away with its profile; Watch stops first",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/16-logs.md:73 (the drivers' table)",
+   "was": "journald the only one of the log services' drivers with docker logs, 'mostly not' for the others: untrue since Docker 20.10 (dual logging)",
+   "now": "docker logs works with every driver; for the ones that send lines away Docker keeps a local copy of 5 files of 20 MB",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/16-logs.md:351 (deep dive)",
+   "was": "Promtail named as a collector to use",
+   "now": "Grafana Alloy named; Promtail ended in March 2026 (Grafana's own page)",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/16-logs.md:220 (task log_rotation)",
+   "was": "the finished x-logging block was printed in the task",
+   "now": "anchors are shown on two small gates that share one block (captured), the task states driver, sizes and that the setting stands once",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/16-logs.md:168 (task json_logs)",
+   "was": "the task named the line LOG_FORMAT: json and where to put it; commands hid their errors in /dev/null",
+   "now": "goal and place only, errors visible, all outputs captured again on 0.9",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/16-logs.md:81 (rotation)",
+   "was": "what a size limit does to old lines was never shown",
+   "now": "worked example: 200,000 lines into two files of 1 MB, the first line left is 174,334 (captured)",
+   "kind": "other"
+  },
+  {
+   "where": "tests/ch16.py:54 (log_rotation)",
+   "was": "five copies of the same block passed, although the task asks for the setting written once",
+   "now": "a message counts the copies; every way of sharing (merge key, anchor on the first service, whole block) passes",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/17-lock-down.md:123",
+   "was": "the task told the learner to copy the useradd line above and printed all four Compose keys with their values",
+   "now": "the technique is shown on another image (a ticket booth, captured), the task states what must be true: user, number, file system, /tmp, capabilities, privileges",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/17-lock-down.md:159",
+   "was": "the slip was described without its message, and named a wrong cause (USER before COPY --from does not fail)",
+   "now": "the slip that does fail (USER above RUN useradd), with the real two lines of the error",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-lock-down.md:118",
+   "was": "said that port 8080 is used because ports below 1024 need a capability; in Docker's containers they do not since 20.10",
+   "now": "both facts: Linux's rule, and that Docker lifts it inside its containers; quiz 1 and its explanation say the same",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/ch17.py:10 (hardened_stack)",
+   "was": "a tmpfs at /tmp written in Compose's long form (volumes: type: tmpfs) was refused with \"it has no tmpfs at /tmp\"",
+   "now": "every way to write the four settings passes; the messages name what is missing, not the keys to type, and an unhealthy API shows its own last log lines",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/ch17.py:10 (hardened_stack)",
+   "was": "USER busboard (a name) passed, although the lesson asks for the number; so did no-new-privileges:false",
+   "now": "both are refused, each with its reason",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/18-secrets.md:222",
+   "was": "three steps that printed the finished Dockerfile line and the finished Compose block",
+   "now": "build secret and run-time secret are shown on a small locker image (captured), the task states what must be true in the image, the folder and the container",
+   "kind": "task"
+  },
+  {
+   "where": "tests/ch18.py:25 (no_leak)",
+   "was": "a secret mount without the secret under build: passed, because the old image and the old container were still there",
+   "now": "compose.yaml is read by Compose first, and a Dockerfile that wants a secret nobody gives has its own message; a build that leaves the route map out is refused too",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/18-secrets.md:202",
+   "was": "a feed without its token was started with --wait, its output hidden in /dev/null, so nobody saw that Compose says Healthy for a service that dies at once",
+   "now": "the output is shown and explained: without a health check, --wait only waits until a container has started",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/18-secrets.md:277",
+   "was": "commands of chapter 18 hid their errors in /dev/null (compose up, tar)",
+   "now": "every command shows its errors; all outputs captured again",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/19-supply-chain.md:20",
+   "was": "the story said Log4Shell was found \"exactly five years before this lesson was written\", which is only true on one day",
+   "now": "the date, 9 December 2021, without the count",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/19-supply-chain.md:15",
+   "was": "485 findings, 162 with a fix, almost all in linux-libc-dev: no longer true with today's database and image",
+   "now": "measured again on 24 December 2026: 395 findings in 98 packages, 1 with a fix (setuptools inside pip); the lesson now explains why findings without a fix still count",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/19-supply-chain.md:201",
+   "was": "the task printed the two pip lines to copy, and said the image is 5 MB bigger than without the uninstall",
+   "now": "goal, names and what the learner will see; the size is explained with measured numbers (174 MB slim, 179 MB without the two pips)",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/19-supply-chain.md:276",
+   "was": "75 of 76 tags of the Trivy action rewritten, about twelve hours",
+   "now": "76 of 77 tags; the binary was out for about three hours, the setup action and the action for longer, as in Aqua's own security notice",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/19-supply-chain.md:276 (versions of tools)",
+   "was": "a version tag was called a safe pin for a tool",
+   "now": "a tag can be moved, as this story shows: only a digest or a checksum pins",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/ch19.py:45 (sbom)",
+   "was": "fastapi 0.166.0, uvicorn 0.56.0 and psycopg 3.3.10 were written into the check; an sbom.cdx.json made by hand (without sbom.sh) passed; a file owned by root passed",
+   "now": "the versions come from requirements.txt; the check wants a script that runs Syft without Docker's socket, a file that is yours, and no saved image left behind",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch19.py:12 (zero_high_cves)",
+   "was": "with today's database the full image passes as soon as pip is gone, although the task asks for the slim image without build tools",
+   "now": "asks that no compiler ships, that the API's own packages still import, and names the pip that is left",
+   "kind": "check too loose"
+  },
+  {
+   "where": "starter/19-supply-chain/count.py:1 (new file)",
+   "was": "the lesson counted findings with a one-line Python program of 250 characters",
+   "now": "a small readable count.py in the chapter's folder that prints packages, findings and fixes",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/19-supply-chain.md:349",
+   "was": "the task said \"the three commands above\"",
+   "now": "the technique is shown on another image; the task states what the script must do and leave behind",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/20-registries.md:104",
+   "was": "the task gave the docker run line in pieces, the two tag commands and the two push commands",
+   "now": "shown on another small image and a second registry on port 5001 (captured), the task states names, port, volume and tags",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/20-registries.md:243",
+   "was": "the task printed both keys",
+   "now": "the technique is shown on the small image; the task states what the server may do and what not",
+   "kind": "task"
+  },
+  {
+   "where": "tests/ch20.py:67 (prod_digests)",
+   "was": "only the file was read: a stack that still ran the local tag passed",
+   "now": "the running api containers must be the image that the file names",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch20.py:24 (push_tags)",
+   "was": "a push.sh with only comments passed when the commands were typed by hand; a registry on another port gave unreadable log lines after a long silence",
+   "now": "Check reads push.sh and runs it again; a registry that does not run, or is published on another port, is named with that port",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/20-registries.md:157",
+   "was": "the message of a push without a registry was not shown",
+   "now": "the real message: denied: requested access to the resource is denied",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/20-registries.md:322",
+   "was": "said the registry \"does not know\" the image ID; what the learner sees was not shown",
+   "now": "the real answer of the engine when the image ID is written as a digest, captured",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/12-healthchecks.md:40 (also chapters 14, 20, 21, 23 and their scripts)",
+   "was": "curl --retry 10 doubles its wait each time: with a server that never comes, it is silent for 17 minutes",
+   "now": "--retry 5 (31 seconds at most), and chapter 0 explains the waits",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/21-bake.md:107",
+   "was": "one of the three targets stood finished in the lesson, the other two in the task",
+   "now": "Bake is shown on two other small images (captured), the task states targets, contexts, tags, argument and secret",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/21-bake.md:256",
+   "was": "both finished commands were printed in the task",
+   "now": "shown on another small image, the task states builder, platforms, tag and destination",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/21-bake.md:298",
+   "was": "the attestation was called \"the third entry\"; the build makes one for each platform",
+   "now": "both unknown/unknown entries are shown and explained; the command prints names, media types and platforms only",
+   "kind": "untrue"
+  },
+  {
+   "where": "Dockerfile:25 (the builder of chapter 21)",
+   "was": "the multi builder could not look up names: `docker buildx create --driver-opt network=host` got a name server that does not answer inside this machine",
+   "now": "the lab image's daemon.json names Docker's own name server, so the lesson's plain command works",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/ch21.py:86 (two_platforms)",
+   "was": "a platforms.sh with only comments passed when the build was typed by hand; a tag written for TAG=1.0.0 only passed",
+   "now": "Check runs platforms.sh again, asks Bake for the plan with another TAG, and names the registry when it does not run",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/22-prod-compose.md:140",
+   "was": "said that Kubernetes replaces one replica at a time by default and rolls back by itself when the new version is unhealthy",
+   "now": "true words: at most a quarter is missing by default, an update that never gets ready stops, and going back is a command (kubectl rollout undo); chapter 23 says the same",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-prod-compose.md:190 (updating without an error)",
+   "was": "the gentle update by hand was one sentence, and it leaves requests hanging as written: nginx keeps the addresses it read when it started",
+   "now": "both ways are run and measured: the simple update answers 502 for some seconds, the gentle one (scale up, reload nginx, stop the old ones, reload again) answered 250 of 250",
+   "kind": "untrue"
+  },
+  {
+   "where": "starter/22-prod-compose/web/nginx.conf:8 (and chapter 23, starter and solution)",
+   "was": "\"nginx skips a copy that stops answering\": with one copy stopped, one request took 38.8 s and others 3 s",
+   "now": "proxy_connect_timeout 1s with a comment; measured: 100 of 100 answered, the slowest in 1.02 s",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-prod-compose.md:74",
+   "was": "the task named the finished keys",
+   "now": "copies are shown on a small service of its own, the task states the goal",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/22-prod-compose.md:329",
+   "was": "the finished restore.sh (eleven lines) was printed in the task",
+   "now": "dump and restore are shown on another small database, step by step, with the message of a restore that comes too early; the task states what the script must prove",
+   "kind": "task"
+  },
+  {
+   "where": "tests/ch22.py:15 (two_replicas)",
+   "was": "compose.yaml was never read: copies started by hand with --scale passed, and three copies too",
+   "now": "the file must ask for two copies, and exactly two run, whatever their numbers",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch22.py:70 (backup_restore)",
+   "was": "a dump made by hand passed without a backup service; the database was asked too early on a slow machine",
+   "now": "Check runs the learner's own backup job once (and deletes only that dump), wants date and time in the name, restores the newest dump, compares it with the live rows, and runs restore.sh",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch23.py:104 (release_stack, and release_check.py)",
+   "was": "\"production runs by digest\" read only compose.prod.yaml: a stack that ran the local tag still got \"Ship it.\"",
+   "now": "every running api container must be the digest of the file, that digest must be the registry's 1.0.0, and the registry's 1.0.0 must be the image built last",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch23.py:182 (release_stack)",
+   "was": "compose.prod.yaml without build: !reset null passed, although the task asks for it",
+   "now": "says that the file still lets the server build",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/23-ship.md:108",
+   "was": "after the first run the database is down and both API copies are stopped; the lesson did not say so",
+   "now": "the lesson says what the crash test left behind, shows it, and starts the database again before the first task",
+   "kind": "stuck"
+  },
+  {
+   "where": "starter/23-ship/release_check.py:4 (progress, and the image part alone)",
+   "was": "nothing was printed for up to a minute (the scan, the crash test)",
+   "now": "the script prints each item as it comes and says what takes a while; `python3 release_check.py image` runs the image part alone",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/ch23.py:129 (and release_check.py)",
+   "was": "the time included Docker's own tidying up, so a busy computer could fail a good API; then the database was killed while that copy was still starting",
+   "now": "the time from the stop signal to the program's end; Check waits until the copy is healthy again before it kills the database",
+   "kind": "check too strict"
+  },
+  {
+   "where": "chapters/23-ship.md:164",
+   "was": "the finished FROM lines and labels were printed",
+   "now": "goal, names and where the values come from; the digests are read with a command the learner knows from chapter 2",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/23-ship.md:222",
+   "was": "four steps with finished keys",
+   "now": "three goals; the finished list (31 of 31) shown in full",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/23-ship.md:331",
+   "was": "the Kubernetes course was called \"in preparation\" and said to start from busboard-api:1.0.0",
+   "now": "it is named as a course that exists, with the same Busboard",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/23-ship.md:96",
+   "was": "\"Twenty of thirty-one\"",
+   "now": "21 of 31, captured, and the text says the same",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/common.py:225 (need_project, chapters 11 to 23)",
+   "was": "every chapter uses the project name busboard, so containers started from an earlier chapter's folder passed or failed a later chapter's task for the wrong reason",
+   "now": "Check looks from which folder the running project was started, names it, and gives the command for this chapter's; a compose.yaml that Compose cannot read is said first. One container from this chapter's folder is enough: Compose keeps a container that did not change, with the folder it first came from",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/10-networking.md:35 (first commands of chapters 7 to 23)",
+   "was": "the first command of a chapter failed with 'port is already allocated' while another chapter's container still ran, or needed an image, volume or container of the chapter before",
+   "now": "each of these chapters first frees port 8080 and makes what it needs itself (images are built or pulled, containers of the same name removed); proven chapter by chapter on fresh machines",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/10-networking.md:38 (chapters 10 to 23 and the scripts in solution/)",
+   "was": "commands hid their output and errors (>/dev/null 2>&1), so a failure looked like success",
+   "now": "every command shows its errors; long output is filtered to the lines that matter, errors always among them",
+   "kind": "stuck"
+  },
+  {
+   "where": "Dockerfile:25 (daemon.json)",
+   "was": "on Docker's default network an unknown name took 20 to 50 seconds to fail (Docker fell back to a name server that a lab machine cannot reach), and chapter 21's builder found no name server at all",
+   "now": "the machine's Docker is given the name server that answers here; the same error comes at once, and the lesson's plain `docker buildx create` works",
+   "kind": "stuck"
+  },
+  {
+   "where": "Dockerfile:26 (daemon.json)",
+   "was": "chapter 20 had no place for a worked example with a registry of its own",
+   "now": "port 5001 is allowed as a second plain-HTTP registry, for the example before the task",
+   "kind": "other"
+  },
+  {
+   "where": "lab.yaml:60 (hints of all tasks)",
+   "was": "many second and third hints were the finished line in words, and named options the learner should find",
+   "now": "hints climb: what is wrong now, where to look (the worked example), almost the answer",
+   "kind": "task"
+  },
+  {
+   "where": "lab.yaml:64 (examples of all task cards)",
+   "was": "examples needed the chapter's folder, or showed values of an older image",
+   "now": "each example works from /workspace as pasted, and says when it applies (before or after the repair)",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/00-why-containers.md:594 (the quick checks of all 24 chapters)",
+   "was": "62 questions: the right option was the longest in 60 and stood second in 54",
+   "now": "options rewritten: the right one stands at each place about equally often and is rarely the longest; wrong options stay plausible, no explanation names a place",
+   "kind": "quiz"
+  },
+  {
+   "where": "chapters/07-pid1-signals.md:77 (the outputs of chapters 7 to 23)",
+   "was": "outputs of Docker 29.10.1, FastAPI 0.166.0, uvicorn 0.56.0, redis 8.6, busybox 1.37, Syft 1.57.2 and older base images",
+   "now": "every output captured again on labbox/docker-start-to-ship:v2 with the versions listed above",
+   "kind": "version"
+  },
+  {
+   "where": "starter/11-compose/api/Dockerfile:1 (comments in compose.yaml and Dockerfiles, starter and solution)",
+   "was": "comments named versions and chapters of an earlier state (busboard-api:0.5 in later chapters)",
+   "now": "comments say what the file really does now",
+   "kind": "other"
+  },
+  {
+   "where": "starter/11-compose/compose.yaml:16 (TODO lines of most tasks)",
+   "was": "many TODO lines named the commands, options and values to type",
+   "now": "a TODO states the goal and names its task",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/21-bake.md:308, quiz 2, recap; chapters/23-ship.md:314",
+   "was": "emulation 'about 14 times slower' (one measurement of 9 December)",
+   "now": "measured again in three runs with today's images: 7 to 10 times; the numbers shown are of the calmest run (4.9 s against 40.9 s, 8.9 s against 62.1 s)",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/ch21.py:30 (bake_targets)",
+   "was": "Bake reads compose.yaml too and takes from there what docker-bake.hcl lacks: a target without its secret or its VERSION, or a missing target, passed; and nothing explained why api and feed exist before the learner writes anything",
+   "now": "the lesson explains it, asks for complete targets, and Check reads docker-bake.hcl alone; an error of Bake is shown with its line",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch20.py:24 (push_tags)",
+   "was": "a push.sh that starts no registry, or pushes nothing, passed when the learner had typed the commands by hand",
+   "now": "its own message for each case",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch23.py:156 (restore item, and release_check.py)",
+   "was": "without a dump the item said 'source can not be empty'",
+   "now": "'backups/ has no dump yet: run the job backup (chapter 22)'",
+   "kind": "stuck"
+  },
+  {
+   "where": "lab.yaml:68, 124, 126, 137, 253, 266, 458, 460, 470, 595, 658, 674, 700, 710",
+   "was": "fourteen example commands of the task cards worked only in one folder (bash run.sh, pins.txt, docker compose ps), or not at all (psql is not installed in the machine, LAYER was a placeholder)",
+   "now": "each names its folder or its container, so it works from the terminal as it opens",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-postgres-redis.md:417-419",
+   "was": "the Postgres 18 images keep data under a versioned folder (/var/lib/postgresql/19/docker)",
+   "now": "the images since Postgres 18 keep the data in a folder with the version in its name",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/07-pid1-signals.md:260 (Find the zombies)",
+   "was": "the shown output had a line feed-noinit that a first run does not print",
+   "now": "the line is gone",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/09-multi-stage.md:331 (test stage)",
+   "was": "nothing said that a cached test step prints no line with passed",
+   "now": "one sentence says so",
+   "kind": "other"
+  },
+  {
+   "where": "tests/common.py:92 (start_again and need_awake, used by ch10, ch13, ch15, ch18, ch23)",
+   "was": "after a break (the machine stops ten minutes after the page is closed) five checks blamed the learner's work: 'Route 7's stops are not in the database', 'feed was restarted, but the board's arrivals did not become fresh', 'feed has its secret, but the board is not live', and the release list said that nothing runs",
+   "now": "each says that the containers stopped with the machine, names all of them, and gives the one command that starts them again (with both Compose files where the stack was started from both)",
+   "kind": "stuck"
+  },
+  {
+   "where": "lab.yaml:253, 313, 342, 373-376, 405, 460, 621 (examples on the task cards)",
+   "was": "seven example commands printed something else than the card promises, or nothing: the grep for 'RUN pip' finds no line once the cache mount is in, curl asked before the server was up (exit 56 or 502), docker images shows only the name in a narrow terminal, the routes came as 7 then 1, and count.py needs a scan.json",
+   "now": "every example command of the 48 cards was run on a solved machine from /workspace; these seven were changed (curl repeats, grep for 'pip install', --format, sort, a note), and print what the card says",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/15-restarts-limits.md:156-193 (two bulbs)",
+   "was": "after 12 seconds the shown output said '3 restarts, running', while the text says that Docker gave up",
+   "now": "15 seconds, and the real output of that run: 3 restarts, exited",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-images-are-layers.md:2-13, 311-317, 455",
+   "was": "the Bitnami story said that deployments broke on 28 August 2025 because the images had moved, and that a digest would have saved those teams",
+   "now": "the real order of events from Bitnami's own announcement (updates stopped on 28 August, ten images off for a day as a warning, deletion a month later; Docker Hub answers 404 for bitnami/postgresql:16 today), and one honest limit: a digest does not keep a deleted image there, only a copy of your own does",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-registries.md:229-239 (history)",
+   "was": "'Docker Hub ... the first public place where anyone could publish an image'",
+   "now": "the public Docker Index was there in 2013 (Docker's own documentation of version 0.6), Docker Hub took its place in June 2014; the registry program is told exactly too",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/00-why-containers.md:189-191",
+   "was": "'the whole docker run of a small image took about 0.56 seconds' (the study's smallest image took 0.57)",
+   "now": "0.56 seconds for images from 3 to 155 MB alike, as the study says",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/19-supply-chain.md:286-289",
+   "was": "'Safe were those who had pinned ... the action by its commit' (not for a commit from before April 2025, says Trivy's own advisory)",
+   "now": "one sentence says so and why: the old commit called a second action by a tag that had been moved too",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/09-multi-stage.md:382 (Clean up)",
+   "was": "the shown disk numbers and the list of images without a name are those of a machine that did only this chapter; a learner who comes from chapter 8 sees 2.0G and seventeen of them",
+   "now": "the step says so, and what to look at instead: how the numbers change",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-postgres-redis.md:1-17 (story)",
+   "was": "'Varunpur City Bus is adding route 7 ... Route 7 is not on the board', although the board has shown route 7 since chapter 0",
+   "now": "the buses of route 7 are on the board; its three stops are missing in the database, which knows only those of route 1",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-namespaces-cgroups.md:85-98",
+   "was": "Docker 'asks the kernel for a new namespace of each kind below', the user namespace included",
+   "now": "one of every kind except user, which has to be switched on; this whole machine runs in one",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-debugging.md:44-47",
+   "was": "docker ps -a showed two containers; a learner who comes in order sees those of the earlier chapters too",
+   "now": "one sentence says so",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/05-first-dockerfile.md:220",
+   "was": "the text spoke of 'Started server process [67]', the output above it shows 68",
+   "now": "68 in both",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/12-healthchecks.md:141",
+   "was": "the table said a container is healthy when 'the last check passed'; one failed check does not change the state",
+   "now": "healthy: a check has passed, and fewer than retries in a row have failed since then",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-debugging.md:223",
+   "was": "'many Node servers and database tools' listen on 127.0.0.1 by default; Node's own server listens on every address",
+   "now": "Flask, Vite and Postgres, which really start that way",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-postgres-redis.md:10",
+   "was": "the story said that the board showed no buses for a minute and a half after the crash; the feed writes every two seconds, and without Redis the API shows the timetable",
+   "now": "the story says only what is true: what Redis held was gone, and the feed started again from nothing",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/ch10.py:62 (wire_by_name)",
+   "was": "containers started by hand passed while run.sh was still empty or worked only once; whether db keeps its data in a volume was not looked at, nor the images of db and cache",
+   "now": "Check runs run.sh again, wants three new containers from the right images, and the stops still there afterwards",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch11.py:53 (compose_up)",
+   "was": "Check looked only at whether five services run and the board is live: api or feed built from another folder, feed without Docker's init, web without its order or with writable mounts, all passed",
+   "now": "compose.yaml is compared with what the task asks for (images, build folders, init, order, both files read-only, port 8080), each with its own message",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch11.py:82 (compose_tidy)",
+   "was": "only the file was read: a tidy file passed while the old database container, with its open port and without the volume, still ran",
+   "now": "the database that runs now must have the volume and no published port",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch12.py:49 (healthchecks)",
+   "was": "any healthcheck on db and cache passed, the command true included, and the timings of the task were not compared",
+   "now": "db must be asked with pg_isready or psql, cache with redis-cli, and every timing of the task is compared; a container from before the change is named as one",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch14.py:61 (profiles_include)",
+   "was": "any service with the name adminer passed: another image, no published port, no default server",
+   "now": "image, default server and port 8090 are compared with the task",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch15.py:23 (limits_everywhere)",
+   "was": "any limit passed, far too small or far too large",
+   "now": "memory, CPU and processes are compared with the table of the task",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch15.py:40 (feed_restarts), chapters/15-restarts-limits.md:207",
+   "was": "the task printed its own answer, and always and on-failure passed too, although the lesson explains why they do not fit",
+   "now": "the task says in words what must happen; only unless-stopped fits, and every other policy gets its own message; Check waits up to 75 seconds, because Docker waits longer after several crashes in a row",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch16.py:54 (log_rotation)",
+   "was": "any max-size and any number of files passed",
+   "now": "10 MB and three files, as the task says",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:47 (fit)",
+   "was": "the page shows 500 characters of a message; of a longer one the end was missing, where Docker's reason stands",
+   "now": "a long message keeps its beginning and its end",
+   "kind": "other"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "chapters/20-registries.md, 21-bake.md, 23-ship.md (docker run ... -v registry-data:/var/lib/registry registry:3)",
+   "what": "once in 26 tries, right after a build while the computer was at load 50, the command failed with: make mountpoint \"/var/lib/registry\": mkdirat ... no such file or directory",
+   "why": "it comes from Docker's storage inside the lab machine, not from the lesson: the same command worked on the next try and 25 of 25 times after that; running it again is the way out"
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "The suggested repair for the task card examples, curl --retry 10 --retry-connrefused --retry-delay 1",
+   "evidence": "It does not help here: Docker already accepts the connection while the program still starts, so curl ends with 'connection reset' (exit code 56), which --retry-connrefused does not repeat. --retry-all-errors does. And without a fixed delay ten retries wait 17 minutes in all, so the lessons use five (31 seconds)."
+  },
+  {
+   "what": "00-why-containers.md: 'the name and the ports are fixed at creation' (reported as half true)",
+   "evidence": "docker rename exists, so only ports and mounts are named as fixed now; the report was right about the restart policy."
+  }
+ ],
+ "outside": [
+  {
+   "file": ".gitignore:20 and labs/docker-start-to-ship/{starter,solution}/05-first-dockerfile/.env",
+   "change": "The rule .env hides the lab's own example file, so it exists only in the owner's working copy. The setup now writes it; if you want it in git as well, add '!labs/**/.env' below the rule (the token in it is invented)."
+  },
+  {
+   "file": "images/docker (labbox/docker:v2, /etc/docker/daemon.json)",
+   "change": "Add \"dns\": [\"127.0.0.11\"] and \"dns-search\": [\".\"] there. This lab's Dockerfile adds both itself; any other lab whose machine runs its own Docker has the same fault: a name nobody knows takes 20 to 50 seconds to fail, and a buildx builder on the host network finds no name server."
+  },
+  {
+   "file": "other labs with FastAPI tests",
+   "change": "Starlette's TestClient warns that httpx is deprecated for it and asks for httpx2 (2.18.2). This lab has changed; others that run tests with a pinned httpx will show the warning."
+  },
+  {
+   "file": "backend/app/containers.py (ensure_workspace, c.start() of a Sysbox machine)",
+   "change": "Starting a machine again right after it was stopped can fail once: 'OCI runtime create failed ... chown overlayfs upper layer ... lstat .../var/lib/docker/overlay2/.../.keyspace_notifications.py.QiDzFa: no such file or directory'. Sysbox still copies the machine's /var/lib/docker back at that moment. Seen in 1 of 9 break tests; the learner would read 'Could not start your machine'. Trying again after a few seconds is enough: for runtime sysbox, repeat c.start() some times with a pause before giving up."
+  },
+  {
+   "file": "deployment: the lab image (deploy/aws/README.md, New lab images)",
+   "change": "Copy the built image to the server before the release and do not let the server build it: docker save labbox/docker:v2 labbox/docker-start-to-ship:v2 | zstd | deploy/aws/server ssh 'zstd -d | docker load'. The Dockerfile downloads Trivy's newest database, so an image built on another day changes the numbers of chapter 19 (395 and 53 findings), and a flaw whose repair is newer could make Check refuse the given solution. fix.sh build writes no fingerprint, so this image carried its base's one; it now has its own (label labbox.source 1aea13406441498f, same 14 layers, chapter 19 tested again), and scripts/build_lab_images.sh recognises it. Whoever builds it again anywhere: run fix.sh test docker-start-to-ship supply-chain,ship on that image."
+  },
+  {
+   "file": "git add (new files of this lab)",
+   "change": "Three files are new and not yet in git: labs/docker-start-to-ship/setup/13-postgres-redis.sh, labs/docker-start-to-ship/starter/19-supply-chain/count.py, labs/docker-start-to-ship/solution/19-supply-chain/count.py."
+  }
+ ],
+ "tests": {
+  "validate": "1 of 1 labs valid (24 December, 11:00, after the last change)",
+  "test_lab": "✓ docker-start-to-ship: starter fails every task, solution passes every task (all 24 chapters in one machine, 10:37 to 10:58, 1266 s; chapter 19 once more at 11:08, after the image got its own fingerprint label, with the same result)",
+  "cmds": "All 24 chapters, in the order of the course, in two blocks with one machine each. Chapters 0 to 11: \"docker-start-to-ship: 167 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 715/924 = 77%\". Chapters 11 to 23: \"docker-start-to-ship: 116 commands; need the real model 0; to look at 2; lost folder 0; shown output lines matched 936/1087 = 86%\". Check says \"all 2 tasks pass\" at the end of every chapter. The four to look at are no faults: two errors that the lesson shows on purpose (relation \"stops\" does not exist; No space left on device), and two places where the runner already has the whole solution in place while the lesson still shows the state before the repair (chapter 18: 0 copies of the token instead of 1; chapter 19: both pips are gone already). The lines that differ are ids, times, sizes of the day, the order of parallel lines, and the same before-the-repair outputs. Each chapter was also run alone, opened first on a fresh machine: 24 of 24, Check passes at the end of each.",
+  "answers_tried_by_hand": "347 answers in all 24 chapters (right ones in other spellings, and wrong ones a beginner could really write): all are judged right after the repairs. The examples of all 48 task cards were run on a solved machine from /workspace. After a break (after_break.py: solve the chapter, stop and start the machine, press Check again) for nine chapters: debugging, bake and ship pass at once; networking, postgres-redis, restarts-limits, secrets, registries and prod-compose say that the machine went to sleep and name the one command that starts the containers again, and pass after it."
+ },
+ "quiz": {
+  "questions": 62,
+  "longest_right_before": 60,
+  "longest_right_after": 2,
+  "places_after": [
+   21,
+   21,
+   20
+  ]
+ },
+ "model_spend_note": "No model is used in this course: nothing spent."
+}

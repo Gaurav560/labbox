@@ -1,9 +1,9 @@
 """Chapter 3: debugging two broken containers."""
 from pathlib import Path
 
-from common import Fail, docker, http_get, inspect, need_container
+from common import Fail, answer_line, commands_of, docker, http_get, inspect, need_container, run_again
 
-REPLANT = "If they are gone (a rebuilt machine), plant them again with: bash /lab/setup/03-debugging.sh"
+REPLANT = "To get the two broken boards back, run: bash /lab/setup/03-debugging.sh"
 
 
 def _reachable(name: str, port: int) -> None:
@@ -25,10 +25,14 @@ def fix_entrypoint(here: str) -> str:
     c = inspect("board-broken-1")
     if c is None:
         raise Fail(f"There is no container named board-broken-1. {REPLANT}", expected="board-broken-1", actual="none")
-    if not c["State"]["Running"]:
-        raise Fail("board-broken-1 is still not running. Its logs (docker logs board-broken-1) say what the shell could "
-                   "not find; compare the command (docker inspect -f '{{json .Config.Cmd}}' board-broken-1) with the one "
-                   "that worked in chapter 0.", expected="running", actual=f"{c['State']['Status']}, exit code {c['State']['ExitCode']}")
+    if c["State"]["Status"] == "exited" and c["State"]["ExitCode"] == 127:
+        raise Fail("board-broken-1 is still not running, and its exit code is still 127: the command was not found. docker logs "
+                   "board-broken-1 shows which word; compare the command (docker inspect -f '{{json .Config.Cmd}}' "
+                   "board-broken-1) with the one that starts the board in chapter 0.", expected="running",
+                   actual=f"{c['State']['Status']}, exit code 127, command {' '.join(c['Config']['Cmd'] or [])}")
+    need_container("board-broken-1", REPLANT)
+    _reachable("board-broken-1", 8081)
+    run_again(here, "fix1.sh", "board-broken-1")
     _reachable("board-broken-1", 8081)
     return ("board-broken-1 is fixed. Exit code 127 is the shell's \"command not found\", and docker logs showed the "
             "misspelt name: ps -a, logs, inspect is the routine for any container that will not stay up.")
@@ -37,10 +41,13 @@ def fix_entrypoint(here: str) -> str:
 def fix_bind_address(here: str) -> str:
     need_container("board-broken-2", REPLANT)
     _reachable("board-broken-2", 8082)
-    lines = [l.strip() for l in (Path(here) / "cause.txt").read_text().splitlines() if l.strip() and not l.startswith("#")]
-    why = " ".join(lines).lower()
+    run_again(here, "fix2.sh", "board-broken-2")
+    _reachable("board-broken-2", 8082)
+    path = Path(here) / "cause.txt"
+    why = answer_line(path, "one line about the cause") and commands_of(path).strip().lower()
     if not any(k in why for k in ("127.0.0.1", "localhost", "loopback", "bind")):
         raise Fail("board-broken-2 works now, but cause.txt does not say why it did not before. Write one line: on which "
-                   "address was it listening, and why could the published port not reach that?", actual=why or "(empty)")
+                   "address was it listening, and why could the published port not reach that?", expected="the address, and why it "
+                   "could not be reached", actual=why[:200] or "(empty)")
     return ("Fixed and explained. 127.0.0.1 inside a container is the container's own loopback, not this machine's: a "
             "server in a container must listen on 0.0.0.0 to be reachable through a published port.")

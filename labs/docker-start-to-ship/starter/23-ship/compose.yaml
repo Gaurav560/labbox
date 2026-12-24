@@ -1,6 +1,6 @@
 # Busboard, the whole thing. Start: docker compose up -d --build --wait   Stop: docker compose down
 # The production shape: no development override in this folder (chapter 14 showed the loop).
-# TODO (task release_stack): db, cache, api and web need restart: unless-stopped, like feed, so a killed service comes back.
+# TODO (task release_stack): db, cache, api and web come back after a crash and after a reboot, like feed.
 name: busboard
 
 include:
@@ -26,7 +26,7 @@ services:
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 2s
       retries: 15
 
@@ -35,7 +35,7 @@ services:
     mem_limit: 64m
     cpus: 0.5
     pids_limit: 200
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - cache-data:/data
@@ -65,7 +65,7 @@ services:
     build:
       context: ./api
       args: { VERSION: 1.0.0 }
-      # TODO (task release_image): two more build arguments, SOURCE and REVISION, for the image's labels
+      # TODO (task release_image): the values for the image's two new labels
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

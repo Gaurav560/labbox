@@ -1,4 +1,4 @@
-# Busboard API, image busboard-api:0.5. Three stages: build, test, run.
+# Busboard API. Three stages: build, test, run.
 
 # 1. builder: the full Python image (compilers and all), installing the app's packages into a virtual environment.
 FROM python:3.15 AS builder
@@ -27,6 +27,6 @@ ARG VERSION=dev
 LABEL org.opencontainers.image.version=$VERSION
 ENV BUSBOARD_VERSION=$VERSION
 EXPOSE 8080
-# TODO (task healthchecks): a HEALTHCHECK that asks http://127.0.0.1:8080/health/ready every 5 s (timeout 3 s, 3 retries,
-#   10 s to start), in the exec form, with Python's urllib (the slim image has no curl).
+# TODO (task healthchecks): a healthcheck: can the API reach its database and its cache? Every 5 s, at most 3 s a try,
+#   3 retries, 10 s of grace at the start.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

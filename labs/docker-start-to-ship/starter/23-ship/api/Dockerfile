@@ -1,5 +1,5 @@
 # Busboard API, image busboard-api:1.0.0. Three stages: build, test, run.
-# TODO (task release_image): pin both bases by digest (python:3.15@sha256:... and python:3.15-slim@sha256:...).
+# TODO (task release_image): both base images pinned by their digests.
 
 # 1. builder: the full Python image (compilers and all), installing the app's packages into a virtual environment.
 FROM python:3.15 AS builder
@@ -22,14 +22,14 @@ FROM python:3.15-slim AS runtime
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin busboard
 COPY --from=builder /opt/venv /opt/venv
 # pip is for building, not running: out of the image, with the old setuptools code it carries.
-RUN pip uninstall --yes --quiet pip && /opt/venv/bin/python -m pip uninstall --yes --quiet pip
+RUN pip uninstall --yes pip && /opt/venv/bin/pip uninstall --yes pip
 ENV PATH=/opt/venv/bin:$PATH
 WORKDIR /app
 COPY app/ ./app/
 ENV BOARD_CITY=Varunpur BOARD_REFRESH_S=5
 ARG VERSION=dev
 LABEL org.opencontainers.image.version=$VERSION
-# TODO (task release_image): ARG SOURCE and ARG REVISION, recorded as org.opencontainers.image.source and .revision
+# TODO (task release_image): two more labels: where the code is (source), and the commit it was built from (revision)
 ENV BUSBOARD_VERSION=$VERSION
 EXPOSE 8080
 HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=3 \

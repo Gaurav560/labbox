@@ -10,20 +10,21 @@ services:
       - db-data:/var/lib/postgresql
       - ./initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 2s
       retries: 15
 
   cache:
-    image: redis:8.6-alpine
-    # TODO (task redis_persist): run redis-server with the append-only file on, and keep /data in a named volume cache-data
+    image: redis:8.12-alpine
+    # TODO (task redis_persist): a write must survive a crash: the append-only file on, and the data in a named volume
+    #   cache-data.
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       retries: 15
 
-  # TODO (task migrate_route): a one-off service migrate (postgres:19-alpine) that runs every file in migrations/, in
-  #   order, with psql against db once db is healthy; and api starting only after migrate completed successfully.
+  # TODO (task migrate_route): a one-off service migrate that applies every file in migrations/ to db, in order, as soon as
+  #   db is healthy. And api (below) starts only after migrate has completed successfully.
 
   api:
     build: ./api

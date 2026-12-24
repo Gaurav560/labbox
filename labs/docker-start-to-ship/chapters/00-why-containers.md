@@ -41,11 +41,16 @@ docker version --format "Client {{.Client.Version}}, Engine {{.Server.Version}}"
 ```
 
 ```text
-Client 29.10.1, Engine 29.10.1
+Client 29.10.2, Engine 29.10.2
 ```
 
 Docker Engine 29 is the current version (its first release, 29.0, came out on 10 November 2025). Everything in this
 course works the same on a laptop with Docker installed, and on any Linux server.
+
+**When you come back another day**, this machine has been asleep. Your files and the images you downloaded are still
+here, but most containers are stopped, just as they would be after a server restarts. That is normal. `docker start NAME` starts
+one again as it was, and from chapter 11 on, `docker compose up -d` in the chapter's folder starts them all. Or run the chapter's
+start command once more, and carry on.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -53,9 +58,9 @@ course works the same on a laptop with Docker installed, and on any Linux server
 You are about to run `docker run hello-world`. There is no image called `hello-world` on this machine yet. What will
 Docker do?
 :::
-- [ ] Stop with an error: the image does not exist
-- [x] Download the image from a registry, then start a container from it
-- [ ] Ask you where to find the image
+- [x] Download it, then start a container from it
+- [ ] Stop with an error, because the image does not exist here
+- [ ] Ask you which registry it should download the image from
 :::explain
 When an image is missing, `docker run` downloads ("pulls") it from **Docker Hub**, the public registry of images,
 then runs it. You will see every step in the next part.
@@ -73,7 +78,7 @@ docker run hello-world
 Unable to find image 'hello-world:latest' locally
 latest: Pulling from library/hello-world
 4f55086f7dd0: Pull complete
-Digest: sha256:d773b3043ff195081ca084bcc8fa6864d64eb87ae53025ef26286eb397ef89f9
+Digest: sha256:8c1bdbe92e92a6c632bd8ece95b3547a40c7607df1e44fd91f649a030a4abdd1
 Status: Downloaded newer image for hello-world:latest
 
 Hello from Docker!
@@ -97,7 +102,7 @@ The output explains itself, and it is worth reading line by line, because these 
    `latest`, because you gave none: an image name is `name:tag`, and `latest` is just the default tag.
 2. **`Pulling from library/hello-world`.** `library/` is where Docker Hub keeps its official images. The image comes
    in **layers** (here one, `4f55086f7dd0`); chapter 2 opens them up.
-3. **`Digest: sha256:d773...`** is the image's fingerprint: a hash of its exact contents. A tag can later point to a
+3. **`Digest: sha256:8c1b...`** is the image's fingerprint: a hash of its exact contents. A tag can later point to a
    newer image; a digest always means these exact bytes.
 4. **`Hello from Docker!`** is printed by the program inside the container. When the program ended, the container
    stopped.
@@ -120,18 +125,18 @@ time docker run --rm python:3.15-slim python -c "print('hello from a container')
 ```text
 Unable to find image 'python:3.15-slim' locally
 3.15-slim: Pulling from library/python
-40748add9f4f: Pull complete
-63a24e37032a: Pull complete
-15bd0a17d3ab: Pull complete
-0d036bf243e7: Pull complete
-Digest: sha256:41ffdbb4535cfbbf0217721cee1e491b961b3e72f2bd53b5504317a11f3ad381
+95e67d9a68c4: Pull complete
+e3c946af71e0: Pull complete
+3d3ade54257f: Pull complete
+88dca29f05d3: Pull complete
+Digest: sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 Status: Downloaded newer image for python:3.15-slim
 hello from a container
 
-real	0m8.009s
+real	0m7.019s
 ```
 
-Eight seconds, almost all of it downloading four layers. `python:3.15-slim` is the official Python image, tag
+Seven seconds, almost all of it downloading four layers. `python:3.15-slim` is the official Python image, tag
 `3.15-slim`: Python 3.15 on a small Debian Linux. `--rm` removes the container when it ends, so stopped containers do
 not pile up. Run the same command again:
 
@@ -183,8 +188,8 @@ processes and its own network, and limits how much memory and CPU it may use.
 
 Researchers at IBM measured this in 2014: in their tests containers started in less than one second, while virtual
 machines took 11 seconds, and containers ran as fast as programs without any wall in almost every test. In February
-2026 a study of Docker 28 found the whole `docker run` of a small image took about 0.56 seconds on a cloud machine,
-and that creating the container's isolation itself took only 7.9 milliseconds of it.
+2026 a study of Docker 28 found that the whole `docker run` took about 0.56 seconds on a cloud machine, for images from
+3 to 155 MB alike, and that creating the container's isolation itself took only 7.9 milliseconds of it.
 
 That is why a team can run dozens of containers on one laptop, and why companies pack many containers onto each
 server. The two are not rivals: in clouds, containers usually run inside virtual machines.
@@ -206,7 +211,7 @@ A ship could spend more time in port being loaded than at sea, and cargo was oft
 :::
 
 Dock workers in Seattle around 1920, moving sacks of cargo from a warehouse into a railway wagon, two hand trucks at a
-time. Every piece of cargo in the world was moved like this.
+time. Loose cargo was moved like this in every port, piece by piece.
 
 :::photo{src="/lesson-images/docker/longshoremen.webp" alt="Six men in hats and work clothes on a wooden platform beside a railway wagon, pushing two hand trucks stacked high with cloth sacks, more sacks piled behind them" credit="Unknown author, Museum of History and Industry (MOHAI)" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ALongshoremen_loading_cargo_into_railroad_car%2C_Seattle%2C_ca_1920_%28MOHAI_3340%29.jpg"}
 Longshoremen loading cargo into a railway wagon, Seattle, around 1920.
@@ -215,11 +220,11 @@ Longshoremen loading cargo into a railway wagon, Seattle, around 1920.
 In 1956 **Malcom McLean**, an American trucking businessman, tried something else: put the cargo in a standard steel
 box once, at the factory, and move the box, never the cargo. On 26 April 1956 his ship, the Ideal X, sailed from
 Newark to Houston carrying 58 such boxes. Cranes lifted the whole box between truck and ship. In Marc Levinson's
-history of the container, *The Box*, loading loose cargo then cost about 5.86 dollars a ton; loading the Ideal X cost
+history of the container, *The Box*, loading loose cargo then cost nearly six dollars a ton; loading the Ideal X cost
 about 16 cents a ton.
 
 Malcom McLean above rows of his company's containers at the port of Newark and Elizabeth, New Jersey: every box the
-same shape, so every crane, ship, train and truck in the world can carry any of them.
+same shape, so any crane, ship, train or truck built for one of them can carry all of them.
 
 :::photo{src="/lesson-images/docker/mclean.webp" alt="An older man in a hat and coat smiling at the camera from a railing, above long rows of identical shipping containers and a huge crane at a port" credit="Maersk Line" license="CC BY-SA 2.0" source="https://commons.wikimedia.org/wiki/File%3AMalcolm_McLean_at_railing%2C_Port_Newark%2C_1957_%287312751706%29.jpg"}
 Malcom McLean at the port of Newark and Elizabeth, New Jersey.
@@ -234,8 +239,203 @@ it without knowing what is inside.
 Docker's name means a dock worker, and its logo is a whale carrying containers.
 :::
 
+:::step{type=try title="Busboard in a container" file="00-why-containers/board.py" line="17-70"}
+Now the real project. Open `00-why-containers/board.py`. It is the first prototype of Busboard: one Python file that
+uses only Python's standard library, so it needs nothing installed. Read it:
+
+- `load_routes()` (line 23) reads the six routes from `routes.json`, **again on every request**: change the file and
+  the next answer changes.
+- `arrivals()` (line 27) works out when the next two buses come on every route. Buses leave every `every_min`
+  minutes, each route at its own offset, so the board changes as the clock moves (a real board would use the buses'
+  GPS positions; chapter 11 adds that).
+- `Board.do_GET` answers three addresses: `/` (the board page), `/api/arrivals` (the arrivals as JSON) and `/health`.
+- The last lines start a web server on `BIND` and `PORT`: `0.0.0.0` and `8080` unless the environment says otherwise.
+
+Run it in a container. Read the command first; each part is explained below it:
+
+```bash run
+cd /workspace/00-why-containers
+docker run -d --name first-board -p 9000:8080 -v "$PWD":/app -w /app python:3.15-slim python board.py
+```
+
+```text
+508d6fdb6e3c1965db0fb791239948ff3100700c67a40b0b77aaa79c15a32d7d
+```
+
+| Part | Means |
+|---|---|
+| `-d` | detached: run in the background and give the terminal back. Docker prints the new container's full id. |
+| `--name first-board` | a name of your choice, so you can refer to it. Without one Docker invents a name. |
+| `-p 9000:8080` | **publish** a port: requests to port 9000 of this machine go to port 8080 inside the container. The machine's port is on the left, the container's on the right. Without `-p`, the board would be unreachable from outside its container. |
+| `-v "$PWD":/app` | **mount** this folder (`$PWD` is the folder you are in) into the container at `/app`. The container sees your real files, live. |
+| `-w /app` | the working folder inside the container, where the command runs. |
+| `python:3.15-slim` | the image. |
+| `python board.py` | the command to run inside it. Everything after the image name is the command. |
+
+Did you press Run twice? Then Docker answered `Conflict. The container name "/first-board" is already in use`: two
+containers cannot have the same name. Remove the first one with `docker rm -f first-board` and run the command again.
+You will meet this message all your working life, and that is always the way out.
+
+See what runs with `docker ps` (processes, like the `ps` command of Linux):
+
+```bash run
+docker ps
+```
+
+```text
+CONTAINER ID   IMAGE              COMMAND             CREATED         STATUS        PORTS                                         NAMES
+508d6fdb6e3c   python:3.15-slim   "python board.py"   2 seconds ago   Up 1 second   0.0.0.0:9000->8080/tcp, [::]:9000->8080/tcp   first-board
+```
+
+`PORTS` shows the publishing: `0.0.0.0:9000->8080/tcp` means "every address of this machine, port 9000, goes to port
+8080 of the container". Ask the board for its arrivals:
+
+```bash run
+curl -s localhost:9000/api/arrivals | python3 -m json.tool | head -20
+```
+
+```text
+{
+    "city": "Varunpur",
+    "updated": "20:54:40",
+    "served_by": "508d6fdb6e3c",
+    "routes": [
+        {
+            "route": "1",
+            "name": "Railway Station to Old Fort",
+            "next_min": 1,
+            "then_min": 9
+        },
+        {
+            "route": "4",
+            "name": "Bus Stand to University Gate",
+            "next_min": 8,
+            "then_min": 20
+        },
+        {
+            "route": "7",
+            "name": "Lake Road to Textile Market",
+```
+
+`served_by` is the **hostname** the program sees: inside a container it is the container's short id, the same one
+`docker ps` just showed you, not this machine's name. Your numbers will differ: they follow the clock.
+
+What the program printed went to the container's log:
+
+```bash run
+docker logs first-board
+```
+
+```text
+Busboard for Varunpur listening on 0.0.0.0:8080
+10.250.0.1 "GET /api/arrivals HTTP/1.1" 200 -
+```
+
+The first line is what `board.py` prints when it starts. The second is your own `curl`: the board prints one line for
+every request it answers, with the address it came from and the answer's code, 200 for "fine".
+:::
+
+:::step{type=predict title="Guess first"}
+:::question
+You run `docker stop first-board`, then `docker start first-board`. When it starts again, is it a fresh copy of the
+image, or the same container?
+:::
+- [ ] A fresh copy of the image: stopping a container deletes it
+- [ ] Neither: a stopped container can only be removed, never started again
+- [x] The same container, with its settings and its files
+:::explain
+A container has a life: created, running, stopped, and finally removed. `stop` ends its program; the container
+itself, its settings and any files it changed stay until you remove it with `docker rm`. `--rm` (earlier) does that
+removal for you when the program ends.
+:::
+:::
+
+:::step{type=try title="Stop, start, remove"}
+Stop it, and time it:
+
+```bash run
+time docker stop first-board
+```
+
+```text
+first-board
+
+real	0m10.500s
+```
+
+**Ten seconds** to stop a tiny program. Hold on to that number: `docker stop` asks the program to end politely, waits
+ten seconds, then kills it. This program did not answer the polite request, so it was killed. Chapter 7 explains why
+and makes it stop in a fraction of a second.
+
+The stopped container is still there, with its exit code:
+
+```bash run
+docker ps -a --format "table {{.Names}}\t{{.Status}}"
+```
+
+```text
+NAMES                  STATUS
+first-board            Exited (137) Less than a second ago
+musing_chandrasekhar   Exited (0) 23 seconds ago
+```
+
+`docker ps` shows only running containers; `-a` shows all of them. The second line is your `hello-world` from
+earlier (yours has another invented name), `Exited (0)`: it ended by itself, successfully. `Exited (137)` means it was killed (137 is 128 + 9, and 9 is
+the number of the KILL signal). Start it again and it carries on, the same container:
+
+```bash run
+docker start first-board
+```
+
+To get rid of a container, remove it. `-f` (force) stops it first if it still runs:
+
+```bash run
+docker rm -f first-board
+```
+:::
+
+:::step{type=task task=run_board_proto title="Your turn: run the board in a container" file="00-why-containers/run.sh" line="1-3"}
+The command that starts a container is worth keeping, so the next person (or you, next week) can start it the same
+way. So this time the command goes into a file, `run.sh`, and you run the file.
+
+Write in `00-why-containers/run.sh` a script that:
+
+- starts the board in the background, in a container named **`board-proto`**, from `python:3.15-slim`;
+- makes it answer on port **8080** of this machine (the Preview tab shows whatever answers there);
+- mounts this chapter's folder, so the board reads your own `routes.json`;
+- works every time you run it, also when a `board-proto` from an earlier try is still there.
+
+You have run such a container once, under another name and on another port. For the last point, think of the command
+that removes a container, running or not: a good `run.sh` starts with it. When there is nothing to remove yet, that
+command simply does nothing.
+
+Then run the script from this chapter's folder and ask the board:
+
+```bash run
+cd /workspace/00-why-containers && bash run.sh
+curl -s --retry 5 --retry-all-errors localhost:8080/api/arrivals | head -c 120; echo
+```
+
+A server that was started a moment ago does not answer yet. `--retry 5 --retry-all-errors` tells `curl` to ask again a
+second later, then after two seconds, four, eight and sixteen, until an answer comes. You will see these two options in many
+commands of this course.
+
+Now open the **Preview** tab: there is the board itself, amber on black like a real one, refreshing every five seconds.
+
+The usual slips:
+
+- **`Conflict. The container name "/board-proto" is already in use`.** The script does not remove the old container
+  before it starts the new one.
+- **The two ports the wrong way round, or no `-p` at all.** The container runs, but nothing answers on port 8080 of
+  this machine. The machine's port is on the left.
+- **`python: can't open file '/app/board.py'`** in `docker logs board-proto`: the folder was not mounted, or you ran
+  `run.sh` from another folder, so `$PWD` was the wrong one.
+
+Press **Check**.
+:::
+
 :::step{type=history title="The story of Docker"}
-The software idea took decades of small steps inside operating systems:
+What you just did with one command took the software world decades of small steps inside operating systems:
 
 - **1979.** Unix gets `chroot`: start a program with a different folder as its "root", so it sees only the files
   under it. The first small wall.
@@ -278,198 +478,81 @@ Solomon Hykes at TechCrunch Disrupt Europe, London, 2014.
 
 :::funfact
 The container names Docker invents for you (when you do not give one) join an adjective to the surname of a famous
-scientist or engineer. When this lesson was written, the `hello-world` container was named `bold_visvesvaraya`,
-after M. Visvesvaraya, the Indian engineer who designed the Krishna Raja Sagara dam in Mysore. Type `docker ps -a` and see
-whose name yours got.
+scientist or engineer. When this lesson was written, the `hello-world` container was named `musing_chandrasekhar`,
+after Subrahmanyan Chandrasekhar, the astrophysicist who worked out how heavy a dead star can be before it collapses,
+and who won the Nobel Prize in 1983. Type `docker ps -a` and see whose name yours got.
 :::
 :::
 
-:::step{type=try title="Busboard in a container" file="00-why-containers/board.py" line="17-70"}
-Now the real project. Open `00-why-containers/board.py`. It is the first prototype of Busboard: one Python file that
-uses only Python's standard library, so it needs nothing installed. Read it:
+:::step{type=try title="A container that comes back by itself"}
+Your board runs. What if its program crashes at two in the morning? By default nothing happens: the container stays
+stopped until somebody notices and starts it.
 
-- `load_routes()` (line 23) reads the six routes from `routes.json`, **again on every request**: change the file and
-  the next answer changes.
-- `arrivals()` (line 27) works out when the next two buses come on every route. Buses leave every `every_min`
-  minutes, each route at its own offset, so the board changes as the clock moves (a real board would use the buses'
-  GPS positions; chapter 11 adds that).
-- `Board.do_GET` answers three addresses: `/` (the board page), `/api/arrivals` (the arrivals as JSON) and `/health`.
-- The last lines start a web server on `BIND` and `PORT`: `0.0.0.0` and `8080` unless the environment says otherwise.
+A container can remember what Docker should do when its program ends. This is its **restart policy**. The default is
+`no`: never start it again. With `--restart unless-stopped`, Docker starts the container again whenever its program
+ends, and also when the machine starts, unless you stopped it yourself.
 
-Run it in a container. Read the command first; each part is explained below it:
+See it with a program that lives for only two seconds:
 
 ```bash run
-cd /workspace/00-why-containers
-docker run -d --name board-proto -p 8080:8080 -v "$PWD":/app -w /app python:3.15-slim python board.py
+docker run -d --name blinker --restart unless-stopped busybox:1.38 sh -c "echo lights on; sleep 2"
+sleep 10; docker logs blinker
+docker inspect -f "started again {{.RestartCount}} times" blinker
+docker rm -f blinker
 ```
 
 ```text
-225dcc5dd54873103bcecb6aa40c90568302970def31c4bd60d961ba58068686
+98d1f30e8a83905d6d7bd7ecf3dc66844a0e0e74b1b5ef144a89aaefbc259d74
+lights on
+lights on
+lights on
+lights on
+started again 3 times
+blinker
 ```
 
-| Part | Means |
-|---|---|
-| `-d` | detached: run in the background and give the terminal back. Docker prints the new container's full id. |
-| `--name board-proto` | a name of your choice, so you can refer to it. Without one Docker invents a name. |
-| `-p 8080:8080` | **publish** a port: requests to port 8080 of this machine go to port 8080 inside the container. Without it, the board would be unreachable from outside its container. |
-| `-v "$PWD":/app` | **mount** this folder (`$PWD` is the folder you are in) into the container at `/app`. The container sees your real files, live. |
-| `-w /app` | the working folder inside the container, where the command runs. |
-| `python:3.15-slim` | the image. |
-| `python board.py` | the command to run inside it. Everything after the image name is the command. |
+(`busybox` is a tiny image, a few megabytes, with small versions of the usual Linux commands. It is handy for
+experiments, and you will see it often. The first time, Docker downloads it.)
 
-See what runs with `docker ps` (processes, like the `ps` command of Linux):
+The program ended every two seconds, and each time Docker started it again: one container, one name, and one log that
+goes on. Yours may count one more or one less. `docker inspect` prints everything Docker knows about a container, as
+JSON, and `-f` picks one field, here the number of restarts. You will use it in every chapter.
+
+Can you change the policy of a container that already runs? Yes, with `docker update`:
 
 ```bash run
-docker ps
+docker run -d --name steady busybox:1.38 sleep 600
+docker inspect -f "{{.HostConfig.RestartPolicy.Name}}" steady
+docker update --restart unless-stopped steady
+docker inspect -f "{{.HostConfig.RestartPolicy.Name}}" steady
+docker rm -f steady
 ```
 
 ```text
-CONTAINER ID   IMAGE              COMMAND             CREATED                  STATUS                  PORTS                                         NAMES
-225dcc5dd548   python:3.15-slim   "python board.py"   Less than a second ago   Up Less than a second   0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp   board-proto
+46a92e53b1880b44ad40019baa8452d3596818e1f038fba475746b6f95ac4f7a
+no
+steady
+unless-stopped
+steady
 ```
 
-`PORTS` shows the publishing: `0.0.0.0:8080->8080/tcp` means "every address of this machine, port 8080, goes to port
-8080 of the container". Ask the board for its arrivals:
+`no` before, `unless-stopped` after, and the container never stopped. (`docker update` and `docker rm` answer with the
+container's name.)
 
-```bash run
-curl -s localhost:8080/api/arrivals | python3 -m json.tool | head -20
-```
+So some settings can be changed later: the restart policy with `docker update`, the name with `docker rename`. Others
+are fixed for the container's whole life: its image, its command, its published ports and its mounted folders. To
+change those you make a new container.
 
-```text
-{
-    "city": "Varunpur",
-    "updated": "02:58:19",
-    "served_by": "e5231833d467",
-    "routes": [
-        {
-            "route": "1",
-            "name": "Railway Station to Old Fort",
-            "next_min": 5,
-            "then_min": 13
-        },
-        {
-            "route": "4",
-            "name": "Bus Stand to University Gate",
-            "next_min": 4,
-            "then_min": 16
-        },
-        {
-            "route": "7",
-            "name": "Lake Road to Textile Market",
-```
-
-`served_by` is the **hostname** the program sees: inside a container it is the container's short id, not this
-machine's name. Open the **Preview** tab: it shows the board itself, amber on black like a real one, refreshing every
-five seconds. Your numbers will differ: they follow the clock.
-
-What the program printed went to the container's log:
-
-```bash run
-docker logs board-proto
-```
-
-```text
-Busboard for Varunpur listening on 0.0.0.0:8080
-```
-:::
-
-:::step{type=predict title="Guess first"}
-:::question
-You run `docker stop board-proto`, then `docker start board-proto`. When it starts again, is it a fresh copy of the
-image, or the same container?
-:::
-- [ ] A fresh copy: stopping a container deletes it
-- [x] The same container: stopping only ends its program; `docker start` runs the same container again
-- [ ] Neither: a stopped container cannot be started again
-:::explain
-A container has a life: created, running, stopped, and finally removed. `stop` ends its program; the container
-itself, its settings and any files it changed stay until you remove it with `docker rm`. `--rm` (earlier) does that
-removal for you when the program ends.
-:::
-:::
-
-:::step{type=try title="Stop, start, remove"}
-Stop it, and time it:
-
-```bash run
-time docker stop board-proto
-```
-
-```text
-board-proto
-
-real	0m10.163s
-```
-
-**Ten seconds** to stop a tiny program. Hold on to that number: `docker stop` asks the program to end politely, waits
-ten seconds, then kills it. This program did not answer the polite request, so it was killed. Chapter 7 explains why
-and makes it stop in a fraction of a second.
-
-The stopped container is still there, with its exit code:
-
-```bash run
-docker ps -a --format "table {{.Names}}\t{{.Status}}"
-```
-
-```text
-NAMES               STATUS
-board-proto         Exited (137) Less than a second ago
-bold_visvesvaraya   Exited (0) 25 seconds ago
-```
-
-`docker ps` shows only running containers; `-a` shows all of them. The second line is your `hello-world` from
-earlier (yours has another invented name), `Exited (0)`: it ended by itself, successfully. `Exited (137)` means it was killed (137 is 128 + 9, and 9 is
-the number of the KILL signal). Start it again and it carries on, the same container:
-
-```bash run
-docker start board-proto
-```
-
-To get rid of a container, remove it. `-f` (force) stops it first if it still runs:
-
-```bash run
-docker rm -f board-proto
-```
-
-One more thing a container remembers is its **restart policy**: what Docker should do when its program ends. The
-default is `no`: never restart it. `--restart unless-stopped` restarts it whenever it ends, and when the machine
-starts, unless you stopped it yourself. Like the name and the ports, the restart policy is set when the container is
-created, which is why the next task makes the container again.
-:::
-
-:::step{type=task task=run_board_proto title="Your turn: run the board in a container" file="00-why-containers/run.sh" line="1-3"}
-The command that starts a container is worth keeping, so the next person (or you, next week) can start it the same
-way. Write it in `run.sh` and run that file.
-
-1. Open `00-why-containers/run.sh` and replace the TODO lines with the `docker run` command from the previous step:
-   in the background, named `board-proto`, publishing port 8080, this folder mounted at `/app`, working folder `/app`,
-   image `python:3.15-slim`, command `python board.py`.
-2. In the terminal, from this chapter's folder: `bash run.sh`.
-3. Check the board answers and look at the Preview tab:
-
-```bash run
-cd /workspace/00-why-containers && bash run.sh && sleep 1 && curl -s localhost:8080/api/arrivals | head -c 120
-```
-
-The usual slips:
-
-- **`docker: Error response from daemon: Conflict. The container name "/board-proto" is already in use`.** A
-  container with that name exists (perhaps stopped). Remove it with `docker rm -f board-proto` and run again. A good
-  `run.sh` starts with that line, so it works every time.
-- **No `-p 8080:8080`.** The container runs, but nothing outside it can reach the board, and Check says the port is
-  not published.
-- **`python: can't open file '/app/board.py'`** in `docker logs board-proto`: the folder was not mounted, or you ran
-  `run.sh` from another folder, so `$PWD` was the wrong one.
-
-Press **Check**.
+And one warning about `docker update`: it changes **this one container**, not the script that made it. Next month
+somebody runs `run.sh` again, and the policy is gone. The script should hold the whole truth, so that is where you
+write it next.
 :::
 
 :::step{type=task task=restart_and_edit title="Your turn: a restart policy and a seventh route" file="00-why-containers/routes.json" line="2-9"}
 Varunpur City Bus opens a night route next week, and the board must never stay down after a crash. Two changes:
 
-1. **Restart policy.** In `run.sh`, add `--restart unless-stopped` to the `docker run` command (before the image
-   name), and make sure the file starts with `docker rm -f board-proto 2>/dev/null` so it replaces the old container.
-   Run `bash run.sh` again.
+1. **A restart policy.** Change `run.sh` so that `board-proto` comes back by itself after a crash and after a restart
+   of the machine, but stays down when you stop it yourself. Then run `bash run.sh` again, from this chapter's folder.
 2. **A seventh route.** In `routes.json`, add one more route to the list: copy the last line, put a comma after the
    line before it, and change the route number, the name and the times. For example:
 
@@ -498,11 +581,12 @@ docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' board-proto
 unless-stopped
 ```
 
-`docker inspect` prints everything Docker knows about a container, as JSON; `-f` picks one field. You will use it in
-every chapter.
+The usual slips:
 
-The usual slip: **a missing comma** between two routes. `routes.json` is no longer valid JSON, the board answers with
-an error, and Check says so. Python's own checker shows the line: `python3 -m json.tool routes.json`.
+- **`--restart` after the image name.** Everything after the image name belongs to the program, so Docker hands
+  `--restart unless-stopped` to Python and the container gets no policy. The board runs as if nothing were wrong.
+- **A missing comma** between two routes. `routes.json` is no longer valid JSON, and the board stops answering. Python's
+  own checker shows the line: `python3 -m json.tool routes.json`.
 
 Press **Check**.
 :::
@@ -511,9 +595,9 @@ Press **Check**.
 :::question
 What is the difference between an image and a container?
 :::
-- [ ] None: they are two words for the same thing
-- [x] An image is a packed, read-only bundle of files; a container is a program running from an image, and one image can start many containers
-- [ ] A container is an image that has been downloaded
+- [ ] A container is an image that has been downloaded and unpacked on your machine
+- [x] An image is a packed bundle of files; a container is a program running from it
+- [ ] An image is for one program; a container holds several images that work together
 :::explain
 `python:3.15-slim` is one image on this machine. You started several containers from it today, each with its own
 name, its own command and its own life.
@@ -524,9 +608,9 @@ name, its own command and its own life.
 :::question
 The board answered with seven routes without a restart. Why?
 :::
-- [ ] Docker watches files and restarts containers when they change
-- [x] The folder is mounted into the container with -v, and board.py reads routes.json on every request
-- [ ] curl asks the file directly, not the program
+- [ ] Docker watches the mounted files and restarts the container when one of them changes
+- [ ] `curl` read `routes.json` itself, so the program in the container was not involved
+- [x] The folder is mounted, and `board.py` reads the file on every request
 :::explain
 A mount shows the container your real files. The image's files never changed; the program read a new file through
 the mount. Chapter 4 compares mounts with volumes, and chapter 14 makes the whole Busboard reload by itself.
@@ -561,6 +645,7 @@ You can now:
 - read `docker run`'s four steps: pull, create, start, attach;
 - run a container in the background with a name, a published port, a mounted folder and a working folder;
 - list containers with `docker ps` and `docker ps -a`, read their logs, stop, start and remove them;
+- say which settings of a container can be changed later (name, restart policy) and which need a new one (ports, mounts);
 - set a restart policy, and read any setting with `docker inspect -f`.
 
 Next, chapter 1: what a container really is inside. You will look at its processes, its hostname and its limits, and

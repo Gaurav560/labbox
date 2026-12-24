@@ -1,4 +1,4 @@
-# Busboard API, image busboard-api:0.5. Three stages: build, test, run.
+# Busboard API. Three stages: build, test, run.
 
 # 1. builder: the full Python image (compilers and all), installing the app's packages into a virtual environment.
 FROM python:3.15 AS builder
@@ -18,7 +18,7 @@ RUN pytest -q
 
 # 3. runtime: the slim image, with only the virtual environment and the app.
 FROM python:3.15-slim AS runtime
-# TODO (task hardened_stack): a user busboard with uid 10001 (useradd), and the image running as that user (USER).
+# TODO (task hardened_stack): a user busboard with the number 10001; and at the end the image switches to that user.
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 WORKDIR /app

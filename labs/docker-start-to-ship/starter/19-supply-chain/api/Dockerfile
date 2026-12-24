@@ -1,4 +1,4 @@
-# Busboard API, image busboard-api:0.5. Three stages: build, test, run.
+# Busboard API. Three stages: build, test, run.
 
 # 1. builder: the full Python image (compilers and all), installing the app's packages into a virtual environment.
 FROM python:3.15 AS builder
@@ -17,8 +17,8 @@ ENV BOARD_REFRESH_S=5
 RUN pytest -q
 
 # 3. runtime: the image that ships. (Switched to the full image last week "to have ps for debugging".)
-# TODO (task zero_high_cves): back to the slim image, scan it with trivy, and remove what the running API never
-#   needs, until no HIGH or CRITICAL finding with a fix is left.
+# TODO (task zero_high_cves): this stage ships things the running API never uses. Leave them out, until trivy shows no HIGH or
+#   CRITICAL finding that has a fix.
 FROM python:3.15 AS runtime
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin busboard
 COPY --from=builder /opt/venv /opt/venv

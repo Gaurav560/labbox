@@ -25,7 +25,7 @@ services:
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 2s
       retries: 15
 
@@ -34,7 +34,7 @@ services:
     mem_limit: 64m
     cpus: 0.5
     pids_limit: 200
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - cache-data:/data
@@ -60,8 +60,8 @@ services:
     pids_limit: 200
     build: ./api
     image: busboard-api:1.0-rc1
-    # TODO (task hardened_stack): a read-only file system with a tmpfs at /tmp, every capability dropped, and
-    #   no-new-privileges.
+    # TODO (task hardened_stack): a file system the API cannot change, /tmp in memory, no capability at all, and no way to
+    #   gain new privileges.
     environment:
       LOG_FORMAT: json
     depends_on:

@@ -132,7 +132,7 @@ PAGE = """<!doctype html><meta charset="utf-8"><title>Busboard</title>
 <script>async function tick(){try{const d=await (await fetch('api/arrivals')).json();
 document.getElementById('t').textContent=d.city+' City Bus: next buses';
 document.getElementById('b').innerHTML=d.routes.map(r=>`<tr><td>${r.route}</td><td>${r.name}</td><td>${r.next_min} min</td><td class=dim>then ${r.then_min} min</td></tr>`).join('');
-X}catch(e){document.getElementById('u').textContent='arrivals frozen: '+e}}
+document.getElementById('u').textContent='updated '+d.updated+' by '+d.served_by}catch(e){document.getElementById('u').textContent='arrivals frozen: '+e}}
 tick();setInterval(tick,REFRESH)</script>"""
 
 

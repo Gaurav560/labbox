@@ -1,20 +1,23 @@
 """Chapter 16: structured logs with a request id; log rotation on every service."""
 import json
+import re
 import time
 import urllib.request
 import uuid
 
-from common import Fail, docker, need_container
+from common import Fail, commands_of, docker, need_container, need_project
 
+UP = "docker compose up -d --build --wait"
 NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def json_logs(here: str) -> str:
-    c = need_container("busboard-api-1", "Start the project: docker compose up -d --build --wait")
+    need_project(here, UP)
+    c = need_container("busboard-api-1", f"Start the project: {UP}")
     env = dict(e.split("=", 1) for e in c["Config"]["Env"])
     if env.get("LOG_FORMAT") != "json":
-        raise Fail("api does not have LOG_FORMAT=json in its environment. Add it under api's environment and "
-                   "docker compose up -d.", expected="LOG_FORMAT=json", actual=env.get("LOG_FORMAT", "not set"))
+        raise Fail("The API that runs now still writes text: LOG_FORMAT is not json in its environment. After a change in compose.yaml: "
+                   "docker compose up -d --wait", expected="LOG_FORMAT is json", actual=f"LOG_FORMAT is {env.get('LOG_FORMAT', 'not set')}")
     rid = f"labbox-{uuid.uuid4().hex[:8]}"
     req = urllib.request.Request("http://127.0.0.1:8080/api/arrivals", headers={"X-Request-ID": rid})
     try:
@@ -39,25 +42,27 @@ def json_logs(here: str) -> str:
     if bad:
         raise Fail("Some of the API's log lines are not JSON.", expected="every line a JSON object", actual=bad[0][:160])
     if mine is None:
-        raise Fail("The checks sent a request with its own X-Request-ID through the web front, and no API log line "
+        raise Fail("Check sent a request with its own X-Request-ID through the web front, and no API log line "
                    "carries it.", expected=f'"request_id": "{rid}"', actual=f"{len(lines)} lines, none with that id")
     for key in ("level", "msg", "status", "path"):
         if key not in mine:
             raise Fail(f"The request's log line has no {key}.", actual=json.dumps(mine)[:200])
-    return ("Every API log line is now a JSON object, and the request the checks sent through the web front appears "
+    return ("Every API log line is now a JSON object, and the request that Check sent through the web front appears "
             "with its own id, its status and how long it took: searchable, countable, and traceable across services.")
 
 
 def log_rotation(here: str) -> str:
-    found = []
+    need_project(here, UP)
     for svc in ("db", "cache", "api", "feed", "web"):
-        c = need_container(f"busboard-{svc}-1", "Start the project: docker compose up -d --build --wait")
-        lc = c["HostConfig"]["LogConfig"]
-        size = (lc.get("Config") or {}).get("max-size")
-        if lc.get("Type") != "local" or not size:
-            raise Fail(f"{svc} does not use the local log driver with a max-size. Give every service the x-logging "
-                       "block (<<: *logging) and docker compose up -d.", expected="local, max-size 10m",
-                       actual=f"{lc.get('Type')}, max-size {size or 'none'}")
-        found.append(svc)
+        lc = need_container(f"busboard-{svc}-1", f"Start the project: {UP}")["HostConfig"]["LogConfig"]
+        opts = lc.get("Config") or {}
+        size, files = (opts.get("max-size") or "none").lower(), opts.get("max-file") or "none"
+        if (lc.get("Type"), size, files) != ("local", "10m", "3"):
+            raise Fail(f"{svc} does not keep its log the way the task asks. After a change in compose.yaml: docker compose up -d --wait",
+                       expected="driver local, max-size 10m, max-file 3", actual=f"driver {lc.get('Type')}, max-size {size}, max-file {files}")
+    copies = len(re.findall(r"driver:\s*[\"']?local", commands_of(f"{here}/compose.yaml")))
+    if copies > 1:
+        raise Fail(f"All five log the right way, but the setting stands {copies} times in compose.yaml. Write it once, in a shared block "
+                   "with an anchor, and merge it into each service.", expected="one block", actual=f"{copies} copies")
     return ("All five services log through the local driver with rotation (3 files of 10 MB at most): a chatty or "
             "broken service can no longer fill the disk with logs.")

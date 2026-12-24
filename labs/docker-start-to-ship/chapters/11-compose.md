@@ -35,7 +35,7 @@ services:
       - "5432:5432"
 
   cache:
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
 ```
 
 | Key | Means | The `docker run` it replaces |
@@ -50,7 +50,8 @@ services:
 | `depends_on:` | start these services first | starting them in order by hand |
 | `init: true` | Docker's init as process 1 | `--init` |
 
-A conductor's full score puts every instrument's part on one page, and the whole orchestra plays from it together. `compose.yaml` is that score for Busboard: every service, in one file, started together.
+A conductor's full score puts every instrument's part on one page, and the whole orchestra plays from it together.
+`compose.yaml` is that score for Busboard: every service, in one file, started together.
 
 :::photo{src="/lesson-images/docker/orchestra-score.webp" alt="An open orchestral score on a stand, its page showing many lines of music, one for each instrument" credit="Gerarus" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File%3ANabucco%2C_score%2C_2014.jpg"}
 The score of Verdi's Nabucco at the Bolshoi Theatre: every part of the orchestra on one page.
@@ -72,13 +73,14 @@ Clear chapter 10's containers away first (they hold port 8080 and their names wo
 which services the file describes:
 
 ```bash run
-docker rm -f api db cache 2>/dev/null
+docker ps -q --filter publish=8080 | xargs -r docker rm -f
+docker rm -f api db cache
 cd /workspace/11-compose
 docker compose config --services
 ```
 
 ```text
-time="2026-12-09T04:09:15Z" level=warning msg="/workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion"
+WARN[0000] /workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion
 cache
 db
 ```
@@ -87,29 +89,30 @@ Two services, and a warning: the `version: "3.8"` line at the top is **obsolete*
 today's Compose follows the Compose Specification and ignores it. Start what is there and look:
 
 ```bash run
-docker compose up -d 2>&1 | tail -6
+cd /workspace/11-compose
+docker compose up -d 2>&1 | grep -E "Image|Network|Started"
 docker compose ps --format "table {{.Service}}\t{{.State}}\t{{.Ports}}"
-docker compose down 2>&1 | tail -3
+docker compose down 2>&1 | grep Removed
 ```
 
 ```text
- Container busboard-cache-1 Created 
- Container busboard-db-1 Created 
- Container busboard-db-1 Starting 
- Container busboard-cache-1 Starting 
- Container busboard-db-1 Started 
- Container busboard-cache-1 Started 
+ Network busboard_default Creating
+ Network busboard_default Created
+ Container busboard-db-1 Started
+ Container busboard-cache-1 Started
+WARN[0000] /workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion
 SERVICE   STATE     PORTS
 cache     running   6379/tcp
 db        running   0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp
- Container busboard-db-1 Removed 
- Network busboard_default Removing 
- Network busboard_default Removed 
+ Container busboard-cache-1 Removed
+ Container busboard-db-1 Removed
+ Network busboard_default Removed
 ```
 
-`up -d` created the project's network and both containers and started them in the background; `down` stopped and
-removed them, and the network. (The warning repeats with every command; it is left out above.) And `db` publishes
-5432 to the world, the very thing chapter 10 removed. Both get fixed in the second task.
+Compose prints a line for every small step; the `grep` keeps the ones that matter. `up -d` fetched the images that were
+missing, created the project's network and both containers, and started them in the background. `ps` lists them. `down`
+stopped and removed them, and the network. And `db` publishes 5432 to the world, the very thing chapter 10 removed. The
+warning and the port get fixed in the second task.
 :::
 
 :::step{type=history title="From Fig to Compose"}
@@ -131,58 +134,161 @@ on every laptop.
 :::
 :::
 
+:::step{type=try title="A small project, from docker run to YAML"}
+Before you describe Busboard, here is a complete small project: a kiosk at the bus stand with two containers. The first
+writes the time into a volume every minute. The second is a web server with one page. By hand, that would be:
+
+```bash
+docker build -t kiosk-clock:1 clock
+docker volume create minutes
+docker run -d --name clock --init -v minutes:/data kiosk-clock:1
+docker run -d --name page -v ./page:/usr/share/nginx/html:ro -p 8090:8080 nginxinc/nginx-unprivileged:1.30-alpine
+```
+
+And as a Compose file:
+
+```bash run
+mkdir -p /tmp/kiosk/page /tmp/kiosk/clock && cd /tmp/kiosk
+echo "<h1>Platform 3: Old Fort</h1>" > page/index.html
+cat > clock/Dockerfile <<'END'
+FROM busybox:1.38
+CMD ["sh", "-c", "while true; do date >> /data/minutes.txt; sleep 60; done"]
+END
+cat > compose.yaml <<'END'
+name: kiosk
+
+services:
+  clock:
+    build: ./clock
+    image: kiosk-clock:1
+    init: true
+    volumes:
+      - minutes:/data
+
+  page:
+    image: nginxinc/nginx-unprivileged:1.30-alpine
+    volumes:
+      - ./page:/usr/share/nginx/html:ro
+    ports:
+      - "8090:8080"
+    depends_on: [clock]
+
+volumes:
+  minutes:
+END
+docker compose up -d --build 2>&1 | grep -E "Image|Network|Volume|Started"
+docker compose ps --format "table {{.Service}}\t{{.Image}}\t{{.Ports}}"
+curl -s --retry 5 --retry-all-errors localhost:8090
+```
+
+```text
+ Image nginxinc/nginx-unprivileged:1.30-alpine Pulling
+ Image nginxinc/nginx-unprivileged:1.30-alpine Pulled
+ Image kiosk-clock:1 Building
+ Image kiosk-clock:1 Built
+ Volume kiosk_minutes Creating
+ Network kiosk_default Creating
+ Volume kiosk_minutes Created
+ Network kiosk_default Created
+ Container kiosk-clock-1 Started
+ Container kiosk-page-1 Started
+SERVICE   IMAGE                                     PORTS
+clock     kiosk-clock:1
+page      nginxinc/nginx-unprivileged:1.30-alpine   0.0.0.0:8090->8080/tcp, [::]:8090->8080/tcp
+<h1>Platform 3: Old Fort</h1>
+```
+
+Read the file against the four commands above it; every option has its place:
+
+- `clock` has both `build:` and `image:`. Compose builds the folder, and gives the result that name.
+- `./page:...` starts with a dot and a slash: a folder next to the file, a **bind mount**. `minutes:/data` is only a name:
+  a **named volume**. A named volume is used under a service, and declared once more at the end of the file, under a
+  `volumes:` key of its own.
+- `depends_on` makes Compose start `clock` before `page`.
+- Indentation is the structure in YAML. A service's keys stand under its name, two spaces further in. Tabs are not allowed.
+
+When you are done with a project, `down` clears it away. With `-v` it takes the volumes too:
+
+```bash run
+cd /tmp/kiosk && docker compose down -v 2>&1 | grep Removed
+```
+
+```text
+ Container kiosk-page-1 Removed
+ Container kiosk-clock-1 Removed
+ Volume kiosk_minutes Removed
+ Network kiosk_default Removed
+```
+:::
+
 :::step{type=task task=compose_up title="Your turn: all of Busboard in one file" file="11-compose/compose.yaml" line="16-18"}
 In `11-compose/compose.yaml`, replace the `compose_up` TODO (under `services:`, after `cache`) with three services:
 
-1. **api**: `build: ./api`, `image: busboard-api:0.7` (the name to give the built image), and
-   `depends_on: [db, cache]`;
-2. **feed**: `build: ./feed`, `image: busboard-feed:2.0`, `init: true` (chapter 7's zombie lesson), and
-   `depends_on: [cache]`;
-3. **web**: `image: nginxinc/nginx-unprivileged:1.30-alpine`, with two read-only bind mounts,
-   `./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro` and `./web/html:/usr/share/nginx/html:ro`, publishing
-   `"8080:8080"`, and `depends_on: [api]`.
+1. **`api`** is built from the folder `api`, and the built image is called `busboard-api:0.7`. It starts after `db` and
+   `cache`.
+2. **`feed`** is built from the folder `feed`, and its image is called `busboard-feed:2.0`. It runs with Docker's init in
+   front (chapter 7's zombies), and starts after `cache`.
+3. **`web`** runs a ready image, `nginxinc/nginx-unprivileged:1.30-alpine`. Two things from your folder go into it, both
+   read-only: the file `web/nginx.conf` as `/etc/nginx/conf.d/default.conf`, and the folder `web/html` as
+   `/usr/share/nginx/html`. It publishes port `8080`, and starts after `api`.
 
-Indentation is the structure in YAML: each service's keys are indented under its name, the same as `db`. Open
-`web/nginx.conf` too: its `proxy_pass http://api:8080;` finds the API by its service name.
+Open `web/nginx.conf` too: its `proxy_pass http://api:8080;` finds the API by its service name.
 
-Build and start everything. The first build takes about a minute:
+Build and start everything. The first build fetches the full Python image, so it takes a minute or two:
 
 ```bash run
 cd /workspace/11-compose
-docker compose up -d --build 2>&1 | grep -E "Started|Error"
-sleep 5; docker compose ps --format "table {{.Service}}\t{{.Image}}\t{{.State}}\t{{.Ports}}"
+docker compose up -d --build 2>&1 | grep -E "Image|Started|rror"
+docker compose ps --format "table {{.Service}}\t{{.Image}}\t{{.State}}\t{{.Ports}}"
 ```
 
 ```text
- Container busboard-cache-1 Started 
- Container busboard-db-1 Started 
- Container busboard-feed-1 Started 
- Container busboard-api-1 Started 
- Container busboard-web-1 Started 
+ Image busboard-feed:2.0 Building
+ Image busboard-api:0.7 Building
+ Image busboard-api:0.7 Built
+ Image busboard-feed:2.0 Built
+ Container busboard-cache-1 Started
+ Container busboard-db-1 Started
+ Container busboard-api-1 Started
+ Container busboard-feed-1 Started
+ Container busboard-web-1 Started
+WARN[0000] /workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion
 SERVICE   IMAGE                                     STATE     PORTS
 api       busboard-api:0.7                          running   8080/tcp
-cache     redis:8.6-alpine                          running   6379/tcp
-db        postgres:19-alpine                        running   5432/tcp
-feed      busboard-feed:2.0                         running   
+cache     redis:8.12-alpine                         running   6379/tcp
+db        postgres:19-alpine                        running   0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp
+feed      busboard-feed:2.0                         running
 web       nginxinc/nginx-unprivileged:1.30-alpine   running   0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
 ```
 
-Started in dependency order: the cache and the database first, the web front last. Open the **Preview** tab: the
-board, now saying "live, 1.5 s old". Ask it from the terminal too:
+Started in dependency order: the database and the cache first, the web front last. (The warning and `db`'s open port are
+still there; they go in the second task.) Open the **Preview** tab: the board now
+says "live" at the bottom, with its age in seconds. Ask it from the terminal too:
 
 ```bash run
-curl -s localhost:8080/api/arrivals | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['source'], d['age_s'], 's old,', len(d['routes']), 'routes, served by', d['served_by'])"
+curl -sf --retry 5 --retry-all-errors localhost:8080/api/arrivals | python3 -m json.tool | head -12
 ```
 
 ```text
-live 1.5 s old, 6 routes, served by fd04c737233f
+{
+    "city": "Varunpur",
+    "updated": "23:27:21",
+    "served_by": "f353b491ea31",
+    "source": "live",
+    "age_s": 1.5,
+    "routes": [
+        {
+            "route": "1",
+            "name": "Railway Station to Old Fort",
+            "next_min": 0,
+            "then_min": 8
 ```
 
-The usual slip: **no `depends_on: [api]` on web.** Then nginx may start before the API container exists, fail to
-look up the name `api`, and stop. When this lesson was written it happened on the first try:
+The usual slip: **`web` does not wait for `api`.** Then nginx may start before the API's container exists, fail to look up
+the name `api`, and stop:
 
 ```text
-web-1  | nginx: [emerg] host not found in upstream "api" in /etc/nginx/conf.d/default.conf:7
+nginx: [emerg] host not found in upstream "api" in /etc/nginx/conf.d/default.conf:7
 ```
 
 `docker compose ps -a` shows `web` as `exited`, and `docker compose logs web` shows why. `depends_on` makes Compose
@@ -204,81 +310,102 @@ Compose's commands work on the whole project, or on one service when you name it
 | `docker compose down` | stop and remove the containers and network (volumes stay) |
 | `docker compose down -v` | the same, and the volumes too |
 
+After a break of yours the machine was stopped, and so are the project's containers. `docker compose up -d` in the chapter's folder
+starts them again, and the data is still in the volumes. That holds for every chapter from here on.
+
 Look at what the feed worker is doing:
 
 ```bash run
+cd /workspace/11-compose
 docker compose logs feed
 docker compose exec cache redis-cli dbsize
 docker compose exec cache redis-cli ttl bus:VCB-100
 ```
 
 ```text
+WARN[0000] /workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion
 feed-1  | feed worker started, publishing to redis://cache:6379/0
 feed-1  | round 1: 40 buses, arrivals published
-41
-88
+WARN[0000] /workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion
+(integer) 41
+WARN[0000] /workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion
+(integer) 89
 ```
 
-41 keys in Redis: 40 buses, each kept for 90 seconds (`ttl` says 88 seconds left), plus `board:arrivals`. Now stop the
+41 keys in Redis: 40 buses, each kept for 90 seconds (`ttl` says how many are left), plus `board:arrivals`. Now stop the
 feed and watch the board notice:
 
 ```bash run
-docker compose stop feed 2>&1 | tail -1; sleep 12
-curl -s localhost:8080/api/arrivals | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['source'], d['age_s'], 's old')"
-docker compose start feed 2>&1 | tail -1
+cd /workspace/11-compose
+docker compose stop feed; sleep 12
+curl -s localhost:8080/api/arrivals | grep -o '"age_s":[0-9.]*'
+docker compose start feed
 ```
 
 ```text
- Container busboard-feed-1 Stopped 
-live 14.1 s old
- Container busboard-feed-1 Started 
+WARN[0000] /workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion
+[+] stop 1/1
+ ✔ Container busboard-feed-1 Stopped                                                  1.5s
+"age_s":14.6
+WARN[0000] /workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion
+[+] start 1/1
+ ✔ Container busboard-feed-1 Started                                                  1.0s
 ```
 
-14 seconds old: the board's footer turns red and says "arrivals frozen". That is how a real arrivals board should
-fail: visibly, and without lying.
+More than 14 seconds old: from ten seconds on, the board's footer turns red and says "arrivals frozen". That is how a real
+arrivals board should fail: visibly, and without lying.
 :::
 
 :::step{type=task task=compose_tidy title="Your turn: tidy the file" file="11-compose/compose.yaml" line="1-21"}
 Make `compose.yaml` what a reviewer expects in 2026:
 
-1. delete the `version: "3.8"` line;
-2. remove the `ports:` from `db` (the API reaches it on the project's network);
-3. give `db` a named volume: under `db`, `volumes: [db-data:/var/lib/postgresql]` (or as a list item on its own line),
-   and at the end of the file a top-level `volumes:` key that declares it:
+1. no warning any more: the obsolete line goes;
+2. no published port on `db` (the API reaches it on the project's network);
+3. the database's data in a named volume called `db-data`, used and declared the same way as the kiosk's `minutes`. The
+   folder is the one where Postgres 19 keeps its data (chapter 4).
 
-```yaml
-volumes:
-  db-data:
-```
-
-Delete the `compose_tidy` TODO. Apply the changes (Compose recreates only what changed) and look at what `down`
-keeps:
+Delete the `compose_tidy` TODO. Apply the changes (Compose recreates only what changed), look at what `down` keeps, and
+start everything again for Check:
 
 ```bash run
 cd /workspace/11-compose
-docker compose up -d >/dev/null 2>&1
-docker compose down 2>&1 | tail -4; docker volume ls --filter name=busboard
+docker compose up -d 2>&1 | grep -E "Volume|Started|rror"
+docker compose down 2>&1 | grep Removed
+docker volume ls --filter name=busboard
+docker compose up -d 2>&1 | grep -E "Volume|Started|rror"
 ```
 
 ```text
- Container busboard-cache-1 Removing 
- Container busboard-cache-1 Removed 
- Network busboard_default Removing 
- Network busboard_default Removed 
+ Volume busboard_db-data Creating
+ Volume busboard_db-data Created
+ Container busboard-db-1 Started
+ Container busboard-web-1 Removed
+ Container busboard-api-1 Removed
+ Container busboard-feed-1 Removed
+ Container busboard-cache-1 Removed
+ Container busboard-db-1 Removed
+ Network busboard_default Removed
 DRIVER    VOLUME NAME
 local     busboard_db-data
+ Container busboard-cache-1 Started
+ Container busboard-db-1 Started
+ Container busboard-api-1 Started
+ Container busboard-feed-1 Started
+ Container busboard-web-1 Started
 ```
 
-The volume is named after the project (`busboard_db-data`) and survives `down`. Only `down -v` removes it:
+The volume is named after the project (`busboard_db-data`) and survives `down`. Only `docker compose down -v` removes it, and
+then it says so:
 
 ```text
- Volume busboard_db-data Removing 
- Network busboard_default Removing 
- Volume busboard_db-data Removed 
- Network busboard_default Removed 
+ Container busboard-web-1 Removed
+ Container busboard-feed-1 Removed
+ Container busboard-api-1 Removed
+ Container busboard-cache-1 Removed
+ Container busboard-db-1 Removed
+ Volume busboard_db-data Removed
+ Network busboard_default Removed
 ```
-
-Start the project again before you press Check: `docker compose up -d`.
 
 The usual slip: **the volume used but not declared.** `docker compose config` stops with
 `service "db" refers to undefined volume db-data`. Named volumes must be listed under the top-level `volumes:`.
@@ -290,12 +417,12 @@ Press **Check**.
 :::question
 In `compose.yaml`, how does the `api` service reach the database?
 :::
-- [ ] Through the port `db` publishes
-- [x] By the service name `db`, on the network Compose creates for the project
-- [ ] Compose copies the database into the API's container
+- [ ] Through port 5432 of this machine, which `db` has to publish
+- [x] By its service name, `db`
+- [ ] At `localhost`, because one project shares one container
 :::explain
-Every service of a project is on its default network, and each service name is a DNS name there. No ports needed,
-no addresses written down.
+Compose creates a network for the project. Every service is on it, and each service name is a DNS name there. No ports
+needed, no addresses written down.
 :::
 :::
 
@@ -303,18 +430,19 @@ no addresses written down.
 :::question
 You run `docker compose down` and then `docker compose up -d`. Is the database's data still there?
 :::
-- [x] Yes: `down` removes containers and the network, but keeps named volumes
-- [ ] No: `down` removes everything
-- [ ] Only if you ran `docker compose stop` first
+- [x] Yes
+- [ ] No, because `down` removes everything that `up` has made
+- [ ] Only if you ran `docker compose stop` before it
 :::explain
-`down` is safe for data; `down -v` is not. Be careful with `-v` on any machine whose data matters.
+`down` removes the containers and the network, and keeps named volumes. It is safe for data; `down -v` is not. Be careful
+with `-v` on any machine whose data matters.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: what Compose is, and is not"}
 **One machine.** Compose runs containers on one Docker Engine. It is how teams run a whole system on a laptop, a test
 machine or a small server, and how most local development with containers works. Spreading services over many
-machines, replacing failed ones and scaling with load is what an orchestrator like Kubernetes does (the next course).
+machines, replacing failed ones and scaling with load is what an orchestrator like Kubernetes does.
 
 **Reading the final configuration.** `docker compose config` prints the file as Compose understands it after merging
 every file and filling in every default: the best way to check what will really happen.
@@ -323,9 +451,9 @@ every file and filling in every default: the best way to check what will really 
 `-2`). A service that publishes a fixed port cannot be scaled that way, since only one container can hold the port;
 chapter 22 scales the API behind the web front instead.
 
-**Compose and `docker run` agree.** Everything in a Compose file is a `docker run` option underneath; `docker inspect
-busboard-api-1` shows the same fields you have read all course, plus Compose's labels (`com.docker.compose.project`,
-`com.docker.compose.service`).
+**Compose and `docker run` agree.** Everything in a Compose file is a `docker run` option underneath;
+`docker inspect busboard-api-1` shows the same fields you have read all course, plus Compose's labels
+(`com.docker.compose.project`, `com.docker.compose.service`).
 :::
 
 :::step{type=recap}

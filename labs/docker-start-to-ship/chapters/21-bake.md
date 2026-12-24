@@ -18,23 +18,76 @@ for amd64 and arm64 under one tag, and measure what emulating another CPU costs.
 
 :::step{type=concept title="Bake: builds as a file"}
 A Bake file (`docker-bake.hcl`) lists **targets**, each one `docker build` with all its options, plus **groups** of
-targets and **variables**:
+targets and **variables**. Here is a complete one, for two small images: a sign that takes build arguments, and the locker of
+chapter 18, which needs a secret:
 
-```hcl
-variable "TAG" {
-  default = "1.0.0"
+```bash run
+mkdir -p /tmp/bakery/sign /tmp/bakery/locker && cd /tmp/bakery
+printf 'FROM busybox:1.38\nARG COLOUR=white EDITION=0\nRUN echo "a $COLOUR sign, edition $EDITION" > /sign.txt\nCMD ["cat", "/sign.txt"]\n' > sign/Dockerfile
+printf 'FROM busybox:1.38\nRUN --mount=type=secret,id=door_code wc -c < /run/secrets/door_code > /length.txt\nCMD ["cat", "/length.txt"]\n' > locker/Dockerfile
+echo "4471-east" > door_code.txt
+cat > docker-bake.hcl <<'END'
+variable "NUMBER" {
+  default = "1"
 }
 
 group "default" {
-  targets = ["api", "feed", "web"]
+  targets = ["sign", "locker"]
 }
 
-target "feed" {
-  context = "./feed"
-  secret  = ["id=feed_token,src=secrets/feed_token.txt"]
-  tags    = ["localhost:5000/busboard-feed:${TAG}"]
+target "sign" {
+  context = "./sign"
+  args    = { COLOUR = "yellow", EDITION = NUMBER }
+  tags    = ["sign:${NUMBER}"]
+}
+
+target "locker" {
+  context = "./locker"
+  secret  = ["id=door_code,src=door_code.txt"]
+  tags    = ["locker:${NUMBER}"]
+}
+END
+docker buildx bake 2>&1 | grep -E "naming to|ERROR"
+docker run --rm sign:1; docker run --rm locker:1
+echo "== the plan with another number:"; NUMBER=2 docker buildx bake --print --progress=quiet sign
+```
+
+```text
+#9 naming to docker.io/library/locker:1 0.0s done
+#11 naming to docker.io/library/sign:1 0.0s done
+a yellow sign, edition 1
+10
+== the plan with another number:
+{
+  "group": {
+    "default": {
+      "targets": [
+        "sign"
+      ]
+    }
+  },
+  "target": {
+    "sign": {
+      "context": "sign",
+      "dockerfile": "Dockerfile",
+      "args": {
+        "COLOUR": "yellow",
+        "EDITION": "2"
+      },
+      "tags": [
+        "sign:2"
+      ]
+    }
+  }
 }
 ```
+
+Read it against the plan that `--print` shows:
+
+- A **variable** stands alone as a value (`NUMBER`), or inside a string (`"sign:${NUMBER}"`).
+- **`args`** are the build arguments of chapter 8, **`secret`** is the option `--secret` of chapter 18, **`tags`** is a list,
+  also for one tag.
+- The **group** `default` is what `docker buildx bake` builds when you name nothing.
 
 | Command | Does |
 |---|---|
@@ -44,31 +97,37 @@ target "feed" {
 | `TAG=1.0.1 docker buildx bake` | a variable from the environment overrides its default |
 
 Every target option is a `docker build` option you already know: `context`, `dockerfile`, `args` (build arguments),
-`tags`, `target` (a stage), `secret`, `platforms`. Bake can also read targets from a Compose file. It became generally
-available in February 2025, and is how Docker's own projects build their images.
+`tags`, `target` (a stage), `secret`, `platforms`. Bake became generally available in February 2025, and is how Docker's own
+projects build their images.
 
-This chapter's web front is an image of its own now: `21-bake/web/Dockerfile` puts the page and the nginx
+One thing surprises people: when the folder also has a `compose.yaml`, Bake reads that file first, and makes a target of every
+service with a `build:`. Then it reads `docker-bake.hcl`, which has the last word. So in Busboard's folder `api` and `feed` are
+targets before you have written anything, with the tags from `compose.yaml`.
+
+Busboard's web front is an image of its own in this chapter: `21-bake/web/Dockerfile` puts the page and the nginx
 configuration into `nginx-unprivileged` with two `COPY` steps, and nothing else.
 :::
 
-:::step{type=task task=bake_targets title="Your turn: one command, three images" file="21-bake/docker-bake.hcl" line="1-8"}
-In `21-bake/docker-bake.hcl`, replace the TODO with the `default` group and three targets:
+:::step{type=task task=bake_targets title="Your turn: one command, three images" file="21-bake/docker-bake.hcl" line="1-7"}
+In `21-bake/docker-bake.hcl`, replace the TODO with a `default` group and its three targets, `api`, `feed` and `web`:
 
-- `api`: context `./api`, `args = { VERSION = TAG }`, tag `localhost:5000/busboard-api:${TAG}`;
-- `feed`: as above (with its secret);
-- `web`: context `./web`, tag `localhost:5000/busboard-web:${TAG}`.
+- each target is built from the folder of its name, and tagged `localhost:5000/busboard-NAME:` plus the variable `TAG`, which
+  the file already has;
+- `api` gets the build argument `VERSION`, with the value of `TAG`;
+- `feed` gets its secret: the id is `feed_token`, the file `secrets/feed_token.txt`.
 
-Check the plan before building anything:
+Write all three completely, as if there were no `compose.yaml`. (Check reads your file alone, as `docker buildx bake -f
+docker-bake.hcl` does.) Look at the plan before you build anything:
 
 ```bash run
 cd /workspace/21-bake
-docker buildx bake --print 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['group']); [print(n, t['context'], t['tags']) for n,t in d['target'].items()]"
-TAG=1.0.1 docker buildx bake --print 2>/dev/null | grep -o "busboard-[a-z]*:1.0.1" | sort
+docker buildx bake --print --progress=quiet | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['group']); [print(n, t['context'], t['tags'], t.get('args', '')) for n,t in d['target'].items()]"
+TAG=1.0.1 docker buildx bake --print --progress=quiet | grep -o "busboard-[a-z]*:1.0.1" | sort
 ```
 
 ```text
 {'default': {'targets': ['api', 'feed', 'web']}}
-api api ['localhost:5000/busboard-api:1.0.0']
+api api ['localhost:5000/busboard-api:1.0.0'] {'VERSION': '1.0.0'}
 feed feed ['localhost:5000/busboard-feed:1.0.0']
 web web ['localhost:5000/busboard-web:1.0.0']
 busboard-api:1.0.1
@@ -76,17 +135,34 @@ busboard-feed:1.0.1
 busboard-web:1.0.1
 ```
 
-Then build:
+Then build. The first time it downloads the full Python image for the API's builder stage, so it takes a minute or two:
 
 ```bash run
-time docker buildx bake 2>&1 | grep -E "naming to|ERROR"
+cd /workspace/21-bake
+time docker buildx bake 2>&1 | grep -E "RUN|naming to|ERROR"
 ```
 
-BuildKit builds the three in parallel, sharing everything it can (the API and its test stage share the builder; the
-cache from earlier chapters is reused). The first time on this machine it took about a minute, most of it downloading
-the full Python image for the API's builder stage.
+```text
+#15 naming to localhost:5000/busboard-web:1.0.0 0.0s done
+#20 [feed stage-0 4/6] RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
+#24 [feed stage-0 6/6] RUN --mount=type=secret,id=feed_token python fetch_map.py /run/secrets/feed_token
+#27 [api runtime 2/6] RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin busboard
+#28 [api builder 4/4] RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
+#30 [api runtime 4/6] RUN pip uninstall --yes pip && /opt/venv/bin/pip uninstall --yes pip
+#32 [api builder 2/4] RUN python -m venv /opt/venv
+#25 naming to localhost:5000/busboard-feed:1.0.0 0.1s done
+#34 naming to localhost:5000/busboard-api:1.0.0 0.3s done
 
-The usual slip: **`tags = "..."`** without the brackets. Tags are a list in HCL; write `["..."]` even for one tag.
+real    0m3.935s
+user    0m0.152s
+sys     0m0.056s
+```
+
+BuildKit builds the three at the same time, and shares everything it can: the API's test stage starts from its builder stage,
+and what the cache has from earlier chapters is not built again.
+
+The usual slip: **`tags = "..."`** without the brackets. Bake shows the line and stops: `Unsuitable value: list of string
+required, but have string`. Tags are a list; write `["..."]` even for one tag.
 
 Press **Check**.
 :::
@@ -96,7 +172,9 @@ A program compiled for one kind of processor cannot run on another: an amd64 (x8
 ARM (arm64) chip. Python itself, and every compiled library inside an image (`pydantic-core`, `psycopg`), is such a
 binary. So an image is built **for a platform**: `linux/amd64`, `linux/arm64`, and others.
 
-Railways met the same wall. Where lines of different track widths (gauges) met, nothing could roll on: every load had to be moved by hand from one train to the other. Here, sheep being moved from narrow-gauge to broad-gauge wagons at Terowie, South Australia, in 1921.
+Railways met the same wall. Where lines of different track widths (gauges) met, nothing could roll on: every load had to be
+moved by hand from one train to the other. Here, sheep being moved from narrow-gauge to broad-gauge wagons at Terowie, South
+Australia, in 1921.
 
 :::photo{src="/lesson-images/docker/break-of-gauge-terowie.webp" alt="A black and white photograph of sheep walking over a wooden ramp from small narrow-gauge wagons to larger broad-gauge wagons, a railwayman watching" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ATrans-shipping_sheep_from_narrow_to_broad_gauge_at_Terowie%2C_1921_%28SLSA_B_48875%2C_H_Reed%29.jpg"}
 Break of gauge at Terowie, 1921: the same sheep, moved by hand from one gauge to the other.
@@ -104,86 +182,141 @@ Break of gauge at Terowie, 1921: the same sheep, moved by hand from one gauge to
 
 You have already used images that serve several platforms under one name. `python:3.15-slim` is an **image index**
 (also called a manifest list): one digest that lists one image per platform, and every machine pulls the entry that
-fits it. You can build the same for Busboard:
+fits it.
 
-```bash
-docker buildx build --platform linux/amd64,linux/arm64 -t localhost:5000/busboard-web:1.0 --push web
-```
-
-Two requirements, which this machine's default builder does not meet:
+To build such an index yourself you need two things that this machine's default builder does not have:
 
 1. a builder that can hold several platforms at once: the **`docker-container` driver** runs BuildKit in a container
    of its own;
-2. a registry to push the result to (an index cannot be loaded into this machine's classic image store), which you have
-   from chapter 20.
+2. a registry to push the result to, because an index cannot be loaded into this machine's classic image store.
 
-`21-bake/buildkitd.toml` configures that builder: it pulls from Docker Hub through this machine's shared cache, and
-pushes to `localhost:5000` over plain HTTP. `--driver-opt network=host` puts the builder on this machine's network, so
-`localhost:5000` means your registry.
-:::
-
-:::step{type=task task=two_platforms title="Your turn: the web front for two CPUs" file="21-bake/platforms.sh" line="1-4"}
-In `21-bake/platforms.sh`, replace the TODO lines with:
-
-1. create the builder once: `docker buildx inspect multi >/dev/null 2>&1 ||` followed by
-   `docker buildx create --name multi --driver docker-container --driver-opt network=host --buildkitd-config buildkitd.toml`;
-2. `docker buildx build --builder multi --platform linux/amd64,linux/arm64 -t localhost:5000/busboard-web:1.0 --push web`.
-
-Make sure the registry from chapter 20 is running (`docker start registry` if not; or start it as in chapter 20), then
-run it and look at what arrived:
+Start both. The registry is the one of chapter 20; its images are in the volume, so a new container still has them:
 
 ```bash run
+docker pull -q registry:3
+docker rm -f registry
+docker run -d --name registry --restart unless-stopped -p 5000:5000 -v registry-data:/var/lib/registry registry:3
 cd /workspace/21-bake
-bash platforms.sh 2>&1 | grep -E "ERROR|exporting manifest list" | tail -2
-docker buildx imagetools inspect localhost:5000/busboard-web:1.0 2>&1 | head -14
+docker buildx inspect multi || docker buildx create --name multi --driver docker-container --driver-opt network=host --buildkitd-config buildkitd.toml
 ```
 
 ```text
-#12 exporting manifest list sha256:284b9ac19acdf0d0438a0b7311b2dbf3c41aa855fd8ae0527f2f4bdd1d4b1c79 done
-Name:      localhost:5000/busboard-web:1.0
-MediaType: application/vnd.oci.image.index.v1+json
-Digest:    sha256:284b9ac19acdf0d0438a0b7311b2dbf3c41aa855fd8ae0527f2f4bdd1d4b1c79
-           
-Manifests: 
-  Name:        localhost:5000/busboard-web:1.0@sha256:d4616b37dac28dabba77cf9651ee0a8588ad973b914ae8178b60bc3dce09d89e
-  MediaType:   application/vnd.oci.image.manifest.v1+json
-  Platform:    linux/amd64
-               
-  Name:        localhost:5000/busboard-web:1.0@sha256:576c7ad350f74398aeec101f350ed794fb01817ab6e6be3c7e7287eb9feaaf4b
-  MediaType:   application/vnd.oci.image.manifest.v1+json
-  Platform:    linux/arm64
-               
-  Name:        localhost:5000/busboard-web:1.0@sha256:683e520e3cd6fb609bdb92e4c50e49f242fcd1ba820bc570d30339b631ee7239
+docker.io/library/registry:3
+registry
+96ccbd1976c373a71491f3753ed30c0771c0af3141ca098646c41691286abdb0
+ERROR: no builder "multi" found
+multi
 ```
 
-The build itself took about 22 seconds here (creating the builder the first time adds about 14). One tag (an
-index, `oci.image.index`), two images: amd64 and arm64. The third entry (its platform is `unknown/unknown`
-further down) is an **attestation**: the provenance record BuildKit attaches by default, saying how the image was
-built (chapter 19's deep dive). The web image is only `COPY` steps on top of nginx's own arm64 image, so nothing had to
-run on an ARM CPU.
+The last line asks for a builder named `multi`. The first time there is none, Docker says so, and the command behind `||` makes
+it. Its options: `--driver-opt network=host` puts the builder on this machine's network, so that `localhost:5000` means your
+registry. `buildkitd.toml` tells it to pull from Docker Hub through this machine's shared cache, and to speak plain HTTP with
+your registry.
 
-The usual slip: **`--load` instead of `--push`.** This machine's image store cannot hold an index for two platforms;
-BuildKit refuses, and says so. Push it.
+Now one small image for two kinds of CPU:
+
+```bash run
+mkdir -p /tmp/plate && cd /tmp/plate
+echo "Platform 3" > plate.txt
+printf 'FROM busybox:1.38\nCOPY plate.txt /plate.txt\nCMD ["cat", "/plate.txt"]\n' > Dockerfile
+docker buildx build --builder multi --platform linux/amd64,linux/arm64 -t localhost:5000/plate:1.0 --push . 2>&1 | grep -E "^#[0-9]+ \[linux|exporting manifest list|ERROR"
+docker buildx imagetools inspect localhost:5000/plate:1.0 | grep -E "^(Name|MediaType)|Platform"
+docker run --rm localhost:5000/plate:1.0
+```
+
+```text
+#3 [linux/arm64 internal] load metadata for docker.io/library/busybox:1.38
+#4 [linux/amd64 internal] load metadata for docker.io/library/busybox:1.38
+#6 [linux/amd64 1/2] FROM docker.io/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+#8 [linux/arm64 1/2] FROM docker.io/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+#6 [linux/amd64 1/2] FROM docker.io/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+#8 [linux/arm64 1/2] FROM docker.io/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+#6 [linux/amd64 1/2] FROM docker.io/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+#9 [linux/amd64 2/2] COPY plate.txt /plate.txt
+#10 [linux/arm64 2/2] COPY plate.txt /plate.txt
+#11 exporting manifest list sha256:139f08711f6be0818c50c2a74f428c82df061261884a00ca8b00e3622cf69fb6 0.0s done
+Name:      localhost:5000/plate:1.0
+MediaType: application/vnd.oci.image.index.v1+json
+  Platform:    linux/amd64
+  Platform:    linux/arm64
+  Platform:    unknown/unknown
+  Platform:    unknown/unknown
+Unable to find image 'localhost:5000/plate:1.0' locally
+1.0: Pulling from plate
+0fbb91084aa0: Already exists
+b90a6bd56dee: Pull complete
+Digest: sha256:139f08711f6be0818c50c2a74f428c82df061261884a00ca8b00e3622cf69fb6
+Status: Downloaded newer image for localhost:5000/plate:1.0
+Platform 3
+```
+
+`--platform` names both, `--builder` says who builds, and `--push` sends the result to the registry instead of this machine.
+Every step ran twice, once for each platform. The registry has one name with two images, `linux/amd64` and `linux/arm64`, and
+`docker run` took the one that fits this machine.
+
+The two entries `unknown/unknown` are **attestations**, one for each image: the provenance record that BuildKit attaches by
+default, saying how the image was built (chapter 19's deep dive).
+:::
+
+:::step{type=task task=two_platforms title="Your turn: the web front for two CPUs" file="21-bake/platforms.sh" line="1-3"}
+Write `21-bake/platforms.sh`. It makes sure that the builder `multi` exists, as above. Then it builds the web front, the folder
+`web`, for amd64 and arm64, and pushes it to your registry as `localhost:5000/busboard-web:1.0`.
+
+Run it, and look at what arrived:
+
+```bash run
+cd /workspace/21-bake
+time bash platforms.sh 2>&1 | grep -E "exporting manifest list|ERROR"
+docker buildx imagetools inspect localhost:5000/busboard-web:1.0 | grep -E "^(Name|MediaType|Digest)|Platform"
+```
+
+```text
+#12 exporting manifest list sha256:ba1ec6d696ca6032b833569638a76c8665003449667ca995aa96ae97d49d51e4
+#12 exporting manifest list sha256:ba1ec6d696ca6032b833569638a76c8665003449667ca995aa96ae97d49d51e4 0.1s done
+
+real    0m15.278s
+user    0m0.179s
+sys     0m0.100s
+Name:      localhost:5000/busboard-web:1.0
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:ba1ec6d696ca6032b833569638a76c8665003449667ca995aa96ae97d49d51e4
+  Platform:    linux/amd64
+  Platform:    linux/arm64
+  Platform:    unknown/unknown
+  Platform:    unknown/unknown
+```
+
+One tag (an index, `oci.image.index`), two images: amd64 and arm64. A station screen with an ARM chip and the depot's server
+can now pull the same name. The web image is only `COPY` steps on top of nginx's own arm64 image, so nothing had to run on an ARM
+CPU.
+
+The usual slips:
+
+- **No `--builder multi`.** The default builder can only build for one platform at a time, and says so:
+  `Multi-platform build is not supported for the docker driver.`
+- **`--load` instead of `--push`.** This machine's image store cannot hold an index for two platforms, and the build stops at the
+  end: `docker exporter does not currently support exporting manifest lists`. Push it.
 
 Press **Check**.
 :::
 
-:::step{type=try title="What emulation costs"}
+:::step{type=concept title="What emulation costs"}
 And the API, which has `RUN` steps (creating the virtual environment, pip installing packages)? Those must run as
 arm64 programs. BuildKit's own image carries **QEMU** emulators and uses them when a step needs another CPU, so it
-works, even here. It is not free. The builder stage's two `RUN` steps, timed on each platform when this lesson was
+works, even here. It is not free. These are the builder stage's two `RUN` steps, timed for each platform when this lesson was
 written:
 
 ```text
 == linux/amd64
-   1.9 s  RUN python -m venv /opt/venv
-   4.4 s  RUN --mount=type=cache,target=/root/.cache/p
+    4.9 s  RUN python -m venv /opt/venv
+    8.9 s  RUN --mount=type=cache,target=/root/.cache/pip
 == linux/arm64
-  26.5 s  RUN python -m venv /opt/venv
-  33.0 s  RUN --mount=type=cache,target=/root/.cache/p
+   40.9 s  RUN python -m venv /opt/venv
+   62.1 s  RUN --mount=type=cache,target=/root/.cache/pip
 ```
 
-**About 14 times slower** for creating the environment, and 7 for pip (which spends part of its time downloading).
+**About 8 times slower** for creating the environment, and 7 for pip (which spends part of its time downloading). The seconds change
+with the machine and the day; in every run for this lesson the factor stayed between 7 and 10.
 Python, emulated instruction by instruction, is slow; a big build becomes very slow. Three ways out, used in real
 pipelines:
 
@@ -215,25 +348,25 @@ takes the image that fits.
 A teammate builds `busboard-api` on their ARM laptop with `docker build` and pushes it, and the depot's amd64 server
 fails to start it with `exec format error`. Why?
 :::
-- [ ] The image is damaged
-- [x] `docker build` builds for the machine it runs on, so the image is arm64 only; the server needs amd64
-- [ ] The server's Docker is too old
+- [ ] The image was damaged while it was pushed
+- [x] The image is for arm64 only
+- [ ] The server's Docker is older than the laptop's
 :::explain
-Build for the platforms you deploy to, explicitly: `--platform linux/amd64` (or both, as an index). Many teams build
+`docker build` builds for the machine it runs on, and the server needs amd64. Build for the platforms you deploy to, explicitly: `--platform linux/amd64` (or both, as an index). Many teams build
 release images only in CI, on known machines, for exactly this reason.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why could the web image be built for arm64 in seconds, while the API's builder took about 14 times longer per step?
+Why could the web image be built for arm64 in seconds, while the API's builder took about 8 times longer per step?
 :::
-- [ ] nginx is smaller than Python
-- [x] The web image only copies files onto a base that already exists for arm64; the API runs programs (Python, pip) during the build, which had to be emulated
-- [ ] The web image was cached
+- [ ] nginx is a much smaller program than Python
+- [ ] The web image was in the cache already
+- [x] Building it runs no programs
 :::explain
-`COPY` moves bytes; it does not care about the CPU. `RUN` executes code, which must run as the target CPU's
-instructions.
+The web image only copies files onto a base that already exists for arm64. `COPY` moves bytes; it does not care about the CPU.
+The API runs programs during its build (Python, pip), and `RUN` needs the target's CPU, so they had to be emulated.
 :::
 :::
 
@@ -260,7 +393,7 @@ You can now:
 - explain platforms, image indexes, and why a binary for one CPU cannot run on another;
 - create a `docker-container` builder and push one tag for linux/amd64 and linux/arm64;
 - read an index with `docker buildx imagetools inspect`, attestation included;
-- explain what emulation costs (measured: about 14 times slower) and how pipelines avoid it.
+- explain what emulation costs (measured: about 8 times slower) and how pipelines avoid it.
 
 Next, chapter 22: the production Compose file. Two copies of the API behind the web front, a rolling update, and a
 backup that is proven by restoring it.

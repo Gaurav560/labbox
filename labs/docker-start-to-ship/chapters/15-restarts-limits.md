@@ -18,7 +18,8 @@ it and Docker bring the worker back while the board keeps running.
 :::
 
 :::step{type=concept title="Limits in Compose"}
-Every home's circuit breaker panel does for wires what limits do for containers: a fault on one circuit trips only that circuit's breaker, and the rest of the house keeps its power.
+Every home's circuit breaker panel does for wires what limits do for containers: a fault on one circuit trips only that
+circuit's breaker, and the rest of the house keeps its power.
 
 :::photo{src="/lesson-images/docker/circuit-breaker-panel.webp" alt="An open grey electrical panel with two columns of black circuit breakers, each labelled" credit="BrokenSphere" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AEaton_circuit_breaker_panel_open.JPG"}
 A circuit breaker panel: a fault trips one breaker, not the whole house.
@@ -31,6 +32,39 @@ Chapter 1 set limits with `docker run`. In Compose they are keys on each service
 | `mem_limit: 64m` | `--memory 64m` | `memory.max` |
 | `cpus: 0.5` | `--cpus 0.5` | `cpu.max` |
 | `pids_limit: 200` | `--pids-limit 200` | `pids.max` |
+
+Here is a small service with all three. It is a bulb that shines for a while; `docker compose exec` reads the limits back, from
+inside, out of the kernel's files:
+
+```bash run
+mkdir -p /tmp/bulb && cd /tmp/bulb
+cat > compose.yaml <<'END'
+name: bulb
+services:
+  bulb:
+    image: busybox:1.38
+    init: true
+    command: sleep 1000
+    mem_limit: 16m
+    cpus: 0.25
+    pids_limit: 20
+END
+docker compose up -d 2>&1 | grep Started
+docker compose exec bulb sh -c "cd /sys/fs/cgroup; cat memory.max cpu.max pids.max"
+docker compose down 2>&1 | grep Removed
+```
+
+```text
+ Container bulb-bulb-1 Started
+16777216
+25000 100000
+20
+ Container bulb-bulb-1 Removed
+ Network bulb_default Removed
+```
+
+16 MB is 16,777,216 bytes. The bulb may run for 25,000 of every 100,000 microseconds, a quarter of one CPU, and have 20
+processes. The compact form in the file and the kernel's numbers say the same.
 
 How big? Measure, then add room. `docker stats` shows what each service really uses; a limit about twice the normal
 use, rounded, is a sane start. Too tight, and a busy hour kills a healthy service; too loose, and the limit protects
@@ -45,33 +79,60 @@ Compose. The short keys are used here.
 :::
 
 :::step{type=task task=limits_everywhere title="Your turn: a ceiling for everyone" file="15-restarts-limits/compose.yaml" line="9-10"}
-In `15-restarts-limits/compose.yaml`, give every one of the five services (`db`, `cache`, `api`, `feed`, `web`) three
-keys: `mem_limit`, `cpus: 0.5` and `pids_limit: 200`. Memory: `db` 256m, `cache` 64m, `api` 256m, `feed` 64m, `web`
-32m. Delete the TODO. (The `migrate` job and `adminer` may stay without limits: one runs for a second, the other only
-on request.)
+In `15-restarts-limits/compose.yaml`, give every one of the five services a ceiling, with the three keys you just saw:
 
-Start this chapter's Busboard and look at what each service uses against its limit:
+| Service | Memory | CPU | Processes |
+|---|---|---|---|
+| `db`, `api` | 256 MB | half a CPU | 200 |
+| `cache`, `feed` | 64 MB | half a CPU | 200 |
+| `web` | 32 MB | half a CPU | 200 |
+
+Delete the TODO. (The `migrate` job and `adminer` may stay without limits: one runs for a second, the other only on request.)
+
+Start this chapter's Busboard and look at what each service uses against its limit. The first line removes a container of an
+earlier chapter that still holds port 8080:
 
 ```bash run
+docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/15-restarts-limits
-docker compose up -d --build --wait >/dev/null 2>&1
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
 docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}\t{{.PIDs}}"
 ```
 
 ```text
+bb381a5ee258
+ Image busboard-api:0.8 Building
+ Image busboard-feed:2.1 Building
+ Image busboard-api:0.8 Built
+ Image busboard-feed:2.1 Built
+ Container busboard-cache-1 Healthy
+ Container busboard-db-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-api-1 Healthy
+ Container busboard-db-1 Healthy
+ Container busboard-web-1 Healthy
+ Container busboard-feed-1 Healthy
+ Container busboard-cache-1 Healthy
 NAME               MEM USAGE / LIMIT   CPU %     PIDS
-busboard-web-1     20.16MiB / 32MiB    0.00%     17
-busboard-api-1     89.24MiB / 256MiB   0.13%     4
-busboard-feed-1    26.66MiB / 64MiB    0.07%     2
-busboard-db-1      40.23MiB / 256MiB   0.01%     8
-busboard-cache-1   7.066MiB / 64MiB    2.28%     6
+busboard-web-1     19.94MiB / 32MiB    0.00%     17
+busboard-api-1     86.95MiB / 256MiB   0.23%     4
+busboard-feed-1    26.66MiB / 64MiB    0.00%     2
+busboard-db-1      29.92MiB / 256MiB   3.62%     8
+busboard-cache-1   7.305MiB / 64MiB    3.18%     6
 ```
 
 Every service has a real limit after the slash, instead of the whole machine. The whole of Busboard now fits in 672
-MB, whatever goes wrong inside it. Notice `web`: nginx uses 20 MB of its 32. Tight, and worth watching on a busy day.
+MB, whatever goes wrong inside it. Notice `web`: nginx uses 20 MB of its 32 already, because it starts one worker process for each CPU of
+the machine, 16 here. Tight, and worth watching on a busy day.
 
 The usual slip: **`mem_limit: 64`** without a unit. A bare number means bytes, far below anything a program can run
-in, and Docker refuses it. Always write the unit: `64m`, `1g`.
+in, and Docker refuses it:
+
+```text
+Error response from daemon: Minimum memory limit allowed is 6MB
+```
+
+Always write the unit: `64m`, `1g`.
 
 Press **Check**.
 :::
@@ -79,15 +140,61 @@ Press **Check**.
 :::step{type=concept title="Restart policies"}
 A container's **restart policy** tells Docker what to do when its main process ends:
 
-| Policy | Restarts when the process exits... | After the machine restarts |
+| Policy | Restarts when the process exits... | After the machine, or Docker, restarts |
 |---|---|---|
 | `no` (the default) | never | stays stopped |
-| `on-failure` (or `on-failure:5`, at most 5 times) | with a non-zero exit code | starts it again if it was running |
+| `on-failure` (or `on-failure:5`, at most 5 times) | with a non-zero exit code | do not count on it: only if it had ended with an error |
 | `unless-stopped` | for any reason, unless you stopped it yourself | starts it again, unless you had stopped it |
-| `always` | for any reason | starts it again, even if you had stopped it |
+| `always` | for any reason, unless you stopped it yourself | starts it again, even if you had stopped it |
 
-Docker waits a little longer between each restart (starting at 100 ms and doubling, up to a minute), so a container
-that dies at once does not spin the machine.
+Docker waits a little longer before each restart (0.1 seconds, then double, up to a minute), so a container that dies at once
+does not keep the machine busy. After ten seconds of healthy running, the pause is short again.
+
+Watch two bulbs with the same policy. Both shine for one second. `old` burns out, and ends with exit code 1. `off` is switched
+off, and ends with 0:
+
+```bash run
+mkdir -p /tmp/bulb && cd /tmp/bulb
+cat > compose.yaml <<'END'
+name: bulb
+services:
+  old:
+    image: busybox:1.38
+    command: sh -c "echo on; sleep 1; echo burnt out; exit 1"
+    restart: on-failure:3
+  off:
+    image: busybox:1.38
+    command: sh -c "echo on; sleep 1; echo switched off; exit 0"
+    restart: on-failure:3
+END
+docker compose up -d 2>&1 | grep Started; sleep 15
+docker compose logs --no-log-prefix old; docker compose logs --no-log-prefix off
+docker inspect -f "{{.Name}}: {{.RestartCount}} restarts, {{.State.Status}}" bulb-old-1 bulb-off-1
+docker compose down 2>&1 | grep Removed
+```
+
+```text
+ Container bulb-old-1 Started
+ Container bulb-off-1 Started
+on
+burnt out
+on
+burnt out
+on
+burnt out
+on
+burnt out
+on
+switched off
+/bulb-old-1: 3 restarts, exited
+/bulb-off-1: 0 restarts, exited
+ Container bulb-old-1 Removed
+ Container bulb-off-1 Removed
+ Network bulb_default Removed
+```
+
+`old` got its three more tries, then Docker gave up. `off` ended without an error, so `on-failure` left it alone. That is right
+for a job that should end. It is wrong for a service: a web server that ends with exit code 0 is also down.
 
 `unless-stopped` is the usual choice for services: they come back after a crash and after a reboot, but a
 `docker compose stop` you did on purpose is respected.
@@ -98,61 +205,85 @@ does not work is left alone by plain Docker. Program bugs that hang need a healt
 :::
 
 :::step{type=task task=feed_restarts title="Your turn: the worker that comes back" file="15-restarts-limits/compose.yaml" line="54"}
-In `compose.yaml`, replace the TODO under `feed` with `restart: unless-stopped`, and apply it:
+In `compose.yaml`, replace the TODO under `feed` with a restart policy. Choose the one that fits this order: the worker comes
+back whatever the reason it ended, also after the machine was restarted. But when somebody stops it by hand, it stays
+stopped. Apply it:
 
 ```bash run
-cd /workspace/15-restarts-limits && docker compose up -d --wait >/dev/null 2>&1
+cd /workspace/15-restarts-limits && docker compose up -d --wait 2>&1 | grep -E "Started|rror"
 docker inspect -f "{{.HostConfig.RestartPolicy.Name}}" busboard-feed-1
+```
+
+```text
+ Container busboard-migrate-1 Started
+ Container busboard-feed-1 Started
+unless-stopped
 ```
 
 Now bring the leak back. `leak.yaml` is a tiny extra Compose file that sets `LEAK_MB_PER_ROUND=8` for the feed: every
 round (two seconds) it keeps 8 MB more and never lets go. Merge it in for the feed only, and wait:
 
 ```bash run
-docker compose -f compose.yaml -f compose.override.yaml -f leak.yaml up -d feed 2>&1 | tail -1; sleep 25
-docker compose logs feed 2>&1 | grep -E "holding|started" | tail -4
+cd /workspace/15-restarts-limits
+docker compose -f compose.yaml -f compose.override.yaml -f leak.yaml up -d feed 2>&1 | grep feed-1; sleep 25
+docker compose logs feed 2>&1 | grep -E "holding|started"
+docker events --since 60s --until 0s --filter container=$(docker compose ps -q feed) --format "{{.Action}}" | grep -E "^(start|oom|die)$" | tr "\n" " "; echo
 docker inspect -f "restarts={{.RestartCount}} oomkilled={{.State.OOMKilled}} status={{.State.Status}}" busboard-feed-1
-docker events --since 40s --until 0s --filter container=busboard-feed-1 --format "{{.Action}}" | grep -vE "exec_" | sort | uniq -c
 ```
 
 ```text
- Container busboard-feed-1 Started 
+ Container busboard-feed-1 Recreate
+ Container busboard-feed-1 Recreated
+ Container busboard-feed-1 Starting
+ Container busboard-feed-1 Started
+feed-1  | feed worker started, publishing to redis://cache:6379/0
 feed-1  | round 1: holding 8 MB it never needed
 feed-1  | round 2: holding 16 MB it never needed
 feed-1  | round 3: holding 24 MB it never needed
 feed-1  | round 4: holding 32 MB it never needed
+feed-1  | feed worker started, publishing to redis://cache:6379/0
+feed-1  | round 1: holding 8 MB it never needed
+feed-1  | round 2: holding 16 MB it never needed
+feed-1  | round 3: holding 24 MB it never needed
+feed-1  | round 4: holding 32 MB it never needed
+feed-1  | feed worker started, publishing to redis://cache:6379/0
+feed-1  | round 1: holding 8 MB it never needed
+start oom die start oom die start
 restarts=2 oomkilled=false status=running
-      1 create
-      1 destroy
-      3 die
-      1 kill
-      2 oom
-      1 rename
-      4 start
-      1 stop
 ```
 
-Read the events: `oom` twice. The worker grew past its 64 MB limit (26 MB of its own plus 32 leaked, then the next 8),
-the kernel's out-of-memory killer stopped it, and Docker started it again: `restarts=2`. (The `create`, `kill`, `stop`
-and `rename` lines are Compose replacing the container to add the leak setting.) `oomkilled` reads `false` because it
-describes the **current** run, which has not died yet. And the board?
+`docker events` tells what happened to the container, in order. Compose started it (`start`). The worker grew past its 64 MB limit (26 MB
+of its own and 32 leaked, then the next 8), the kernel's out-of-memory killer stopped it (`oom`, `die`), and Docker started it again
+(`start`). The same once more: `restarts=2`. `oomkilled` reads `false` because it describes the **current** run, which has not died
+yet. And the board?
 
 ```bash run
-sleep 3; curl -s localhost:8080/api/arrivals | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['source'], d['age_s'], 's old')"
+curl -s localhost:8080/api/arrivals | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['source'], d['age_s'], 's old')"
 ```
 
 ```text
-live 0.1 s old
+live 1.2 s old
 ```
 
-Live. Every 30 seconds or so the worker dies and returns, a gap of a second or two on the board, and every other
-service carries on untouched. The leak is still a bug to fix, but it is now a bug, not an outage. Switch it off:
+Live. Left like this for two and a half minutes, the worker died 13 times, came back within a second each time, and every other service
+carried on untouched. The leak is still a bug to fix, but it is now a bug, not an outage. Switch it off:
 
 ```bash run
-docker compose up -d feed 2>&1 | tail -1
+cd /workspace/15-restarts-limits && docker compose up -d feed 2>&1 | grep feed-1
+```
+
+```text
+ Container busboard-feed-1 Recreate
+ Container busboard-feed-1 Recreated
+ Container busboard-feed-1 Starting
+ Container busboard-feed-1 Started
 ```
 
 Check kills the worker's process itself and expects Docker to restart it, and the board to be fresh again.
+
+The other services have no policy yet: when this machine stops for a while (it does, ten minutes after you close the page), only
+`feed` comes back by itself. `docker compose up -d --wait` in this folder starts the others. In the last chapter all of them get a
+policy.
 
 Press **Check**.
 :::
@@ -178,11 +309,12 @@ recovery automatic.
 You run `docker compose stop feed` to investigate something. The feed has `restart: unless-stopped`. Then the machine
 reboots. Does the feed start after the reboot?
 :::
-- [ ] Yes: unless-stopped always restarts
-- [x] No: you stopped it yourself, and unless-stopped respects that, even across a reboot
-- [ ] Only if it was healthy
+- [ ] Yes, because a reboot is not a stop that you did by hand
+- [x] No
+- [ ] Only if it was healthy at the moment when you stopped it
 :::explain
-That is the difference from `always`, which would start it again. `unless-stopped` remembers a manual stop.
+You stopped it yourself, and `unless-stopped` remembers that, even across a reboot. That is the difference from `always`,
+which would start it again.
 :::
 :::
 
@@ -191,13 +323,13 @@ That is the difference from `always`, which would start it again. `unless-stoppe
 The API is `unhealthy` (its database is unreachable) but its process keeps running. It has `restart: unless-stopped`.
 What does Docker do?
 :::
-- [x] Nothing: restart policies act when the process exits, not on health
-- [ ] Restarts it every 30 seconds
-- [ ] Stops it
+- [x] Nothing
+- [ ] It restarts the container after three failed checks
+- [ ] It stops the container until the database is back
 :::explain
-Health is reported, not acted on, by plain Docker. Here that is even right: restarting the API would not bring the
-database back. In Kubernetes, a failed liveness check does restart a container, which is why liveness checks must not
-depend on other services.
+A restart policy acts when the process exits, not on health. Health is reported, not acted on, by plain Docker. Here that is even
+right: restarting the API would not bring the database back. In Kubernetes, a failed liveness check does restart a container, which
+is why liveness checks must not depend on other services.
 :::
 :::
 

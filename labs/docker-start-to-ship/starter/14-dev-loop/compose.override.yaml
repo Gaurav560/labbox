@@ -3,5 +3,5 @@ services:
   api:
     # uvicorn restarts itself when a Python file changes: only for development.
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--reload"]
-    # TODO (task watch_rules): a develop.watch section: sync ./api/app to /app/app, and rebuild when
-    #   ./api/requirements.txt changes.
+    # TODO (task watch_rules): two watch rules: an edit in api/app is copied into the running container, and a change of
+    #   api/requirements.txt rebuilds the image.

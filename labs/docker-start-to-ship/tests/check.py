@@ -12,6 +12,7 @@ import sys
 import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import common  # noqa: E402
 from common import Fail  # noqa: E402
 
 # chapter id -> (module, the chapter's folder, its tasks)
@@ -43,7 +44,13 @@ CHAPTERS = {
 }
 
 
+def fit(text: str, most: int = 500) -> str:
+    """The page shows at most 500 characters. Of a longer text keep the beginning and the end, where the reason stands."""
+    return text if len(text) <= most else text[:200].rstrip() + " [...] " + text[-(most - 210):].lstrip()
+
+
 def emit(task: str, passed: bool, message: str, expected=None, actual=None) -> None:
+    message = fit(message)
     r = {"task": task, "passed": passed, "message": message}
     if expected is not None:
         r["expected"] = str(expected)
@@ -57,7 +64,7 @@ def main() -> None:
     for chapter, (module, folder, tasks) in CHAPTERS.items():
         if only and chapter != only:
             continue
-        here = os.path.join(os.getcwd(), folder)
+        here = common.HERE = os.path.join(os.getcwd(), folder)
         try:
             mod = importlib.import_module(module)
         except Exception as e:  # a broken check file is our bug, not the learner's

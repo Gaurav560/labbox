@@ -25,7 +25,7 @@ services:
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 2s
       retries: 15
 
@@ -34,7 +34,7 @@ services:
     mem_limit: 64m
     cpus: 0.5
     pids_limit: 200
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - cache-data:/data
@@ -55,7 +55,7 @@ services:
 
   api:
     <<: *logging
-    # TODO (task two_replicas): two copies of the API (deploy: replicas: 2)
+    # TODO (task two_replicas): two copies of the API
     mem_limit: 256m
     cpus: 0.5
     pids_limit: 200
@@ -102,8 +102,8 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
-  # TODO (task backup_restore): a one-off service backup (postgres:19-alpine, profile ops, running as user 1000) that
-  #   waits for a healthy db and writes pg_dump -Fc of the postgres database to ./backups/busboard-DATE-TIME.dump
+  # TODO (task backup_restore): a job named backup, only on request (profile ops), that dumps the database into the folder
+  #   backups, into a file with its date and time, owned by you
 
 volumes:
   db-data:

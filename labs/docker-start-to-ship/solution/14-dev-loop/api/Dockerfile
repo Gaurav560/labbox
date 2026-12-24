@@ -1,4 +1,4 @@
-# Busboard API, image busboard-api:0.5. Three stages: build, test, run.
+# Busboard API. Three stages: build, test, run.
 
 # 1. builder: the full Python image (compilers and all), installing the app's packages into a virtual environment.
 FROM python:3.15 AS builder

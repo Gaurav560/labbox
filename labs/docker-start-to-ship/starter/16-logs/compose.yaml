@@ -5,8 +5,8 @@ name: busboard
 include:
   - tools.yaml
 
-# TODO (task log_rotation): one logging setting for every service, written once as an x-logging extension and used
-#   with <<: *logging: the local driver, at most 10m a file, 3 files.
+# TODO (task log_rotation): how every service logs: Docker's local driver, at most 3 files of 10 MB each. Written once,
+#   here, and used by all five services.
 
 services:
   db:
@@ -19,7 +19,7 @@ services:
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 2s
       retries: 15
 
@@ -27,7 +27,7 @@ services:
     mem_limit: 64m
     cpus: 0.5
     pids_limit: 200
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - cache-data:/data
@@ -52,7 +52,7 @@ services:
     pids_limit: 200
     build: ./api
     image: busboard-api:0.9
-    # TODO (task json_logs): JSON logs (LOG_FORMAT)
+    # TODO (task json_logs): the setting that makes the API write its log as JSON
     depends_on:
       migrate: { condition: service_completed_successfully }
       cache: { condition: service_healthy }
