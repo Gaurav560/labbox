@@ -153,3 +153,16 @@ def test_a_chapter_with_its_own_folder_name_sends_that_folder(tmp_path):
     ws = type("Ws", (), {"volume_path": str(tmp_path)})()
     files = tutor.learner_files(lab, ws, "01-functions")
     assert "--- 02-functions/greet.py" in files and "--- 01-first-program/" not in files
+
+
+def test_the_tutor_reads_only_files_inside_the_learners_folder(tmp_path):
+    """Everywhere else a link that leads out of the workspace is not followed; the tutor keeps to the same rule."""
+    lab = labs.get_lab("python-basics")
+    ws = type("Ws", (), {"volume_path": str(tmp_path / "ws")})()
+    folder = next(c.folder or c.id for c in lab.chapters if c.id == "01-functions")
+    first = sorted(f for f in (lab.starter_dir / folder).rglob("*.py"))[0].relative_to(lab.starter_dir)
+    (tmp_path / "ws" / first).parent.mkdir(parents=True)
+    (tmp_path / "elsewhere.txt").write_text("not for the tutor")
+    (tmp_path / "ws" / first).symlink_to(tmp_path / "elsewhere.txt")
+    files = tutor.learner_files(lab, ws, "01-functions")
+    assert f"--- {first.as_posix()} ---\n(missing)" in files and "not for the tutor" not in files

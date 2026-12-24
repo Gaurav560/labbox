@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, col, select
 
-from . import llm_gateway, progress
+from . import llm_gateway, progress, workspace_files
 from .db import give_back
 from .labs import LabConfig
 from .models import CheckRun, Workspace
@@ -122,9 +122,11 @@ def learner_files(lab: LabConfig, ws: Workspace | None, chapter_id: str | None =
         if not f.is_file() or f.suffix in SKIP_SUFFIXES:
             continue
         rel = f.relative_to(lab.starter_dir).as_posix()
-        mine = root / rel
         try:
+            mine = workspace_files.safe_path(root, rel)  # as everywhere: a link out of the learner's folder is not followed
             text = mine.read_text(encoding="utf-8")[:FILE_MAX] if mine.is_file() else "(missing)"
+        except HTTPException:
+            text = "(missing)"
         except (UnicodeDecodeError, OSError):
             continue
         if total + len(text) > FILES_MAX:
