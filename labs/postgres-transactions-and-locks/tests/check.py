@@ -3,6 +3,8 @@ the Postgres they run in their own machine). Anything a check tries on the learn
 rolls back; a learner's query file runs read-only. One @@RESULT line per task."""
 import json
 import os
+import re
+import threading
 import time
 from pathlib import Path
 
@@ -71,7 +73,7 @@ def trial(fn, dbname="gridpay"):
 def learner_file(rel):
     p = W / rel
     if not p.is_file():
-        fail(f"{rel} is missing. Open the chapter's folder; Reset lab brings the file back.")
+        fail(f"{rel} is missing. Was it renamed or deleted? Create it again under that name and write your statements in it.")
     return p
 
 
@@ -106,8 +108,33 @@ def run_sql_file(rel, dbname="gridpay"):
             fail(f"{rel} stops with an error: {str(e).splitlines()[0]}. Run it yourself with psql -f and read the message.")
 
 
+# Coming back to a chapter runs its setup again (setup_scope: lab); Reset lab would delete the learner's files too.
+AGAIN = ("To start this chapter over, open another chapter and come back to this one: that rebuilds the database and keeps "
+         "your files.")
 CHECKS = {}
 PASS = {}
+
+
+def _loaded(rel, name):
+    """Is the function in the database the one in the learner's file? psql -f has to run again after every change."""
+    found = re.findall(r"FUNCTION\s+(?:public\.)?" + name + r"\s*\(.*?\bAS\s+(\$\w*\$)(.*?)\1",
+                       learner_file(rel).read_text(errors="replace"), re.I | re.S)
+    have = one("SELECT prosrc FROM pg_proc WHERE proname = %s ORDER BY oid DESC LIMIT 1", (name,))
+    code = lambda body: re.sub(r"--[^\n]*", "", body).split()  # a changed comment changes nothing
+    return not found or have is None or code(found[-1][1]) == code(have)
+
+
+def in_function(rel, name, fn):
+    """A task whose answer is a function: when it fails and the file is newer than what the database runs, say so."""
+    def check():
+        try:
+            fn()
+        except Fail:
+            if _loaded(rel, name):
+                raise
+            fail(f"The database still runs an older {name}() than the one in {rel}. Load your file with "
+                 f"psql -f {Path(rel).name}, then press Check again.", f"the {name}() of your file", "an older one")
+    return check
 
 
 def chapter(chapter_id, **tasks):
@@ -153,8 +180,8 @@ def size_report():
     if names != [w[0] for w in want]:
         hint = ""
         if any(len(r) > 1 and r[-1].endswith(("kB", "MB", "bytes")) for r in got):
-            hint = (" If you ordered by the pg_size_pretty column, Postgres sorted the text ('6040 kB' comes before "
-                    "'18 MB'); order by pg_total_relation_size(...) itself, the number.")
+            hint = (" If you ordered by the pg_size_pretty column, Postgres compared text: '6040 kB' counts as bigger than "
+                    "'18 MB', because 6 is higher than 1. Order by pg_total_relation_size(...) itself, the number.")
         fail("The biggest table should come first." + hint, ", ".join(w[0] for w in want), ", ".join(names))
     for r, (name, total) in zip(got, want):
         if total not in r:
@@ -211,7 +238,7 @@ def toast_size():
     toast = one("SELECT pg_relation_size(reltoastrelid) FROM pg_class WHERE relname = 'meters'")
     if toast > 1024 * 1024 or total > 10 * 1024 * 1024:
         fail("The column is gone, but its reports still fill the disk: dropping a column only marks it dropped, and "
-             "plain VACUUM keeps the space. VACUUM FULL meters writes a fresh copy without them.",
+             "plain VACUUM keeps the space. REPACK writes a fresh copy of meters without them (older name: VACUUM FULL).",
              "about 6 MB in total", f"{total // 1024} kB in total, {toast // 1024} kB of TOAST")
 
 
@@ -351,8 +378,7 @@ def metric(name, value, target, better):
 def add_index():
     count = one("SELECT count(*) FROM recharges")
     if count < 990_000:
-        fail(f"Only {count} recharges are left. Make the page fast without deleting data (open the chapter again to "
-             "rebuild the database).", ">= 1000000 recharges", count)
+        fail(f"Only {count} recharges are left. Make the page fast without deleting data. (" + AGAIN + ")", ">= 1000000 recharges", count)
     broken = rows("""SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
                      WHERE i.indrelid = 'recharges'::regclass AND NOT i.indisvalid""")
     if broken:
@@ -371,11 +397,32 @@ def add_index():
              "an index scan", f"Seq Scan, {worst:.1f} ms")
     if worst > 5.0:
         fail(f"It uses an index now, but the page takes {worst:.1f} ms.", "< 5 ms", f"{worst:.1f} ms")
+    history_index()
+
+
+def history_index():
+    """The index behind the History page (chapters 5 and 20): it must keep a meter's recharges in the page's order, and
+    it must have been built without blocking. A plain CREATE INDEX writes all its catalog rows in one transaction;
+    CONCURRENTLY marks the index valid in a later one, so the rows carry different transaction ids."""
+    found = rows("""SELECT c.relname, i.xmin::text <> a.xmin::text FROM pg_index i
+                    JOIN pg_class c ON c.oid = i.indexrelid
+                    JOIN pg_attribute a ON a.attrelid = i.indexrelid AND a.attnum = 1
+                    WHERE i.indrelid = 'recharges'::regclass AND i.indisvalid AND i.indpred IS NULL
+                      AND pg_get_indexdef(i.indexrelid, 1, true) = 'meter_id'
+                      AND pg_get_indexdef(i.indexrelid, 2, true) = 'created_at'""")
+    if not found:
+        fail("Fast, but the plan still has a Sort: your index finds the meter's recharges and keeps them in no order, so "
+             "every page sorts them again. One index can do both jobs: find the meter, and hold its recharges by time.",
+             "an index that needs no Sort", "Sort in the plan")
+    if not any(online for _, online in found):
+        fail(f"{found[0][0]} is the right index, but it was built with a plain CREATE INDEX, and while that runs no "
+             "recharge can be stored. Drop it (DROP INDEX) and build it again the way a live server needs.",
+             "built with CONCURRENTLY", "built with a plain CREATE INDEX")
 
 
 def _single_statement(rel):
-    text = "\n".join(l for l in learner_file(rel).read_text().splitlines() if not l.strip().startswith("--")).strip()
-    text = text.rstrip().rstrip(";").strip()
+    text = re.sub(r"--[^\n]*", "", learner_file(rel).read_text(errors="replace"))  # without its comments
+    text = text.strip().rstrip(";").strip()
     if not text:
         fail(f"{rel} has no query.")
     if ";" in text:
@@ -383,7 +430,17 @@ def _single_statement(rel):
     return text
 
 
+def _no_explain(rel):
+    """A learner looks at a plan by putting EXPLAIN in front of the query, and forgets to take it off again."""
+    if re.match(r"explain\b", _single_statement(rel), re.I):
+        name = rel.rsplit("/", 1)[-1]
+        fail(f"{rel} starts with EXPLAIN, so it prints a plan instead of the answer. Take EXPLAIN out of the file again. "
+             f"(This shows the plan and leaves the file as it is: (echo EXPLAIN ANALYZE; cat {name}) | psql)",
+             "the query", "EXPLAIN ...")
+
+
 def plan_read():
+    _no_explain("05-slow-recharge/daily.sql")
     got = run_sql_file("05-slow-recharge/daily.sql")
     want = rows("""SELECT count(*), sum(amount_paise) / 100 FROM recharges WHERE status = 'success'
                    AND created_at >= '2026-11-27 00:00+05:30' AND created_at < '2026-11-28 00:00+05:30'""")[0]
@@ -426,6 +483,7 @@ def fix_estimate():
 
 def join_plan():
     rel = "06-reading-plans/last_recharge.sql"
+    _no_explain(rel)
     got = run_sql_file(rel)
     want = rows("""SELECT m.serial, c.name, c.phone, max(r.created_at) FROM meters m JOIN consumers c ON c.id = m.consumer_id
                    LEFT JOIN recharges r ON r.meter_id = m.id WHERE m.substation_id = 5 AND m.feeder_id = 41
@@ -479,14 +537,25 @@ def partial_index():
     plan = _plan(REFUNDS)
     used = _used_indexes(plan)
     if not used:
-        fail("The refund desk's query still reads the whole recharges table.", "an index scan", "Seq Scan")
-    info = rows("""SELECT c.relname, i.indpred IS NOT NULL, pg_relation_size(c.oid) FROM pg_index i
+        other = rows("""SELECT i.indexrelid::regclass::text, pg_get_expr(i.indpred, i.indrelid) FROM pg_index i
+                        WHERE i.indrelid = 'recharges'::regclass AND i.indpred IS NOT NULL""")
+        why = (f" There is a partial index, {other[0][0]}, for rows where {other[0][1]}, and that does not fit a query "
+               "for failed recharges.") if other else ""
+        fail("The refund desk's query still reads the whole recharges table." + why, "an index scan", "Seq Scan")
+    info = rows("""SELECT c.relname, i.indpred IS NOT NULL, pg_relation_size(c.oid), c.reltuples::bigint FROM pg_index i
                    JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = ANY(%s)""", (list(used),))
-    name, partial, size = info[0]
+    name, partial, size, entries = info[0]
     if not partial:
-        fail(f"Fast, but {name} indexes all million recharges ({size // (1024 * 1024)} MB) to serve the 4% that "
-             "failed. Index only those: CREATE INDEX ... WHERE status = 'failed'. Drop the full one.",
+        fail(f"Fast, but {name} holds all million recharges ({size // (1024 * 1024)} MB) to serve the 4% that failed. "
+             "Give the index a WHERE of its own, so that it holds only those, and drop the full one.",
              "a partial index, under 2 MB", f"{name}, {size // 1024} kB")
+    failed = one("SELECT count(*) FROM recharges WHERE status = 'failed'")
+    if entries > failed * 1.15:
+        fail(f"{name} is a partial index, but it holds about {entries:,} recharges, and only {failed:,} failed. Make its "
+             "WHERE the same as the query's.", f"about {failed:,} entries", f"about {entries:,}")
+    if any(n["Node Type"].endswith("Sort") for n in plan_nodes(plan["Plan"])):
+        fail(f"{name} finds the failed recharges, but Postgres still sorts all of them to find the newest 50. Index the "
+             "column that the desk sorts by.", "no Sort in the plan", "a Sort")
     if plan["Execution Time"] > 5:
         fail("It uses the partial index, but slowly.", "< 5 ms", f"{plan['Execution Time']:.1f} ms")
 
@@ -546,7 +615,7 @@ def fix_n_plus_1():
     got = run_sql_file(rel)
     if not got:
         fail("low_balance.sql has no query yet. Write it below the TODO.")
-    _single_statement(rel)
+    _no_explain(rel)
     want = [[str(v) for v in w] for w in rows("""SELECT m.serial, c.name, c.phone, w.balance_paise FROM meters m
             JOIN consumers c ON c.id = m.consumer_id JOIN wallets w ON w.meter_id = m.id
             WHERE c.circle_id = 3 AND w.balance_paise < 5000 ORDER BY m.serial""")]
@@ -579,6 +648,19 @@ def _partitioned():
         fail("readings is still a plain table, not a partitioned one.", "PARTITION BY RANGE (read_at)", "a plain table")
 
 
+def _lands_in(when):
+    """Which partition takes a reading of that time: (name, is it the DEFAULT partition), or None when it is refused."""
+    def insert(c):
+        try:
+            with c.transaction():
+                return c.execute("INSERT INTO readings VALUES (42, %s, 0.4) RETURNING tableoid::regclass::text, (SELECT "
+                                 "pg_get_expr(relpartbound, oid) = 'DEFAULT' FROM pg_class WHERE oid = readings.tableoid)",
+                                 (when,)).fetchone()
+        except psycopg.Error:
+            return None
+    return trial(insert)
+
+
 def partition_readings():
     _partitioned()
     oct_nov = one("""SELECT count(*) FROM readings
@@ -586,7 +668,7 @@ def partition_readings():
     if oct_nov == 0:
         fail("The partitioned table is empty: the INSERT ... SELECT failed. \"no partition of relation found for row\" "
              "with 2026-08-31 18:30:00+00 means the bounds are UTC midnights; write them in India time, with +05:30. "
-             "(Open the chapter again to start from the plain table.)", OCT_NOV, 0)
+             "(" + AGAIN + ")", OCT_NOV, 0)
     if oct_nov != OCT_NOV:
         fail("Some October or November readings are missing from the new table.", OCT_NOV, oct_nov)
     sept = one("SELECT count(*) FROM readings WHERE read_at < '2026-10-01 00:00+05:30'")
@@ -594,16 +676,13 @@ def partition_readings():
         fail("September's readings are only partly there. Months in India time: write the bounds with +05:30.",
              SEPTEMBER, sept)
 
-    def december(c):
-        try:
-            with c.transaction():
-                c.execute("INSERT INTO readings VALUES (42, '2026-12-15 12:00+05:30', 0.4)")
-            return True
-        except psycopg.Error:
-            return False
-    if not trial(december):
+    december = _lands_in("2026-12-15 12:00+05:30")
+    if not december:
         fail("A reading from 15 December has nowhere to go: create December's partition before the month starts.",
              "a December partition", "no partition of relation found for row")
+    if december[1]:
+        fail(f"A reading from 15 December lands in {december[0]}, the DEFAULT partition, together with everything else that "
+             "fits nowhere. Create a partition for December.", "a December partition", december[0])
     with connect() as c:
         plan = c.execute("EXPLAIN (FORMAT JSON) " + HOUR).fetchone()[0][0]["Plan"]
     scanned = {n.get("Relation Name") for n in plan_nodes(plan) if n.get("Relation Name")}
@@ -620,17 +699,10 @@ def drop_old():
     if left:
         fail("September's readings are still in readings.", "0 rows before 1 October", f"{left} rows")
 
-    def september(c):
-        try:
-            with c.transaction():
-                c.execute("INSERT INTO readings VALUES (42, '2026-09-15 12:00+05:30', 0.4) RETURNING tableoid::regclass::text")
-                return c.execute("SELECT tableoid::regclass::text FROM readings WHERE read_at = '2026-09-15 12:00+05:30'").fetchone()[0]
-        except psycopg.Error:
-            return None
-    still = trial(september)
-    if still:
-        fail(f"{still} is still attached and still takes September readings: a DELETE emptied it (and wrote 121 MB of "
-             "WAL, leaving dead rows behind). Detach and drop the partition instead.", "no September partition", still)
+    still = _lands_in("2026-09-15 12:00+05:30")
+    if still and not still[1]:
+        fail(f"{still[0]} is still attached and still takes September readings: a DELETE emptied it (and wrote about 100 MB of "
+             "WAL, leaving dead rows behind). Detach and drop the partition instead.", "no September partition", still[0])
     total = one("SELECT count(*) FROM readings")
     if total != OCT_NOV:
         fail("October and November must stay complete.", OCT_NOV, total)
@@ -648,7 +720,7 @@ chapter("partitioning", partition_readings=partition_readings, drop_old=drop_old
 def no_negative():
     total, negative = rows("SELECT count(*), count(*) FILTER (WHERE balance_paise < 0) FROM wallets")[0]
     if total < 50000:
-        fail("Wallets were deleted. Fix the balance instead (open the chapter again to rebuild them).", "50000 wallets", total)
+        fail("Wallets were deleted. Fix the balance instead. (" + AGAIN + ")", "50000 wallets", total)
     if negative:
         fail(f"{negative} wallet(s) are still below zero. Fix the data first: a constraint cannot be added while a row "
              "breaks it.", 0, negative)
@@ -715,7 +787,8 @@ def atomic_transfer():
 
 PASS["no_negative"] = "No wallet can go below zero, whatever any application does."
 PASS["atomic_transfer"] = "Good transfers move money and log it; bad ones change nothing at all."
-chapter("01-all-or-nothing", no_negative=no_negative, atomic_transfer=atomic_transfer)
+chapter("01-all-or-nothing", no_negative=no_negative,
+        atomic_transfer=in_function("10-all-or-nothing/transfer.sql", "transfer", atomic_transfer))
 
 
 # ---------- chapter 11: two recharges at once ----------
@@ -726,7 +799,7 @@ def _as(role, **kw):
 
 
 def _together(fn, args):
-    import threading
+    """Runs fn(arg) for every arg at the same time, each in its own thread; returns the results in order."""
     out = [None] * len(args)
 
     def run(i, a):
@@ -744,11 +817,13 @@ def lost_update():
         fail("There is no credit(integer, integer) function. Load it with psql -f credit.sql.")
     meter = 9999
     before = one("SELECT balance_paise FROM wallets WHERE meter_id = %s", (meter,))
+    start = threading.Barrier(2)  # both are connected before either of them begins: they really meet
 
     def credit(_):
         try:
             with _as("recharge_api") as c:
                 c.execute("SET lock_timeout = '10s'")
+                start.wait(15)
                 return c.execute("SELECT credit(%s, 1000)", (meter,)).fetchone()[0]
         except psycopg.Error as e:
             return f"ERROR {str(e).splitlines()[0]}"
@@ -763,7 +838,25 @@ def lost_update():
         fail(f"A credit failed: {errs[0]}. Under the default isolation, a locked read should make the second one wait, not fail.")
     if after != before + 2000:
         fail("Two credits of 1000 paise arrived at the same moment, and only one was kept: both read the same old "
-             "balance. Lock the row when you read it (FOR UPDATE).", before + 2000, after)
+             "balance. The read in credit() has to lock the wallet's row until the transaction ends.", before + 2000, after)
+
+    def others(c):
+        """While one credit's transaction is still open, a credit for another meter must not have to wait."""
+        c.execute("SELECT credit(%s, 1000)", (meter,))
+        with _as("recharge_api") as b:
+            try:
+                with b.transaction():
+                    b.execute("SET LOCAL lock_timeout = '1s'")
+                    b.execute("SELECT credit(9998, 1000)")
+                    raise Rollback
+            except Rollback:
+                return True
+            except errors.LockNotAvailable:
+                return False
+    if not trial(others):
+        fail("No credit is lost any more, but a recharge of another meter has to wait too: your lock covers more than one "
+             "wallet, so every recharge of the company stands in one queue. Lock only the row that credit() reads.",
+             "a credit for another meter goes through at once", "it waits for the first one")
 
 
 def serializable_retry():
@@ -772,6 +865,12 @@ def serializable_retry():
     if level != "serializable":
         fail("credit_desk's transactions still run at " + level + ". Make serializable that role's default.",
              "serializable", level)
+    with _as("recharge_api") as c:
+        api = c.execute("SHOW default_transaction_isolation").fetchone()[0]
+    if api != "read committed":
+        fail(f"The recharge API's transactions run {api.upper()} now too, and nothing in it retries a 40001 error. Set the "
+             "level for the role credit_desk only, and take back the wider setting (ALTER DATABASE gridpay RESET "
+             "default_transaction_isolation, or ALTER SYSTEM RESET and a reload).", "read committed", api)
     if one("SELECT count(*) FROM emergency_credits WHERE consumer_id = 2210 AND NOT repaid"):
         fail("Ojas (consumer 2210) already has an open emergency credit from your own tries. Mark it repaid "
              "(UPDATE emergency_credits SET repaid = true WHERE consumer_id = 2210) and press Check again.")
@@ -803,10 +902,37 @@ def serializable_retry():
 
 PASS["lost_update"] = "Two credits at the same moment both arrive: the second waits for the first's lock, then adds to the new balance."
 PASS["serializable_retry"] = "Under SERIALIZABLE the second emergency credit fails, is retried, and is refused: one per consumer, always."
-chapter("isolation", lost_update=lost_update, serializable_retry=serializable_retry)
+chapter("isolation", lost_update=in_function("11-isolation/credit.sql", "credit", lost_update),
+        serializable_retry=serializable_retry)
 
 
 # ---------- chapter 12: recharges are frozen (chapter and task ids kept from the first version of this lab) ----------
+
+def _in_force(setting, role="postgres", dbname="gridpay"):
+    """What a new session gets for a timeout: (milliseconds, the text SHOW prints, where the value comes from)."""
+    with connect(dbname, user=role) as c:
+        return c.execute("SELECT setting::int, current_setting(name), source FROM pg_settings WHERE name = %s",
+                         (setting,)).fetchone()
+
+
+def good_timeout(setting, role, low, high, example, missing):
+    """Fails unless a new session of this role on gridpay gets the timeout, from low to high milliseconds. Set on the
+    database, on the role or for the whole server: all of them count."""
+    allowed = " to ".join(f"{t // 60000} min" if t >= 60000 else f"{t / 1000:g} s" for t in (low, high))
+    ms, shown, source = _in_force(setting, role)
+    if ms == 0:
+        in_file = one("SELECT setting FROM pg_file_settings WHERE name = %s ORDER BY seqno DESC LIMIT 1", (setting,))
+        if in_file not in (None, "0") and _in_force(setting, role, "postgres")[0] == 0:
+            fail(f"ALTER SYSTEM wrote {setting} = {in_file} to the server's file, but the server has not read it yet. "
+                 "Run SELECT pg_reload_conf();", f"{allowed} in a new session", "0 (no limit)")
+        fail(missing, f"{allowed} in a new session", "0 (no limit)")
+    if ms < low:
+        fail(f"A new session gets {setting} = {shown}, which is far too short to work with. A number without a unit means "
+             f"milliseconds: write the unit, as in {example}.", allowed, shown)
+    if ms > high:
+        fail(f"A new session gets {setting} = {shown}. That is too long: people would wait for minutes.", allowed, shown)
+    return source
+
 
 def kill_blocker():
     # Every query here touches wallets, which may be locked: each runs inside trial(), with a 2-second lock_timeout.
@@ -819,28 +945,35 @@ def kill_blocker():
             return "waiting"
     result = trial(pay)
     if result == "gone":
-        fail("Meter 4242's wallet is gone. Its consumer still needs it (open the chapter again to rebuild it).")
-    if result == "waiting":
+        fail("Meter 4242's wallet is gone. Its consumer still needs it. (" + AGAIN + ")")
+    root = one("""SELECT count(*) FROM pg_stat_activity WHERE datname = 'gridpay' AND application_name = 'tariff-analysis'
+                  AND state LIKE 'idle in transaction%'""")
+    if result == "waiting" and root:
         fail("A recharge for meter 4242 still waits on a lock. The waiting sessions are the victims: follow blocked_by "
-             "to the root, the session that blocks others and waits for nobody.", "the update finishes",
-             "still waiting after 2 s")
+             "to the root, the session that blocks others and waits for nobody, and end that session. (Cancelling only "
+             "stops a running query, and it has none.)", "the update finishes", "still waiting after 2 s")
+    if result == "waiting":
+        others = [r[0] or "a session without a name" for r in
+                  rows("SELECT application_name FROM pg_stat_activity WHERE datname = 'gridpay' AND state LIKE 'idle in transaction%'")]
+        fail("The tariff analysis is gone, but a recharge for meter 4242 still waits on a lock. Run blockers.sql again: is "
+             "a transaction of your own still open in another terminal?", "the update finishes",
+             "still waiting after 2 s" + (f"; idle in transaction: {', '.join(others)}" if others else ""))
+    if root:
+        fail("Recharges go through again, but the forgotten transaction is still open: the session you ended was itself "
+             "waiting. The next ALTER TABLE on wallets will freeze everything again. End the session at the root, the one "
+             "that is idle in transaction.", "no forgotten transaction on wallets", "tariff-analysis, idle in transaction")
 
 
 def idle_timeout():
-    import re
-    settings = [r[0] for r in rows("""SELECT unnest(s.setconfig) FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase
-                                      WHERE d.datname = 'gridpay' AND s.setrole = 0""")]
-    value = next((x.split("=", 1)[1] for x in settings if x.startswith("idle_in_transaction_session_timeout=")), None)
-    if value is None:
-        fail("The gridpay database has no idle_in_transaction_session_timeout yet.", "a timeout on the database", "none")
-    m = re.fullmatch(r"(\d+)\s*(ms|s|min)?", value.strip())
-    if not m:
-        fail(f"Could not read the timeout {value!r}.")
-    ms = int(m.group(1)) * {"ms": 1, None: 1, "s": 1000, "min": 60000}[m.group(2)]
-    if ms == 0:
-        fail("A timeout of 0 means no timeout at all.", "1 s to 5 min", value)
-    if ms > 300_000:
-        fail("That is too long: a forgotten transaction would still block recharges for minutes.", "5 min or less", value)
+    setting = "idle_in_transaction_session_timeout"
+    source = good_timeout(setting, "postgres", 1_000, 300_000, "'60s' or '1min'",
+                          f"A new session on gridpay has no {setting} yet, so a forgotten transaction can last for ever. Set "
+                          "it on the database: a plain SET ends with the session that ran it.")
+    everyone = one("""SELECT count(*) FROM pg_db_role_setting s, unnest(s.setconfig) AS c WHERE s.setrole = 0 AND c LIKE %s
+                      AND s.setdatabase IN (0, (SELECT oid FROM pg_database WHERE datname = 'gridpay'))""", (setting + "=%",))
+    if source in ("user", "database user") and not everyone:
+        fail("Only the role postgres gets this timeout, and the next forgotten transaction may belong to another role. Set "
+             "it on the database gridpay.", "every new session on gridpay", "sessions of postgres only")
 
 
 PASS["kill_blocker"] = "The forgotten transaction is gone: the migration finished, and every recharge behind it went through."
@@ -867,18 +1000,50 @@ def read_deadlock():
 def ordered_updates():
     if one("SELECT to_regprocedure('settle(integer,integer,integer)')") is None:
         fail("There is no settle(integer, integer, integer) function. Load it with psql -f settle.sql.")
-    before = dict(rows("SELECT meter_id, balance_paise FROM wallets WHERE meter_id IN (1207, 3388)"))
+    pair, others = (1207, 3388), (2002, 4004)
+    before = dict(rows("SELECT meter_id, balance_paise FROM wallets WHERE meter_id = ANY(%s)", ([*pair, *others],)))
 
-    def worker(args):
+    def worker(a, b, name, patience):
         try:
-            with _as("postgres") as c:
+            with psycopg.connect(**{**PG, "dbname": "gridpay"}, autocommit=True, application_name=name) as c:
                 c.execute("SET deadlock_timeout = '200ms'")
-                c.execute("SELECT settle(%d, %d, 100)" % args)  # literal values: the server log shows them as they are
+                c.execute(f"SET lock_timeout = '{patience}'")
+                c.execute("SELECT settle(%d, %d, 100)" % (a, b))  # literal values: the server log shows them as they are
             return None
         except psycopg.Error as e:
             return f"{e.diag.sqlstate} {str(e).splitlines()[0]}"
+
+    def waiting(n):
+        """Until n of the two crossing workers wait for a lock (5 seconds at most)."""
+        for _ in range(100):
+            if one("""SELECT count(*) FROM pg_stat_activity WHERE application_name LIKE 'labbox-settle-%%'
+                      AND wait_event_type = 'Lock'""") >= n:
+                return
+            time.sleep(0.05)
+
+    # Two sessions of the check hold one wallet each. Worker 1 (1207 to 3388) and worker 2 (3388 to 1207) both have to
+    # wait, each at the first wallet it wants. Then the wallets are given free one after the other. Workers that start with
+    # different wallets now always meet in a deadlock; workers that lock in one order never do.
+    results = [None, None]
     try:
-        results = _together(worker, [(1207, 3388), (3388, 1207)])
+        with connect() as hold_a, connect() as hold_b:
+            for c, meter in ((hold_a, pair[0]), (hold_b, pair[1])):
+                c.execute("BEGIN")
+                c.execute("SELECT 1 FROM wallets WHERE meter_id = %s FOR UPDATE", (meter,))
+
+            def crossing(i):
+                results[i] = worker(*(pair if i == 0 else pair[::-1]), f"labbox-settle-{i + 1}", "10s")
+            threads = [threading.Thread(target=crossing, args=(i,)) for i in (0, 1)]
+            for i, t in enumerate(threads):
+                t.start()
+                waiting(i + 1)
+            third = worker(*others, "labbox-check", "300ms")
+            hold_a.execute("ROLLBACK")
+            time.sleep(0.2)
+            hold_b.execute("ROLLBACK")
+            for t in threads:
+                t.join(20)
+        after = dict(rows("SELECT meter_id, balance_paise FROM wallets WHERE meter_id = ANY(%s)", ([*pair, *others],)))
     finally:
         with connect() as c:
             for m, b in before.items():
@@ -889,11 +1054,23 @@ def ordered_updates():
             fail("Two workers settling 1207 and 3388 in opposite directions still deadlock: each locks its first wallet "
                  "and waits for the other's. Lock both wallets first, ordered by meter_id.", "both settle", errs[0])
         fail(f"A settlement failed: {errs[0]}")
+    if third and third.startswith("55P03"):
+        fail("While two workers settled 1207 and 3388, a third settlement on two other wallets had to wait too. Lock only the "
+             "rows of p_from and p_to: otherwise every settlement of the month end stands in one queue.",
+             "settle(2002, 4004, ...) does not wait", "it waited for a lock")
+    if third:
+        fail(f"A settlement on two other wallets failed: {third}")
+    moved = {m: after.get(m, 0) - b for m, b in before.items()}
+    if moved != {pair[0]: 0, pair[1]: 0, others[0]: -100, others[1]: 100}:
+        fail("settle no longer moves the money. settle(2002, 4004, 100) should take 100 paise from wallet 2002 and add them to "
+             "4004: keep the two UPDATEs as they were.", "2002: -100, 4004: +100",
+             f"2002: {moved.get(others[0]):+d}, 4004: {moved.get(others[1]):+d}")
 
 
 PASS["read_deadlock"] = "You read the deadlock report: two settle() calls on wallets 1207 and 3388, in opposite directions."
 PASS["ordered_updates"] = "Settlements on the same pair now queue instead of deadlocking: every worker locks in the same order."
-chapter("deadlocks", read_deadlock=read_deadlock, ordered_updates=ordered_updates)
+chapter("deadlocks", read_deadlock=read_deadlock,
+        ordered_updates=in_function("13-deadlocks/settle.sql", "settle", ordered_updates))
 
 
 # ---------- chapter 14: vacuum and bloat ----------
@@ -904,19 +1081,35 @@ def find_bloat():
         fail("bloat.sql printed no rows yet. Write the query below the TODO.")
     if any(len(r) != 6 for r in got):
         fail("Six columns, please: table_name, live, dead, dead_pct, size, last_autovacuum.", 6, len(got[0]))
-    want = dict(rows("SELECT relname, n_dead_tup FROM pg_stat_user_tables"))
+    want = {r[0]: r[1:] for r in rows("""SELECT relname, n_live_tup, n_dead_tup, pg_size_pretty(pg_relation_size(relid))
+                                         FROM pg_stat_user_tables""")}
     names = [r[0] for r in got]
     if sorted(names) != sorted(want):
         fail("One row per table of Gridpay (pg_stat_user_tables).", ", ".join(sorted(want)), ", ".join(names))
     try:
         dead = [int(float(r[2])) for r in got]
+        live = [int(float(r[1])) for r in got]
     except ValueError:
-        fail("dead should be a number (n_dead_tup).", "a number", got[0][2])
+        fail("live and dead should be numbers (n_live_tup, n_dead_tup).", "numbers", " | ".join(got[0][1:3]))
     if dead != sorted(dead, reverse=True):
         fail("Order the tables by dead row versions, the most first.", "descending dead", ", ".join(map(str, dead)))
-    for r in got:
-        if abs(int(float(r[2])) - want[r[0]]) > 1000:
-            fail(f"The dead column for {r[0]} should be n_dead_tup.", want[r[0]], r[2])
+    for r, n_live, n_dead in zip(got, live, dead):
+        w_live, w_dead, w_size = want[r[0]]
+        if abs(n_dead - w_dead) > 1000:
+            fail(f"The dead column for {r[0]} should be n_dead_tup.", w_dead, r[2])
+        if abs(n_live - w_live) > 1000:
+            fail(f"The live column for {r[0]} should be n_live_tup.", w_live, r[1])
+        pct = round(100 * n_dead / (n_live + n_dead), 1) if n_live + n_dead else None
+        try:
+            shown = float(r[3].strip(" %")) if r[3].strip() else None
+        except ValueError:
+            fail(f"dead_pct for {r[0]} should be a number.", pct, r[3])
+        if pct is not None and (shown is None or abs(shown - pct) > 0.06):
+            fail(f"dead_pct for {r[0]} should be the dead as a percentage of live and dead together. (Only whole numbers? "
+                 "Then the division dropped everything after the point: multiply by 100.0 first.)", pct, r[3] or "nothing")
+        if r[4].strip() != w_size:
+            fail(f"size for {r[0]} should be the table's own file in readable form: pg_relation_size, without the indexes, in "
+                 "pg_size_pretty.", w_size, r[4] or "nothing")
 
 
 def vacuum_blocker():
@@ -1075,32 +1268,73 @@ chapter("backups", dump_restore=dump_restore, restore_check=restore_check)
 
 # ---------- chapter 17: point-in-time recovery ----------
 
+def _segment(name):
+    """A WAL file name as a number, so that the next segment is one more."""
+    return int(name[8:16], 16) * 256 + int(name[16:24], 16)
+
+
+def _segment_name(number, like):
+    return f"{like[:8]}{number // 256:08X}{number % 256:08X}"
+
+
 def archive_on():
-    base = W / "17-pitr" / "base"
+    base, wal = W / "17-pitr" / "base", W / "17-pitr" / "wal"
+    if not (base / "PG_VERSION").is_file() and any(base.glob("base.tar*") if base.is_dir() else []):
+        fail("17-pitr/base holds a tar backup. A server cannot start from that: take it in the plain format (without -F tar).",
+             "base/PG_VERSION", "base.tar")
     if not (base / "backup_manifest").is_file() or not (base / "PG_VERSION").is_file():
-        fail("There is no base backup in 17-pitr/base yet (pg_basebackup -D base ...).", "base/backup_manifest", "missing")
-    streaming = rows("""SELECT application_name, state FROM pg_stat_replication WHERE application_name = 'pg_receivewal'""")
-    slots = rows("SELECT slot_name, active FROM pg_replication_slots WHERE slot_type = 'physical'")
-    if not slots:
-        fail("No replication slot yet: create one with pg_receivewal --create-slot, so the server keeps WAL until "
-             "your archive has it.", "a physical slot named pitr", "none")
+        fail("There is no base backup in 17-pitr/base yet.", "base/PG_VERSION and base/backup_manifest", "missing")
+    slots = dict(rows("SELECT slot_name, active FROM pg_replication_slots WHERE slot_type = 'physical'"))
+    streaming = rows("SELECT 1 FROM pg_stat_replication WHERE application_name = 'pg_receivewal'")
+    if "pitr" not in slots:
+        other = f" There is one named {', '.join(sorted(slots))}." if slots else ""
+        fail("There is no replication slot named pitr yet. It makes the server keep WAL until your archive has it." + other,
+             "a physical slot named pitr", ", ".join(sorted(slots)) or "none")
     if not streaming:
-        fail("pg_receivewal is not streaming: start it in the background (setsid nohup pg_receivewal -D wal "
-             "--slot=pitr ... &) and check receivewal.log.", "pg_receivewal streaming", "no WAL receiver")
+        fail("pg_receivewal is not streaming. Start it so that it goes on after your command returns, and read "
+             "17-pitr/receivewal.log. If the log says that a segment has already been removed, wal/ holds files from an "
+             "earlier try: start afresh, as the lesson shows.", "pg_receivewal streaming", "no WAL receiver")
+    if not slots["pitr"]:
+        fail("pg_receivewal runs, but not through the slot pitr, so a pause could leave a gap. Stop it and start it with "
+             "--slot=pitr.", "the slot pitr active", "not active")
+    # Every segment from the start of the base backup to the newest one in the archive must be there. The newest may still
+    # be on its way for a moment after the backup.
+    first = re.search(r"START WAL LOCATION: \S+ \(file ([0-9A-F]{24})\)", (base / "backup_label").read_text()).group(1)
+    for _ in range(25):
+        have = {_segment(p.name[:24]) for p in wal.glob("*") if re.fullmatch(r"[0-9A-F]{24}(\.gz|\.lz4)?(\.partial)?", p.name)}
+        if have and max(have) >= _segment(first):
+            break
+        time.sleep(0.2)
+    if not have:
+        fail("pg_receivewal is streaming, but there are no WAL files in 17-pitr/wal. Is -D the folder wal, and did you "
+             "start it from 17-pitr?", "WAL segments in 17-pitr/wal", "none")
+    missing = [n for n in range(_segment(first), max(have) + 1) if n not in have]
+    if missing or max(have) < _segment(first):
+        name = _segment_name(missing[0] if missing else _segment(first), first)
+        fail(f"The archive does not have the segment {name}, which your base backup needs. Either the backup is older than "
+             "the archive, or wal/ and base/ come from different tries. Remove base and take the backup again while the "
+             "archive runs.", f"every segment from {first}", f"{name} is missing")
 
 
 def recover_point():
-    log = dict(rows("SELECT action, wallets_total FROM support_log"))
-    if "bulk fix done" not in log:
-        fail("The accident has not happened yet: once your archive and base backup run, run night.sql.")
-    want = log["before bulk fix"]
+    log = rows("SELECT action, wallets, wallets_total FROM support_log ORDER BY id")
+    if not any(action == "bulk fix done" for action, _, _ in log):
+        fail("The accident has not happened yet: once your archive and base backup are there, run night.sql.")
+    # The last line written while the wallets were still there (a second night on an empty table logs 0 wallets).
+    want = next((total for action, wallets, total in reversed(log) if action == "before bulk fix" and wallets), None)
+    if want is None:
+        fail("The wallets were already gone when night.sql ran, so there is nothing to compare with. " + AGAIN + " Then "
+             "start afresh, as the lesson shows under 'Been here before?': a new archive, a new base backup, night.sql once.",
+             "a night that begins with 50000 wallets", "0 wallets")
     count, total = rows("SELECT count(*), coalesce(sum(balance_paise), 0) FROM wallets")[0]
     if count == 0:
-        fail("gridpay's wallets are still empty. Recover a copy to just before the DELETE on port 5433, then copy the "
-             "wallets back (pg_dump --data-only --table=wallets ... | psql gridpay).", 50000, 0)
+        fail("gridpay's wallets are still empty. Recover a copy to just before the DELETE on port 5433, look at its "
+             "wallets, then copy their rows back into gridpay.", 50000, 0)
     if count != 50000 or total != want:
         fail("gridpay's wallets are back, but not as they were just before the DELETE (the support log recorded the "
-             "total). Recover to a moment after 'before bulk fix' and before 'bulk fix done'.",
+             "total). Either you copied them while the recovered server was still replaying (pg_is_in_recovery() must say "
+             "f), or its target is not between 'before bulk fix' and 'bulk fix done'. Empty gridpay's wallets (TRUNCATE "
+             "wallets) before you copy again.",
              f"50000 wallets, {want} paise", f"{count} wallets, {total} paise")
 
 
@@ -1116,39 +1350,58 @@ def _replica():
         return psycopg.connect(host="workspace", port=5433, user="postgres", password="labpass", dbname="gridpay",
                                connect_timeout=5, application_name="labbox-check", autocommit=True)
     except psycopg.OperationalError as e:
-        fail("Nothing answers on your machine's port 5433. Start the replica: pg_ctl -D replica -o \"-p 5433 -c "
-             "unix_socket_directories=/tmp\" -l replica.log -w start, and read replica.log.",
+        fail("Nothing answers on your machine's port 5433. Is the replica built, and is it running? (After a break it must be "
+             "started again.) If it does not start, the end of replica.log says why.",
              "a replica on port 5433", str(e).strip().splitlines()[0][:120])
 
 
 def replica_query():
-    import time as _t
     with _replica() as r:
         if not r.execute("SELECT pg_is_in_recovery()").fetchone()[0]:
-            fail("The server on port 5433 is not a replica: it is not in recovery. Build it with pg_basebackup -R "
-                 "(which writes standby.signal and primary_conninfo).", "pg_is_in_recovery() = true", "false")
+            fail("The server on port 5433 is not a replica: it is not in recovery. If it is chapter 17's recovered server, "
+                 "stop that one. If it is your copy, build it again with pg_basebackup -R, which prepares it as a replica.",
+                 "pg_is_in_recovery() = true", "false")
+        slot = rows("SELECT active FROM pg_replication_slots WHERE slot_name = 'reports_replica'")
         if not rows("SELECT 1 FROM pg_stat_replication WHERE state = 'streaming' AND application_name <> 'pg_receivewal'"):
-            fail("The replica is not streaming from the primary (pg_stat_replication shows no walreceiver). Read replica.log.")
+            fail("The server on port 5433 runs, but it is not streaming from the primary. Read the end of replica.log. If it "
+                 "says that the slot does not exist, the replica is from an earlier try: start afresh, as the lesson shows.",
+                 "a walreceiver in pg_stat_replication", "none")
+        if not slot or not slot[0][0]:
+            fail("The replica streams, but not through a slot named reports_replica, so the primary will not keep WAL for it "
+                 "when it is switched off. Build it again; pg_basebackup can make the slot itself (-C -S).",
+                 "the slot reports_replica, active", "the slot is not used" if slot else "no such slot")
         with connect() as c:
             c.execute("SELECT txid_current()")  # a small committed transaction, so there is new WAL to replay
             target = str(c.execute("SELECT pg_current_wal_flush_lsn()").fetchone()[0])
         for _ in range(50):
             if r.execute("SELECT pg_wal_lsn_diff(pg_last_wal_replay_lsn(), %s::pg_lsn) >= 0", (target,)).fetchone()[0]:
                 return
-            _t.sleep(0.2)
-    fail("The replica did not replay the primary's latest WAL within 10 seconds.", "caught up", "behind")
+            time.sleep(0.2)
+    fail("The replica did not replay the primary's latest WAL within 10 seconds. Is a long report holding the replay back?",
+         "caught up", "behind")
 
 
 def standby_feedback():
     with _replica() as r:
+        if not r.execute("SELECT pg_is_in_recovery()").fetchone()[0]:
+            fail("The server on port 5433 is not a replica (it is not in recovery), so it has nobody to report to.")
         value = r.execute("SHOW hot_standby_feedback").fetchone()[0]
         pending = r.execute("SELECT count(*) FROM pg_file_settings WHERE name = 'hot_standby_feedback' AND setting = 'on'").fetchone()[0]
     if value != "on":
-        hint = " It is in postgresql.auto.conf: reload the replica (SELECT pg_reload_conf();)." if pending else ""
+        if pending:
+            hint = " It is in the replica's postgresql.auto.conf already: the replica has not reloaded its configuration yet."
+        elif rows("SHOW hot_standby_feedback")[0][0] == "on" or rows(
+                "SELECT 1 FROM pg_file_settings WHERE name = 'hot_standby_feedback' AND setting = 'on'"):
+            hint = " You set it on the primary, where it does nothing. Connect to port 5433 for this one."
+        else:
+            hint = ""
         fail("hot_standby_feedback is still off on the replica." + hint, "on", value)
-    if not rows("SELECT 1 FROM pg_replication_slots WHERE slot_name = 'reports_replica' AND xmin IS NOT NULL"):
-        fail("The replica's feedback has not reached the primary yet (the slot reports_replica has no xmin). Wait a few "
-             "seconds and press Check again.")
+    for _ in range(60):  # the first feedback comes within wal_receiver_status_interval (10 s)
+        if rows("SELECT 1 FROM pg_replication_slots WHERE slot_name = 'reports_replica' AND xmin IS NOT NULL"):
+            return
+        time.sleep(0.2)
+    fail("hot_standby_feedback is on, but the slot reports_replica on the primary has no xmin. Is the replica streaming "
+         "through that slot?", "an xmin", "none")
 
 
 PASS["replica_query"] = "A streaming replica on your machine: read-only, and caught up with the primary."
@@ -1173,10 +1426,10 @@ def _as_role(role, sql):
 def readonly_role():
     info = rows("SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = 'auditor'")
     if not info:
-        fail("There is no role called auditor yet.", "CREATE ROLE auditor LOGIN ...", "none")
+        fail("There is no role called auditor yet.", "a role auditor", "none")
     login, sup, createrole, createdb = info[0]
     if not login:
-        fail("auditor cannot log in: create it with LOGIN and a password.", "LOGIN", "NOLOGIN")
+        fail("auditor is a group, not a user: it has no LOGIN (ALTER ROLE auditor LOGIN adds it).", "LOGIN", "NOLOGIN")
     if sup or createrole or createdb:
         fail("auditor has more power than reading: no SUPERUSER, CREATEROLE or CREATEDB.", "read only", "extra attributes")
     got = _as_role("auditor", "SELECT count(*) FROM recharges")
@@ -1201,6 +1454,16 @@ def readonly_role():
     if res:
         fail("auditor can read today's tables, not a table created tomorrow. Grant the predefined role pg_read_all_data "
              "(or add default privileges).", "SELECT on future tables", res)
+    roles = W / "19-security" / "roles.sql"
+    code = re.sub(r"--[^\n]*", "", roles.read_text()) if roles.is_file() else ""
+    if re.search(r"\bPASSWORD\s+'", code, re.I):
+        fail("The rights are right, but roles.sql holds the password in plain text, for everyone who can read the file. Take "
+             "it out, and set the password with psql -c '\\password auditor'.", "no password in roles.sql", "PASSWORD '...'")
+    try:
+        psycopg.connect(**{**PG, "user": "auditor", "password": "labpass"}, dbname="gridpay").close()
+    except psycopg.OperationalError:
+        fail("The rights are right, but auditor cannot log in with the password labpass yet. Set it with "
+             "psql -c '\\password auditor' (type labpass twice).", "auditor logs in", "password authentication failed")
 
 
 def row_security():
@@ -1222,6 +1485,13 @@ def row_security():
         if n != 50000:
             fail(f"{role} now sees {n} consumers: with row-level security on, a role with no policy sees no rows at all. "
                  f"Give {role} a policy that lets it see every consumer.", 50000, n)
+    for what, sql in (("change", "UPDATE consumers SET phone = phone WHERE id = 1 RETURNING id"),
+                      ("add", "INSERT INTO consumers (id, name, circle_id, phone, joined_on) "
+                              "VALUES (999999, 'Check', 1, '0', current_date) RETURNING id")):
+        got = _as_role("recharge_api", sql)
+        if isinstance(got, str) or not got:
+            fail(f"recharge_api sees every consumer, but it can no longer {what} one. Its policy must cover writing too, not "
+                 "only SELECT.", f"recharge_api can {what} a consumer", got if isinstance(got, str) else "0 rows changed")
 
 
 PASS["readonly_role"] = "The auditor reads every table, today's and tomorrow's, and can change nothing."
@@ -1259,35 +1529,30 @@ def capstone_fix():
     if seq or worst > 5:
         fail("The History tab still reads the whole recharges table (chapter 5).", "an index scan under 5 ms",
              f"{'Seq Scan, ' if seq else ''}{worst:.1f} ms")
+    history_index()
 
 
 def capstone_prevent():
-    import re
-
-    def setting(sql, params):
-        for (cfg,) in rows(sql, params):
-            k, _, v = cfg.partition("=")
-            yield k, v
-
-    def ms(value):
-        m = re.fullmatch(r"(\d+)\s*(ms|s|min)?", value.strip())
-        return int(m.group(1)) * {"ms": 1, None: 1, "s": 1000, "min": 60000}[m.group(2)] if m else None
-
-    db = dict(setting("""SELECT unnest(s.setconfig) FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase
-                         WHERE d.datname = 'gridpay' AND s.setrole = 0""", None))
-    t = ms(db.get("idle_in_transaction_session_timeout", "0"))
-    if not t or t > 300_000:
-        fail("Forgotten transactions on gridpay can still last for ever: set idle_in_transaction_session_timeout on the "
-             "database (chapter 12), a minute or so.", "1 s to 5 min", db.get("idle_in_transaction_session_timeout", "none"))
-    role = dict(setting("""SELECT unnest(s.setconfig) FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
-                           WHERE r.rolname = 'recharge_api'""", None))
-    lt = ms(role.get("lock_timeout", "0"))
-    if not lt or lt > 10_000:
-        fail("A recharge that waits for a lock still hangs: set lock_timeout on the recharge_api role, a few seconds.",
-             "1 ms to 10 s", role.get("lock_timeout", "none"))
+    setting = "idle_in_transaction_session_timeout"
+    source = good_timeout(setting, "postgres", 1_000, 300_000, "'60s' or '1min'",
+                          f"Forgotten transactions on gridpay can still last for ever: a new session has no {setting}. Set it "
+                          "on the database (chapter 12).")
+    everyone = one("""SELECT count(*) FROM pg_db_role_setting s, unnest(s.setconfig) AS c WHERE s.setrole = 0 AND c LIKE %s
+                      AND s.setdatabase IN (0, (SELECT oid FROM pg_database WHERE datname = 'gridpay'))""", (setting + "=%",))
+    if source in ("user", "database user") and not everyone:
+        fail(f"Only the role postgres gets {setting}, and the next forgotten transaction may belong to another role. Set it "
+             "on the database gridpay.", "every new session on gridpay", "sessions of postgres only")
+    source = good_timeout("lock_timeout", "recharge_api", 500, 10_000, "'3s'",
+                          "A recharge that waits for a lock still hangs: a new session of recharge_api has no lock_timeout. "
+                          "Set it on that role, a few seconds.")
+    if source not in ("user", "database user"):
+        fail("Recharges now give up after a while, but so does everyone else on this database: a migration or a backup may "
+             "have good reasons to wait longer. Set lock_timeout on the role recharge_api, and reset the other one.",
+             "a setting of recharge_api", f"a setting of the {'database' if source == 'database' else 'whole server'}")
     text = learner_file("20-capstone/report.md").read_text()
     sections = re.split(r"^##\s+", text, flags=re.M)[1:]
-    found = {sec.splitlines()[0].strip().lower(): sec for sec in sections}
+    found = {sec.splitlines()[0].strip().lower(): sec for sec in sections if sec.strip()}
+    said = {}
     for name in ("timeline", "cause", "fix", "prevention"):
         body = next((v for k, v in found.items() if k.startswith(name)), None)
         if body is None:
@@ -1299,6 +1564,17 @@ def capstone_prevent():
         if words < 15:
             fail(f"The {name.capitalize()} section of report.md is too short to help the team (a few sentences).",
                  "15 words or more", f"{max(words, 0)} words")
+        said[name] = " ".join(body.split("\n", 1)[-1].lower().split())
+    if not re.search(r"\b\d{1,2}[:.]\d{2}\b", said["timeline"]):
+        fail("The Timeline section has no clock time. When did each thing happen? (02:04 the alerts, and so on.)",
+             "times such as 02:06", "none")
+    for word, what in (("index", "the missing index"), ("transaction", "the open transaction")):
+        if word not in said["cause"]:
+            fail(f"There were two causes tonight, and the Cause section does not name {what}.",
+                 "the open transaction and the missing index", f"no word about {what}")
+    if len(set(said.values())) < 4:
+        fail("Two sections of report.md say the same. Each one answers its own question: when, why, what you changed, and "
+             "what stops it next time.", "four different sections", "the same text twice")
 
 
 PASS["capstone_fix"] = "Recharges flow again and the History tab is fast: both causes found and fixed, without a restart."

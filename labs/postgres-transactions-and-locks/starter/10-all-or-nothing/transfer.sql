@@ -3,8 +3,8 @@
 -- Load it (again after every change) with:  psql -f transfer.sql      Try it with:  SELECT transfer(2210, 41877, 1500);
 CREATE OR REPLACE FUNCTION transfer(p_from integer, p_to integer, p_amount integer) RETURNS void AS $$
 BEGIN
-  -- TODO (task atomic_transfer): take the amount from p_from's wallet, add it to p_to's, insert a row in transfers.
-  --   Raise an exception when a wallet does not exist; the CHECK constraint refuses an overdraft by itself.
+  -- TODO (task atomic_transfer): move p_amount from p_from's wallet to p_to's, and record it in transfers.
+  --   When one of the meters has no wallet, stop with the error: no wallet for meter <its number>
   RAISE EXCEPTION 'transfer is not written yet';
 END;
 $$ LANGUAGE plpgsql;

@@ -18,6 +18,9 @@ at what the database is doing right now. Who is connected, what is running, for 
 This course is that job, one night at a time: twenty incidents on Gridpay's real database, and under each one, how
 Postgres actually works.
 
+Your machine stops a few minutes after you leave the page. When you come back after a break, this incident is set up again
+from its start; the files you wrote stay.
+
 :::mission
 Find the session behind the alert and stop its query without breaking anything else; then report how big each of
 Gridpay's tables is.
@@ -34,7 +37,9 @@ A household smart meter on the day it was installed (Berlin, 2023).
 :::
 
 Gridpay's database is called `gridpay`. Each chapter rebuilds it for that night's incident, with the same rows for
-every learner. Tonight it holds:
+every learner. That helps when something goes badly wrong, too: open another chapter and come back, and the night starts
+over with a fresh database, while the files you wrote stay as they are. (**Reset lab** in the Machine menu goes further:
+it also deletes every file you wrote in this course.) Tonight the database holds:
 
 | Table | One row is | Rows tonight |
 |---|---|---|
@@ -55,43 +60,65 @@ runs on another one, the **workspace**, and talks to it over the network, exactl
 :::step{type=try title="Look around with psql"}
 **psql** is Postgres's own terminal client. Besides SQL, it understands short commands that start with a backslash:
 `\conninfo` (where am I connected?), `\dt+` (list the tables, with sizes), `\d recharges` (describe one table),
-`\x` (show wide rows one field per line), `\q` (quit). Captured on the lab:
+`\x` (show wide rows one field per line), `\q` (quit).
+
+There are two ways to use it. Type `psql` alone, and you get a prompt, `gridpay=#`, where you type SQL and these
+commands until you leave with `\q`. Or give it one command with `-c`, or a file with `-f`: it answers and you are back
+in the shell. This course mostly uses `-c` and `-f`, because the up arrow then repeats the whole step.
+
+First question of any night: where am I connected?
+
+```bash run
+psql -c '\conninfo'
+```
 
 ```text
-$ psql
-gridpay=# \conninfo
-      Connection Information
-      Parameter       |   Value
-----------------------+------------
+       Connection Information
+      Parameter       |    Value     
+----------------------+--------------
  Database             | gridpay
  Client User          | postgres
  Host                 | db
- Host Address         | 172.22.0.2
+ Host Address         | 10.88.14.114
  Server Port          | 5432
- ...
- Backend PID          | 123
+ Options              | 
+ Protocol Version     | 3.0
+ Password Used        | true
+ GSSAPI Authenticated | false
+ Backend PID          | 225
+ SSL Connection       | false
  Superuser            | on
  Hot Standby          | off
+(13 rows)
 ```
 
-and the tables:
+And which tables are there?
+
+```bash run
+psql -c '\dt+'
+```
 
 ```text
-gridpay=# \dt+
                                        List of tables
- Schema |   Name    | Type  |  Owner   | Persistence | Access method |  Size   | Description
+ Schema |   Name    | Type  |  Owner   | Persistence | Access method |  Size   | Description 
 --------+-----------+-------+----------+-------------+---------------+---------+-------------
- public | circles   | table | postgres | permanent   | heap          | 16 kB   |
- public | consumers | table | postgres | permanent   | heap          | 3376 kB |
- public | meters    | table | postgres | permanent   | heap          | 3376 kB |
- public | recharges | table | postgres | permanent   | heap          | 13 MB   |
- public | wallets   | table | postgres | permanent   | heap          | 2584 kB |
+ public | circles   | table | postgres | permanent   | heap          | 48 kB   | 
+ public | consumers | table | postgres | permanent   | heap          | 3376 kB | 
+ public | meters    | table | postgres | permanent   | heap          | 3376 kB | 
+ public | recharges | table | postgres | permanent   | heap          | 13 MB   | 
+ public | wallets   | table | postgres | permanent   | heap          | 2584 kB | 
 (5 rows)
 ```
 
 Two lines in `\conninfo` deserve a second look. **Port 5432** is where Postgres listens by default. **Backend PID
-123** is the process id of *your own* server process: the next step explains why you have one. (Your numbers will
-differ.)
+225** is the process id of *your own* server process: the next step explains why you have one. (Your address and your
+number will differ. They differ on every run.)
+
+:::tip
+**Long results.** On most servers psql hands a result that does not fit the window to a pager, a program called `less`,
+which then waits for your keys: whatever you type next goes into it, until you press `q`. This lab switches the pager
+off (`PAGER=cat`), so everything is simply printed. On your own server, remember the `q`.
+:::
 :::
 
 :::step{type=concept title="One connection, one process"}
@@ -105,20 +132,22 @@ The client connects to port 5432; the postmaster starts a backend process for it
 
 The processes share one area of memory, **shared buffers** (the pages of tables and indexes that were read recently),
 so a page one backend read is there for the others. A few more processes work in the background for everyone. The
-system view **`pg_stat_activity`** lists every one of them, one row per process. On the lab:
+system view **`pg_stat_activity`** lists every one of them, one row per process. Ask it for the ones that serve no client:
+
+```bash run
+psql -c "SELECT pid, backend_type FROM pg_stat_activity WHERE backend_type <> 'client backend' ORDER BY pid"
+```
 
 ```text
-gridpay=# SELECT pid, backend_type FROM pg_stat_activity
-gridpay-#  WHERE backend_type <> 'client backend' ORDER BY pid;
- pid |         backend_type
+ pid |         backend_type         
 -----+------------------------------
-  71 | io worker
-  72 | io worker
-  73 | checkpointer
-  74 | background writer
-  76 | walwriter
-  77 | autovacuum launcher
-  78 | logical replication launcher
+ 190 | io worker
+ 191 | io worker
+ 192 | checkpointer
+ 193 | background writer
+ 195 | walwriter
+ 196 | autovacuum launcher
+ 197 | logical replication launcher
 (7 rows)
 ```
 
@@ -140,34 +169,43 @@ incident. The columns that matter most:
 | `application_name` | the name the client gave itself (`recharge-api`, `statement-export`, `psql`) |
 | `state` | `active` (running a query now), `idle` (connected, waiting for work), `idle in transaction` (inside an unfinished transaction, chapter 12) |
 | `query_start` | when the current query (or the last one, if idle) started |
-| `wait_event_type`, `wait_event` | what an active query is waiting for, if anything: a lock, the disk, the client, a timer |
+| `wait_event_type`, `wait_event` | what the session is waiting for, if anything: a lock, the disk, a timer, or the client's next query (`ClientRead`) |
 | `query` | the text of the current or last query |
 
-`sessions.sql`, in this chapter's folder, lists the sessions on `gridpay` with how long each query has run. Captured
-right after the chapter opened:
+`sessions.sql`, in this chapter's folder, lists the sessions on `gridpay`, with how long each active query has run. Go
+to the folder once, then run it:
+
+```bash run
+cd /workspace/01-on-call
+psql -f sessions.sql
+```
 
 ```text
-$ cd 01-on-call
-$ psql -f sessions.sql
- pid | application_name | state  |   running_for   |                       query
------+------------------+--------+-----------------+----------------------------------------------------
- 244 | statement-export | active | 00:00:00.165774 | SELECT m.serial, sum(r.amount_paise) AS paid FROM
- 241 | recharge-api     | idle   |                 |
- 243 | meter-feed       | idle   |                 |
- 242 | meter-feed       | idle   |                 |
- 240 | recharge-api     | idle   |                 |
- ...
+ pid | application_name | state  | wait_event |   running_for   |                  query                   
+-----+------------------+--------+------------+-----------------+------------------------------------------
+ 222 | statement-export | active | PgSleep    | 00:00:12.681623 | SELECT m.serial, sum(r.amount_paise) AS 
+ 215 | recharge-api     | idle   | ClientRead |                 | 
+ 216 | recharge-api     | idle   | ClientRead |                 | 
+ 217 | recharge-api     | idle   | ClientRead |                 | 
+ 214 | recharge-api     | idle   | ClientRead |                 | 
+ 219 | recharge-api     | idle   | ClientRead |                 | 
+ 220 | meter-feed       | idle   | ClientRead |                 | 
+ 221 | meter-feed       | idle   | ClientRead |                 | 
+ 218 | recharge-api     | idle   | ClientRead |                 | 
 (9 rows)
 ```
 
 Read it like Nandini would:
 
-- Six `recharge-api` connections and two `meter-feed` ones, all `idle`. That is normal: applications keep a **pool**
-  of open connections ready, because opening one costs a new process each time.
+- Six `recharge-api` connections and two `meter-feed` ones, all `idle`: each waits for its client to send something
+  (`ClientRead`). That is normal: applications keep a **pool** of open connections ready, because opening one costs a
+  new process each time.
 - One `statement-export` connection is `active`. It builds the November statement for every meter. It started when
   this chapter opened (so it shows seconds, not the alert's 41 minutes), and it will run for hours. Its
   `wait_event` is `PgSleep`: in this lab the export's slowness is made with `pg_sleep`, so that it costs your machine
   nothing. A real runaway query would be burning a CPU, and slowing every recharge with it.
+- `running_for` is filled only for active sessions. For an idle one, `query_start` is when its *last* query began, so
+  the difference would keep growing although nothing runs. Many real dashboards make that mistake.
 :::
 
 :::step{type=concept title="Cancel or terminate"}
@@ -178,18 +216,52 @@ Postgres gives you two ways to stop another session's work, both functions you c
 | `pg_cancel_backend(pid)` | stops the **query** that is running; the session stays connected | `ERROR: canceling statement due to user request` |
 | `pg_terminate_backend(pid)` | ends the whole **session**: its process exits, its open transaction is rolled back | `FATAL: terminating connection due to administrator command` |
 
-Both captured on the lab, on two `SELECT pg_sleep(600)` sessions started for the test:
+Try both on a harmless session of your own first. This starts a second psql in the background (the `&` at the end of the
+line), names it `practice`, and gives it a query that only sleeps. A second later you cancel that query, and `wait`
+waits until the background psql has ended:
+
+```bash run
+PGAPPNAME=practice psql -c "SELECT pg_sleep(600)" &
+sleep 1
+psql -c "SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE application_name = 'practice'"
+wait $!
+```
 
 ```text
---- cancel:
+ pg_cancel_backend 
+-------------------
+ t
+(1 row)
+
 ERROR:  canceling statement due to user request
---- terminate:
+```
+
+`t` means the signal was sent. The practice session got an error for its query, and its connection was still fine; it
+ended only because psql had nothing else to do. (Bash also prints a line of its own about its background job, such as
+`[1] 812`.) Now the same with terminate:
+
+```bash run
+PGAPPNAME=practice psql -c "SELECT pg_sleep(600)" &
+sleep 1
+psql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'practice'"
+wait $!
+```
+
+```text
+ pg_terminate_backend 
+----------------------
+ t
+(1 row)
+
 FATAL:  terminating connection due to administrator command
 server closed the connection unexpectedly
 	This probably means the server terminated abnormally
 	before or while processing the request.
 connection to server was lost
 ```
+
+This time the connection itself is gone. An application sees that as a failure of the network or the server, and most
+applications answer it by connecting again.
 
 Under the hood, cancel sends the backend the signal SIGINT and terminate sends SIGTERM (Linux on call, chapter 8).
 Only a superuser, the session's own user, or a member of the role `pg_signal_backend` may do either.
@@ -203,38 +275,54 @@ session that sits `idle in transaction` holding locks (chapter 12), because it h
 The export job is written like many job runners: when its query is cancelled, it stops; when its connection is lost,
 it assumes a network glitch, reconnects and starts again. What happens if you terminate its session?
 :::
-- [ ] The export stops for good
-- [x] Three seconds later it reconnects and starts the same hours-long query again from the beginning
-- [ ] Postgres refuses: you cannot terminate a running query
+- [ ] The export stops for good, because its connection is gone
+- [x] Three seconds later it is back, running the same query from the start
+- [ ] Nothing: Postgres does not end a session while its query is still running
 :::explain
 We tried it: `pg_stat_activity` showed `statement-export` back, `active`, on a new connection (a new `pid` and a later
 `backend_start`). Terminating looked like a network glitch to the job. Cancelling told it clearly to stop.
 :::
 :::
 
-:::step{type=task task=find_sessions title="Your turn: stop the runaway export" file="01-on-call/sessions.sql" line="12-14"}
-Stop the export's query, and only its query.
+:::step{type=task task=find_sessions title="Your turn: stop the runaway export" file="01-on-call/sessions.sql" line="13-15"}
+Stop the export's query, and only its query. At the end:
 
-Step by step:
+- `statement-export` is still connected, with the same `pid` as now, and its state is `idle`;
+- nothing else was touched: six `recharge-api` and two `meter-feed` sessions, as before.
 
-1. In the `01-on-call` folder, run `psql -f sessions.sql` and find the `statement-export` row that is `active`.
-   Note its `pid`.
-2. Open `psql` and cancel it: `SELECT pg_cancel_backend(244);` with your pid. It answers `t` (true): the signal was
-   sent.
-3. Run `psql -f sessions.sql` again. The export is still connected, now `idle`, and its last query is still shown:
+Run `psql -f sessions.sql` in `/workspace/01-on-call`, find the row that is `active`, and note its `pid`. Then decide which
+of the two functions fits this job, and call it for that session: by its number, or by its name, as you did with the
+practice session. **Runbooks**, the team's written instructions for incidents, use the name: a number copied from last
+month's notes belongs to somebody else tonight.
+
+Run `psql -f sessions.sql` again. Before and after, captured in one go:
 
 ```text
- pid | application_name | state |                  query
------+------------------+-------+------------------------------------------
- 120 | statement-export | idle  | SELECT m.serial, sum(r.amount_paise) AS
+ pid | application_name | state  | wait_event |   running_for   |                  query                   
+-----+------------------+--------+------------+-----------------+------------------------------------------
+ 222 | statement-export | active | PgSleep    | 00:01:20.722982 | SELECT m.serial, sum(r.amount_paise) AS 
 ```
 
-You can also write the cancel so it finds the pid itself, which is how runbooks (the team's written instructions for
-incidents) usually put it:
-`SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE application_name = 'statement-export' AND state = 'active';`
+```text
+ pid | application_name | state | wait_event | running_for |                  query                   
+-----+------------------+-------+------------+-------------+------------------------------------------
+ 222 | statement-export | idle  | ClientRead |             | SELECT m.serial, sum(r.amount_paise) AS 
+```
 
-The usual slip: **reaching for `pg_terminate_backend`.** The job reconnects and starts again, and Check says so. If
-that happens, cancel the new query: the export then stops.
+The same `pid`, so it is the same session, and it waits for its client. The `query` column still shows its last query;
+only `state` tells you that it no longer runs.
+
+The usual slip: **reaching for `pg_terminate_backend`.** We tried it. For three seconds the export was gone from the list,
+and then:
+
+```text
+ pid | application_name | state  | wait_event |   running_for   |                  query                   
+-----+------------------+--------+------------+-----------------+------------------------------------------
+ 277 | statement-export | active | PgSleep    | 00:00:00.999969 | SELECT m.serial, sum(r.amount_paise) AS 
+```
+
+A new `pid`, and hours of work begun again. If that happens to you, Check says so: stop the new query the gentle way,
+and the export stays quiet.
 
 Press **Check**.
 :::
@@ -252,62 +340,98 @@ Every table and every index is stored in files on the database server, and Postg
 | `pg_size_pretty(bytes)` | turns a number of bytes into text such as `13 MB` |
 | `pg_database_size('gridpay')` | the whole database |
 
-Where do the tables come from? Postgres describes itself in **system catalogs**, ordinary tables you can query. The
-catalog **`pg_class`** has one row per table, index, view and sequence: `relname` is the name, `relkind` the kind
-(`'r'` for an ordinary table, `'i'` for an index), and `oid` its internal id, which the size functions accept.
-`relnamespace = 'public'::regnamespace` keeps the tables of the `public` schema, where Gridpay's live.
+For one table:
 
-```text
-gridpay=# SELECT pg_size_pretty(pg_relation_size('recharges')), pg_relation_size('recharges') AS bytes;
- pg_size_pretty |  bytes
-----------------+----------
- 13 MB          | 13959168
+```bash run
+psql -c "SELECT pg_size_pretty(pg_relation_size('recharges')), pg_relation_size('recharges') AS bytes"
 ```
 
-`\dt+` showed 13 MB for `recharges` too: it counts the table without its indexes. The primary key's index adds another
-4408 kB, which only the total shows.
-:::
+```text
+ pg_size_pretty |  bytes   
+----------------+----------
+ 13 MB          | 13959168
+(1 row)
+```
 
-:::step{type=task task=size_report title="Your turn: the size report" file="01-on-call/sizes.sql" line="3-6"}
-Write the report in `sizes.sql`: one row per table, biggest first.
+For a list, you need the names from somewhere. Postgres describes itself in **system catalogs**, ordinary tables you can
+query. The catalog **`pg_class`** has one row per table, index, view and sequence: `relname` is the name, `relkind` the
+kind (`'r'` for an ordinary table, `'i'` for an index), and `oid` its internal id, which the size functions accept.
+`relnamespace` is the id of the schema it lives in. Gridpay's tables are in the schema `public`, and
+`'public'::regnamespace` turns that name into the id: `::` converts a value to another type, and the types whose names
+start with `reg` convert between a name and its id.
 
-Step by step:
+Here is a report of the **indexes**, the biggest first:
 
-1. Below the TODO, `SELECT relname AS table_name,` and three sizes, each through `pg_size_pretty(...)`:
-   `pg_relation_size(oid) AS table_size`, `pg_indexes_size(oid) AS indexes_size`,
-   `pg_total_relation_size(oid) AS total_size`.
-2. `FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace`
-3. `ORDER BY pg_total_relation_size(oid) DESC;`
-4. Run it with `psql -f sizes.sql`:
+```bash run
+psql -c "SELECT relname AS index_name, pg_size_pretty(pg_relation_size(oid)) AS size
+  FROM pg_class WHERE relkind = 'i' AND relnamespace = 'public'::regnamespace
+  ORDER BY pg_relation_size(oid) DESC"
+```
 
 ```text
- table_name | table_size | indexes_size | total_size
+    index_name     |  size   
+-------------------+---------
+ recharges_pkey    | 4408 kB
+ meters_serial_key | 1552 kB
+ meters_pkey       | 1112 kB
+ consumers_pkey    | 1112 kB
+ wallets_pkey      | 1112 kB
+ circles_name_key  | 16 kB
+ circles_pkey      | 16 kB
+(7 rows)
+```
+
+Look at the last line of the query: it orders by the number of bytes, not by the column `size`. With `ORDER BY size DESC`
+we got this:
+
+```text
+    index_name     |  size   
+-------------------+---------
+ recharges_pkey    | 4408 kB
+ circles_name_key  | 16 kB
+ circles_pkey      | 16 kB
+ meters_serial_key | 1552 kB
+ meters_pkey       | 1112 kB
+ consumers_pkey    | 1112 kB
+ wallets_pkey      | 1112 kB
+(7 rows)
+```
+
+`pg_size_pretty` returns text, and text is compared character by character: `16 kB` and `1552 kB` both start with `1`, then
+`6` is higher than `5`, so `16 kB` counts as the bigger one. Sort by the number, print the text.
+:::
+
+:::step{type=task task=size_report title="Your turn: the size report" file="01-on-call/sizes.sql" line="3-5"}
+Nandini wants the **tables**. Write the query in `sizes.sql`, below the TODO: one row per table of Gridpay, the biggest
+first by its total size, with these four columns:
+
+| Column | Holds |
+|---|---|
+| `table_name` | the table's name |
+| `table_size` | the table's own data |
+| `indexes_size` | all its indexes together |
+| `total_size` | everything |
+
+The index report above is your model; the functions are in the table before it. Make the sizes readable, and mind what you
+order by. Run it with `psql -f sizes.sql` in `/workspace/01-on-call`. It should print:
+
+```text
+ table_name | table_size | indexes_size | total_size 
 ------------+------------+--------------+------------
  recharges  | 13 MB      | 4408 kB      | 18 MB
  meters     | 3336 kB    | 2664 kB      | 6040 kB
  consumers  | 3336 kB    | 1112 kB      | 4488 kB
  wallets    | 2552 kB    | 1112 kB      | 3696 kB
- circles    | 8192 bytes | 32 kB        | 48 kB
+ circles    | 8192 bytes | 32 kB        | 80 kB
 (5 rows)
 ```
 
-(Your sizes may differ by a few kB from run to run.) `meters` has more index than `consumers` because it has two: the primary key and the unique `serial`. A table of five
-rows still takes 8192 bytes, one **page**; chapter 2 explains why.
+`meters` has more index than `consumers` because it has two: the primary key and the unique `serial`. A table of five
+rows still takes 8192 bytes, one **page**; chapter 2 explains why. And 8 kB and 32 kB do not add up to 80 kB: the total
+also counts three small helper files, which chapter 2 names.
 
-The usual slip: **`ORDER BY total_size DESC`**. That sorts the *text* `pg_size_pretty` made, letter by letter, and we
-got:
-
-```text
- table_name | table_size | indexes_size | total_size
-------------+------------+--------------+------------
- meters     | 3336 kB    | 2664 kB      | 6040 kB
- circles    | 8192 bytes | 32 kB        | 48 kB
- consumers  | 3336 kB    | 1112 kB      | 4488 kB
- wallets    | 2552 kB    | 1112 kB      | 3688 kB
- recharges  | 13 MB      | 4408 kB      | 18 MB
-```
-
-`'6040 kB'` comes before `'18 MB'` because `6` comes after `1`. Order by the number.
+If `circles`, the smallest, comes out first, your query sorts the text (`8` is the highest first character in the
+column).
 
 Press **Check**. It runs your file read-only and compares it with the real sizes.
 :::
@@ -316,7 +440,7 @@ Press **Check**. It runs your file read-only and compares it with the real sizes
 Postgres began as a research project. In the 1970s, Michael Stonebraker and his colleagues at the University of
 California, Berkeley built **Ingres**, one of the first relational databases. In 1986 Stonebraker started its
 successor, **POSTGRES** ("post-Ingres"), to try new ideas: user-defined types, rules, and a storage system that never
-overwrote data in place, the root of the row versions you will meet in chapter 11.
+overwrote data in place, the root of the row versions you will meet in chapter 2.
 
 :::photo{src="/lesson-images/postgres/stonebraker.webp" alt="Michael Stonebraker, smiling, in a red shirt, after giving a talk" credit="Dcoetzee" license="CC0" source="https://commons.wikimedia.org/wiki/File%3AMichael_Stonebraker_2.jpg"}
 Michael Stonebraker after a talk at UC Berkeley. He received the Turing Award, computing's highest prize, in 2014.
@@ -341,9 +465,9 @@ Postgres.
 :::question
 Why does every application keep a pool of idle connections instead of connecting for each query?
 :::
-- [ ] Postgres forbids closing connections
-- [x] Each new connection costs a whole new server process; reusing open ones is much faster
-- [ ] Idle connections make queries more correct
+- [ ] An idle connection keeps the last page's results in memory for the next query
+- [ ] Closing a connection would undo the changes that it has just committed
+- [x] Opening one costs the server a new process, which takes longer than a simple query
 :::explain
 Starting a backend process and checking the password takes milliseconds, far longer than a simple query. Chapter 15
 measures it, and shows what happens when pools grow too big.
@@ -354,12 +478,12 @@ measures it, and shows what happens when pools grow too big.
 :::question
 A session is `idle in transaction` and holds locks that block recharges. Which function frees them?
 :::
-- [ ] `pg_cancel_backend`: it is always the right first step
-- [x] `pg_terminate_backend`: there is no running query to cancel, and ending the session rolls its transaction back
-- [ ] Neither: wait for it to finish
+- [x] `pg_terminate_backend`: ending the session rolls its transaction back
+- [ ] `pg_cancel_backend`: it ends whatever the session is doing, and is the gentler of the two
+- [ ] Neither: an idle session gives its locks back by itself after a short while
 :::explain
-Cancel stops a running query. An idle session runs nothing, so cancel does nothing; terminating ends the session and
-releases its locks. Chapter 12 is that night.
+Cancel stops a running query, and this session runs none, so cancel changes nothing. Its locks stay until its
+transaction ends, which can take for ever. Chapter 12 is that night.
 :::
 :::
 
@@ -372,8 +496,9 @@ deadlocks, temporary files. Two snapshots a minute apart show what changed.
 **`pg_stat_progress_*`** views show long operations as they run: `pg_stat_progress_vacuum`,
 `pg_stat_progress_create_index`, `pg_stat_progress_copy`.
 
-**`log_min_duration_statement`** writes every query slower than a threshold to the server log, the usual source of
-alerts like tonight's.
+**`log_min_duration_statement`** writes every statement that took longer than a threshold to the server log, once it has
+finished. It finds slow queries after the fact. Tonight's alert was about a query that was still running, and that kind
+comes from a monitor that reads `pg_stat_activity` every minute or so.
 
 **Your own query.** `pg_backend_pid()` is your own session's pid; filtering it out (`pid <> pg_backend_pid()`), as
 `sessions.sql` does, keeps your own query out of the list.
@@ -386,7 +511,7 @@ You can now:
 - explain Postgres's process-per-connection design, shared buffers and the background processes;
 - read `pg_stat_activity`: who is connected, what each session is doing, for how long, and what it waits for;
 - choose between `pg_cancel_backend` (the query) and `pg_terminate_backend` (the session);
-- measure tables and indexes with the size functions and the `pg_class` catalog, ordering by numbers, not text.
+- measure tables and indexes with the size functions and the `pg_class` catalog, ordering by the number, not by its text.
 
 Next, chapter 2: what is inside a table, page by page.
 :::

@@ -5,5 +5,5 @@ WHERE backend_type = 'client backend'
 GROUP BY 1, 2, 3
 ORDER BY 4 DESC;
 
--- TODO (task conn_limit): the report tool may never again hold more than 5 connections: give the reports role a
---   connection limit of 5, then end its sessions (the tool reconnects with at most 5).
+-- TODO (task conn_limit): the report tool, which signs in as reports, may never again hold more than 5 connections; and
+--   the ones it holds now are ended, so that their places are free today.

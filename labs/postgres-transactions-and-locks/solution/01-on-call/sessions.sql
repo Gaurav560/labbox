@@ -3,8 +3,9 @@
 SELECT pid,
        application_name,
        state,
-       now() - query_start AS running_for,
-       left(query, 50)     AS query
+       wait_event,
+       CASE WHEN state = 'active' THEN now() - query_start END AS running_for,
+       left(query, 40)     AS query
 FROM pg_stat_activity
 WHERE datname = 'gridpay' AND pid <> pg_backend_pid()
 ORDER BY query_start;

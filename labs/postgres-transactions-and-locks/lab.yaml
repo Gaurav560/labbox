@@ -42,7 +42,7 @@ before_you_start:
     why: You run psql and Postgres's own tools in a terminal, and Part 4 starts a second Postgres server yourself.
     lab: linux-on-call
     where: chapters 2 to 4 and 8 (Files to Pipes, Processes and signals)
-image: labbox/postgres-transactions-and-locks:v2
+image: labbox/postgres-transactions-and-locks:v3
 resources: s
 # The chapters share one Gridpay database, which each chapter's setup rebuilds for its own incident: coming back to a
 # chapter sets it up again (your files are kept).
@@ -51,7 +51,8 @@ workspace:
   mount_path: /workspace
   shell: /bin/bash
   network: lab
-  env: { PGHOST: db, PGUSER: postgres, PGPASSWORD: labpass, PGDATABASE: gridpay }
+  # PAGER: cat keeps long psql results from opening less, which would take what the learner types next as its own keys.
+  env: { PGHOST: db, PGUSER: postgres, PGPASSWORD: labpass, PGDATABASE: gridpay, PAGER: cat }
 services:
   - name: db
     image: postgres:19
@@ -68,7 +69,7 @@ services:
     ready: [pg_isready, -h, 127.0.0.1, -U, postgres]
 check:
   mode: live
-  image: labbox/postgres-transactions-and-locks:v2
+  image: labbox/postgres-transactions-and-locks:v3
   command: ["bash", "/check/tests/run_checks.sh"]
   mount_workspace: ro
   timeout_seconds: 120
@@ -80,6 +81,7 @@ chapters:
     part: How Postgres works
     folder: 01-on-call
     setup: [bash, /lab/setup/chapter.sh, "01"]
+    setup_every_start: true  # the incident is made of running sessions, which end when the machine stops
     tasks:
       - id: find_sessions
         title: "Stop the runaway export, gently"
@@ -120,7 +122,7 @@ chapters:
         hints:
           - "The firmware reports live in the diagnostics column of meters, mostly in its TOAST table."
           - "Dropping a column only marks it as dropped; the old values stay until the rows are rewritten."
-          - "After ALTER TABLE ... DROP COLUMN, VACUUM FULL meters writes a new copy without them."
+          - "After ALTER TABLE ... DROP COLUMN, REPACK writes a new copy of meters without them (older servers call it VACUUM FULL)."
         examples:
           - call: "psql -f reclaim.sql"
             gives: "3336 kB | 0 bytes | 6008 kB"
@@ -213,12 +215,12 @@ chapters:
       - id: fix_estimate
         title: "stats.sql: the planner learns feeders and substations"
         hints:
-          - "outage.sql's plan expects 12 meters and finds 250: the planner multiplies the two conditions as if unrelated."
+          - "outage.sql's plan expects about 12 meters and finds 250: the planner multiplies the two conditions as if unrelated."
           - "Extended statistics of the kind dependencies, on the two columns of meters, describe a column that determines another."
           - "CREATE STATISTICS ... (dependencies) ON substation_id, feeder_id FROM meters, then ANALYZE meters to fill it."
         examples:
           - call: "psql -f outage.sql"
-            gives: "rows=249 ... actual rows=250"
+            gives: "rows=250 ... actual rows=250.00"
       - id: join_plan
         title: "last_recharge.sql: read recharges once"
         hints:
@@ -243,7 +245,7 @@ chapters:
           - "Index created_at (newest first) on recharges, with WHERE status = 'failed'; drop any full index you made on status."
         examples:
           - call: "psql -f refunds.sql"
-            gives: "Index Scan Backward using recharges_failed_idx ... 0.035 ms"
+            gives: "Index Scan using recharges_failed_idx ... 0.042 ms"
       - id: brin_readings
         title: "a BRIN index for the hourly grid load"
         hints:
@@ -252,7 +254,7 @@ chapters:
           - "CREATE INDEX ... ON readings USING brin (read_at); a B-tree would be 20 MB and is not what Check wants."
         examples:
           - call: "psql -f grid_load.sql"
-            gives: "Bitmap Index Scan on readings_read_at_brin ... 0.753 ms"
+            gives: "Bitmap Index Scan on readings_read_at_brin ... about 1 ms"
   - id: top-queries
     title: Finding the worst query
     file: chapters/08-top-queries.md
@@ -268,7 +270,7 @@ chapters:
           - "Order by total_exec_time, the most first, and keep five rows."
         examples:
           - call: "psql -f top.sql"
-            gives: "20000 | 281 | 0.014 | 56.5 | SELECT id, amount_paise, ..."
+            gives: "20000 | 587 | 0.029 | 56.6 | SELECT id, amount_paise, ..."
       - id: fix_n_plus_1
         title: "low_balance.sql: one query for the page"
         hints:
@@ -277,7 +279,7 @@ chapters:
           - "Four columns (serial, name, phone, balance_paise), circle_id 3, ordered by serial."
         examples:
           - call: "python3 page.py"
-            gives: "249 meters under ₹50 in Satara: 1 queries, 6 ms"
+            gives: "249 meters under ₹50 in Satara: 1 queries, 7 ms"
   - id: partitioning
     title: A billion readings
     file: chapters/09-partitioning.md
@@ -293,7 +295,7 @@ chapters:
           - "Copy the rows with INSERT ... SELECT, add the BRIN index on the new table, then swap the two names in one transaction."
         examples:
           - call: "psql -f hour.sql"
-            gives: "Bitmap Heap Scan on readings_2026_11 ... 1.493 ms"
+            gives: "Bitmap Heap Scan on readings_2026_11 ... 1.596 ms"
       - id: drop_old
         title: "retention.sql: September leaves in milliseconds"
         hints:
@@ -362,6 +364,7 @@ chapters:
     minutes: 50
     folder: 12-recharges-frozen
     setup: [bash, /lab/setup/chapter.sh, "12"]
+    setup_every_start: true  # the incident is made of running sessions, which end when the machine stops
     tasks:
       - id: kill_blocker
         title: "Unfreeze the recharges"
@@ -394,7 +397,7 @@ chapters:
         title: "deadlock.sql: which two wallets?"
         hints:
           - "The server log is a file a superuser can read from SQL with pg_read_file('log/postgresql.log')."
-          - "regexp_split_to_table(..., E'\\n') gives one row per line; look for 'deadlock detected' and the Process lines below it."
+          - "The log query in the step before keeps the lines with ERROR. Change what comes after ~ so that it keeps the lines that name a settle call."
           - "Each Process line shows a settle(...) call; answer with the two meter ids it names, smaller first."
         examples:
           - call: "psql -f deadlock.sql"
@@ -404,7 +407,7 @@ chapters:
         hints:
           - "Two workers settling the same pair in opposite directions lock the two rows in opposite orders."
           - "Lock both rows before changing either, in a fixed order that does not depend on the direction of the money."
-          - "PERFORM 1 FROM wallets WHERE meter_id IN (p_from, p_to) ORDER BY meter_id FOR UPDATE, before the two UPDATEs."
+          - "One PERFORM over wallets for both meter ids, with ORDER BY meter_id and FOR UPDATE at its end, before the first UPDATE."
         examples:
           - call: "two crossing SELECT settle(...) calls"
             gives: "both finish; one waits about half a second"
@@ -414,6 +417,7 @@ chapters:
     minutes: 55
     folder: 14-vacuum
     setup: [bash, /lab/setup/chapter.sh, "14"]
+    setup_every_start: true  # the incident is made of running sessions, which end when the machine stops
     tasks:
       - id: find_bloat
         title: "bloat.sql: which tables carry dead versions?"
@@ -439,6 +443,7 @@ chapters:
     minutes: 55
     folder: 15-connections
     setup: [bash, /lab/setup/chapter.sh, "15"]
+    setup_every_start: true  # the incident is made of running sessions, which end when the machine stops
     tasks:
       - id: conn_limit
         title: "limits.sql: the report tool gets five"
@@ -474,7 +479,7 @@ chapters:
           - "Name the file gridpay.dump and the new database gridpay_restore, then run compare.sql in both."
         examples:
           - call: "psql -d gridpay_restore -f compare.sql"
-            gives: "1000000 | 50000 | 3747317905 (the same as gridpay)"
+            gives: "5 | 50000 | 50000 | 1000000 | 50000 | 3747317905 (the same as gridpay)"
       - id: restore_check
         title: "nightly_backup.sh: test last night's backup, fix the script"
         hints:
@@ -505,7 +510,7 @@ chapters:
         hints:
           - "After night.sql, close the current WAL segment so the DELETE is archived, and note the time of 'before bulk fix'."
           - "A copy of base/ with restore_command, recovery_target_time and recovery.signal, started on port 5433, replays and stops."
-          - "Copy the recovered wallets back with pg_dump --data-only --table=wallets from port 5433 into gridpay."
+          - "When pg_is_in_recovery() says f on port 5433, copy the rows back with pg_dump --data-only --table=wallets from there into gridpay."
         examples:
           - call: "psql -c 'SELECT count(*), sum(balance_paise) FROM wallets'"
             gives: "50000 | the total the support log recorded"
@@ -558,13 +563,14 @@ chapters:
           - "With row-level security on, a role with no policy sees nothing: give recharge_api and auditor policies that see every row."
         examples:
           - call: "psql -f whoami.sql"
-            gives: "circle_satara 7414, circle_kolhapur 7599, recharge_api 50000"
+            gives: "circle_satara 7414, circle_kolhapur 7599, recharge_api 50000, auditor 50000"
   - id: capstone
     title: "Capstone: the 2 a.m. incident"
     file: chapters/20-capstone.md
     minutes: 60
     folder: 20-capstone
     setup: [bash, /lab/setup/chapter.sh, "20", "1000000"]
+    setup_every_start: true  # the incident is made of running sessions, which end when the machine stops
     tasks:
       - id: capstone_fix
         title: "fix.sql: restore service"

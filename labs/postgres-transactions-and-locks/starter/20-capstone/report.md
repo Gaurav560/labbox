@@ -2,11 +2,11 @@
 
 ## Timeline
 
-TODO: what happened when, from the first alert to the fix (times, what you saw, what you did).
+TODO: what happened when, from the first alert to the fix: clock times, what you saw, what you did.
 
 ## Cause
 
-TODO: the two causes, and how you found each one (which view, which plan).
+TODO: the two causes (one holds a row, one makes a query slow), and how you found each one: which view, which plan.
 
 ## Fix
 

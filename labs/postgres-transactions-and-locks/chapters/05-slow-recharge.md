@@ -19,10 +19,14 @@ find why the morning report ignores an index that exists, and fix the query.
 Before running a query, Postgres's **planner** considers ways to run it and picks the one it estimates cheapest: the
 **plan**. `EXPLAIN` shows the plan; `EXPLAIN ANALYZE` also runs the query and shows what really happened; `BUFFERS`
 adds how many pages each step touched. `history.sql` runs the History tab's query for meter 4242, which has 16
-recharges among a million. Captured:
+recharges among a million:
+
+```bash run
+cd /workspace/05-slow-recharge
+psql -f history.sql
+```
 
 ```text
-$ psql -f history.sql
                                                         QUERY PLAN
 --------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=21021.46..21021.51 rows=20 width=32) (actual time=17.330..17.331 rows=16.00 loops=1)
@@ -52,7 +56,9 @@ A plan is a tree, read **from the innermost line outwards**: each `->` node feed
 - **`Buffers: shared hit=8521`**: pages found in shared buffers. `read=` would count pages read from disk. 8,521 pages
   is the whole table (chapter 2: about 117 recharges per page).
 
-17 ms does not sound slow. It is 8,521 pages of work for 16 rows, and it is done for every tap on History.
+17 ms does not sound slow. It is 8,521 pages of work for 16 rows, and it is done for every tap on History. (Your
+milliseconds depend on the machine, and change from run to run. The rows and the pages do not. Your plan also has a
+line `Planning:` with the pages the planner itself read; that is not the query's work.)
 :::
 
 :::step{type=predict title="Guess first"}
@@ -60,9 +66,9 @@ A plan is a tree, read **from the innermost line outwards**: each `->` node feed
 At 19:30, eight app servers ask for History pages at the same time, as fast as they can. One query takes 17 ms of CPU.
 How many History pages per second can Gridpay's one-CPU database serve?
 :::
-- [ ] About 470: eight times 1000 / 17
-- [x] About 45: the eight queries share one CPU, so they queue, and each waits for the others
-- [ ] Thousands: the table is in memory
+- [ ] About 470: eight times what one of them gets alone
+- [ ] Thousands: the whole table is already in memory
+- [x] About 45: all eight share the one CPU, and queue for it
 :::explain
 Measured with pgbench, 8 connections for 10 seconds: `tps = 45.6`, `latency average = 175.286 ms`. One CPU does 1000 /
 17 ≈ 59 full-table scans a second at best, and the History tab asked for more. Every other query queued behind them,
@@ -114,88 +120,199 @@ Indexes are not free. This one is 30 MB, next to a 67 MB table, and every new re
 
 :::step{type=concept title="Building an index on a live table"}
 A plain `CREATE INDEX` takes a **SHARE** lock on the table while it builds: reads continue, but every INSERT, UPDATE
-and DELETE waits. We caught it by keeping a build's transaction open for a few seconds:
+and DELETE waits. Watch it on another table, `wallets`. The first command builds an index and then keeps its transaction
+open for five seconds, as a build on a much bigger table would take; the second is a recharge that comes in meanwhile;
+the third looks at both:
 
-```text
- pid | application_name |        state        | wait_event_type | wait_event | blocked_by |                  query
------+------------------+---------------------+-----------------+------------+------------+------------------------------------------
- 229 | index-builder    | idle in transaction | Client          | ClientRead | {}         | CREATE INDEX demo_idx ON recharges (mete
- 230 | recharge-api     | active              | Lock            | relation   | {229}      | INSERT INTO recharges (meter_id, amount_
-
- pid |       mode       | granted
------+------------------+---------
- 229 | ShareLock        | t
- 230 | RowExclusiveLock | f
+```bash run
+PGAPPNAME=index-builder psql -q -c "BEGIN; CREATE INDEX demo_idx ON wallets (balance_paise); SELECT pg_sleep(5); ROLLBACK;" > /dev/null &
+BUILD=$!
+sleep 1
+PGAPPNAME=recharge-api psql -c '\timing on' -c "UPDATE wallets SET updated_at = now() WHERE meter_id = 4242" &
+RECHARGE=$!
+sleep 1
+psql -c "SELECT pid, application_name, state, wait_event_type, wait_event, pg_blocking_pids(pid) AS blocked_by, left(query, 40) AS query
+         FROM pg_stat_activity WHERE application_name IN ('index-builder', 'recharge-api')"
+wait $BUILD $RECHARGE
 ```
 
-The recharge waits (`granted f`) for as long as the build runs: 275 ms here, half an hour on a table of a few
-hundred million rows. On Friday evening that is half an hour without recharges.
+```text
+Timing is on.
+ pid | application_name | state  | wait_event_type | wait_event | blocked_by |                  query                   
+-----+------------------+--------+-----------------+------------+------------+------------------------------------------
+ 231 | index-builder    | active | Timeout         | PgSleep    | {}         | BEGIN; CREATE INDEX demo_idx ON wallets 
+ 232 | recharge-api     | active | Lock            | relation   | {231}      | UPDATE wallets SET updated_at = now() WH
+(2 rows)
+
+UPDATE 1
+Time: 4019.126 ms (00:04.019)
+```
+
+An update of one row took four seconds, all of them spent waiting (`wait_event_type` is `Lock`, `blocked_by` names the
+index builder). On `recharges`, a build takes 275 ms here, and half an hour on a table of a few hundred million rows. On
+Friday evening that is half an hour without recharges.
 
 **`CREATE INDEX CONCURRENTLY`** builds without blocking writes. It scans the table twice and waits for older
-transactions to finish, so it is slower (370 ms here instead of 275), and it has two rules: it cannot run inside a
-transaction block (`BEGIN ... COMMIT`), and if it fails (a duplicate in a unique index, a cancel), it leaves an index
-marked **INVALID**, which costs on every write and helps no query. Drop it and try again.
+transactions to finish, so it is slower (370 ms on `recharges` instead of 275), and it has two rules: it cannot run
+inside a transaction block (`BEGIN ... COMMIT`), and if it fails (a duplicate in a unique index, a cancel), it leaves an
+index marked **INVALID**, which costs on every write and helps no query. Drop it and try again. On `wallets`, for a list
+of the emptiest ones:
+
+```bash run
+psql -c '\timing on' -c "CREATE INDEX CONCURRENTLY wallets_balance_idx ON wallets (balance_paise)"
+psql -c "EXPLAIN SELECT meter_id, balance_paise FROM wallets WHERE balance_paise < 1000 ORDER BY balance_paise LIMIT 10"
+psql -c "DROP INDEX CONCURRENTLY wallets_balance_idx"
+```
+
+```text
+Timing is on.
+CREATE INDEX
+Time: 106.649 ms
+                                          QUERY PLAN                                          
+----------------------------------------------------------------------------------------------
+ Limit  (cost=0.29..26.74 rows=10 width=12)
+   ->  Index Scan using wallets_balance_idx on wallets  (cost=0.29..894.20 rows=338 width=12)
+         Index Cond: (balance_paise < 1000)
+(3 rows)
+
+DROP INDEX
+```
+
+One index did two jobs here: it found the wallets under 1000 paise, and gave them back in order of balance. The query has
+an `ORDER BY`, and the plan has no `Sort`.
 :::
 
 :::step{type=task task=add_index title="Your turn: fix the History tab" file="05-slow-recharge/index.sql" line="3-4"}
-Create the index the History tab needs, without blocking recharges.
+It is Friday evening, and Gridpay is open. Write one statement in `index.sql` that builds the index the History tab needs:
 
-Step by step:
+- it finds one meter's recharges without reading the table;
+- it has them in the page's order already, newest first, so the plan needs no `Sort`;
+- while it is being built, recharges keep flowing.
 
-1. In `index.sql`, below the TODO:
-   `CREATE INDEX CONCURRENTLY recharges_meter_created_idx ON recharges (meter_id, created_at DESC);`
-2. Run `psql -f index.sql`, then `psql -f history.sql` again: an `Index Scan using recharges_meter_created_idx`, no
-   Sort, under a millisecond.
-3. Look at your index: `\d recharges` lists it at the bottom; `\di+ recharges_meter_created_idx` shows its size.
+Run it with `psql -f index.sql` in `/workspace/05-slow-recharge`, then look at the plan again with `psql -f history.sql`. You
+want an `Index Scan`, about 19 pages instead of 8,524, and well under a millisecond. The columns were discussed two steps
+ago, the way to build on a live table in the last one. Any name will do; ours is `recharges_meter_created_idx`.
 
-The usual slips: **putting it inside `BEGIN; ... COMMIT;`** (Postgres refuses: `CREATE INDEX CONCURRENTLY cannot run
-inside a transaction block`), and **leaving an INVALID index behind** after a failed attempt. Check looks for both.
+Look at what you made: `psql -c '\d recharges'` lists the indexes at the bottom, and `psql -c '\di+ recharges*'` shows their
+sizes.
 
-Press **Check**. It runs the History query for three meters, including a busy commercial one, and wants an index scan
-under 5 ms. It also reports the time it measured.
+The usual slips: **a plain build** (it works, and stops every recharge while it runs), **an index that only finds the
+rows**, so that each page still sorts, **putting the statement between `BEGIN` and `COMMIT`** (Postgres refuses: `CREATE
+INDEX CONCURRENTLY cannot run inside a transaction block`), and **leaving an INVALID index behind** after a failed
+attempt. Check looks for all of them.
+
+Press **Check**. It runs the History query for three meters, including a busy commercial one, and wants each under 5 ms.
+It also reports the time it measured.
 :::
 
-:::step{type=concept title="When an index exists and is not used"}
+:::step{type=concept title="When an index exists and is not used" file="05-slow-recharge/daily.sql"}
 The morning report, `daily.sql`, adds up yesterday's successful recharges in India time. There *is* an index on
-`created_at`. The plan:
+`created_at`. Run the report, then ask for its plan: the second line puts `EXPLAIN (ANALYZE, BUFFERS)` in front of the
+file's query without changing the file.
+
+```bash run
+cd /workspace/05-slow-recharge
+psql -f daily.sql
+(echo "EXPLAIN (ANALYZE, BUFFERS)"; cat daily.sql) | psql
+```
 
 ```text
- Aggregate  (cost=28544.76..28544.77 rows=1 width=16) (actual time=180.616..180.617 rows=1.00 loops=1)
+ recharges | rupees  
+-----------+---------
+      5290 | 3029100
+(1 row)
+
+                                                           QUERY PLAN                                                           
+--------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=28544.78..28544.79 rows=1 width=16) (actual time=328.650..328.651 rows=1.00 loops=1)
    Buffers: shared hit=8521
-   ->  Seq Scan on recharges  (cost=0.00..28521.00 rows=4751 width=4) (actual time=80.139..180.511 rows=5290.00 loops=1)
+   ->  Seq Scan on recharges  (cost=0.00..28521.00 rows=4756 width=4) (actual time=326.439..328.449 rows=5290.00 loops=1)
          Filter: ((status = 'success'::text) AND (((created_at AT TIME ZONE 'Asia/Kolkata'::text))::date = '2026-11-27'::date))
          Rows Removed by Filter: 994710
- Execution Time: 180.635 ms
+         Buffers: shared hit=8521
+ Planning:
+   Buffers: shared hit=92
+ Planning Time: 0.311 ms
+ Execution Time: 328.703 ms
+(10 rows)
 ```
 
 The whole table again. The WHERE asks about `(created_at AT TIME ZONE 'Asia/Kolkata')::date`: not `created_at`, but
 a value computed from it. The index is sorted by `created_at`; it knows nothing about that computed value, so Postgres
-must compute it for every row. The rule: **to use an index on a column, compare the column itself**, here with a
-range:
+must compute it for every row. The rule: **to use an index on a column, compare the column itself.**
 
-```sql
-WHERE status = 'success'
-  AND created_at >= '2026-11-27 00:00+05:30'
-  AND created_at <  '2026-11-28 00:00+05:30'
+Here is the same mistake in another report, and its repair. The support desk asks how many recharges failed on Friday 20
+November between 19:00 and 20:00. With a computed hour:
+
+```bash run
+psql -c "EXPLAIN (ANALYZE, BUFFERS) SELECT count(*) AS failed FROM recharges WHERE status = 'failed'
+  AND date_trunc('hour', created_at AT TIME ZONE 'Asia/Kolkata') = '2026-11-20 19:00'"
 ```
 
-Same answer (5,290 recharges, ₹30,29,100), and now `Index Scan using recharges_created_at_idx`, 0.531 ms instead of
-181. Look at its `Index Cond`: Postgres turned your India times into the server's time zone,
-`'2026-11-26 18:30:00+00'`. The server runs in UTC, so a date written without an offset means UTC midnight, which is
-05:30 in India.
+```text
+                                                                                   QUERY PLAN                                                                                    
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=28521.49..28521.50 rows=1 width=8) (actual time=50.078..50.079 rows=1.00 loops=1)
+   Buffers: shared hit=8521
+   ->  Seq Scan on recharges  (cost=0.00..28521.00 rows=196 width=0) (actual time=47.353..50.069 rows=5.00 loops=1)
+         Filter: ((status = 'failed'::text) AND (date_trunc('hour'::text, (created_at AT TIME ZONE 'Asia/Kolkata'::text)) = '2026-11-20 19:00:00'::timestamp without time zone))
+         Rows Removed by Filter: 999995
+         Buffers: shared hit=8521
+ Planning:
+   Buffers: shared hit=108
+ Planning Time: 0.227 ms
+ Execution Time: 50.120 ms
+(10 rows)
+```
+
+An hour is also a **range**: everything from its first moment up to, but not including, the first moment of the next
+hour. Written that way, the column stands alone on its side of each comparison:
+
+```bash run
+psql -c "EXPLAIN (ANALYZE, BUFFERS) SELECT count(*) AS failed FROM recharges WHERE status = 'failed'
+  AND created_at >= '2026-11-20 19:00+05:30' AND created_at < '2026-11-20 20:00+05:30'"
+```
+
+```text
+                                                                           QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=14.67..14.68 rows=1 width=8) (actual time=0.042..0.043 rows=1.00 loops=1)
+   Buffers: shared hit=39
+   ->  Index Scan using recharges_created_at_idx on recharges  (cost=0.42..14.65 rows=9 width=0) (actual time=0.021..0.040 rows=5.00 loops=1)
+         Index Cond: ((created_at >= '2026-11-20 13:30:00+00'::timestamp with time zone) AND (created_at < '2026-11-20 14:30:00+00'::timestamp with time zone))
+         Filter: (status = 'failed'::text)
+         Rows Removed by Filter: 224
+         Index Searches: 1
+         Buffers: shared hit=39
+ Planning:
+   Buffers: shared hit=122
+ Planning Time: 0.275 ms
+ Execution Time: 0.077 ms
+(12 rows)
+```
+
+The same five recharges, from 39 pages instead of 8,521. Look at the `Index Cond`: Postgres turned your India times into the
+server's time zone, `'2026-11-20 13:30:00+00'`. The server runs in UTC, so a time written **without** an offset means
+UTC: `'2026-11-20 19:00'` would be half past midnight in India.
 :::
 
 :::step{type=task task=plan_read title="Your turn: the morning report" file="05-slow-recharge/daily.sql" line="3-4"}
-Rewrite the WHERE in `daily.sql` so the index can be used, with the same answer.
+Rewrite the WHERE of `daily.sql` so that the index on `created_at` can be used. The answer must stay exactly the same:
+yesterday, 27 November 2026, from midnight to midnight **in India**, successful recharges only.
 
-Step by step:
+Run it as before, first the report and then its plan:
 
-1. Add `EXPLAIN ANALYZE` in front of the query and run it: see the `Seq Scan` and the `Filter`. Take it off again.
-2. Replace the `::date = '2026-11-27'` line with the range from the step before.
-3. Run it: `5290 | 3029100`, as before. Then with `EXPLAIN ANALYZE`: an `Index Scan`.
+```bash
+cd /workspace/05-slow-recharge
+psql -f daily.sql
+(echo "EXPLAIN (ANALYZE, BUFFERS)"; cat daily.sql) | psql
+```
 
-The usual slip: **`created_at >= '2026-11-27' AND created_at < '2026-11-28'`**, without the offset. It is fast, and
-wrong: that is 27 November in UTC, from 05:30 to 05:30 India time, and it gives `4089 | 2367500`. Check catches it.
+The report still says `5290 | 3029100`. The plan has an `Index Scan using recharges_created_at_idx` and touches 624 pages
+instead of 8,521; ours took 1 ms instead of 329.
+
+The usual slip: **a range without the offset**. It is fast, and wrong: that is 27 November in UTC, from 05:30 to 05:30
+India time, and it gives `4089 | 2367500`. Check catches it.
 
 Press **Check**. It runs your file and reads its plan.
 :::
@@ -217,12 +334,13 @@ published in 1972 in the journal Acta Informatica. They never said what the B st
 :::question
 Which WHERE can use a B-tree index on `created_at`?
 :::
-- [ ] `WHERE date_trunc('day', created_at) = '2026-11-27'`
-- [x] `WHERE created_at >= '2026-11-27 00:00+05:30' AND created_at < '2026-11-28 00:00+05:30'`
-- [ ] `WHERE created_at::date = '2026-11-27'`
+- [x] `WHERE created_at >= now() - interval '1 hour'`
+- [ ] `WHERE date_trunc('hour', created_at) = '2026-11-27 19:00+05:30'`
+- [ ] `WHERE to_char(created_at, 'HH24') = '19'`
 :::explain
-Only a comparison of the column itself. Functions and casts of the column hide it from the index, unless you build an
-index on that very expression (chapter 7).
+Only a comparison of the column itself. The other side may be computed: `now() - interval '1 hour'` is worked out once,
+before the search. A function or a cast of the column hides it from the index, unless you build an index on that very
+expression (chapter 7).
 :::
 :::
 
@@ -230,12 +348,13 @@ index on that very expression (chapter 7).
 :::question
 Why did last week's clean-up wrongly think the meter_id index was unused?
 :::
-- [ ] B-tree indexes never count their scans
-- [x] Its scan counter (`idx_scan` in `pg_stat_user_indexes`) had been reset the day before, so it showed 0
-- [ ] The index was invalid
+- [ ] Postgres counts the scans of a table, not those of each of its indexes
+- [ ] Each scan was so short, under a millisecond, that it was not counted
+- [x] Its scan counter had been reset the day before, so it stood at 0
 :::explain
-Usage statistics count since their last reset (`pg_stat_reset()`, or a crash). Before dropping an index as unused,
-check `stats_reset` in `pg_stat_database` and watch the counter over a full business cycle, including month end.
+The counter is `idx_scan` in `pg_stat_user_indexes`, and it counts since the last reset (`pg_stat_reset()`, or a crash).
+Before dropping an index as unused, look at the column `stats_reset` (in `pg_stat_database`; since Postgres 19 also in
+`pg_stat_user_indexes` itself) and watch the counter over a full business cycle, including month end.
 :::
 :::
 
@@ -248,7 +367,7 @@ match; for a few rows, a plain Index Scan is as good.
 as the visibility map (chapter 14) says the pages are all-visible. `INCLUDE` columns (chapter 7) help.
 
 **Unused indexes, properly.** `SELECT indexrelname, idx_scan FROM pg_stat_user_indexes ORDER BY idx_scan;` lists
-candidates, but check `stats_reset` and replicas too: an index used only by reports on a replica shows 0 on the
+candidates, but check `stats_reset` and the replicas too: an index used only by reports on a replica shows 0 on the
 primary.
 
 **`EXPLAIN (ANALYZE)` runs the query.** For an UPDATE or DELETE, wrap it: `BEGIN; EXPLAIN ANALYZE UPDATE ...; ROLLBACK;`.

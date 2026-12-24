@@ -16,182 +16,483 @@ few kilobytes instead of a B-tree of twenty megabytes.
 :::
 
 :::step{type=concept title="A partial index"}
-The refund desk's query, from `refunds.sql`:
+The refund desk's query is in `refunds.sql`: the 50 newest recharges that failed. Run it:
+
+```bash run
+cd /workspace/07-index-kinds
+psql -f refunds.sql
+```
 
 ```text
- Limit (actual time=29.935..29.937 rows=50.00 loops=1)
-   ->  Sort (actual time=29.933..29.934 rows=50.00 loops=1)
+                                                           QUERY PLAN                                                           
+--------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=22359.74..22359.86 rows=50 width=24) (actual time=30.868..30.871 rows=50.00 loops=1)
+   Buffers: shared hit=635 read=7889
+   I/O Timings: shared read=0.265
+   ->  Sort  (cost=22359.74..22460.49 rows=40300 width=24) (actual time=30.867..30.868 rows=50.00 loops=1)
          Sort Key: created_at DESC
          Sort Method: top-N heapsort  Memory: 32kB
-         ->  Seq Scan on recharges (actual time=0.035..25.640 rows=39917.00 loops=1)
+         Buffers: shared hit=635 read=7889
+         I/O Timings: shared read=0.265
+         ->  Seq Scan on recharges  (cost=0.00..21021.00 rows=40300 width=24) (actual time=0.074..26.433 rows=39917.00 loops=1)
                Filter: (status = 'failed'::text)
                Rows Removed by Filter: 960083
- Execution Time: 29.969 ms
+               Buffers: shared hit=632 read=7889
+               I/O Timings: shared read=0.265
+ Planning:
+   Buffers: shared hit=96
+ Planning Time: 0.221 ms
+ Execution Time: 30.890 ms
+(17 rows)
 ```
 
-Only 39,917 of a million recharges failed (`top-N heapsort` keeps just the best 50 while scanning, so the sort is
-cheap; the scan is not). The obvious index, `(status, created_at)`, works: 0.044 ms. It is also **30 MB**, because it
-holds all million recharges, 95% of which are `success` and never looked up this way.
+Only 39,917 of a million recharges failed. Postgres reads all million to find them, then keeps the 50 newest (`top-N heapsort`
+remembers only the best 50 while the rows go by, so the sort is cheap; the scan is not).
 
-A **partial index** has a `WHERE` of its own and holds only the rows that match it:
+You could index `status` and `created_at` together. That index would be fast, and hold a million entries, 95% of them
+successful recharges that nobody looks up this way. Another screen in the building has the same problem, so try it there
+first. The field team wants the newest **tamper alarms**: somebody opened the cover of a meter. They are in the table
+`meter_events`, among 300,000 other messages from the meters. What kind of message it is stands inside a JSON column, and
+`payload->>'type'` takes it out as text:
 
-```sql
-CREATE INDEX recharges_failed_idx ON recharges (created_at DESC) WHERE status = 'failed';
+```bash run
+psql <<'SQL'
+SELECT payload->>'type' AS type, count(*) FROM meter_events GROUP BY 1 ORDER BY 2 DESC;
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF)
+SELECT id, meter_id, at FROM meter_events WHERE payload->>'type' = 'tamper' ORDER BY at DESC LIMIT 20;
+SQL
 ```
-
-**896 kB** instead of 30 MB, built in 60 ms instead of 597, and as fast:
 
 ```text
- Limit (actual time=0.013..0.030 rows=50.00 loops=1)
-   ->  Index Scan Backward using recharges_failed_idx on recharges (actual time=0.012..0.028 rows=50.00 loops=1)
- Execution Time: 0.035 ms
+    type     | count  
+-------------+--------
+ heartbeat   | 209622
+ low_balance |  89806
+ tamper      |    572
+(3 rows)
+
+                                      QUERY PLAN                                      
+--------------------------------------------------------------------------------------
+ Limit (actual time=26.269..26.271 rows=20.00 loops=1)
+   ->  Sort (actual time=26.267..26.268 rows=20.00 loops=1)
+         Sort Key: at DESC
+         Sort Method: top-N heapsort  Memory: 27kB
+         ->  Seq Scan on meter_events (actual time=0.147..26.190 rows=572.00 loops=1)
+               Filter: ((payload ->> 'type'::text) = 'tamper'::text)
+               Rows Removed by Filter: 299428
+ Planning Time: 0.191 ms
+ Execution Time: 26.289 ms
+(9 rows)
 ```
 
-There is no `Index Cond` at all: every entry in the index is already a failed recharge. ("Backward" means the scan
-reads the index from its far end; a B-tree can be read in either direction.) A successful recharge never touches this
-index, so the busiest insert in Gridpay pays nothing for it.
+572 rows in 300,000. A **partial index** has a `WHERE` of its own and holds only the rows that match it. Build an ordinary
+index and a partial one, and compare:
 
-The rule for using it: the query's WHERE must **imply** the index's WHERE. `status = 'failed'` does; `status =
-'refunded'` does not, and plans a Seq Scan.
+```bash run
+psql <<'SQL'
+\timing on
+CREATE INDEX meter_events_type_idx ON meter_events ((payload->>'type'), at DESC);
+CREATE INDEX meter_events_tamper_idx ON meter_events (at DESC) WHERE payload->>'type' = 'tamper';
+\timing off
+SELECT relname AS index, pg_size_pretty(pg_relation_size(oid)) AS size FROM pg_class
+WHERE relname IN ('meter_events_type_idx', 'meter_events_tamper_idx');
+DROP INDEX meter_events_type_idx;
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF)
+SELECT id, meter_id, at FROM meter_events WHERE payload->>'type' = 'tamper' ORDER BY at DESC LIMIT 20;
+SQL
+```
+
+```text
+Timing is on.
+CREATE INDEX
+Time: 399.703 ms
+CREATE INDEX
+Time: 49.715 ms
+Timing is off.
+          index          | size  
+-------------------------+-------
+ meter_events_type_idx   | 12 MB
+ meter_events_tamper_idx | 32 kB
+(2 rows)
+
+DROP INDEX
+                                                  QUERY PLAN                                                  
+--------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.018..0.034 rows=20.00 loops=1)
+   ->  Index Scan using meter_events_tamper_idx on meter_events (actual time=0.017..0.033 rows=20.00 loops=1)
+         Index Searches: 1
+ Planning Time: 0.176 ms
+ Execution Time: 0.044 ms
+(5 rows)
+```
+
+12 MB against 32 kB. The partial index has 572 entries, already in the order of `at`, so Postgres reads the first 20 and
+stops. There is no `Index Cond` line in the plan: every entry in this index is a tamper alarm, so there is nothing left to
+search for. And a heartbeat, the message that arrives all day long, never touches it: for those inserts it costs nothing.
+
+The rule for using it: the query's WHERE must **imply** the index's WHERE. `type = 'tamper'` does. Any other type does not,
+and the plan is a Seq Scan again:
+
+```bash run
+psql -c "EXPLAIN (COSTS OFF) SELECT id, meter_id, at FROM meter_events WHERE payload->>'type' = 'low_balance' ORDER BY at DESC LIMIT 20"
+```
+
+```text
+                                QUERY PLAN                                
+--------------------------------------------------------------------------
+ Limit
+   ->  Sort
+         Sort Key: at DESC
+         ->  Seq Scan on meter_events
+               Filter: ((payload ->> 'type'::text) = 'low_balance'::text)
+(5 rows)
+```
 :::
 
 :::step{type=task task=partial_index title="Your turn: the refund queue's own index" file="07-index-kinds/indexes.sql" line="3-4"}
-Create a partial index for the refund desk.
+Give the refund desk an index of its own. It must hold **only the failed recharges**, in the order the desk reads them:
+newest first. The query in `refunds.sql` stays as it is.
 
-Step by step:
+Write the statement in `indexes.sql`, below the first TODO, and call the index `recharges_failed_idx`. `CREATE INDEX IF
+NOT EXISTS ...` is handy here: you will run this file again for the next task, and then it skips what is already there.
+The second TODO is a comment for now, so you can run the file as soon as the first statement is written:
 
-1. Run `psql -f refunds.sql` and look at the Seq Scan.
-2. In `indexes.sql`, below the first TODO:
-   `CREATE INDEX IF NOT EXISTS recharges_failed_idx ON recharges (created_at DESC) WHERE status = 'failed';`
-   (`IF NOT EXISTS` lets you run the file again later without an error.)
-3. Run `psql -f indexes.sql` (the second TODO is still a comment), then `refunds.sql` again.
-4. Compare sizes: `\di+ recharges_failed_idx`.
+```bash
+cd /workspace/07-index-kinds
+psql -f indexes.sql
+psql -f refunds.sql
+psql -c "\di+ recharges_failed_idx"
+```
 
-The usual slip: **the full index on `(status, created_at)`.** It is fast, and Check accepts the speed but not the 30 MB:
-drop it (`DROP INDEX ...`) and keep the partial one.
+Then the query's plan has these lines, and `\di+` shows 896 kB:
+
+```text
+   ->  Index Scan using recharges_failed_idx on recharges  (cost=0.29..1348.29 rows=38800 width=24) (actual time=0.013..0.027 rows=50.00 loops=1)
+ Execution Time: 0.042 ms
+```
+
+31 ms became 0.04. Its build took 70 ms.
+
+The usual slip: **an index on all recharges, with `status` as its first column.** We measured that one too: just as fast
+(0.055 ms), but 30 MB, 810 ms to build, and one more write for every recharge that Gridpay sells. Check accepts its speed
+and not its size: drop it (`DROP INDEX ...`) and keep the partial one.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="BRIN: an index for data that arrives in order"}
-The hourly grid load, from `grid_load.sql`: 54 ms, a Seq Scan, `Rows Removed by Filter: 2878000` to keep 2,000. A
-B-tree on `read_at` makes it 0.21 ms, at the price of 20 MB and an index entry for every one of the 48,000 readings
-written each day.
+Some tables are written in time order: logs, events, measurements. Rows are added at the end and never changed. Such a
+table is already sorted by time, on disk, and a B-tree ignores that: it keeps one entry for every row.
 
-`readings` has a property the B-tree does not use: the meter feed writes readings **in time order**, and nobody updates
-them. So the table itself is already sorted by `read_at`. A **BRIN** index (Block Range INdex) stores, for each range
-of 128 pages, just the lowest and the highest `read_at` in it.
+A **BRIN** index (Block Range INdex) uses it. For each range of 128 pages it stores just two values: the lowest and the
+highest time in those pages.
 
 :::diagram{name="pg-brin"}
 Readings fill the table in time order; BRIN keeps the lowest and highest read_at of each 128-page range; a query skips every range that cannot match.
 :::
 
-```sql
-CREATE INDEX readings_read_at_brin ON readings USING brin (read_at);
+Try it on a log. This makes a table of a million text messages, one every five seconds since 1 October, and asks how many
+went out between 19:00 and 20:00 on 20 November, first without an index and then with a BRIN index:
+
+```bash run
+psql <<'SQL'
+CREATE TABLE sms_log AS
+  SELECT n AS id, 1 + n % 50000 AS meter_id,
+         timestamptz '2026-10-01 00:00+05:30' + n * interval '5 seconds' AS sent_at
+  FROM generate_series(1, 1000000) AS n;
+VACUUM ANALYZE sms_log;
+EXPLAIN (ANALYZE, COSTS OFF)
+SELECT count(*) FROM sms_log WHERE sent_at >= '2026-11-20 19:00+05:30' AND sent_at < '2026-11-20 20:00+05:30';
+CREATE INDEX sms_log_sent_brin ON sms_log USING brin (sent_at);
+SELECT pg_size_pretty(pg_relation_size('sms_log')) AS table_size, pg_size_pretty(pg_relation_size('sms_log_sent_brin')) AS brin_size;
+EXPLAIN (ANALYZE, COSTS OFF)
+SELECT count(*) FROM sms_log WHERE sent_at >= '2026-11-20 19:00+05:30' AND sent_at < '2026-11-20 20:00+05:30';
+SQL
 ```
 
-24 kB. The plan:
+The first plan is a `Seq Scan` with `Rows Removed by Filter: 999280` and took 19.6 ms. After the index:
 
 ```text
- Aggregate (actual time=0.740..0.741 rows=1.00 loops=1)
+CREATE INDEX
+ table_size | brin_size 
+------------+-----------
+ 43 MB      | 24 kB
+(1 row)
+
+                                                                           QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.862..0.862 rows=1.00 loops=1)
    Buffers: shared hit=133
-   ->  Bitmap Heap Scan on readings (actual time=0.269..0.646 rows=2000.00 loops=1)
-         Recheck Cond: ((read_at >= '2026-11-27 13:30:00+00'::timestamp with time zone) AND (read_at < '2026-11-27 14:30:00+00'::timestamp with time zone))
-         Rows Removed by Index Recheck: 18096
+   ->  Bitmap Heap Scan on sms_log (actual time=0.079..0.850 rows=720.00 loops=1)
+         Recheck Cond: ((sent_at >= '2026-11-20 13:30:00+00'::timestamp with time zone) AND (sent_at < '2026-11-20 14:30:00+00'::timestamp with time zone))
+         Rows Removed by Index Recheck: 22960
          Heap Blocks: lossy=128
-         ->  Bitmap Index Scan on readings_read_at_brin (actual time=0.018..0.018 rows=1280.00 loops=1)
- Execution Time: 0.753 ms
+         Buffers: shared hit=133
+         ->  Bitmap Index Scan on sms_log_sent_brin (actual time=0.013..0.014 rows=1280.00 loops=1)
+               Index Cond: ((sent_at >= '2026-11-20 13:30:00+00'::timestamp with time zone) AND (sent_at < '2026-11-20 14:30:00+00'::timestamp with time zone))
+               Index Searches: 1
+               Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.057 ms
+ Execution Time: 0.874 ms
+(15 rows)
 ```
 
-BRIN is **lossy**: it can only say "the hour might be in these 128 pages". Postgres reads them all (`lossy=128`) and
-rechecks each row, throwing away 18,096 to keep 2,000. 0.75 ms against the B-tree's 0.21: a little slower, at a
-thousandth of the size.
+An index of 24 kB for a table of 43 MB. It is so small that you can read it. `pageinspect` (chapter 2) shows its entries:
 
-| Index on read_at | Size | Built in | Grid load |
-|---|---|---|---|
-| none | 0 | | 54.459 ms |
-| B-tree | 20 MB | 438 ms | 0.209 ms |
-| BRIN | 24 kB | 163 ms | 0.753 ms |
+```bash run
+psql <<'SQL'
+CREATE EXTENSION IF NOT EXISTS pageinspect;
+SELECT blknum AS from_page, value AS lowest_and_highest
+FROM brin_page_items(get_raw_page('sms_log_sent_brin', 2), 'sms_log_sent_brin') ORDER BY blknum LIMIT 4;
+SQL
+```
 
-BRIN works only while the column follows the physical order. We found that out by accident: our first load of the
-lab's readings wrote them meter by meter, not hour by hour. `pg_stats` showed a `correlation` of -0.005 for `read_at`
-(1 is perfect order), and with the same BRIN index the planner chose the Seq Scan, rightly: every range held every
-time of day.
+```text
+CREATE EXTENSION
+ from_page |                 lowest_and_highest                 
+-----------+----------------------------------------------------
+         0 | {2026-09-30 18:30:05+00 .. 2026-10-02 03:23:20+00}
+       128 | {2026-10-02 03:23:25+00 .. 2026-10-03 12:16:40+00}
+       256 | {2026-10-03 12:16:45+00 .. 2026-10-04 21:10:00+00}
+       384 | {2026-10-04 21:10:05+00 .. 2026-10-06 06:03:20+00}
+(4 rows)
+```
+
+One line for every 128 pages. The question "20 November, 19:00 to 20:00" can only match one of these lines, so Postgres
+reads 128 pages of the table and skips the other 5,312.
+
+BRIN is **lossy**: it can only say "the hour might be in these 128 pages", not in which rows. Postgres reads them all
+(`lossy=128`) and tests every row again: it threw away 22,960 to keep 720. That is the price for the size.
+:::
+
+:::step{type=try title="Where BRIN does not help"}
+BRIN depends on one thing: that the column follows the order of the rows on disk. `pg_stats` measures it as `correlation`
+(chapter 6): 1 or -1 is perfect order, 0 is none. The meters' messages in `meter_events` were stored in no particular order.
+Give them the same kind of index:
+
+```bash run
+psql <<'SQL'
+SELECT tablename, attname, correlation FROM pg_stats
+WHERE (tablename, attname) IN (('sms_log', 'sent_at'), ('meter_events', 'at'));
+CREATE INDEX meter_events_at_brin ON meter_events USING brin (at);
+SELECT blknum AS from_page, value AS lowest_and_highest
+FROM brin_page_items(get_raw_page('meter_events_at_brin', 2), 'meter_events_at_brin') ORDER BY blknum LIMIT 3;
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF)
+SELECT count(*) FROM meter_events WHERE at >= '2026-11-20 19:00+05:30' AND at < '2026-11-20 20:00+05:30';
+DROP INDEX meter_events_at_brin;
+DROP TABLE sms_log;
+SQL
+```
+
+```text
+  tablename   | attname | correlation  
+--------------+---------+--------------
+ meter_events | at      | -0.005273622
+ sms_log      | sent_at |            1
+(2 rows)
+
+CREATE INDEX
+ from_page |                        lowest_and_highest                        
+-----------+------------------------------------------------------------------
+         0 | {2026-09-29 18:49:10.982202+00 .. 2026-11-28 18:08:31.205669+00}
+       128 | {2026-09-29 18:32:52.129715+00 .. 2026-11-28 18:22:53.403674+00}
+       256 | {2026-09-29 18:37:52.497696+00 .. 2026-11-28 18:26:52.573019+00}
+(3 rows)
+
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=7.200..7.201 rows=1.00 loops=1)
+   ->  Seq Scan on meter_events (actual time=0.032..7.193 rows=209.00 loops=1)
+         Filter: ((at >= '2026-11-20 13:30:00+00'::timestamp with time zone) AND (at < '2026-11-20 14:30:00+00'::timestamp with time zone))
+         Rows Removed by Filter: 299791
+ Planning Time: 0.110 ms
+ Execution Time: 7.220 ms
+(6 rows)
+
+DROP INDEX
+DROP TABLE
+```
+
+Every range reaches from the end of September to the end of November. "It might be in these pages" is then true for all of
+them, the index rules nothing out, and the planner is right to ignore it.
+
+So look at `correlation` before you create a BRIN index, and ask how the table is written.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-Someone runs `UPDATE readings SET read_at = read_at + interval '5 minutes'` to fix a clock error on all the meters.
-What happens to the BRIN index's usefulness?
+A table of readings is written in time order, with a BRIN index on the time. From today, one reading in a hundred arrives up
+to a week late, from meters that had no signal. What happens to a query for one hour?
 :::
-- [ ] Nothing: the index is updated
-- [x] It gets worse: the new row versions are written wherever there is free space (often at the end), so ranges stop matching time
-- [ ] It becomes a B-tree
+- [ ] Nothing: every insert updates the index, so it stays as exact as it was
+- [ ] It misses the late readings, until the index is built again
+- [x] It has to read many more pages: one late reading stretches its whole range by days
 :::explain
-An UPDATE writes new row versions (chapter 2), not necessarily on the same page. Time order on disk is lost and the
-summaries widen. BRIN suits append-only data: logs, readings, events.
+Measured on a copy of `readings` with 1% of the rows up to a week late: the query for one hour read 2,304 pages instead of
+128, and took 16.6 ms. The answer stays correct. But each range of 128 pages now holds a few old readings, so its lowest time
+is days back, and it "might" contain any hour of that week. The correlation still said 0.9997, so it does not warn you here.
 :::
 :::
 
-:::step{type=task task=brin_readings title="Your turn: a BRIN index for the grid load" file="07-index-kinds/indexes.sql" line="6-7"}
-Give the hourly grid load a BRIN index.
+:::step{type=task task=brin_readings title="Your turn: a small index for the grid load" file="07-index-kinds/indexes.sql" line="6-7"}
+Now the grid operations team. Their query, in `grid_load.sql`, adds up one hour of readings, and reads all 2.88 million to do
+it:
 
-Step by step:
+```bash
+cd /workspace/07-index-kinds
+psql -f grid_load.sql
+```
 
-1. Run `psql -f grid_load.sql`: the Seq Scan over 2.88 million rows.
-2. Check the order first: `SELECT correlation FROM pg_stats WHERE tablename = 'readings' AND attname = 'read_at';`
-   It should be close to 1 on your database.
-3. In `indexes.sql`, below the second TODO:
-   `CREATE INDEX IF NOT EXISTS readings_read_at_brin ON readings USING brin (read_at);`
-4. Run `psql -f indexes.sql`.
-5. Run `grid_load.sql` again: `Bitmap Index Scan on readings_read_at_brin`, under a millisecond.
+```text
+   ->  Seq Scan on readings  (cost=0.00..61544.00 rows=1832 width=5) (actual time=66.647..68.202 rows=2000.00 loops=1)
+         Rows Removed by Filter: 2878000
+ Execution Time: 68.409 ms
+```
 
-The usual slip: **a B-tree on `read_at`.** Fast, 20 MB, and an extra write for every reading. Check asks for BRIN.
+The meter feed writes readings as they arrive, 48,000 a day, and nobody changes them. Make sure that this shows in the
+table's order (look up the correlation of `read_at` in `pg_stats`: it should be very close to 1). Then add an index to
+`indexes.sql`, below the second TODO, that uses it: of the kind that keeps two values for 128 pages. Call it
+`readings_read_at_brin`, and run the file again.
+
+Afterwards `grid_load.sql` prints a plan with these lines:
+
+```text
+         Rows Removed by Index Recheck: 18096
+         Heap Blocks: lossy=128
+         ->  Bitmap Index Scan on readings_read_at_brin  (cost=0.00..12.03 rows=20000 width=0) (actual time=0.060..0.060 rows=1280.00 loops=1)
+ Execution Time: 1.179 ms
+```
+
+This is how the choices compare, all measured on this table (the fastest of five builds, and of six queries):
+
+| Index on `read_at` | Size | Built in | Grid load |
+|---|---|---|---|
+| none | 0 | | 68 ms |
+| B-tree | 20 MB | 743 ms | 0.28 ms |
+| BRIN | 24 kB | 199 ms | 0.92 ms |
+
+BRIN is a little slower than the B-tree, at a thousandth of the size, and it costs almost nothing on each insert.
+
+The usual slip: **`CREATE INDEX ... (read_at)` without naming a kind.** That builds a B-tree, the default. It is fast, takes
+20 MB, and every new reading must be written into it. Check asks for the small one.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="More kinds of index"}
-Three more, all measured on tonight's database:
+Three more, each on tonight's database. Run them and compare the plans before and after.
 
-**An expression index.** Support staff search meters by serial, in whatever case the caller says it:
-`WHERE lower(serial) = 'gp00004242'`. Chapter 5 showed that a function of a column hides it from its index. Unless the
-index is on the expression itself:
+**An expression index.** Support staff look up a meter by its serial, in capitals or not. Chapter 5 showed that a function
+around a column hides the column from its index. Unless the index is on the expression itself:
 
-```text
+```bash run
+psql <<'SQL'
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF) SELECT id, serial FROM meters WHERE lower(serial) = 'gp00004242';
 CREATE INDEX meters_serial_lower_idx ON meters (lower(serial));
-  before: Seq Scan on meters ... Rows Removed by Filter: 49999 ... Execution Time: 7.411 ms
-  after:  Bitmap Index Scan on meters_serial_lower_idx ... Execution Time: 0.023 ms
+ANALYZE meters;
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF) SELECT id, serial FROM meters WHERE lower(serial) = 'gp00004242';
+SQL
 ```
 
-**A covering index** (`INCLUDE`). The wallet screen sums a meter's recharges. An index on `meter_id` that also
-*includes* `amount_paise` answers without touching the table at all:
+```text
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Seq Scan on meters (actual time=1.185..10.099 rows=1.00 loops=1)
+   Filter: (lower(serial) = 'gp00004242'::text)
+   Rows Removed by Filter: 49999
+ Planning Time: 0.295 ms
+ Execution Time: 10.152 ms
+(5 rows)
+
+CREATE INDEX
+ANALYZE
+                                           QUERY PLAN                                            
+-------------------------------------------------------------------------------------------------
+ Index Scan using meters_serial_lower_idx on meters (actual time=0.027..0.028 rows=1.00 loops=1)
+   Index Cond: (lower(serial) = 'gp00004242'::text)
+   Index Searches: 1
+ Planning Time: 7.097 ms
+ Execution Time: 0.040 ms
+(5 rows)
+```
+
+**A covering index** (`INCLUDE`). The wallet screen adds up one meter's recharges. An index on `meter_id` that also carries
+`amount_paise` has everything this query asks for, so Postgres need not open the table at all:
+
+```bash run
+psql <<'SQL'
+CREATE INDEX recharges_meter_cover_idx ON recharges (meter_id) INCLUDE (amount_paise);
+VACUUM ANALYZE recharges;
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF) SELECT sum(amount_paise) FROM recharges WHERE meter_id = 4242;
+SQL
+```
 
 ```text
-CREATE INDEX recharges_meter_cover_idx ON recharges (meter_id) INCLUDE (amount_paise);
- Aggregate (actual time=0.020..0.020 rows=1.00 loops=1)
-   ->  Index Only Scan using recharges_meter_cover_idx on recharges (actual time=0.015..0.016 rows=16.00 loops=1)
+CREATE INDEX
+VACUUM
+                                                    QUERY PLAN                                                    
+------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.038..0.039 rows=1.00 loops=1)
+   ->  Index Only Scan using recharges_meter_cover_idx on recharges (actual time=0.032..0.033 rows=16.00 loops=1)
          Index Cond: (meter_id = 4242)
          Heap Fetches: 0
+         Index Searches: 1
+ Planning Time: 0.158 ms
+ Execution Time: 0.060 ms
+(7 rows)
 ```
 
-An **index-only scan**. `Heap Fetches: 0` means no table page was needed, thanks to the visibility map (chapter 14).
+This is an **index-only scan**. `Heap Fetches: 0` means that it read no page of the table. (The heap is Postgres' word for
+the table itself.) How it knows that it can skip them is chapter 14's subject, the visibility map; the VACUUM in the middle
+brought it up to date. The index is 21 MB, so this pays for a query that runs all day, not for every query.
 
-**A GIN index on JSON.** Meters send events as JSON in `meter_events.payload`: heartbeats, low-balance warnings, and
-572 tamper alarms among 300,000 events. Finding the tamper alarms with `payload @> '{"type": "tamper"}'` (`@>` means
-"contains") scans everything: 34 ms. A **GIN** index (Generalized Inverted iNdex) keeps, for each key and value
-inside the JSON, the list of rows that contain it, like the index at the back of a book:
+**A GIN index on JSON.** The partial index above answers one fixed question about the JSON. For questions you do not know yet
+("all events with this firmware"), index everything in it. `payload @> '{"type": "tamper"}'` asks for the rows whose
+payload **contains** that key and value. A GIN index (Generalized Inverted iNdex) keeps, for each key and value inside the
+JSON, the list of rows that have it, like the index at the back of a book:
+
+```bash run
+psql <<'SQL'
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF) SELECT id, at FROM meter_events WHERE payload @> '{"type": "tamper"}';
+CREATE INDEX meter_events_payload_gin ON meter_events USING gin (payload jsonb_path_ops);
+SELECT pg_size_pretty(pg_relation_size('meter_events_payload_gin')) AS gin_size;
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF) SELECT id, at FROM meter_events WHERE payload @> '{"type": "tamper"}';
+SQL
+```
 
 ```text
-CREATE INDEX meter_events_payload_gin ON meter_events USING gin (payload jsonb_path_ops);
-  2064 kB, built in 106 ms
- Bitmap Index Scan on meter_events_payload_gin (actual time=0.050..0.051 rows=572.00 loops=1)
-   Index Cond: (payload @> '{"type": "tamper"}'::jsonb)
- Execution Time: 0.517 ms
+                                QUERY PLAN                                
+--------------------------------------------------------------------------
+ Seq Scan on meter_events (actual time=0.073..34.499 rows=572.00 loops=1)
+   Filter: (payload @> '{"type": "tamper"}'::jsonb)
+   Rows Removed by Filter: 299428
+ Planning Time: 0.277 ms
+ Execution Time: 34.541 ms
+(5 rows)
+
+CREATE INDEX
+ gin_size 
+----------
+ 2064 kB
+(1 row)
+
+                                             QUERY PLAN                                             
+----------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on meter_events (actual time=0.141..0.686 rows=572.00 loops=1)
+   Recheck Cond: (payload @> '{"type": "tamper"}'::jsonb)
+   Heap Blocks: exact=538
+   ->  Bitmap Index Scan on meter_events_payload_gin (actual time=0.078..0.079 rows=572.00 loops=1)
+         Index Cond: (payload @> '{"type": "tamper"}'::jsonb)
+         Index Searches: 1
+ Planning Time: 0.216 ms
+ Execution Time: 0.718 ms
+(8 rows)
 ```
 
-`jsonb_path_ops` is a smaller GIN variant that supports `@>` only; the default one also supports key-exists
-operators. GIN also indexes arrays and full-text search.
+`jsonb_path_ops` is a smaller variant of GIN that supports `@>` and little else; the default one also answers "does this key
+exist?" (`payload ? 'cover'`). GIN also indexes arrays and full-text search.
 
 | Kind | Best for |
 |---|---|
@@ -199,7 +500,7 @@ operators. GIN also indexes arrays and full-text search.
 | partial | a small, often-queried part of a big table |
 | expression | queries on a computed value (`lower(...)`, a date in India time) |
 | covering (`INCLUDE`) | index-only scans for one frequent query |
-| BRIN | huge append-only tables in natural order (time series) |
+| BRIN | huge tables that are written in the order you search them (time series) |
 | GIN | values that contain many things: JSONB, arrays, text search |
 | GiST, SP-GiST | geometry, ranges, nearest-neighbour searches |
 | hash | equality only; rarely better than a B-tree |
@@ -211,21 +512,22 @@ POSTGRES project. Most of tonight's kinds came from that openness.
 
 :::timeline
 - **1989** Michael Stonebraker's paper "The Case for Partial Indexes".
-- **1995** Joseph Hellerstein and colleagues at Berkeley describe GiST, the generalized search tree.
+- **1995** Joseph Hellerstein, Jeffrey Naughton and Avi Pfeffer describe GiST, the generalized search tree.
 - **2006** PostgreSQL 8.2 adds GIN, written by Oleg Bartunov and Teodor Sigaev.
 - **2014** PostgreSQL 9.4 adds the jsonb type, with GIN support.
 - **2016** PostgreSQL 9.5 adds BRIN, by Álvaro Herrera.
 - **2018** PostgreSQL 11 adds INCLUDE columns for covering indexes.
+- **2025** PostgreSQL 18 adds the skip scan, which lets a B-tree help with its second column alone (see Go deeper).
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Which queries can use `CREATE INDEX ... ON recharges (created_at DESC) WHERE status = 'failed'`?
+An index is defined on `recharges (created_at DESC) WHERE status = 'failed'`. Which queries can use it?
 :::
-- [ ] Any query on recharges ordered by created_at
-- [x] Queries whose WHERE includes `status = 'failed'`
-- [ ] Queries on status alone, any value
+- [ ] All queries on `recharges` that sort by `created_at` or filter on it, whatever the status
+- [ ] Queries that filter on `status`, whichever of the three values they ask for
+- [x] Queries whose own WHERE asks for failed recharges only
 :::explain
 A partial index exists only for rows matching its predicate. The planner uses it when the query's conditions guarantee
 the same rows are wanted.
@@ -234,14 +536,16 @@ the same rows are wanted.
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-`events` grows by 10 million rows a day, appended in time order, queried by time range. Which index fits best?
+A table `events` grows by 10 million rows a day. They are written in time order, never changed, and read by time range. Which
+index on the time column fits best?
 :::
-- [ ] A GIN index on the time column
-- [x] A BRIN index on the time column: kilobytes instead of gigabytes, and almost no cost on insert
-- [ ] No index: Seq Scans are fine
+- [x] BRIN: kilobytes instead of gigabytes, and almost no cost on each insert
+- [ ] GIN: it is made for tables with very many rows, and finds each of them quickly
+- [ ] A B-tree: the only kind that can answer a question about a range of times
 :::explain
-At that rate a B-tree would grow by hundreds of megabytes a day and slow every insert. Chapter 9 adds the other half
-of the answer: partitioning by time.
+A B-tree would answer it too, and faster, but it would grow by about 200 MB a day (`recharges_pkey` needs 21 MB for a
+million rows), and every insert would have to write into it. GIN is for values that contain many things, such as JSON.
+Chapter 9 adds the other half of the answer: partitioning by time.
 :::
 :::
 
@@ -252,8 +556,46 @@ matches). Many indexes also stop UPDATEs from being HOT (chapter 2's deep dive).
 **BRIN tuning.** `WITH (pages_per_range = 32)` makes ranges smaller: a slightly bigger index, fewer rows to recheck.
 New pages are summarised by autovacuum or `brin_summarize_new_values()`; until then they are always read.
 
-**Multicolumn order.** In `(status, created_at)`, the index helps queries on `status`, or on `status` and `created_at`,
-but not on `created_at` alone (as a directory sorted by surname does not help find all the Rohans).
+**Several columns, and the skip scan.** An index on `(status, created_at)` is sorted by status first, like a list sorted by
+surname and then by first name. It is made for questions about a status, or a status and a time. Until PostgreSQL 17 it was
+nearly useless for a time alone. Since version 18, Postgres can **skip**: when the first column has only a few different
+values, it searches the times below each value in turn. `status` has three:
+
+```bash run
+psql <<'SQL'
+CREATE INDEX status_created_idx ON recharges (status, created_at);
+EXPLAIN (ANALYZE, COSTS OFF)
+SELECT count(*) FROM recharges WHERE created_at >= '2026-11-27 19:00+05:30' AND created_at < '2026-11-27 19:05+05:30';
+DROP INDEX status_created_idx;
+SQL
+```
+
+```text
+CREATE INDEX
+                                                                           QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.089..0.089 rows=1.00 loops=1)
+   Buffers: shared hit=17 read=10
+   I/O Timings: shared read=0.035
+   ->  Index Only Scan using status_created_idx on recharges (actual time=0.045..0.085 rows=19.00 loops=1)
+         Index Cond: ((created_at >= '2026-11-27 13:30:00+00'::timestamp with time zone) AND (created_at < '2026-11-27 13:35:00+00'::timestamp with time zone))
+         Heap Fetches: 0
+         Index Searches: 6
+         Buffers: shared hit=17 read=10
+         I/O Timings: shared read=0.035
+ Planning:
+   Buffers: shared hit=72 read=1 dirtied=2
+   I/O Timings: shared read=0.012
+ Planning Time: 0.268 ms
+ Execution Time: 0.128 ms
+(14 rows)
+
+DROP INDEX
+```
+
+`Index Searches: 6`: a few short searches instead of one, and no scan of the table. With `meter_id` as the first column,
+which has 50,000 values, it would not pay. So the old advice still holds for most indexes: put the column you always filter
+on first.
 
 **Find duplicates and bloat.** Two indexes with the same leading columns usually means one can go. `pgstattuple`'s
 `pgstatindex()` shows how full an index's pages are (chapter 14).

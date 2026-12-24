@@ -61,4 +61,8 @@ CREATE TABLE recharges (
   created_at    timestamptz NOT NULL
 );
 
-ANALYZE;
+-- VACUUM as well as ANALYZE: autovacuum would do it within a minute of these inserts anyway, and page counts, sizes and
+-- the planner's estimates would then change while the learner reads. (First the inserts' own counters must be sent, or
+-- they arrive after the VACUUM and autovacuum comes all the same.)
+SELECT pg_stat_force_next_flush();
+VACUUM ANALYZE;

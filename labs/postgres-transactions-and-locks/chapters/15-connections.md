@@ -10,8 +10,10 @@ The database is not busy: CPU low, no locks, no slow queries. It is **full**. `p
 analytics team's new report tool was configured with a "pool of 70 connections, for speed". It holds 70 idle
 connections all day. The recharge API's pool holds 20 more.
 
-Nandini: "Connections are not free, and there are only a hundred. Tonight: what a connection costs, how to stop one
-tool from taking them all, and the pooler that lets hundreds of clients share a few."
+Nandini: "Connections are not free, and there are only a hundred. Today: what a connection costs, how to stop one tool from
+taking them all, and the pooler that lets hundreds of clients share a few."
+
+After a break, this incident is set up again from its start; the files you wrote stay.
 
 :::mission
 Limit the report tool to 5 connections; then put PgBouncer in front of Postgres so that 40 clients share at most 10
@@ -19,78 +21,164 @@ server connections, each lent for one transaction.
 :::
 :::
 
-:::step{type=concept title="What a connection costs"}
-Chapter 1: each connection is its own Postgres **process**. Opening one means a new process, a password check, and
-memory of its own. Your own backend's memory, from `pg_backend_memory_contexts`:
+:::step{type=try title="What a connection costs"}
+Chapter 1: each connection is its own Postgres **process**. Opening one means a new process, a password check, and memory of its
+own. How much memory does your own session take, before it has done any work?
+
+```bash run
+psql -c "SELECT pg_size_pretty(sum(total_bytes)) AS my_backend_memory FROM pg_backend_memory_contexts"
+```
 
 ```text
- my_backend_memory
+ my_backend_memory 
 -------------------
  1439 kB
+(1 row)
 ```
 
-1.4 MB at rest, much more while it sorts or hashes (`work_mem`, chapter 4), times every connection. And opening is
-slow. The same tiny query (one wallet's balance) from 4 clients for 5 seconds with pgbench, first reusing its
-connections, then opening a new one for every query (`-C`):
+1.4 MB at rest, and much more while it sorts or hashes (`work_mem`, chapter 4). Multiply that by every connection.
+
+Opening is slow, too. `wallet.bench` in this chapter's folder holds one tiny query of the recharge API, the balance of one
+wallet. First `pgbench` sends it for 5 seconds from 4 clients that keep their connections:
+
+```bash run
+cd /workspace/15-connections
+PGUSER=recharge_api pgbench -n -T 5 -c 4 -f wallet.bench gridpay 2>&1 | grep -E "latency|connection time|tps"
+```
 
 ```text
-== pgbench
-latency average = 0.072 ms
-tps = 55419.655892 (without initial connection time)
-== pgbench -C
-latency average = 20.400 ms
-average connection time = 5.087 ms
-tps = 196.074277 (including reconnection times)
+latency average = 0.188 ms
+initial connection time = 33.392 ms
+tps = 21239.459397 (without initial connection time)
 ```
 
-55,420 queries a second against **196**. Each new connection took 5 ms (most of it the SCRAM password exchange and
-starting the process); the query itself 0.07 ms. This is why applications keep a **pool** of open connections, and
-why a pool that is too big is its own problem: every idle connection holds a slot and memory.
+Now the same with `-C`, which opens a new connection for every single query:
 
-The limit is `max_connections` (100 here), of which `superuser_reserved_connections` (3) are kept for superusers, so
-an administrator can always get in to fix things. Ninety used by two tools, plus seven more from the new instance:
+```bash run
+cd /workspace/15-connections
+PGUSER=recharge_api pgbench -n -T 5 -c 4 -C -f wallet.bench gridpay 2>&1 | grep -E "latency|connection time|tps"
+```
 
 ```text
-connection 8: ... FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
-connection 9: ... FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
-connection 10: ... FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
-7 of 10 new recharge API connections opened
+latency average = 25.904 ms
+average connection time = 6.432 ms
+tps = 154.416430 (including reconnection times)
 ```
 
-Raising `max_connections` needs a restart and costs memory on every one; with hundreds of active processes on a few
-CPUs, Postgres spends its time switching between them. The real fixes are limits and pooling.
+`tps` is the number of queries per second: 21,239 against 154. The query itself took 0.2 ms, and opening a connection for it
+6.4 ms, most of it for the password exchange and for starting the process. (Your numbers depend on how busy the computer is; the
+gap between the two stays.) That is why applications keep a **pool** of open connections. And it is why a pool that is too big
+is a problem of its own: every idle connection still takes a place and memory.
 :::
 
-:::step{type=concept title="Limits per role and per database"}
-A role (or a database) can have its own connection limit:
+:::step{type=try title="All places taken"}
+How many places are there? `max_connections` is 100 here, and the last 3 are kept for superusers
+(`superuser_reserved_connections`), so that an administrator can always get in and repair things. The query in `limits.sql`
+shows who has them:
 
-```sql
-ALTER ROLE reports CONNECTION LIMIT 5;
-ALTER DATABASE gridpay CONNECTION LIMIT 80;
+```bash run
+cd /workspace/15-connections
+psql -f limits.sql
 ```
-
-New connections beyond it are refused, for that role only. Connections already open stay: the limit is checked when a
-connection starts. Captured, after the limit and with the old sessions ended, a tool asking for seven:
 
 ```text
-report connection 6 : ... FATAL:  too many connections for role "reports"
-report connection 7 : ... FATAL:  too many connections for role "reports"
-5 of 7 report connections opened
+   usename    | application_name | state  | count 
+--------------+------------------+--------+-------
+ reports      | report-tool      | idle   |    70
+ recharge_api | recharge-api     | idle   |    20
+ postgres     | psql             | active |     1
+(3 rows)
 ```
 
-The report tool gets an error it can see, and the recharge API keeps its slots. Every application should have its own
-role (chapter 19 is about roles), so that its connections can be counted and limited apart.
+90 are taken by two tools, all of them `idle`. Now play the new instance of the recharge API, which wants 10 connections at once.
+The loop starts ten sessions in the background; each one stays for 2 seconds and then says that it was in:
+
+```bash run
+( for i in 1 2 3 4 5 6 7 8 9 10; do
+    PGUSER=recharge_api psql -qAt -c "SELECT pg_sleep(2)" -c "SELECT 'connection $i is in'" 2>&1 | tail -1 &
+  done; wait )
+```
+
+```text
+psql: error: connection to server at "db" (10.88.210.114), port 5432 failed: FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
+psql: error: connection to server at "db" (10.88.210.114), port 5432 failed: FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
+psql: error: connection to server at "db" (10.88.210.114), port 5432 failed: FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
+connection 2 is in
+connection 3 is in
+connection 1 is in
+connection 10 is in
+connection 6 is in
+connection 8 is in
+connection 5 is in
+```
+
+Seven got in, and three were refused with the message from this morning's log. A higher `max_connections` is not the answer: it
+needs a restart, it costs memory for every place, and with hundreds of busy processes on a few CPUs, Postgres spends its time
+switching between them. The real answers are limits and pooling.
+:::
+
+:::step{type=example title="A limit for one role"}
+A role can have a connection limit of its own. (A database can have one too: `ALTER DATABASE gridpay CONNECTION LIMIT 80`.) Try it
+on the recharge API, which has 20 connections open. Give its role a limit of 5, count its open connections, and ask for one
+more:
+
+```bash run
+psql -c "ALTER ROLE recharge_api CONNECTION LIMIT 5"
+psql -At -c "SELECT count(*) || ' open' FROM pg_stat_activity WHERE usename = 'recharge_api'"
+PGUSER=recharge_api psql -c "SELECT 1"
+```
+
+```text
+ALTER ROLE
+20 open
+psql: error: connection to server at "db" (10.88.210.114), port 5432 failed: FATAL:  too many connections for role "recharge_api"
+```
+
+Two things to remember:
+
+- A new connection beyond the limit is refused, for this role only, with an error that names the role.
+- The 20 connections that were open **stay open**. The limit is checked only when a connection starts.
+
+The recharge API needs its places, so take the limit away again (`-1` means "no limit"):
+
+```bash run
+psql -c "ALTER ROLE recharge_api CONNECTION LIMIT -1"
+```
+
+```text
+ALTER ROLE
+```
+
+This works only because the recharge API and the report tool sign in with different roles. Every application should have its
+own, so that its connections can be counted and limited apart (chapter 19 is about roles).
 :::
 
 :::step{type=task task=conn_limit title="Your turn: the report tool gets five" file="15-connections/limits.sql" line="8-9"}
-Limit the reports role to 5 connections and end the 70 it holds.
+From now on the report tool may hold 5 connections at most, and the places it holds too many must be free again.
 
-Step by step:
+1. Below the TODO in `limits.sql`, write what makes sure of both. The tool signs in as the role `reports`. The example shows why
+   a limit alone does not free anything today.
+2. Run `psql -f limits.sql` in `/workspace/15-connections`, twice. The second time, `report-tool` is no longer in the list,
+   and 70 places are free.
+3. Then let the tool ask for seven connections:
 
-1. `psql -f limits.sql`: who holds the connections, grouped.
-2. Below the TODO: `ALTER ROLE reports CONNECTION LIMIT 5;`
-3. Then end its sessions: `SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename = 'reports';`
-4. Run the file again: `report-tool` is gone (it would reconnect with at most 5), and 70 slots are free.
+```bash run
+( for i in 1 2 3 4 5 6 7; do
+    PGUSER=reports psql -qAt -c "SELECT pg_sleep(2)" -c "SELECT 'report connection $i is in'" 2>&1 | tail -1 &
+  done; wait )
+```
+
+```text
+psql: error: connection to server at "db" (10.88.210.114), port 5432 failed: FATAL:  too many connections for role "reports"
+psql: error: connection to server at "db" (10.88.210.114), port 5432 failed: FATAL:  too many connections for role "reports"
+report connection 2 is in
+report connection 4 is in
+report connection 3 is in
+report connection 6 is in
+report connection 7 is in
+```
+
+Five get in. The other two get an error that the analytics team can see and understand, and the recharge API keeps its places.
 
 The usual slip: **setting the limit and stopping there.** The 70 old connections stay until they end. Check counts them.
 
@@ -105,8 +193,8 @@ were Postgres (port 6432 by convention); it keeps a few real connections to the 
 Clients connect to PgBouncer; it keeps a small pool of server connections and lends one per transaction.
 :::
 
-A client connection to PgBouncer is cheap: no Postgres process, a few kilobytes. The **pool mode** decides how long a
-client keeps a server connection:
+A client's connection to PgBouncer is cheap: no Postgres process, only a few kilobytes. The setting `pool_mode` decides how
+long a client keeps a server connection:
 
 | `pool_mode` | A client keeps a server connection | Fits |
 |---|---|---|
@@ -114,70 +202,116 @@ client keeps a server connection:
 | `transaction` | until its transaction ends | most web applications: the standard choice |
 | `statement` | for one statement only | rare: no multi-statement transactions at all |
 
-In transaction mode, 40 app servers that are idle between requests most of the time need only as many server
-connections as are *in a transaction at the same moment*. `default_pool_size` caps them per user and database.
+Most of the time an application's connection does nothing: it waits for the next request. In transaction mode, 40 such clients
+need only as many server connections as there are transactions **at the same moment**. `default_pool_size` sets how many there
+may be at most, for each user and database; a client that finds none free waits in PgBouncer's queue. The default is 20.
 
-`pgbouncer.ini` in this chapter's folder has most of a configuration: where the database is (`[databases]`), where to
-listen (`0.0.0.0:6432`, so other machines can reach it), and how clients sign in (`auth_file = userlist.txt`, with the
-recharge API's password). PgBouncer 1.26 speaks SCRAM to both sides.
-
-Measured through PgBouncer (transaction mode, 10 server connections):
-
-```text
-== direct: pgbench -c 200
-pgbench: error: connection to server at "db" (172.22.0.2), port 5432 failed: FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
-== through PgBouncer: pgbench -c 200
-latency average = 4.756 ms
-tps = 42053.327865 (without initial connection time)
-   usename    | application_name | count
---------------+------------------+-------
- recharge_api | pgbench          |    10
-```
-
-Two hundred clients, which Postgres alone refused, served at 42,053 queries a second over **10** server connections.
+The settings are in a file, one `name = value` per line. `pgbouncer.ini` in this chapter's folder has most of them already:
+where the database is (`[databases]`), where to listen (`0.0.0.0:6432`, so that other machines can reach it), and how clients
+sign in (`auth_file = userlist.txt`, with the password of the recharge API). PgBouncer does the same SCRAM password exchange as
+Postgres, on both sides.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-In transaction mode, the recharge API runs `SET work_mem = '64MB';` once when it connects, then its queries. Does every
+In transaction mode, the recharge API runs `SET work_mem = '64MB';` once when it connects, and then its queries. Does every
 later query get 64 MB?
 :::
-- [ ] Yes: SET lasts for the session
-- [x] Not reliably: in transaction mode the next transaction may run on a different server connection, which never saw the SET
-- [ ] PgBouncer refuses SET
+- [ ] Yes: a `SET` lasts until the session ends, and the API stays connected to PgBouncer all day
+- [x] No: the next transaction may run on another server connection, which never saw the `SET`
+- [ ] No: PgBouncer refuses every `SET` in transaction mode, and the API gets an error for it
 :::explain
-The session on the server is shared. Use `SET LOCAL` inside the transaction, or settings on the role (chapter 4), which
-every server connection gets. The same goes for temporary tables and session advisory locks.
+The session on the server is shared, so what a client sets in it does not belong to that client. Use `SET LOCAL` inside the
+transaction, or a setting on the role (chapter 4), which every server connection gets. The same goes for temporary tables and
+for advisory locks of a session.
 :::
 :::
 
 :::step{type=task task=use_pooler title="Your turn: start PgBouncer" file="15-connections/pgbouncer.ini" line="14-15"}
-Finish `pgbouncer.ini` and start PgBouncer on your machine.
+Finish `pgbouncer.ini` and start PgBouncer on your machine, so that a crowd of clients shares a few server connections.
 
-Step by step:
+1. Below the TODO, add the two settings from the step before. A client may keep a server connection only for the length of a
+   **transaction**, and there may be at most **10** server connections for each user and database.
+2. Start it from the chapter's folder. `-d` runs it in the background, and its log says whether it is up:
 
-1. Below the TODO in `pgbouncer.ini`: `pool_mode = transaction` and `default_pool_size = 10`.
-2. From the chapter's folder: `pgbouncer -d pgbouncer.ini` (`-d` runs it in the background). `tail pgbouncer.log`
-   should end with `process up: PgBouncer 1.26.1`.
-3. Connect through it: `PGHOST=127.0.0.1 PGPORT=6432 PGUSER=recharge_api psql -c "SELECT current_user"`.
-4. Try the 200 clients, with the one-query script in the folder:
-   `PGHOST=127.0.0.1 PGPORT=6432 PGUSER=recharge_api pgbench -n -T 5 -c 200 -f wallet.bench gridpay`
-5. After changing the file, restart it: `kill $(cat pgbouncer.pid)`, then `pgbouncer -d pgbouncer.ini` again.
+```bash
+cd /workspace/15-connections
+pgbouncer -d pgbouncer.ini
+tail -1 pgbouncer.log
+```
 
-The usual slips, each with its own message from Check: **leaving `pool_mode` at `session`** (each client keeps its
-server connection while idle, and 40 clients wait for 10 connections in turns) and **leaving the pool at its default
-of 20**.
+```text
+2026-12-23 22:29:20.689 UTC [218] LOG process up: PgBouncer 1.26.2, libevent 2.1.13-stable (epoll), adns: c-ares 1.34.9, tls: OpenSSL 3.5.10 1 Dec 2026
+```
 
-Press **Check**. It connects 40 clients to your machine's port 6432 at once, each running two transactions with a
-pause between them, and watches how many server connections appear.
+3. Connect through it. Port 6432 of your own machine is PgBouncer, no longer Postgres itself:
+
+```bash
+PGHOST=127.0.0.1 PGPORT=6432 PGUSER=recharge_api psql -c "SELECT current_user"
+```
+
+```text
+ current_user 
+--------------
+ recharge_api
+(1 row)
+```
+
+PgBouncer reads its file only when it starts, so restart it after every change:
+
+```bash
+cd /workspace/15-connections
+kill $(cat pgbouncer.pid); sleep 1; pgbouncer -d pgbouncer.ini
+```
+
+(After a break your machine starts without it: start it again. If it answers `pidfile 'pgbouncer.pid' exists, another instance
+running?`, the file is a leftover from before the break: `rm pgbouncer.pid`, and start again.)
+
+The usual slips, each with its own message from Check: **leaving `pool_mode` at `session`**, so that every client keeps its server
+connection while it is idle and 40 clients take turns on 10 connections; and **leaving the pool at its default size**.
+
+Press **Check**. It connects 40 clients to your machine's port 6432 at once. Each one runs two transactions with a pause between
+them, and Check watches how many server connections appear.
+:::
+
+:::step{type=try title="Two hundred clients, ten connections"}
+Now the crowd: 200 clients at once with the tiny query of the first step. Straight to Postgres, they do not even get in:
+
+```bash run
+cd /workspace/15-connections
+PGUSER=recharge_api pgbench -n -T 5 -c 200 -f wallet.bench gridpay 2>&1 | tail -2
+```
+
+```text
+pgbench: error: connection to server at "db" (10.88.52.210), port 5432 failed: FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
+pgbench: error: could not create connection for client 77
+```
+
+The same 200 through PgBouncer. While they are busy, the second line counts what Postgres sees of them:
+
+```bash run
+cd /workspace/15-connections
+( PGHOST=127.0.0.1 PGPORT=6432 PGUSER=recharge_api pgbench -n -T 5 -c 200 -f wallet.bench gridpay 2>&1 | grep -E "latency|tps" &
+  sleep 3
+  psql -At -c "SELECT count(*) || ' server connections' FROM pg_stat_activity WHERE application_name = 'pgbench'"
+  wait )
+```
+
+```text
+10 server connections
+latency average = 11.595 ms
+tps = 17249.251403 (without initial connection time)
+```
+
+Ten server connections did the work of 200 clients. The speed depends on the computer and on
+what else it does; ours was busy.
 :::
 
 :::step{type=history title="Poolers"}
-Process-per-connection is old (chapter 1), and so is the workaround: put something in front that multiplexes.
-`pgpool`, by Tatsuo Ishii, appeared in the early 2000s. PgBouncer was written by Marko Kreen at **Skype** in 2007,
-where tens of thousands of clients talked to Postgres; it was released as open source and became the default pooler
-almost everywhere. Many platforms now build one in: Amazon RDS Proxy, Supabase's Supavisor, and poolers inside
-application frameworks.
+One process per connection is an old design (chapter 1), and the way around it is almost as old: put something in front that
+shares the connections. `pgpool`, by Tatsuo Ishii, appeared in the early 2000s. PgBouncer was written by Marko Kreen at
+**Skype**, whose services ran on Postgres. It was released as open source in 2007 and is widely used today. Many platforms now
+bring a pooler of their own, such as Amazon RDS Proxy and Supabase's Supavisor.
 
 :::timeline
 - **2007** PgBouncer, from Skype.
@@ -188,33 +322,34 @@ application frameworks.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why is `pgbench -C` (a new connection for every query) 280 times slower than reusing connections?
+Why was `pgbench -C`, with a new connection for every query, so many times slower than pgbench with connections that stay open?
 :::
-- [ ] The query is planned again
-- [x] Every connection starts a new server process and does a password exchange: 5 ms, against 0.07 ms for the query
-- [ ] PgBouncer is slower
+- [x] Every connection starts a server process and checks a password, which takes far longer than the query
+- [ ] The query has to be planned anew each time, because a new connection knows no plans yet
+- [ ] Each new connection reads the wallet from disk, because the shared buffers belong to one connection
 :::explain
-Connection setup dominates short queries. Applications must pool; with many application instances, a pooler like
-PgBouncer pools their pools.
+For short queries, connecting costs more than everything else together. So applications keep pools; and when there are many
+instances, each with a pool of its own, a pooler like PgBouncer pools the pools.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-You set `ALTER ROLE reports CONNECTION LIMIT 5`. The report tool had 70 connections open. How many does it have now?
+You run `ALTER ROLE reports CONNECTION LIMIT 5` while the report tool has 70 connections open. How many does it have a minute
+later?
 :::
-- [ ] 5: Postgres closes the rest
 - [x] Still 70: the limit is checked only when a connection starts
-- [ ] 0
+- [ ] 5: Postgres ends the ones that are over the limit, the idle ones first
+- [ ] 0: a changed role has to sign in again, and then it gets at most 5
 :::explain
-Limits and most settings apply to new sessions. End the old ones (`pg_terminate_backend`), and well-behaved tools
-reconnect within the limit.
+Limits, and most settings of a role, count for new sessions. End the old ones with `pg_terminate_backend`; a well-made tool then
+connects again, within the limit.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: sizing pools"}
 **How many server connections?** Roughly: enough to keep the CPUs and disks busy, rarely more than a few per CPU core.
-More active connections than that only adds waiting. A pool of 10 to 20 often serves thousands of clients.
+More active connections than that only add waiting. A small pool can serve a very large number of clients, as you saw.
 
 **Watching PgBouncer.** With `admin_users` set, `psql -p 6432 pgbouncer` opens its console: `SHOW POOLS;` (clients
 waiting, servers active and idle), `SHOW STATS;`, `RELOAD;` (re-read the file without dropping clients).
@@ -229,7 +364,7 @@ waiting, servers active and idle), `SHOW STATS;`, `RELOAD;` (re-read the file wi
 :::step{type=recap}
 You can now:
 
-- explain what a connection costs: a process, memory, and about 5 ms to open, measured;
+- explain what a connection costs: a process, memory, and several milliseconds to open, measured;
 - read "too many clients" errors, and the slots kept for superusers;
 - limit a role's connections, and end the ones it already holds;
 - configure and run PgBouncer in transaction mode with a small pool, and know what transaction mode breaks (session

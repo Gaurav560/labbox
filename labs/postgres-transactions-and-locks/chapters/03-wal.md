@@ -32,47 +32,94 @@ the start-up process reads the WAL from the last checkpoint and **redoes** every
 The WAL lives in the folder `pg_wal`, in files of 16 MB called **segments**. A position in the WAL is an **LSN**
 (log sequence number): the byte offset since the server was created, written as two hex halves.
 
-```text
-gridpay=# SELECT pg_current_wal_lsn(), pg_walfile_name(pg_current_wal_lsn());
- pg_current_wal_lsn |     pg_walfile_name
---------------------+--------------------------
- 0/68400000         | 000000010000000000000068
-gridpay=# SELECT count(*) AS files, pg_size_pretty(sum(size)) AS total FROM pg_ls_waldir();
- files | total
--------+--------
-    12 | 192 MB
+```bash run
+psql -c "SELECT pg_current_wal_lsn(), pg_walfile_name(pg_current_wal_lsn())" -c "SELECT count(*) AS files, pg_size_pretty(sum(size)) AS total FROM pg_ls_waldir()"
 ```
 
-Twelve 16 MB segments are kept ready; old ones are recycled after each checkpoint.
+```text
+ pg_current_wal_lsn |     pg_walfile_name      
+--------------------+--------------------------
+ 0/078E23F0         | 000000010000000000000007
+(1 row)
+
+ files | total 
+-------+-------
+     6 | 96 MB
+(1 row)
+```
+
+Six 16 MB segments here; yours may be more, up to 32 (`max_wal_size` is 512 MB). Old ones are recycled after each
+checkpoint: renamed, and filled again.
 :::
 
-:::step{type=try title="One recharge, in the WAL"}
+:::step{type=try title="One recharge, in the WAL" file="03-wal/measure.sql"}
 `measure.sql` in this chapter's folder notes the WAL position, inserts one recharge, notes it again, and reads the
-records in between with the `pg_walinspect` extension. Captured:
+records in between with the `pg_walinspect` extension. Run it **twice**:
+
+```bash run
+cd /workspace/03-wal
+psql -f measure.sql
+psql -f measure.sql
+```
+
+The second time:
 
 ```text
-$ psql -f measure.sql
- wal_bytes
+SET
+INSERT 0 1
+ wal_bytes 
 -----------
        256
+(1 row)
 
- start_lsn  | resource_manager | record_type | record_length |                    description
+ start_lsn  | resource_manager | record_type | record_length |                    description                     
 ------------+------------------+-------------+---------------+----------------------------------------------------
- 0/685BE0A8 | Heap             | INSERT      |            95 | off: 75, flags: 0x00
- 0/685BE108 | Btree            | INSERT_LEAF |            64 | off: 337
- 0/685BE148 | Heap             | LOCK        |            54 | xmax: 468972, off: 42, infobits: [LOCK_ONLY, KEYSH
- 0/685BE180 | Transaction      | COMMIT      |            34 | 2026-11-29 11:54:41.2224+00
+ 0/078E9208 | Heap             | INSERT      |            95 | off: 74, flags: 0x00
+ 0/078E9268 | Btree            | INSERT_LEAF |            64 | off: 336
+ 0/078E92A8 | Heap             | LOCK        |            54 | xmax: 2934, off: 42, infobits: [LOCK_ONLY, KEYSHR_
+ 0/078E92E0 | Transaction      | COMMIT      |            34 | 2026-12-23 20:55:35.382763+00
+(4 rows)
 ```
 
 256 bytes, four records, each one a fact you know from chapter 2:
 
-1. **Heap INSERT**: the new row, at line pointer 75 of its page.
+1. **Heap INSERT**: the new row, at line pointer 74 of its page.
 2. **Btree INSERT_LEAF**: the new entry in the primary key's index.
-3. **Heap LOCK** with `LOCK_ONLY, KEYSHARE`: the foreign key check locked meter 4242's row so nobody could delete the
+3. **Heap LOCK** with `LOCK_ONLY, KEYSHR_LOCK`: the foreign key check locked meter 4242's row so nobody could delete the
    meter during the insert (the `xmax`-as-a-lock of chapter 2's deep dive).
 4. **COMMIT**: the moment the recharge exists.
 
-(`measure.sql` starts with `SET synchronous_commit = on`, for a reason you are about to see.)
+(If you get 280, nothing is wrong: WAL is written in pages of 8 kB, each begins with a header of 24 bytes, and your records
+crossed into a new page.)
+
+And the first time? The same insert wrote **20,336 bytes**:
+
+```text
+SET
+INSERT 0 1
+ wal_bytes 
+-----------
+     20336
+(1 row)
+
+ start_lsn  | resource_manager | record_type  | record_length |                    description                     
+------------+------------------+--------------+---------------+----------------------------------------------------
+ 0/078E23F0 | Sequence         | LOG          |            99 | rel 1663/16385/16448
+ 0/078E2458 | Heap             | INSERT       |          5042 | off: 73, flags: 0x00
+ 0/078E3810 | Btree            | INSERT_LEAF  |          6793 | off: 335
+ 0/078E52B8 | XLOG             | FPI_FOR_HINT |          8233 | 
+ 0/078E7300 | Heap             | LOCK         |            54 | xmax: 2933, off: 42, infobits: [LOCK_ONLY, KEYSHR_
+ 0/078E7338 | Transaction      | COMMIT       |            34 | 2026-12-23 20:55:35.296259+00
+(6 rows)
+```
+
+The `Sequence` record belongs to the counter behind `recharges.id`: it notes every 32nd number, so most inserts have none.
+The three big records are the interesting part. A checkpoint had run just before, and **the first time a page changes
+after a checkpoint, Postgres writes the whole page into the WAL**, a **full-page image**, not only the change. The next
+step says why. (If your second run is a big one too, a new checkpoint came in between; there is one every five minutes.
+Run it once more.)
+
+`measure.sql` starts with `SET synchronous_commit = on`, for a reason you are about to see.
 :::
 
 :::step{type=concept title="Who writes the WAL?"}
@@ -86,40 +133,62 @@ Two more columns explain the numbers you will see:
 
 - `wal_records`: how many records. An UPDATE that cannot keep the new version on the same page (chapter 2) needs a
   record for the new version and another for its new index entry.
-- `wal_fpi`: **full-page images**. The first time a page changes after a checkpoint, Postgres writes the *whole* 8 kB
-  page into the WAL, not just the change. A crash in the middle of writing a page could leave it half old and half
-  new (a "torn page"); with a full copy in the WAL, redo can always start from a sound page. Right after a checkpoint,
-  WAL grows fast.
+- `wal_fpi`: **full-page images**, the big records of your first run. Why write a whole page? A crash in the middle of
+  writing a page to its table file could leave it half old and half new (a "torn page"), and a small record cannot be
+  applied to such a page. With a full copy in the WAL, redo can always start from a sound page. Right after a
+  checkpoint, WAL grows fast.
+
+The view is an ordinary table to query. Here are the statements that ran most often:
+
+```bash run
+psql -c "SELECT userid::regrole AS role, calls, rows, left(query, 60) AS query FROM pg_stat_statements ORDER BY calls DESC LIMIT 3"
+```
+
+```text
+     role     | calls | rows  |                            query                             
+--------------+-------+-------+--------------------------------------------------------------
+ recharge_api |  2000 |  2000 | INSERT INTO recharges (meter_id, amount_paise, channel, stat
+ meter_feed   |   200 | 50000 | INSERT INTO readings SELECT $1 + ($2 * $3 + g) % $4, timesta
+ postgres     |     6 |     6 | SELECT pg_current_wal_insert_lsn() AS before
+(3 rows)
+```
+
+`userid` is the role's internal id, and `::regrole` turns it into the name (chapter 1's `::`, with another `reg` type).
+`$1`, `$2`: pg_stat_statements replaces constants with placeholders, so all 2,000 recharges count as one statement. The
+last line is you: `measure.sql`.
 :::
 
 :::step{type=task task=wal_bytes title="Your turn: who wrote the most WAL?" file="03-wal/wal.sql" line="4-5"}
-Write `wal.sql`: the three statements that wrote the most WAL tonight.
+The busiest statement is not always the one that writes the most. Write `wal.sql`: the **three** statements that wrote the
+most WAL tonight, the biggest writer first, with five columns:
 
-Step by step:
+| Column | Holds |
+|---|---|
+| `role` | who ran it, by name |
+| `calls` | how many times |
+| `wal` | the WAL it wrote in all, easy to read (`14 MB`) |
+| `wal_per_call` | bytes of WAL for one call, a whole number (`::bigint` drops the decimals) |
+| `query` | the first 60 characters of the statement |
 
-1. `SELECT userid::regrole AS role, calls, pg_size_pretty(wal_bytes) AS wal,`
-   `(wal_bytes / calls)::bigint AS wal_per_call, left(query, 60) AS query`
-2. `FROM pg_stat_statements ORDER BY wal_bytes DESC LIMIT 3;`
-3. `userid::regrole` turns the role's internal id into its name. Run it:
+Run it with `psql -f wal.sql` in `/workspace/03-wal`. It should print:
 
 ```text
-$ psql -f wal.sql
-     role     | calls |   wal   | wal_per_call |                            query
+     role     | calls |   wal   | wal_per_call |                            query                             
 --------------+-------+---------+--------------+--------------------------------------------------------------
- billing      |     1 | 14 MB   |     15060423 | UPDATE wallets SET balance_paise = balance_paise - $1, updat
+ billing      |     1 | 14 MB   |     15081895 | UPDATE wallets SET balance_paise = balance_paise - $1, updat
  meter_feed   |   200 | 6348 kB |        32500 | INSERT INTO readings SELECT $1 + ($2 * $3 + g) % $4, timesta
  recharge_api |  2000 | 426 kB  |          218 | INSERT INTO recharges (meter_id, amount_paise, channel, stat
+(3 rows)
 ```
 
 Read it like an on-call engineer:
 
 - **One** fixed-charge UPDATE wrote **14 MB**, more than everything else together, for a `wallets` table of 2.5 MB.
-  It wrote 151,000 records and 457 full-page images: `wallets` is 319 pages and its index about 139, so nearly every
+  It wrote about 151,000 records and 461 full-page images: `wallets` had 319 pages and its index 139, so nearly every
   page was copied whole, because a checkpoint had just run.
 - A recharge costs about **218 bytes** of WAL: the four records you saw in `measure.sql`.
-- `$1`, `$2`: pg_stat_statements replaces constants with placeholders, so all 2,000 recharges count as one statement.
 
-The usual slip: **`ORDER BY wal`**, the readable text, which puts `6348 kB` above `14 MB` (chapter 1's trap).
+The usual slip: **ordering by `wal`**, the readable text, which puts `6348 kB` above `14 MB` (chapter 1's trap).
 
 Press **Check**.
 :::
@@ -178,9 +247,9 @@ database in a crash. `synchronous_commit = off` risks only the last moments; `fs
 `synchronous_commit` is `off` on the gridpay database. You run `ALTER SYSTEM SET synchronous_commit = on;` and
 `SELECT pg_reload_conf();`. What does a new `recharge_api` session get?
 :::
-- [ ] `on`: ALTER SYSTEM is the server's own setting, it wins
-- [x] `off`: a setting on a database (or a role) wins over the server's configuration
-- [ ] An error
+- [ ] `on`: ALTER SYSTEM speaks for the whole server, so it has the last word
+- [x] `off`: the setting on the database is more specific, so it wins
+- [ ] `on` in sessions that start after the reload, `off` in the older ones
 :::explain
 Captured: `recharge_api` still showed `off`, and `pg_settings` said `source: database`. Settings are layered: the
 server's files, then the database's, then the role's, then the session's own `SET`. The more specific one wins.
@@ -188,34 +257,71 @@ Chapter 4 is all about this.
 :::
 :::
 
-:::step{type=task task=commit_setting title="Your turn: durable money, fast readings" file="03-wal/durability.sql" line="8-9"}
-Put `synchronous_commit` back to `on` for money, and keep it `off` only for the meter feed.
+:::step{type=try title="A setting for a database, a setting for a role"}
+`ALTER DATABASE ... SET` gives every new session on one database a value, and `ALTER ROLE ... SET` every new session of
+one role. `RESET` in the place of `SET` takes such a setting away again. Try both with a harmless one, `statement_timeout`,
+the longest time a single statement may run (`0` means no limit):
 
-Step by step:
-
-1. Run `psql -f durability.sql`: the query at the top shows where settings are made, from `pg_db_role_setting`:
-
-```text
-     role     | database |        setconfig
---------------+----------+--------------------------
- (every role) | gridpay  | {synchronous_commit=off}
+```bash run
+psql -c "ALTER DATABASE gridpay SET statement_timeout = '10min'" -c "ALTER ROLE billing SET statement_timeout = '5min'"
+for r in recharge_api billing; do echo -n "$r: "; PGUSER=$r psql -tAc "SHOW statement_timeout"; done
 ```
 
-2. Below the TODO: `ALTER DATABASE gridpay RESET synchronous_commit;` removes the database's setting, so the default
-   (`on`) applies again.
-3. Then `ALTER ROLE meter_feed SET synchronous_commit = off;`. Why is that acceptable? A meter keeps its own register
-   and sends its readings again if Gridpay does not confirm them; a few lost in a crash come back on their own. A lost
-   recharge does not.
-4. Run the file, then check each role in a new session (role settings apply when a session starts):
+```text
+ALTER DATABASE
+ALTER ROLE
+recharge_api: 10min
+billing: 5min
+```
+
+The loop opens a new session as each role and asks (`-t` leaves out the header, `-A` the padding). Every role of this lab
+has the same password, so `PGUSER=` is all you need to change. The recharge API got the database's value. For `billing` its
+own setting won, because a role is more specific than a database. Now take both away:
+
+```bash run
+psql -c "ALTER DATABASE gridpay RESET statement_timeout" -c "ALTER ROLE billing RESET statement_timeout"
+for r in recharge_api billing; do echo -n "$r: "; PGUSER=$r psql -tAc "SHOW statement_timeout"; done
+```
 
 ```text
-$ for r in recharge_api meter_feed billing; do echo -n "$r: "; PGUSER=$r psql -tAc "SHOW synchronous_commit"; done
+ALTER DATABASE
+ALTER ROLE
+recharge_api: 0
+billing: 0
+```
+
+Both kinds take effect when a session **starts**. A connection that was open before keeps its old value until it
+reconnects.
+:::
+
+:::step{type=task task=commit_setting title="Your turn: durable money, fast readings" file="03-wal/durability.sql" line="8-9"}
+Money must be durable again: new sessions of `recharge_api` and `billing` commit with `synchronous_commit` `on`. The meter
+feed, and only the meter feed, may keep `off`.
+
+Why is that acceptable for readings? A meter keeps its own register and sends its readings again if Gridpay does not
+confirm them, so a few lost in a crash come back on their own. A lost recharge does not.
+
+Look first: `psql -f durability.sql`, in `/workspace/03-wal`, runs the query at the top of the file, which shows where
+settings were made (from the catalog `pg_db_role_setting`):
+
+```text
+     role     | database |        setconfig         
+--------------+----------+--------------------------
+ (every role) | gridpay  | {synchronous_commit=off}
+(1 row)
+```
+
+Then write the two statements below the TODO, run the file again, and ask each role in a new session:
+
+```bash
+for r in recharge_api meter_feed billing; do echo -n "$r: "; PGUSER=$r psql -tAc "SHOW synchronous_commit"; done
+```
+
+```text
 recharge_api: on
 meter_feed: off
 billing: on
 ```
-
-(The three roles use the lab's usual password, so `PGUSER=` is all you need to change.)
 
 The usual slip: **`ALTER SYSTEM SET synchronous_commit = on`**. It changes the server's default, and the database's
 `off` still wins. Check notices it.
@@ -243,9 +349,9 @@ visible. Redo is all a recovery has to do, which is why last night's took 0.43 s
 :::question
 Why does the first change to a page after a checkpoint write a full-page image into the WAL?
 :::
-- [ ] To make backups smaller
-- [x] So that a page torn by a crash during writing can be rebuilt from a sound copy before redo
-- [ ] Because checkpoints delete the table files
+- [ ] So that the checkpoint can delete the old copy of the page from the table file
+- [ ] So that a replica can copy whole pages and skip the smaller records
+- [x] So that recovery can repair a page that the crash left half written
 :::explain
 A disk may write part of an 8 kB page before a crash. The full image in the WAL lets recovery start from a complete
 page. The cost is WAL volume, especially just after each checkpoint.
@@ -256,9 +362,9 @@ page. The cost is WAL volume, especially just after each checkpoint.
 :::question
 Which data may sensibly use `synchronous_commit = off`?
 :::
-- [ ] Payments, because they must be fast
-- [x] Data that is sent again or can be rebuilt if the last moments are lost, such as meter readings or click logs
-- [ ] Nothing ever
+- [ ] Recharges: people stand at the meter and wait for the answer
+- [x] Meter readings: the meter sends them again when they are not confirmed
+- [ ] Refunds: there are far fewer of them, so a lost one is unlikely
 :::explain
 It is a per-session, per-role or per-transaction choice (`SET LOCAL synchronous_commit = off` inside one
 transaction). Use it where losing the last fraction of a second is truly harmless.
@@ -266,8 +372,8 @@ transaction). Use it where losing the last fraction of a second is truly harmles
 :::
 
 :::step{type=deep-dive title="Go deeper: checkpoints, WAL size and replicas"}
-**Checkpoint spacing.** A checkpoint runs every `checkpoint_timeout` (5 min here) or when `max_wal_size` (512 MB here)
-of WAL has been written since the last one, whichever comes first. Rare checkpoints mean fewer full-page images and
+**Checkpoint spacing.** A checkpoint begins every `checkpoint_timeout` (5 min here), or earlier when the WAL is about to grow
+beyond `max_wal_size` (512 MB here). Rare checkpoints mean fewer full-page images and
 less writing, but a longer recovery after a crash. `pg_stat_checkpointer` counts them (`num_timed`, `num_requested`);
 many requested ones mean `max_wal_size` is too small.
 
@@ -286,8 +392,8 @@ interval, so the disk is not flooded at once.
 You can now:
 
 - explain write-ahead logging: records first, table pages later, commit means "the commit record is on disk";
-- read WAL positions (LSNs) and segments, and inspect a transaction's records with pg_walinspect;
-- find which statements write the most WAL with pg_stat_statements, and explain full-page images after checkpoints;
+- read WAL positions (LSNs) and segments, and inspect a transaction's records with pg_walinspect, full-page images included;
+- find which statements write the most WAL with pg_stat_statements;
 - explain what `synchronous_commit = off` risks (measured: 609 acknowledged commits lost in a crash) and what it
   never risks, and why `fsync = off` is a different, dangerous thing;
 - set it per database or per role, and know that a database's setting wins over `ALTER SYSTEM`.

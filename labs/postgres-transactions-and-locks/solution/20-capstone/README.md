@@ -1,10 +1,8 @@
 # Chapter 20: the 2 a.m. incident
 
-02:04. Two alerts at once: "recharges for some meters time out" and "History tab p95 above 2 seconds". You are on call,
-alone, until 08:00. Use everything from the course; the lesson walks you through the triage.
+02:04. Two alerts at once: recharges for one meter time out, and the History tab's queries are hundreds of times slower
+than yesterday.
 
-TODO (task capstone_fix): get Gridpay working again: unblock the recharges (fix.sql) and make the History tab fast
-without blocking recharges (fix.sql).
-
-TODO (task capstone_prevent): make both causes unable to hurt this way again (prevent.sql), and write the incident
-report (report.md).
+- `fix.sql` ends the forgotten transaction and builds the History tab's index concurrently.
+- `prevent.sql` sets the two timeouts.
+- `report.md` is the incident report.

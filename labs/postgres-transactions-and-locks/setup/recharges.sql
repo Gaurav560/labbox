@@ -10,4 +10,5 @@ SELECT CASE WHEN r1 < 0.02 THEN 7 * (1 + (r2 * 200)::int) ELSE 1 + (r2 * 49999):
        timestamptz '2026-06-01 00:00+05:30' + (n::float8 / :n) * interval '180 days' + r6 * interval '10 minutes'
 FROM (SELECT n, random() AS r1, random() AS r2, random() AS r3, random() AS r4, random() AS r5, random() AS r6
       FROM generate_series(1, :n) AS n) AS g;
-ANALYZE recharges;
+SELECT pg_stat_force_next_flush();  -- see the end of base.sql: do now what autovacuum would do a minute later
+VACUUM ANALYZE recharges;

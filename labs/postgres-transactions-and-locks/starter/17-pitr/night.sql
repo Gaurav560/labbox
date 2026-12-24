@@ -1,4 +1,4 @@
--- Chapter 17: tonight's work, replayed. Run it ONLY after your base backup and your WAL archive are running:
+-- Chapter 17: tonight's work, replayed. Run it once, and ONLY when your WAL archive runs and your base backup exists:
 --   psql -f night.sql
 -- 02:10 recharges arrive as usual; 02:13 the support tool's "bulk fix" for one meter runs without its WHERE.
 UPDATE wallets SET balance_paise = balance_paise + 50000, updated_at = now() WHERE meter_id IN (11, 22, 33, 44, 55);

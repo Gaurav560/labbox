@@ -2,6 +2,6 @@
 -- The office roles (circle_satara, circle_kolhapur) are members of circle_staff; staff_circles says which circle each
 -- role belongs to.
 
--- TODO (task row_security): turn on row-level security for consumers, with a policy that lets circle_staff read only
---   the consumers of their own circle (current_user is the role name). Then make sure the recharge API and the auditor
---   still see every consumer.
+-- TODO (task row_security): turn on row-level security for consumers. Each office reads only the consumers of its own
+--   circle: one policy for their group circle_staff, with the help of staff_circles. The recharge API still reads, adds
+--   and changes every consumer, and the auditor still reads every consumer.

@@ -6,5 +6,5 @@ FROM pg_stat_activity
 WHERE backend_xmin IS NOT NULL
 ORDER BY age(backend_xmin) DESC;
 
--- TODO (task vacuum_blocker): end the session with the oldest snapshot (it has been idle in transaction for hours),
---   then VACUUM (VERBOSE) wallets, and read how many dead row versions it removed.
+-- TODO (task vacuum_blocker): end the session with the oldest snapshot, then let VACUUM clean wallets and say how many
+--   dead row versions it removed.

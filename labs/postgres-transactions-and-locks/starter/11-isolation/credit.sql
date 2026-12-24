@@ -5,8 +5,8 @@ CREATE OR REPLACE FUNCTION credit(p_meter integer, p_amount integer) RETURNS big
 DECLARE
   v_balance bigint;
 BEGIN
-  -- TODO (task lost_update): two credits for the same meter at the same moment lose one of them. Make the read
-  --   lock the wallet's row until this transaction ends, so the second credit waits and then reads the new balance.
+  -- TODO (task lost_update): two credits for the same meter at the same moment lose one of them. Make this read
+  --   lock the wallet's row until the transaction ends, so that a second credit waits and then reads the new balance.
   SELECT balance_paise INTO v_balance FROM wallets WHERE meter_id = p_meter;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'no wallet for meter %', p_meter;

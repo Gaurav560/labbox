@@ -7,5 +7,5 @@ FROM pg_stat_activity
 WHERE datname = 'gridpay' AND pid <> pg_backend_pid() AND application_name <> ''
 ORDER BY xact_start;
 
--- TODO (task kill_blocker): follow blocked_by to the session at the root of the chain, the one that blocks others and
---   waits for nobody. It is idle in transaction: there is no query to cancel. End its session.
+-- TODO (task kill_blocker): end the session at the root of the chain, the one that blocks others and waits for nobody.
+--   Find it by its application_name and its state, not by its pid.

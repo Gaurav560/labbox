@@ -12,3 +12,4 @@ CREATE TABLE emergency_credits (
 CREATE ROLE recharge_api LOGIN PASSWORD 'labpass';
 CREATE ROLE credit_desk LOGIN PASSWORD 'labpass';
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO recharge_api, credit_desk;
+REVOKE INSERT, UPDATE ON emergency_credits FROM recharge_api;  -- only the credit desk writes emergency credits
