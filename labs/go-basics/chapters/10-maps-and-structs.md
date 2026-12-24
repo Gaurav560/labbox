@@ -15,9 +15,9 @@ round 2: Kochi Agra Pune Delhi Goa
 round 3: Delhi Goa Kochi Agra Pune
 ```
 
-The order changes from round to round and from run to run. (Now and then two rounds are the same, by luck.) That is not
-a bug: Go's designers **made it random on purpose**. By the end of this chapter you will know why, and how the counter
-at Parcel's depot finds its best seller fairly, every single time.
+The order changes from round to round and from run to run. (Some rounds are the same, by luck. How often, you will see
+below.) That is not a bug: Go's designers **made it random on purpose**. By the end of this chapter you will know why, and
+how the counter at Parcel's depot finds its best seller fairly, every single time.
 
 Some machines are built to be unpredictable on purpose. A lottery machine mixes the balls so nobody can guess the
 order they come out. Go's maps do the same with their keys.
@@ -144,9 +144,14 @@ cd /workspace/10-maps-and-structs && go run order.go
 ```
 
 Your orders will most likely differ from the ones above, and from those of your own last run. Go deliberately starts
-each walk through a map at a random place. (In a map as small as this one you can see it: after Agra always comes Pune,
-only the start moves. With twelve cities, our first round began `Goa Bhopal Patna Delhi Kochi`: nothing like the order we
+each walk through a map at a random place. In a map as small as this one you can see it: after Agra always comes Pune,
+only the start moves. (With twelve cities, our first round began `Goa Bhopal Patna Delhi Kochi`: nothing like the order we
 had written them in.)
+
+You will also see equal rounds, and that is no mistake of yours. We let these three rounds run 10,000 times. In 3,201 runs
+all three were different, in 5,393 two were the same, and in 1,406, one run of seven, all three were. The reason: a small
+map has room for eight entries, and here only five places are taken. When the random start falls on an empty place, Go
+goes on to the next city it finds, and that is Pune. So about every second walk starts there.
 
 Why would anybody want that? Before Go 1.0 (2012), nobody had promised an order either. But on one kind of computer it
 was usually the same every time, so people wrote code that depended on it without noticing. The code worked for its
@@ -257,6 +262,9 @@ items in both orders:
 fmt.Println(orders.Busiest([]orders.Order{{Item: "tape", Qty: 3}, {Item: "label", Qty: 3}}))
 fmt.Println(orders.Busiest([]orders.Order{{Item: "label", Qty: 3}, {Item: "tape", Qty: 3}}))
 ```
+
+(Inside a list of orders Go knows what each item is. So `{Item: "tape", Qty: 3}` may stand there without the name of its
+type in front, as in `run.go`.)
 
 Run it five or six times. Both lines must say `label` every time. Why two lines? One line alone can be right by luck. We
 ran an answer without a tie rule 40 times: the first line said `label` 32 times, the second one only 5 times.

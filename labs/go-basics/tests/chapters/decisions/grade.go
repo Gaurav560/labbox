@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	decisions "labbox/lab/04-decisions"
 	"labbox/lab/check/kit"
 )
@@ -18,6 +20,7 @@ func grade() {
 		why := kit.Differ(c.want, got)
 		switch {
 		case got == "":
+		case strings.EqualFold(got, c.want): // Differ has said it: only the capital letters
 		case c.want == "Invalid":
 			why = " Marks go from 0 to 100. Ask about impossible marks before you ask about the grades."
 		case c.marks == 95 && got == "C", c.marks == 95 && got == "B":

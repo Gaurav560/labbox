@@ -170,15 +170,17 @@ The usual slips:
 - [x] An error that says `value out of range`
 :::explain
 It is written like a number, so nothing is wrong with the syntax. It only does not fit. `strconv` has a sentinel error for
-each of the two problems, and in the next task you keep them for the caller.
+each of the two problems, and in the next task you keep them for the caller. (Together with this error, `Atoi` hands you
+the biggest `int`, `9223372036854775807`. Never use the number before you have looked at the error.)
 :::
 :::
 
-:::step{type=task task=parse_age title="Your turn: wrap what strconv tells you" file="13-errors-in-depth/bank.go" line="15-18"}
+:::step{type=task task=parse_age title="Your turn: wrap what strconv tells you" file="13-errors-in-depth/bank.go" line="15-19"}
 `ParseAge(text)`, in the same file, reads an age that somebody typed: a whole number from 0 to 150.
 
 - `ParseAge("42")` gives `42` and `nil`. `0` and `150` are good ages too.
-- `ParseAge("abc")`, `ParseAge("")` and `ParseAge("12.5")` give `0` and an error with `strconv`'s own error inside.
+- `ParseAge("abc")`, `ParseAge("")`, `ParseAge("12.5")` and `ParseAge("99999999999999999999")` give `0` and an error with
+  `strconv`'s own error inside.
 - `ParseAge("-1")` and `ParseAge("151")` give `0` and an error of your own.
 
 `strconv` has two sentinel errors: `strconv.ErrSyntax` (not a whole number at all) and `strconv.ErrRange` (too big for an
@@ -194,9 +196,16 @@ The last two lines should be `42 <nil>`, then `0` and your error for `"forty"`. 
 `0 age "forty": strconv.Atoi: parsing "forty": invalid syntax`: first our words, then those of `strconv`. Then press
 **Check**.
 
-The usual slip: making a fresh error, `errors.New("not a number")`. The message is fine, but the error of `strconv` is
-lost, so `errors.Is(err, strconv.ErrSyntax)` is `false`. Wrapping only the sentinel, `strconv.ErrSyntax`, loses the wrong
-text; Check looks for the whole error, with `errors.As` (see Go deeper).
+The usual slips, each one tried on this lab's machine:
+
+- Making a fresh error, `errors.New("not a number")`. The message is fine, but the error of `strconv` is lost, so
+  `errors.Is(err, strconv.ErrSyntax)` is `false`.
+- Wrapping only the sentinel, `strconv.ErrSyntax`. That loses the wrong text. Check looks for the whole error, with
+  `errors.As` (see Go deeper).
+- `%w` for `"151"` too. `Atoi` had no complaint about it, so `err` is `nil` there. Our message then read
+  `age 151: %!w(<nil>)`.
+- Giving back the `151` together with the error. It is the same trap as in `Withdraw`: a program that does not look at the
+  error goes on with a wrong age.
 :::
 
 :::step{type=try title="defer: clean up on the way out" file="13-errors-in-depth/defer.go" line="8-17"}

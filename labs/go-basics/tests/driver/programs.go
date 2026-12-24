@@ -101,6 +101,36 @@ func quoted(text string) string {
 
 // ---------- chapter 15: the command-line program ----------
 
+// crashed says whether a program was stopped by Go, by Check or by the system, and did not end by itself.
+func (p process) crashed() bool {
+	return p.tooLong || p.killed || strings.Contains(p.stderr, "panic: ") || strings.Contains(p.stderr, "fatal error: ")
+}
+
+// saidFirst is the first line that a program printed, in quotes.
+func saidFirst(p process) string {
+	if strings.TrimSpace(p.stderr+p.stdout) == "" {
+		return "nothing"
+	}
+	return fmt.Sprintf("%q", firstLine(p.stderr+p.stdout))
+}
+
+// whyItGaveUp helps when the tool ended with an exit code although its file is there. right: it printed the right lines.
+func whyItGaveUp(p process, right bool) string {
+	switch said := firstLine(p.stderr + p.stdout); {
+	case right:
+		return "The lines are right, so let main end by itself. Then the exit code is 0."
+	case strings.TrimSpace(p.stderr+p.stdout) == "":
+		return "Print the error before you call os.Exit, and you see the reason."
+	case strings.HasPrefix(said, "flag provided but not defined"):
+		return "The first text in flag.Int is the name of the flag, and it has to be \"top\"."
+	case strings.HasSuffix(said, "File not found:"), strings.Contains(said, "open : "):
+		return "The path in it is empty: flag.Arg(0) knows the file only after flag.Parse()."
+	case strings.HasPrefix(said, "File not found: ") && !strings.Contains(said, "month.csv"):
+		return "That is another file. The path that the user typed is in flag.Arg(0)."
+	}
+	return "What it says there is the place to look."
+}
+
 const expensesFile = "date,category,amount\n2026-03-01,rent,18000\n2026-03-02,food,120\n2026-03-03,shopping,799\n2026-03-03,food,abc\n" +
 	"2026-03-04,travel,60\n2026-03-05,food,80.5\n2026-03-06,fun,350\n"
 
@@ -134,6 +164,8 @@ func summaryCLI(c chapter, t task) (*result, []remark) {
 		}
 		problem := difference(try.want, p.stdout)
 		switch {
+		case p.code != 0 && !p.crashed():
+			return fail("%s ended with exit code %d, although month.csv is there. It printed %s. %s", call, p.code, saidFirst(p), whyItGaveUp(p, problem == "")), remarks
 		case p.code != 0:
 			return fail("%s", explainCrash(c.dir, call, p)), remarks
 		case strings.TrimSpace(p.stdout) == "":
@@ -149,7 +181,7 @@ func summaryCLI(c chapter, t task) (*result, []remark) {
 		say("What "+call+" printed:", p.stdout+p.stderr)
 	}
 	switch {
-	case p.tooLong, p.killed, strings.Contains(p.stderr, "panic: "), strings.Contains(p.stderr, "fatal error: "):
+	case p.crashed():
 		return fail("%s A missing file should give one friendly line instead.", explainCrash(c.dir, call, p)), remarks
 	case strings.Contains(p.stderr, want) && p.code == 1:
 	case strings.Contains(p.stderr, want):
@@ -157,7 +189,7 @@ func summaryCLI(c chapter, t task) (*result, []remark) {
 	case strings.Contains(p.stdout, want):
 		return fail("%s prints the right message, but to the normal output. Messages about errors go to os.Stderr: fmt.Fprintf(os.Stderr, ...) or fmt.Fprintln(os.Stderr, ...).", call), remarks
 	default:
-		return fail("%s should print one line to os.Stderr and end with exit code 1.", call).boxes(want+" (exit code 1)", fmt.Sprintf("%s (exit code %d)", strings.TrimSpace(p.stderr+p.stdout), p.code)), remarks
+		return fail("%s printed %s and ended with exit code %d. It should print the line %q to os.Stderr and end with exit code 1.%s", call, saidFirst(p), p.code, want, kit.Differ(want, firstLine(p.stderr+p.stdout))).boxes(want+" (exit code 1)", fmt.Sprintf("%s (exit code %d)", strings.TrimSpace(p.stderr+p.stdout), p.code)), remarks
 	}
 	return &result{passed: true, message: "A real command-line tool: the flag works, the output is clean, and a missing file gets one friendly line and exit code 1."}, remarks
 }

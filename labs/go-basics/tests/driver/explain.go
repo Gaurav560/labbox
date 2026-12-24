@@ -43,6 +43,8 @@ var packages = map[string]string{
 	"utf8": "unicode/utf8",
 }
 
+const goMeaning = "go only starts a call, and nothing comes back from it. Store the result inside the goroutine: go func() { ... }()."
+
 // What the most common messages of the compiler ask for, in plain words. The message itself is always quoted too.
 var meanings = []struct {
 	message *regexp.Regexp
@@ -51,6 +53,8 @@ var meanings = []struct {
 	{regexp.MustCompile(`^declared and not used: (\w+)`), "You made $1, but no line uses it. Use it, or delete the line that makes it."},
 	{regexp.MustCompile(`^"([^"]+)" imported and not used`), "Nothing in this file uses the package $1. Delete it from the imports."},
 	{regexp.MustCompile(`^undefined: (\w+)\.(\w+)`), "The package $1 has nothing with the name $2. Look at the spelling and at the capital letters."},
+	{regexp.MustCompile(`^undefined: (?:True|False)$`), "Go writes true and false with a small letter at the start."},
+	{regexp.MustCompile(`^undefined: (?:None|null|NULL)$`), "The word for nothing is nil in Go."},
 	{regexp.MustCompile(`^undefined: (\w+)`), "Go does not know the name $1 on that line. Look at the spelling. A name made inside { } is only known inside them."},
 	{regexp.MustCompile(`^missing return`), "The function promises a value, but one way through it ends without a return."},
 	{regexp.MustCompile(`redeclared in this block|already declared at`), "Two things have the same name. Keep one of them. (A copy of the file in the same folder counts too.)"},
@@ -58,14 +62,30 @@ var meanings = []struct {
 	{regexp.MustCompile(`^(?:cannot use )?(\S+) \((?:value|variable) of type func\(`), "$1 is the function itself. To get its answer, call it: write round brackets behind the name, with what it needs between them."},
 	{regexp.MustCompile(`mismatched types .*\bfunc\(`), "One side is a function that nobody has called. Write round brackets behind its name, with what it needs between them: ()."},
 	{regexp.MustCompile(`mismatched types (byte|rune) and untyped string|cannot convert "." \(untyped string constant\) to type (byte|rune)`), "One character is written in single quotes, like 'a'. Double quotes make a string."},
+	{regexp.MustCompile(`mismatched types untyped bool and`), "Go compares only two values at a time. Write two whole questions and join them: && is and, || is or. A range is n >= 1 && n <= 5."},
+	{regexp.MustCompile(`mismatched types .*\*\w+`), "One side is a pointer, an address. With * in front of its name you get the value that lies there."},
+	{regexp.MustCompile(`(\w+) \(variable of type \*\w+\) (?:cannot be ordered|must be integer|as (?:int|string|bool|float64) value)`), "$1 is a pointer, an address. *$1 is the value that lies there."},
 	{regexp.MustCompile(`mismatched types`), "Both sides must have the same type. Convert one of them."},
+	{regexp.MustCompile(`operator [&|] not defined on .*bool`), "Between two questions, and is && and or is ||, each with two signs."},
+	{regexp.MustCompile(`operator ! not defined on`), "! needs something behind it that is true or false. Put the whole comparison in brackets, !(n%3 == 0), or ask the opposite, n%3 != 0."},
 	{regexp.MustCompile(`^non-boolean condition`), "An if needs something that is true or false, like count > 0."},
 	{regexp.MustCompile(`^assignment mismatch`), "There must be one name on the left for every value on the right."},
 	{regexp.MustCompile(`^(not enough|too many) return values`), "The first line of the function says how many values it gives back, and of which type."},
 	{regexp.MustCompile(`string (literal )?not terminated|newline in string`), "A text starts and ends with a double quote, on one line."},
 	{regexp.MustCompile(`more than one character in rune literal`), "Text goes in double quotes. Single quotes hold one single character."},
+	{regexp.MustCompile(`untyped rune constant \d+\) as string value`), "Text goes in double quotes, also when it is only one letter."},
+	{regexp.MustCompile(`\(no value\) used as value`), "This function gives nothing back, so its call stands on a line of its own. (slices.Sort changes the very slice that you hand it.)"},
+	{regexp.MustCompile(`string does not implement error`), "A text is not an error yet. errors.New makes one out of a plain text, fmt.Errorf out of a text with verbs."},
+	{regexp.MustCompile(`^multiple-value .* in single-value context`), "This call gives back more than one value. Catch them all first, or give them back as they are, with nothing beside the call."},
+	{regexp.MustCompile(`^expression in (go|defer) must be function call`), "The word $1 needs a call, with round brackets at the end. A function without a name gets them behind its last brace: }()."},
 	{regexp.MustCompile(`^syntax error: cannot use .*(=|assignment).* as value`), "One = puts a value into a variable. To ask whether two things are equal, write ==."},
 	{regexp.MustCompile(`^missing ',' before newline`), "In a list that goes over several lines, every line ends with a comma, the last one too."},
+	{regexp.MustCompile(`^syntax error: unexpected keyword else`), "else stands on the same line as the closing brace before it: } else {."},
+	{regexp.MustCompile(`^syntax error: unexpected name (?:and|or)\b`), "Go has signs for these words: && means and, || means or, ! means not."},
+	{regexp.MustCompile(`^syntax error: unexpected name elif\b`), "Go has no elif. Write else if."},
+	{regexp.MustCompile(`^syntax error: unexpected name (?:in|not)\b`), "Go has no word in. A loop over a list is for _, x := range list, and slices.Contains(list, x) asks whether x is in it."},
+	{regexp.MustCompile(`^syntax error: unexpected (?:[<>]=?|[=!]=), expected expression`), "Each side of && and || is a whole question, with something on both sides: n >= 1 && n <= 5."},
+	{regexp.MustCompile(`^syntax error: unexpected keyword go, expected expression`), goMeaning},
 	{regexp.MustCompile(`^syntax error`), "Something is missing or too much there, or at the end of the line before: a bracket, a brace, a quote or a comma."},
 	{regexp.MustCompile(`^no required module provides package`), "Check has only Go's own standard library. This task needs nothing else."},
 	{regexp.MustCompile(`^package (\S+) is not in std`), "Go has no package with that name. Look at the spelling in the imports."},
@@ -108,6 +128,8 @@ func explainCompile(dir, out string) string {
 	default:
 		if m := rangeOne(dir, p); m != "" {
 			message += " " + m
+		} else if m := lineMeaning(dir, p, text); m != "" {
+			message += " " + m
 		} else if m := meaning(text); m != "" {
 			message += " " + m
 		}
@@ -121,6 +143,67 @@ func explainCompile(dir, out string) string {
 		message += fmt.Sprintf(" There are %d more messages in Output.", more)
 	}
 	return message
+}
+
+var (
+	undefinedName = regexp.MustCompile(`^undefined: (\w+)$`)
+	unusedName    = regexp.MustCompile(`^declared and not used: (\w+)$`)
+	inTag         = regexp.MustCompile(`rune literal|in struct type`)
+	assignment    = regexp.MustCompile(`^([\w\s,]*[\w\s])=[^=]`)
+	severalNames  = regexp.MustCompile(`\w\s*,\s*\w+[\w\s,]*:=`)
+)
+
+// lineMeaning explains a message for which one has to look at the learner's line too. "" when it has nothing to add.
+func lineMeaning(dir string, p problem, text string) string {
+	line := sourceLine(dir, p)
+	switch {
+	case strings.Contains(line, "json:") && !strings.Contains(line, "`") && inTag.MatchString(text):
+		return "A tag stands between backticks (`). On most keyboards this key is at the top left."
+	case strings.HasPrefix(text, "syntax error: unexpected = at end of statement") && strings.HasPrefix(line, "return "):
+		return "One = puts a value into a variable. To ask whether two things are equal, write ==."
+	case strings.HasPrefix(text, "syntax error: unexpected = at end of statement") && strings.HasPrefix(line, "go "):
+		return goMeaning
+	case strings.HasPrefix(text, "too many return values") && strings.HasPrefix(line, "return fmt.Print"):
+		return "fmt.Printf prints a text. fmt.Sprintf gives the finished text back."
+	}
+	if m := undefinedName.FindStringSubmatch(text); m != nil {
+		if left := assignment.FindStringSubmatch(line); left != nil && hasWord(left[1], m[1]) {
+			return fmt.Sprintf("Nobody has made %s yet. A new variable needs := the first time. A plain = only changes one that is there.", m[1])
+		}
+	}
+	if m := unusedName.FindStringSubmatch(text); m != nil && madeAbove(dir, p, m[1]) {
+		return fmt.Sprintf("There are two variables called %s now, because := makes a new one. To change the one further up, write = instead.", m[1])
+	} else if m != nil && severalNames.MatchString(line) {
+		if m[1] == "err" {
+			return "You catch the error, but no line looks at it. Ask if err != nil before you use the other value."
+		}
+		return fmt.Sprintf("You made %s, but no line uses it. Use it, or write _ in its place.", m[1])
+	}
+	return ""
+}
+
+func hasWord(text, word string) bool {
+	return regexp.MustCompile(`\b` + word + `\b`).MatchString(text)
+}
+
+// madeAbove says whether the variable that a line makes with := hides one of the same name further out: one that a line
+// above makes, further to the left in the same function, or one of the function's parameters.
+func madeAbove(dir string, p problem, name string) bool {
+	lines := source(dir, p)
+	if p.line > len(lines) || !strings.Contains(lines[p.line-1], ":=") {
+		return false
+	}
+	indent := func(line string) int { return len(line) - len(strings.TrimLeft(line, " \t")) }
+	made := regexp.MustCompile(`\b` + name + `\b[\w\s,]*:=|^\s*var\s[\w\s,]*\b` + name + `\b`)
+	for i := p.line - 2; i >= 0; i-- {
+		if funcLine.MatchString(lines[i]) {
+			return regexp.MustCompile(`[(,]\s*` + name + `\b`).MatchString(lines[i])
+		}
+		if indent(lines[i]) < indent(lines[p.line-1]) && made.MatchString(lines[i]) {
+			return true
+		}
+	}
+	return false
 }
 
 var rangeLine = regexp.MustCompile(`^\s*for\s+(\w+)\s*:=\s*range\s+(.+?)\s*\{`)
@@ -270,6 +353,7 @@ func vet(dir string, what ...string) []remark {
 var (
 	directive = regexp.MustCompile(`(\S+) call has possible Printf formatting directive (\S+)`)
 	newline   = regexp.MustCompile(`(\S+) arg list ends with redundant newline`)
+	copied    = regexp.MustCompile(`(?:copies lock value|passes lock by value)[^:]*: .*?sync\.(WaitGroup|Mutex|RWMutex)`)
 )
 
 // text puts a remark into plain words. harmless says that it can never be the reason why a task fails.
@@ -289,6 +373,9 @@ func (r remark) text() (text string, harmless bool) {
 	}
 	if strings.HasPrefix(r.problem.text, "WaitGroup.Add called from inside new goroutine") {
 		return fmt.Sprintf("One more thing: on %s, Add runs inside the new goroutine. Wait() can be faster, and then it finds nothing to wait for. Call Add before the word go.", at), false
+	}
+	if m := copied.FindStringSubmatch(r.problem.text); m != nil {
+		return fmt.Sprintf("One more thing: on %s, a sync.%s is copied, and a copy counts or locks only for itself. Hand over its address: & in front of it, and *sync.%s as the type.", at, m[1], m[1]), false
 	}
 	if strings.HasPrefix(r.problem.text, "struct field tag") {
 		return fmt.Sprintf("Look at the tag on %s: Go cannot read it, so nobody sees it. A tag looks like `json:\"name\"`, with the name in double quotes and no space after the colon.", at), false
@@ -435,7 +522,14 @@ func explainCrash(dir, call string, p process) string {
 	if m := panicLine.FindStringSubmatch(p.stderr); m != nil {
 		text := recovered.ReplaceAllString(strings.TrimPrefix(m[1], "runtime error: "), "")
 		text = strings.TrimSuffix(text, ".")
-		return strings.TrimSpace(fmt.Sprintf("%s stopped with a panic%s: %s. %s", call, where, text, panicMeaning(text)))
+		why := panicMeaning(text)
+		if why == "" && len(all) > 0 {
+			at := problem{file: all[0].file, line: all[0].line}
+			if packageName(dir, at) != "main" && strings.Contains(sourceLine(dir, at), "panic(") {
+				why = "That is your own call of panic, and it ends the whole program. Give an error back with return instead."
+			}
+		}
+		return strings.TrimSpace(fmt.Sprintf("%s stopped with a panic%s: %s. %s", call, where, text, why))
 	}
 	return fmt.Sprintf("%s ended the whole program (exit code %d) before it gave an answer. os.Exit and log.Fatal do that. Give back a value or an error with return instead.", call, p.code)
 }

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"maps"
+	"runtime"
 	"runtime/metrics"
 	"strings"
 
@@ -13,6 +15,30 @@ func goroutinesCreated() uint64 {
 	s := []metrics.Sample{{Name: "/sched/goroutines-created:goroutines"}}
 	metrics.Read(s)
 	return s[0].Value.Uint64()
+}
+
+// mostAtOnce counts the texts once more, on one processor only. There a goroutine that starts has to wait for its turn, so
+// nothing depends on luck: goroutines that are all started first and waited for later are all there at the same moment.
+func mostAtOnce(texts []string) int {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	before, most := runtime.NumGoroutine()+1, 0 // the one that looks is no goroutine of the answer
+	end, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		for {
+			most = max(most, runtime.NumGoroutine()-before)
+			select {
+			case <-end:
+				return
+			default:
+				runtime.Gosched()
+			}
+		}
+	}()
+	concurrent.CountWords(texts)
+	close(end)
+	<-ended
+	return most
 }
 
 func word_counts() {
@@ -39,17 +65,35 @@ func word_counts() {
 		texts[i] = strings.Repeat("Go go GOPHER parcel ", 50)
 	}
 	want := map[string]int{"go": 20000, "gopher": 10000, "parcel": 10000}
-	fewest := uint64(1 << 62)
+	fewest, most := uint64(1<<62), uint64(0)
 	for range 5 { // a mistake with goroutines does not show every time
 		before = goroutinesCreated()
 		got := concurrent.CountWords(texts)
-		fewest = min(fewest, goroutinesCreated()-before)
+		created := goroutinesCreated() - before
+		fewest, most = min(fewest, created), max(most, created)
 		if !maps.Equal(got, want) {
-			kit.Fail(want, got, "for 200 texts at once, CountWords gave %v, but it should be %v. Either it came back before every goroutine was done, or two of them wrote the map at the same moment.", got, want)
+			why := "Either it came back before every goroutine was done, or two of them wrote the map at the same moment."
+			if got[""] > 0 {
+				why = "The texts end with a space, and strings.Split makes an empty word there. strings.Fields gives only the words."
+			}
+			kit.Fail(want, got, "for 200 texts at once, CountWords gave %v, but it should be %v. %s", got, want, why)
 		}
 	}
+	started := fmt.Sprintf("%d goroutines", fewest)
+	switch {
+	case fewest == 0:
+		started = "no goroutine"
+	case fewest == 1:
+		started = "one goroutine"
+	}
 	if fewest < uint64(len(texts)) {
-		kit.Fail("200 goroutines", fewest, "the counts are right, but CountWords started %d goroutines for 200 texts. The task asks for one goroutine for each text.", fewest)
+		kit.Fail("200 goroutines", started, "the counts are right, but CountWords started %s for 200 texts. The task asks for one goroutine for each text.", started)
+	}
+	if most > uint64(3*len(texts)) { // a few more than one for each text may help, one for each word is another plan
+		kit.Fail("200 goroutines", fmt.Sprintf("%d goroutines", most), "the counts are right, but CountWords started %d goroutines for 200 texts. The task asks for one goroutine for each text, not for each word.", most)
+	}
+	if mostAtOnce(texts) < 2 {
+		kit.Fail("many goroutines at the same time", "one after another", "the counts are right, but your goroutines run one after another: each of them is done before the next one starts. Start them all in the loop, and call Wait after the loop.")
 	}
 
 	call = kit.Call("CountWords(nil)")

@@ -433,6 +433,160 @@
    "now": "Variadic functions moved from chapter 2's Go deeper into chapter 7's worked example, with a program. logbook.go asks at the keyboard and adds a dated line to a file. The others have code and captured output in Go deeper of their chapter.",
    "kind": "missing",
    "round": 2
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/03-numbers-and-text.md, Exact constants, output line 3 (and worked example, task percent)",
+   "was": "Only one side was ever converted (float64(7)/2, float64(a+b+c) / 3), and nothing said why that is enough. The first task divides two int variables, so the learner's float64(scored) / total did not compile.",
+   "now": "Says that the 2 is a constant and takes the type of its neighbour, that a variable keeps its type, shows the real error for float64(km) / hours, and that with two variables both are converted. The task asks the question for two variables and names the slip.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/03-numbers-and-text.md, Exact constants, output line 1",
+   "was": "== was used before it was explained.",
+   "now": "Five words explain it where it first stands.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/04-decisions.md, Combining conditions",
+   "was": "Nothing about 1 <= n <= 5 (maths, Python) nor about ! in front of a comparison, although the post office rule leads to !year%100 == 0. Both are refused by Go.",
+   "now": "Both lines with Go's real answers, why, and how to write them: n >= 1 && n <= 5, !(n%3 == 0) or n%3 != 0. The worked example says that each side of || is a whole question.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/04-decisions.md, Worked example, point 4",
+   "was": "A return outside every if: \"Go insists on it.\" Not true: a last else with a return compiles too.",
+   "now": "Go insists on an answer for every way through; a last else would do as well.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/08-strings.md, task clean_name",
+   "was": "Nowhere in the course: the variable of a range loop is a copy. w = Capitalise(w) changes nothing.",
+   "now": "Said in the task, and in the message of Check.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/10-maps-and-structs.md, story and The random order",
+   "was": "\"Now and then two rounds are the same, by luck.\" Measured: two of the three rounds are the same in 54 of 100 runs, all three in 14 of 100. One learner in seven sees no change at all at the first run.",
+   "now": "The measured numbers (3,201, 5,393 and 1,406 of 10,000) and the reason: room for eight entries, five taken, so every second walk starts at Pune.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/10-maps-and-structs.md, task busiest",
+   "was": "{Item: \"tape\", Qty: 3} without the type's name, never explained.",
+   "now": "One sentence.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/13-errors-in-depth.md, Guess first and task parse_age",
+   "was": "The slips did not name %w with a nil error, nor the number given back with the error. The number that does not fit was only in the quiz.",
+   "now": "Both slips, with the real text age 151: %!w(<nil>). ParseAge(\"99999999999999999999\") stands in the task, and the quiz says that Atoi hands back the biggest int with its error.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/14-packages-and-json.md, A project of your own",
+   "was": "A second press on Run stops with go.mod already exists, and nothing said so.",
+   "now": "One sentence: a module is made once.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/15-files-and-cli.md, task read_totals (and the TODO in the starter)",
+   "was": "The lesson says: give every other error of Read back and stop. The table of rules did not have the case.",
+   "now": "A row for a quote that is never closed, and the slip break on every error.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/15-files-and-cli.md, task summary_cli",
+   "was": "A forgotten flag.Parse() was not named.",
+   "now": "Named, with what the tool then says.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/chapters/16-goroutines.md, tasks fetch_all and word_counts",
+   "was": "time.Sleep in place of Wait and Wait inside the second loop were not named. A lock was mentioned one step before it is explained.",
+   "now": "Both slips, the first with real output of a slower fetch; a pointer to the next step for the lock; what Check looks at.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/lab.yaml, hint and examples of parse_age",
+   "was": "The 0 and the reason why there is nothing to wrap were missing.",
+   "now": "Both are there, and ParseAge(\"151\") is one of the examples.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/tests/chapters/bank/parse_age.go",
+   "was": "return age, err for -1 and 151 passed, and so did %w with a nil error (age 151: %!w(<nil>)). The task asks for 0 and an error of your own.",
+   "now": "Both refused, each with its reason. Also the number that does not fit into an int.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/tests/chapters/expenses/read_totals.go",
+   "was": "break or continue on every error of Read passed: a file with an open quote gave a total that is too small and no error.",
+   "now": "A file with a quote that is never closed must give an error; the message says what was lost.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/tests/chapters/concurrent/fetch_all.go",
+   "was": "time.Sleep in place of wg.Wait() passed (with any pause over 0.1 seconds), and Check praised the waiting.",
+   "now": "When the caller lies in time.Sleep, the slowest fetch goes on until FetchAll has come back without it. Right answers are not slowed down; a right answer that asks again and again with small pauses still passes.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/tests/chapters/concurrent/word_counts.go",
+   "was": "wg.Wait() inside the loop passed (one goroutine after the other). A goroutine for each word passed too, praised as 200 goroutines.",
+   "now": "One more count on a single processor sees how many goroutines are there at the same moment: 199 for right answers, at most 1 for Wait in the loop (400 runs each). More than three goroutines for each text are refused with their number.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/tests/chapters/concurrent/word_counts.go",
+   "was": "strings.Split was answered with a guess about goroutines; \"started 1 goroutines\".",
+   "now": "Says that Split makes an empty word; grammar.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/tests/driver/programs.go (summary_cli)",
+   "was": "A tool that ended with 1 or 2 on a good file was told to use return in place of os.Exit, the opposite of what the task wants. A tool that printed another line for a missing file was told to print one line and end with 1, which it did.",
+   "now": "Shows what the tool printed and its exit code, and what is wanted; names flag.Parse(), a wrong flag name, another file, a tool that says nothing, and os.Exit(1) at the end.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/tests/driver/explain.go (every chapter)",
+   "was": "Common compile errors had no advice or a wrong one: 80 <= marks <= 100 and top without its star (convert one of them), a struct tag in quotes (use double quotes), a name without := (look at the spelling), := that hides a variable (use it or delete it); and, or, not, in, elif, else on its own line, True, None, 'A', &, slices.Sort used as a value, a text as an error, two values where one is wanted, go in front of an assignment, go func() {} without a call, return fmt.Printf, a copied WaitGroup or Mutex, a call of panic.",
+   "now": "Each has one plain sentence that says what to write. Tried with real answers, see tests.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/tests/chapters/decisions/grade.go",
+   "was": "\"invalid\" for \"Invalid\" was answered with advice about the order of the questions.",
+   "now": "Only the capital letters are different.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/go-basics/tests/chapters/words/clean_name.go, slicetools/top_n.go, manifest/save_manifest.go",
+   "was": "No reason for words that come back as typed, for the right numbers in the wrong order, for the JSON {}.",
+   "now": "One sentence for each: the loop variable is a copy; biggest first; json sees only fields with a capital letter.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -462,6 +616,16 @@
    "where": "chapters 9, 10, 14 and 16",
    "what": "The new steps (a generic function, functions as values, a module of your own, worker pool, select and context) have practices, but no Check.",
    "why": "The brief allows no new tasks. What a task would add stands in coverage_after/go-basics.json under gaps_left, together with the web service, which is the owner's decision."
+  },
+  {
+   "where": "labs/go-basics/tests/chapters/concurrent/fetch_all.go",
+   "what": "wg.Add(1) inside the goroutine still passes, with a remark that says what is wrong and what to do.",
+   "why": "It is a matter of luck whether Wait finds nothing to wait for, so a run cannot prove it. The remark from go vet was there already and is clear."
+  },
+  {
+   "where": "labs/go-basics/tests/chapters/expenses/read_totals.go",
+   "what": "The table says that a missing file gives nil and the error. An empty map together with the right error is accepted.",
+   "why": "The error is right, and nobody uses the map when there is an error. I did not make the check stricter for it."
   }
  ],
  "report_was_wrong": [],
@@ -506,5 +670,13 @@
    23
   ]
  },
- "model_spend_note": "Not an AI lab: no model was called, nothing was spent."
+ "model_spend_note": "Not an AI lab: no model was called, nothing was spent.",
+ "tests_round_3": {
+  "go-basics": {
+   "validate": "go-basics: 1 of 1 labs valid",
+   "test_lab": "go-basics: starter fails every task, solution passes every task (the whole lab, all 18 chapters, after the changes to the shared driver; my nine chapters again at the very end, after one last message for the summary tool)",
+   "cmds": "59 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 110/116 = 95%. The rest: the download of rsc.io/quote, which prints only after the learner has added its two lines (done by hand, the output is as shown), and goroutine numbers and the order of workers, which change by chance.",
+   "answers_tried_by_hand": "Part 1: my own answers for all 18 tasks, more than 40 other right answers (all accepted) and about 200 beginners' mistakes. Part 2, every changed check with the real Check button: the given solution, my own answer and a second right answer pass, the typical wrong ones are refused with a message that helps. The new test for goroutines that run side by side: 400 runs each, 199 at the same moment for right answers, 0 or 1 for Wait inside the loop; 60 full checks of five right answers of chapter 16, all passed. No machine of mine is left."
+  }
+ }
 }

@@ -26,6 +26,8 @@ func top_n() {
 			why := ""
 			if ascending := slices.Sorted(slices.Values(c.numbers)); len(ascending) >= c.n && slices.Equal(got, ascending[:c.n]) {
 				why = "Those are the smallest. Biggest first, please."
+			} else if slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(c.want))) {
+				why = "The numbers are right, but not their order: the biggest stands first."
 			} else if len(got) > len(c.want) {
 				why = "That is more than was asked for."
 			}

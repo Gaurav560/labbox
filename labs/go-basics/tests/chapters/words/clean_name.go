@@ -19,6 +19,8 @@ func clean_name() {
 		why := kit.Differ(want, got)
 		if !utf8.ValidString(got) || strings.ContainsRune(got, utf8.RuneError) {
 			why = " The é was cut in half: it is one rune, but two bytes. Take the first letter from a []rune, as in the worked example."
+		} else if raw == "  riya   SHARMA " && got == "riya SHARMA" {
+			why = " The words came back as they were typed. The variable of a range loop is only a copy: put the tidy word back into the slice, at its position."
 		} else if got == "élan Rao" {
 			why = " A small é has a capital letter too. Take the first letter from a []rune, as in the worked example."
 		}

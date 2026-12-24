@@ -425,13 +425,16 @@ chapters:
     hints:
     - "strconv.Atoi(text) gives a number and an error. Look at the error first, before you use the number."
     - "When Atoi fails, return 0 and a fmt.Errorf of your own, with the error from Atoi inside it. The verb is %w."
-    - "Then one more test for a number below 0 or above 150, with an error in your own words. Last comes the age with nil."
+    - "Then one more test for a number below 0 or above 150: again 0, and an error in your own words. Atoi had no complaint there, so there is nothing to wrap. Last comes the age with nil."
     examples:
     - call: "ParseAge(\"17\")"
       gives: "17, nil"
     - call: "ParseAge(\"abc\")"
       gives: "0, an error"
       note: "wraps strconv.ErrSyntax"
+    - call: "ParseAge(\"151\")"
+      gives: "0, an error"
+      note: "in your own words"
 - id: packages-and-json
   title: Packages, modules and JSON
   file: chapters/14-packages-and-json.md

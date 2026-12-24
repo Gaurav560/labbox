@@ -13,6 +13,7 @@ func Withdraw(balance, amount int) (int, error) {
 }
 
 // TODO (task parse_age): a whole number from 0 to 150. Text that is no number: an error with strconv's error inside.
+// On any error, return 0.
 func ParseAge(text string) (int, error) {
 	return 0, nil
 }

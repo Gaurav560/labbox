@@ -198,8 +198,9 @@ with a capital letter first and small letters after it.
 
 You have all the parts. The toolbox can take a text apart into its words, and it can glue words together again. The worked
 example tidies one word. What is missing is the loop between the two: every word has to be tidied, and the tidy word has to
-go back to its place in the slice. (Point 4 of the example shows how a value goes back into a slice.) You may write
-`Capitalise` into `words.go` as well and call it: functions that call other functions are good style.
+go back to its place in the slice. (Point 4 of the example shows how a value goes back into a slice.) Mind one thing: in
+`for i, w := range parts`, the `w` is a **copy** of the word. Storing something else in `w` changes nothing in the slice.
+You may write `Capitalise` into `words.go` as well and call it: functions that call other functions are good style.
 
 And a name that is only spaces? It has no words, so the loop never runs, and gluing no words together gives an empty
 text. That is right already.

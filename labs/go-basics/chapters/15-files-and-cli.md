@@ -130,7 +130,7 @@ A file is a ribbon of lines: the header first, then one record on each line.
 :::
 :::
 
-:::step{type=task task=read_totals title="Your turn: totals from a messy CSV" file="15-files-and-cli/expenses.go" line="4-8"}
+:::step{type=task task=read_totals title="Your turn: totals from a messy CSV" file="15-files-and-cli/expenses.go" line="4-9"}
 `ReadTotals(path)` in `expenses.go` reads such a file and gives back a map: each category with its total, rounded to 2
 decimals. On `expenses.csv`, `rent` is `18000`, and there are 6 categories. These are the rules for a messy file:
 
@@ -142,6 +142,7 @@ decimals. On `expenses.csv`, `rent` is `18000`, and there are 6 categories. Thes
 | an amount that is empty or not a number | skips that row |
 | `"snacks, jelly"` in quotes | counts it as one category, `snacks, jelly` |
 | nothing but the header | gives an empty map and `nil` |
+| a quote that is never closed | gives `nil` and the error of `Read`: the rest of the file cannot be read |
 | no such file at all | gives `nil` and the error from `os.Open`, so that `errors.Is(err, fs.ErrNotExist)` is `true` |
 
 You have seen every piece already: a file that is opened and closed, the CSV reader with its loop, `ParseFloat`, adding up
@@ -163,6 +164,8 @@ The usual slips, each one tried on this lab's machine:
 - Cutting rows with `strings.Split`: everything on `expenses.csv` comes out right, but the quoted
   `"snacks, jelly"` rows are 4 pieces and are skipped, so Check finds an empty map where it wanted `42.25`.
 - Forgetting the empty-category test: a category called `""` appears with 350, and `run.go` shows 7 categories.
+- `break` on every error of `Read`, and not only on `io.EOF`. For a file with one good row and then a quote that is never
+  closed, we got the total of the good row and no error, as if the file ended there.
 - Forgetting to skip the header turns out not to matter here: its amount is the word `amount`, which `ParseFloat`
   refuses, so the header is skipped anyway. Skip it on purpose all the same: a header that happens to look like a
   number would be counted.
@@ -335,6 +338,8 @@ The usual slips, each one tried on this lab's machine:
   `2026/12/23 22:10:43 read totals: open nope.csv: no such file or directory`, or a whole stack trace, instead of your one
   friendly line.
 - `go run ./summary expenses.csv -top 2` prints three lines and not two: the flag stands behind the file name.
+- No `flag.Parse()`: nobody has read the words that the user typed, so `flag.Arg(0)` is empty. The tool says
+  `File not found:` with nothing behind it, although the file is there.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}

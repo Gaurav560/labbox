@@ -2,7 +2,9 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
+	"strings"
 
 	bank "labbox/lab/13-errors-in-depth"
 	"labbox/lab/check/kit"
@@ -40,10 +42,17 @@ func parse_age() {
 		{"151", "The task allows ages up to 150."},
 		{"", "An empty text is not a number."},
 		{"12.5", "It is not a whole number."},
+		{"99999999999999999999", "This number does not fit into an int."},
 	} {
 		call := kit.Call("ParseAge(%q)", c.text)
-		if got, err := bank.ParseAge(c.text); err == nil {
+		got, err := bank.ParseAge(c.text)
+		switch {
+		case err == nil:
 			kit.Fail("an error", got, "%s gave %d and no error. %s", call, got, c.why)
+		case strings.Contains(err.Error(), "%!w(<nil>)"):
+			kit.Fail("an error of your own", err, "%s gives the error %q. There is nothing to wrap here: strconv.Atoi had no complaint, so its error is nil. Leave out the %%w, and say in your own words what is wrong with this age.", call, err)
+		case got != 0:
+			kit.Fail("0 and an error", fmt.Sprint(got, " and an error"), "%s gives an error, which is right, but it gives %d with it. Together with an error, give back 0, so that nobody goes on with a wrong age.", call, got)
 		}
 	}
 	kit.Pass("Right, and the error from strconv is still inside yours, so the caller can find it with errors.Is and errors.As.")

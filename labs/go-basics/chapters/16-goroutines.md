@@ -213,10 +213,12 @@ The usual slips, each one tried on this lab's machine with five fetches of 200 m
 
 - No `wg.Wait()`: the function returns before any goroutine has written, and you get five empty strings,
   `["" "" "" "" ""]`.
+- `time.Sleep(300 * time.Millisecond)` in place of `wg.Wait()`. All five results were there. Then we let one fetch take
+  400 ms, and got `["a!" "b!" "" "d!" "e!"]`. A pause only guesses how long the others need. `Wait` knows it.
 - `wg.Wait()` inside the loop: the results are right, but it took `1s` again. Each lap waits for its own goroutine before
   the next one starts.
-- All goroutines append to one slice, with a lock around it: every result is there, but in the order of finishing. We got
-  `[d! e! a! b! c!]`, and `[a! e! b! c! d!]` a moment later.
+- All goroutines append to one slice, with a lock around it (the next step shows what a lock is): every result is there, but
+  in the order of finishing. We got `[d! e! a! b! c!]`, and `[a! e! b! c! d!]` a moment later.
 :::
 
 :::step{type=try title="Many goroutines, one map" file="16-goroutines/race.go" line="11-25"}
@@ -307,8 +309,8 @@ And how does the function know that the last one is done?
 cd /workspace/16-goroutines && go run run.go
 ```
 
-The second line should read `map[fast:1 go:3]`. Then press **Check**. It counts the words of 200 texts, five times over,
-and it also counts your goroutines.
+The second line should read `map[fast:1 go:3]`. Then press **Check**. It counts the words of 200 texts, five times over. It
+also counts your goroutines, and looks whether they are there at the same time.
 
 The usual slips, each one tried on this lab's machine:
 
@@ -318,6 +320,8 @@ The usual slips, each one tried on this lab's machine:
   more, and `go run run.go` ends with `fatal error: all goroutines are asleep - deadlock!`. A **deadlock** is exactly
   that: everyone waits for someone who will never come.
 - No `Wait`: the map comes back empty, because nobody has counted yet.
+- `wg.Wait()` inside the loop: the counts are right, but each goroutine is done before the next one starts, as with the
+  fetches. Nothing is counted side by side, and Check says so.
 :::
 
 :::step{type=try title="Three workers, and a channel that ends" file="16-goroutines/workers.go" line="12-33"}

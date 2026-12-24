@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -11,15 +13,24 @@ import (
 	"labbox/lab/check/kit"
 )
 
+// sleeping says whether the goroutine that called FetchAll (the first one of this program) lies in time.Sleep. With a
+// WaitGroup or a channel it waits in another way.
+func sleeping() bool {
+	trace := make([]byte, 1<<16)
+	return strings.Contains(string(trace[:runtime.Stack(trace, true)]), "goroutine 1 [sleep")
+}
+
 // Each fetch waits until all five have begun. So they can only be done when they really run at the same time, however
 // slow or fast this computer is. After 3 seconds the check gives up. The last item is ready first, so an answer in the
-// order of finishing is in the wrong order.
+// order of finishing is in the wrong order. An answer that sleeps in place of waiting has guessed how long a fetch takes:
+// the slowest fetch then goes on until FetchAll has come back without it (or for 5 seconds, when it does wait after all).
 func fetch_all() {
 	items := []string{"a", "b", "c", "d", "e"}
 	want := []string{"A", "B", "C", "D", "E"}
 	var mu sync.Mutex
-	begun, done, gaveUp := 0, 0, false
-	all := make(chan struct{}) // closed when all five have begun
+	begun, done, gaveUp, slept := 0, 0, false, false
+	back := make(chan struct{}) // closed when FetchAll has come back
+	all := make(chan struct{})  // closed when all five have begun
 	late, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	fetch := func(item string) string {
@@ -32,6 +43,15 @@ func fetch_all() {
 		select {
 		case <-all:
 			time.Sleep(time.Duration(len(items)-slices.Index(items, item)) * 20 * time.Millisecond)
+			if item == items[0] && sleeping() {
+				mu.Lock()
+				slept = true
+				mu.Unlock()
+				select {
+				case <-back:
+				case <-time.After(5 * time.Second):
+				}
+			}
 		case <-late.Done():
 			mu.Lock()
 			gaveUp = true
@@ -46,9 +66,12 @@ func fetch_all() {
 	kit.Call("FetchAll with five items")
 	got := concurrent.FetchAll(items, fetch)
 	mu.Lock()
-	finished, together := done, !gaveUp
+	finished, together, guessed := done, !gaveUp, slept
 	mu.Unlock()
+	close(back)
 	switch {
+	case finished < len(items) && guessed:
+		kit.Fail("all 5 fetches are done", fmt.Sprintf("%d of 5 fetches are done", finished), "one fetch took longer this time, and FetchAll came back without it. time.Sleep only guesses how long the fetches take. Count the goroutines with a sync.WaitGroup: Wait goes on exactly when the last one is done.")
 	case finished < len(items):
 		kit.Fail(want, got, "FetchAll came back with %q while %d of the 5 fetches were still running. Wait for all of them before you return.", got, len(items)-finished)
 	case !together:

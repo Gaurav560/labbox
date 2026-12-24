@@ -169,11 +169,13 @@ func Stars(n int) string {
 
 1. Impossible values first, so they can never sneak into a real answer. `n < 1 || n > 5` is true for 0, for -3
    and for 9.
-2. `||` means "or": true when at least one side is true. (The next steps cover it with `&&` and `!`.)
+2. `||` means "or": true when at least one side is true. Each side is a whole question, with the `n` in it. We tried
+   `n < 1 || > 5`, and Go answered `syntax error: unexpected >, expected expression`. (The next steps cover `||` together
+   with `&&` and `!`.)
 3. Then the ranges **from the top down**: once `n >= 4` has been ruled out, `n >= 2` only catches 2 and 3.
-4. The last `return` is outside every `if`, for whatever is left: only 1 gets there. Go insists on it. We wrote a
-   function whose only `return` was inside an `if`, and Go answered `missing return`: it cannot be sure the `if`
-   is ever true.
+4. The last `return` is outside every `if`, for whatever is left: only 1 gets there. Go insists on an answer for every
+   way through the function. (A last `else { return "Not for me" }` would do as well.) We wrote a function whose only
+   `return` was inside an `if`, and Go answered `missing return`: it cannot be sure the `if` is ever true.
 
 Your first task can be solved in the same way.
 :::
@@ -229,6 +231,15 @@ In `a || b`, if `a` is `true`, Go skips `b`. That is handy: `count > 0 && total/
 
 The remainder operator `%` tests "divisible by": `2024%4 == 0` is `true`, because 2024 divides by 4 with nothing left
 over.
+
+**Two conditions that look right, and do not compile.** We tried both on a whole number `n`:
+
+- `1 <= n <= 5`, as in maths, gave `invalid operation: 1 <= n <= 5 (mismatched types untyped bool and untyped int)`. Go
+  compares two values at a time. `1 <= n` comes out as a `bool`, and a `bool` cannot be compared with 5. So a range is two
+  questions, joined with "and": `n >= 1 && n <= 5`.
+- `!n%3 == 0` gave `invalid operation: operator ! not defined on n (variable of type int)`. The `!` belongs to the `n`
+  right behind it, and a number is neither true nor false. Put the whole comparison in brackets, `!(n%3 == 0)`, or ask the
+  opposite question, `n%3 != 0`.
 
 **An exception, and an exception to the exception.** Many rules in real life are built like this one: *the post office
 opens on weekdays, but not on holidays, except the main office, which opens on holidays too.* It looks like a knot.

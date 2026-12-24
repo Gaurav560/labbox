@@ -291,8 +291,9 @@ go 1.27.5
 ]
 ```
 
-One small file, `go.mod`, has turned the folder into a module. Now the path in the import fits: the module's name, a slash,
-the folder `store`. And there is a new file, `van7.json`. This is how `store.go` wrote it:
+One small file, `go.mod`, has turned the folder into a module. (A module is made once. Run the command a second time, and Go
+stops with `go.mod already exists`.) Now the path in the import fits: the module's name, a slash, the folder `store`. And
+there is a new file, `van7.json`. This is how `store.go` wrote it:
 
 ```go
 func Save(path string, ids []string) error {

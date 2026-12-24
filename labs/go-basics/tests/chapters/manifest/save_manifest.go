@@ -27,6 +27,8 @@ func save_manifest() {
 		why := ""
 		if _, ok := got[key[1]]; ok {
 			why = "It is there as \"" + key[1] + "\", the name of the field in Go. A json tag on the field gives it the other name."
+		} else if string(data) == "{}" {
+			why = "It is empty: the package json sees only fields that begin with a capital letter. Leave the names Van, Count and Parcels, and give each field a tag."
 		}
 		kit.Fail(key[0], string(data), "the JSON has no key %q. %s", key[0], why)
 	}

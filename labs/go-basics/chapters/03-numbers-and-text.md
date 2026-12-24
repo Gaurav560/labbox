@@ -82,7 +82,8 @@ the format is how you write "new line" inside a string.
 fixed when the program is compiled. `0.1 + 0.2`, with only constants in it, is a **constant expression**, and Go
 works it out at compile time **exactly**, with as many digits as it needs, not in binary. The exact answer, 0.3, is
 then turned into a `float64` once: the closest `float64` to 0.3, which prints as `0.3`. Go even says
-`0.1+0.2 == 0.3` is `true` (we tried it). A constant can have a name as well: the step about money below shows how.
+`0.1+0.2 == 0.3` is `true` (we tried it; `==` asks whether two values are equal). A constant can have a name as well: the
+step about money below shows how.
 
 **Output line 2 uses variables.** `a` and `b` are `float64` variables: each already holds the closest binary value
 to 0.1 and 0.2, with its tiny error, and adding them while the program runs adds the errors too. That gives the same
@@ -92,7 +93,10 @@ wrong; it is that constants get it **right**. (Constants that have no type yet, 
 
 **Output line 3:** `7/2` is two whole numbers, so the answer is whole: `3`. Make one side a decimal (`7.0`) or
 **convert** it with `float64(7)` (writing a type's name like a function turns a value into that type), and you get
-`3.5`. Go never converts for you.
+`3.5`. One side is enough here because the `2` is a constant: it has no type yet, so it takes the type of its neighbour.
+A variable has its type and keeps it. We made two `int` variables, `km` and `hours`, and tried `float64(km) / hours`. Go
+refused: `invalid operation: float64(km) / hours (mismatched types float64 and int)`. With two variables you convert
+**both**: `float64(km) / float64(hours)`. Go never converts for you.
 
 **Output line 4:** an `int8` is a whole number stored in 8 bits, which has room for only 256 values: -128 to 127.
 `small++` adds 1 (`++` means "add one"). Add 1 to 127 and it **wraps around** to -128, silently, with no error. Go's
@@ -152,7 +156,8 @@ func Average(a, b, c int) float64 {
 Average(7, 8, 8)   // 7.7
 ```
 
-1. Add the whole numbers, then convert to `float64` **before** dividing, or `23 / 3` would be `7`.
+1. Add the whole numbers, then convert to `float64` **before** dividing, or `23 / 3` would be `7`. (The `3` is a
+   constant, so it may stay as it is.)
 2. `float64(23) / 3` is `7.666666666666667`. `math.Round` rounds to the nearest **whole** number, so to keep one
    decimal, multiply by 10 first: `math.Round(76.666...)` is `77`, and divided by 10 that is `7.7`. (`math` is
    another standard package: write `import "math"` at the top.)
@@ -196,8 +201,8 @@ Open `numbers.go`. `Percent(scored, total)` should say how many percent of `tota
 
 The worked example has the techniques for this: a guard, a conversion, and rounding to one decimal. Before you write,
 answer three questions for yourself. Where must the guard stand, so that no division happens before it? What does Go do
-with the fraction when it divides two ints, and how did the example avoid that? And where does the 100 of "percent"
-come in?
+with the fraction when it divides two ints, and how do you avoid that when both of them are variables? And where does the
+100 of "percent" come in?
 
 `math.Round` lives in the package `math`, so the file needs an import. It goes under `package numbers`, in line 3.
 
@@ -211,6 +216,8 @@ The usual slips, each one tried on this lab's machine:
 
 - Dividing before converting, `float64(scored/total) * 100`: `scored/total` is whole-number division, so `1/3` is
   already `0`, and you get `0` instead of `33.3`.
+- Converting only one of the two numbers: the file does not compile, and Go speaks of `mismatched types float64 and int`,
+  as it did for `km` and `hours`.
 - Rounding to a whole number, `math.Round(percent)`: `Percent(1, 3)` gives `33`, not `33.3`.
 - No guard for zero: `Percent(7, 0)` gives `+Inf`, as in the worked example, and Check names that call.
 :::

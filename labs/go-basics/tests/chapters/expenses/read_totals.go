@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -36,6 +37,12 @@ func read_totals() {
 			kit.Fail(c.want, got, "for a file with %s, ReadTotals gave %v, but it should be %v. %s", c.name, got, c.want, c.why)
 		}
 	}
+	kit.Call("ReadTotals for a file with a quote that is never closed")
+	os.WriteFile("month.csv", []byte(head+"2026-03-05,food,60\n2026-03-06,\"snacks,30\n2026-03-07,food,45\n"), 0o644)
+	if got, err := expenses.ReadTotals("month.csv"); err == nil {
+		kit.Fail("an error", fmt.Sprint(got, " and nil"), "for a file with a quote that is never closed, ReadTotals gave %v and no error. The reader could not read the rest of the file, so this total is too small, and nobody would notice. Break only at io.EOF, and give every other error of Read back.", got)
+	}
+
 	call := kit.Call("ReadTotals(\"missing.csv\")")
 	got, err := expenses.ReadTotals("missing.csv")
 	if err == nil {
