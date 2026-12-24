@@ -5328,10 +5328,10 @@ function FastapiEventLoop() {
       steps={[
         { label: "1. one event loop", says: "async def routes all run on one loop, which switches between them at every await." },
         { label: "2. await asyncio.sleep(1)", says: "This request pauses and gives the loop back. Four other requests are served meanwhile." },
-        { label: "3. five at once: 1.01 s", says: "All five waits overlap. The loop was never stuck." },
+        { label: "3. five at once: 1 second", says: "All five waits overlap. The loop was never stuck." },
         { label: "4. time.sleep(1) in async def", says: "This sleep does not give the loop back. Nothing else runs for a whole second." },
-        { label: "5. five at once: 5.01 s", says: "The requests queue behind each other, one second each." },
-        { label: "6. plain def", says: "FastAPI runs def routes in a pool of threads, so time.sleep there blocks only its own thread: 1.01 s." },
+        { label: "5. five at once: 5 seconds", says: "The requests queue behind each other, one second each." },
+        { label: "6. plain def", says: "FastAPI runs def routes in a pool of threads, so time.sleep there blocks only its own thread: 1 second again." },
       ]}
     />
   );
@@ -5344,7 +5344,7 @@ function FastapiMiddleware() {
       intro="Press Play to follow GET /info in and out."
       label="Middleware wraps the whole app: each request passes through the middleware on its way in, reaches the route, and passes back through on its way out, where headers can be added"
       steps={[
-        { label: "1. in through CORS", says: "CORSMiddleware looks at the Origin header. A browser on another site gets an answer only if its origin is allowed." },
+        { label: "1. in through CORS", says: "CORSMiddleware looks at the Origin header. The request goes on in any case. Only an allowed site will get the header that its browser looks for." },
         { label: "2. into the timer", says: "add_process_time notes the time, then calls call_next(request)." },
         { label: "3. the route", says: "info() runs, with dependencies, validation and all, exactly as before." },
         { label: "4. back out through the timer", says: "call_next gives back the response. The middleware adds X-Process-Time." },
