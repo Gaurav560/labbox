@@ -112,6 +112,11 @@ function LabWorkspace() {
   const [setupState, setSetupState] = useState<"idle" | "running" | "error">("idle");
   const [setupNote, setSetupNote] = useState(""); // why the chapter could not prepare itself; shown with Try again
   const [setupTry, setSetupTry] = useState(0);
+  // The lab's details (no chapter yet) or the chapter's lesson did not arrive, although the page asked three times: said in
+  // the lesson's place, with Try again, and asked again every few seconds (a phone finds its network, a server starts again).
+  const [lost, setLost] = useState<{ chapter: string; note: string } | null>(null);
+  const [labTry, setLabTry] = useState(0);
+  const [lessonTry, setLessonTry] = useState(0);
   // A chapter opened on a new machine may have a whole system to build first (a Kubernetes cluster with everything the
   // chapters before made: up to four minutes). After a while the banner says so, instead of "a few seconds".
   const [setupLong, setSetupLong] = useState(false);
@@ -241,9 +246,15 @@ function LabWorkspace() {
   // The lab a chapter was last chosen for: the lab's details can load more than once (moving between labs, development
   // mode's double mount), and a later load must not move a learner who is already in a chapter of that lab.
   const chosenFor = useRef<string | null>(null);
+  const notArrived = useCallback((chapter: string, e: unknown) => {
+    if (e instanceof ApiError && e.status && e.status < 500) { toast(errMsg(e)); return; } // an answer, not a loss
+    const why = e instanceof ApiError && !e.status ? "LabBox could not be reached. Check your internet connection." : errMsg(e);
+    setLost({ chapter, note: `The lesson did not arrive: ${why}` });
+  }, [toast]);
   useEffect(() => {
     loadLab()
       .then((d) => {
+        setLost(null);
         // A place Jarvis opened wins; then ?chapter= (from the dashboard's Continue card); otherwise the first unfinished chapter.
         const asked = peekPendingOpen(labId); // cleared once its chapter has loaded (below)
         if (chosenFor.current === labId && !asked) return; // already in a chapter of this lab, and nothing new was asked
@@ -254,10 +265,10 @@ function LabWorkspace() {
         const firstOpen = wanted ?? d.chapters.find((c) => c.tasks.some((t) => !t.passed)) ?? d.chapters[0];
         setChapterId(firstOpen.id);
       })
-      .catch((e) => toast(errMsg(e)));
+      .catch((e) => notArrived("", e));
     // searchParams is read once on arrival: later changes must not reload the lab and move the learner.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadLab, toast]);
+  }, [loadLab, notArrived, labTry]);
 
   // The machine starts in Action mode, and in Read mode one step before a task (below), never on a phone. Its own
   // effect, so switching modes or crossing the phone width starts it without reloading the lab or moving the
@@ -289,6 +300,7 @@ function LabWorkspace() {
         arrivalStep.current = null;
         if (peekPendingOpen(labId)?.chapter === chapterId || !peekPendingOpen(labId)?.chapter) takePendingOpen(labId); // Jarvis's place: done
         const at = Math.min(jump ?? p.current_step, c.steps.length - 1);
+        setLost(null);
         setMarkdown(c.markdown);
         setSteps(c.steps);
         setLockedFrom(c.locked_from ?? null);
@@ -300,9 +312,16 @@ function LabWorkspace() {
         setPredicts(Object.fromEntries(Object.entries(p.predicts).map(([k, v]) => [Number(k), v])));
         setDesigns(Object.fromEntries(Object.entries(p.designs ?? {}).map(([k, v]) => [Number(k), v])));
       })
-      .catch((e) => { if (left) return; if (e instanceof ApiError && e.status === 402) setProLocked(true); else toast(errMsg(e)); });
+      .catch((e) => { if (left) return; if (e instanceof ApiError && e.status === 402) setProLocked(true); else notArrived(chapterId, e); });
     return () => { left = true; };
-  }, [labId, chapterId, toast]);
+  }, [labId, chapterId, notArrived, lessonTry]);
+  const lessonLost = lost?.chapter === chapterId ? lost : null;
+  const askAgain = useCallback(() => (chapterId ? setLessonTry : setLabTry)((n) => n + 1), [chapterId]);
+  useEffect(() => {
+    if (!lessonLost) return;
+    const t = window.setTimeout(askAgain, 6000); // a try that fails too brings a new note, and so the next try
+    return () => window.clearTimeout(t);
+  }, [lessonLost, askAgain]);
 
   // Chapter setup: seed data or an injected incident, once per learner. Also starts the incident timer.
   const chapterMeta = lab?.chapters.find((c) => c.id === chapterId);
@@ -328,12 +347,13 @@ function LabWorkspace() {
   }, [steps]);
 
   // Challenges (6 December) time a solve from the first opening on a running machine, which this call records.
-  const needsSetup = !!chapterMeta && (chapterMeta.has_setup || !!steps?.some((s) => s.type === "incident") || labId === "challenges");
+  const needsSetup = !!chapterMeta && (chapterMeta.has_setup || (stepsFor === chapterId && !!steps?.some((s) => s.type === "incident")) || labId === "challenges");
   useEffect(() => {
     if (!needsSetup || status !== "running") return;
     let cancelled = false;
     setSetupState("running");
-    api
+    // Half a second first: a machine prepares one chapter at a time, and whoever skips through ten would wait for all ten.
+    const start = window.setTimeout(() => api
       .chapterSetup(labId, chapterId)
       .then((r) => {
         if (cancelled) return;
@@ -348,9 +368,10 @@ function LabWorkspace() {
         setSetupNote(e instanceof ApiError && !e.status
           ? "This chapter is not ready on your machine: LabBox could not be reached. Check your internet connection, then press Try again."
           : `This chapter is not ready on your machine: ${errMsg(e)}`);
-      });
+      }), 500);
     return () => {
       // Leaving the chapter mid-setup must not leave the banner (and a disabled Check) behind.
+      window.clearTimeout(start);
       cancelled = true;
       setSetupState("idle");
     };
@@ -660,7 +681,9 @@ function LabWorkspace() {
   const focusWish = useRef(0);
   const focusedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (status !== "running" || !chapterId || !steps) return;
+    // For a moment after a switch the scenes are still the old chapter's: nothing is decided on them (24 December: whoever
+    // left a chapter on a scene with a file kept that file in the editor).
+    if (status !== "running" || !chapterId || !steps || stepsFor !== chapterId) return;
     const key = `${chapterId}/${useIde}`;
     if (focusedRef.current === key) return;
     focusedRef.current = key;
@@ -674,13 +697,13 @@ function LabWorkspace() {
       openFile(path).then(() => revealLine(path, f.line));
     }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, chapterId, useIde, labId, steps]);
+  }, [status, chapterId, useIde, labId, steps, stepsFor]);
 
   // Each lesson step opens the file it talks about (file= and line= in the lesson), and a task step
   // opens its own task's TODO, so the lesson and the code on the right always match.
   const stepFocusRef = useRef<string | null>(null);
   useEffect(() => {
-    if (status !== "running" || !chapterId || !steps || !hasOwnFile(steps[step])) return;
+    if (status !== "running" || !chapterId || !steps || stepsFor !== chapterId || !hasOwnFile(steps[step])) return;
     const key = `${chapterId}/${step}/${useIde}`;
     if (stepFocusRef.current === key) return;
     stepFocusRef.current = key;
@@ -693,7 +716,7 @@ function LabWorkspace() {
       openFile(path).then(() => revealLine(path, f.line, f.end_line ?? undefined));
     }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, chapterId, step, steps, useIde, labId]);
+  }, [status, chapterId, step, steps, stepsFor, useIde, labId]);
 
   // The file asked for last is the one shown, whatever order the answers arrive in (the first-file
   // open and the chapter's file can both be loading; with several backend workers either may finish first).
@@ -1123,7 +1146,12 @@ function LabWorkspace() {
               The first lessons of chapter 1 are free in every course. Pro opens this chapter and every other one, with its tasks, checks and tutor.
             </ProWall>
           ) : (
-            <ChapterPanel markdown={markdown === null ? null : ""} />
+            lessonLost ? (
+              <div className="limit-banner busy-banner" role="alert">
+                <p>{lessonLost.note}</p>
+                <button className="btn btn-small" onClick={askAgain}>Try again</button>
+              </div>
+            ) : <ChapterPanel markdown={markdown === null ? null : ""} />
           )}
           <div className="left-footer">
             {/* Back and Continue sit in this row, left and right of the task's own buttons (owner, 30 November). */}
