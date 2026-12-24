@@ -10,11 +10,10 @@
      LABBOX_LABS_WORKERS=4 npm run test:labs                four labs at a time (each needs up to 5 GB of memory)
 
    The solutions come from labs/<lab>/solution, as in `labbox test-lab`. No AI is called: checks use fake models. */
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { LABS, inTerminal, newLearner, openChapter, saveSolution } from "./learner";
+import { LABS, checkSays, doTasks, newLearner, openChapter, pressCheck } from "./learner";
 
 const REPORT = process.env.LABBOX_LABS_REPORT ?? join("test-results", "labs");
 const only = (process.env.LABBOX_LABS ?? "").split(",").filter(Boolean);
@@ -24,20 +23,6 @@ const labs = readdirSync(LABS).filter((l) => existsSync(join(LABS, l, "lab.yaml"
 type Chapter = { id: string; title: string; folder: string | null; tasks: { id: string }[] };
 type Result = { chapter: string; seconds: number; scenes: number; passed: string; problems: string[] };
 
-/** What a chapter needs done on the machine besides its files: its own apply.sh, or its part of the lab's one script. */
-function commandsFor(lab: string, folder: string): string {
-  if (existsSync(join(LABS, lab, "solution", folder, "apply.sh"))) return `cd /workspace/${folder} && bash apply.sh`;
-  const shared = join(LABS, lab, "solution", "apply.sh");
-  if (!existsSync(shared)) return "";
-  const text = readFileSync(shared, "utf8");
-  const sql = [...new Set(text.match(new RegExp(`${folder}/[\\w-]+\\.sql`, "g")) ?? [])];
-  if (/for f in "\$\{files/.test(text)) return sql.map((f) => `psql -q -v ON_ERROR_STOP=1 -f /workspace/${f}`).join(" && ");
-  const head = text.split("\n").filter((l) => /^(export |W=|q\(\))/.test(l));
-  const blocks = /^# \d+\./m.test(text) ? text.split(/\n(?=# \d+\.)/) : text.split("\n");
-  const mine = blocks.filter((b) => new RegExp(`/${folder}(/|\\s|$)`, "m").test(b) && !b.startsWith("#!"));
-  return mine.length ? [...head, ...mine].join("\n") : readFileSync(shared, "utf8");
-}
-
 for (const lab of labs) {
   test(lab, async ({ page }) => {
     test.setTimeout(3 * 3600_000);
@@ -45,7 +30,7 @@ for (const lab of labs) {
     let problems: string[] = [];
     page.on("pageerror", (e) => problems.push(`page error: ${String(e).slice(0, 300)}`));
     const me = await newLearner(page);
-    const { headers, machine } = me;
+    const { headers } = me;
     const answer = await page.request.get(`/api/labs/${lab}`, { headers });
     expect(answer.ok(), `${lab} does not open: ${answer.status()}`).toBeTruthy();
     const all = ((await answer.json()) as { chapters: Chapter[] }).chapters;
@@ -76,21 +61,9 @@ for (const lab of labs) {
 
             // Do the tasks: the chapter's files, saved as the editor saves them, then its commands.
             if (ch.tasks.length) {
-              const folder = ch.folder ?? ch.id;
-              await saveSolution(page, me, lab, folder);
-              const commands = commandsFor(lab, folder);
-              if (commands) {
-                const script = await page.request.put(`/api/labs/${lab}/files/content`, { headers, data: { path: ".solve.sh", content: `set -e\n${commands}\n` } });
-                if (!script.ok()) problems.push(`a file cannot be saved: ${script.status()} ${(await script.text()).slice(0, 200)}`);
-                const code = await inTerminal(page, "bash /workspace/.solve.sh >/tmp/solve.log 2>&1", 420);
-                if (code !== "0") problems.push(`the solution's commands ended with ${code}: ${execFileSync("docker", ["exec", machine(), "tail", "-c", "300", "/tmp/solve.log"]).toString()}`);
-                await page.request.delete(`/api/labs/${lab}/files?path=.solve.sh`, { headers });
-              }
-              await page.locator(".footer-actions").getByRole("button", { name: "Check" }).click();
-              const title = page.locator(".drawer-title");
-              await expect(title).toHaveText(/\d+ of \d+ passed/, { timeout: 420_000 });
-              passed = (await title.innerText()).match(/\d+ of \d+/)![0];
-              if (passed !== `${ch.tasks.length} of ${ch.tasks.length}`) problems.push(`Check: ${passed} passed. ${(await page.locator(".check-drawer, .drawer").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 700)}`);
+              problems.push(...await doTasks(page, me, lab, ch.folder ?? ch.id));
+              passed = await pressCheck(page);
+              if (passed !== `${ch.tasks.length} of ${ch.tasks.length}`) problems.push(`Check: ${passed} passed. ${await checkSays(page)}`);
             }
           } catch (e) {
             problems.push(String(e).replace(/\u001b\[[0-9;]*m/g, "").slice(0, 700));

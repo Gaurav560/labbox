@@ -58,11 +58,19 @@ export async function saveSolution(page: Page, me: Learner, lab: string, folder:
       execFileSync("docker", ["cp", "-q", join(LABS, lab, "solution", own, rel), `${me.machine()}:/workspace/${own}${rel}`]);
     }
   }
+  // "Delete RollbackConfirmation.java": a file that the task tells the learner to remove.
+  const told = readFileSync(join(LABS, lab, "lab.yaml"), "utf8").match(/^.*\b[Dd]elete\b.*$/gm)?.join("\n") ?? "";
+  for (const rel of own ? filesIn(join(LABS, lab, "starter", own)).filter((f) => !files.includes(f) && told.includes(f.split("/").at(-1)!)) : []) {
+    await page.request.delete(`/api/labs/${lab}/files?path=${encodeURIComponent(own + rel)}`, { headers: me.headers });
+  }
 }
 
 export const terminalText = (page: Page) => page.locator(".xterm-rows").first().innerText();
 
 async function atPrompt(page: Page): Promise<void> {
+  // The results of a check lie over the terminal until the learner closes them.
+  const close = page.getByRole("button", { name: "Close results" });
+  if (await close.isVisible()) await close.click();
   await page.locator(".bottom-tab", { hasText: /^\s*Terminal/ }).first().click().catch(() => {});
   await page.locator(".xterm").first().click();
   // A Kubernetes machine says "Starting this machine's Docker and Kubernetes..." first: on a busy computer, minutes.
@@ -86,3 +94,42 @@ export async function inTerminal(page: Page, command: string, seconds: number): 
   await expect.poll(async () => done.test((await terminalText(page)).replace(/\n/g, "")), { timeout: seconds * 1000 }).toBeTruthy();
   return (await terminalText(page)).replace(/\n/g, "").match(done)![1];
 }
+
+/** What a chapter needs done on the machine besides its files: its own apply.sh, or its part of the lab's one script. */
+export function commandsFor(lab: string, folder: string): string {
+  if (existsSync(join(LABS, lab, "solution", folder, "apply.sh"))) return `cd /workspace/${folder} && bash apply.sh`;
+  const shared = join(LABS, lab, "solution", "apply.sh");
+  if (!existsSync(shared)) return "";
+  const text = readFileSync(shared, "utf8");
+  const sql = [...new Set(text.match(new RegExp(`${folder}/[\\w-]+\\.sql`, "g")) ?? [])];
+  if (/for f in "\$\{files/.test(text)) return sql.map((f) => `psql -q -v ON_ERROR_STOP=1 -f /workspace/${f}`).join(" && ");
+  const head = text.split("\n").filter((l) => /^(export |W=|q\(\))/.test(l));
+  const blocks = /^# \d+\./m.test(text) ? text.split(/\n(?=# \d+\.)/) : text.split("\n");
+  const mine = blocks.filter((b) => new RegExp(`/${folder}(/|\\s|$)`, "m").test(b) && !b.startsWith("#!"));
+  return mine.length ? [...head, ...mine].join("\n") : readFileSync(shared, "utf8");
+}
+
+/** The chapter's tasks, done: its files, then what must be run in the terminal. Returns what went wrong. */
+export async function doTasks(page: Page, me: Learner, lab: string, folder: string): Promise<string[]> {
+  const problems: string[] = [];
+  await saveSolution(page, me, lab, folder);
+  const commands = commandsFor(lab, folder);
+  if (!commands) return problems;
+  const script = await page.request.put(`/api/labs/${lab}/files/content`, { headers: me.headers, data: { path: ".solve.sh", content: `set -e\n${commands}\n` } });
+  if (!script.ok()) problems.push(`a file cannot be saved: ${script.status()} ${(await script.text()).slice(0, 200)}`);
+  const code = await inTerminal(page, "bash /workspace/.solve.sh >/tmp/solve.log 2>&1", 420);
+  if (code !== "0") problems.push(`the solution's commands ended with ${code}: ${execFileSync("docker", ["exec", me.machine(), "tail", "-c", "300", "/tmp/solve.log"]).toString()}`);
+  await page.request.delete(`/api/labs/${lab}/files?path=.solve.sh`, { headers: me.headers });
+  return problems;
+}
+
+/** Press Check and read its answer, like "2 of 2". */
+export async function pressCheck(page: Page): Promise<string> {
+  await page.locator(".footer-actions").getByRole("button", { name: "Check" }).click();
+  const title = page.locator(".drawer-title");
+  await expect(title).toHaveText(/\d+ of \d+ passed|coming up/, { timeout: 420_000 });
+  return (await title.innerText()).match(/\d+ of \d+/)?.[0] ?? "0 of 0";
+}
+
+export const checkSays = async (page: Page) =>
+  (await page.locator(".check-drawer, .drawer").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 700);
