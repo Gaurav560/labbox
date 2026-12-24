@@ -232,7 +232,10 @@ index "wallets_pkey": pages: 689 in total, 0 newly deleted, 0 currently deleted,
 The line that begins with **visibility map** matters for chapter 5's index-only scans. Every page is now marked "all visible",
 so an index-only scan does not have to look into the table. What "all frozen" means comes at the end of this chapter.
 
-The usual slip: **running VACUUM while the export is still there.** Then it says `0 removed`, and Check names the session.
+The usual slip: **running VACUUM while the export is still there.** Then it says `0 removed`, and Check names the session. On a
+busy machine this can happen even with both statements in the right order: `pg_terminate_backend(pid)` only sends the order to
+stop and returns at once, and VACUUM may start before the session is gone. With a number of milliseconds behind the pid,
+`pg_terminate_backend(pid, 5000)` waits until it has ended, 5 seconds at most.
 
 Press **Check**.
 :::

@@ -6,7 +6,7 @@ FROM pg_stat_activity
 WHERE backend_xmin IS NOT NULL
 ORDER BY age(backend_xmin) DESC;
 
--- The forgotten export, idle in transaction with the oldest snapshot: end it, then clean.
-SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+-- The forgotten export, idle in transaction with the oldest snapshot: end it, wait until it is gone (5 seconds at most), then clean.
+SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity
 WHERE application_name = 'nightly-export' AND state = 'idle in transaction';
 VACUUM (VERBOSE) wallets;
