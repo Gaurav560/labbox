@@ -247,6 +247,9 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   deploy, rollback, labbox, adduser). Lab images are shared with it: after building an image from unfinished work,
   rebuild it from the live release (`deploy/laptop/prod images <lab>`). Deploys go through GitHub (Actions, Deploy).
 
+- The image of `docker-start-to-ship` holds Trivy's vulnerability database of the day it was built. A newer one changes the numbers of
+  chapter 19 and can make Check refuse the given solution: after every build of that image, test the chapters `supply-chain` and `ship`,
+  and copy the image to the server instead of building it there (24 December).
 - Never hold a thread or a database connection for as long as a browser stays connected (24 December: every open terminal
   held one of its worker's threads, and on a 4-processor server the ninth froze the site for good). Long connections read
   through the event loop (`loop.sock_recv`), threads are for short work, and checks go through `checker.in_line`. Our
