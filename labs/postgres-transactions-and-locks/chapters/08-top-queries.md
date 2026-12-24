@@ -305,6 +305,84 @@ The usual slips: **leaving the balance test to Python** (one query, but 7,414 ro
 Press **Check**.
 :::
 
+:::step{type=try title="One slow call: the slow-query log, with the plan"}
+`pg_stat_statements` keeps sums. One slow call among many fast ones disappears in the mean, and `$1` hides which value it was. That
+is the job of the **slow-query log**: with `log_min_duration_statement`, the server writes every statement that took longer than a
+limit into its log, with the time of day and the real values.
+
+Switch it on for one role, `reports`, with a limit of 20 ms. (On a real server the limit is more often between 250 ms and a second.)
+Then the report tool adds up the recharges of four groups of meters:
+
+```bash run
+psql -q -c "ALTER ROLE reports SET log_min_duration_statement = '20ms'"
+for meters in "100 AND 110" "7000 AND 7010" "1 AND 30000" "300 AND 320"; do
+  PGUSER=reports psql -q -o /dev/null -c "SELECT sum(amount_paise) FROM recharges WHERE meter_id BETWEEN $meters"
+done
+psql -c "SELECT calls, round(mean_exec_time::numeric, 1) AS mean_ms, round(max_exec_time::numeric, 1) AS max_ms, query
+         FROM pg_stat_statements WHERE query LIKE 'SELECT sum(amount_paise) FROM recharges%'"
+psql -At -c "SELECT pg_read_file('log/postgresql.log')" | grep "duration:" | tail -3
+```
+
+```text
+ calls | mean_ms | max_ms |                                  query                                   
+-------+---------+--------+--------------------------------------------------------------------------
+     4 |    10.8 |   39.3 | SELECT sum(amount_paise) FROM recharges WHERE meter_id BETWEEN $1 AND $2
+(1 row)
+
+2026-12-24 02:14:09.403 UTC [147] LOG:  duration: 40.289 ms  statement: SELECT sum(amount_paise) FROM recharges WHERE meter_id BETWEEN 1 AND 30000
+```
+
+The mean gives nobody a reason to look. `max_ms` says that one of the four calls was slow, and the log says **which one**, and when: the
+meters 1 to 30,000. (`pg_read_file` reads a file on the database's machine, here the server's log. Only a superuser may do that, or a
+role that was given the right.)
+
+Now the next question: why? You could run the statement again with EXPLAIN. But the plan at 09:00 need not be the plan of 02:10.
+**`auto_explain`**, a module that comes with Postgres, writes the plan that was really used into the log. The role's sessions load it when
+they start:
+
+```bash run
+psql -q -c "ALTER ROLE reports SET session_preload_libraries = 'auto_explain'" -c "ALTER ROLE reports SET auto_explain.log_min_duration = '20ms'"
+PGUSER=reports psql -q -o /dev/null -c "SELECT sum(amount_paise) FROM recharges WHERE meter_id BETWEEN 1 AND 30000"
+psql -At -c "SELECT pg_read_file('log/postgresql.log')" | grep -A 4 "plan:" | tail -5
+```
+
+```text
+2026-12-24 02:14:10.059 UTC [152] LOG:  duration: 37.194 ms  plan:
+	Query Text: SELECT sum(amount_paise) FROM recharges WHERE meter_id BETWEEN 1 AND 30000
+	Aggregate  (cost=25054.74..25054.75 rows=1 width=8)
+	  ->  Seq Scan on recharges  (cost=0.00..23521.00 rows=613497 width=4)
+	        Filter: ((meter_id >= 1) AND (meter_id <= 30000))
+```
+
+For a few meters, the planner uses the index on `meter_id`. For more than half of the table, reading all of it is cheaper. One line in
+`pg_stat_statements`, two plans, and only the log can tell you so.
+
+Before you switch this on for a whole server, think of three things:
+
+- **The limit.** A low one on a busy server fills the disk with log and costs time of its own.
+- **The values.** The log now holds what the queries held: names, phone numbers, amounts. Protect it like the tables.
+- **`auto_explain.log_analyze = on`** adds the real rows and times to the plan. But then every statement is measured, the fast ones too,
+  and that can slow down the whole server. Use it for a short time, and with `auto_explain.log_timing = off`.
+
+Nobody reads such a log by eye every day: `pgBadger`, a free program, turns it into a report with the slowest statements and an example
+of each. Put the role back as it was:
+
+```bash run
+psql -q -c "ALTER ROLE reports RESET log_min_duration_statement" -c "ALTER ROLE reports RESET session_preload_libraries" -c "ALTER ROLE reports RESET auto_explain.log_min_duration"
+psql -c '\drds'
+```
+
+```text
+          List of settings
+  Role   | Database |   Settings    
+---------+----------+---------------
+ reports |          | work_mem=32MB
+(1 row)
+```
+
+(`work_mem` stays: chapter 4 gave it to this role.)
+:::
+
 :::step{type=history title="Counting statements"}
 :::timeline
 - **2009** PostgreSQL 8.4 ships pg_stat_statements, written by Takahiro Itagaki. Each different text was a different row, so `meter_id = 4242` and `meter_id = 4243` were counted apart.
@@ -364,7 +442,8 @@ You can now:
 - rank by total time for capacity and by mean for user-facing slowness, and compute each statement's share;
 - recognise N+1 by its calls, and explain why its cost is round trips that the database's own timing cannot see;
 - replace it with one query that joins and filters in the database;
-- explain why the same statement can appear twice (different parameter types).
+- explain why the same statement can appear twice (different parameter types);
+- catch a single slow call in the slow-query log, with its values and the plan it really used (`auto_explain`).
 
 Next, chapter 9: a billion readings, and partitioning.
 :::

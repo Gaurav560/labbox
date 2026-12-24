@@ -11,7 +11,7 @@ language: sql
 track: databases
 tags: [postgres, sql, performance, transactions, operations]
 level: advanced
-estimated_minutes: 1000
+estimated_minutes: 1150
 story:
   company: Gridpay
   character: { name: Gridpay, role: "The prepaid electricity recharge platform of a power company" }
@@ -156,7 +156,7 @@ chapters:
   - id: configuration
     title: Configuration that matters
     file: chapters/04-configuration.md
-    minutes: 50
+    minutes: 60
     folder: 04-configuration
     setup: [bash, /lab/setup/chapter.sh, "04", "1000000"]
     tasks:
@@ -258,7 +258,7 @@ chapters:
   - id: top-queries
     title: Finding the worst query
     file: chapters/08-top-queries.md
-    minutes: 50
+    minutes: 60
     folder: 08-top-queries
     setup: [bash, /lab/setup/chapter.sh, "08", "1000000"]
     tasks:
@@ -331,7 +331,7 @@ chapters:
           - "Two UPDATEs (take from one wallet, add to the other) and one INSERT into transfers. The CHECK constraint stops overdrafts for you."
           - "An UPDATE that matches no row is not an error. After each UPDATE, test the special FOUND variable and raise an exception when it is false."
         examples:
-          - call: "SELECT transfer(2210, 418777, 500)"
+          - call: "SELECT transfer(1, 418777, 500)"
             gives: "ERROR: no wallet for meter 418777"
   - id: isolation
     title: Two recharges at once
@@ -466,7 +466,7 @@ chapters:
   - id: backups
     title: Backups you have tested
     file: chapters/16-backups.md
-    minutes: 50
+    minutes: 60
     part: Keeping it alive
     folder: 16-backups
     setup: [bash, /lab/setup/chapter.sh, "16", "1000000"]

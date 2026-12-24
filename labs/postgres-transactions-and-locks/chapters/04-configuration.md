@@ -216,6 +216,8 @@ With 32 MB we got:
 
 The usual slips, each with its own message from Check:
 
+- **`SET work_mem = ...` in `memory.sql`.** `SET` lasts as long as its session, and that is the psql that runs the file. When
+  the file ends, the setting is gone, and the next session of `reports` starts with 4 MB again.
 - **`ALTER SYSTEM`.** On this server it changes nothing at all: the command line's `-c work_mem=4MB` wins over
   `postgresql.auto.conf`. And on a server where it did work, every connection would get the bigger value for every sort.
 - **A value that is still too small**: the sorts still spill.
@@ -271,13 +273,174 @@ Run it with `psql -f settings.sql` in `/workspace/04-configuration`. It should p
 (28 rows)
 ```
 
-`setting` is in the unit shown: `work_mem` 4096 **kB**, `shared_buffers` 16384 pages of **8kB**, which is 128 MB. To see
-which file a `configuration file` setting came from, add the column `sourcefile` for yourself (Check wants four columns).
+`setting` is in the unit shown: `work_mem` 4096 **kB**, `shared_buffers` 16384 pages of **8kB**, which is 128 MB.
 
 The usual slip: **leaving out only the defaults**, which brings in your own connection's settings (`application_name`,
 `client_encoding` and more). Check names them.
 
 Press **Check**.
+:::
+
+:::step{type=try title="What your list does not show"}
+`settings.sql` answers for **one** connection, yours. Look for your own change from the first task: it is not there. You made it for
+the role `reports`, and you are connected as `postgres`. psql's `\drds` lists what was set for roles and for databases, all of them
+(it reads `pg_db_role_setting`, the catalog from chapter 3):
+
+```bash run
+psql -c '\drds'
+```
+
+```text
+          List of settings
+  Role   | Database |   Settings    
+---------+----------+---------------
+ reports |          | work_mem=32MB
+(1 row)
+```
+
+An empty `Database` means: in every database. On a real server this is the list that people forget, and then nobody understands why
+one role behaves differently from all the others.
+
+The second thing your list does not say is **which file** a `configuration file` setting came from. `postgresql.conf` has had its
+lines since the server was made, and `ALTER SYSTEM` writes into `postgresql.auto.conf`. The column `sourcefile` tells them apart. So
+what did last month's teammate change?
+
+```bash run
+psql -c "SELECT name, setting, sourcefile, sourceline FROM pg_settings WHERE sourcefile LIKE '%auto.conf'"
+```
+
+```text
+       name       | setting |                     sourcefile                     | sourceline 
+------------------+---------+----------------------------------------------------+------------
+ log_temp_files   | 0       | /var/lib/postgresql/19/docker/postgresql.auto.conf |          4
+ random_page_cost | 1.1     | /var/lib/postgresql/19/docker/postgresql.auto.conf |          3
+(2 rows)
+```
+
+Two lines, and nobody has to remember them any more. So "what has been changed here?" has three parts on a server you do not know:
+`pg_settings` without the defaults, `sourcefile` for the files, and `\drds` for the roles and databases.
+:::
+
+:::step{type=try title="A server of your own: reload or restart?"}
+Gridpay's server was running before you came. Where does a server come from? The programs are on your machine too, so make one, in
+`/tmp`. **`initdb`** creates its data folder: the system tables, the first databases, `postgresql.conf`, and `pg_hba.conf`, which
+says who may connect (chapter 19). The manual calls such a folder, with the server that runs on it, a **cluster**, although it is one
+server on one machine:
+
+```bash run
+initdb -D /tmp/mine -U postgres -A trust --locale=en_US.utf8
+```
+
+```text
+The files belonging to this database system will be owned by user "learner".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+creating directory /tmp/mine ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/mine -l logfile start
+```
+
+(`-U` names the superuser. `-A trust` lets anybody in without a password: all right for ten minutes in `/tmp`, never for a real
+server.) Two of these lines are decisions:
+
+- **Data page checksums**: every page carries a checksum, so that Postgres notices when a disk gives back wrong bytes. On by default
+  since version 18.
+- The **locale** says how text is sorted, and which letters are capitals. It is chosen when a server or a database is made, and
+  changing it later means loading the data again.
+
+Start the server, on port 5440, and see what the locale does. The second column sorts the same names with the locale `C`, which knows
+no language and compares bytes:
+
+```bash run
+pg_ctl -D /tmp/mine -o "-p 5440 -c unix_socket_directories=/tmp" -l /tmp/mine.log -w start
+psql -h 127.0.0.1 -p 5440 -d postgres -c "SELECT string_agg(n, ' ' ORDER BY n) AS en_us, string_agg(n, ' ' ORDER BY n COLLATE \"C\") AS c FROM (VALUES ('Zaveri'), ('amar'), ('Émile'), ('Bose')) AS names (n)"
+```
+
+```text
+waiting for server to start.... done
+server started
+         en_us          |           c            
+------------------------+------------------------
+ amar Bose Émile Zaveri | Bose Zaveri amar Émile
+(1 row)
+```
+
+On your own server you disturb nobody, so try the two kinds of change that need more than a `SET`. `max_wal_size` has the context
+`sighup`, `max_connections` the context `postmaster`. Change both, **reload**, look, then **restart** and look again:
+
+```bash run
+( export PGHOST=127.0.0.1 PGPORT=5440 PGDATABASE=postgres
+  LOOK="SELECT name, setting, unit, context, pending_restart FROM pg_settings WHERE name IN ('max_wal_size', 'max_connections')"
+  psql -q -o /dev/null -c "ALTER SYSTEM SET max_wal_size = '2GB'" -c "ALTER SYSTEM SET max_connections = 120" -c "SELECT pg_reload_conf()"
+  sleep 1
+  echo "== after the reload"; psql -c "$LOOK"
+  pg_ctl -D /tmp/mine -l /tmp/mine.log -w restart
+  echo "== after the restart"; psql -c "$LOOK" )
+```
+
+```text
+== after the reload
+      name       | setting | unit |  context   | pending_restart 
+-----------------+---------+------+------------+-----------------
+ max_connections | 100     |      | postmaster | t
+ max_wal_size    | 2048    | MB   | sighup     | f
+(2 rows)
+
+waiting for server to shut down.... done
+server stopped
+waiting for server to start.... done
+server started
+== after the restart
+      name       | setting | unit |  context   | pending_restart 
+-----------------+---------+------+------------+-----------------
+ max_connections | 120     |      | postmaster | f
+ max_wal_size    | 2048    | MB   | sighup     | f
+(2 rows)
+```
+
+(The round brackets keep the three `export` settings inside the block, so your own psql still goes to gridpay.) After the reload the
+server works with the new `max_wal_size`. `max_connections` is still 100, and `pending_restart` says `t`: the file has another value,
+and it waits for a restart. A reload disturbs nobody. A restart ends every session, so you plan it. Put your server away:
+
+```bash run
+pg_ctl -D /tmp/mine -m fast stop
+rm -r /tmp/mine
+```
+
+```text
+waiting for server to shut down.... done
+server stopped
+```
+
+**On your own computer** the programs come first. On Ubuntu, the distribution's own package is one fixed version, often an older one, so
+use the package source of the PostgreSQL project:
+
+```bash
+sudo apt install -y postgresql-common
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+sudo apt update
+sudo apt install postgresql-19
+```
+
+The package runs `initdb` for you and starts the server. On a Mac, Postgres.app does the same. And wherever you have Docker, one line
+is enough: `docker run --name pg -e POSTGRES_PASSWORD=choose-one -p 5432:5432 -d postgres:19`.
 :::
 
 :::step{type=history title="From editing a file to ALTER SYSTEM"}
@@ -336,6 +499,40 @@ logs temporary files (`0` means every one of them), `log_lock_waits` every lock 
 **Tuning tools.** Calculators such as PGTune suggest a starting configuration from the machine's memory, CPUs and disk
 type. Treat them as a start; measure, as you did tonight.
 
+**Tablespaces.** Tables live below the data folder, unless you give the server a second place, usually on another disk. Here is one on
+a server of your own again:
+
+```bash run
+initdb -D /tmp/mine -U postgres -A trust > /dev/null; mkdir /tmp/cold
+pg_ctl -D /tmp/mine -o "-p 5440 -c unix_socket_directories=/tmp" -l /tmp/mine.log -w start > /dev/null
+psql -h 127.0.0.1 -p 5440 -d postgres -c "CREATE TABLESPACE cold LOCATION '/tmp/cold'" \
+  -c "CREATE TABLE old_recharges TABLESPACE cold AS SELECT n AS id FROM generate_series(1, 100000) AS n" \
+  -c "SELECT pg_relation_filepath('old_recharges')"
+du -sh /tmp/cold
+pg_ctl -D /tmp/mine -m fast stop > /dev/null; rm -r /tmp/mine /tmp/cold
+```
+
+```text
+CREATE TABLESPACE
+SELECT 100000
+          pg_relation_filepath           
+-----------------------------------------
+ pg_tblspc/16384/PG_19_202610061/5/16385
+(1 row)
+
+3.6M	/tmp/cold
+```
+
+The usual reason today is money: last year's partitions (chapter 9) on a slower, cheaper disk. From then on that folder belongs to the
+server, and a backup without it is worth nothing.
+
+**The operating system.** On a Linux machine that runs only Postgres, two settings of the kernel are worth knowing.
+`vm.overcommit_memory = 2`: Linux normally promises more memory than it has, and when it runs out it kills a process, sometimes the
+postmaster, and with it the whole server. In the strict mode, asking for too much ends in an error for one session. **Huge pages**: a
+big `shared_buffers` in pieces of 2 MB instead of 4 kB costs the system less work. Postgres uses them by itself (`huge_pages = try`) if
+the kernel has set some aside, and `postgres -D <data folder> -C shared_memory_size_in_huge_pages`, run while the server is
+stopped, says how many it needs. Both are set with `sysctl` on the database's own machine.
+
 **`SHOW ALL`** lists every setting with its value; `RESET name` and `RESET ALL` undo your session's own `SET`s.
 :::
 
@@ -346,7 +543,8 @@ You can now:
 - read `pg_settings` (source, unit, context) and `pg_file_settings`, and know what needs a reload or a restart;
 - explain shared_buffers, work_mem, maintenance_work_mem and effective_cache_size, and why work_mem multiplies;
 - spot a sort that spills to disk in a plan, measure the memory it needs, and give it to one role only;
-- list everything changed on an unknown server.
+- list everything changed on an unknown server: the settings, the files they stand in, and what was set for roles and databases;
+- make a server with `initdb`, start it, and tell a change that needs a reload from one that waits for a restart.
 
 Next, chapter 5: Part 2 begins, and the recharge page is slow.
 :::

@@ -50,19 +50,19 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/18-replication.md:43; chapters/17-pitr.md:452",
+   "where": "chapters/18-replication.md:43; chapters/17-pitr.md:609",
    "was": "Chapters 17 and 18 share port 5433. Chapter 18 said so only in its task step, after the worked example had already started a server on that port: with chapter 17's recovered server still running, pg_ctl ended with 'could not start server' (the lesson command that failed in the first run).",
-   "now": "Chapter 18's first block frees the port in every case and shows how to see it; chapter 17 ends with 'Put the tools away'; the practice replica uses port 5434.",
+   "now": "Chapter 18's first block frees the port in every case and shows how to see it; chapter 17 ends with 'Put it away'; the practice replica uses port 5434.",
    "kind": "stuck"
   },
   {
-   "where": "chapters/17-pitr.md:212; chapters/18-replication.md:157",
+   "where": "chapters/17-pitr.md:215; chapters/18-replication.md:169",
    "was": "Coming back to chapter 17 or 18 rebuilds the database and keeps the learner's folder: the old archive, base backup and replica then belong to a server that no longer exists, and pg_basebackup and pg_receivewal end with errors that no lesson explained.",
    "now": "Both lessons name the situation, the exact messages, and one block that starts afresh. After a break: how to start the archive, the replica or PgBouncer again.",
    "kind": "stuck"
   },
   {
-   "where": "chapters/17-pitr.md:283; tests/check.py:1335",
+   "where": "chapters/17-pitr.md:291; tests/check.py:1430",
    "was": "pg_ctl says 'server started' while the recovered copy is still replaying. Whoever copied the wallets at once got a wrong total and a message that blamed the recovery target. (It happened to me too.)",
    "now": "The lesson, the hint and Check's message explain it: copy only when pg_is_in_recovery() says f.",
    "kind": "stuck"
@@ -80,61 +80,61 @@
    "kind": "stuck"
   },
   {
-   "where": "tests/check.py:403; tests/check.py:378",
+   "where": "tests/check.py:429; tests/check.py:404",
    "was": "Chapters 5 and 20 passed a plain CREATE INDEX, which stops every recharge while it builds, and an index on meter_id alone, which still sorts every page.",
    "now": "Check refuses both and says which of the two it is. It tells a CONCURRENTLY build from a plain one by the transaction ids of the index's catalog rows.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:918; chapters/12-recharges-frozen.md:194; chapters/20-capstone.md:179",
+   "where": "tests/check.py:987; chapters/12-recharges-frozen.md:195; chapters/20-capstone.md:201",
    "was": "Chapters 12 and 20 passed timeouts written as 60 and 3: 60 and 3 milliseconds.",
    "now": "Check reads the value that a new session gets: idle 1 s to 5 min, lock 0.5 to 10 s. Below that it says that a number without a unit means milliseconds.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:326",
+   "where": "tests/check.py:347",
    "was": "ALTER SYSTEM with a reload did what the TODO asks, and Check said 'Forgotten transactions on gridpay can still last for ever', which was untrue.",
    "now": "Accepted for the idle timeout (database, whole server, all roles). Written but not reloaded: Check says exactly that. lock_timeout must be on the role recharge_api, as the task says; elsewhere Check says why not.",
    "kind": "check too strict"
   },
   {
-   "where": "tests/check.py:843; tests/check.py:871",
+   "where": "tests/check.py:912; tests/check.py:940",
    "was": "Chapter 11 passed LOCK TABLE wallets (every recharge of the company in one queue) and SERIALIZABLE for the whole database (the recharge API would get 40001 errors that nobody handles).",
    "now": "Check runs a credit for another meter at the same moment, and asks for the API's isolation level. The task text names both cases.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1000",
+   "where": "tests/check.py:1075",
    "was": "Chapter 13's check let two settlements race and hoped that they would meet; an unordered settle could pass by luck. A lock on the whole table passed too, and so did a settle that moved no money.",
    "now": "The check holds both rows, so that wrong orders always deadlock and right ones never do; a third settlement on two other wallets must not wait; the balances must have moved.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1280; tests/check.py:1319",
+   "where": "tests/check.py:1368; tests/check.py:1407",
    "was": "Chapter 17's check passed an archive that ran without the slot, a slot with another name, and an archive with a missing segment. To a tar backup it said 'There is no base backup', which was untrue. Running night.sql twice made a correctly recovered database fail.",
    "now": "It asks for the slot pitr in use and for every segment from the start of the base backup on, says what is wrong with a tar backup, and compares with the last night that still had wallets.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1358; tests/check.py:1384",
+   "where": "tests/check.py:1455; tests/check.py:1486",
    "was": "Chapter 18's check did not notice a replica without the slot, and its messages were wrong for the usual slips: chapter 17's server still on the port, feedback switched on at the primary, no reload.",
    "now": "The slot must be in use; every slip has its own message; the check waits for the first feedback (up to 12 s) instead of asking for a second try.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1426; tests/check.py:1469",
+   "where": "tests/check.py:1528; tests/check.py:1571",
    "was": "Chapter 19's check passed an auditor who cannot log in with the lesson's password, a password written in roles.sql, and a policy that lets the recharge API read but not write.",
    "now": "Check logs in as the auditor, looks for a password in roles.sql, and tries an insert and an update as recharge_api.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1535",
+   "where": "tests/check.py:1637",
    "was": "The incident report passed with the same paragraph about the weather in all four sections.",
    "now": "The timeline needs a clock time, the cause must name both causes, and the four sections must differ.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1078; tests/check.py:536; tests/check.py:433; tests/check.py:651; tests/check.py:937",
+   "where": "tests/check.py:1153; tests/check.py:571; tests/check.py:459; tests/check.py:699; tests/check.py:1006",
    "was": "Chapter 14 never looked at live, dead_pct and size; chapter 7 passed a partial index for the wrong rows or one that still sorts; a file that still began with EXPLAIN got a confusing message (5, 6, 8); a DEFAULT partition counted as December's (9); chapter 12 passed when a waiting session was ended and the forgotten one stayed.",
    "now": "Each case is checked and has its own message.",
    "kind": "check too loose"
@@ -164,25 +164,25 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/01-on-call.md:499; chapters/04-configuration.md:330",
+   "where": "chapters/01-on-call.md:500; chapters/04-configuration.md:493",
    "was": "log_min_duration_statement was called 'the usual source of alerts like tonight's'. It writes a statement only after it has finished.",
    "now": "It finds slow queries after they end; an alert about a query that still runs comes from a monitor that reads pg_stat_activity.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/07-index-kinds.md:559; chapters/07-index-kinds.md:263",
+   "where": "chapters/07-index-kinds.md:604; chapters/07-index-kinds.md:268",
    "was": "'In (status, created_at), the index helps queries on status, or on status and created_at, but not on created_at alone'. And the quiz said that an UPDATE of read_at on all rows spoils a BRIN index; measured, the table keeps its time order.",
    "now": "The skip scan (since PostgreSQL 18), with its plan; the quiz now asks about readings that arrive late, with measured numbers.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/14-vacuum.md:32; chapters/14-vacuum.md:329",
+   "where": "chapters/14-vacuum.md:32; chapters/14-vacuum.md:332",
    "was": "'20% of 500 GB is 100 GB of dead rows before any cleanup'.",
    "now": "The cap of 100 million dead rows (since PostgreSQL 18), in the lesson, the history and the quiz.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/02-inside-a-table.md:328; chapters/14-vacuum.md:258; solution/02-inside-a-table/reclaim.sql:8",
+   "where": "chapters/02-inside-a-table.md:328; chapters/14-vacuum.md:261; solution/02-inside-a-table/reclaim.sql:8",
    "was": "VACUUM FULL was the command to learn (since PostgreSQL 19 it is the old name of REPACK), and for a rewrite without a long lock the lesson knew only 'an online tool such as pg_repack'.",
    "now": "REPACK, with VACUUM FULL as its old name, and REPACK (CONCURRENTLY) tried while pgbench sends recharges: none failed. Check accepts both commands.",
    "kind": "untrue"
@@ -194,13 +194,13 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/06-reading-plans.md:478",
+   "where": "chapters/06-reading-plans.md:480",
    "was": "auto_explain 'writes the plan of every slow query to the server log, with actual rows'.",
    "now": "Only the estimates by default; actual rows with log_analyze, which measures every statement on the server.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/04-configuration.md:332; chapters/12-recharges-frozen.md:339",
+   "where": "chapters/04-configuration.md:495; chapters/12-recharges-frozen.md:340",
    "was": "log_lock_waits was described as a setting that this lab had switched on.",
    "now": "On by default since PostgreSQL 19, and the server's own lines about tonight's migration are shown.",
    "kind": "untrue"
@@ -230,19 +230,19 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/17-pitr.md:441; chapters/17-pitr.md:47; chapters/17-pitr.md:510",
+   "where": "chapters/17-pitr.md:449; chapters/17-pitr.md:45; chapters/17-pitr.md:501",
    "was": "For a slot that fills the disk the lesson sent the reader to 'chapter 14's deep dive', which says nothing about it; a target later than everything in the archive ends with FATAL, which neither the lesson nor its quiz said; and nothing said how to find the moment when nobody logged it.",
    "now": "A table of what the learner sees and why, each case tried; the DELETE is found in the WAL with pg_waldump.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/20-capstone.md:6; starter/20-capstone/changes.md:1 and triage.sql:1 (new files); chapters/20-capstone.md:263; chapters/20-capstone.md:13",
+   "where": "chapters/20-capstone.md:6; starter/20-capstone/changes.md:1 and triage.sql:1 (new files); chapters/20-capstone.md:510; chapters/20-capstone.md:13",
    "was": "'p95 latency above 2 s' beside an average of 35 ms; a change log and clock times that were nowhere on the machine; 'six hours' for a transaction of 25 minutes; three Postgres features 'all added by people who had been woken up at 2 a.m.', told as history without a source.",
    "now": "The alert fits the evidence, the change log is a file in the folder, the lab's clock is explained, and both sentences say only what is known.",
    "kind": "untrue"
   },
   {
-   "where": "chapters/05-slow-recharge.md:356; chapters/08-top-queries.md:178; chapters/10-all-or-nothing.md:20; chapters/01-on-call.md:443; chapters/01-on-call.md:401; chapters/01-on-call.md:360",
+   "where": "chapters/05-slow-recharge.md:356; chapters/08-top-queries.md:178; chapters/10-all-or-nothing.md:20; chapters/01-on-call.md:444; chapters/01-on-call.md:402; chapters/01-on-call.md:361",
    "was": "Smaller ones: where stats_reset is found; times and numbers of older runs; row versions 'you will meet in chapter 11' (they come in chapter 2); the text sort of sizes hard to follow; :: and regnamespace never explained.",
    "now": "Corrected. Outputs that had changed, and those of the run blocks, were captured again on PostgreSQL 19.0 in the lab's machine with the lesson's own command.",
    "kind": "untrue"
@@ -260,13 +260,13 @@
    "kind": "task"
   },
   {
-   "where": "chapters/01-on-call.md:224; chapters/05-slow-recharge.md:128; chapters/12-recharges-frozen.md:198; chapters/13-deadlocks.md:39; chapters/15-connections.md:74; chapters/17-pitr.md:230; chapters/18-replication.md:37",
+   "where": "chapters/01-on-call.md:224; chapters/05-slow-recharge.md:128; chapters/12-recharges-frozen.md:199; chapters/13-deadlocks.md:39; chapters/15-connections.md:74; chapters/17-pitr.md:234; chapters/18-replication.md:37",
    "was": "In 20 chapters there was one block of shell commands and twelve of SQL, none with a Run button. Everything else was printed text with a $ in front of the commands, or a list of statements to retype.",
    "now": "163 blocks with a Run button and 27 to copy; every block that uses a file goes to its folder first. Results that could only be read can now be made: cancel and terminate on a practice session, a blocked UPDATE, both timeouts, a deadlock of one's own, a full server, a recovery drill, a practice replica, a cancelled report.",
    "kind": "task"
   },
   {
-   "where": "chapters/18-replication.md:223",
+   "where": "chapters/18-replication.md:235",
    "was": "For reading one's own write the lesson knew only: 'Read your own writes from the primary'.",
    "now": "WAIT FOR LSN, new in PostgreSQL 19, with a run.",
    "kind": "other"
@@ -278,15 +278,200 @@
    "kind": "quiz"
   },
   {
-   "where": "Dockerfile:1; Dockerfile:13; lab.yaml:45; chapters/15-connections.md:244",
+   "where": "Dockerfile:1; Dockerfile:13; lab.yaml:45; chapters/15-connections.md:249",
    "was": "psycopg 3.2.3, PgBouncer 1.26.1, image v2.",
    "now": "psycopg 3.3.11, PgBouncer 1.26.2, image v3; the printed lines captured again.",
    "kind": "version"
   },
   {
-   "where": "chapters/20-capstone.md:129; starter/17-pitr/README.md:3; starter/18-replication/README.md:3",
+   "where": "chapters/20-capstone.md:151; starter/17-pitr/README.md:3; starter/18-replication/README.md:3",
    "was": "Relative paths in the READMEs of chapters 17 and 18 (cd 18-replication, ../17-pitr/restore).",
    "now": "Full paths. After the edits all file and line pointers of the lessons were compared with the starter files.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/16-backups.md:408; chapters/17-pitr.md:210, 609; chapters/18-replication.md:45, 661; chapters/20-capstone.md:16; starter and solution of 17-pitr and 18-replication (README.md, apply.sh); tests/check.py:1472",
+   "was": "The copies of chapters 16 to 18 filled up to 449 MB of the 500 MB that a learner has for all labs together. In the capstone, saving a file was refused and the task could not be done.",
+   "now": "Every running copy (drill, restored server, replica, practice servers) is in /tmp of the machine, which does not count. Chapters 16 and 17 end with 'Put it away' (what each thing is, why it may go, Check first); chapters 18 and 20 begin with du -sh and one block that clears what is left; chapter 17 says the 500 MB in plain words before the first big copy; Check of chapter 18 refuses a replica under /workspace and says how to move it. Measured as the platform counts it (backend/app/limits.py, four samples a second), with every command that has a Run button and the solution of every task, in lesson order. Tidying as the lessons say: at most 158.6 MB (in chapter 17), 30.3 MB in chapter 16, and under 1 MB after each of the three chapters. Tidying nothing at all, chapters 1 to 20 in one workspace: at most 205.0 MB (30.3 from chapter 16, 174.7 from chapter 17, 0 from chapter 18), and it stays there to the end. A learner who works slowly has a few more WAL files of 16 MB each. On the machine's own disk, /tmp holds 409 MB for the replica, and 743 MB if nothing is tidied.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py:92",
+   "was": "Chapter 4: a list without the sources default, client and override prints exactly the lesson's 28 rows, and Check refused it: its own SET LOCAL and SET TRANSACTION added 'session' rows. The same function runs the learner's file in nine chapters.",
+   "now": "Read-only mode and the time limit come with Check's connection, so the learner's file sees what the learner saw. The refused answer passes.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-configuration.md:284, 546",
+   "was": "'List everything changed on an unknown server' was not true: pg_settings does not show what is set for other roles and databases, not even the learner's own ALTER ROLE from the task before. And the list could not say which file a change stood in.",
+   "now": "New step after the task: \\drds, and sourcefile for the teammate's two lines in postgresql.auto.conf. The mission's promise and the recap are true now.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-all-or-nothing.md:300; tests/check.py:847; lab.yaml:334",
+   "was": "A function that tests FOUND only after the second UPDATE passed, although a transfer from a payer without a wallet made money from nothing. Check read neither the error text nor updated_at nor the constraint's name.",
+   "now": "Check also tries transfer(50001, 1, 500), wants the missing meter's number in the error, updated_at in both wallets and the name wallets_balance_not_negative. The task says what must happen for either side, and the payer is among the tries. Four wrong functions refused, two unusual right ones accepted.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-connections.md:270, 279; starter/15-connections/pgbouncer.ini:2; tests/check.py:1274",
+   "was": "'PgBouncer reads its file only when it starts, so restart it after every change' is false, and a learner who believes it drops every client. The restart that was shown also failed while one client was still connected.",
+   "now": "kill -HUP after a change, with its line in the log; a restart (kill -INT) only for listen_addr and listen_port. Both tried with a client connected.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-connections.md:244",
+   "was": "tail read pgbouncer.log before PgBouncer had written it: 'No such file or directory' on a machine where all was well.",
+   "now": "sleep 1 between the two commands.",
+   "kind": "output differs",
+   "round": 2
+  },
+  {
+   "where": "chapters/17-pitr.md:451; tests/check.py:1427",
+   "was": "The easiest slip of the task, a forgotten recovery.signal, was named neither in the table nor by Check. The learner moved the target again and again, and nothing changed.",
+   "now": "The table names it, with the line that is then missing in restore.log. Check reads that log and says it.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-configuration.md:219; tests/check.py:361",
+   "was": "SET work_mem in memory.sql, the most natural slip, got an answer that did not name it.",
+   "now": "In the list of slips, and with its own message.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-configuration.md:324",
+   "was": "Reload and restart were only read about.",
+   "now": "See the new step below: the learner reloads, sees pending_restart = t, and restarts.",
+   "kind": "dull",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-index-kinds.md:384; chapters/07-index-kinds.md:275; chapters/07-index-kinds.md:159; chapters/07-index-kinds.md:517; chapters/07-index-kinds.md:568",
+   "was": "Seven small things: BRIN size against \\di+, what to do about late readings, why page 2, the expression index before its explanation, a partial index and a generic plan, a plain build on a live table, 'most of tonight's kinds came from that openness'.",
+   "now": "All seven: which command measured the size, partitions for late rows, what pages 0, 1 and 2 are, half a sentence at the first expression index, a Go deeper paragraph with a captured generic plan, CREATE INDEX CONCURRENTLY IF NOT EXISTS, and GiST, GIN and BRIN as the kinds that came from outside.",
+   "kind": "unclear",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-all-or-nothing.md:218; chapters/10-all-or-nothing.md:317",
+   "was": "FOUND is 'set after every statement' (not after EXECUTE); a sentence that had to be read twice; Ojas never got his 800 rupees; CONTEXT lines in two outputs showed the first statement of the solution.",
+   "now": "Corrected from the manual; two short sentences; the good transfer moves his 800 rupees and his meter switches on again; the lines are cut, and the text says that psql prints more.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-connections.md:324; chapters/15-connections.md:212; chapters/15-connections.md:217",
+   "was": "The line for PgBouncer's console went to the wrong host; prepared statements in transaction mode had one line in a timeline; SCRAM unexplained.",
+   "now": "The console is used while 200 clients run (SHOW POOLS: 190 waiting, 10 active), with the full line and stats_users; a paragraph on prepared statements; half a sentence on SCRAM.",
+   "kind": "broken",
+   "round": 2
+  },
+  {
+   "where": "chapters/17-pitr.md:280; chapters/17-pitr.md:516; chapters/17-pitr.md:218",
+   "was": "Chapter 17 edits a file that chapter 4 forbids to edit; the count of deletes shows two transactions with 31, the lesson showed one; the log can hold a second message.",
+   "now": "All three are said, with the output captured again.",
+   "kind": "output differs",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py:146; tests/check.py:175; tests/check.py:257; tests/check.py:285; tests/check.py:524; tests/check.py:564; tests/check.py:648; tests/check.py:736; tests/check.py:1036; tests/check.py:1190; tests/check.py:1313; tests/check.py:1348",
+   "was": "Found by comparing every task with its check: conditions that the text names and Check did not look at. Ch 1: the other sessions left alone, table and index sizes. Ch 2: the three sizes at the end of the file. Ch 3: wal_per_call and query. Ch 6 and 8: exactly four columns; total_ms, mean_ms and query. Ch 7 and 9: the names of indexes and partitions. Ch 12: the migration must not be ended. Ch 14: last_autovacuum. Ch 16: the custom format, and all five tables in the new nightly dump.",
+   "now": "Check looks at each of them, with a message that says what to do. 20 wrong and 19 right answers tried on fresh machines: every wrong one refused with a message of its own, every right one accepted (also other spellings, such as trunc, substring, ::bigint, to_char).",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-wal.md:170; chapters/06-reading-plans.md:472; chapters/01-on-call.md:266",
+   "was": "Facts: '::bigint drops the decimals' (it rounds); 'beyond 12 tables' a genetic search (from 12 on, and join_collapse_limit was explained too simply); a pointer to another lab.",
+   "now": "Corrected from the manual; the sentence on SIGINT and SIGTERM stands alone.",
+   "kind": "wrong fact",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-configuration.md:324, 502, 529",
+   "was": "Missing against the compared courses: installing Postgres, making a cluster, locale, tablespaces, kernel settings.",
+   "now": "New step: initdb, checksums and locale seen in a sort, reload against restart on the learner's own server, and how to install at home; Go deeper: a tablespace (run) and two kernel settings.",
+   "kind": "step added",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-top-queries.md:308",
+   "was": "The slow-query log and auto_explain were one sentence each.",
+   "now": "New step: one slow call among four that the mean hides, found in the log with its values, then with its plan; what to think of before switching it on; pgBadger.",
+   "kind": "step added",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-backups.md:140",
+   "was": "Extensions were used and not taught; foreign data wrappers were missing. And compare.sql only counts.",
+   "now": "New step: what an extension is, postgres_fdw, and EXCEPT over two databases, which finds one spoiled row and compares a million in 1.9 s; what a dump holds of an extension.",
+   "kind": "step added",
+   "round": 2
+  },
+  {
+   "where": "chapters/18-replication.md:389, 579",
+   "was": "The learner built a replica and never promoted one; logical replication was one sentence.",
+   "now": "New step on two small servers: kill the primary, promote, the app finds the new one, split brain with two different payments, pg_rewind. Go deeper: one table published and subscribed.",
+   "kind": "step added",
+   "round": 2
+  },
+  {
+   "where": "chapters/20-capstone.md:239; starter/20-capstone/alerts.sql, solution/20-capstone/alerts.sql",
+   "was": "Every story starts with a pager, and nothing showed what makes it ring.",
+   "now": "New step and file: six numbers with limits, an alarm that is made to ring, a role with pg_monitor, an alarm that is blind without it, and how exporter, Prometheus and Grafana take over at work.",
+   "kind": "step added",
+   "round": 2
+  },
+  {
+   "where": "chapters/20-capstone.md:315",
+   "was": "Moving to a new major version was two sentences.",
+   "now": "New step: three ways compared, pg_upgrade --check and --link run on a copy of Gridpay (from 19 to 19, because the image has one version; the lesson says so), the way back, and a plan of six lines.",
+   "kind": "step added",
+   "round": 2
+  },
+  {
+   "where": "chapters/11-isolation.md:488, 517; chapters/17-pitr.md:501; chapters/06-reading-plans.md:485; chapters/20-capstone.md:516",
+   "was": "Named in a sentence only: job queues and advisory locks, incremental backups and retention, parallel plans, automatic failover.",
+   "now": "Now run by the learner in the Go deeper steps: a queue with three workers, one report from two servers, an incremental backup with pg_combinebackup and pg_archivecleanup, a parallel plan read line by line. What Patroni adds is explained.",
+   "kind": "step enlarged",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml:14",
+   "was": "The minutes were those of the shorter chapters.",
+   "now": "60 minutes for chapters 4, 8 and 16, and 1150 for the course. Chapters 18 and 20 take longer than the 60 minutes that the validation allows (see not_fixed).",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "setup/17.sql, setup/18.sql",
+   "was": "About once in a hundred starts chapter 18 did not open: 'The chapter setup failed ... Broken pipe' (the program that adds one line to pg_hba.conf ended without reading its input).",
+   "now": "The program reads its input first: 300 of 300 starts worked, against 3 failures in 300 before.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-on-call.md (the postmaster)",
+   "was": "The postmaster 'checks who it is and starts a new process'.",
+   "now": "It starts the backend, and the backend checks who is asking.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-vacuum.md (autovacuum)",
+   "was": "The launcher 'starts a worker for each table'.",
+   "now": "It sends a worker into every database, and the worker goes through its tables.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/18-replication.md (logical replication)",
+   "was": "Nothing said that Postgres 18 and older need wal_level = logical.",
+   "now": "Said, with what version 19 does by itself (tried on 19.0).",
    "kind": "other"
   }
  ],
@@ -305,6 +490,16 @@
    "where": "all chapters",
    "what": "Times in captures are from a busy computer (load 28 to 35 on 16 CPUs).",
    "why": "Where a time carries the point, the calmest of several real runs is shown. Nothing was adjusted; the lessons say that times differ."
+  },
+  {
+   "where": "lab.yaml, chapters replication and capstone",
+   "what": "By their length they now take longer than an hour (estimate: about 80 minutes each; nobody has timed them); lab.yaml says 60.",
+   "why": "scripts/labbox validate --strict refuses more than 60, and a new chapter was not allowed in this repair. If chapters may be added: the failover, and the alerts with the version upgrade, are complete steps that can move out as they are."
+  },
+  {
+   "where": "five topics of the syllabus",
+   "what": "Locks in memory (LWLock), pgBackRest and Barman, Patroni with etcd and HAProxy, fair benchmarking, rich data types.",
+   "why": "See gaps_left in coverage_after/postgres-transactions-and-locks.json."
   }
  ],
  "report_was_wrong": [],
@@ -313,7 +508,9 @@
   "Chapter 19's check now asks for a login with labpass and refuses a password in roles.sql, because the task text asks for both.",
   "Chapters 17 and 18 check the named slots, because without them a pause breaks the archive or the replica.",
   "Blocks that must not run twice (the accident, 'start afresh', 'put away') and blocks that ask for typing have no Run button, on purpose.",
-  "New files, none renamed: 11-isolation/desk.py, 18-replication/long-report.sh, 20-capstone/triage.sql and changes.md. Existing learners get them through the platform's top-up."
+  "New files, none renamed: 11-isolation/desk.py, 18-replication/long-report.sh, 20-capstone/triage.sql and changes.md; in round 2 20-capstone/alerts.sql. Existing learners get them through the platform's top-up.",
+  "Round 2: every running copy lives in /tmp and not in /workspace. Only what the task asks to keep (base/ and wal/ of chapter 17, the two dumps of chapter 16) counts towards the learner's 500 MB. /tmp survives a break of the machine.",
+  "Round 2: where a task gives an exact name (index, partition, constraint), Check wants that name and shows the RENAME command. The second learner saw another index name accepted; the task text asks for the name, so the check follows the text."
  ],
  "outside": [
   {
@@ -331,13 +528,25 @@
   {
    "file": "platform: setup_every_start",
    "change": "Five chapters of this lab use it (1, 12, 14, 15, 20), so the platform side must be deployed together with this lab. Without it the lab still works as before (the setup runs when the chapter is opened)."
+  },
+  {
+   "file": "tools/labbox_cli.py:197 (minutes 10 to 60)",
+   "change": "Round 2: chapters 18 and 20 are longer than an hour now (estimate: about 80 minutes each), and the strict validation allows 60. Either raise the limit, or give the failover and the alerts with the version upgrade chapters of their own (COURSE_GAPS.md asks for chapters there)."
+  },
+  {
+   "file": "COURSE_GAPS.md, section Postgres on call",
+   "change": "Round 2: all six entries are in the lab now: REPACK in chapters 2 and 14, failover in 18, pg_upgrade in 20, slow-query log in 8 and alerts in 20 (a dashboard only as a how-to for the learner's own computer), incremental backups in 17 (Go deeper), job queue and advisory lock in 11 (Go deeper)."
+  },
+  {
+   "file": "commit 5d906f10 (title)",
+   "change": "It says 19.2. The server and the programs in the image say 19.0 (Debian 19.0-2.pgdg13+1), and so do the lessons."
   }
  ],
  "tests": {
-  "validate": "✓ postgres-transactions-and-locks / 1 of 1 labs valid (strict, after the last edit)",
-  "test_lab": "All 20 chapters, run twice (the second time after the last edit of the lessons): every starter 0/2, every solution 2/2. Last lines as printed: 'capstone solution 2/2 passed', '✓ postgres-transactions-and-locks: starter fails every task, solution passes every task', exit 0. After that only one Check message was reworded (chapter 1) and tried on a machine.",
-  "cmds": "Whole lab, second run, as printed: 'postgres-transactions-and-locks: 183 commands; need the real model 0; to look at 3; lost folder 0; shown output lines matched 1320/1422 = 93%'. Check at the end of each of the 20 chapters: 'all 2 tasks pass'. The three to look at are no faults: chapter 2, column \"diagnostics\" does not exist (only because the tool puts the finished answers in place first, and they drop the column; in the lesson's order it is there); chapter 12, a lock timeout on purpose; chapter 15, 'too many connections for role' on purpose. The lines that do not match are times, process ids, WAL positions, transaction ids and random samples; all of them were looked at.",
-  "answers_tried_by_hand": "With the real Check on fresh learner machines: all 40 tasks answered right (PASS) and answered wrong (refused, more than 100 different messages read). Examples. Ch 1: session ended instead of the query, sizes sorted as text. Ch 2: estimates instead of measured numbers, plain VACUUM after DROP COLUMN. Ch 3: ALTER SYSTEM against a database setting. Ch 4: whole server, whole database, 8MB, 32 without a unit. Ch 5 and 20: plain CREATE INDEX, meter_id alone, no index FAIL; the index built CONCURRENTLY, also ascending, PASS. Ch 7: full index, wrong WHERE, wrong column, B-tree instead of BRIN. Ch 9: DEFAULT partition, DELETE instead of DETACH. Ch 10: missing wallet, file not loaded. Ch 11: file not loaded (Check says so), LOCK TABLE, REPEATABLE READ, SERIALIZABLE for the whole database. Ch 12: migration ended instead of the root; 60 (= 60ms), 10min, only on one role, ALTER SYSTEM without a reload FAIL; ALTER SYSTEM with a reload PASS. Ch 13: order of the arguments, table lock, no money moved, not loaded. Ch 14 to 16: wrong percentages, VACUUM while the export runs, session and statement pooling, 20 connections, plain SQL dump, dump without the recharges. Ch 17: tar format, slot unused, other name, missing segment, other folder, not running, target too early and too late, wallets copied while the copy was still replaying. Ch 18: no slot, no standby, feedback on the primary, not reloaded, chapter 17's server on the port. Ch 19: no password, password in the file, today's tables only, superuser, may write, no LOGIN; no policy for the API or the auditor, API may only read, open to all staff. Ch 20: 60 and 3, lock_timeout on the database, the weather in all four sections, no clock time, one cause, a missing section. || Any chapter first: every one of the 20 chapters was the first chapter of a fresh machine at least once and worked (five were asked for). || Pager, in a real terminal of 12 rows and 90 columns: with the lab's PAGER=cat the next typed command ran; with PAGER=less it went into the pager. || After a break (chapter 14, docker restart of the machine): the export was gone and the pid files were stale; the old chapter.sh ended itself when a pid file held its own number (exit 143); the new one exits 0, the export is back with 400,000 dead rows, programs that are not ours were not touched, and the learner's note was still there. Chapters 17 and 18 after docker restart: archive and replica started again as the lesson says, both tasks PASS."
+  "validate": "Round 2, after the last edit: '✓ postgres-transactions-and-locks', '1 of 1 labs valid' (strict).",
+  "test_lab": "Round 2, all 20 chapters after the last change to check.py: every starter 0/2, every solution 2/2. Last lines as printed: '  capstone solution 2/2 passed (1742 ms, live)', '✓ postgres-transactions-and-locks: starter fails every task, solution passes every task'. After it only two sentences of text were added (chapters 18 and 20). Round 1: the same result, twice.",
+  "cmds": "Round 2, the whole lab in one workspace, as printed: 'postgres-transactions-and-locks: 219 commands; need the real model 0; to look at 3; lost folder 0; shown output lines matched 1638/1749 = 94%'. Check at the end of each of the 20 chapters: 'all 2 tasks pass'. The three to look at are no faults: chapter 2, column \"diagnostics\" does not exist (the tool puts the finished answer in place first, and that drops the column); chapter 12, a lock timeout on purpose; chapter 15, 'too many connections for role' on purpose. The lines that do not match are times, process ids, WAL positions, transaction ids, random samples, folder sizes of a workspace that was not tidied, and chapter 18's cancelled report, which finishes here because the tool has already switched hot_standby_feedback on. A second run of chapters 16 to 20 also ran the tidy blocks: 80 commands, 537/574 = 94%, and only Check after tidying finds nothing, as the lessons say.",
+  "answers_tried_by_hand": "Round 2, with the real Check on fresh machines. The second learner's answers: the settings list that was refused passes (ch 4); one FOUND after the second UPDATE, 'oops', the wrong meter's number, no updated_at and another constraint name are refused, CASE with format() and INSERT first are accepted (ch 10); default pool, session mode after HUP refused, transaction mode after HUP accepted, kill -INT with a client connected (ch 15); a copy without recovery.signal gets the message that names it (ch 17). The tightened checks of chapters 1, 2, 3, 6, 7, 8, 9, 12, 14, 16 and 18: 20 wrong answers refused, 19 right ones accepted. || Round 1: With the real Check on fresh learner machines: all 40 tasks answered right (PASS) and answered wrong (refused, more than 100 different messages read). Examples. Ch 1: session ended instead of the query, sizes sorted as text. Ch 2: estimates instead of measured numbers, plain VACUUM after DROP COLUMN. Ch 3: ALTER SYSTEM against a database setting. Ch 4: whole server, whole database, 8MB, 32 without a unit. Ch 5 and 20: plain CREATE INDEX, meter_id alone, no index FAIL; the index built CONCURRENTLY, also ascending, PASS. Ch 7: full index, wrong WHERE, wrong column, B-tree instead of BRIN. Ch 9: DEFAULT partition, DELETE instead of DETACH. Ch 10: missing wallet, file not loaded. Ch 11: file not loaded (Check says so), LOCK TABLE, REPEATABLE READ, SERIALIZABLE for the whole database. Ch 12: migration ended instead of the root; 60 (= 60ms), 10min, only on one role, ALTER SYSTEM without a reload FAIL; ALTER SYSTEM with a reload PASS. Ch 13: order of the arguments, table lock, no money moved, not loaded. Ch 14 to 16: wrong percentages, VACUUM while the export runs, session and statement pooling, 20 connections, plain SQL dump, dump without the recharges. Ch 17: tar format, slot unused, other name, missing segment, other folder, not running, target too early and too late, wallets copied while the copy was still replaying. Ch 18: no slot, no standby, feedback on the primary, not reloaded, chapter 17's server on the port. Ch 19: no password, password in the file, today's tables only, superuser, may write, no LOGIN; no policy for the API or the auditor, API may only read, open to all staff. Ch 20: 60 and 3, lock_timeout on the database, the weather in all four sections, no clock time, one cause, a missing section. || Any chapter first: every one of the 20 chapters was the first chapter of a fresh machine at least once and worked (five were asked for). || Pager, in a real terminal of 12 rows and 90 columns: with the lab's PAGER=cat the next typed command ran; with PAGER=less it went into the pager. || After a break (chapter 14, docker restart of the machine): the export was gone and the pid files were stale; the old chapter.sh ended itself when a pid file held its own number (exit 143); the new one exits 0, the export is back with 400,000 dead rows, programs that are not ours were not touched, and the learner's note was still there. Chapters 17 and 18 after docker restart: archive and replica started again as the lesson says, both tasks PASS."
  },
  "quiz": {
   "questions": 60,

@@ -55,7 +55,7 @@ UPDATE had already been saved, on its own: psql, like most clients, runs each st
 
 Two separate failures: the script did not check that each step did what it should, and the two steps were not one unit.
 
-Put the ₹800 back into the old wallet, so that you can move it properly later:
+Put the ₹800 back into the old wallet. At the end of the chapter you move them properly:
 
 ```bash run
 psql -c "UPDATE wallets SET balance_paise = 80000 WHERE meter_id = 2210"
@@ -215,8 +215,9 @@ home for "all or nothing".
 
 Two details make the difference between a transfer that is safe and one that only looks safe:
 
-- **`FOUND`** is a variable that PL/pgSQL sets after every statement: true if it touched at least one row. After an UPDATE,
-  `IF NOT FOUND THEN ... END IF;` catches a silent `UPDATE 0`.
+- **`FOUND`** is a variable that PL/pgSQL sets after an INSERT, an UPDATE, a DELETE and a `SELECT ... INTO`: true if the statement
+  touched at least one row. After an UPDATE, `IF NOT FOUND THEN ... END IF;` catches a silent `UPDATE 0`. Ask it directly after
+  the statement you mean, because the next one sets it again. (SQL that you build as a text and run with `EXECUTE` does not set it.)
 - **`RAISE EXCEPTION 'text %', value;`** stops the function with an error, and the error rolls everything back; `%` is
   replaced by the value.
 
@@ -253,8 +254,8 @@ The first call returns nothing (`void`), which means that it worked. The second 
 function.
 
 FOUND matters even with constraints in place. Meter **50001** was installed this morning, and its wallet is only created on
-its first recharge. The meter exists, so the foreign key of `transfers` to `meters` is satisfied, and the wallet does not.
-We tried a transfer function written without the FOUND checks:
+its first recharge. The meter exists, so the foreign key from `transfers` to `meters` has no objection. The wallet does not
+exist, and nothing in the database says so. We tried a transfer function written without the FOUND checks:
 
 ```text
 gridpay=# SELECT transfer(1, 50001, 500);
@@ -268,7 +269,8 @@ gridpay=# SELECT * FROM transfers;
 ```
 
 "Success", a row in `transfers`, and ₹5 gone from meter 1 into a wallet that does not exist. The same bug as the
-support tool's, inside a function.
+support tool's, inside a function. The other way round is no better: when 50001 is the payer, the ₹5 arrive at meter 1 out of
+nowhere.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -286,9 +288,9 @@ Captured with the finished function:
 gridpay=# SELECT transfer(4, 1, 90000);
 ERROR:  new row for relation "wallets" violates check constraint "wallets_balance_not_negative"
 DETAIL:  Failing row contains (4, -89200, 2026-11-29 12:48:15.517382+00).
-CONTEXT:  SQL statement "UPDATE wallets SET balance_paise = balance_paise - p_amount, updated_at = now() WHERE meter_id = p_from"
-PL/pgSQL function transfer(integer,integer,integer) line 3 at SQL statement
 ```
+
+(psql also prints CONTEXT lines, which quote the function's own code. We left them out, because writing it is your task.)
 
 A check in the function could give a friendlier message, but the constraint is the guarantee: it also protects against
 every other code path.
@@ -301,20 +303,22 @@ another's, or changes nothing:
 
 - the money leaves the wallet of `p_from` and arrives in the wallet of `p_to` (set `updated_at` to `now()` in both);
 - the move is recorded as one row in `transfers` (`\d transfers` shows its columns; two of them fill themselves);
-- when either meter has no wallet, the function stops with the error `no wallet for meter ...`, with that meter's number;
+- when one of the two meters has no wallet, the payer or the receiver, the function stops with the error `no wallet for meter ...`,
+  with the number of that meter;
 - an overdraft needs no code of yours: the constraint refuses it.
 
 The line `RAISE EXCEPTION 'transfer is not written yet';` goes away. Load the function, and **load it again after every
-change**: the database runs what was loaded, not what is in the file. Then try a good transfer, an overdraft and a typing
-error:
+change**: the database runs what was loaded, not what is in the file. Then move Ojas's ₹800, and try what must be refused: an
+overdraft, a typing error, and a payer without a wallet:
 
 ```bash
 cd /workspace/10-all-or-nothing
 psql -f transfer.sql
-psql -c "SELECT transfer(2210, 41877, 1500)"
+psql -c "SELECT transfer(2210, 41877, 80000)"
 psql -c "SELECT transfer(4, 1, 90000)"
-psql -c "SELECT transfer(2210, 418777, 500)"
-psql -c "SELECT meter_id, balance_paise FROM wallets WHERE meter_id IN (2210, 41877, 4) ORDER BY 1"
+psql -c "SELECT transfer(1, 418777, 500)"
+psql -c "SELECT transfer(50001, 1, 500)"
+psql -c "SELECT meter_id, balance_paise FROM wallets WHERE meter_id IN (1, 4, 2210, 41877) ORDER BY 1"
 ```
 
 ```text
@@ -325,26 +329,25 @@ CREATE FUNCTION
 (1 row)
 
 ERROR:  new row for relation "wallets" violates check constraint "wallets_balance_not_negative"
-DETAIL:  Failing row contains (4, -89200, 2026-12-23 21:46:10.701351+00).
-CONTEXT:  SQL statement "UPDATE wallets SET balance_paise = balance_paise - p_amount, updated_at = now() WHERE meter_id = p_from"
-PL/pgSQL function transfer(integer,integer,integer) line 5 at SQL statement
+DETAIL:  Failing row contains (4, -89200, 2026-12-24 02:05:45.611119+00).
 ERROR:  no wallet for meter 418777
-CONTEXT:  PL/pgSQL function transfer(integer,integer,integer) line 11 at RAISE
+ERROR:  no wallet for meter 50001
  meter_id | balance_paise 
 ----------+---------------
+        1 |         90125
         4 |           800
-     2210 |         78500
-    41877 |          2700
-(3 rows)
+     2210 |             0
+    41877 |         81200
+(4 rows)
 ```
 
-(The CONTEXT lines come from inside the function; their line numbers depend on how you wrote it.)
+(The CONTEXT lines are left out here too. On your screen they name the line of your function that stopped.)
 
-Only the good transfer changed anything. The one with the typing error took 500 paise from 2210 in its first UPDATE, then
-failed, and the failure undid it: 2210 has 78,500, not 78,000.
+Ojas's money has arrived, and his new meter switches on again. The other three changed nothing. The one with the typing error had
+already taken 500 paise from meter 1 in its first UPDATE. Then it failed, and the failure undid that: meter 1 has 90,125, as before.
 
-The usual slip: **leaving out the `FOUND` checks.** Check transfers to meter 50001, which has no wallet, and expects an
-error with nothing changed.
+The usual slip: **one `FOUND` check for two UPDATEs.** A meter without a wallet can stand on either side. Check tries meter 50001
+as the receiver and as the payer, and each time it expects an error with the number 50001, and nothing changed.
 
 Press **Check**. It runs every transfer inside a transaction that it rolls back, so your balances stay as they are.
 :::

@@ -86,7 +86,8 @@ SQL
 ```
 
 572 rows in 300,000. A **partial index** has a `WHERE` of its own and holds only the rows that match it. Build an ordinary
-index and a partial one, and compare:
+index and a partial one, and compare. (The ordinary one is on a computed value, the type that stands inside the JSON. Such an
+expression needs parentheses of its own; there is more about it below.)
 
 ```bash run
 psql <<'SQL'
@@ -154,7 +155,9 @@ Give the refund desk an index of its own. It must hold **only the failed recharg
 newest first. The query in `refunds.sql` stays as it is.
 
 Write the statement in `indexes.sql`, below the first TODO, and call the index `recharges_failed_idx`. `CREATE INDEX IF
-NOT EXISTS ...` is handy here: you will run this file again for the next task, and then it skips what is already there.
+NOT EXISTS ...` is handy here: you will run this file again for the next task, and then it skips what is already there. (On a
+live server it would be `CREATE INDEX CONCURRENTLY IF NOT EXISTS ...`, because a plain build holds up every new recharge while it
+runs, chapter 5. Check accepts both.)
 The second TODO is a comment for now, so you can run the file as soon as the first statement is written:
 
 ```bash
@@ -260,6 +263,8 @@ CREATE EXTENSION
 (4 rows)
 ```
 
+(The `2` is the page of the index. Page 0 describes the index, page 1 is a map of the ranges, and the entries begin on page 2.)
+
 One line for every 128 pages. The question "20 November, 19:00 to 20:00" can only match one of these lines, so Postgres
 reads 128 pages of the table and skips the other 5,312.
 
@@ -333,6 +338,8 @@ to a week late, from meters that had no signal. What happens to a query for one 
 Measured on a copy of `readings` with 1% of the rows up to a week late: the query for one hour read 2,304 pages instead of
 128, and took 16.6 ms. The answer stays correct. But each range of 128 pages now holds a few old readings, so its lowest time
 is days back, and it "might" contain any hour of that week. The correlation still said 0.9997, so it does not warn you here.
+What helps is chapter 9: a table in partitions, one for each month or day. A late reading then goes into the partition of its own
+day, and leaves all the others as they were.
 :::
 :::
 
@@ -373,7 +380,8 @@ This is how the choices compare, all measured on this table (the fastest of five
 | B-tree | 20 MB | 743 ms | 0.28 ms |
 | BRIN | 24 kB | 199 ms | 0.92 ms |
 
-BRIN is a little slower than the B-tree, at a thousandth of the size, and it costs almost nothing on each insert.
+BRIN is a little slower than the B-tree, at a thousandth of the size, and it costs almost nothing on each insert. (These sizes are
+from `pg_relation_size`. `\di+` also counts the small map of free space next to a BRIN index, and shows 48 kB.)
 
 The usual slip: **`CREATE INDEX ... (read_at)` without naming a kind.** That builds a B-tree, the default. It is fast, takes
 20 MB, and every new reading must be written into it. Check asks for the small one.
@@ -508,7 +516,8 @@ exist?" (`payload ? 'cover'`). GIN also indexes arrays and full-text search.
 
 :::step{type=history title="An index for every shape of data"}
 Postgres is unusual in letting new kinds of index be added without changing the core, an idea from the original
-POSTGRES project. Most of tonight's kinds came from that openness.
+POSTGRES project. GiST, GIN and BRIN came out of that openness. Partial, expression and covering indexes are not kinds of
+their own: they are the ordinary B-tree with one more idea.
 
 :::timeline
 - **1989** Michael Stonebraker's paper "The Case for Partial Indexes".
@@ -555,6 +564,42 @@ matches). Many indexes also stop UPDATEs from being HOT (chapter 2's deep dive).
 
 **BRIN tuning.** `WITH (pages_per_range = 32)` makes ranges smaller: a slightly bigger index, fewer rows to recheck.
 New pages are summarised by autovacuum or `brin_summarize_new_values()`; until then they are always read.
+
+**A partial index and a parameter.** An application rarely writes `status = 'failed'` into the query. It sends `status = $1` and
+the value apart from it. For each call Postgres normally makes a plan with the value in it, and then it can use the partial index.
+But it may also make one **generic plan** for all values, once, when that does not look more expensive, and such a plan
+cannot use the index: next time `$1` could be `success`. Here we force the second case:
+
+```bash run
+psql <<'SQL'
+PREPARE newest(text) AS SELECT id FROM recharges WHERE status = $1 ORDER BY created_at DESC LIMIT 50;
+EXPLAIN (COSTS OFF) EXECUTE newest('failed');
+SET plan_cache_mode = force_generic_plan;
+EXPLAIN (COSTS OFF) EXECUTE newest('failed');
+SQL
+```
+
+```text
+PREPARE
+                        QUERY PLAN                        
+----------------------------------------------------------
+ Limit
+   ->  Index Scan using recharges_failed_idx on recharges
+(2 rows)
+
+SET
+             QUERY PLAN              
+-------------------------------------
+ Limit
+   ->  Sort
+         Sort Key: created_at DESC
+         ->  Seq Scan on recharges
+               Filter: (status = $1)
+(5 rows)
+```
+
+If such a query is slow in the application and fast in psql, look for this. The way out: write the constant into the query, or set
+`plan_cache_mode = force_custom_plan` for that role.
 
 **Several columns, and the skip scan.** An index on `(status, created_at)` is sorted by status first, like a list sorted by
 surname and then by first name. It is made for questions about a status, or a status and a time. Until PostgreSQL 17 it was

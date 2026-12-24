@@ -469,8 +469,10 @@ ANALYZE.
 **Stale statistics.** After a bulk load, run ANALYZE yourself: autovacuum's analyze comes only after a share of the
 table has changed (`autovacuum_analyze_scale_factor`, 10%), and the planner meanwhile believes the old numbers.
 
-**Many joins.** With up to 8 tables (`join_collapse_limit`), Postgres considers every join order. Beyond
-`geqo_threshold` (12 tables), it switches to a genetic search that finds a good order without trying them all.
+**Many joins.** For up to 8 tables joined with `JOIN` (`join_collapse_limit`), Postgres compares every join order. A longer chain
+is planned in parts, and then the order in which you wrote the joins begins to matter: the ones that keep few rows belong at the
+front. When 12 tables or more are to be ordered in one go (`geqo_threshold`), Postgres does not try every order. A genetic search
+looks for a good one.
 
 **Correlated subqueries are not always bad.** With an index on `recharges (meter_id, created_at)`, the SubPlan would
 be 250 fast index lookups. Reading the plan tells you which shape fits the data you have.
@@ -478,7 +480,34 @@ be 250 fast index lookups. Reading the plan tells you which shape fits the data 
 **`auto_explain`.** This module writes the plan of every slow query to the server log, so you can read at 09:00 the plan
 of a query that was slow at 02:10. By default it logs only the estimates. With `auto_explain.log_analyze = on` it adds the
 actual rows and times, and then every statement on the server is measured, slow or not, which costs time: try it on one
-role or one session first.
+role or one session first. Chapter 8 does that.
+
+**Parallel plans.** On your own server you will soon meet a plan with `Gather` in it: several processes read one table together, each
+its own part. Gridpay's small server has this switched off on its command line (`max_parallel_workers_per_gather = 0`, chapter 4).
+Switch it on for one session:
+
+```bash run
+psql -q -c "SET max_parallel_workers_per_gather = 2" -c "EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF) SELECT count(*) FROM recharges"
+```
+
+```text
+                                             QUERY PLAN                                              
+-----------------------------------------------------------------------------------------------------
+ Finalize Aggregate (actual time=29.515..33.022 rows=1.00 loops=1)
+   ->  Gather (actual time=29.436..33.014 rows=3.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         ->  Partial Aggregate (actual time=26.687..26.688 rows=1.00 loops=3)
+               ->  Parallel Seq Scan on recharges (actual time=0.010..13.718 rows=333325.33 loops=3)
+ Planning Time: 0.255 ms
+ Execution Time: 33.095 ms
+(8 rows)
+```
+
+Read it from below. Two workers and your session's own process make `loops=3`, and `rows` is the average of one loop: three times
+333,325 is the million. Each counts its part, and the process on top adds up three numbers. Six runs took 24 to 47 ms, and 38 to 62 ms
+without workers. The work did not get less, three processes did it at once. So on a server whose CPUs are all busy, nothing is won. And
+each worker may use `work_mem` of its own.
 :::
 
 :::step{type=recap}

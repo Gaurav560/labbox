@@ -64,14 +64,14 @@ ls -l /tmp/practice-wal
 
 ```text
 pg_receivewal: starting log streaming at 0/06000000 (timeline 1)
-0/062D2208
+0/062D2210
 pg_receivewal: finished segment at 0/07000000 (timeline 1)
 pg_receivewal: received interrupt signal, exiting
 pg_receivewal: not renaming "000000010000000000000007.partial", segment is not complete
 pg_receivewal: received interrupt signal, exiting
 total 32768
--rw------- 1 learner learner 16777216 Dec 23 23:03 000000010000000000000006
--rw------- 1 learner learner 16777216 Dec 23 23:03 000000010000000000000007.partial
+-rw------- 1 learner learner 16777216 Dec 24 01:35 000000010000000000000006
+-rw------- 1 learner learner 16777216 Dec 24 01:35 000000010000000000000007.partial
 ```
 
 - `--create-slot` makes the slot and ends. It streams nothing: that is the second command's work.
@@ -111,9 +111,9 @@ cat /tmp/clock.log
 ```
 
 ```text
-23:03:52
-23:03:53
-23:03:54
+01:35:47
+01:35:48
+01:35:49
 ```
 
 The first line returned at once, and the clock went on. Each piece around the program has one job:
@@ -141,13 +141,13 @@ rm -r /tmp/practice-base
 
 ```text
 
-real	0m5.702s
-user	0m1.220s
-sys	0m0.064s
+real	0m1.709s
+user	0m1.204s
+sys	0m0.066s
 total 11M
--rw------- 1 learner learner 184K Dec 23 23:04 backup_manifest
--rw------- 1 learner learner  11M Dec 23 23:04 base.tar.gz
--rw------- 1 learner learner  17K Dec 23 23:04 pg_wal.tar.gz
+-rw------- 1 learner learner 184K Dec 24 01:35 backup_manifest
+-rw------- 1 learner learner  11M Dec 24 01:35 base.tar.gz
+-rw------- 1 learner learner  17K Dec 24 01:35 pg_wal.tar.gz
 ```
 
 - `-D` is the folder to write to. It must be new or empty.
@@ -179,12 +179,12 @@ psql -c "SELECT application_name, state, sent_lsn, write_lsn, flush_lsn FROM pg_
 ```text
  application_name |   state   |  sent_lsn  | write_lsn  | flush_lsn  
 ------------------+-----------+------------+------------+------------
- pg_receivewal    | streaming | 0/0A049F28 | 0/0A049F28 | 0/0A000000
+ pg_receivewal    | streaming | 0/0A044BB8 | 0/09000000 | 0/09000000
 (1 row)
 
  slot_name | slot_type | active | restart_lsn 
 -----------+-----------+--------+-------------
- pitr      | physical  | t      | 0/0A000000
+ pitr      | physical  | t      | 0/09000000
 (1 row)
 ```
 
@@ -207,18 +207,24 @@ pg_snapshots, pg_stat, pg_stat_tmp, pg_subtrans, pg_tblspc, pg_twophase, PG_VERS
 `base` is a whole data folder: `PG_VERSION`, `base/` (the databases), `pg_wal/`, `postgresql.conf`, and `backup_label`,
 which tells a server starting from it where replay must begin.
 
+**Mind the space.** LabBox keeps up to 500 MB of files for you, for all your labs together. Above that it refuses to save a
+file, and it stops the machine. A copy of a whole server is big, even of a small one. So only the backup and the archive stand
+in `/workspace` (Check reads them there), and every server that you recover from them goes to `/tmp`, on the machine's own disk,
+which does not count. The last step of this chapter clears everything away.
+
 **Been here before?** When you come back from another chapter, Gridpay's database is built again and the slot is gone, but
-your folder still has the old files. Then `pg_basebackup` says `directory "base" exists but is not empty`, and
-`receivewal.log` says `requested WAL segment ... has already been removed`. Old files are of no use to the new database.
-Clear the folder and start afresh (complaints about things that do not exist are fine here):
+your folder may still have the old files. Then `pg_basebackup` says `directory "base" exists but is not empty`, and
+`receivewal.log` says `requested WAL segment ... has already been removed` (or, when the whole server is new, `requested
+starting point ... is ahead of the WAL flush position of this server`). Old files are of no use to the new database. Clear them
+away and start afresh (complaints about things that do not exist are fine here):
 
 ```bash
 cd /workspace/17-pitr
 pkill -x pg_receivewal
-pg_ctl -D restore -m fast stop
+pg_ctl -D /tmp/restore -m fast stop
 sleep 1
 pg_receivewal --drop-slot --slot=pitr
-rm -rf wal base restore drill *.log
+rm -rf wal base *.log /tmp/restore /tmp/drill
 ```
 
 Press **Check** before you go on. It looks for the running archive, its slot and the base backup, and that no segment
@@ -240,13 +246,13 @@ psql -c "SELECT pg_switch_wal()"
 SELECT 1
  pg_create_restore_point 
 -------------------------
- 0/0A067290
+ 0/0A061F08
 (1 row)
 
 DROP TABLE
  pg_switch_wal 
 ---------------
- 0/0A067E38
+ 0/0A062AC8
 (1 row)
 ```
 
@@ -255,26 +261,30 @@ evidence until you are sure.
 
 ```bash run
 cd /workspace/17-pitr
-cp -a base drill
-cat >> drill/postgresql.auto.conf <<'EOF'
+cp -a base /tmp/drill
+cat >> /tmp/drill/postgresql.auto.conf <<'EOF'
 restore_command = 'cp /workspace/17-pitr/wal/%f %p'
 recovery_target_name = 'before the drill'
 recovery_target_action = 'promote'
 EOF
-touch drill/recovery.signal
-pg_ctl -D drill -o "-p 5434 -c unix_socket_directories=/tmp" -l drill.log -w start
+touch /tmp/drill/recovery.signal
+pg_ctl -D /tmp/drill -o "-p 5434 -c unix_socket_directories=/tmp" -l drill.log -w start
 ```
 
 ```text
-waiting for server to start........ done
+waiting for server to start.... done
 server started
 ```
 
-- `cp -a base drill`: the copy is what gets recovered. `base` stays as it is, for the next try.
+- `cp -a base /tmp/drill`: the copy is what gets recovered. `base` stays as it is, for the next try.
+- `cat >>` adds three settings to the copy's `postgresql.auto.conf`. (Chapter 4 says never to edit that file by hand. That is
+  the rule for a server in use, whose `ALTER SYSTEM` looks after it. This copy has not started yet, and Postgres's own tools
+  prepare a copy in the same way: `pg_basebackup -R` in chapter 18 writes its lines into this file.)
 - `restore_command` tells the server how to fetch a WAL segment: `%f` is its file name, `%p` where to put it.
 - `recovery_target_name` is where to stop: here, the restore point you made. `recovery_target_time` takes a time instead.
 - `recovery_target_action = 'promote'` makes the copy a normal, writable server once it gets there.
-- `recovery.signal` (an empty file) says "recover from the archive" when the server starts.
+- `recovery.signal` (an empty file) says "recover from the archive" when the server starts. Without it the server starts all
+  the same, and never looks at the archive or at your target.
 - `pg_ctl` starts a second Postgres on **your** machine and writes its log to `drill.log`. The copied configuration says
   port 5432 and a socket folder that does not exist here, so `-o` gives it others.
 
@@ -308,7 +318,7 @@ LOG:  restored log file "00000001000000000000000A" from archive
 LOG:  completed backup recovery with redo LSN 0/09000028 and end LSN 0/09000128
 LOG:  consistent recovery state reached at 0/09000128
 LOG:  database system is ready to accept read-only connections
-LOG:  recovery stopping at restore point "before the drill", time 2026-12-23 23:04:29.321548+00
+LOG:  recovery stopping at restore point "before the drill", time 2026-12-24 01:36:03.890049+00
 LOG:  restored log file "00000001000000000000000A" from archive
 LOG:  selected new timeline ID: 2
 LOG:  archive recovery complete
@@ -327,8 +337,8 @@ cd /workspace/17-pitr
 PGHOST=127.0.0.1 PGPORT=5434 psql -c "SELECT * FROM holiday_tariffs"
 pg_dump -h 127.0.0.1 -p 5434 --table=holiday_tariffs gridpay | psql -q -o /dev/null gridpay
 psql -c "SELECT * FROM holiday_tariffs"
-pg_ctl -D drill -m fast stop
-rm -r drill
+pg_ctl -D /tmp/drill -m fast stop
+rm -r /tmp/drill
 psql -c "DROP TABLE holiday_tariffs"
 ```
 
@@ -391,7 +401,7 @@ pgrep -ax pg_receivewal
 ```
 
 ```text
-118 pg_receivewal -D wal --slot=pitr
+119 pg_receivewal -D wal --slot=pitr
 ```
 
 If it prints nothing, start it again with the line you used before. That happens after a break: your machine was
@@ -416,15 +426,15 @@ DELETE 50000
 INSERT 0 1
  id |              at               |     action      | wallets | wallets_total 
 ----+-------------------------------+-----------------+---------+---------------
-  1 | 2026-12-23 23:05:12.094867+00 | before bulk fix |   50000 |    3747567905
-  2 | 2026-12-23 23:05:14.136551+00 | bulk fix done   |       0 |              
+  1 | 2026-12-24 01:36:12.904951+00 | before bulk fix |   50000 |    3747567905
+  2 | 2026-12-24 01:36:14.951258+00 | bulk fix done   |       0 |              
 (2 rows)
 ```
 
 (The lab's clock is the real one, in UTC: your times are today's.) The wallets are gone. Bring them back:
 
 1. Get the DELETE into the archive, in a finished segment.
-2. Recover a copy of `base` in the folder `restore`, on port **5433**, with its log in `restore.log`. This time the
+2. Recover a copy of `base` in the folder `/tmp/restore`, on port **5433**, with its log in `restore.log`. This time the
    target is a **time**, which you read from your own `support_log`.
 3. Wait until the copy has arrived (`pg_is_in_recovery()`), then look at it before you touch anything else: it must have
    50,000 wallets, and exactly the total that the support tool wrote down.
@@ -438,30 +448,13 @@ What can go wrong, and what you see then:
 |---|---|
 | `FATAL:  recovery ended before configured recovery target was reached`, and the copy does not start | The archive holds nothing as late as your target. The segment with the DELETE is still `.partial`, or the target is later than everything that has happened |
 | The copy has no wallets either | The target is after the DELETE's commit |
-| 50,000 wallets, but a lower total | The last recharges are missing: the copy is still replaying (ask again in a second), or the target is too early |
+| 50,000 wallets, but a lower total | The last recharges are missing. Either the copy is still replaying (ask again in a second), or the target is too early, or `recovery.signal` was not there when the copy started: then `restore.log` has no line `starting point-in-time recovery`, and no other target helps |
 | `cp: cannot stat ...` in the log | Normal, as in the drill |
 
-After a failed try: `pg_ctl -D restore -m fast stop` if it runs, `rm -r restore`, and again from `base`. If wrong rows
-are already in gridpay, empty its table first (`TRUNCATE wallets`).
+After a failed try: `pg_ctl -D /tmp/restore -m fast stop` if it runs, `rm -r /tmp/restore`, and again from `base`. If wrong
+rows are already in gridpay, empty its table first (`TRUNCATE wallets`).
 
 Press **Check** while the archive still runs. It compares gridpay's wallets with the total the support tool logged.
-:::
-
-:::step{type=try title="Put the tools away"}
-Both tasks green? Then stop the recovered server and the archive, and drop the slot. The next chapter needs port 5433,
-and a slot that nobody reads from keeps WAL for ever:
-
-```bash
-cd /workspace/17-pitr
-pg_ctl -D restore -m fast stop
-pkill -x pg_receivewal
-sleep 1
-pg_receivewal --drop-slot --slot=pitr
-rm -r restore
-```
-
-(Do this after Check, which looks for a running archive.) The recovered copy goes too: it holds the data of every
-customer, and nobody watches over it.
 :::
 
 :::step{type=history title="Recovery to the second"}
@@ -505,7 +498,7 @@ another try.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: finding the DELETE in the WAL"}
+:::step{type=deep-dive title="Go deeper: the DELETE in the WAL, and smaller backups"}
 **When nobody logged the time.** The archive itself knows. Count the deleted rows per transaction:
 
 ```bash run
@@ -515,19 +508,22 @@ for f in $(ls wal | grep -v partial); do pg_waldump --rmgr=Heap wal/$f 2> /dev/n
 ```
 
 ```text
-  50000 tx:        727
-     31 tx:        724
+  50000 tx:        732
+     31 tx:        729
+     31 tx:        725
 ```
 
-One transaction with 50,000 deletes: that is the one. (The 31 are from the drill: `DROP TABLE` deletes the table's rows in
-Postgres's own catalogs.) The commit record has the time. Put your number in the place of 727:
+One transaction with 50,000 deletes: that is the one. (The ones with 31 are from the drill: `DROP TABLE` deletes the table's
+entries in Postgres's own catalogs, and you dropped `holiday_tariffs` twice.) The commit record has the time. Put your number in
+the place of 732:
 
 ```bash
-for f in $(ls wal | grep -v partial); do pg_waldump --rmgr=Transaction --xid=727 wal/$f 2> /dev/null; done
+cd /workspace/17-pitr
+for f in $(ls wal | grep -v partial); do pg_waldump --rmgr=Transaction --xid=732 wal/$f 2> /dev/null; done
 ```
 
 ```text
-rmgr: Transaction len (rec/tot):     34/    34, tx:        727, lsn: 0/095380A0, prev 0/09538068, desc: COMMIT 2026-12-23 23:52:55.006476 UTC
+rmgr: Transaction len (rec/tot):     34/    34, tx:        732, lsn: 0/0B539EC8, prev 0/0B539E90, desc: COMMIT 2026-12-24 01:36:14.938506 UTC
 ```
 
 (`2> /dev/null` hides `pg_waldump`'s complaint at the end of a segment that was closed early.) With the number you can stop
@@ -547,6 +543,52 @@ segment is finished. With `--synchronous` it does so at once.
 too, it adds a `.history` file that says where its timeline branched off, so a later recovery can follow the right
 history.
 
+**Smaller backups.** Copying a big server every night takes long. Since version 17, Postgres can copy only the blocks that have
+changed since an earlier backup. For that the server must keep notes about its WAL (`summarize_wal`), and the earlier backup's
+`backup_manifest` tells it where to begin. `pg_combinebackup` then joins the two into a full backup again, and `pg_verifybackup`
+compares every file with the checksums in the manifest:
+
+```bash run
+cd /workspace/17-pitr
+psql -qAt -c "ALTER SYSTEM SET summarize_wal = on" -c "SELECT pg_reload_conf()"
+pg_basebackup -D /tmp/incr --incremental=base/backup_manifest -c fast
+pg_combinebackup base /tmp/incr -o /tmp/full
+pg_verifybackup /tmp/full
+du -sh --exclude=pg_wal base /tmp/incr /tmp/full
+```
+
+```text
+t
+backup successfully verified
+63M	base
+19M	/tmp/incr
+66M	/tmp/full
+```
+
+19 MB instead of 63, although every wallet was deleted and written again since the first backup. (`--exclude=pg_wal` leaves out
+the WAL that each backup brings along.) The price: to restore, you need the full backup **and** every small one taken since. If
+one of them is lost, the ones after it are useless.
+
+**How long to keep them.** Decide how far back you must be able to go, for example 14 days. Then keep the newest full backup that
+is older than that, every backup taken after it, and the archive from its first segment on. The segment's name is in the
+backup's `backup_label`, and `pg_archivecleanup` removes every segment before it. With `-n` it only lists them. If the backup you
+have just made were the oldest one to keep, these could go:
+
+```bash run
+cd /workspace/17-pitr
+pg_archivecleanup -n wal $(sed -n 's/.*(file \([0-9A-F]*\)).*/\1/p' /tmp/full/backup_label)
+rm -r /tmp/incr /tmp/full
+```
+
+```text
+pg_archivecleanup: executing in dry-run mode
+pg_archivecleanup: detail: No files will be removed.
+wal/00000001000000000000000C
+wal/00000001000000000000000A
+wal/00000001000000000000000B
+wal/000000010000000000000009
+```
+
 **The operating system is part of the backup.** When we first built this lab, its machine ran a different operating
 system from the database server, and connecting to the recovered copy printed a warning worth knowing:
 
@@ -564,6 +606,43 @@ the same operating system version, or rebuild the text indexes.
 day of WAL takes. That number is your real recovery time.
 :::
 
+:::step{type=try title="Put it away"}
+Both tasks green, and done with trying things out? Press Check first: after this it finds nothing to look at. Then see what the
+chapter has left behind:
+
+```bash run
+cd /workspace/17-pitr
+du -sh base wal /tmp/restore
+```
+
+```text
+79M	base
+81M	wal
+127M	/tmp/restore
+```
+
+| Folder | What it is | Why it may go |
+|---|---|---|
+| `/tmp/restore` | the recovered server | the wallets are back in gridpay; a forgotten copy of every customer's data is a danger, not a safety |
+| `base/` | the base backup | the next chapter builds Gridpay's database again, and a backup of a server that is gone recovers nothing |
+| `wal/` | the archive | it is only of use together with that base backup |
+
+On a real server it is the other way round: `base/` and `wal/` are what you keep, on another machine, and only the recovered
+copy goes. Here, stop both programs, drop the slot (one that nobody reads from keeps WAL for ever), and delete all three:
+
+```bash
+cd /workspace/17-pitr
+pg_ctl -D /tmp/restore -m fast stop
+pkill -x pg_receivewal
+sleep 1
+pg_receivewal --drop-slot --slot=pitr
+rm -r base wal /tmp/restore
+du -sh .
+```
+
+A few kB are left: your README, `night.sql` and the logs.
+:::
+
 :::step{type=recap}
 You can now:
 
@@ -572,6 +651,7 @@ You can now:
 - recover a copy with `restore_command`, a recovery target, `recovery.signal` and `pg_ctl`, and read its log;
 - copy the lost data back to the damaged server, and know why you recover a copy;
 - find the moment of an accident in a log table, or in the WAL itself;
+- take an incremental backup, join it to a full one, verify it, and say which old segments may go;
 - recognise a collation version mismatch after a physical restore on a different operating system.
 
 Next, chapter 18: a replica for the reports.

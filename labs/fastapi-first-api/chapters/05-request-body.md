@@ -20,7 +20,7 @@ Add `POST /items`, which logs a found item, and `POST /reports`, which stores a 
 :::
 
 :::step{type=concept title="A body, described by a model" file="05-request-body/main.py" line="16-32"}
-Query parameters are fine for a few short values. A report has six fields, one of them a sentence, so it travels in
+Query parameters are fine for a few short values. A report has five fields, one of them a sentence, so it travels in
 the request's **body** as JSON:
 
 ```json

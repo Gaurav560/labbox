@@ -175,10 +175,11 @@ the column in milliseconds and finishes, and the three recharges go through. `ps
 
 The usual slip: **ending the migration, or the waiting recharges.** They are victims, not the cause. The recharges come back
 (the API tries again) and wait again. Without the migration the recharges do flow, but the forgotten transaction is still
-there, and the next `ALTER TABLE` will queue behind it and freeze everything a second time.
+there, and the next `ALTER TABLE` will queue behind it and freeze everything a second time. The migration itself has done
+nothing then: its column is missing, and its `ALTER TABLE` has to run again.
 
-Press **Check**. It looks for the forgotten session, and it tries a recharge for meter 4242 with a 2-second lock timeout,
-inside a transaction that it rolls back.
+Press **Check**. It looks for the forgotten session and for the migration's new column, and it tries a recharge for meter
+4242 with a 2-second lock timeout, inside a transaction that it rolls back.
 :::
 
 :::step{type=concept title="Timeouts that prevent the next freeze"}

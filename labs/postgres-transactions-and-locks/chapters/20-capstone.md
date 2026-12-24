@@ -13,6 +13,28 @@ service, then make sure it cannot happen this way again, and write it down.
 The lab's clock starts when you open the chapter: what began at 01:40 in the story began then on your machine. After a
 break, this incident is set up again from its start; the files you wrote stay, so run them again.
 
+Room first, so that nothing stops you at 02:10. The backups of chapters 16 and 17 are big, and when your files reach 500 MB, LabBox
+can no longer save a file (chapter 17), `fix.sql` included:
+
+```bash run
+du -sh /workspace /tmp 2> /dev/null
+```
+
+```text
+328K	/workspace
+28K	/tmp
+```
+
+Does one of the two say 100M or more? Then something of chapters 16 to 18 is still there. It belongs to a database that has been
+built again since then, so stop what runs there and delete it:
+
+```bash
+pkill -INT -x postgres; pkill -x pg_receivewal; sleep 1
+rm -rf /workspace/16-backups/*.dump /workspace/17-pitr/base /workspace/17-pitr/wal /tmp/restore /tmp/drill /tmp/replica
+```
+
+If it is still that much, `du -sh /workspace/*/* | sort -h | tail -3` names the biggest three.
+
 :::mission
 Restore service (unblock the recharges, make the History tab fast without blocking writes); then add the safeguards
 that would have prevented tonight, and write the incident report.
@@ -214,6 +236,231 @@ Press **Check**. It reads both settings and your report's four sections: a clock
 open transaction and the missing index) under Cause, and a few sentences of your own everywhere.
 :::
 
+:::step{type=try title="What should have rung at 01:45" file="20-capstone/alerts.sql" lines="11-24"}
+The support engineer's transaction was open from 01:40. The pager rang at 02:04, when consumers were already waiting: both alerts came
+from the app. Alerts like that are the most important ones, but the database could have warned you almost twenty minutes earlier.
+`alerts.sql` asks it for six numbers that announce trouble, and gives each a limit:
+
+```bash run
+cd /workspace/20-capstone
+psql -f alerts.sql
+```
+
+```text
+               what                | value | ring_above | alarm 
+-----------------------------------+-------+------------+-------
+ oldest open transaction, seconds  |       |        300 | ok
+ longest wait for a lock, seconds  |       |         10 | ok
+ connections, % of max_connections |     1 |         80 | ok
+ WAL kept for a slot, MB           |       |       1024 | ok
+ a replica is behind, seconds      |       |         60 | ok
+ oldest transaction id, millions   |     0 |        500 | ok
+(6 rows)
+```
+
+| The number | What happens if nobody comes | Chapter |
+|---|---|---|
+| oldest open transaction | locks held, and vacuum held back | 12, 14 |
+| longest wait for a lock | recharges hang, and the queue behind them grows | 12 |
+| connections | at 100 % nobody gets in any more | 15 |
+| WAL kept for a slot | the disk fills up, and the server stops | 18 |
+| a replica is behind | reports are old, and a failover loses more | 18 |
+| oldest transaction id | far away: a little above 2,100 million, the server takes no more writes | 14 |
+
+(An empty value: there is nothing to measure. This server has no slot and no replica.) Now let it ring. A session holds a transaction
+open, and `open_s` lowers the first limit to two seconds, so that you need not wait five minutes. The question is asked twice: by the
+app's role, and by a new role `watcher`, which gets **`pg_monitor`**. That is a role that comes with Postgres. It may read all
+statistics and settings, and no table:
+
+```bash run
+cd /workspace/20-capstone
+psql -q -c "CREATE ROLE watcher LOGIN PASSWORD 'labpass'" -c "GRANT pg_monitor TO watcher"
+( psql -q -c "BEGIN" -c "UPDATE wallets SET balance_paise = balance_paise WHERE meter_id = 4242" -c "SELECT pg_sleep(8)" > /dev/null &
+  sleep 3
+  for who in recharge_api watcher; do echo "== asked by $who"; PGUSER=$who psql -v open_s=2 -f alerts.sql | head -3; done; wait )
+```
+
+```text
+== asked by recharge_api
+               what                | value | ring_above | alarm 
+-----------------------------------+-------+------------+-------
+ oldest open transaction, seconds  |       |          2 | ok
+== asked by watcher
+               what                | value | ring_above | alarm 
+-----------------------------------+-------+------------+-------
+ oldest open transaction, seconds  |     3 |          2 | RING
+```
+
+`watcher` hears it. For `recharge_api` the first number is empty and the alarm says `ok`: a role without the right sees no other
+role's transactions, and gets no error either. **A blind alarm looks exactly like a quiet night.** So make every new alarm ring once
+on purpose, as you did here.
+
+Two rules keep a pager useful. It wakes a person, so ring only for something that a person must do **now**; everything else
+(dead rows, cache hits, the top ten statements) belongs on a dashboard that you look at in daylight. And ring before it hurts: at 80 %
+of the connections, not at 100. What no query can tell you is the rest: a full disk, a server that is down, a backup that did not run.
+Those need an alarm on the machine.
+
+**On a real system** nobody runs the file by hand. Three free programs do it: an *exporter* asks the database, *Prometheus* collects
+the answers every few seconds, keeps them and checks the limits, and *Grafana* draws them. With Docker on your own Linux computer and a
+Postgres there, the first of the three is one command (this lab's machine has no internet, so it cannot run here):
+
+```bash
+docker run --net=host -e DATA_SOURCE_USER=watcher -e DATA_SOURCE_PASS=labpass \
+  quay.io/prometheuscommunity/postgres-exporter --datasource.uri="localhost:5432/postgres?sslmode=disable"
+```
+
+In a second terminal, `curl http://localhost:9187/metrics` shows the numbers that Prometheus would collect.
+:::
+
+:::step{type=try title="The next major version, rehearsed"}
+One more date stands in the calendar of everyone who looks after a server: the end of its version. Postgres gets a new **major**
+version about once a year, and each one is looked after for five years. Version 19 gets its repairs until November 2031.
+
+- A **minor** release (19.0 to 19.1) brings only repairs, and the data folder stays as it is: stop the server, install, start. From
+  February 2027 there is one every two months (until then it was every three). Do it soon after each release.
+- A **major** one (18 to 19) may change how the data folder is laid out inside, and a new server refuses an old folder. There are
+  three ways across. You may skip versions with each of them:
+
+| Way | The app waits for | Use it when |
+|---|---|---|
+| `pg_dump` and `pg_restore` (chapter 16) | the whole dump and restore | the database is small |
+| `pg_upgrade` | minutes, however big the tables are | almost always |
+| logical replication to a new server (chapter 18) | seconds, when you switch over | minutes are too long, and the extra work pays |
+
+`pg_upgrade` makes new system tables in a new data folder and takes the files of your own tables as they are, because their format
+seldom changes. Nobody should do that for the first time on the real server. You know how to make a copy, so rehearse. (This machine
+has only one version, so here it goes from 19 to 19. The commands and the messages are the same.) First the "old" server, with Gridpay's
+data from a dump:
+
+```bash run
+initdb -D /tmp/old -U postgres -A trust -c unix_socket_directories=/tmp > /dev/null
+pg_ctl -D /tmp/old -o "-p 5450" -l /tmp/old.log -w start
+psql -q -h 127.0.0.1 -p 5450 -d postgres -c "CREATE ROLE recharge_api" -c "CREATE DATABASE gridpay"
+pg_dump gridpay | psql -q -o /dev/null -h 127.0.0.1 -p 5450 -d gridpay
+psql -h 127.0.0.1 -p 5450 -d gridpay -c "SELECT count(*), sum(amount_paise) FROM recharges"
+```
+
+```text
+waiting for server to start.... done
+server started
+  count  |     sum     
+---------+-------------
+ 1000000 | 57517040000
+(1 row)
+```
+
+Then a new, empty server, and the question whether the two fit together. `--check` changes nothing, and the old server may go on
+working. `-b` and `-d` are the programs and the data of the old one, `-B` and `-D` those of the new one. (Coming from version 18, `-b`
+would be `/usr/lib/postgresql/18/bin`. The brackets and `unset PGHOST` are there because `pg_upgrade` works on its own machine only.)
+
+```bash run
+initdb -D /tmp/new -U postgres -A trust -c unix_socket_directories=/tmp > /dev/null
+cd /tmp; BIN=/usr/lib/postgresql/19/bin
+( unset PGHOST; pg_upgrade --check --link -U postgres -b $BIN -B $BIN -d /tmp/old -D /tmp/new -p 5450 -P 5451 )
+```
+
+```text
+Performing Consistency Checks on Old Live Server
+------------------------------------------------
+Checking cluster versions                                     ok
+Checking database connection settings                         ok
+Checking for unsupported encodings                            ok
+Checking database user is the install user                    ok
+Checking for prepared transactions                            ok
+Checking oldestXID and oldestMultiXid consistency             ok
+Checking for contrib/isn with bigint-passing mismatch         ok
+Checking logical replication slots                            ok
+Checking subscription state                                   ok
+Checking data type usage                                      ok
+Checking for objects affected by Unicode update               ok
+Checking for presence of required libraries                   ok
+Checking database user is the install user                    ok
+Checking for prepared transactions                            ok
+Checking new cluster tablespace directories                   ok
+
+*Clusters are compatible*
+```
+
+Compatible. Now the real thing, with a clock. From here on the app would have to wait:
+
+```bash run
+cd /tmp; BIN=/usr/lib/postgresql/19/bin
+pg_ctl -D /tmp/old -m fast stop
+( unset PGHOST; time pg_upgrade --link -U postgres -b $BIN -B $BIN -d /tmp/old -D /tmp/new | tail -n 9 )
+pg_ctl -D /tmp/new -o "-p 5451" -l /tmp/new.log -w start
+du -sh /tmp/old /tmp/new
+```
+
+```text
+waiting for server to shut down...... done
+server stopped
+
+Upgrade Complete
+----------------
+Some statistics are not transferred by pg_upgrade.
+Once you start the new server, consider running these two commands:
+    /usr/lib/postgresql/19/bin/vacuumdb -U postgres --all --analyze-in-stages --missing-stats-only
+    /usr/lib/postgresql/19/bin/vacuumdb -U postgres --all --analyze-only
+Running this script will delete the old cluster's data files:
+    ./delete_old_cluster.sh
+
+real	0m8.205s
+user	0m0.122s
+sys	0m0.202s
+waiting for server to start.... done
+server started
+293M	/tmp/old
+47M	/tmp/new
+```
+
+A few seconds for a million recharges. With `--link` the new folder does not copy the tables: both folders hold the same files under two
+names, and that is why `du` finds so little in the second one. So the time depends on how many tables there are, not on how
+big they are.
+
+Three things are left: the statistics that did not come along, a look at the data, and the question of the way back:
+
+```bash run
+vacuumdb -h 127.0.0.1 -p 5451 --all --analyze-in-stages --missing-stats-only --quiet
+psql -h 127.0.0.1 -p 5451 -d gridpay -c "SELECT count(*), sum(amount_paise) FROM recharges"
+pg_ctl -D /tmp/old -o "-p 5450" -l /tmp/old.log -w start
+```
+
+```text
+  count  |     sum     
+---------+-------------
+ 1000000 | 57517040000
+(1 row)
+
+waiting for server to start....pg_ctl: error: could not open file "/tmp/old/global/pg_control" for reading: No such file or directory
+```
+
+The data is all there, and the old server no longer starts: `pg_upgrade` renamed its file `pg_control` on purpose, because two servers
+on the same files would destroy them. After `--link` the only way back is a backup. (Without `--link` it copies the files. That takes longer
+and needs the room twice, but the old folder stays good.)
+
+For the night itself, a plan of six lines:
+
+1. Read the "Migration" part of the release notes of every version you pass, and run the app's tests against the new one.
+2. Rehearse on a restored backup of the real size, with `time`: that is how long the app will wait.
+3. Announce it, and take a fresh backup.
+4. Stop the app and the old server. `pg_upgrade --link`, copy your changes in `postgresql.conf` and `pg_hba.conf` by hand (it does
+   not do that), start the new one, and run the two `vacuumdb` commands that it prints.
+5. Look at the data and at the most important plans, then let the app in.
+6. Build the replicas again: they belong to the old server. (The manual shows a faster way with `rsync`.)
+
+Put the rehearsal away:
+
+```bash run
+pg_ctl -D /tmp/new -m fast stop
+rm -r /tmp/old /tmp/new /tmp/delete_old_cluster.sh
+```
+
+```text
+waiting for server to shut down..... done
+server stopped
+```
+:::
+
 :::step{type=history title="On call, and blameless reports"}
 The words come from medicine and from operations teams, and the practice was shaped by the big web companies. In 2016,
 Google published "Site Reliability Engineering", a book about how it runs production systems, including on-call
@@ -266,13 +513,13 @@ than asking people to be more careful. A report that blames someone teaches the 
 :::
 
 :::step{type=deep-dive title="Go deeper: beyond this course"}
-**Monitoring.** Everything you queried by hand tonight belongs on a dashboard with alerts: tools such as
-`postgres_exporter` with Prometheus and Grafana, or `pganalyze` and similar services, read the same views.
+**High availability.** Tonight you were the one who decided. Patroni and similar tools do chapter 18's failover without a person:
+they need at least two servers and a small shared store such as etcd, and they are the next thing to learn if Gridpay may not wait
+until you are awake. Practise it on virtual machines at home, and switch the primary off.
 
-**Upgrades.** Postgres releases a major version every year: `pg_upgrade` (minutes, with `--link`) or logical
-replication (near-zero downtime) move a server between them. Test on a restored backup first (chapter 16).
-
-**High availability.** Patroni and similar tools combine chapter 18's replicas with automatic failover.
+**A managed database.** In the cloud, the provider does the backups, the minor releases and the failover, and you get neither the data
+folder nor a superuser. Everything about pages, plans, indexes, locks, vacuum, connections and roles stays your work, and the views in
+`triage.sql` and `alerts.sql` are the same.
 
 **The manual.** Every chapter of this course followed the PostgreSQL documentation at postgresql.org/docs: it is one
 of the best manuals in software, and the place to go next.
@@ -284,7 +531,9 @@ You can now:
 - triage a live incident with a runbook: activity and locks, top statements, plans, resources, cleanup, safety;
 - separate two causes that show up at once, and fix each with the smallest safe change;
 - prevent a class of failure with timeouts on the database and on roles;
-- write a blameless incident report: timeline, cause, fix, prevention.
+- write a blameless incident report: timeline, cause, fix, prevention;
+- choose the few numbers that should ring before consumers notice, read them with a role in `pg_monitor`, and test the alarm;
+- say how minor and major versions differ, rehearse a move with `pg_upgrade`, and plan the night.
 
 That is the end of "Postgres on call". The pager is yours.
 :::

@@ -15,14 +15,14 @@ The accident, and the end of its WAL segment:
 The recovery, with the target one second after the log's 'before bulk fix':
 
     target=$(psql -tAc "SELECT at + interval '1 second' FROM support_log WHERE action = 'before bulk fix'")
-    cp -a base restore
-    cat >> restore/postgresql.auto.conf <<EOF
+    cp -a base /tmp/restore
+    cat >> /tmp/restore/postgresql.auto.conf <<EOF
     restore_command = 'cp /workspace/17-pitr/wal/%f %p'
     recovery_target_time = '$target'
     recovery_target_action = 'promote'
     EOF
-    touch restore/recovery.signal
-    pg_ctl -D restore -o "-p 5433 -c unix_socket_directories=/tmp" -l restore.log -w start
+    touch /tmp/restore/recovery.signal
+    pg_ctl -D /tmp/restore -o "-p 5433 -c unix_socket_directories=/tmp" -l restore.log -w start
 
 The wallets, back into gridpay:
 

@@ -123,8 +123,8 @@ off (`PAGER=cat`), so everything is simply printed. On your own server, remember
 
 :::step{type=concept title="One connection, one process"}
 Postgres serves each connection with its own operating-system **process**. When the recharge API connects, the first
-Postgres process, the **postmaster**, checks who it is and starts a new process just for that connection, called a
-**backend**. That backend runs every query the connection sends, until the connection closes.
+Postgres process, the **postmaster**, starts a new process just for that connection, called a **backend**. The backend checks
+who is asking (the password, for example), and then runs every query the connection sends, until the connection closes.
 
 :::diagram{name="pg-connection"}
 The client connects to port 5432; the postmaster starts a backend process for it; the backend reads through shared buffers and answers; background processes work for everyone.
@@ -263,7 +263,8 @@ connection to server was lost
 This time the connection itself is gone. An application sees that as a failure of the network or the server, and most
 applications answer it by connecting again.
 
-Under the hood, cancel sends the backend the signal SIGINT and terminate sends SIGTERM (Linux on call, chapter 8).
+Under the hood, cancel sends the backend the signal SIGINT and terminate sends SIGTERM: the two signals that Ctrl+C and a
+plain `kill` send on Linux.
 Only a superuser, the session's own user, or a member of the role `pg_signal_backend` may do either.
 
 The rule on call: **the gentlest tool that works**. Cancel first. Terminate when cancel is not enough, for example a
@@ -497,7 +498,7 @@ deadlocks, temporary files. Two snapshots a minute apart show what changed.
 `pg_stat_progress_create_index`, `pg_stat_progress_copy`.
 
 **`log_min_duration_statement`** writes every statement that took longer than a threshold to the server log, once it has
-finished. It finds slow queries after the fact. Tonight's alert was about a query that was still running, and that kind
+finished (chapter 8 tries it). It finds slow queries after the fact. Tonight's alert was about a query that was still running, and that kind
 comes from a monitor that reads `pg_stat_activity` every minute or so.
 
 **Your own query.** `pg_backend_pid()` is your own session's pid; filtering it out (`pid <> pg_backend_pid()`), as

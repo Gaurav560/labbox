@@ -206,10 +206,15 @@ Most of the time an application's connection does nothing: it waits for the next
 need only as many server connections as there are transactions **at the same moment**. `default_pool_size` sets how many there
 may be at most, for each user and database; a client that finds none free waits in PgBouncer's queue. The default is 20.
 
+**And prepared statements?** Many database drivers prepare a statement once and then only send its name, in later transactions too. On
+a connection that is lent for one transaction that name would be unknown the next time. For years this was the usual reason why
+transaction mode broke an application. Since version 1.21 PgBouncer keeps track of such statements and prepares them again where
+they are missing (`max_prepared_statements`, 200 for each connection by default).
+
 The settings are in a file, one `name = value` per line. `pgbouncer.ini` in this chapter's folder has most of them already:
 where the database is (`[databases]`), where to listen (`0.0.0.0:6432`, so that other machines can reach it), and how clients
-sign in (`auth_file = userlist.txt`, with the password of the recharge API). PgBouncer does the same SCRAM password exchange as
-Postgres, on both sides.
+sign in (`auth_file = userlist.txt`, with the password of the recharge API). PgBouncer checks passwords as Postgres does, on both
+sides: with SCRAM, an exchange in which the password itself is never sent (chapter 19).
 :::
 
 :::step{type=predict title="Guess first"}
@@ -236,12 +241,12 @@ Finish `pgbouncer.ini` and start PgBouncer on your machine, so that a crowd of c
 
 ```bash
 cd /workspace/15-connections
-pgbouncer -d pgbouncer.ini
+pgbouncer -d pgbouncer.ini; sleep 1
 tail -1 pgbouncer.log
 ```
 
 ```text
-2026-12-23 22:29:20.689 UTC [218] LOG process up: PgBouncer 1.26.2, libevent 2.1.13-stable (epoll), adns: c-ares 1.34.9, tls: OpenSSL 3.5.10 1 Dec 2026
+2026-12-24 02:09:55.989 UTC [223] LOG process up: PgBouncer 1.26.2, libevent 2.1.13-stable (epoll), adns: c-ares 1.34.9, tls: OpenSSL 3.5.10 1 Dec 2026
 ```
 
 3. Connect through it. Port 6432 of your own machine is PgBouncer, no longer Postgres itself:
@@ -257,15 +262,24 @@ PGHOST=127.0.0.1 PGPORT=6432 PGUSER=recharge_api psql -c "SELECT current_user"
 (1 row)
 ```
 
-PgBouncer reads its file only when it starts, so restart it after every change:
+Do you want to change `pgbouncer.ini` later? PgBouncer reads the file again when it gets the signal `HUP`, and no client loses its
+connection:
 
 ```bash
 cd /workspace/15-connections
-kill $(cat pgbouncer.pid); sleep 1; pgbouncer -d pgbouncer.ini
+kill -HUP $(cat pgbouncer.pid); sleep 1
+tail -1 pgbouncer.log
 ```
 
-(After a break your machine starts without it: start it again. If it answers `pidfile 'pgbouncer.pid' exists, another instance
-running?`, the file is a leftover from before the break: `rm pgbouncer.pid`, and start again.)
+```text
+2026-12-24 02:09:57.012 UTC [223] LOG got SIGHUP, re-reading config
+```
+
+Only a few settings, such as `listen_addr` and `listen_port`, need a restart. That one ends the clients' connections:
+`kill -INT $(cat pgbouncer.pid); sleep 1; pgbouncer -d pgbouncer.ini`.
+
+(After a break your machine starts without PgBouncer: start it as in step 2. If it answers `pidfile 'pgbouncer.pid' exists, another
+instance running?`, the file is a leftover from before the break: `rm pgbouncer.pid`, and start again.)
 
 The usual slips, each with its own message from Check: **leaving `pool_mode` at `session`**, so that every client keeps its server
 connection while it is idle and 40 clients take turns on 10 connections; and **leaving the pool at its default size**.
@@ -305,6 +319,42 @@ tps = 17249.251403 (without initial connection time)
 
 Ten server connections did the work of 200 clients. The speed depends on the computer and on
 what else it does; ours was busy.
+
+Where are the other 190? PgBouncer has a console: a database named `pgbouncer` that does not exist on the server, with commands of
+its own. `stats_users` says who may look at it. Add the line, reload, and ask for the pools while the crowd is at work:
+
+```bash run
+cd /workspace/15-connections
+grep -q stats_users pgbouncer.ini || echo "stats_users = recharge_api" >> pgbouncer.ini
+kill -HUP $(cat pgbouncer.pid)
+( export PGHOST=127.0.0.1 PGPORT=6432 PGUSER=recharge_api
+  pgbench -n -T 5 -c 200 -f wallet.bench gridpay > /dev/null 2>&1 &
+  sleep 3
+  psql pgbouncer -x -c "SHOW POOLS" | grep -E "^(database|cl_active|cl_waiting|sv_active|sv_idle|maxwait_us|pool_mode) "
+  wait )
+```
+
+```text
+database              | gridpay
+cl_active             | 10
+cl_waiting            | 190
+sv_active             | 10
+sv_idle               | 0
+maxwait_us            | 10639
+pool_mode             | transaction
+database              | pgbouncer
+cl_active             | 1
+cl_waiting            | 0
+sv_active             | 0
+sv_idle               | 0
+maxwait_us            | 0
+pool_mode             | statement
+```
+
+The first block is the pool that matters. `sv_active` server connections are at work, and `cl_waiting` clients stand in the queue, the
+first of them for `maxwait_us` microseconds, so short that nobody notices it. (`cl_active` counts the other clients: those who
+are being served, and those who ask for nothing.) When the waits grow to seconds, the pool is too small, or somebody holds
+transactions open. The second block is the console itself.
 :::
 
 :::step{type=history title="Poolers"}
@@ -351,8 +401,10 @@ connects again, within the limit.
 **How many server connections?** Roughly: enough to keep the CPUs and disks busy, rarely more than a few per CPU core.
 More active connections than that only add waiting. A small pool can serve a very large number of clients, as you saw.
 
-**Watching PgBouncer.** With `admin_users` set, `psql -p 6432 pgbouncer` opens its console: `SHOW POOLS;` (clients
-waiting, servers active and idle), `SHOW STATS;`, `RELOAD;` (re-read the file without dropping clients).
+**More of the console.** `SHOW STATS;` counts transactions, queries and waiting time, `SHOW CONFIG;` lists the settings and says which
+can change without a restart. A user named in `admin_users` may also give orders: `RELOAD;` does the same as the signal `HUP`, and
+`PAUSE;` lets the running transactions end and holds all new ones back, so that Postgres can be restarted behind PgBouncer: the
+clients wait a moment and get no error. Then `RESUME;`.
 
 **Timeouts on the pooler.** `query_wait_timeout` (how long a client may wait for a server connection),
 `server_idle_timeout`, and `idle_transaction_timeout` (chapter 12's protection, at the pooler).
@@ -368,7 +420,8 @@ You can now:
 - read "too many clients" errors, and the slots kept for superusers;
 - limit a role's connections, and end the ones it already holds;
 - configure and run PgBouncer in transaction mode with a small pool, and know what transaction mode breaks (session
-  state);
+  state), and what it no longer breaks (prepared statements);
+- change its settings while clients are connected, and read in its console who is waiting;
 - serve 200 clients with 10 server connections.
 
 Part 3 ends here. Next, chapter 16: Part 4 begins, with backups you have tested.

@@ -25,8 +25,9 @@ VACUUM looks through the table's pages, removes dead versions (and their index e
 free space map, so that new versions can go there. It does **not** give the space back to the disk: the file keeps its size,
 with holes inside. (Chapter 2's `REPACK` writes the table anew and does shrink it.)
 
-**Autovacuum** runs VACUUM by itself. A launcher process looks at every database once a minute (`autovacuum_naptime`), and
-starts a worker for each table in which enough rows have died since the last VACUUM. How many are enough?
+**Autovacuum** runs VACUUM by itself. A launcher process sends a worker into every database once a minute (`autovacuum_naptime`). The
+worker goes through that database's tables, and runs VACUUM on each one in which enough rows have died since the last time. How many
+are enough?
 
 - 50 rows plus 20% of the table (`autovacuum_vacuum_threshold` and `autovacuum_vacuum_scale_factor`);
 - but 100 million at the most, since PostgreSQL 18 (`autovacuum_vacuum_max_threshold`). Without this limit a table with 5

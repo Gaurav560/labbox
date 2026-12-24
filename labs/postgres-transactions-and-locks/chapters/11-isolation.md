@@ -486,21 +486,51 @@ loop like the one in `desk.py`, and use it everywhere.
 `FOR KEY SHARE` taken by a foreign key check.
 
 **`NOWAIT` and `SKIP LOCKED`.** `FOR UPDATE NOWAIT` fails at once instead of waiting. `FOR UPDATE SKIP LOCKED` skips
-rows that others have locked. That is the usual way to build a job queue in Postgres: many workers ask for "the first job",
-and each gets a different one. Three workers at the same moment, with consumers in the place of jobs:
+rows that others have locked. That is the usual way to build a **job queue** in Postgres. Here the jobs are messages to send, and
+three workers come at the same moment. Each takes the first free job, does its work (one second), and deletes the job, all in one
+transaction:
 
 ```bash run
-( for w in 1 2 3; do psql -qAt -c "BEGIN" -c "SELECT 'worker $w takes consumer ' || id FROM consumers ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED" -c "DO 'BEGIN PERFORM pg_sleep(1); END'" -c "COMMIT" & done; wait )
+psql -q <<'SQL'
+CREATE TABLE sms_queue (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, meter_id integer NOT NULL, message text NOT NULL);
+INSERT INTO sms_queue (meter_id, message) SELECT m, 'Your balance is low' FROM generate_series(1, 6) AS m;
+SQL
+( for w in 1 2 3; do
+    psql -qAt -c "BEGIN" \
+      -c "DELETE FROM sms_queue WHERE id = (SELECT id FROM sms_queue ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING 'worker $w sends message ' || id" \
+      -c "DO 'BEGIN PERFORM pg_sleep(1); END'" -c "COMMIT" &
+  done; wait )
+psql -At -c "SELECT count(*) || ' messages left' FROM sms_queue" -c "DROP TABLE sms_queue"
 ```
 
 ```text
-worker 1 takes consumer 1
-worker 3 takes consumer 2
-worker 2 takes consumer 3
+worker 1 sends message 1
+worker 3 sends message 2
+worker 2 sends message 3
+3 messages left
+DROP TABLE
 ```
 
-**Advisory locks.** `pg_advisory_xact_lock(42)` locks a number of your choosing, for rules that have no row to lock
-("one emergency credit per consumer" could lock the consumer's id).
+Three workers, three different messages, and nobody waited for anybody. If a worker dies half way, its transaction is rolled back, the
+lock is gone, and the message is free for the next worker. (Without `SKIP LOCKED` all three would queue for message 1.)
+
+**Advisory locks** lock a number that means something only to your application, for rules that have no row to lock. Two app servers
+both start the daily report at 06:00, and only one of them should send it:
+
+```bash run
+( for server in app1 app2; do
+    psql -qAt -c "SELECT '$server: ' || CASE WHEN pg_try_advisory_lock(600) THEN 'I send the report' ELSE 'somebody else is doing it' END" \
+      -c "DO 'BEGIN PERFORM pg_sleep(1); END'" &
+  done; wait )
+```
+
+```text
+app2: I send the report
+app1: somebody else is doing it
+```
+
+`pg_try_advisory_lock` answers at once, and the lock lasts until the session ends. `pg_advisory_xact_lock` waits for its turn and lasts
+until the transaction ends. ("One emergency credit per consumer" could lock the consumer's id that way.)
 
 **Read-only serializable.** `BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY DEFERRABLE` waits for a safe snapshot, and then never
 fails: ideal for long reports.
@@ -513,7 +543,8 @@ You can now:
 - start two sessions at the same moment from one line, to see a race instead of guessing about it;
 - recognise a lost update, and prevent it with arithmetic in the UPDATE or with `SELECT ... FOR UPDATE`;
 - explain write skew, why row locks and REPEATABLE READ miss it, and how SERIALIZABLE catches it when every writer uses it;
-- set a role's default isolation level, and retry the whole transaction on SQLSTATE 40001.
+- set a role's default isolation level, and retry the whole transaction on SQLSTATE 40001;
+- share the jobs of a queue among workers with `FOR UPDATE SKIP LOCKED`, and let one of several servers do a job with an advisory lock.
 
 Next, chapter 12: recharges are frozen, and someone is holding a lock.
 :::

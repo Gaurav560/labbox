@@ -167,7 +167,7 @@ most WAL tonight, the biggest writer first, with five columns:
 | `role` | who ran it, by name |
 | `calls` | how many times |
 | `wal` | the WAL it wrote in all, easy to read (`14 MB`) |
-| `wal_per_call` | bytes of WAL for one call, a whole number (`::bigint` drops the decimals) |
+| `wal_per_call` | bytes of WAL for one call, a whole number (a cast with `::bigint` rounds to one) |
 | `query` | the first 60 characters of the statement |
 
 Run it with `psql -f wal.sql` in `/workspace/03-wal`. It should print:

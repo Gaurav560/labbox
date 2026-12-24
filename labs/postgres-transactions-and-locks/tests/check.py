@@ -87,11 +87,11 @@ def run_sql_file(rel, dbname="gridpay"):
         fail(f"{rel} has a psql command (a line starting with a backslash). Keep only SQL in this file.")
     if not text.strip() or all(not line.strip() or line.lstrip().startswith("--") for line in text.splitlines()):
         return []
-    with connect(dbname) as c:
+    # Read-only and the time limit come with the connection, not from a SET: a file that lists settings (chapter 4) must see
+    # here what it shows in the learner's own psql.
+    with connect(dbname, options="-c default_transaction_read_only=on -c statement_timeout=20s") as c:
         try:
             with c.transaction():
-                c.execute("SET TRANSACTION READ ONLY")
-                c.execute("SET LOCAL statement_timeout = '20s'")
                 cur = c.execute(text)
                 result = []
                 while True:
@@ -164,11 +164,18 @@ def find_sessions():
              "state idle", "state active")
     if state != "idle":
         fail("The export session should be idle after its query was cancelled.", "idle", state)
+    left = dict(rows("""SELECT application_name, count(*) FROM pg_stat_activity WHERE datname = 'gridpay'
+                        AND application_name IN ('recharge-api', 'meter-feed') GROUP BY 1"""))
+    if left.get("recharge-api", 0) < 6 or left.get("meter-feed", 0) < 2:
+        fail("The export is quiet, but sessions of the recharge API or the meter feed were ended as well, and they had done "
+             "nothing wrong. " + AGAIN, "6 recharge-api, 2 meter-feed",
+             f"{left.get('recharge-api', 0)} recharge-api, {left.get('meter-feed', 0)} meter-feed")
 
 
 def size_report():
     got = run_sql_file("01-on-call/sizes.sql")
-    want = rows("""SELECT relname, pg_size_pretty(pg_total_relation_size(oid)) FROM pg_class
+    want = rows("""SELECT relname, pg_size_pretty(pg_total_relation_size(oid)), pg_size_pretty(pg_relation_size(oid)),
+                          pg_size_pretty(pg_indexes_size(oid)) FROM pg_class
                    WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace
                    ORDER BY pg_total_relation_size(oid) DESC""")
     names = [r[0] for r in got]
@@ -183,11 +190,16 @@ def size_report():
             hint = (" If you ordered by the pg_size_pretty column, Postgres compared text: '6040 kB' counts as bigger than "
                     "'18 MB', because 6 is higher than 1. Order by pg_total_relation_size(...) itself, the number.")
         fail("The biggest table should come first." + hint, ", ".join(w[0] for w in want), ", ".join(names))
-    for r, (name, total) in zip(got, want):
+    for r, (name, total, _, _) in zip(got, want):
         if total not in r:
             fail(f"The row for {name} should show its total size (table and indexes): {total}.", total, " | ".join(r))
     if any(len(r) != 4 for r in got):
         fail("Four columns, please: table_name, table_size, indexes_size, total_size.", 4, len(got[0]))
+    for r, (name, _, table, indexes) in zip(got, want):
+        for column, size, function in (("table_size", table, "pg_relation_size"), ("indexes_size", indexes, "pg_indexes_size")):
+            if size not in r:
+                fail(f"The totals are right, but {column} for {name} should be {size}: {function}(...) measures it.", size,
+                     " | ".join(r))
 
 
 PASS["find_sessions"] = "The runaway export's query is cancelled and its session kept: the gentle tool first."
@@ -240,6 +252,10 @@ def toast_size():
         fail("The column is gone, but its reports still fill the disk: dropping a column only marks it dropped, and "
              "plain VACUUM keeps the space. REPACK writes a fresh copy of meters without them (older name: VACUUM FULL).",
              "about 6 MB in total", f"{total // 1024} kB in total, {toast // 1024} kB of TOAST")
+    sql = re.sub(r"--[^\n]*", "", learner_file("02-inside-a-table/reclaim.sql").read_text(errors="replace"))
+    if not re.search(r"pg_\w*_size\s*\(", sql, re.I):
+        fail("The space is back. Now let reclaim.sql prove it: at its end, print the size of the main file, of its TOAST table, "
+             "and the total.", "three sizes at the end of reclaim.sql", "no size function in the file")
 
 
 PASS["page_count"] = "Pages and rows measured now, not estimated: about 117 recharges fit on one 8 kB page."
@@ -253,8 +269,8 @@ def wal_bytes():
     got = run_sql_file("03-wal/wal.sql")
     if not got:
         fail("wal.sql printed no rows yet. Write the query below the TODO.")
-    want = rows("""SELECT userid::regrole::text, calls::text, pg_size_pretty(wal_bytes) FROM pg_stat_statements
-                   ORDER BY wal_bytes DESC LIMIT 3""")
+    want = rows("""SELECT userid::regrole::text, calls::text, pg_size_pretty(wal_bytes), wal_bytes / calls, left(query, 60)
+                   FROM pg_stat_statements ORDER BY wal_bytes DESC LIMIT 3""")
     if len(got) != 3:
         fail("Three rows: the three statements that wrote the most WAL (LIMIT 3).", 3, len(got))
     if any(len(r) != 5 for r in got):
@@ -265,6 +281,11 @@ def wal_bytes():
     for r, w in zip(got, want):
         if r[2] != w[2]:
             fail("The wal column should be pg_size_pretty(wal_bytes).", w[2], r[2])
+        if not re.fullmatch(r"\d+", r[3]) or abs(int(r[3]) - w[3]) > 1:
+            fail(f"wal_per_call for {w[0]} should be wal_bytes / calls, as a whole number.", round(w[3]), r[3] or "nothing")
+        if r[4] != w[4]:
+            fail("The query column should hold the first 60 characters of the statement: left(query, 60).", w[4],
+                 r[4] or "nothing")
 
 
 def _setting_as(role):
@@ -335,6 +356,11 @@ def work_mem_fix():
                  "16MB to 256MB", f"{mine // 1024} MB")
         plan = c.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + STATEMENT).fetchone()[0][0]["Plan"]
     spills = [n.get("Sort Method") for n in plan_nodes(plan) if n.get("Sort Method", "").startswith("external")]
+    if spills and mine == 4096 and re.search(r"^\s*SET\s+(SESSION\s+|LOCAL\s+)?work_mem\b",
+                                             learner_file("04-configuration/memory.sql").read_text(errors="replace"), re.I | re.M):
+        fail("memory.sql says SET work_mem, and that lasts only for the psql that runs the file. A new session of reports "
+             "still starts with 4 MB. The setting must belong to the role (chapter 3 did that for meter_feed).",
+             "work_mem on the reports role", "SET for one session")
     if spills:
         fail(f"For the reports role the statement still sorts on disk ({len(spills)} sort(s): external merge).",
              "quicksort in memory", f"work_mem {mine // 1024} MB for reports")
@@ -494,6 +520,8 @@ def join_plan():
             fail("Some meters are missing. A meter with no recharge must stay: LEFT JOIN, not JOIN.", len(want), len(got))
         fail("The rows changed: same meters, names, phones and last recharge, ordered by serial.",
              " | ".join(want[0]), " | ".join(got[0]) if got else "no rows")
+    if any(len(r) != 4 for r in got):
+        fail("Right rows, with more columns than the list has: serial, name, phone, last_recharge.", 4, len(got[0]))
     with connect() as c:
         c.execute("SET statement_timeout = '30s'")
         plan = c.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + _single_statement(rel)).fetchone()[0][0]
@@ -533,6 +561,13 @@ def _used_indexes(plan):
     return {n["Index Name"] for n in plan_nodes(plan["Plan"]) if n.get("Index Name")}
 
 
+def _named(wanted, name):
+    """The index does its job; the task also gives it a name, and the next engineer looks for that one."""
+    if one("SELECT to_regclass(%s)", (wanted,)) is None:
+        fail(f"The index does its job. The task calls it {wanted}, so that the next engineer finds it: "
+             f"ALTER INDEX {name} RENAME TO {wanted};", wanted, name)
+
+
 def partial_index():
     plan = _plan(REFUNDS)
     used = _used_indexes(plan)
@@ -558,6 +593,7 @@ def partial_index():
              "column that the desk sorts by.", "no Sort in the plan", "a Sort")
     if plan["Execution Time"] > 5:
         fail("It uses the partial index, but slowly.", "< 5 ms", f"{plan['Execution Time']:.1f} ms")
+    _named("recharges_failed_idx", name)
 
 
 def brin_readings():
@@ -575,6 +611,7 @@ def brin_readings():
              "USING brin", kinds.get(b, "btree"))
     if plan["Execution Time"] > 20:
         fail("It uses BRIN, but slowly.", "< 20 ms", f"{plan['Execution Time']:.1f} ms")
+    _named("readings_read_at_brin", next(u for u in used if kinds.get(u) == "brin"))
 
 
 PASS["partial_index"] = "The refund queue has its own small index: the failed recharges only, under a megabyte."
@@ -588,8 +625,8 @@ def top_query():
     got = run_sql_file("08-top-queries/top.sql")
     if not got:
         fail("top.sql printed no rows yet. Write the query below the TODO.")
-    want = rows("""SELECT calls, round((100 * total_exec_time / sum(total_exec_time) OVER ())::numeric, 1)
-                   FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 5""")
+    want = rows("""SELECT calls, round((100 * total_exec_time / sum(total_exec_time) OVER ())::numeric, 1), total_exec_time,
+                          mean_exec_time, left(query, 60) FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 5""")
     if len(got) != 5:
         fail("Five rows: the five statements with the most total time (LIMIT 5).", 5, len(got))
     if any(len(r) != 5 for r in got):
@@ -608,6 +645,15 @@ def top_query():
     if abs(share - float(want[0][1])) > 1.0:
         fail("share is 100 * this statement's total_exec_time / the total of all statements "
              "(sum(total_exec_time) OVER () gives that total on every row).", want[0][1], got[0][3])
+    for r, (calls, _, total, mean, text) in zip(got[:2], want):  # nothing runs these two any more: their numbers stand still
+        for column, shown, real, slack, source in (("total_ms", r[1], total, 1, "total_exec_time, in whole milliseconds"),
+                                                   ("mean_ms", r[2], mean, 0.0011, "mean_exec_time, with 3 decimals")):
+            if not re.fullmatch(r"\d*\.?\d+", shown) or abs(float(shown) - real) > slack:
+                fail(f"{column} of the statement with {calls} calls should be its {source}.",
+                     round(real) if column == "total_ms" else f"{real:.3f}", shown or "nothing")
+        if r[4] != text:
+            fail("The query column should hold the first 60 characters of the statement: left(query, 60).", text,
+                 r[4] or "nothing")
 
 
 def fix_n_plus_1():
@@ -625,6 +671,8 @@ def fix_n_plus_1():
                  len(want), len(got))
         fail("Same meters, but not the same rows: serial, name, phone, balance_paise, ordered by serial.",
              " | ".join(want[0]), " | ".join(got[0]))
+    if any(len(r) != 4 for r in got):
+        fail("Right rows, with more columns than the page shows: serial, name, phone, balance_paise.", 4, len(got[0]))
 
 
 PASS["top_query"] = "You can rank where the server's time goes, and see that the busiest statement is a cheap one."
@@ -683,6 +731,11 @@ def partition_readings():
     if december[1]:
         fail(f"A reading from 15 December lands in {december[0]}, the DEFAULT partition, together with everything else that "
              "fits nowhere. Create a partition for December.", "a December partition", december[0])
+    names = {r[0] for r in rows("SELECT inhrelid::regclass::text FROM pg_inherits WHERE inhparent = 'readings'::regclass")}
+    if not {"readings_2026_10", "readings_2026_11", "readings_2026_12"} <= names:
+        fail("The months are right. The task gives their partitions names, readings_2026_09 to readings_2026_12, so that "
+             "everyone finds a month by its name: ALTER TABLE ... RENAME TO ... changes one.",
+             "readings_2026_10, readings_2026_11, readings_2026_12", ", ".join(sorted(names)))
     with connect() as c:
         plan = c.execute("EXPLAIN (FORMAT JSON) " + HOUR).fetchone()[0][0]["Plan"]
     scanned = {n.get("Relation Name") for n in plan_nodes(plan) if n.get("Relation Name")}
@@ -735,6 +788,11 @@ def no_negative():
     if trial(try_negative) != "blocked":
         fail("The database still accepts a negative balance. Add a CHECK constraint.", "a check_violation error",
              "the update went through")
+    names = [r[0] for r in rows("SELECT conname FROM pg_constraint WHERE conrelid = 'wallets'::regclass AND contype = 'c' ORDER BY 1")]
+    if names and "wallets_balance_not_negative" not in names:
+        fail(f"The rule works, but its name is {names[0]}. People read the name in the error message, so use the one from the "
+             f"task: ALTER TABLE wallets RENAME CONSTRAINT {names[0]} TO wallets_balance_not_negative;",
+             "wallets_balance_not_negative", names[0])
 
 
 def atomic_transfer():
@@ -752,7 +810,7 @@ def atomic_transfer():
             with c.transaction():
                 c.execute("SELECT transfer(%s, %s, %s)", (a, b, amount))
         except psycopg.Error as e:
-            error = type(e).__name__
+            error = f"{type(e).__name__}: {e.diag.message_primary}"
         after, n_after = snapshot(c)
         last = c.execute("SELECT from_meter, to_meter, amount_paise FROM transfers ORDER BY id DESC LIMIT 1").fetchone()
         return error, before, after, n_before, n_after, last
@@ -766,18 +824,29 @@ def atomic_transfer():
             return f"After transfer({src}, 41877, 1500) the balances are {a[src]} and {a[41877]}; expected {b[src] - 1500} and {b[41877] + 1500}."
         if na != nb + 1 or tuple(last) != (src, 41877, 1500):
             return f"transfer({src}, 41877, 1500) should add one row ({src}, 41877, 1500) to transfers."
+        old = c.execute("SELECT meter_id FROM wallets WHERE meter_id IN (%s, 41877) AND updated_at < now() ORDER BY 1", (src,)).fetchall()
+        if old:
+            return (f"transfer({src}, 41877, 1500) moved the money, but updated_at of meter {old[0][0]} still shows an earlier time. "
+                    "Set it to now() in both wallets.")
         return None
 
     def all_or_nothing(c):
         poor, has = c.execute("SELECT meter_id, balance_paise FROM wallets WHERE meter_id <> 1 ORDER BY balance_paise, meter_id LIMIT 1").fetchone()
-        for args, why in (((poor, 1, has + 100), f"meter {poor} only has {has} paise"),
-                          ((1, 50001, 500), "meter 50001 has no wallet yet (an UPDATE that matches no row is not an error: check FOUND)"),
-                          ((1, 424242, 500), "meter 424242 does not exist")):
+        for args, why, missing in (
+                ((poor, 1, has + 100), f"meter {poor} only has {has} paise", None),
+                ((1, 50001, 500), "meter 50001 has no wallet yet, so the money is gone (an UPDATE that matches no row is not an "
+                                  "error: check FOUND)", 50001),
+                ((50001, 1, 500), "the payer, meter 50001, has no wallet, so the money came from nowhere (check FOUND after the "
+                                  "first UPDATE too)", 50001),
+                ((1, 424242, 500), "meter 424242 does not exist", None)):
             err, b, a, nb, na, _ = call(c, *args)
             if not err:
                 return f"transfer{args} succeeded, but {why}. It must fail with an error."
             if a != b or na != nb:
                 return f"transfer{args} failed, but some changes stayed. All or nothing."
+            if missing and not re.search(rf"no wallet for meter\D*{missing}\b", err, re.I):
+                return (f"transfer{args} stops, but with the message '{err.split(': ', 1)[-1]}'. The support desk needs to read which "
+                        f"meter it is: no wallet for meter {missing}.")
         return None
 
     problem = trial(good) or trial(all_or_nothing)
@@ -962,6 +1031,12 @@ def kill_blocker():
         fail("Recharges go through again, but the forgotten transaction is still open: the session you ended was itself "
              "waiting. The next ALTER TABLE on wallets will freeze everything again. End the session at the root, the one "
              "that is idle in transaction.", "no forgotten transaction on wallets", "tariff-analysis, idle in transaction")
+    if not one("""SELECT count(*) FROM pg_attribute WHERE attrelid = 'wallets'::regclass AND attname = 'low_balance_alert'
+                  AND NOT attisdropped"""):
+        fail("Recharges go through and the forgotten transaction is gone, but the migration was ended too, before it could do "
+             "its work. It was a victim, like the recharges. Nothing blocks it any more, so run its statement again: "
+             "ALTER TABLE wallets ADD COLUMN low_balance_alert boolean NOT NULL DEFAULT false;",
+             "the column wallets.low_balance_alert", "no such column")
 
 
 def idle_timeout():
@@ -1076,6 +1151,7 @@ chapter("deadlocks", read_deadlock=read_deadlock,
 # ---------- chapter 14: vacuum and bloat ----------
 
 def find_bloat():
+    cleaned = {r[0] for r in rows("SELECT relname FROM pg_stat_user_tables WHERE last_autovacuum IS NOT NULL")}
     got = run_sql_file("14-vacuum/bloat.sql")
     if not got:
         fail("bloat.sql printed no rows yet. Write the query below the TODO.")
@@ -1110,6 +1186,9 @@ def find_bloat():
         if r[4].strip() != w_size:
             fail(f"size for {r[0]} should be the table's own file in readable form: pg_relation_size, without the indexes, in "
                  "pg_size_pretty.", w_size, r[4] or "nothing")
+        if r[0] in cleaned and not r[5].strip():
+            fail(f"last_autovacuum is empty for {r[0]}, and autovacuum has been there: show the view's column last_autovacuum.",
+                 "a time", "nothing")
 
 
 def vacuum_blocker():
@@ -1192,12 +1271,13 @@ def use_pooler():
         fail(f"Some of 40 clients through PgBouncer failed: {errs[0][:150]}", "40 clients served", f"{len(done)} served")
     if peak[0] > 10:
         fail(f"40 clients used {peak[0]} server connections at once. Keep at most 10 per user and database "
-             "(default_pool_size), then restart PgBouncer.", "10 or fewer", peak[0])
+             "(default_pool_size), then let PgBouncer read its file again: kill -HUP $(cat pgbouncer.pid) in the chapter's folder.",
+             "10 or fewer", peak[0])
     print(f"pooler: 40 clients in {took:.1f} s, at most {peak[0]} server connections", flush=True)
     if took > 6:
         fail(f"The 40 clients needed {took:.1f} s: each kept its server connection while idle between transactions. "
-             "In transaction mode a connection returns to the pool at each COMMIT (pool_mode), then restart PgBouncer.",
-             "under 6 s", f"{took:.1f} s")
+             "In transaction mode a connection returns to the pool at each COMMIT. Set pool_mode, then let PgBouncer read its file "
+             "again: kill -HUP $(cat pgbouncer.pid) in the chapter's folder.", "under 6 s", f"{took:.1f} s")
 
 
 PASS["conn_limit"] = "The report tool can never take more than 5 connections again."
@@ -1230,6 +1310,10 @@ def dump_restore():
         fail("There is no 16-backups/gridpay.dump yet. Run pg_dump --format=custom from the chapter's folder.")
     if not toc:
         fail("gridpay.dump is not a custom-format dump that pg_restore can read. Use --format=custom (or -Fc).")
+    kind = re.search(r"^;\s+Format: (\w+)", toc, re.M)
+    if kind and kind.group(1) != "CUSTOM":
+        fail(f"gridpay.dump is in the format {kind.group(1).lower()}. Make it again in the custom format, which is compressed "
+             "and lets pg_restore work on several tables at once: --format=custom (or -Fc).", "custom", kind.group(1).lower())
     if "TABLE DATA public recharges" not in toc:
         fail("gridpay.dump has no data for recharges: back up everything.", "TABLE DATA public recharges", "missing")
     if not _db_exists("gridpay_restore"):
@@ -1259,6 +1343,10 @@ def restore_check():
     if "TABLE DATA public recharges" not in toc:
         fail("16-backups/nightly.dump still has no data for recharges. Run the fixed script again.",
              "TABLE DATA public recharges", "missing")
+    lost = [t for t in ("circles", "consumers", "meters", "wallets") if f"TABLE DATA public {t} " not in toc]
+    if lost:
+        fail(f"The new nightly.dump has the recharges, and no data for {', '.join(lost)}. A backup of Gridpay holds every "
+             "table: pg_dump without any --table option.", "TABLE DATA for all five tables", f"missing: {', '.join(lost)}")
 
 
 PASS["dump_restore"] = "A backup, restored into a new database, with every row and every paisa: now you know it works."
@@ -1331,10 +1419,19 @@ def recover_point():
         fail("gridpay's wallets are still empty. Recover a copy to just before the DELETE on port 5433, look at its "
              "wallets, then copy their rows back into gridpay.", 50000, 0)
     if count != 50000 or total != want:
+        # The log of the last start says whether the copy went to the archive at all (pg_ctl adds to the log at every start).
+        log_file = W / "17-pitr" / "restore.log"
+        last = log_file.read_text(errors="replace").rsplit("starting PostgreSQL", 1)[-1] if log_file.is_file() else ""
+        if last and "starting point-in-time recovery" not in last:
+            why = ("The recovered server never looked at your archive: restore.log has no line 'starting point-in-time "
+                   "recovery' for its last start. Then recovery.signal, or the target itself, was missing when it started, "
+                   "and it stands at the moment of the base backup. Stop it, and make the copy again from base")
+        else:
+            why = ("Either you copied them while the recovered server was still replaying (pg_is_in_recovery() must say f), or "
+                   "its target is not between 'before bulk fix' and 'bulk fix done', or recovery.signal was missing when it "
+                   "started (then restore.log has no line 'starting point-in-time recovery')")
         fail("gridpay's wallets are back, but not as they were just before the DELETE (the support log recorded the "
-             "total). Either you copied them while the recovered server was still replaying (pg_is_in_recovery() must say "
-             "f), or its target is not between 'before bulk fix' and 'bulk fix done'. Empty gridpay's wallets (TRUNCATE "
-             "wallets) before you copy again.",
+             f"total). {why}. Empty gridpay's wallets (TRUNCATE wallets) before you copy again.",
              f"50000 wallets, {want} paise", f"{count} wallets, {total} paise")
 
 
@@ -1370,6 +1467,11 @@ def replica_query():
             fail("The replica streams, but not through a slot named reports_replica, so the primary will not keep WAL for it "
                  "when it is switched off. Build it again; pg_basebackup can make the slot itself (-C -S).",
                  "the slot reports_replica, active", "the slot is not used" if slot else "no such slot")
+        folder = r.execute("SHOW data_directory").fetchone()[0]
+        if folder.startswith("/workspace"):
+            fail("The replica runs, but its data folder is under /workspace, where all your labs together have 500 MB, and it "
+                 "grows with every change on the primary. Stop it (pg_ctl -D ... -m fast stop), move the folder with mv to "
+                 "/tmp/replica, and start it from there.", "/tmp/replica", folder)
         with connect() as c:
             c.execute("SELECT txid_current()")  # a small committed transaction, so there is new WAL to replay
             target = str(c.execute("SELECT pg_current_wal_flush_lsn()").fetchone()[0])
