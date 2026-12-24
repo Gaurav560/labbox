@@ -44,11 +44,14 @@ python3 -c 'print("Zebra" < "apple", "2" < "10")'
 True False
 ```
 
-`"Zebra"` comes before `"apple"`, because every capital letter is "smaller" than every lowercase letter in the
-computer's alphabet. That alphabet is **Unicode**, a numbered list of every character: `Z` is number 90 and `a`
-is number 97, and Python compares those numbers. And `"2" < "10"` is `False`, because as text Python compares the first characters, `"2"`
-and `"1"`, and `"1"` comes first. Numbers compare as numbers; text compares as text. Keep that in mind when
-data arrives as text.
+(In chapter 2 the double quotes stood outside and the single ones inside. Here it is the other way round, and that works
+just as well. Only the two kinds must not be the same.)
+
+`"Zebra"` comes before `"apple"`, because in the computer's alphabet all the capitals from A to Z come before all the
+small letters from a to z. That alphabet is **Unicode**, a numbered list of every character: `Z` is number 90 and `a`
+is number 97, and Python compares those numbers. And `"2" < "10"` is `False`, because as text Python compares the first
+characters, `"2"` and `"1"`, and `"1"` comes first. Numbers compare as numbers; text compares as text. Keep that in mind
+when data arrives as text.
 :::
 
 :::step{type=concept title="if and else: two paths" file="04-decisions/budget.py" line="2-10"}
@@ -129,7 +132,7 @@ Follow `spend_level(700)`:
 2. Is `700 >= 500`? Yes. Return `"medium"`. The function ends right there; the rest is never even looked at.
 
 **Python stops at the first condition that is `True`.** That is why the order matters: test the biggest
-threshold first. And `else` catches everything that matched nothing above it.
+limit first. And `else` catches everything that matched nothing above it.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -195,6 +198,8 @@ it before running, and even suggests the fix:
 ```text
 SyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?
 ```
+
+The one you want is `==`. (`:=` is a rarer sign that stores a value in the middle of a line. This course never needs it.)
 :::
 
 :::step{type=task task=grade title="Your turn: a grade from marks"}

@@ -5,7 +5,9 @@ own list.
 
 You can already answer both with a plain dictionary and a loop (chapter 9). But programs count and group things
 so often that Python ships two tools made for exactly these jobs: **Counter**, which counts, and **defaultdict**,
-which groups. Both live in the `collections` module of the standard library, so there is nothing to install.
+which groups. Both live in `collections`. That is a **module**, a file of ready-made code that you bring in with `import`.
+It belongs to the **standard library**, the big set of modules that comes with every Python, so there is nothing to
+install. (Chapter 17 is all about modules.)
 
 :::mission
 Write `top_categories`, which ranks Pocket's categories by how many expenses each has, and `names_by_category`,
@@ -23,8 +25,8 @@ for c in categories:
 ```
 
 It works, and every Python programmer has written it hundreds of times. So in January 2009, Raymond Hettinger, one
-of Python's core developers, added a class for it to the `collections` module. It shipped in Python 3.1 and 2.7.
-It is called **Counter**:
+of Python's core developers, added a tool for exactly this to the `collections` module. It shipped in Python 3.1 and
+2.7. It is called **Counter**:
 
 ```python
 from collections import Counter
@@ -199,7 +201,18 @@ very first time. Press Play to watch two food expenses go in:
 list() is called once per new key, never again for that key.
 :::
 
-Lines 19 to 23 of `month.py` do exactly this, and the last line of its output was:
+Lines 19 to 23 of `month.py` do exactly this:
+
+```python
+groups = defaultdict(list)
+groups["food"].append("lunch")
+groups["food"].append("dinner")
+groups["travel"].append("auto")
+print(dict(groups))
+```
+
+The dictionary is empty at first, and nobody made a list for food or for travel. Still, all three names found their
+place. The last line of the output was:
 
 ```text
 {'food': ['lunch', 'dinner'], 'travel': ['auto']}
@@ -258,7 +271,8 @@ We filled it with `MONTH` in the lab. Every category ended up holding every name
  'food': ['bus pass', 'lunch', 'electricity', 'auto', 'dinner', 'phone', 'movie', 'lunch', 'groceries'], ...}
 ```
 
-(We split the line in two to fit it here.) `groups["food"] is groups["travel"]` was `True`: one list, four names
+(We split the line in two to fit it here.) We also asked `groups["food"] is groups["travel"]`, and got `True`. `==` asks
+whether two lists hold the same things; `is` asks whether they are the very same list. They are: one list, four names
 for it. `defaultdict(list)` does not have this problem, because it calls `list()` again for every new key. In
 chapter 13 you meet a famous cousin of this trap, in a function's default value.
 :::

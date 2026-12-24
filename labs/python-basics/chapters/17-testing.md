@@ -194,7 +194,8 @@ something false-ish like `0` or `None`.
 
 :::step{type=task task=edge_tests title="Your turn: pin down the boundary"}
 Open `budget.py`: `over_budget(spent, budget)` is correct. In `test_budget.py`, write tests that pin down its
-boundary.
+boundary. One function for each side of the boundary is the best habit: when one of them fails, its name tells you which
+side broke. (**Check** also accepts one function that looks at both sides.)
 
 Your tests must pass on the correct `budget.py`, and fail on both broken versions LabBox plants:
 

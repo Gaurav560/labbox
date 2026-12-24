@@ -26,7 +26,7 @@
    "topic": "Variables, numbers, arithmetic, converting types and formatting with f-strings",
    "before": "covered",
    "now": "covered",
-   "where": "03-numbers-and-text.md: Variables: names for values; Two kinds of numbers, and five ways to divide; Text is different from numbers; Worked example: numbers that look right",
+   "where": "03-numbers-and-text.md: Variables: names for values; Two kinds of numbers, and three ways to divide; Text is different from numbers; Worked example: numbers that look right",
    "why": ""
   },
   {

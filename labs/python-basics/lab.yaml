@@ -245,7 +245,7 @@ chapters:
       - id: clean_name
         title: "text_tools.py: tidy up a name"
         hints:
-          - "split() with no argument splits on any run of spaces and drops the empty pieces."
+          - "split() with no argument cuts at every gap, however many spaces or tabs it has, and drops the empty pieces."
           - "Join the pieces back with a single space between them."
           - "title() makes the first letter of each word a capital and the rest small."
         examples:
@@ -253,6 +253,9 @@ chapters:
           gives: "\"Riya Sharma\""
         - call: "clean_name(\"ARJUN\")"
           gives: "\"Arjun\""
+        - call: "clean_name(\"meera\\tnair\")"
+          gives: "\"Meera Nair\""
+          note: "\\t is a tab"
   - id: 06-lists
     title: Lists
     file: chapters/08-lists.md

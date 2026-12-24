@@ -36,7 +36,9 @@ word[::-1]     # "asomaS": the whole string, backwards
 ```
 
 A **slice** `[start:stop]` gives a new string from `start` up to, but not including, `stop`, just like
-`range`. Leave out a side and it goes to the edge.
+`range`. Leave out a side and it goes to the edge. A third number, after a second colon, is the **step**:
+`word[::2]` takes every second character (`"Sms"`), and in the last line above, `-1` walks from the end to the
+beginning.
 
 :::picture{name="beads-on-string"}
 A string is beads on a thread: each bead a character, each with its place in the row.
@@ -59,8 +61,21 @@ Six characters have the positions 0 to 5. Position 6 does not exist, so Python s
 
 :::step{type=try title="Tidy a receipt line, one method at a time" file="07-strings/receipt.py" line="2-9"}
 Strings come with built-in tools called **methods**: functions that belong to a value and work on it. You call
-a method with a dot after the value: `line.strip()` means "strip, applied to `line`". Open `receipt.py` and run
-it:
+a method with a dot after the value: `line.strip()` means "strip, applied to `line`". Open `receipt.py`:
+
+```python
+line = "   PANEER roll x2   "
+
+print(repr(line))
+print(repr(line.strip()))
+print(line.strip().lower())
+print(line.strip().title())
+print(line.split())
+print(len(line), len(line.strip()))
+```
+
+`line.strip().lower()` has two dots. Python works from left to right: it strips the line first, and then it makes all
+the letters small. Now run the file:
 
 ```bash run
 cd /workspace/07-strings && python3 receipt.py
@@ -81,7 +96,7 @@ Paneer Roll X2
 |---|---|---|
 | `.strip()` | removes spaces at both ends | `'PANEER roll x2'` |
 | `.lower()` | all small letters | `paneer roll x2` |
-| `.title()` | a capital at the start of each word | `Paneer Roll X2` |
+| `.title()` | a capital at the start of each word, small letters after it | `Paneer Roll X2` |
 | `.split()` | cuts into a list of words | `['PANEER', 'roll', 'x2']` |
 
 Two more you will use, not in the file: `.upper()` makes all capital letters (`"paneer roll".upper()` is
@@ -175,11 +190,14 @@ first.
 So a classic way to fix messy spacing is to take the text apart with `split()` (which throws the extra spaces
 away), then put it back with `" ".join(...)`, one space between each word.
 
-Two more tools you will reach for:
+A few more tools you will reach for:
 
 - `"Roll" in "Paneer Roll"` is `True`: `in` asks whether one string appears inside another. It is
   case-sensitive, so `"roll" in "Paneer Roll"` is `False`. Compare lowered text when case should not matter:
   `"roll" == "Roll".lower()` is `True`.
+- `"receipt.txt".endswith(".txt")` is `True`: `.endswith(...)` looks only at the end of a string, and
+  `.startswith(...)` only at its beginning. `.count(...)` says how often a piece appears: `"Paneer Roll".count("l")` is
+  `2`.
 - f-strings can line text up in columns: `f"{'rice':<8}|{15:>5}|"` gives `rice    |   15|`. `<8` makes the piece 8
   characters wide with the text at the left and the spaces after it. `>5` makes it 5 wide with the text at the right
   and the spaces before it. Receipts love this: names on the left, prices on the right.
@@ -191,6 +209,9 @@ up: no spaces at the ends, exactly one space between words, and each word starti
 
 `clean_name("  riya   SHARMA ")` gives `"Riya Sharma"`, `clean_name("ARJUN")` gives `"Arjun"`, and a name
 that is only spaces gives `""`.
+
+A name that was copied from a table can have a tab in it (`\t`, as in the first task). That is a gap between two words
+like any other, and it becomes one space: `clean_name("meera\tnair")` gives `"Meera Nair"`.
 
 Think of it as three moves: take the words apart, glue them back with single spaces, then fix the capitals.
 Each move is a method you have met, and you can chain them on one line.

@@ -43,7 +43,24 @@ A dictionary is a phone book: you look up a name (the key) and find the number (
 :::
 
 :::step{type=try title="A price list" file="09-dictionaries/prices.py" line="2-13"}
-Open `prices.py` and run it:
+Open `prices.py`:
+
+```python
+prices = {"jelly": 15, "samosa": 20, "cookie": 30}
+
+print(prices["jelly"])
+prices["vada"] = 25
+prices["jelly"] = 18
+print(prices)
+
+for item, price in prices.items():
+    print(f"{item:<8} ₹{price}")
+
+print(prices.get("cake", 0))
+print(prices["cake"])
+```
+
+There is no cake in this list. What will the last two lines do? Guess, then run it:
 
 ```bash run
 cd /workspace/09-dictionaries && python3 prices.py
@@ -65,9 +82,10 @@ KeyError: 'cake'
 ```
 
 Read it top to bottom. Jelly cost 15, then the price list grew a `vada` and jelly went up to 18. The loop printed a
-neat menu (the `<8` from chapter 7 lines up the names). `prices.get("cake", 0)` gave `0`. And the last line
-crashed: asking for a key that does not exist with square brackets raises a **KeyError**, which names the
-missing key. Which brings us to the most useful method of all.
+neat menu (the `<8` from chapter 7 lines up the names, and the next step explains `.items()`). `prices.get("cake", 0)`
+gave `0`. And the last line crashed: when you ask for a key that does not exist with square brackets, Python stops with
+a **KeyError**, which names the missing key. (Programmers say that Python *raises* an error. You will read that word
+often from now on.) Which brings us to the most useful method of all.
 :::
 
 :::step{type=concept title="get, in, and looping over pairs"}
@@ -91,6 +109,9 @@ for item, price in prices.items():
 
 There are also `.keys()` and `.values()` when you only need one side. And since Python 3.7, a dictionary
 remembers the **order** you added things in, so your loops come out in a predictable order.
+
+And when something has to go? `del prices["vada"]` takes the pair out, the key and its value. For a key that is not
+there, `del` stops with a `KeyError` as well.
 :::
 
 :::step{type=example title="Worked example: counting with a dictionary"}

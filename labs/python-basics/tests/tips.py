@@ -4,6 +4,7 @@ code before it names a reason, because "it needs a return" or "you used //" is n
 A message is one paragraph in the app: line breaks in it are lost. Texts of several lines belong in expected and actual, and
 a whole traceback in the output."""
 import ast
+import builtins
 import importlib.util
 import inspect
 import os
@@ -24,6 +25,7 @@ class NeverEnds(BaseException):
 
 CRASH = (Exception, SystemExit, NeverEnds)  # SystemExit: a learner's exit() or sys.exit() would end the whole check
 IN_PLACE = ("sort", "reverse", "append", "extend", "add", "update", "remove", "insert")
+OF_A_TEXT = ("strip", "lower", "upper", "title", "capitalize", "replace", "split", "isalpha")  # methods that a list does not have
 
 
 def an(word: str) -> str:
@@ -40,7 +42,7 @@ def python_says(e: BaseException) -> str:
     """What the terminal says about this error, on its last line, with Python's own hint (Did you mean: 'total'?)."""
     if isinstance(e, NeverEnds):
         return f"{MARK}{e}{MARK}"
-    return sentence(traceback.format_exception(e)[-1].splitlines()[0])
+    return sentence(traceback.format_exception(e)[-1].splitlines()[0].replace(W, "/workspace"))
 
 
 # ---------- a loop that never ends ----------
@@ -205,13 +207,91 @@ def broad_tip(broad: str, better: str) -> str:
 
 
 def in_place_slip(fn) -> str:
-    """The tip for `return x.sort()` and `x = x.append(...)`, or an empty text when the function does neither."""
-    for node in nodes(fn, ast.Return, ast.Assign):
+    """The tip for `return x.sort()`, `x = x.append(...)` and `x.sort()[:2]`, or an empty text when the function does none of them."""
+    for node in nodes(fn, ast.Return, ast.Assign, ast.Subscript, ast.Attribute):
         name = getattr(node.value.func, "attr", "") if isinstance(node.value, ast.Call) else ""
         if name in IN_PLACE:
-            better = ("Use sorted(...) instead: it gives back a new, sorted list." if name == "sort"
-                      else f"Write .{name}(...) on a line of its own, without = or return in front of it.")
+            better = {"sort": "Use sorted(...) instead: it gives back a new, sorted list.",
+                      "reverse": "sorted(..., reverse=True) gives back a new list, the biggest first."}.get(
+                          name, f"Write .{name}(...) on a line of its own, without = or return in front of it.")
             return f".{name}() changes the value itself and gives back None. {better}"
+    return ""
+
+
+def starts_again(fn) -> str:
+    """The tip for a list or a dictionary that is made anew on every lap, or an empty text."""
+    for a in in_loop(fn, ast.Assign):
+        what = "list" if isinstance(a.value, ast.List) and not a.value.elts else (
+            "dictionary" if isinstance(a.value, ast.Dict) and not a.value.keys else "")
+        if what and isinstance(a.targets[0], ast.Name):
+            return f"Your {what} starts empty again on every lap: make it once, before the loop."
+    return ""
+
+
+def without_brackets(fn, name: str) -> str:
+    """The tip for `if ch.isalpha:`, or an empty text when the method is called, or not there at all."""
+    used = [n for n in nodes(fn, ast.Attribute) if n.attr == name]
+    return (f".{name} stands there without its brackets. The name alone does nothing: .{name}() asks the question."
+            if used and not called(fn, name) else "")
+
+
+def thrown_away(fn) -> str:
+    """The tip for a line such as `text.lower()`, whose new text nobody keeps, or an empty text."""
+    for n in nodes(fn, ast.Expr):
+        name = getattr(n.value.func, "attr", "") if isinstance(n.value, ast.Call) else ""
+        if name in OF_A_TEXT:
+            return (f"The line with .{name}() alone changes nothing. A text never changes: the method gives back a new one, and you have to "
+                    "keep it, or use it right there.")
+    return ""
+
+
+def not_called(got) -> str:
+    """The tip for an answer that is a function, because its brackets are missing, or an empty text."""
+    return "That is the function itself, not its answer. Brackets behind its name call it." if callable(got) else ""
+
+
+def plain_words(e: BaseException, fn=None) -> str:
+    """What to do about an error whose message a beginner cannot read, for the slips that are behind it again and again. An empty
+    text for all the others."""
+    said = str(e)
+    kind, name = (re.findall(r"'(\w+)' object has no attribute '(\w+)'", said) or [("", "")])[0]
+    two_names = any(isinstance(loop.target, ast.Tuple) and getattr(loop.iter, "id", "") == "expenses" for loop in nodes(fn, ast.For))
+    if "NoneType" in said and in_place_slip(fn):
+        return in_place_slip(fn)
+    if "builtin_function_or_method" in said or "'method'" in said:
+        bare = [n.attr for n in nodes(fn, ast.Attribute) if not called(fn, n.attr)]
+        return (f".{bare[0]} stands there without its brackets. The name alone does nothing: .{bare[0]}() does the work." if bare else
+                "The name of a function stands there without its brackets. The name alone does nothing.")
+    if "empty separator" in said:
+        return "Between those quotes there is nothing to cut at. Leave the brackets of split empty: then it cuts at every gap."
+    if "'list' object cannot be interpreted as an integer" in said and called(fn, "range"):
+        return "range counts up to a number, and this is a whole list. Go through the list itself, without range."
+    if kind == "list" and name == "join":
+        return "join belongs to the glue, and the glue is a text: it stands in front of the dot, and the list goes between the brackets."
+    if kind == "list" and name in OF_A_TEXT:
+        return (f"What you have there is a list, and .{name}() works on a text."
+                + (" split() gave you that list: put its words back together first, or go through them one by one." if called(fn, "split") else ""))
+    if "can only concatenate list" in said:
+        return "+ joins one list to another, and this is a single thing. .append(...) puts a single thing at the end."
+    if kind == "list" and name == "add":
+        return "A list has append. add does the same for a set."
+    if kind == "list" and name == "items":
+        return ("What you have there is a list, and .items() belongs to a dictionary. Go through the list itself: every lap gives you one "
+                "thing out of it.")
+    if kind == "dict" and name in ("name", "category", "amount"):
+        return f"The values of a dictionary are read with square brackets and the key in quotes, as in e[\"{name}\"]. A dot does not find them."
+    if type(e) is NameError and getattr(e, "name", "") in ("name", "category", "amount"):
+        return f"Without quotes, {e.name} is a variable, and there is none. The key of a dictionary is a text, so it needs its quotes."
+    if two_names and isinstance(e, (TypeError, ValueError)):
+        return ("Every lap gives you one whole expense, and that is a dictionary. Two names in the for line take its keys apart, not its "
+                "values. Give the loop one name, and read the values by their keys.")
+    if "NoneType" in said and "operand" in said and any(len(c.args) == 1 for c in called(fn, "get")):
+        return "get gives None for a key that is not there yet, and None cannot be added to. Give get a second value: the number to start from."
+    if isinstance(e, UnboundLocalError):
+        own = (re.findall(r"'(\w+)'", said) or ["This name"])[0]
+        return (f"{own} is also the name of a tool that comes with Python, and inside this function your variable hides it. Give the variable "
+                "another name." if own in dir(builtins) else
+                f"{own} has no value yet when the function needs it for the first time. Give it one at the top, before the loop if there is one.")
     return ""
 
 
@@ -242,9 +322,11 @@ def none_tip(fn) -> str:
 
 
 def text_tip(got, expected) -> str:
-    """The tip for '100.0' and 'True' where the task wants 100.0 and True, or an empty text."""
-    if not isinstance(got, str) or isinstance(expected, str) or expected is None:
+    """The tip for '100.0', 'True' and 'None' where the task wants 100.0, True and None, or an empty text."""
+    if not isinstance(got, str) or isinstance(expected, str):
         return ""
+    if expected is None:
+        return "With quotes it is text. None is a value of its own, and it stands without quotes." if got.lower() == "none" else ""
     if isinstance(expected, bool):
         return (f"With quotes it is text. Give back {expected} without quotes: that is one of Python's two answers to a "
                 "yes-or-no question.") if got.lower() == str(expected).lower() else ""

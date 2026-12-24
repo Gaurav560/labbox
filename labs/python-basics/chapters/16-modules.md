@@ -28,9 +28,21 @@ format_price(120)                # bring the name in directly
 The first keeps it obvious where each name comes from; the second is shorter. Both are everywhere in real code.
 You have used the first style since chapter 15: `import csv`, then `csv.DictReader`.
 
-Open `tracker.py`. Right now `format_price` is defined inside it. That works, but every other program that wants
-to show money would have to copy it. Copies drift apart: someone fixes a bug in one copy and the others stay
-broken. A module is the cure: one definition, imported wherever it is needed.
+Open `tracker.py`. Right now `format_price` is defined inside it:
+
+```python
+def format_price(amount):
+    return f"₹{amount:,.2f}"
+
+
+spent = [120, 45.5, 1250]
+for amount in spent:
+    print(format_price(amount), "=", round(amount * 100), "paise")
+```
+
+That works, but every other program that wants to show money would have to copy the function. Copies drift apart:
+someone fixes a bug in one copy and the others stay broken. A module is the cure: one definition, imported wherever it
+is needed.
 
 Run it to see what it prints today:
 

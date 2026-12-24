@@ -810,6 +810,209 @@
    "now": "A line in the recap for each of them. The description names JSON, dates, patterns and asking a web server. Minutes raised where a step was added (905 in all).",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, read_totals (SAMPLE, stopped_early)",
+   "was": "break instead of continue, and one try around the whole loop, both passed: in every test file the bad rows came last",
+   "now": "a good row (fun 25) stands after the bad ones; the message names break, the try around the loop, or a return inside it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, read_totals (new file with a refund); chapters/14-files.md, task read_totals",
+   "was": "a test with isdigit that throws refunds (-50) away passed",
+   "now": "a file with a refund is read too; the task text says that a refund is a number like any other, and the slips name break and the try around the loop",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, count_letters",
+   "was": "counts[ch.lower()] = counts.get(ch, 0) + 1 passed, though it gives 1 for \"aA\"",
+   "now": "\"aA\" is tried as well, with a message about the two places",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, clean_name",
+   "was": "an answer that knows only one or two words passed",
+   "now": "a name of three words is tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-strings.md, task clean_name; lab.yaml (hint, example); tests/check.py",
+   "was": "the check wanted a tab turned into one space; the task did not say so, and a right answer with strip, replace and title was refused without a word about it",
+   "now": "the task says it with an example, the task card shows it, and the message explains \\t",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, count_letters (run_cases)",
+   "was": "a Counter was refused (\"give back a dict, not a Counter\"), though it is a dictionary, as chapter 12 itself says",
+   "now": "every kind of dictionary is accepted; a Counter gets a praise of its own",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/checks.py, edge_tests; chapters/17-testing.md, task edge_tests",
+   "was": "one test function that checks both sides of the boundary was refused (\"at least 2 test functions\"), though only the first task asks for two",
+   "now": "accepted when it catches both planted bugs; lesson and praise say why one function for each side is nicer",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/checks.py, names_by_category",
+   "was": "appending the whole expense made the check itself crash, and it told the learner that his code had crashed",
+   "now": "the lists are compared safely; the message says that only the names belong there",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/checks.py, names_by_category",
+   "was": "groups[category] = name, a lost second lunch, category and name swapped, return in the loop: a message about sorting, or none",
+   "now": "one sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/checks.py, top_categories",
+   "was": "sorted(counts) without .items(): \"bad operand type for unary -\" and nothing else; MONTH used inside the function: \"The numbers are not counts\" and a call that nobody could type",
+   "now": "both are named in plain words",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, add_item",
+   "was": "return basket.append(item), or no return: \"the calls share one basket ... use None as the default\", which the learner had done",
+   "now": "looks at None first and says that the basket has to come back; None has no append is explained too",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, total",
+   "was": "sum(*prices), forgotten brackets around 1 - discount / 100, 1 - discount: no help",
+   "now": "one sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, top_n",
+   "was": "numbers.sort() stored and sliced: \"'NoneType' object is not subscriptable\"; IndexError without the call",
+   "now": "says that .sort() and .reverse() give back None; the call is shown; [n] for [:n] and sorted(numbers[:n]) are named",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, remove_duplicates",
+   "was": "spoke of a set to a learner who had none (items taken out during the loop); no help for `not in items`",
+   "now": "each cause has its own sentence",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, save_lines",
+   "was": "one general sentence for every slip, and io.UnsupportedOperation without a word",
+   "now": "names the missing mode, \"a\", open inside the loop, a fixed file name, a missing or wrong \\n, write after the with block, a list given to write",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, read_totals",
+   "was": "\"Skip a row whose amount is missing\" for a forgotten float(...) and for a wrong column name",
+   "now": "the right reason for both, and for a fixed file name",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/checks.py, money_module and median_spend",
+   "was": "tracker.py copied whole into money.py: \"its output changed\"; import money.py, money.format_price after from money import, moneys.py: Python's words or none",
+   "now": "each is named: what prints, which import goes with which call, no .py in an import, the file that is there",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/checks.py, first_tests and edge_tests",
+   "was": "two tests with one name: \"pytest found 1\"; assert (a, b) and assert a, b: \"Add a test that fails on it\"",
+   "now": "all three are explained",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/checks.py, format_price, average, grade, leap_year, count_above, first_negative",
+   "was": "a forgotten f sent the learner to .2f; `marks < 0 and marks > 100` was told to check for invalid marks first, which it did; total not divided, year % 4 alone, / for %, True or a list for the refund: no help",
+   "now": "one sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/tips.py, plain_words (new, used by the checks of the whole lab)",
+   "was": "\"Run it in the terminal to see the line\" for NoneType, builtin_function_or_method, 'list' object has no attribute 'join', a key without quotes, e.category, two names in the for line, UnboundLocalError, a variable called sum",
+   "now": "each of these messages of Python is said in plain words",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-lists.md, step A list keeps many values in order",
+   "was": "\"Everything you learned about strings in chapter 7 works on lists too\"",
+   "now": "len, positions, slices and in do; the text methods do not, with the real error of cart.upper()",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-decisions.md, step Questions with yes-or-no answers",
+   "was": "every capital letter is smaller than every lowercase letter (not true for É)",
+   "now": "the capitals A to Z come before the small letters a to z; also a word on the quotes that changed places",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-numbers-and-text.md, step title",
+   "was": "five ways to divide (the lesson has three)",
+   "now": "three ways to divide",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-numbers-and-text.md, Guess first and See the surprise",
+   "was": "asked for 0.1 + 0.2, which the story had just answered; round \"is exactly what you want for money on a screen\", and shows 0.3",
+   "now": "asks for 0.1 + 0.2 == 0.3; the run shows both comparisons (captured), and says where 0.30 comes from",
+   "kind": "quiz"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-numbers-and-text.md, formats, 1.5e-05, the average of an empty list, the decimal module",
+   "was": "a note ',:' that looked like something to type; unexplained words",
+   "now": "explained in words; the mention of another course is gone",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07, 08, 09, 14, 16: receipt.py, cart.py, prices.py, diary.py, tracker.py",
+   "was": "files that were run and discussed, but never shown; reading a text file had no code at all",
+   "now": "each step shows the file's code",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11b-counting-and-grouping.md",
+   "was": "module, standard library, class and `is` used without a word; the defaultdict lines of month.py never shown",
+   "now": "explained in place, lines 19 to 23 are shown",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/12-functions-in-depth.md, step Where do names live?",
+   "was": "nothing about UnboundLocalError, the first error everybody meets there",
+   "now": "the learner makes it happen, reads it and learns the way out (captured)",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-strings.md, 08-lists.md, 09-dictionaries.md, 04-decisions.md",
+   "was": "[::-1] without the step, title() without its small letters, no way to remove a pair or an item at a position, raises, count, := and threshold unexplained",
+   "now": "one sentence for each; endswith, startswith, count and del are new",
+   "kind": "other"
   }
  ],
  "round2": [
@@ -1129,6 +1332,16 @@
    "where": "labs/python-basics/Dockerfile",
    "what": "Python stays 3.12.3 (current: 3.15).",
    "why": "On purpose, as the brief says, and the lessons say so. In round 2 the finished code of 19 chapters was run against the checks on Python 3.15.3: 39 of 39 tasks pass (chapter 18 needs pytest, which that image does not have)."
+  },
+  {
+   "where": "tests/checks.py, average",
+   "what": "statistics.mean on whole numbers gives the int 100 and is refused for 100.0",
+   "why": "right as it is: the task text says 100.0, the message says to give back a float, and the lesson explains why / gives one"
+  },
+  {
+   "where": "tests/checks.py, by_amount, and the tasks of the nine chapters that are not mine",
+   "what": "some of their messages still end with \"Run it in the terminal to see the line\"",
+   "why": "not my chapters; those that use the common functions already speak plainly through plain_words in tips.py"
   }
  ],
  "report_was_wrong": [],
@@ -1179,5 +1392,13 @@
   "Round 2: ten steps for the coordinator's eight points. while was only moved out of Go deeper, and Pocket on your own computer takes the place of a Go deeper step that was joined with another, so eight are additional. Steps for each chapter, 1 to 20: 17, 16, 17, 15, 16, 15, 14, 15, 14, 15, 15, 14, 14, 15, 15, 15, 16, 13, 15, 15.",
   "Round 2: a learner whose answer passed before may see a red check now, for a bare except or except Exception (chapter 14), for sys.argv by hand or a try round everything (chapter 19), and for largest = 0 or a missing sorted (chapters 10 and 16). The task text or the lesson asks for each of them.",
   "Round 2: input() stays in chapter 3, step 10 (coordinator's point 2): numbers and text come first, because the answer is text that has to become a number. The loop that asks again and again is in chapter 5."
- ]
+ ],
+ "tests_round_3": {
+  "python-basics": {
+   "validate": "✓ python-basics, 1 of 1 labs valid",
+   "test_lab": "✓ python-basics: starter fails every task, solution passes every task (my 11 chapters, after the last change; all 20 chapters green before it)",
+   "cmds": "70 commands; to look at 0; lost folder 0; shown output lines matched 120/131 = 92%. The five that differ: ask.py and till.py wait for typing (typed by hand in a real terminal: the same output), the bold name in help(), a receipt picked at random, and the line width of pytest",
+   "answers_tried_by_hand": "496 answers to the 22 tasks in the lab's image against the final checks: 54 files with right answers (2 tasks each) and 194 with beginner mistakes; every right one passes except statistics.mean with an int (see not_fixed) and the name with a tab, which the task now describes; no wrong one passes. My own answers of part 1 pass. Chapters 7, 9, 15 and 18 also with a real machine and Check. Starter and solution as test_lab"
+  }
+ }
 }

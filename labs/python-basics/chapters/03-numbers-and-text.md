@@ -75,14 +75,15 @@ changed, yet both lines changed, because everything after it was worked out from
 power of names. (Now put the `15.5` back: the next step takes a closer look at it. No check reads `today.py`.)
 :::
 
-:::step{type=concept title="Two kinds of numbers, and five ways to divide"}
+:::step{type=concept title="Two kinds of numbers, and three ways to divide"}
 Look closely at the numbers in `today.py`. `120` has no decimal point; `15.5` has one. To Python these are two
 different **types** of number:
 
 - `int` (integer): whole numbers like `120`, `0`, `-7`.
 - `float` (floating-point): numbers with a decimal point like `15.5`, `2.0`, `0.1`. The name comes from how they
   are stored: a set of digits plus a note of where the decimal point goes, so the point can "float" to any place.
-  That is how one type can hold both `0.000015` and `15000000.0`.
+  That is how one type can hold both `0.000015` and `15000000.0`. (Python prints the first one in a short form,
+  `1.5e-05`. Read it as "1.5, with the point moved five places to the left".)
 
 You can always ask Python what type something is with `type(...)`. It answers `<class 'int'>`,
 `<class 'float'>`, or for text, `<class 'str'>`.
@@ -111,13 +112,14 @@ different order: `(2 + 3) * 4` is `20`.
 
 :::step{type=predict title="Guess first"}
 :::question
-What does `print(0.1 + 0.2)` show?
+In Python, `0.1 + 0.2` gives `0.30000000000000004`. So what does `print(0.1 + 0.2 == 0.3)` show?
 :::
+- [ ] `True`
 - [ ] `0.3`
-- [x] `0.30000000000000004`
-- [ ] `0.3000`
+- [x] `False`
 - [ ] An error
 :::explain
+`==` asks whether both sides are exactly equal, and they are not: the left side is a tiny bit bigger. Here is why.
 Floats are stored in binary (ones and zeros), and most decimal fractions, like 0.1, cannot be written exactly
 in binary, just as 1/3 cannot be written exactly in decimal (0.3333...). So Python stores the nearest binary
 number it can, which is a tiny bit off, and the tiny leftovers show up when you add. It happens in almost every
@@ -130,11 +132,18 @@ IEEE 754).
 See it for real:
 
 ```bash run
-python3 -c "print(0.1 + 0.2); print(round(0.1 + 0.2, 2))"
+python3 -c "print(0.1 + 0.2, 0.1 + 0.2 == 0.3); print(round(0.1 + 0.2, 2), round(0.1 + 0.2, 2) == 0.3)"
 ```
 
-The first line shows `0.30000000000000004`. The second shows `0.3`: `round(value, 2)` rounds to two digits
-after the point, which is exactly what you want for money on a screen.
+```text
+0.30000000000000004 False
+0.3 True
+```
+
+The first line is the sum as Python keeps it, with the leftover at its end, and so it is not equal to `0.3`. In the
+second line `round(value, 2)` rounds to two digits after the point. The leftover is gone, and now the two are equal. So
+whenever floats were added, round before you compare them or show them. (A price on a screen should show both digits,
+`0.30`. That is the job of the second task in this chapter.)
 
 Now try the division family yourself:
 
@@ -184,7 +193,7 @@ cd /workspace/03-numbers-and-text && python3 -c "from numbers_text import averag
 ```
 
 Then press **Check**. The check also tries a list with one amount, `[100]` (answer `100.0`), and `[0, 0]`
-(answer `0.0`).
+(answer `0.0`). It never tries an empty list: what the average of nothing should be is a question for chapter 6.
 
 The usual slips (we tried them on `[1, 2, 2]`):
 
@@ -195,7 +204,8 @@ The usual slips (we tried them on `[1, 2, 2]`):
 :::
 
 :::step{type=concept title="Text is different from numbers"}
-Text in Python is a **string** (type `str`), and strings have their own rules. Try to predict each answer:
+Text in Python is a **string** (type `str`), and strings have their own rules. Cover the right side of this box with
+your hand, and try to predict each answer:
 
 ```python
 "5" + "5"      # "55"   + joins two strings
@@ -283,10 +293,14 @@ f-strings can do more than drop a value in. After the value, inside the braces, 
 
 ```python
 distance = 12345.678
-f"{distance:.2f} km"      # "12345.68 km"   .2f: exactly 2 decimals
-f"{distance:,} km"        # "12,345.678 km" ,: a comma between thousands
-f"{distance:,.2f} km"     # "12,345.68 km"  both
+f"{distance:.2f} km"     # "12345.68 km"
+f"{distance:,} km"       # "12,345.678 km"
+f"{distance:,.2f} km"    # "12,345.68 km"
 ```
+
+1. `.2f` asks for exactly two decimals.
+2. A comma alone puts a comma between the thousands, and leaves the decimals as they are.
+3. `,.2f` does both.
 
 Read `,.2f` from left to right: `,` adds thousands separators, `.2` means two digits after the point, and `f`
 means "show it as a float". Formatting also rounds: `f"{5:.2f}"` gives `"5.00"`, and big numbers like
@@ -370,9 +384,9 @@ rounding errors do not all pile up in one direction.
 **What real money apps do.** Programs that look after real money avoid floats for it. Two common ways:
 
 - Store **whole paise** as an `int`: ₹1,250.50 is `125050` paise (100 paise make a rupee). Python's integers are
-  always exact, however big they get. (The Spring Boot course on LabBox stores prices exactly this way.)
-- Use Python's `decimal` module, which does decimal maths the way you do on paper: `Decimal("0.1") +
-  Decimal("0.2")` is exactly `Decimal("0.3")`.
+  always exact, however big they get. (In chapter 17 you write `to_paise`, which turns an amount into whole paise.)
+- Use `decimal`. It is a module, a set of extra tools that comes with Python (chapter 17), and it does decimal maths the
+  way you do on paper: `Decimal("0.1") + Decimal("0.2")` is exactly `Decimal("0.3")`.
 
 Pocket uses floats to keep things simple while you learn, and rounds when it shows amounts. You now know why
 that is fine for a personal tracker and not for a bank.

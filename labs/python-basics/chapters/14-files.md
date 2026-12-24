@@ -47,7 +47,22 @@ A text file is a stack of lines: you can write them in, add more at the end, and
 :::
 
 :::step{type=try title="Pocket's diary" file="14-files/diary.py" line="2-11"}
-Open `diary.py` and run it:
+Open `diary.py`. It opens the same file three times: to write, to add a line, and to read.
+
+```python
+with open("diary.txt", "w") as f:
+    f.write("jelly 15\n")
+    f.write("bus 30\n")
+
+with open("diary.txt", "a") as f:
+    f.write("lunch 120\n")
+
+with open("diary.txt") as f:
+    for line in f:
+        print(line.strip().split())
+```
+
+The last part is how you **read** a text file: a `for` loop over the open file gives you one line per lap. Run it:
 
 ```bash run
 cd /workspace/14-files && python3 diary.py
@@ -64,8 +79,9 @@ program **again**. Do you get six lines now? No, the same three. The `"w"` at th
 time; only the `"a"` part adds. Change the first `"w"` to `"a"`, run it twice, and watch the diary grow. (You can leave
 it like that: no check reads `diary.py`.)
 
-Reading a file line by line with `for line in f:` gives each line **with** its `"\n"` at the end, which is why the
-program uses `line.strip()` before `split()`.
+One thing to know about reading: `for line in f:` gives you each line **with** its `"\n"` at the end. If you print it as
+it is, an empty line follows each one. `line.strip()` takes the `"\n"` off, together with any spaces around the text.
+(When you want the whole file at once, `f.read()` gives it to you as one long string.)
 :::
 
 :::step{type=example title="Worked example: write a list, one item per line"}
@@ -118,7 +134,7 @@ The usual slips: forgetting `"\n"`, so the file holds one long line, `food: 200.
 `"a"`, so running it twice doubles the lines; or returning nothing, so the caller gets `None` instead of the count.
 :::
 
-:::step{type=concept title="CSV: a table in a text file" file="14-files/expenses.csv" line="1-6"}
+:::step{type=concept title="CSV: a table in a text file" file="14-files/expenses.csv" line="1-5"}
 Open `expenses.csv`. It is a whole month of Pocket's spending:
 
 ```text
@@ -178,9 +194,10 @@ In `file_tools.py`, make `read_totals(path)` read a CSV file with the columns `d
 a dictionary of the total amount per category, each rounded to 2 decimals.
 
 - Use `csv.DictReader`, so quoted values with commas work.
-- Skip any row whose amount is missing or not a number. You have the tools for that: put the conversion under `try`
-  (chapter 14), and under `except` leave the row with `continue` (chapter 5). A category with nothing but such rows is not
-  in the answer at all.
+- Skip any row whose amount is missing or not a number, and go on with the next one. You have the tools for that: put
+  the conversion under `try` (chapter 14), and under `except` leave the row with `continue` (chapter 5). A category with
+  nothing but such rows is not in the answer at all.
+- A refund, such as `-50`, is a number like any other (chapter 5): it is added up with the rest.
 - With the month in `expenses.csv`: `read_totals("expenses.csv")["rent"]` is `18000.0`, and `["shopping"]` is
   `4095.0`. A file with only the header line gives `{}`.
 
@@ -196,8 +213,9 @@ under `''`, and the check does not mind. Deciding what a program *should* do wit
 capstone in chapter 20.
 
 The usual slips: splitting lines by hand (the check also reads a file where the category is `"snacks, jelly"`, in
-quotes); and forgetting to round. Totals of decimals pick up chapter 3's tiny leftovers: we added 0.1, 0.2 and 0.3
-and got `0.6000000000000001`.
+quotes); one `try` around the whole loop, or `break` instead of `continue`, so that the reading ends at the first bad
+row and everything below it is lost; and forgetting to round. Totals of decimals pick up chapter 3's tiny leftovers: we
+added 0.1, 0.2 and 0.3 and got `0.6000000000000001`.
 
 Which errors to catch? In this file both bad amounts are text (`""` and `"abc"`), so `float(...)` raises
 `ValueError`. A row cut short, like `2026-03-20,food` with no amount column at all, gives `None` for the amount,

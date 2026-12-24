@@ -30,7 +30,8 @@ mixed = ["rice", 15, True]      # allowed, but rarely a good idea
 empty = []
 ```
 
-Everything you learned about strings in chapter 7 works on lists too, because both are **sequences**:
+Strings and lists are both **sequences**: things in a fixed order, each with a position. So `len`, positions, slices
+and `in`, which you learned for strings in chapter 7, work on lists in the same way:
 
 ```python
 len(cart)        # 3
@@ -40,7 +41,11 @@ cart[1:3]        # ["mint", "bread"]: a slice is a new list
 "rice" in cart   # True
 ```
 
-But there is one big difference. Strings never change. Lists **can**: you can add, remove and replace items in
+The methods are another matter. `.upper()`, `.strip()` and `.split()` belong to texts, and a list does not have them:
+`cart.upper()` stops with `AttributeError: 'list' object has no attribute 'upper'`. A list has methods of its own, and
+you meet them in a moment.
+
+And there is one big difference. Strings never change. Lists **can**: you can add, remove and replace items in
 the same list. Programmers say lists are **mutable**.
 
 :::picture{name="egg-box"}
@@ -49,7 +54,23 @@ A list is like an egg box: numbered slots in a row, and you can take out or put 
 :::
 
 :::step{type=try title="Fill a cart" file="08-lists/cart.py" line="2-12"}
-Open `cart.py` and run it:
+Open `cart.py`. It changes one cart, and looks at it after every change:
+
+```python
+cart = ["rice", "mint", "bread"]
+print(cart, len(cart))
+
+cart.append("eggs")
+print(cart)
+
+cart.remove("mint")
+print(cart)
+
+print(cart[0], cart[-1], cart[1:3])
+print("rice" in cart, "salt" in cart)
+```
+
+What do you think is in the cart at the end? Run it:
 
 ```bash run
 cd /workspace/08-lists && python3 cart.py
@@ -79,6 +100,7 @@ Here are the tools you will use every day. All of them change the list in place:
 | `cart.insert(0, "salt")` | adds at a position | `["salt", "rice", "mint"]` |
 | `cart.remove("rice")` | removes the first match | `["mint"]` |
 | `cart.pop()` | removes the last and gives it back | `["rice"]`, and gives back `"mint"` |
+| `del cart[0]` | removes the item at a position | `["mint"]` |
 | `cart[0] = "cookie"` | replaces one item | `["cookie", "mint"]` |
 | `cart.extend(["jam", "salt"])` | adds several | `["rice", "mint", "jam", "salt"]` |
 
@@ -125,7 +147,8 @@ In the loop above, the test is `if amount > 500`. Which test would keep each ite
 - [x] `if amount not in result`
 :::explain
 `result` holds what you have kept so far. Append an item only when it is **not in** `result` yet, and every
-item lands there once, in the order it first appeared.
+item lands there once, in the order it first appeared. (`result.count(amount)` says how often the amount
+stands in `result`. In an empty list that is 0, never more than 1, so that test would let nothing in at all.)
 :::
 :::
 

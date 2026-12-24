@@ -124,8 +124,20 @@ different variable from any outside one with the same name. The function's `tota
 and disappears when it returns. That separation is a gift: you can name things inside a function freely without
 breaking the rest of your program.
 
-The clean way for a function to affect the outside world is the one you already know: **return** a value, and
-let the caller store it.
+But what if the function should **add to** the outside `total`? Try what everybody tries first: in the function, change
+`total = amount + 10` to `total = total + amount`, save, and run the file again. Python stops, with this last line:
+
+```text
+UnboundLocalError: cannot access local variable 'total' where it is not associated with a value
+```
+
+Read it slowly. `total = ...` stands in the function, so `total` is a local name there, on both sides of the `=`. The
+right side is worked out first, and at that moment the local `total` has no value yet. The outside one does not help: the
+function's own name hides it.
+
+The clean way for a function to affect the outside world is the one you already know: hand it what it needs as an
+argument, let it **return** the new value, and let the caller store that. (Put the line back as it was, or leave it: no
+check reads `scope.py`.)
 :::
 
 :::step{type=concept title="The famous trap: a default list" file="12-functions-in-depth/functions.py" line="4-7"}
