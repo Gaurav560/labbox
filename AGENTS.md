@@ -145,6 +145,10 @@ standard; the slow checkout and the three short labs folded into bigger courses 
 - Admin rights: never leave a test account as admin (`scripts/labbox admin list` must show only `gaurav` after
   tests); the admin browser test revokes in a finally block. The owner's account (id 1) was renamed from asha to
   `gaurav` and made admin at the owner's request (26 November); grant admin to no one else unless the owner asks.
+- A file named `.env` is ignored by Git, so one in a lab's `starter/` or `solution/` works here and is missing on the server
+  and in every fresh copy (two labs, 24 December). Let the chapter's setup write it.
+- The backend tests empty their database when they start: never run two at a time with the same `LABBOX_TEST_DATABASE_URL`.
+- The GitHub repository is public: reports, prices and learners' notes that go into a commit can be read by anybody.
 - Check scripts get `LABBOX_CHAPTER` and `LABBOX_TASKS`: big courses test only that chapter (see
   `labs/go-basics/tests/run_checks.sh`). Task ids must be unique across the whole lab.
 - Growing a lab: keep every existing chapter id and task id (learner progress hangs on them); new

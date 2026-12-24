@@ -170,8 +170,8 @@ tools/authoring/capture.sh stop
 
   The token only works at the gateway; the provider key stays in `backend/.env`. The author account has the
   normal daily budget (50,000 tokens, reset at midnight UTC). Never raise it to finish faster: if it runs
-  out, wait for the reset. Photos are the expensive part (one 800 by 600 photo was 25,596 tokens with
-  gpt-4o-mini; shrink to 512 px first).
+  out, wait for the reset. A photo of 800 by 600 pixels is 571
+  tokens with gpt-6-luna (it was 25,596 with gpt-4o-mini); keep the longer side at 1024 px or less.
 - Remove the capture machine when done (`capture.sh stop`) and check `scripts/labbox admin list` is empty.
 
 ## 7. Photos
