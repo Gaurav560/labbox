@@ -17,3 +17,9 @@ def mandi_price(crop: str) -> int:
 def storage_cost(crates: int, days: int) -> int:
     """The cold storage charge in rupees for some crates kept some days (Rs 2 per crate per day)."""
     return crates * days * 2
+
+
+@tool
+def crop_loan_limit(acres: float) -> int:
+    """The most crop loan in rupees a member can get for some acres (Rs 50,000 per acre)."""
+    return int(acres * 50000)

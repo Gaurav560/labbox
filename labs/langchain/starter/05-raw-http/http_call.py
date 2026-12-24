@@ -9,9 +9,8 @@ SYSTEM = "You are Navin, the help desk assistant of the Pimpalgaon Farmers' Coop
 def ask(question: str) -> str:
     url = os.environ["OPENAI_BASE_URL"] + "/chat/completions"
     key = os.environ["OPENAI_API_KEY"]
-    # TODO (task send_request): POST to url, with the header Authorization: Bearer <key>, and a JSON body with
-    #   "model": "ai-chat" and "messages": the system message (role "system", content SYSTEM), then the question
-    #   (role "user"). Use httpx.post(url, headers=..., json=..., timeout=60).
+    # TODO (task send_request): send the system message and the question to the model "ai-chat" at url, signed with key.
+    #   Keep the JSON that comes back in reply. An HTTP error must stop the program, not pass for an answer.
     reply = {}
-    # TODO (task read_answer): the reply's JSON has the answer at choices[0].message.content: return that text.
+    # TODO (task read_answer): return only the text of the answer, taken out of reply.
     return ""

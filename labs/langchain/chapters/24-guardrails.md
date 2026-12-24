@@ -6,10 +6,10 @@ stored in request logs the co-op does not control, and it may come back in an an
 Other messages should not reach the model at all. A member pastes a whole season's diary, or a script sends the same
 long message a thousand times: each one costs tokens and gives nothing.
 
-Both are **guardrails**: checks that run before the model sees anything. In LangChain they are middleware: the
-built-in `PIIMiddleware` (PII is **personally identifiable information**: anything that points to one person, like an
-identity number or an email address) with your own detector for Aadhaar numbers, and a `before_agent` hook that refuses
-a message before the agent even starts.
+Both are **guardrails**: checks that run before the model sees anything. In LangChain they are middleware. For the first,
+there is the built-in `PIIMiddleware`, with a detector for Aadhaar numbers that you write. (PII is **personally identifiable
+information**: anything that points to one person, like an identity number or an email address.) For the second, you write a
+`before_agent` hook that refuses a message before the agent even starts.
 
 :::mission
 Detect Aadhaar numbers so they are masked before the model sees them, and refuse over-long messages without a single
@@ -26,102 +26,181 @@ were common.
 India began issuing **Aadhaar** numbers in **2010**: a 12-digit identity number for every resident, now held by more
 than a billion people and used to open bank accounts and to receive government subsidies. The **Aadhaar Act** of
 **2016** set rules for collecting, storing and sharing the number (in **2018** the Supreme Court limited its use by
-private companies), and the **Digital Personal Data Protection Act** of **2023** set rules for all personal data:
-collect only what you need, and protect what you hold. UIDAI, the authority that issues Aadhaar, offers a "masked
-Aadhaar" card that shows only the last four digits, the same idea as this chapter's mask. For an AI help desk the practical rule is simple: personal
-identifiers do not go to a third-party model unless they must.
+private companies). The **Digital Personal Data Protection Act** of **2023** covers all personal data: collect only what you
+need, and protect what you hold. Its detailed rules came in November 2025, and most duties of companies begin in May 2027.
+UIDAI, the authority that issues Aadhaar, offers a "masked Aadhaar" card that shows only the last four digits, the same idea
+as this chapter's mask. For an AI help desk the practical rule is simple: personal identifiers do not go to the model of
+another company unless they must.
 
 :::solved
-**Mask at the door.** The number is recognised and hidden before it is stored in the conversation or sent anywhere.
+**Mask at the door.** The number is recognised and hidden before anything is sent to the model.
 :::
 
 :::timeline
 - **2010** The first Aadhaar numbers.
 - **2016** The Aadhaar Act.
 - **2023** The Digital Personal Data Protection Act.
+- **2025** The detailed rules for that act.
 :::
 :::
 
-:::step{type=concept title="PII middleware with your own detector" file="24-guardrails/agent.py" line="13-21"}
-`PIIMiddleware` finds personal data in messages and handles it with a **strategy**. We ran all four on the same
-message in the lab:
+:::step{type=concept title="Hide it, but how? Four strategies" file="24-guardrails/strategies.py" line="5-14"}
+`PIIMiddleware` looks for one kind of personal data in the messages. When it finds some, a **strategy** says what to do with it.
+`strategies.py` is finished, and shows all four on one message. It needs no model:
 
-| Strategy | `4821 3390 1176` becomes |
-|---|---|
-| `"redact"` | `[REDACTED_AADHAAR]` |
-| `"mask"` | `****1176` (only the last digits stay) |
-| `"hash"` | `<aadhaar_hash:81c288af>`: the same number always gives the same code, so you can still tell two mentions of one number apart from two numbers |
-| `"block"` | nothing: the run stops with `PIIDetectionError: Detected 1 instance(s) of aadhaar in text content`, which your code must catch |
+```bash run
+cd /workspace/24-guardrails && python strategies.py
+```
 
-It knows emails, card numbers, IP addresses, MAC addresses and URLs by itself (`"email"`, `"credit_card"`, `"ip"`,
-`"mac_address"`, `"url"`). For anything else you give it a **detector**: a function
-that returns the matches, each as `{"type", "value", "start", "end"}`. An Aadhaar number is 12 digits, the first from 2
-to 9, often written in groups of four:
+```text
+The member writes: Please write to ravi.patil@example.com about my loan.
+redact: Please write to [REDACTED_EMAIL] about my loan.
+  mask: Please write to ravi.patil@****.com about my loan.
+  hash: Please write to <email_hash:b597c742> about my loan.
+ block: the run stops with PIIDetectionError: Detected 1 instance(s) of email in text content
+```
+
+- `"redact"` takes the data out, and leaves only a word that says what stood there.
+- `"mask"` leaves a small part. Of an email address you still see the name, of a number the last four digits. A person at the
+  counter can still find the right member with it.
+- `"hash"` puts a code in its place. The same text always gives the same code. So a log can show that two messages were about
+  the same address, without showing the address. (It has to be exactly the same text: `4821 3390 1176` and `482133901176` get
+  two different codes. We tried it.)
+- `"block"` stops the run with an exception, which your program has to catch.
+
+The middleware knows five kinds of data by itself: `"email"`, `"credit_card"`, `"ip"`, `"mac_address"` and `"url"`. An Aadhaar
+number is not one of them. For everything else you give it a **detector**, a function of yours that finds the data in a
+text.
+:::
+
+:::step{type=concept title="Finding a number with a pattern" file="24-guardrails/agent.py" line="14-15"}
+How does a program find an identity number in a sentence? With a **pattern**, also called a regular expression. Python's module
+`re` understands them. Here is one for the number plates of cars from Maharashtra, such as `MH 15 GT 4072`. They point to a
+person too:
+
+```python
+PLATE = re.compile(r"\bMH \d{2} [A-Z]{2} \d{4}\b")
+```
+
+Read it piece by piece: `\d` is one digit, and `\d{2}` two of them. `[A-Z]{2}` is two capital letters. `\b` is the edge of a
+word, so the plate may not begin or end inside a longer word or number.
+
+`finditer` goes through a text and gives you every place where the pattern fits. Each one is a **match**, and it can tell you
+three things:
+
+```bash run
+cd /workspace/24-guardrails && python -c 'import re; PLATE = re.compile(r"\bMH \d{2} [A-Z]{2} \d{4}\b"); text = "MH 15 GT 4072 brings the crates, MH 41 AB 0007 takes them back."; [print(m.group(), m.start(), m.end()) for m in PLATE.finditer(text)]; print(text[0:13])'
+```
+
+```text
+MH 15 GT 4072 0 13
+MH 41 AB 0007 33 46
+MH 15 GT 4072
+```
+
+`m.group()` is the text that was found. `m.start()` and `m.end()` say where it stands: the same numbers as in a slice, so
+`text[0:13]` is the first plate again. The middleware needs these places to know which letters it should replace.
+
+The pattern for Aadhaar numbers is in `agent.py` already:
 
 ```python
 AADHAAR = re.compile(r"\b[2-9]\d{3}\s?\d{4}\s?\d{4}\b")
-PIIMiddleware("aadhaar", detector=find_aadhaar, strategy="mask", apply_to_input=True)
 ```
 
-The pattern, piece by piece: `\b` is a word boundary (the number does not start or end inside a longer word or run of digits),
-`[2-9]` one digit from 2 to 9, `\d{3}` three more digits, and `\s?` an optional space between groups. So
-`4821 3390 1176` and `482133901176` both match (we checked); `4821-3390-1176` does not.
-
-With `apply_to_input=True` the member's message is masked before the model call, and the masked text replaces the
-original in the thread. (`PIIMiddleware` is a `before_model` hook, chapter 22's word for that point of the run.)
+An Aadhaar number has 12 digits, and the first is never 0 or 1: `[2-9]`. `\s?` means that a space **may** stand there. So it
+finds `4821 3390 1176` and also `482133901176`.
 :::
 
-:::step{type=task task=aadhaar_detector title="Your turn: find Aadhaar numbers" file="24-guardrails/agent.py" line="18-22"}
-Finish `find_aadhaar(text)`:
+:::step{type=task task=aadhaar_detector title="Your turn: find Aadhaar numbers" file="24-guardrails/agent.py" line="18-21"}
+`find_aadhaar(text)` gives back an empty list, so `PIIMiddleware` finds nothing to mask. Make it give back one dictionary for each
+number that `AADHAAR` finds in the text:
 
-1. Loop over `AADHAAR.finditer(text)`, which gives every match `m`, in order.
-2. For each one, make `{"type": "aadhaar", "value": m.group(), "start": m.start(), "end": m.end()}`.
-3. Return the list of them (an empty list when there is none).
+| The text | `find_aadhaar` gives back |
+|---|---|
+| `Aadhaar 4821 3390 1176` | `[{"type": "aadhaar", "value": "4821 3390 1176", "start": 8, "end": 22}]` |
+| a text with two numbers | a list with two such dictionaries, in the order of the text |
+| `Rs 50000 for 12 days` | `[]` |
 
-The usual slips:
+The four names are fixed: `PIIMiddleware` looks for exactly these.
 
-- `AADHAAR.search(text)`: it finds only the first number, so a message with two keeps the second one.
-- Returning the matched strings: the middleware needs `start` and `end` to know which characters to replace.
+Two usual slips. `AADHAAR.search(text)` stops at the first number. If a member also writes the number of his wife, that one goes
+to the model. And `AADHAAR.findall(text)` gives you the numbers as plain texts, which do not say where they stand.
+
+See it work before you press Check:
+
+```bash run
+cd /workspace/24-guardrails && python -c 'from agent import find_aadhaar; [print(found) for found in find_aadhaar("4821 3390 1176 is mine, 730511826649 is the number of my wife.")]'
+```
+
+```text
+{'type': 'aadhaar', 'value': '4821 3390 1176', 'start': 0, 'end': 14}
+{'type': 'aadhaar', 'value': '730511826649', 'start': 24, 'end': 36}
+```
+
+Look at `navin_agent()` at the end of the file. There your detector goes to work, with the strategy `mask`:
+`PIIMiddleware("aadhaar", detector=find_aadhaar, strategy="mask", apply_to_input=True)`. The last part means: look at what the
+member writes.
 
 Press **Check**.
 :::
 
-:::step{type=concept title="Refusing before the agent starts" file="24-guardrails/agent.py" line="25-31"}
-`@before_agent` runs once, when a run starts, before any model call. It gets the agent's **state** (`state["messages"]`
-is the thread so far, so `[-1]` is the member's new message). Returning `None` lets the run continue. Returning a
-state update with `"jump_to": "end"` adds your message and ends the run at once:
+:::step{type=concept title="Refusing before the agent starts" file="24-guardrails/bus_night.py" line="10-15"}
+Some messages should not reach the model at all. For this there is a hook that runs **once**, when a run starts:
+`@before_agent`. `bus_night.py` is finished. At night the bus stand gives a fixed answer:
 
 ```python
 @before_agent(can_jump_to=["end"])
-def length_guard(state, runtime):
-    if len(state["messages"][-1].content) > MAX_CHARS:
-        return {"messages": [AIMessage(TOO_LONG)], "jump_to": "end"}
+def closed_at_night(state, runtime):
+    if runtime.context["hour"] >= 22:
+        return {"messages": [AIMessage(CLOSED)], "jump_to": "end"}
     return None
 ```
 
-`can_jump_to=["end"]` declares the jump in advance, so the agent's graph knows this path exists.
+```bash run
+cd /workspace/24-guardrails && python bus_night.py
+```
+
+A real run (the first answer will differ):
+
+```text
+14 o'clock, model calls: 1 | Yes, you’ll need a ticket for yourself; check with the bus operator whether the crate needs an extra fare.
+23 o'clock, model calls: 0 | The bus stand is closed until 5 in the morning. The first bus leaves at 05:30.
+```
+
+The function gets two things: `state`, a dictionary in which the conversation stands under `"messages"`, and `runtime`, with the
+context of the run. And it gives back one of two things:
+
+- `None`: nothing happens, and the run goes on to the model.
+- a **dictionary**: `"messages"` holds what should be added to the conversation, here an `AIMessage`, because the answer
+  comes from the assistant's side. `"jump_to": "end"` ends the run right there.
+
+`can_jump_to=["end"]` in the first line announces the jump, because the agent has to know all its ways before it starts. We
+left it out once, and there was no error. The fixed answer was added, the jump was ignored, and the model was asked all
+the same.
 
 :::diagram{name="lc-guards"}
-This chapter's two real messages, through both guards. The token counts are from the lab gateway's log.
+Two messages to Navin, through both guards. The token counts are from the gateway's log of one run.
 :::
 
-The guard runs first because of its hook, not its place in the list: every `before_agent` hook runs before every
-`before_model` hook. So a refused message never reaches the PII check or the model. Within one kind of hook, list order
-decides (chapter 23).
+Which guard comes first? That depends on the hook, before it depends on the list. All `before_agent` hooks run before all
+`before_model` hooks, and `PIIMiddleware` is a `before_model` hook. So a message that is refused never gets to it.
 :::
 
-:::step{type=task task=length_guard title="Your turn: the length guard" file="24-guardrails/agent.py" line="25-31"}
-Finish `length_guard(state, runtime)`:
+:::step{type=task task=length_guard title="Your turn: the length guard" file="24-guardrails/agent.py" line="24-28"}
+`length_guard(state, runtime)` lets every message through. Make it refuse the ones that are too long:
 
-1. Take the last message's text: `state["messages"][-1].content`.
-2. If its length is over `MAX_CHARS` (500), return `{"messages": [AIMessage(TOO_LONG)], "jump_to": "end"}`.
-3. Otherwise return `None`.
+| The newest message has | What should happen |
+|---|---|
+| up to `MAX_CHARS` (500) characters | the run goes on as before |
+| more than that | the member gets the text in `TOO_LONG`, and the model is not asked |
 
-The usual slips:
+The newest message is the last one in `state["messages"]`. It is an object, and its text is its `content`.
 
-- `len(state["messages"][-1])`, without `.content`: a message object has no length, so Python raises `TypeError`.
-- Leaving out `"jump_to": "end"`. We tried it: the refusal was added, then the model was called anyway, and the
-  member got two answers (and the co-op paid for the second).
+Two usual slips. `len(...)` of the message itself, and not of its text, stops with a `TypeError`: a message has no length.
+And if you leave out the jump, the refusal is added, and then the model answers after all. The member gets two answers, and
+the co-op pays for the second.
+
+See it work before you press Check. `main.py` sends one short message and one long one:
 
 ```bash run
 cd /workspace/24-guardrails && python main.py
@@ -131,63 +210,77 @@ Press **Check**.
 :::
 
 :::step{type=try title="A masked number, and a refusal that cost nothing"}
-A real run (again on 25 November: the same saved texts and the same refusal; the answer to the first question came in
-other words, "I cannot verify personal information like Aadhaar numbers"):
+A real run (Navin's words will differ):
 
 ```text
 $ python main.py
 > My Aadhaar is 4821 3390 1176. Is my membership active?
   saved as: 'My Aadhaar is ****1176. Is my membership active?'
-  I'm sorry, but I can't check membership status. Please contact the cooperative office directly for assistance.
+  I can’t check membership status here. Please contact the cooperative office with your membership details; don’t share your full Aadhaar number in chat.
 
 > Please read my whole story. Please read my whole story. Plea... (717 characters)
   saved as: 'Please read my whole story. Please read my whole story. Please read my'
   That message is too long for me. Please ask in a few sentences, or call the co-op office.
 ```
 
-The Aadhaar number was masked to `****1176` **in the saved conversation**, and the request in the gateway's log has
-`"My Aadhaar is ****1176. Is my membership active?"`: the full number never left the machine. Navin then answered honestly: it has no tool to check membership, and said so.
+**The first message** was masked before the model call, and the masked text took its place in the conversation. The model read
+"My Aadhaar is ****1176. Is my membership active?", and nothing more. Navin has no tool that looks up a membership, and says so.
 
-The 717-character message ("Please read my whole story. ", 28 characters, 25 times, then "What should I do?") got the
-refusal straight from the guard. The model was never called: the gateway's log has no request for it, so no tokens and
-no cost.
+**The second message** has 717 characters. The answer comes straight from your guard. Ask the gateway, which writes down every
+call:
+
+```bash run
+lab requests
+```
+
+These are the last lines of our list. We had started `main.py` twice, once in the task and once here:
+
+```text
+time (UTC)           model           kind           in    out     ms     cost $  status
+2026-12-24 00:24:57  ai-chat         chat          249     32   1266   0.000041  ok
+2026-12-24 00:25:03  ai-chat         chat          249     32    985   0.000041  ok
+```
+
+Two runs, two calls: each run asked the model about the first message only. The long message is not in the list. It cost no token
+and no rupee.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-A member writes their Aadhaar as "4821-3390-1176", with dashes. Does the detector catch it?
+A member writes the number with dashes: "4821-3390-1176". What does your detector do?
 :::
-- [ ] Yes: it looks for 12 digits
-- [x] No: the pattern allows spaces between the groups, not dashes
-- [ ] Only the last four digits
+- [ ] It masks the number, because it looks for 12 digits
+- [ ] It stops the run, because the number does not have the right form
+- [x] It does not see it, because the pattern allows only spaces
 :::explain
-A detector catches exactly what its pattern describes. Test it on the real ways people write the number, and widen the
-pattern (`[\s-]?`) when you find one it misses.
+A detector finds exactly what its pattern describes, and nothing warns you about the rest. Try it on all the ways in which people
+really write the number. For this case the pattern gets a second character that may stand there: `[\s-]?`.
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why does the length guard run before the PII middleware?
+A member sends 700 characters with an Aadhaar number in them. Which of your two guards acts first?
 :::
-- [x] A refused message should not reach anything else: checks, logs or the model
-- [ ] PII middleware cannot read long messages
-- [ ] The order does not matter
+- [x] The length guard, because it runs before the agent starts
+- [ ] `PIIMiddleware`, because personal data is more important than length
+- [ ] Both at the same time, because they stand in the same list
 :::explain
-`before_agent` hooks run before every `before_model` hook, and `PIIMiddleware` is a `before_model` hook. Cheap
-refusals go first.
+`before_agent` hooks run before every `before_model` hook. The message is refused at once, and it never reaches the detector or
+the model.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-What does `"jump_to": "end"` do?
+You forget `"jump_to": "end"` in the dictionary of the refusal. What happens with a long message?
 :::
-- [ ] Skips to the last tool
-- [x] Ends the run immediately, with the messages you returned
-- [ ] Restarts the agent
+- [ ] The run stops with an error, because the dictionary is not complete
+- [x] The refusal is added to the messages, and then the model answers as well
+- [ ] Nothing changes, because an `AIMessage` always ends the run
 :::explain
-The member gets your message; the model is never called.
+The guard only added a message. The run goes on to the model, with the 700 characters, and the co-op pays for them. We tried it:
+there were two answers in the conversation.
 :::
 :::
 
@@ -200,6 +293,10 @@ safe for a lesson; a checksum detector would also let it through.
 **Output too.** `apply_to_output=True` checks what the model writes, and `apply_to_tool_results=True` what tools return
 (a database row with someone's number in it).
 
+**Older states.** An agent with a checkpointer (chapter 15) also keeps the older states of a thread. The very first one is
+saved **before** the mask, with the whole number. We looked, and it was there. `agent.invoke(..., durability="exit")` saves only
+the last state of a run, and then the number was nowhere. Think of your own log files too.
+
 **A model as a guard.** For "is this message abusive?" a small model can be the check, in a `before_agent` hook. It
 costs a call, so put the cheap rule-based guards first.
 :::
@@ -209,7 +306,7 @@ You can now:
 
 - mask personal data with `PIIMiddleware` and a detector of your own;
 - refuse a message before the agent starts, with `before_agent` and `jump_to`;
-- order guards so refusals cost nothing;
+- say which of two guards acts first;
 - test a detector on the real ways people write their numbers.
 
 Next, chapter 25: a person in the loop. The manager approves every booking before Navin makes it.

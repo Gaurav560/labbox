@@ -8,4 +8,4 @@ BOOKINGS: list[dict] = []
 def book_storage(crates: int, days: int, crop: str) -> str:
     """Book cold storage for the member: crates, days, and the crop (onion, tomato or grapes)."""
     BOOKINGS.append({"crates": crates, "days": days, "crop": crop})
-    return f"Booked {crates} crates of {crop} for {days} days, number B-{100 + len(BOOKINGS)}."
+    return f"Approved by the manager and booked: {crates} crates of {crop} for {days} days, number B-{100 + len(BOOKINGS)}."

@@ -2,14 +2,14 @@
 Navin works. Before the whole co-op uses it, the volunteer who runs the server lists what worries them:
 
 - A tool error (a crop the co-op does not trade) stops the whole run with a Python exception (chapter 11).
-- A confused model could loop for a long time, calling tools and costing money (the recursion limit is 10,007, chapter 11).
+- A confused model could go on for a long time, calling tools and costing money. The only limit so far is 9,999 steps
+  (chapter 11).
 - A member who chats all season makes every call longer and dearer, until the conversation no longer fits the context
   window (chapters 2 and 15).
 
-Each worry could be fixed inside the agent loop, if you wrote the loop. With `create_agent` you do not change the loop:
-you add **middleware**: small pieces of code that run at fixed points around every model call and every tool call
-(each such point is a **hook**). LangChain
-ships ready-made middleware for exactly these three problems.
+Each worry could be fixed inside the agent loop, if you wrote the loop. With `create_agent` you do not change the loop. You
+add **middleware**: small pieces of code that run at fixed points, around every model call and every tool call. Each such
+point is a **hook**. LangChain ships ready-made middleware for exactly these three problems.
 
 :::mission
 Let tool errors reach the model as messages (while internal errors stay private), stop runaway runs after five model
@@ -30,10 +30,12 @@ those points:
 | `after_model`, `after_agent` | after each call, after the run | checking what the model wrote |
 
 :::diagram{name="lc-middleware"}
-The hooks of one run, and what chapter 22's middleware does at each.
+The hooks of one run in which the model asks for a tool, and what the middleware of this chapter does at each.
 :::
 
-You pass a list, `create_agent(..., middleware=[a, b, c])`, and they run in that order. Nothing else in Navin changes.
+You pass a list, `create_agent(..., middleware=[a, b, c])`. Before a call the hooks run from the first middleware in the list to
+the last, and after it from the last back to the first, like layers around the call. For the three of this chapter any order
+works. Nothing else in Navin changes.
 :::
 
 :::step{type=history title="Middleware, from web servers to agents"}
@@ -58,51 +60,158 @@ idea to `create_agent`.
 :::
 :::
 
-:::step{type=concept title="Tool errors: you decide what the model may see" file="22-middleware/agent.py" line="11-16"}
-`ToolErrorMiddleware` catches exceptions from tool calls and turns the ones **you choose** into an error `ToolMessage`.
-It takes a function, `on_error(error, request)`:
+:::step{type=concept title="Tool errors: you decide what the model may see" file="22-middleware/bus_errors.py" line="16-20"}
+`ToolErrorMiddleware` catches the exceptions of your tools. It then asks a function of yours, with the error and the request:
 
-- return a string: it becomes the tool's result, and the model can explain it to the member;
-- return `None`: the exception continues as before, and the run stops.
+- the function gives back a **text**: it becomes the tool's result, and the model can explain it to the member;
+- the function gives back **`None`**: the exception goes on as before, and the run stops.
 
-Why choose? Because exceptions can carry details nobody should see: a database address, a password in a connection
-error, a stack of file paths. The co-op's `ValueError` ("no rate for garlic") is meant for people; anything else stays in
-the server's logs. Handling is **opt-in**: in the lab's LangChain, without `ToolErrorMiddleware` every tool exception stops the run
-(chapter 11 showed it), and with it only the errors your function turns into text reach the model.
+`bus_errors.py` is finished. The timetable of the bus stand does not answer, so its tool raises a `TimeoutError`. The program
+asks the same question twice, without the middleware and with it:
+
+```bash run
+cd /workspace/22-middleware && python bus_errors.py
+```
+
+```text
+Without middleware:
+  the run stopped with TimeoutError: timetable-db.internal:5432 did not answer
+With ToolErrorMiddleware(explain):
+  HumanMessage: When does the next bus leave Pimpalgaon?
+  AIMessage: [{'name': 'next_bus', 'args': {'stop': 'Pimpalgaon'}, 'id': 'call_x0eshRsg816M3TCaw3b8PKKp', 'type': 'tool_call'}]
+  ToolMessage: The timetable does not answer at the moment. Try again in a few minutes.
+  AIMessage: The timetable is unavailable right now; please try again in a few minutes.
+```
+
+This is the function that decided:
+
+```python
+def explain(error: Exception, request) -> str | None:
+    if isinstance(error, TimeoutError):
+        return "The timetable does not answer at the moment. Try again in a few minutes."
+    return None
+```
+
+`isinstance(error, TimeoutError)` asks: is this error of the kind `TimeoutError`? And the middleware gets the function itself,
+its name without brackets: `middleware=[ToolErrorMiddleware(explain)]`. It calls the function later, when there is an
+error.
+
+Look at the error's own text in the first run: the address of a database. The member should never read that, and so the model
+should not read it either. Errors can carry worse, such as a password or the place of a file. That is why this
+middleware lets nothing through by itself: only what your function turns into a text reaches the model. Everything else
+stops the run, and belongs into the log of your program.
 :::
 
-:::step{type=task task=tool_errors title="Your turn: which errors the model may see" file="22-middleware/agent.py" line="11-16"}
-Finish `on_tool_error(error, request)`:
+:::step{type=task task=tool_errors title="Your turn: which errors the model may see" file="22-middleware/agent.py" line="11-14"}
+`on_tool_error(error, request)` gives back `None` for every error, so every error still stops Navin. Make it decide.
 
-1. `if isinstance(error, ValueError):` return `f"{request.tool_call['name']} failed: {error}"`.
-2. Otherwise return `None`.
+The co-op writes its `ValueError`s for people: "The co-op has no rate for garlic." Such a text may go to the model, behind
+the name of the tool. All other errors are internal.
 
-The usual slip: returning `str(error)` for every exception, which sends internal details (a database address, a
-file path) to the model and on to the member.
+| Tool | The error | Give back |
+|---|---|---|
+| `mandi_price` | `ValueError("The co-op has no rate for garlic.")` | `mandi_price failed: The co-op has no rate for garlic.` |
+| `book_storage` | `ValueError("A booking needs at least 1 crate.")` | `book_storage failed: A booking needs at least 1 crate.` |
+| any | every other error | `None` |
+
+The name of the tool is in `request.tool_call`. That is the dictionary of a tool call that you know from chapter 10, with
+`name`, `args` and `id`.
+
+The usual slip: a text for **every** error, because it looks friendlier. Then the address of the database goes to the model,
+and from there to the member.
+
+See it work before you press Check. This line plays the middleware. It calls your function with two errors and a stand-in for
+the request:
+
+```bash run
+cd /workspace/22-middleware && python -c 'from types import SimpleNamespace; from agent import on_tool_error; request = SimpleNamespace(tool_call={"name": "mandi_price", "args": {"crop": "garlic"}, "id": "call_1"}); print(on_tool_error(ValueError("The co-op has no rate for garlic."), request)); print(on_tool_error(ConnectionError("db.internal:5432 refused"), request))'
+```
+
+```text
+mandi_price failed: The co-op has no rate for garlic.
+None
+```
 
 Press **Check**.
 :::
 
-:::step{type=concept title="A ceiling on calls, and summaries" file="22-middleware/agent.py" line="19-29"}
-Two more built-ins finish the job:
+:::step{type=concept title="A ceiling on calls, and summaries" file="22-middleware/bus_limits.py" line="17-30"}
+Two more middlewares take care of the other two worries. `bus_limits.py` is finished, and shows both with very small numbers,
+so that you see them work at once:
 
-| Middleware | Setting | Effect |
+```bash run
+cd /workspace/22-middleware && python bus_limits.py
+```
+
+```text
+A run that may ask the model once:
+  HumanMessage: When does the next bus leave Pimpalgaon?
+  AIMessage: [{'name': 'next_bus', 'args': {'stop': 'Pimpalgaon'}, 'id': 'call_vDqzneZviyrQW71Oh65pCRrx', 'type': 'tool_call'}]
+  ToolMessage: 14:20
+  AIMessage: Model call limits exceeded: run limit (1/1)
+A conversation that is summarised from 4 messages on, and keeps the newest one:
+  > I am Meera. I wait in Pimpalgaon with 12 crates of tomatoes.
+    Meera, take the bus from Pimpalgaon with your 12 crates of tomatoes to the nearest market.
+    (2 messages in the thread)
+  > My brother Anil waits in Ozar.
+    Anil can board in Ozar and meet you at the market with your tomatoes.
+    (4 messages in the thread)
+  > Where does Anil wait?
+    Anil waits in Ozar.
+    (3 messages in the thread)
+The thread begins with this message now:
+
+Here is a summary of the conversation to date:
+
+## SESSION INTENT
+Retain context about Meera, her tomatoes, and her brother Anil’s locations and travel plan.
+
+## SUMMARY
+Meera is in Pimpalgaon with 12 crates of tomatoes. Her brother Anil is in Ozar. The prior assistant suggested Meera take a bus to the nearest market and Anil board in Ozar to meet her there.
+
+## ARTIFACTS
+None.
+
+## NEXT STEPS
+None specified.
+```
+
+**The first part** has `ModelCallLimitMiddleware(run_limit=1, exit_behavior="end")`. The model asked for the bus, the tool
+answered, and then the model was not asked a second time. The last message was written by the middleware. (For real members
+you would replace it with a friendlier sentence.)
+
+**The second part** has `SummarizationMiddleware("openai:ai-chat", trigger=("messages", 4), keep=("messages", 1))`. The thread
+grew to 2 and then to 4 messages. With the third question there were 5. So a model was asked first to write a summary of the
+older 4, and the summary took their place. Meera's words about Anil are gone from the thread, and the answer still comes
+right, because the summary has them.
+
+| Middleware | Setting | What it means |
 |---|---|---|
-| `ModelCallLimitMiddleware` | `run_limit=5, exit_behavior="end"` | at most 5 model calls per run; then the run ends with a short message instead of an error |
-| `SummarizationMiddleware` | `trigger=("messages", 8), keep=("messages", 4)` | when a thread holds more than 8 messages, a model writes a summary of the older ones, which replaces them; the newest 4 stay as they are |
+| `ModelCallLimitMiddleware` | `run_limit` | the most model calls for **one** question |
+| | `thread_limit` | the most model calls for the **whole** conversation, for ever |
+| | `exit_behavior` | `"end"`: the run ends with a message. `"error"`: it stops with an exception |
+| `SummarizationMiddleware` | the first argument | the model that writes the summary |
+| | `trigger` | from how many messages on. A pair, a word and a number |
+| | `keep` | how many of the newest messages stay as they are. A pair too |
 
-The summary costs one extra model call each time it runs, and saves tokens on every call after it. It also loses
-detail: whatever the summary leaves out is gone.
+A summary has a price. It is one more model call each time, and what it leaves out is gone for the model. In return every
+later call is shorter.
 :::
 
-:::step{type=task task=limits_and_summaries title="Your turn: add the middleware" file="22-middleware/agent.py" line="19-29"}
-Add `middleware=[...]` to `navin_agent()`, in this order:
+:::step{type=task task=limits_and_summaries title="Your turn: add the middleware" file="22-middleware/agent.py" line="17-24"}
+`navin_agent()` builds Navin without any middleware. Give it all three:
 
-1. `ToolErrorMiddleware(on_tool_error)`
-2. `ModelCallLimitMiddleware(run_limit=5, exit_behavior="end")`
-3. `SummarizationMiddleware("openai:ai-chat", trigger=("messages", 8), keep=("messages", 4))`
+| Worry | What should happen |
+|---|---|
+| a tool raises an error | your `on_tool_error` decides what the model reads |
+| the model asks for tools again and again | after **5** model calls for one question the run ends, with a message and not with an exception |
+| a conversation gets long | from **8** messages on, `openai:ai-chat` writes a summary, and the newest **4** messages stay as they are |
 
-The usual slip: `ToolErrorMiddleware(on_tool_error())` with brackets: pass the function, not its result.
+Two usual slips. `ToolErrorMiddleware(on_tool_error())` with brackets behind the name calls your function right away, without an
+error to look at, and stops. And `thread_limit=5` in place of `run_limit=5`: Navin would answer a few questions and then
+refuse this member for ever.
+
+See it work before you press Check. `main.py` is a conversation with six turns:
 
 ```bash run
 cd /workspace/22-middleware && python main.py
@@ -112,92 +221,109 @@ Press **Check**.
 :::
 
 :::step{type=try title="An error explained, and a conversation summarised"}
-First, a question that makes the model call a tool with a crop the co-op does not trade. We asked "Call mandi_price
-for onion and for garlic, both, and tell me both rates." (and got the same four messages again on 25 November):
+First the error. This shows every message of one run:
 
-```text
-AIMessage [{'name': 'mandi_price', 'args': {'crop': 'onion'}, ...}, {'name': 'mandi_price', 'args': {'crop': 'garlic'}, ...}]
-ToolMessage '1850'
-ToolMessage 'mandi_price failed: The co-op has no rate for garlic: it trades onion, tomato and grapes.'
-AIMessage 'The mandi rate for onion is ₹1850 per quintal. We do not have a rate for garlic as we only trade in onion, tomato, and grapes.'
+```bash run
+cd /workspace/22-middleware && python -c 'from agent import navin_agent; [print(type(m).__name__, "|", m.content or m.tool_calls) for m in navin_agent().invoke({"messages": [{"role": "user", "content": "Please look up the garlic rate of today with your tool."}]}, {"configurable": {"thread_id": "try"}})["messages"]]'
 ```
 
-The model asked for both rates at once. The garlic call raised `ValueError`; your `on_tool_error` turned it into a
-message; the model explained it in plain words. In chapter 11 the same error stopped the whole run.
+A real run (your words will differ):
 
-Then `main.py`, a six-turn conversation with Ravi (a real run; on 25 November we got the same message counts, 2, 4,
-8, 8, 8 and 6, in different words):
+```text
+HumanMessage | Please look up the garlic rate of today with your tool.
+AIMessage | [{'name': 'mandi_price', 'args': {'crop': 'garlic'}, 'id': 'call_avsdqmk66GJ0wm0OTrpGarRj', 'type': 'tool_call'}]
+ToolMessage | mandi_price failed: The co-op has no rate for garlic: it trades onion, tomato and grapes.
+AIMessage | Sorry, we don’t have a garlic rate. Our co-op lists rates for onions, tomatoes, and grapes.
+```
+
+The tool raised a `ValueError`, your function turned it into a message, and the model explained it. In chapter 11 the same
+error stopped the run.
+
+Now the conversation with Ravi, also a real run:
 
 ```text
 $ python main.py
 > Please look up today's garlic rate with your tool.
-I'm sorry, but I can only provide rates for onions, tomatoes, and grapes. Would you like to know the rate for one of those crops instead?
-  (2 messages kept in the thread)
-
-> Hello, I am Ravi. I grow onions in Lasalgaon.
-Hello Ravi! How can I assist you with your onion farming today? Do you want to know the mandi rate or something else?
+Sorry, our co-op tool has no garlic rate. It only lists onion, tomato, and grape rates.
   (4 messages kept in the thread)
 
-> What is the onion rate today?
-Today's onion rate is Rs 1850 per quintal. Let me know if you need any more information!
-  (8 messages kept in the thread)
-
-> And what does storing 40 crates for 10 days cost?
-Storing 40 crates for 10 days will cost you Rs 800. If you have any more questions, feel free to ask!
-  (8 messages kept in the thread)
-
-> And for 20 days?
-Storing 40 crates for 20 days will cost you Rs 1600. Let me know if you need more information!
-  (8 messages kept in the thread)
-
-> Thank you. What did I say I grow?
-You mentioned that you grow onions.
+> Hello, I am Ravi. I grow onions in Lasalgaon.
+Hello Ravi! We help members who grow onions, grapes, and tomatoes near Nashik. What would you like to know?
   (6 messages kept in the thread)
 
-the thread now starts with: HumanMessage "Here is a summary of the conversation to date:\n\n## SESSION INTENT\nThe user's primary goal is to obtain today's onion rate for their farming activities.\n\n## SUMM"
+> What is the onion rate today?
+Today’s onion rate is ₹1,850 per quintal.
+  (6 messages kept in the thread)
+
+> And what does storing 40 crates for 10 days cost?
+Storing 40 crates for 10 days costs ₹800.
+  (6 messages kept in the thread)
+
+> And for 20 days?
+Storing 40 crates for 20 days costs ₹1,600.
+  (6 messages kept in the thread)
+
+> Thank you. What did I say I grow?
+You said you grow onions.
+  (8 messages kept in the thread)
+
+the thread now starts with: HumanMessage 'Here is a summary of the conversation to date:\n\n## SESSION INTENT\nHelp Ravi, an onion grower in Lasalgaon, with today’s onion mandi rate and storage costs.\n\n## '
 ```
 
-(This time the model declined garlic without calling the tool at all, as in chapter 11: the tool's description was
-enough.) Watch the message count: 2, 4, then 8, 8, 8, then 6. Each time the thread would pass 8 messages, the older ones are
-replaced by one summary message, the newest 4 stay, and the new turn's messages are added; so the count stays at 8 or
-below. The last answer proves the summary kept what mattered: Ravi grows onions,
-although his introduction is no longer in the thread. The thread now starts with that summary, written by the model.
+Watch the number of messages: 4, 6, 6, 6, 6, 8. Before every model call the middleware counts them, and with 8 or more it asks for
+a summary first.
+
+- **Turn 1** used the tool, and that makes 4 messages: the question, the tool call, the result, the answer. **Turn 2** needed no
+  tool, so 2 more.
+- **Turn 3** began with 6. The question, the tool call and the result made 9. So a summary was written before the model went on.
+  It took the place of the older 5, the newest 4 stayed, and with the answer there were 6 again. Turns 4 and 5 did the same.
+- **Turn 6** needed no tool. The model was asked once, with 7 messages in the thread, and the answer is the eighth.
+
+So after a turn there are never more than 8, however long Ravi talks. Your numbers can be different ones, because the model
+decides in which turn it uses a tool.
+
+The last line shows what stands at the beginning of the thread now: a message with the summary, in the place of the first ones.
+Ravi's introduction is gone, and Navin still knows his crop.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-A database connection fails inside a tool with a `ConnectionError` that includes the server's address. With your
-`on_tool_error`, what does the member see?
+A tool cannot reach the database and stops with a `ConnectionError` that names the server's address. What happens with your
+`on_tool_error`?
 :::
-- [ ] The address, explained by the model
-- [x] Nothing of it: `None` lets the exception stop the run, and the details stay in the server's logs
-- [ ] A summary
+- [x] The run stops, and the model never reads the address
+- [ ] The model explains the problem to the member in simple words
+- [ ] The tool is called again, until the database answers
 :::explain
-Only the errors you choose become messages. That is why the handler is opt-in.
+For every error that is not a `ValueError` your function gives back `None`. The error goes on as if there were no middleware, and
+your program can write it into its log. Nothing is tried again. For that there is `ToolRetryMiddleware`.
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-What does `exit_behavior="end"` do when the limit is reached?
+`ModelCallLimitMiddleware(run_limit=5, exit_behavior="end")` stops a run. What does the member get?
 :::
-- [x] Ends the run with a short message instead of raising an error
-- [ ] Waits and tries again
-- [ ] Removes the limit
+- [ ] An exception, which your program has to catch
+- [x] A message that says that the limit was reached
+- [ ] The best answer that the model could find in five calls
 :::explain
-The member gets an answer; your logs show the limit was hit.
+You saw the text: `Model call limits exceeded: run limit (1/1)`. It comes from the middleware, not from the model. With
+`exit_behavior="error"` it would be an exception.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-What is the cost of summarising?
+A conversation has been summarised twice. The member asks about something from the very first message. What can the model know
+about it?
 :::
-- [ ] None
-- [x] One extra model call per summary, and whatever detail the summary leaves out
-- [ ] All later calls become slower
+- [ ] Everything, because the checkpointer keeps all messages
+- [ ] Nothing, because old messages are deleted without a trace
+- [x] What the two summaries kept of it
 :::explain
-Later calls get cheaper; the summary itself is a call, and a summary is a choice about what to forget.
+The first summary took the place of the oldest messages, and the second was written from the first one and what came after it.
+(The checkpointer does keep the older states of the thread. But the model is only sent the newest one.)
 :::
 :::
 
@@ -206,6 +332,13 @@ Later calls get cheaper; the summary itself is a call, and a summary is a choice
 `ModelFallbackMiddleware("openai:...", "anthropic:...")` switches to another model when the first fails.
 
 **Per-tool limits.** `ToolCallLimitMiddleware(tool_name="book_storage", run_limit=1)` allows one booking per run.
+
+**Count tokens, not messages.** Eight messages are a good number for a lesson. For real members the length matters:
+`trigger=("tokens", 4000)`. Chapter 27 does it this way.
+
+**What a summary never sees.** It reads only the newest 4,000 tokens of the messages that it replaces. We put five very long
+messages into a thread, and the two oldest never reached the summary, without any warning. The setting is
+`trim_tokens_to_summarize`.
 
 **Context editing.** `ContextEditingMiddleware` clears old tool results from the conversation, a lighter alternative to
 summaries when tool results are long.
@@ -216,7 +349,7 @@ You can now:
 
 - explain where middleware runs in the agent loop;
 - turn chosen tool errors into messages and keep the rest private;
-- cap a run's model calls and summarise long threads;
+- limit the model calls of a run, and summarise long threads;
 - read the cost and the loss of a summary.
 
 Next, chapter 23: writing your own middleware.

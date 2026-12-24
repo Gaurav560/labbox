@@ -10,9 +10,7 @@ SYSTEM = "You are Navin, the help desk assistant of the Pimpalgaon Farmers' Coop
 
 def on_tool_error(error: Exception, request) -> str | None:
     """Decides which tool errors the model may see. Everything else stops the run."""
-    # TODO (task tool_errors): for a ValueError (a member's mistake, like an unknown crop) return
-    #   f"{request.tool_call['name']} failed: {error}", so the model can explain it. For any other exception return
-    #   None: the run stops, and internal details never reach the model or the member.
+    # TODO (task tool_errors): let the model read about a member's mistake, a ValueError, and about no other error.
     return None
 
 
@@ -22,8 +20,5 @@ def navin_agent():
         tools=[mandi_price, storage_cost],
         system_prompt=SYSTEM,
         checkpointer=InMemorySaver(),
-        # TODO (task limits_and_summaries): add middleware=[...] with, in this order:
-        #   ToolErrorMiddleware(on_tool_error),
-        #   ModelCallLimitMiddleware(run_limit=5, exit_behavior="end"),
-        #   SummarizationMiddleware("openai:ai-chat", trigger=("messages", 8), keep=("messages", 4)).
+        # TODO (task limits_and_summaries): add middleware for tool errors, for at most 5 model calls, and for summaries.
     )

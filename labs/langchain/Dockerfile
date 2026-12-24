@@ -1,6 +1,6 @@
-# labbox/langchain: Python 3.12 with LangChain 1.5 and everything the course uses, installed at build time so
+# labbox/langchain: Python 3.12 with LangChain 1.7 and everything the course uses, installed at build time so
 # chapters and checks work offline. requirements.txt pins every package (see warm/requirements.in).
-FROM labbox/ai-python:v1
+FROM labbox/ai-python:v2
 USER root
 COPY warm/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --break-system-packages --ignore-installed -r /tmp/requirements.txt && rm /tmp/requirements.txt

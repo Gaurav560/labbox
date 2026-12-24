@@ -8,9 +8,11 @@ MIN_SCORE = 0.3  # cosine similarity; chosen from real scores in this chapter
 
 def build_store(chunks: list[Document]) -> InMemoryVectorStore:
     """Embeds every chunk with the gateway's embedding model and keeps vector, text and metadata together."""
-    return InMemoryVectorStore.from_documents(chunks, OpenAIEmbeddings(model="ai-embed"))
+    store = InMemoryVectorStore(OpenAIEmbeddings(model="ai-embed"))
+    store.add_documents(chunks)
+    return store
 
 
 def search(store: InMemoryVectorStore, question: str, k: int = 3, min_score: float = MIN_SCORE) -> list[tuple[Document, float]]:
     """The k closest chunks whose score is at least min_score, best first."""
-    return [(doc, score) for doc, score in store.similarity_search_with_score(question, k=k) if score >= min_score]
+    return [(document, score) for document, score in store.similarity_search_with_score(question, k=k) if score >= min_score]

@@ -43,77 +43,129 @@ The entrance to Xerox PARC in Palo Alto, California.
 :::
 :::
 
-:::step{type=concept title="A prompt made for each call" file="23-custom-middleware/agent.py" line="13-26"}
-`@dynamic_prompt` turns a function into middleware that runs **before every model call** and returns the system prompt
-for that call. It receives the **request** (a `ModelRequest`: what is about to be sent to the model), and through
-`request.runtime.context` the context the app passed in with `context=...` (chapter 12):
+:::step{type=concept title="A prompt made for each call" file="23-custom-middleware/bus_prompt.py" line="8-18"}
+Until now the system prompt was one fixed text. `@dynamic_prompt` replaces it by a function that runs **before every model
+call** and gives back the system prompt for this one call. `bus_prompt.py` is finished. The bus stand's helper has to know what
+time it is, and that is different in every run:
 
 ```python
 @dynamic_prompt
-def member_prompt(request: ModelRequest) -> str:
-    member = request.runtime.context          # Member("M-104", "Ravi", "Marathi")
-    return f"{SYSTEM} You are talking to {member.name}. Answer in {member.language}."
+def prompt_with_the_time(request: ModelRequest) -> str:
+    now = request.runtime.context["now"]
+    return f"{PROMPT} The time is {now}."
+
+
+agent = create_agent("openai:ai-chat", tools=[], context_schema=dict, middleware=[prompt_with_the_time])
 ```
 
-One agent now serves every member, each with their own instructions. The same hook can add today's date (chapter 13's
-"next Monday"), the member's facts (chapter 27) or a shorter prompt for a cheaper model.
+```bash run
+cd /workspace/23-custom-middleware && python bus_prompt.py
+```
+
+A real run (the words will differ):
+
+```text
+14:05 | No, the 14:20 bus hasn’t left yet.
+14:40 | Yes, the 14:20 bus has already left.
+```
+
+One agent, the same question twice, and two different right answers, because the instructions were different.
+
+`request` is what is about to be sent to the model. Through `request.runtime.context` you reach the **context**, the values that
+your program passed to this run with `context=...` (chapter 12). Here it is a dictionary with the time. In the next task it is
+a `Member`, so you read its parts with a dot, as in `member.name`.
+
+The decorator turns the function into middleware, and the agent gets it in the list, by its name. You never call it yourself.
+The same hook can add the date (chapter 13's "next Monday") or the facts that Navin has saved about a member (chapter 27).
 :::
 
-:::step{type=task task=member_prompt title="Your turn: a prompt for each member" file="23-custom-middleware/agent.py" line="20-26"}
-Finish `member_prompt(request)`. `member` is already read from the context; return `SYSTEM` followed by
-`f" You are talking to {member.name}. Answer in {member.language}."`
+:::step{type=task task=member_prompt title="Your turn: a prompt for each member" file="23-custom-middleware/agent.py" line="20-25"}
+`member_prompt(request)` gives back `SYSTEM` for everyone. Make the prompt say who is asking, and in which language to answer:
 
-The usual slips:
+| The member in the context | The prompt |
+|---|---|
+| `Member("M-104", "Ravi", "Marathi")` | `SYSTEM`, and then ` You are talking to Ravi. Answer in Marathi.` |
+| `Member("M-221", "Asha", "English")` | `SYSTEM`, and then ` You are talking to Asha. Answer in English.` |
 
-- Losing the space between the two sentences: the model then reads "...guess them yourself.You are talking to Ravi."
-- Writing `Answer in Marathi.` by hand: Asha then gets Marathi too. Use `{member.language}`.
+The first line of the function reads the member for you.
+
+Two usual slips. A space is missing after `SYSTEM`, and the model reads "guess them yourself.You are talking to Ravi." Or the
+word `Marathi` stands in the text itself, and then Asha gets Marathi too.
+
+See it work before you press Check. `main.py` asks the same question for both members. (The audit log at the end stays empty
+until the next task.)
+
+```bash run
+cd /workspace/23-custom-middleware && python main.py
+```
 
 Press **Check**.
 :::
 
-:::step{type=concept title="Wrapping every tool call" file="23-custom-middleware/agent.py" line="29-35"}
-`@wrap_tool_call` turns a function into middleware that runs **around** each tool call. It gets the request (a
-`ToolCallRequest`; `request.tool_call` is a dict with the tool's `name`, `args` and `id`) and a `handler`. Calling
-`handler(request)` runs the tool (and any middleware listed after this one), and you return its result:
+:::step{type=concept title="Wrapping every tool call" file="23-custom-middleware/bus_timer.py" line="20-32"}
+`@wrap_tool_call` turns a function into middleware that stands **around** each tool call. It gets two things:
+
+- `request`: the call. `request.tool_call` is the dictionary with the tool's `name`, its `args` and an `id`.
+- `handler`: the way on to the tool. `handler(request)` runs the tool and gives you its result, a `ToolMessage`.
+
+What you give back is what the model reads. `bus_timer.py` is finished, and has two such wrappers:
 
 ```python
 @wrap_tool_call
-def audit_tools(request, handler):
-    AUDIT.append(...)            # before: who, which tool, which arguments
-    return handler(request)      # run it, and pass the result on
+def take_the_time(request, handler):
+    start = time.perf_counter()
+    result = handler(request)
+    print(f"  {request.tool_call['name']} took {time.perf_counter() - start:.1f} seconds and gave {result.content}")
+    return result
+
+
+@wrap_tool_call
+def strike(request, handler):
+    return ToolMessage(content="The bus drivers are on strike today.", tool_call_id=request.tool_call["id"])
 ```
+
+```bash run
+cd /workspace/23-custom-middleware && python bus_timer.py
+```
+
+A real run (the words will differ):
+
+```text
+take_the_time
+  next_bus took 0.5 seconds and gave 14:20
+  answer: The next bus from Pimpalgaon leaves at 2:20 PM.
+strike
+  answer: No buses are running today because the drivers are on strike.
+```
+
+The first wrapper does something before the tool runs and something after it, and hands the result on. The second one never
+calls `handler`, so the tool does not run at all. The model gets the wrapper's own message, with the `id` of the call that it
+answers, and believes it. That is how you **block** a tool.
+
+So the wrapper is a gate. You decide whether the call goes through, and you always hand something back. If you forget the
+`return`, the run stops with `NotImplementedError: Unsupported message type: <class 'NoneType'>`. And every call of `handler`
+runs the tool once more. For a tool that books something, that would be a second booking.
 
 :::diagram{name="lc-wrap-tool"}
-One real tool call from this chapter's run, with `audit_tools` around it.
+One real tool call of this chapter, with `audit_tools` around it. You write it in the next task.
+:::
 :::
 
-Because you control the call, the same shape can time a tool, retry it, change its result, or block it. To block, do
-not call `handler`; return your own message instead:
+:::step{type=task task=audit_tools title="Your turn: the audit log" file="23-custom-middleware/agent.py" line="28-32"}
+`audit_tools(request, handler)` lets every tool run and writes nothing down. Make it append one line to `AUDIT` for each call:
 
-```python
-from langchain.messages import ToolMessage
-...
-return ToolMessage(content="Bookings are closed for this member.", tool_call_id=request.tool_call["id"])
-```
+| The call | The line |
+|---|---|
+| Asha (M-221) asks, and the model calls `storage_cost` with 25 crates and 8 days | `M-221 storage_cost {'crates': 25, 'days': 8}` |
+| Ravi (M-104) asks, the model calls `mandi_price` with `garlic`, and the tool fails | `M-104 mandi_price {'crop': 'garlic'}` |
 
-We tried it: the tool did not run, and the model told the member "bookings are closed for you". What you must not do
-is return nothing. In the lab's LangChain a wrapper that returns `None` (no `handler` call, or a `handler` call without
-`return`) stops the whole run with `NotImplementedError: Unsupported message type: <class 'NoneType'>`. The wrapper is
-the gate, and it must always hand something back.
-:::
+A line is **one** text: the member's id, the name of the tool and its arguments, with a space between them. The member is in
+`request.runtime.context`, as in the first task. The last line of the function is right already.
 
-:::step{type=task task=audit_tools title="Your turn: the audit log" file="23-custom-middleware/agent.py" line="29-35"}
-Finish `audit_tools(request, handler)`:
+The usual slip is in the second row. If you run the tool first and write the line afterwards, a call that fails leaves no trace.
+An auditor wants to see the attempts too.
 
-1. Append one line to `AUDIT`: the member id (`request.runtime.context.member_id`), the tool's name
-   (`request.tool_call['name']`) and its args (`request.tool_call['args']`), separated by spaces.
-2. Keep `return handler(request)` as the last line.
-
-The usual slips:
-
-- `request.tool_call.name`: `tool_call` is a dict, so it is `request.tool_call['name']`.
-- Appending after `handler(request)`: the line is then written only if the tool succeeds. An audit should record the
-  attempt, so write it first.
+See it work before you press Check. Now the audit log at the end has two lines:
 
 ```bash run
 cd /workspace/23-custom-middleware && python main.py
@@ -123,59 +175,64 @@ Press **Check**.
 :::
 
 :::step{type=try title="Marathi for Ravi, English for Asha, and an audit log"}
-A real run (we ran it again on 25 November: the same numbers and the same audit lines; the Marathi sentence came out
-in other words, once with the English word "crates" in it, which models often do in Marathi):
+A real run (your words will differ):
 
 ```text
 $ python main.py
-[Ravi, Marathi] 25 क्रेट्स 8 दिवसांसाठी ठेवण्याचा खर्च 400 रुपये आहे.
+[Ravi, Marathi] रवि, २५ क्रेट ८ दिवस ठेवण्याचा खर्च ₹४०० आहे.
 
-[Asha, English] Storing 25 crates for 8 days will cost you 400 rupees.
+[Asha, English] Storing 25 crates for 8 days costs ₹400.
 
 audit log:
    M-104 storage_cost {'crates': 25, 'days': 8}
    M-221 storage_cost {'crates': 25, 'days': 8}
 ```
 
-The same question, the same agent, two members. Ravi's answer came in Marathi ("the cost of keeping 25 crates for 8
-days is 400 rupees"), Asha's in English, and both numbers came from the tool, Rs 400 (25 × 8 × 2). The audit log has a
-line for each tool call, with who asked, and no tool's code was touched to get it.
+The same question, the same agent, two members. Ravi's answer says in Marathi: "Ravi, keeping 25 crates for 8 days costs ₹400."
+Even the digits are Marathi ones: `४००` is 400. We asked for Ravi 8 times, and all 8 answers were in Marathi with the right
+amount. Both amounts came from the tool, 25 × 8 × 2.
+
+The audit log has a line for each tool call, with who asked. No tool had to be changed for it. If the co-op adds a tenth tool
+next year, its calls are in the log from the first day.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-In `audit_tools` you append to `AUDIT` but forget `return handler(request)`. What happens?
+In `audit_tools` you write the line into `AUDIT`, but in the last line you forget the word `return` in front of
+`handler(request)`. What happens?
 :::
-- [ ] The tool runs anyway
-- [x] The tool never runs: the wrapper decides whether the call goes through
-- [ ] The audit log stays empty
+- [ ] Nothing bad: the tool runs, and its result goes to the model all the same
+- [x] The tool runs, and then the whole run stops with an error
+- [ ] The tool does not run, because nobody waits for its result
 :::explain
-A wrap hook decides whether the call goes through. Here it also returns nothing, so in the lab the run stops with
-`NotImplementedError: Unsupported message type: <class 'NoneType'>`. To block on purpose, return a `ToolMessage`.
+`handler(request)` ran the tool. But your wrapper handed back `None`, and the agent cannot use that as a message. With a booking
+this would be the worst case: the crates are booked, and the member sees an error.
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-When does a `@dynamic_prompt` function run?
+A member asks one question, and the model needs one tool call for it. How often does the `@dynamic_prompt` function run?
 :::
 - [ ] Once, when the agent is created
-- [x] Before every model call
-- [ ] Only when a tool fails
+- [ ] Once, when the question comes in
+- [x] Twice, once before each model call
 :::explain
-That is why it can use who is asking, the time, or the facts saved so far.
+The model is asked once before the tool and once after it, and each time the prompt is made new. That is why it can use
+things that change: the time, the member, or a fact that was saved a moment ago.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why record the member id in the audit, and not only the tool?
+Why does the audit line belong **before** `handler(request)`, and not after it?
 :::
-- [x] Rates and bookings touch money; the auditor needs to know who each call was for
-- [ ] The tool needs it
-- [ ] It makes the call faster
+- [x] So that a call is recorded too when its tool stops with an error
+- [ ] So that the tool can read the line while it is working
+- [ ] So that the model waits until the line has been checked
 :::explain
-An audit answers "who, what, when". The context carries the who, set by the app.
+A tool that fails raises an error, and everything after `handler(request)` is skipped. Failed attempts are often the most
+interesting lines of an audit.
 :::
 :::
 
@@ -185,18 +242,17 @@ built-in middleware does.
 
 **State.** Middleware can add its own fields to the agent's state, for example a counter that survives across the run.
 
-**Order matters.** `before_*` hooks run in list order, `after_*` hooks in reverse order, and wrap hooks nest, the
-first in the list outermost. We checked with two middleware, A then B: `before_model` ran A, B; `after_model` ran B,
-A; and A's `wrap_tool_call` was around B's. Put guards first, so a refused message never reaches the logging or the
-model.
+**Order matters.** We checked it with two middlewares, A and then B in the list. `before_model` ran A, B. `after_model` ran B, A.
+And A's `wrap_tool_call` stood around B's. So put guards first (chapter 24): then a message that is refused never reaches the
+rest.
 :::
 
 :::step{type=recap}
 You can now:
 
-- build a system prompt per call with `@dynamic_prompt` and the runtime context;
-- wrap every tool call with `@wrap_tool_call`, and know that `handler` is the gate (and a wrapper must always return a
-  message);
+- build a system prompt for each call with `@dynamic_prompt` and the context of the run;
+- wrap every tool call with `@wrap_tool_call`: `handler` runs the tool, and the wrapper always hands a message back;
+- block a tool with a message of your own;
 - serve every member from one agent, in their own language;
 - keep an audit of every tool call, outside the tools.
 

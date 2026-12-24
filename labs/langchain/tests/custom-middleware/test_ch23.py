@@ -1,31 +1,99 @@
 import r
 from fake_openai import Reply
+from langchain.agents.middleware import dynamic_prompt
 
 
 def test_member_prompt(fake):
     def check():
         from agent import SYSTEM, Member, navin_agent
-        fake.script = lambda b: Reply("ok")
-        navin_agent().invoke({"messages": [{"role": "user", "content": "hi"}]}, context=Member("M-104", "Ravi", "Marathi"))
-        system = fake.texts(fake.chat_requests[-1], "system")
-        want = SYSTEM + " You are talking to Ravi. Answer in Marathi."
-        if system != [want]:
-            return r.failed("member_prompt", "Return SYSTEM followed by \" You are talking to {name}. Answer in {language}.\"", want, system)
-        r.passed("member_prompt", "One agent, a prompt made for each member: Ravi gets Marathi, Asha gets English.")
+        agent = navin_agent()
+        for member in (Member("M-104", "Ravi", "Marathi"), Member("M-221", "Asha", "English")):
+            fake.script = lambda b: Reply("ok")
+            try:
+                agent.invoke({"messages": [{"role": "user", "content": "hello"}]}, context=member)
+            except Exception as e:  # noqa: BLE001
+                if "validation errors for SystemMessage" in str(e):
+                    return r.failed("member_prompt", "member_prompt gives back None: the return is missing.")
+                raise
+            got = " ".join(" ".join(fake.texts(fake.chat_requests[-1], "system")).split())
+            want = f"{SYSTEM} You are talking to {member.name}. Answer in {member.language}."
+            if got == want:
+                continue
+            who = f"{member.name} asks, and {member.name}'s language is {member.language}."
+            tail = lambda text: "... " + text[-75:]  # noqa: E731
+            if got == SYSTEM:
+                return r.failed("member_prompt", f"{who} The prompt is still the same for every member.", tail(want), tail(got))
+            if SYSTEM not in got:
+                return r.failed("member_prompt", f"{who} The prompt should begin with SYSTEM, the rules that hold for every member.", want[:75] + " ...", got[:75] + " ...")
+            if "Member(" in got:
+                return r.failed("member_prompt", f"{who} The whole member stands in the prompt. Take only the name and the language out of it.", tail(want), tail(got))
+            if member.name not in got:
+                return r.failed("member_prompt", f"{who} The name is missing in the prompt.", tail(want), tail(got))
+            if member.language not in got.replace(SYSTEM, ""):
+                return r.failed("member_prompt", f"{who} The language is not in the prompt. If it stands there as a fixed word, every member gets the same one.", tail(want), tail(got))
+            if got.replace(" ", "") == want.replace(" ", ""):
+                return r.failed("member_prompt", f"{who} A space is missing between two sentences.", tail(want), tail(got))
+            return r.failed("member_prompt", f"{who} The two sentences after SYSTEM are not the ones of the task.", tail(want), tail(got))
+        r.passed("member_prompt", "One agent, and a prompt made for each member: Ravi gets Marathi, Asha gets English.")
     r.task("member_prompt", check)
 
 
-def test_audit_tools(fake):
+@dynamic_prompt
+def plain_prompt(request):
+    return "You are Navin."
+
+
+def test_audit_tools(fake, monkeypatch):
     def check():
-        import agent as ag
-        ag.AUDIT.clear()
-        fake.script = lambda b: Reply.tool("storage_cost", {"crates": 25, "days": 8}) if len(fake.chat_requests) == 1 else Reply("Rs 400.")
-        result = ag.navin_agent().invoke({"messages": [{"role": "user", "content": "cost?"}]}, context=ag.Member("M-221", "Asha", "English"))
-        if ag.AUDIT != ["M-221 storage_cost {'crates': 25, 'days': 8}"]:
-            return r.failed("audit_tools", "Append f\"{member id} {tool name} {args}\" to AUDIT for each tool call.",
-                            ["M-221 storage_cost {'crates': 25, 'days': 8}"], ag.AUDIT)
-        tools = [m["content"] for m in fake.chat_requests[-1]["messages"] if m["role"] == "tool"]
-        if tools != ["400"]:
-            return r.failed("audit_tools", "After logging, run the tool: return handler(request).", ["400"], tools)
-        r.passed("audit_tools", "Every tool call is logged with who asked, before it runs, without touching a single tool.")
+        import agent as own
+        runs, real = [], own.storage_cost.func
+
+        def counted(crates, days):
+            runs.append((crates, days))
+            return real(crates, days)
+        monkeypatch.setattr(own.storage_cost, "func", counted)
+        monkeypatch.setattr(own, "member_prompt", plain_prompt)  # this task does not depend on the other one
+        agent = own.navin_agent()
+        own.AUDIT.clear()  # a line at the bottom of the file may have asked something already
+        fake.script = lambda b: (Reply(tools=[("storage_cost", {"crates": 25, "days": 8}), ("mandi_price", {"crop": "onion"})])
+                                 if len(fake.chat_requests) == 1 else Reply("Rs 400 and Rs 1,850."))
+        try:
+            agent.invoke({"messages": [{"role": "user", "content": "What does storing 25 crates for 8 days cost, and what is the onion rate?"}]},
+                         context=own.Member("M-221", "Asha", "English"))
+        except Exception as e:  # noqa: BLE001
+            if "Unsupported message type: <class 'NoneType'>" in str(e):
+                if runs:
+                    return r.failed("audit_tools", "the tool ran, but audit_tools gave back nothing, and the run stopped. The return in front of handler(request) is missing.")
+                return r.failed("audit_tools", "audit_tools gave back nothing, and the tool never ran. End with return handler(request), as the file did at the start.")
+            if "must be followed by tool messages" in str(e):
+                return r.failed("audit_tools", "audit_tools has to give back exactly what handler(request) gives, a ToolMessage. The model cannot use anything else.")
+            raise
+        if len(runs) != 1:
+            return r.failed("audit_tools", "the model asked for storage_cost once. Each time you call handler(request), the tool runs again. With a booking that would be two bookings.", "1 run", f"{len(runs)} runs")
+        want = ["M-221 storage_cost {'crates': 25, 'days': 8}", "M-221 mandi_price {'crop': 'onion'}"]
+        got = list(own.AUDIT)
+        if not got:
+            return r.failed("audit_tools", "Asha's question used two tools, and AUDIT is still empty.", want[0], "nothing")
+        if any(not isinstance(line, str) for line in got):
+            return r.failed("audit_tools", "each line of the audit log is one text. Put the three parts into one f-string.", want[0], repr(got[0]))
+        if len(got) != 2:
+            return r.failed("audit_tools", "Asha's question used two tools, so AUDIT needs two new lines.", 2, len(got))
+        if sorted(got) != sorted(want):
+            line = got[0] if "storage_cost" in got[0] or "storage_cost" not in got[1] else got[1]
+            if "Member(" in line:
+                return r.failed("audit_tools", "the whole member stands in the line. The auditor needs only the id, member_id.", want[0], line)
+            if "M-221" not in line:
+                return r.failed("audit_tools", "the line does not say for whom the tool ran. The id is in the context of the run, request.runtime.context.", want[0], line)
+            if "'id':" in line:
+                return r.failed("audit_tools", "the whole tool call stands in the line. Take its name and its args.", want[0], line)
+            return r.failed("audit_tools", "a line is the member's id, the name of the tool and its arguments, with one space between them.", want[0], line)
+        own.AUDIT.clear()
+        fake.script = lambda b: Reply.tool("mandi_price", {"crop": "garlic"})
+        try:
+            agent.invoke({"messages": [{"role": "user", "content": "What is the garlic rate?"}]}, context=own.Member("M-104", "Ravi", "Marathi"))
+        except ValueError:
+            pass  # the co-op has no rate for garlic: the tool fails, and without ToolErrorMiddleware the run stops
+        if own.AUDIT != ["M-104 mandi_price {'crop': 'garlic'}"]:
+            return r.failed("audit_tools", "Ravi asked for garlic, the tool failed, and AUDIT has no line about it. Write the line before the tool runs: the auditor wants to see attempts too.", "M-104 mandi_price {'crop': 'garlic'}", own.AUDIT or "nothing")
+        r.passed("audit_tools", "Every tool call is on record, with who asked, also when the tool fails. And no tool was changed for it.")
     r.task("audit_tools", check)

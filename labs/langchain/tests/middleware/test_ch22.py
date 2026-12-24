@@ -2,50 +2,111 @@ import r
 from fake_openai import Reply
 
 
-class Req:
-    tool_call = {"name": "mandi_price", "args": {"crop": "garlic"}, "id": "1"}
+class Request:
+    def __init__(self, name, args):
+        self.tool_call = {"name": name, "args": args, "id": "call_1", "type": "tool_call"}
 
 
 def test_tool_errors(fake):
     def check():
         from agent import on_tool_error
-        got = on_tool_error(ValueError("The co-op has no rate for garlic"), Req())
-        if got != "mandi_price failed: The co-op has no rate for garlic":
-            return r.failed("tool_errors", "For a ValueError return f\"{request.tool_call['name']} failed: {error}\".",
-                            "mandi_price failed: The co-op has no rate for garlic", got)
-        if on_tool_error(KeyError("database password wrong"), Req()) is not None:
-            return r.failed("tool_errors", "Any other exception should return None: internal errors must not reach the model or the member.")
-        r.passed("tool_errors", "A member's mistake becomes a message the model can explain; an internal error stops the run and stays private.")
+        for error, request in [(ValueError("The co-op has no rate for garlic."), Request("mandi_price", {"crop": "garlic"})),
+                               (ValueError("A booking needs at least 1 crate."), Request("book_storage", {"crates": 0}))]:
+            name = request.tool_call["name"]
+            want, got = f"{name} failed: {error}", on_tool_error(error, request)
+            if got == want:
+                continue
+            case = f"{name} stopped with a ValueError, a member's mistake."
+            if got is None:
+                return r.failed("tool_errors", f"{case} The model should read about it, but your function gives back None.", want, got)
+            if not isinstance(got, str):
+                return r.failed("tool_errors", f"{case} Give back a text for the model.", want, type(got).__name__)
+            if str(error) not in got:
+                return r.failed("tool_errors", f"{case} The error's own text says what is wrong, and it is missing in yours.", want, got)
+            if name not in got:
+                return r.failed("tool_errors", f"{case} The text should begin with the name of the tool that failed. It is in request.tool_call.", want, got)
+            return r.failed("tool_errors", f"{case} The text should be the tool's name, the word failed, a colon, a space, and the error's own text.", want, got)
+        for error in (KeyError("db_password"), ConnectionError("db.internal:5432 refused the connection"), RuntimeError("no space left in /srv/coop")):
+            kind = type(error).__name__
+            try:
+                got = on_tool_error(error, Request("mandi_price", {"crop": "onion"}))
+            except type(error):
+                return r.failed("tool_errors", f"for a {kind} your function itself stops with an error. Give back None: then the middleware lets the {kind} stop the run.")
+            if got is None:
+                continue
+            if str(error).strip("'") in str(got):
+                return r.failed("tool_errors", f"a {kind} is an internal error, and the model and the member can read its details now. Give back None for it.", "None", got)
+            return r.failed("tool_errors", f"a {kind} is an internal error, and it should stop the run. Only None does that. With any text, even an empty one, the run goes on.", "None", repr(got))
+        r.passed("tool_errors", "A member's mistake becomes a message that the model can explain. An internal error stops the run and stays private.")
     r.task("tool_errors", check)
 
 
-def test_limits_and_summaries(fake):
+def ask(text):
+    return {"messages": [{"role": "user", "content": text}]}
+
+
+def thread(name):
+    return {"configurable": {"thread_id": name}}
+
+
+def test_limits_and_summaries(fake, monkeypatch):
     def check():
-        from agent import navin_agent
-        agent = navin_agent()
+        import agent as own
+
+        def on_tool_error(error, request):
+            return "no rate for this crop"
+        monkeypatch.setattr(own, "on_tool_error", on_tool_error)  # a finished one: this task does not depend on the other
+        agent = own.navin_agent()
+        if agent is None:
+            return r.failed("limits_and_summaries", "navin_agent gives back None: the return is missing.")
+
+        # 1. A tool's error
         fake.script = lambda b: Reply.tool("mandi_price", {"crop": "garlic"}) if len(fake.chat_requests) == 1 else Reply("We do not trade garlic.")
         try:
-            result = agent.invoke({"messages": [{"role": "user", "content": "garlic rate?"}]}, {"configurable": {"thread_id": "a"}})
+            agent.invoke(ask("What is the garlic rate?"), thread("a"))
         except ValueError:
-            return r.failed("limits_and_summaries", "The tool's error stopped the run: add ToolErrorMiddleware(on_tool_error) to middleware.")
-        tools = [m["content"] for m in fake.chat_requests[-1]["messages"] if m["role"] == "tool"]
-        if not tools or "garlic" not in str(tools[0]):
-            return r.failed("limits_and_summaries", "The error message should reach the model as the tool's result (ToolErrorMiddleware).")
-        fake.reset()
-        fake.script = lambda b: Reply.tool("storage_cost", {"crates": 1, "days": 1})
-        agent.invoke({"messages": [{"role": "user", "content": "loop"}]}, {"configurable": {"thread_id": "b"}})
-        agent_calls = [b for b in fake.chat_requests if b.get("tools")]  # summaries are model calls too, without tools
-        if len(agent_calls) != 5:
-            return r.failed("limits_and_summaries", "A model that keeps calling tools should be stopped after 5 calls: ModelCallLimitMiddleware(run_limit=5, exit_behavior=\"end\").",
-                            5, len(agent_calls))
-        fake.reset()
-        fake.script = lambda b: Reply("A short summary." if "summar" in str(b).lower() else "ok")
-        config = {"configurable": {"thread_id": "c"}}
-        for i in range(6):
-            agent.invoke({"messages": [{"role": "user", "content": f"message number {i}"}]}, config)
-        kept = agent.get_state(config).values["messages"]
-        if len(kept) >= 12:
-            return r.failed("limits_and_summaries", "Long conversations should be summarised: SummarizationMiddleware(\"openai:ai-chat\", trigger=(\"messages\", 8), keep=(\"messages\", 4)).",
-                            "fewer than 12 messages kept", len(kept))
-        r.passed("limits_and_summaries", f"Errors explained, runaways stopped at 5 calls, and 12 messages kept as {len(kept)}: three lines of middleware.")
+            return r.failed("limits_and_summaries", "mandi_price stopped with a ValueError, and the whole run stopped with it. The middleware for tool errors is not in the list.")
+        seen = fake.texts(fake.chat_requests[-1], "tool")
+        if seen != ["no rate for this crop"]:
+            return r.failed("limits_and_summaries", "a tool failed, and the model did not get the text of your on_tool_error. Give this function to ToolErrorMiddleware.", "no rate for this crop", seen)
+
+        # 2. A model that asks for a tool again and again. A summary is a model call too, but one without tools.
+        fake.script = lambda b: Reply.tool("storage_cost", {"crates": 1, "days": 1}) if b.get("tools") else Reply("The member asks for a price.")
+        try:
+            agent.invoke(ask("What does 1 crate cost for 1 day?"), thread("b"))
+        except Exception as e:  # noqa: BLE001
+            if type(e).__name__ == "ModelCallLimitExceededError":
+                return r.failed("limits_and_summaries", "at the limit the run stopped with an error. The member should get a message instead. exit_behavior decides that.")
+            if "the check ended this run" in str(e):
+                return r.failed("limits_and_summaries", "a model that asks for a tool again and again is never stopped. After 80 calls Check gave up. The limit for model calls is not in the list.")
+            raise
+        calls = [b for b in fake.chat_requests if b.get("tools")]
+        if len(calls) != 5:
+            return r.failed("limits_and_summaries", "a model that asks for a tool again and again should be stopped after 5 calls.", 5, len(calls))
+
+        # 3. A long conversation. Before the answer to question n the thread holds 2n - 1 messages.
+        summarised, after = [], []
+
+        def script(b):
+            if not b.get("tools"):
+                summarised.append(question)
+                return Reply("The member grows onions.")
+            if summarised and not after:
+                after.append(len([m for m in b["messages"] if m["role"] != "system"]) - 1)
+            return Reply("Understood.")
+        fake.script = script
+        for question in range(1, 9):
+            answer = agent.invoke(ask(f"This is question {question}."), thread("c"))["messages"][-1].content
+            if "thread limit" in answer:
+                return r.failed("limits_and_summaries", f"question {question} of a normal conversation was refused, because all calls of the conversation were counted. run_limit counts the calls for one question, and thread_limit counts them for ever.", "run_limit=5", answer)
+        if not summarised:
+            return r.failed("limits_and_summaries", "a member asked 8 questions, the thread holds 16 messages, and nothing was summarised. The list has no middleware for summaries, or its trigger or its keep is missing. (Without keep, the newest 20 messages stay, so there is nothing to summarise yet.)")
+        held = 2 * summarised[0] - 1
+        if held < 8:
+            return r.failed("limits_and_summaries", "the first summary came too early. trigger says from how many messages on.", "from 8 messages on", f"at {held} messages")
+        if held > 9:
+            return r.failed("limits_and_summaries", "the first summary came too late. trigger says from how many messages on.", "from 8 messages on", f"at {held} messages")
+        if after[0] != 4:
+            return r.failed("limits_and_summaries", "behind the summary the wrong number of messages was kept. keep says how many of the newest ones stay as they are.", 4, after[0])
+        r.passed("limits_and_summaries", "An error explained, a runaway stopped after 5 calls, a long conversation summarised: three lines of middleware.")
     r.task("limits_and_summaries", check)

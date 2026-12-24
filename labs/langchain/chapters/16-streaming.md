@@ -1,15 +1,15 @@
 :::step{type=story title="Four seconds of silence"}
-An agent takes longer than a single model call: chapter 10's question needed two model calls and two tools. In the
-co-op's test app that meant four seconds of an empty screen, and members pressed the button again, starting a second
-run, paying twice.
+An agent takes longer than a single model call. Navin's question about tomatoes below needs two or three model calls and
+two tools, and on average that takes about four seconds. In the co-op's test app that meant four seconds of an empty screen.
+Members pressed the button again, which started a second run, and the co-op paid twice.
 
 Chapter 8 streamed a model's words. An agent can stream more: **what it is doing** ("looking up the tomato rate...")
-the moment each step finishes, and then its **answer**, word by word. LangChain agents stream in several **modes**, and
+the moment each step finishes, and then its **answer**, piece by piece. LangChain agents stream in several **modes**, and
 you choose what to show.
 
 :::mission
-Report each step of an agent's run as it finishes, then stream only the answer's words, leaving tool calls and results
-out of the text.
+Report each step of an agent's run as it finishes, then stream only the words of the answer, and keep tool calls and
+results out of the text.
 :::
 :::
 
@@ -33,58 +33,138 @@ and "typing..." indicators followed everywhere. Agents brought the idea back wit
 :::
 :::
 
-:::step{type=concept title="Stream modes" file="16-streaming/streaming.py" line="13-20"}
-`agent.stream(input, stream_mode=...)` yields pieces of the run as they happen:
+:::step{type=concept title="Stream modes" file="16-streaming/bus_stream.py" line="16-19"}
+Beside `invoke`, an agent has the method `stream`. It takes the same input, but it hands you parts of the run while the
+run is still going on. What those parts are is your choice, the **stream mode**:
 
-| Mode | Yields | Use it to |
+| Mode | What you get | Use it to |
 |---|---|---|
-| `"updates"` | after each step: `{step name: {"messages": [new messages]}}` | show progress: "asks for storage_cost" |
-| `"messages"` | each token of each model call: `(message_chunk, metadata)` | show the answer as it is written |
-| `"values"` | after each step: the whole state | debugging |
-| `"custom"` | whatever a tool sends with `runtime.stream_writer` | a tool's own progress |
+| `"updates"` | after each finished step: the step's name and its new messages | show progress: "asks for storage_cost" |
+| `"messages"` | each piece of each model answer, and each tool's result | show the answer as it is written |
+| `"values"` | after each step: the whole state | look for a mistake |
+| `"custom"` | whatever a tool sends by itself | show a tool's own progress |
 
-The step names of a `create_agent` agent are `model` and `tools`, the two nodes of its graph (chapter 11). You can ask
-for several modes at once, `stream_mode=["updates", "messages"]`, and then each item is a `(mode, data)` pair.
+`bus_stream.py` is finished. It streams chapter 11's bus helper, first in the mode `updates`, then in the mode `messages`.
+Run it:
+
+```bash run
+cd /workspace/16-streaming && python bus_stream.py
+```
+
+A real run (the words of the answer can differ):
+
+```text
+stream_mode="updates": one part for every finished step
+  model has finished, new messages: 1
+  tools has finished, new messages: 1
+  model has finished, new messages: 1
+stream_mode="messages": every piece, behind the step it comes from
+  model: '' '' '' '' '' '' '' '' '' '' '' ''
+  tools: '14:20'
+  model: '' 'The' ' next' ' bus' ' from' ' P' 'imp' 'al' 'gaon' ' leaves' ' at' ' ' '2' ':' '20' ' PM' '.' '' '' ''
+```
+
+This step is about the first half. The second half comes after your first task. This is the loop behind the first half:
+
+```python
+for part in agent.stream(question, stream_mode="updates", version="v2"):
+    for step, update in part["data"].items():
+        print(f"  {step} has finished, new messages: {len(update['messages'])}")
+```
+
+- Every `part` is a dictionary, and what you want is under its name `data`.
+- In the mode `updates` the data is one more dictionary: the **name of the step** that has just finished, and what this step
+  adds to the state. The names are `model` and `tools`, the two boxes of the agent's graph (chapter 11).
+- `update["messages"]` is a list of the new messages, and you know them all: an `AIMessage` with `tool_calls`, a `ToolMessage`
+  with a tool's result, an `AIMessage` with the answer.
+
+`version="v2"` asks for this shape of the parts. It is the same for every mode, and LangChain's documentation uses it
+everywhere. If you leave it out, you get an older shape, in which each mode looks different and there is no `data`. Many
+examples on the web are written for the older one.
 :::
 
-:::step{type=task task=stream_steps title="Your turn: report each step" file="16-streaming/streaming.py" line="13-20"}
-Finish `steps(agent, question, on_line)`:
+:::step{type=task task=stream_steps title="Your turn: report each step" file="16-streaming/streaming.py" line="13-18"}
+`steps(agent, question, on_line)` returns an empty list. Make it follow a run and describe it, one line for each thing that
+happened:
 
-1. Loop over `agent.stream({"messages": [...]}, stream_mode="updates")`. Each item is a dict `{step: update}`.
-2. For each new message in `update["messages"]`: if it has tool calls, make one line `f"{step}: asks for {name}"` per
-   call; otherwise one line `f"{step}: {type(message).__name__}"`.
-3. For every line: add it to `lines` **and** call `on_line(line)` straight away.
-4. Return `lines`.
+| The new message | Its line or lines |
+|---|---|
+| has tool calls | one line for **each** call: `model: asks for storage_cost` |
+| anything else | the step and the kind of the message: `tools: ToolMessage`, or `model: AIMessage` |
 
-The usual slip: calling `on_line` only at the end, after the loop. The lines are right, but they all appear at once:
-no progress to show (it happened to us, below).
+- `steps` gives back all lines as a list, in the order of the run.
+- `on_line` is a function that your function is given (like `on_piece` in chapter 8). Call it with each line **the moment the
+  line exists**, so that a screen can show it. If nobody gives an `on_line`, it is `print`.
+- `type(message).__name__` is the kind of a message, as a text.
+
+Two usual slips. Calling `on_line` only after the loop: the lines are right, but they all appear at once, when the run is
+over. And reading `message.tool_calls` from every message: a `ToolMessage` has none, and Python stops with `AttributeError`.
+Chapter 11 showed the polite way to ask.
+
+See it work before you press Check. Here nobody gives an `on_line`, so your lines are printed:
+
+```bash run
+cd /workspace/16-streaming && python -c 'from streaming import navin_agent, steps; steps(navin_agent(), "What is the onion rate, and what do 10 crates cost for 3 days?")'
+```
+
+```text
+model: asks for mandi_price
+model: asks for storage_cost
+tools: ToolMessage
+tools: ToolMessage
+model: AIMessage
+```
+
+(The order can differ, and the model may ask for both tools at once.)
 
 Press **Check**.
 :::
 
-:::step{type=concept title="Only the answer's words" file="16-streaming/streaming.py" line="23-29"}
-With `stream_mode="messages"` you get every token of every model call. In an agent that includes the model's tool-call
-turns (chunks with no text, only tool-call pieces) and, with some models, other model calls inside tools. For the
-member's screen you want only the text of the `model` step:
+:::step{type=concept title="Only the words of the answer" file="16-streaming/bus_stream.py" line="21-30"}
+Now the second half of `bus_stream.py`'s output. In the mode `messages`, the data of a part is a **pair**:
 
 ```python
-for chunk, metadata in agent.stream(..., stream_mode="messages"):
-    if metadata["langgraph_node"] == "model" and chunk.content:
-        print(chunk.content, end="")
+for part in agent.stream(question, stream_mode="messages", version="v2"):
+    chunk, metadata = part["data"]
 ```
 
-`metadata` tells you where each chunk came from: the node (`langgraph_node`), the step number, and more.
+The `chunk` is a piece of a message, as in chapter 8, and `chunk.content` is its text. The `metadata` is a dictionary that
+says where the piece comes from: `metadata["langgraph_node"]` is the name of the step.
+
+Look at what arrived, from the top:
+
+1. **`model`, all texts empty.** The model is asking for a tool. The pieces of a tool call have no text; the call itself is
+   in another part of the chunk.
+2. **`tools: '14:20'`.** The result of the tool is a message too, so it comes along in one piece.
+3. **`model`, with the words of the answer.** This is what a member should see.
+
+What if you print every piece as it comes? We did that with Navin and a question about tomatoes:
+
+```text
+3601200Storing 30 crates for 6 days costs ₹360. The tomato rate is ₹1,200 per quintal.
+```
+
+`360` and `1200` at the front are the raw results of the two tools, glued together. So you have to choose the pieces. This
+loop, for example, prints only what the tools gave back, `14:20`, and nothing the model wrote:
+
+```python
+for part in agent.stream(question, stream_mode="messages", version="v2"):
+    chunk, metadata = part["data"]
+    if metadata["langgraph_node"] == "tools":
+        print(chunk.content)
+```
 :::
 
-:::step{type=task task=stream_answer_text title="Your turn: stream the answer" file="16-streaming/streaming.py" line="23-29"}
-Finish `answer_text(agent, question, on_piece)`:
+:::step{type=task task=stream_answer_text title="Your turn: stream the answer" file="16-streaming/streaming.py" line="21-25"}
+`answer_text(agent, question, on_piece)` returns an empty text. Make it stream the agent's answer:
 
-1. Loop: `for chunk, metadata in agent.stream(..., stream_mode="messages"):`.
-2. Keep a chunk only if `metadata["langgraph_node"] == "model"` and `chunk.content` is non-empty text.
-3. Call `on_piece(chunk.content)` for it, and keep it in a list.
-4. Return the pieces joined.
+- `on_piece` is called with the **text** of each piece of the answer, the moment the piece arrives;
+- pieces without any text are left out, and so are the results of the tools;
+- at the end, `answer_text` returns the whole answer as one text.
 
-The usual slip: no filter on the node. Then a model with tools in its run can show pieces that are not the answer.
+The usual slip: no look at the step. Then the member reads `360` in front of the answer, as you just saw.
+
+See it work before you press Check. `main.py` asks the same question twice, once with `steps` and once with `answer_text`:
 
 ```bash run
 cd /workspace/16-streaming && python main.py
@@ -94,80 +174,103 @@ Press **Check**.
 :::
 
 :::step{type=try title="Progress, then words"}
-A real run (in two more runs on 25 November the tool requests came after 2.0 and 1.5 seconds and the answers at 3.6
-and 3.1 seconds; the times depend on the network and the provider):
+A real run (your times and words will differ):
 
 ```text
 $ python main.py
- 2.35s  model: asks for storage_cost
- 2.35s  model: asks for mandi_price
- 2.35s  tools: ToolMessage
- 2.35s  tools: ToolMessage
- 3.95s  model: AIMessage
+ 1.96s  model: asks for storage_cost
+ 1.96s  model: asks for mandi_price
+ 1.96s  tools: ToolMessage
+ 1.96s  tools: ToolMessage
+ 3.96s  model: AIMessage
 
-The storage cost for 30 crates of tomatoes for 6 days is ₹360. The current mandi rate for tomatoes is ₹1200 per quintal.
+Storing 30 crates for 6 days costs ₹360. The tomato rate is ₹1,200 per quintal.
 
-120 characters in 3.99s
+79 characters in 2.19s
 ```
 
-The first run shows the shape of the agent's work. After 2.35 seconds the model asked for both tools; the tools ran
-almost instantly (the same 2.35); the answer came at 3.95. A screen can say "looking up the storage charge and the
-tomato rate..." for most of the wait.
+**The first half** shows the shape of the agent's work, with the seconds since the start. A tool here is a line of Python
+arithmetic, so it takes no time you could notice. All the waiting is for the model. With these lines, a screen can say
+"looking up the storage charge and the tomato rate..." for most of the wait.
 
-The second run (the same question again) streamed only the answer's words, which appeared as they were written: no
-tool calls, no `360` from the `ToolMessage` leaking into the text.
+Run it a few times, and the shape changes. We ran the question 16 times. In 10 runs the model asked for both tools in one
+message, as above. In 6 runs it asked for one, waited for the result, and then asked for the other, which costs one more
+model call. The whole run took between 2.5 and 6.7 seconds, and the first line came after 1.5 seconds on average.
 
-When we first wrote `steps`, it collected the lines and returned them at the end, and all five lines printed at the same
-moment, after 4.01 seconds: correct, and useless for a progress display. Streaming only helps if each piece is used as
-soon as it arrives; that is why `steps` takes `on_line`.
+**The second half** is the same question again. Only the words of the answer appear, as they are written: no tool calls,
+and no raw `360` from a `ToolMessage`.
+
+Why does `steps` have to call `on_line` inside the loop? Here is a real run of a version that first collects the lines and
+reports them after the loop:
+
+```text
+ 2.24s  model: asks for storage_cost
+ 2.24s  model: asks for mandi_price
+ 2.24s  tools: ToolMessage
+ 2.24s  tools: ToolMessage
+ 2.24s  model: AIMessage
+```
+
+The lines are right, and all five appear at the same moment, when the run is over. Correct, and useless for a progress
+display. Streaming helps only if you use each piece as soon as it arrives.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-With `stream_mode="messages"` and no filter, what would the member's screen show for a run with tool calls?
+You stream in the mode `"messages"` and print every piece, without looking at its step. What does a member see for a question
+that needs a tool?
 :::
-- [x] Possibly empty or odd pieces from the tool-calling turn mixed in, depending on the model
-- [ ] Exactly the same as with the filter
-- [ ] Nothing at all
+- [x] The tool's raw result, stuck to the front of the answer
+- [ ] Only the answer, because a tool call has no text
+- [ ] The answer twice, once from the model and once from the tools
 :::explain
-"messages" streams every model call. Filtering by node and by text keeps only the answer.
+The pieces of a tool **call** have no text, that is true. But the tool's **result** is a message with text, and it comes
+along too: `3601200Storing 30 crates...`. Looking at the step keeps it out.
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Which mode tells you that the agent asked for `mandi_price`?
+Which mode tells your program that the agent has just asked for `mandi_price`?
 :::
-- [x] `"updates"`
-- [ ] `"custom"`
-- [ ] None: tool calls are hidden
+- [ ] `"custom"`, because that is where every tool is reported
+- [x] `"updates"`, because it brings the new messages of each step
+- [ ] None of them: tool calls stay inside the agent until the run is over
 :::explain
-Each update carries the new messages of a finished step, including the model's tool calls.
+When the step `model` finishes, its update holds the new `AIMessage`, and that message has the tool calls. The mode
+`custom` stays empty unless a tool sends something itself.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why does streaming steps reduce double clicks?
+Members pressed the button a second time while they waited. Why does showing the steps help?
 :::
-- [ ] It makes the agent faster
-- [x] The member sees the run is working, so they do not start a second one
-- [ ] It blocks the button
+- [ ] The run gets shorter, so there is less time to press again
+- [ ] The app can block the button until the first run is over
+- [x] They see that the run is working, and on what
 :::explain
-Same speed, better wait: the lesson of progress indicators since 1985.
+The run takes as long as before. What changes is the wait: people stay calm when they see progress, as Myers found in 1985.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: event streaming"}
-**Event streaming.** Agents also have `agent.stream_events(...)`: one stream of typed events (messages, tool calls,
-state) that frontends can read directly. In the lab's LangGraph (1.2.24) it accepts `version="v1"`, `"v2"` (the default)
-or the newer `"v3"`.
+:::step{type=deep-dive title="Go deeper: more ways to stream"}
+**Several modes at once.** `stream_mode=["updates", "messages"]` gives you both kinds of parts in one run, so the co-op does
+not pay for two. Then ask each part what it is: `part["type"]` is `"updates"` or `"messages"`.
 
-**Async.** `astream` does the same with `async for`, so a web server (chapter 27) can stream to many members at once,
-sending each piece as a Server-Sent Event (chapter 8).
+**A tool's own progress.** A slow tool can report how far it is. Inside the tool, `runtime.stream_writer({"progress":
+"checking 3 markets"})` sends a part in the mode `custom` (the `runtime` is the one from chapter 12).
 
-**Custom progress.** A slow tool can report its own progress: `runtime.stream_writer({"progress": "checking 3 markets"})`
-appears in the `"custom"` mode.
+**Many members at once.** `astream` does the same as `stream` for asynchronous code, with `async for`. A web server can
+stream to many members at the same time with it, and send each piece as a Server-Sent Event (chapter 8).
+
+**Words before a tool call.** A model can write a short sentence before it asks for a tool, such as "Let me check". It
+comes from the step `model`, so your filter shows it. In our runs this model did that only when an instruction asked for it
+(chapter 10).
+
+**Event streaming.** In articles from 2026 you may meet `agent.stream_events(..., version="v3")`. LangGraph 1.3, the version in
+this lab, still has it, but says that it goes away in version 1.4. The replacement is what you used here: `stream` with
+modes and `version="v2"`.
 :::
 
 :::step{type=recap}
@@ -175,12 +278,13 @@ You can now:
 
 - choose a stream mode: updates, messages, values, custom;
 - report each step of an agent's run as it finishes;
-- stream only the answer's words, filtered by node;
+- stream only the words of the answer, and say what a member sees without that filter;
 - use each piece as soon as it arrives, after seeing what happens when you do not.
 
 That ends Part 3. Next, chapter 17: documents. The co-op's rule book, loaded and cut into pieces Navin can search.
 
 :::photo{src="/lesson-images/langchain/lc-16-notes.webp" alt="Handwritten notes about streaming an agent: An agent run can be streamed step by step and word by word. updates reports each finished step: model or tools. messages streams the tokens of every model call. Keep only text from the model node for the member's screen. Use each piece at once, or it is no progress at all. In our runs the tools were asked for after about 1.5 to 2.4 seconds." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (The times are from an earlier model. In our runs with today's model the first line came
+after 0.9 to 3.6 seconds.)
 :::
 :::

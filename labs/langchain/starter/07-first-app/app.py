@@ -6,12 +6,12 @@ SYSTEM = "You are Navin, the help desk assistant of the Pimpalgaon Farmers' Coop
 
 
 def chat_model():
-    # TODO (task chat_model): return init_chat_model("openai:ai-chat", temperature=0).
-    #   It reads OPENAI_BASE_URL and OPENAI_API_KEY from the environment, like the SDK did.
+    # TODO (task chat_model): return Navin's chat model: OpenAI's provider, the model ai-chat, and answers that stay as
+    #   steady as possible.
     return None
 
 
 def ask(model, question: str) -> str:
-    # TODO (task system_message): call model.invoke([...]) with a SystemMessage(SYSTEM) and a HumanMessage(question),
-    #   and return the reply's .content.
+    # TODO (task system_message): ask the model with Navin's instructions first and then the question, both as message
+    #   objects, and return only the text of the answer.
     return ""

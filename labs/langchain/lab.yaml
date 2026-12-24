@@ -2,7 +2,7 @@ id: langchain
 version: 2
 title: "LangChain"
 subtitle: Build Navin, the help desk of a farmers' cooperative, with LangChain and Python, from how language models work to agents in production.
-description: "Learn AI engineering in Python with LangChain 1.5: how language models work (rules and learning, tokens,
+description: "Learn AI engineering in Python with LangChain 1.7: how language models work (rules and learning, tokens,
   embeddings, attention, in plain Python), calling a model over HTTP, with the OpenAI SDK and with LangChain, model
   parameters, streaming, hallucinations and token costs, agents built by hand and with create_agent, tools, structured
   output, images, memory, streaming agents, documents, vector stores, RAG, retrieval quality, MCP, middleware,
@@ -29,7 +29,7 @@ before_you_start:
     why: Chapter 5 calls the model over plain HTTP before using the SDK.
     lab: fastapi-first-api
     where: the whole lab
-image: labbox/langchain:v1
+image: labbox/langchain:v2
 resources: m
 workspace:
   mount_path: /workspace
@@ -53,26 +53,31 @@ chapters:
     title: a rule-based help desk
     xp: 15
     hints:
-    - rule_reply always returns UNKNOWN.
-    - Lower-case the message once, then test for words with the in operator.
-    - Office words first (office, open), then price words (price, rate), and UNKNOWN when nothing matched.
+    - rule_reply returns UNKNOWN for every message. It never looks at the words.
+    - Work in rules.py. Make one copy of the message in small letters, then ask whether a word is in that copy.
+    - "Three endings in this order: the office sentence when the copy has the word office or the word open, the onion sentence when it has
+      price or rate, and the last line stays as it is."
     examples:
-    - call: rule_reply("When is the OFFICE open?")
-      gives: OFFICE
+    - call: rule_reply("What is the RATE?")
+      gives: ONION
     - call: rule_reply("kanda bhav?")
       gives: UNKNOWN
-      note: no rule mentions it
+      note: no rule mentions these words
   - id: learn_threshold
     title: learn a rule from examples
     xp: 20
     hints:
-    - learn_threshold returns 0 whatever the examples are.
-    - Every rain value in the examples is a candidate; accuracy(candidate, examples) scores it.
-    - Go through the candidates from the smallest and keep one only when its score is strictly better.
+    - learn_threshold returns 0 whatever the examples are. It never measures a candidate.
+    - Work in learn.py. Every rain value in the examples is a candidate, and accuracy(candidate, examples) gives its score.
+    - Go through the rain values from small to large. Remember the best value and its score, replace both only when a new score is
+      strictly higher, and give back the value, not the score.
     examples:
     - call: learn_threshold(EXAMPLES)
       gives: '8'
       note: 8 and 11 tie at 11 of 12
+    - call: learn_threshold([(1, False), (4, True), (7, True)])
+      gives: '4'
+      note: every morning right
 - id: tokens
   title: Tokens and the context window
   file: chapters/02-tokens.md
@@ -83,9 +88,9 @@ chapters:
     title: count tokens
     xp: 15
     hints:
-    - count_tokens returns 0.
-    - ENCODING.encode(text) returns a list of token numbers.
-    - The count is the length of that list.
+    - count_tokens returns 0 for every text.
+    - Work in tokens.py. ENCODING turns a text into a Python list of numbers, one number for each token.
+    - You need how long that list is, not the list itself. Counting characters or words of the text gives another number.
     examples:
     - call: count_tokens("What is the onion rate today?")
       gives: '7'
@@ -93,12 +98,17 @@ chapters:
     title: fit a conversation into a budget
     xp: 20
     hints:
-    - fit_window returns every message, whatever the budget.
-    - Walk with reversed(messages), adding each message's count_tokens to a running total.
-    - Stop at the first message that would go over the budget, then reverse what you kept.
+    - fit_window returns every message, whatever the budget is.
+    - Work in tokens.py. Go through the messages from the last one to the first, and keep a running total of their tokens.
+    - Before you keep a message, ask whether the total plus its tokens is more than the budget. If it is, leave the loop. At the end, turn
+      what you kept back into the original order.
     examples:
     - call: fit_window(chat, 25)
       gives: the last two messages
+      note: 10 + 9 tokens
+    - call: fit_window(chat, 27)
+      gives: the last three messages
+      note: 10 + 9 + 8 is exactly 27
 - id: embeddings
   title: Embeddings, vectors and similarity
   file: chapters/03-embeddings.md
@@ -109,21 +119,27 @@ chapters:
     title: cosine similarity
     xp: 15
     hints:
-    - cosine returns 0.0.
-    - The dot product is the sum of x * y over zip(a, b); a length is math.sqrt of the sum of squares.
-    - Divide the dot product by the product of the two lengths.
+    - cosine returns 0.0 for every pair of vectors.
+    - "Work in embeddings.py, in three steps: the top of the formula (multiply the pairs, add them up), the length of a, the length of b.
+      math.sqrt gives a square root."
+    - Divide the top by the two lengths multiplied together, and put brackets around that product. Without them Python divides by one
+      length and multiplies by the other.
     examples:
     - call: cosine([3, 4], [6, 8])
       gives: '1.0'
+      note: the same direction, another length
     - call: cosine([1, 0], [0, 1])
       gives: '0.0'
+    - call: cosine([3, 4], [4, 3])
+      gives: '0.96'
   - id: closest_question
     title: the closest FAQ question
     xp: 20
     hints:
-    - closest_question returns an empty string.
-    - max can choose among the keys of faq with a key function.
-    - The key function gives each question the cosine of the query with that question's vector.
+    - closest_question returns an empty text for every question.
+    - Work in embeddings.py. Each key of faq is a candidate, and cosine(query, its vector) says how close it is. Keep the best one.
+    - max works with the keys of faq when its key= function gives, for one FAQ question, the cosine of query and that question's vector.
+      A loop that remembers the best so far is just as good. Return the question, not the number.
     examples:
     - call: closest_question(vector of "I need money to buy seeds", faq)
       gives: How much crop loan can I get?
@@ -137,22 +153,32 @@ chapters:
     title: softmax with a temperature
     xp: 20
     hints:
-    - softmax returns the scores unchanged.
-    - Subtract max(scores) from each score and divide by the temperature before math.exp.
-    - Divide each exponential by the sum of all of them.
+    - softmax returns the scores unchanged. They are not probabilities yet.
+    - "Work in attention.py, in two steps: one positive number per score with math.exp, then each of them divided by the sum of all."
+    - The number that goes into math.exp is the score minus the largest score, divided by the temperature. Both happen before math.exp.
     examples:
     - call: softmax([2.0, 1.0, 0.0])
       gives: '[0.665, 0.245, 0.090]'
+    - call: softmax([2.0, 1.0], 0.5)
+      gives: '[0.881, 0.119]'
+      note: a low temperature sharpens
+    - call: softmax([1000.0, 999.0])
+      gives: '[0.731, 0.269]'
+      note: large scores must not overflow
   - id: attention_weights
     title: attention weights
     xp: 20
     hints:
-    - attention returns zeros.
-    - Score each key with the dot product of query and key, divided by math.sqrt(len(query)).
-    - The weights are softmax of those scores.
+    - attention returns zeros, whatever the query is.
+    - Work in attention.py. First one score for each key (the dot product with the query, as in chapter 3), then one call of softmax for the
+      whole list.
+    - Divide each dot product by the square root of how many numbers the query has. The list of these scores is what softmax turns into
+      weights.
     examples:
     - call: attention([1, 0], [[1, 0], [0, 1]])
       gives: '[0.670, 0.330]'
+    - call: attention([1, 1, 0, 2], [[1, 0, 1, 1], [0, 1, 0, 0], [2, 0, 0, 1]])
+      gives: '[0.331, 0.122, 0.547]'
 - id: raw-http
   title: A model over plain HTTP
   file: chapters/05-raw-http.md
@@ -164,9 +190,10 @@ chapters:
     title: send the chat request
     xp: 20
     hints:
-    - ask never sends anything yet.
-    - httpx.post takes the url, a headers dict and a json dict; the key goes after the word Bearer.
-    - The body has model ai-chat and messages with a system dict (SYSTEM) and a user dict (the question).
+    - ask never sends anything yet. reply is an empty dictionary.
+    - Work in http_call.py and copy the shape of the worked example. url and key are ready. The key goes behind the word Bearer and one space.
+    - The JSON body is a dictionary with two keys, model and messages. messages is a list of two dictionaries, each with role and content,
+      the system message first. After the call, raise_for_status comes before you read the JSON.
     examples:
     - call: ask("When is the co-op office open?")
       gives: one POST to /chat/completions
@@ -174,9 +201,10 @@ chapters:
     title: read the answer
     xp: 15
     hints:
-    - ask returns an empty string.
-    - response.json() is a dict; the answer is in its choices list.
-    - The first choice, then its message, then its content.
+    - ask returns an empty text.
+    - Work in the last line of ask. Look at the shape of the reply and walk down one level at a time, a key for a dictionary, a position for
+      a list.
+    - The way down has four steps. The list of choices, its first entry, the message in it, and the content of that message.
     examples:
     - call: ask("When is the co-op office open?")
       gives: the model's answer as text
@@ -190,9 +218,10 @@ chapters:
     title: a client with retries
     xp: 15
     hints:
-    - client returns None.
-    - OpenAI(...) takes base_url, api_key, timeout and max_retries.
-    - Read the two values with os.environ, and use 60 seconds and 2 retries.
+    - client returns None. There is no client to ask with yet.
+    - Work in sdk.py. The class OpenAI is imported already. It takes four named arguments here, as in the example with the train times.
+    - The address and the key come from os.environ, under the names OPENAI_BASE_URL and OPENAI_API_KEY. The other two are plain numbers,
+      without quotes.
     examples:
     - call: client().max_retries
       gives: '2'
@@ -200,9 +229,11 @@ chapters:
     title: ask and read the usage
     xp: 20
     hints:
-    - ask returns an empty answer and no usage.
-    - openai.chat.completions.create takes model and messages, the same shape as chapter 5.
-    - The text is in the first choice's message; the usage is an attribute of the completion.
+    - ask returns an empty text and no usage. It never calls the model.
+    - Work in sdk.py. The method create of the client's chat.completions takes the model's name and the list of messages, the same list as in
+      chapter 5.
+    - Keep what comes back in a variable. The text is where it was in chapter 5, with dots for the names and [0] for the first choice. The
+      second value to return is its usage, the whole object.
     examples:
     - call: ask(client(), "Do you store tomatoes?")
       gives: (the answer, usage)
@@ -217,9 +248,10 @@ chapters:
     title: Navin's chat model
     xp: 15
     hints:
-    - chat_model returns None.
-    - init_chat_model takes "provider:model" and the parameters.
-    - The provider is openai, the model ai-chat, and the temperature 0.
+    - chat_model returns None. There is no model yet.
+    - Work in app.py. init_chat_model is imported already. It takes one text (provider, colon, model) and then named settings, as in the
+      example of the poet.
+    - The provider is called openai and the model ai-chat. The steadiest temperature is the lowest one, zero.
     examples:
     - call: chat_model()
       gives: a ChatOpenAI
@@ -227,9 +259,10 @@ chapters:
     title: ask with a system message
     xp: 20
     hints:
-    - ask returns an empty string.
-    - model.invoke takes a list of message objects.
-    - A SystemMessage with SYSTEM, a HumanMessage with the question, and return the reply's content.
+    - ask returns an empty text. It never asks the model.
+    - Work in app.py. The invoke method of the model takes a list of message objects. Both classes are imported at the top of the file.
+    - Navin's instructions go into a SystemMessage and the question into a HumanMessage, in this order. What comes back is an AIMessage, and
+      its content is the text.
     examples:
     - call: ask(model, "What can you do?")
       gives: Navin's answer as text
@@ -243,19 +276,20 @@ chapters:
     title: a steady, capped model
     xp: 15
     hints:
-    - steady_model returns None.
-    - init_chat_model accepts max_tokens as well as temperature.
-    - Temperature 0 and at most 120 tokens.
+    - steady_model returns None. There is no model yet.
+    - Work in params.py. It is the same call as in chapter 7, with one more named setting. The table of parameters has its name.
+    - The provider and model are openai and ai-chat, the temperature is zero, and the ceiling is max_tokens with the number 120.
     examples:
     - call: steady_model()
-      gives: temperature 0, max_tokens 120
+      gives: a model that sends temperature 0 and a ceiling of 120 tokens
   - id: stream_tokens
     title: stream the answer
     xp: 20
     hints:
-    - stream_answer returns an empty string and never calls the model.
-    - model.stream takes the same messages as invoke and yields chunks.
-    - Pass each chunk's content to on_piece, keep it in a list, and join the list at the end.
+    - stream_answer returns an empty text and never calls the model.
+    - Work in params.py. Loop over the model's stream method, which takes the same two messages as invoke did in chapter 7.
+    - Inside the loop do two things with the content of each chunk, right away. Hand it to on_piece, and keep it in a list. After the loop, join
+      the list into one text and return it.
     examples:
     - call: stream_answer(model, "Why?", print)
       gives: the pieces as they arrive, then the whole text
@@ -269,22 +303,28 @@ chapters:
     title: the honest prompt
     xp: 20
     hints:
-    - honest_prompt returns SYSTEM only, with no facts and no permission to not know.
-    - Add the instruction with the exact words I don't know, then a blank line.
-    - Finish with Facts and a colon on its own line, then FACTS.
+    - honest_prompt returns SYSTEM alone, so Navin has no facts and may not say that it does not know.
+    - Work in honest.py. The step before shows the three parts of the prompt, and how to join texts, write a quote mark
+      inside a text and end a line.
+    - Join SYSTEM, then a text that starts with a space and holds the two sentences of the instruction, an empty line and
+      Facts with its colon, then FACTS without quote marks around it.
     examples:
     - call: ask("What is today's garlic rate?")
-      gives: I don't know, call the co-op office
+      gives: I don't know today's garlic rate. Please call the co-op office.
+      note: the card has no garlic, and the prompt allows that answer
   - id: answer_cost
     title: the cost of an answer
     xp: 15
     hints:
-    - answer_cost returns 0.0.
-    - reply.usage_metadata is a dict with input_tokens and output_tokens.
-    - Multiply each by its price per million, add them, and divide by 1,000,000.
+    - answer_cost returns 0.0, whatever the reply cost.
+    - Work in honest.py. The two token counts stand in reply.usage_metadata, a dictionary, and the two prices at the top of
+      the file.
+    - Give each count its own price, add the two amounts inside brackets, and divide the sum by a million.
     examples:
-    - call: answer_cost(1,000 tokens in, 200 out)
-      gives: $0.000270
+    - call: a reply with 1,000 tokens in and 200 out
+      gives: $0.0002
+    - call: a reply with 40,000 tokens in and 9,000 out
+      gives: $0.0085
 - id: agent-loop
   title: An agent loop, by hand
   file: chapters/10-agent-loop.md
@@ -296,24 +336,29 @@ chapters:
     title: run one tool call
     xp: 20
     hints:
-    - run_tool_call returns an empty ToolMessage.
-    - tools_by_name maps the call's name to a tool; a tool runs with .invoke(call args).
-    - Wrap str(result) in a ToolMessage with the call's id, and in an except branch put Error and the exception's text.
+    - run_tool_call answers every call with an empty ToolMessage, and no tool runs.
+    - Work in loop.py. The call's name finds the tool in tools_by_name, and the tool's invoke method takes the call's args.
+    - Put the tool's run into a try block. Below it, return a ToolMessage with the result; in the except block, for any
+      Exception, return one with Error, a colon and the exception's text. Both carry the call's id.
     examples:
-    - call: run_tool_call(storage_cost(60, 10))
+    - call: storage_cost with crates 60 and days 10
       gives: ToolMessage "1200"
-    - call: run_tool_call(mandi_price("garlic"))
-      gives: 'ToolMessage "Error: The co-op has no rate for garlic..."'
+    - call: mandi_price with crop garlic
+      gives: 'ToolMessage "Error: The co-op has no rate for garlic: it trades onion, tomato and grapes."'
   - id: agent_loop
     title: the agent loop
     xp: 25
     hints:
-    - agent_loop calls the model once and returns, even when it asks for tools.
-    - Loop with range(max_steps); append each reply to messages; a reply with no tool_calls is the answer.
-    - For each call in reply.tool_calls append run_tool_call(call, tools_by_name); after the loop, raise RuntimeError.
+    - agent_loop asks the model once and gives back what came, even when that is a request for tools.
+    - Work in loop.py. One turn of the loop is one model call, and its reply joins the list before anything else happens. A
+      reply without tool calls is the answer.
+    - Use a for loop over range(max_steps). Inside it, a second loop goes over the reply's tool calls and appends what
+      run_tool_call gives for each. Behind both loops, raise the RuntimeError.
     examples:
-    - call: agent_loop(model, messages, [mandi_price, storage_cost])
-      gives: the final answer, after two tool results
+    - call: the model asks for two tools, then answers
+      gives: the answer, and four new messages in the list
+    - call: the model asks for a tool again and again, max_steps is 3
+      gives: RuntimeError after 3 model calls
 - id: create-agent
   title: create_agent
   file: chapters/11-create-agent.md
@@ -324,9 +369,9 @@ chapters:
     title: Navin as an agent
     xp: 20
     hints:
-    - navin_agent returns None.
-    - create_agent takes the model name, a list of tools and a system_prompt.
-    - The model is openai:ai-chat, the tools mandi_price and storage_cost, the prompt SYSTEM.
+    - navin_agent gives back None, so there is no agent to ask.
+    - create_agent takes the model's name first, then tools= with a list, and system_prompt= with the instructions.
+    - The name is openai:ai-chat, the list holds the two functions imported at the top of the file, and the instructions are SYSTEM. Return what create_agent gives you.
     examples:
     - call: navin_agent().invoke(...)
       gives: a state with all the run's messages
@@ -334,12 +379,14 @@ chapters:
     title: which tools did it use
     xp: 15
     hints:
-    - tools_used returns an empty list.
-    - Only AI messages have tool_calls; getattr with a default handles the others.
-    - A list comprehension over the messages and over each message's calls, keeping each call's name.
+    - tools_used returns an empty list, whatever the run did.
+    - Only the model's messages have tool_calls, and it is a list. getattr with None as its third value handles the other messages.
+    - Loop over the messages, and inside that loop over the message's calls. Each call is a dict; collect what stands under name.
     examples:
-    - call: tools_used(result)
-      gives: '[storage_cost]'
+    - call: tools_used(a run that worked out one storage charge)
+      gives: '["storage_cost"]'
+    - call: tools_used(a run that only said hello)
+      gives: '[]'
 - id: tools
   title: Tools that are easy to use right
   file: chapters/12-tools.md
@@ -350,22 +397,30 @@ chapters:
     title: the loan tool
     xp: 20
     hints:
-    - crop_loan_limit is a plain function returning 0, so the model cannot see it.
-    - The tool decorator turns a function into a tool; its docstring becomes the description.
-    - Decorate it, add the docstring from the TODO, and multiply the acres by 50000 as an int.
+    - crop_loan_limit is a plain function without a description, and it returns 0.
+    - Work in member_tools.py. van_price in two_tools.py has all three parts you need, the line above def, the docstring under
+      it, and whole rupees at the end.
+    - Put @tool above def, a docstring with the words crop loan, rupees and Rs 50,000 per acre right under it, and return the
+      acres times 50000 as an int.
     examples:
     - call: 'crop_loan_limit.invoke({"acres": 2.5})'
       gives: '125000'
+    - call: 'crop_loan_limit.invoke({"acres": 3})'
+      gives: '150000'
   - id: member_tool
     title: a tool that knows who is asking
     xp: 25
     hints:
     - my_storage returns unknown for everyone.
-    - runtime.context is the Member the app passed; MEMBERS maps an id to name, acres and crates.
-    - Unpack the member's record and build the sentence with an f-string.
+    - Work in member_tools.py. runtime.context is the Member that the app passed in, and MEMBERS leads from its id to a
+      record of name, acres and crates.
+    - Look up MEMBERS with runtime.context.member_id, unpack the record into three names, and return an f-string with the
+      name and the crates.
     examples:
-    - call: my_storage, as M-104
+    - call: my_storage, with M-104 logged in
       gives: Ravi Patil has 40 crates in cold storage.
+    - call: my_storage, with M-221 logged in
+      gives: Asha Shinde has 0 crates in cold storage.
 - id: structured
   title: Structured output
   file: chapters/13-structured.md
@@ -376,21 +431,26 @@ chapters:
     title: free text to a Booking
     xp: 20
     hints:
-    - extract_booking returns None.
-    - A chat model has a method that takes a Pydantic class and returns a model whose answers are that class.
-    - Call it with Booking, then invoke the result with the message.
+    - extract_booking makes a model, never asks it, and returns None.
+    - Work in booking.py. The first concept step turns a chat model into a reader of tickets, and then asks the reader, not the
+      model.
+    - The model's with_structured_output takes the class Booking, without brackets, and gives you a second runnable. Invoke
+      that one with the message, and return what comes back.
     examples:
     - call: extract_booking("60 crates of kanda for two weeks")
       gives: Booking(crop='onion', crates=60, days=14)
+    - call: extract_booking("25 crates of tomatoes for five days")
+      gives: Booking(crop='tomato', crates=25, days=5)
   - id: booking_agent
     title: an agent that answers with a Booking
     xp: 20
     hints:
-    - booking_agent returns None.
-    - create_agent has a response_format argument.
-    - No tools, and Booking as the response format.
+    - booking_agent returns None, so there is no agent yet.
+    - Work in booking.py. It is chapter 11's create_agent, with one more argument that names the form of the last answer.
+    - Give create_agent the lab's model, an empty list of tools and the class Booking as its response_format, and return the
+      agent.
     examples:
-    - call: booking_agent().invoke(...)["structured_response"]
+    - call: the run's structured_response, for "I want to store 40 crates of grapes for 3 days"
       gives: Booking(crop='grapes', crates=40, days=3)
 - id: images
   title: Images in the conversation
@@ -402,22 +462,27 @@ chapters:
     title: a message with a photo
     xp: 20
     hints:
-    - image_message returns a text-only message.
-    - The content can be a list of blocks, each a dict with a type.
-    - A text block with the question, and an image block with base64 text from b64encode(...).decode() and the mime_type.
+    - image_message returns a message with the question alone. The photo is lost.
+    - Work in leaf.py. A message's content can be a list of blocks, and the step before shows a text block and an image block
+      with all their names.
+    - Make the content a list of two dicts. The text block holds the question. The image block holds the photo's bytes, put
+      through b64encode and then decode, and the mime_type that the function got.
     examples:
-    - call: image_message("What is this?", photo bytes)
-      gives: a HumanMessage with a text block and an image block
+    - call: image_message("What is this?", photo)
+      gives: a HumanMessage with a text block and an image block, image/jpeg
+    - call: image_message("Which rates are on this board?", photo, "image/png")
+      gives: the same two blocks, with image/png
   - id: leaf_report
     title: the leaf report
     xp: 20
     hints:
-    - leaf_report returns None.
-    - with_structured_output(LeafReport) gives a model that answers with a LeafReport.
-    - Invoke it with a list holding SystemMessage(RULES) and your image_message.
+    - leaf_report makes a model, never asks it, and returns None.
+    - Work in leaf.py. It is chapter 13's reader of forms again, this time for a LeafReport, and it gets a list of two messages.
+    - Make the reader with with_structured_output and the class LeafReport. Invoke it with a list, first RULES as a
+      SystemMessage, then what your image_message gives for the question and the photo. Return the report.
     examples:
-    - call: leaf_report(question, leaf.jpg)
-      gives: a LeafReport that sends the member to the agronomist
+    - call: leaf_report("These spots appeared on my grape leaves this week. What could it be?", photo)
+      gives: a LeafReport whose next_step sends the member to Mrs. Kulkarni
 - id: memory
   title: Short-term memory
   file: chapters/15-memory.md
@@ -428,23 +493,23 @@ chapters:
     title: an agent that remembers
     xp: 20
     hints:
-    - memory_agent returns None.
-    - Build chapter 11's agent again.
-    - Add a checkpointer argument with an InMemorySaver.
+    - memory_agent gives back None. There is no agent yet, so nobody can remember anything.
+    - Work in memory.py, in memory_agent. Your navin_agent from chapter 11 shows the model, the two tools and the system prompt. bus_memory.py shows what an agent with a memory has in addition.
+    - It is one more argument for create_agent, named checkpointer. Its value is a new InMemorySaver, so round brackets belong behind the name.
     examples:
-    - call: two invokes on the same thread
-      gives: the second call sends both questions
+    - call: two messages on one thread, "I am Ravi" and "Who am I?"
+      gives: the second request holds both messages and the first answer
   - id: thread_per_member
     title: one thread per member
     xp: 20
     hints:
-    - ask returns an empty string and never calls the agent.
-    - invoke takes the state and a config dict as its second argument.
-    - The config is configurable with thread_id set to the member id; return the last message's content.
+    - ask gives back an empty text and never calls the agent.
+    - Work in memory.py, in ask. invoke takes two things, the state with the new message and the config that names the thread. talk in bus_memory.py has both.
+    - The thread id is the variable member_id, not a fixed word. The answer is the content of the last message in the result.
     examples:
-    - call: ask(agent, "M-221", "How much for 15 days?")
+    - call: ask(agent, "M-221", "How much will storing them cost for 15 days?")
       gives: How many crates do you want to store?
-      note: Asha's thread is new
+      note: Asha's thread is new, so Navin has to ask
 - id: streaming
   title: Streaming an agent
   file: chapters/16-streaming.md
@@ -455,22 +520,24 @@ chapters:
     title: report each step
     xp: 20
     hints:
-    - steps returns an empty list and reports nothing.
-    - stream_mode updates yields dicts of step name to an update with new messages.
-    - Make one line per tool call or per message, append it, and call on_line with it right away.
+    - steps never asks the agent, so its list stays empty and nothing is reported.
+    - Work in streaming.py, in steps. The first loop of bus_stream.py goes through the finished steps and their new messages. For the tool calls of a message, look at tools_used from chapter 11.
+    - For each new message, first ask whether it has tool calls. If yes, make one line for each call, with the step and the call's name. If not, make one line with the step and the kind of the message. Every new line goes into the list and to on_line, both inside the loop.
     examples:
-    - call: steps(agent, question, print)
+    - call: steps(agent, "Storage for 30 crates, 6 days?")
       gives: 'model: asks for storage_cost, tools: ToolMessage, model: AIMessage'
+      note: three lines, each one reported as its step ends
   - id: stream_answer_text
     title: stream the answer's words
     xp: 20
     hints:
-    - answer_text returns an empty string.
-    - stream_mode messages yields pairs of a chunk and its metadata.
-    - Keep chunks whose metadata langgraph_node is model and whose content has text; call on_piece and keep them.
+    - answer_text never asks the agent, so it has no pieces to show and gives back an empty text.
+    - Work in streaming.py, in answer_text. The second loop of bus_stream.py shows how to get each piece, and the name of the step it comes from.
+    - Keep a piece only if two things are true. It comes from the step model, and it has some text. Give each kept piece to on_piece at once, and add it to the list pieces.
     examples:
-    - call: answer_text(agent, question, print)
-      gives: the answer, word by word
+    - call: answer_text(agent, question, on_piece)
+      gives: Storing 30 crates for 6 days costs ₹360.
+      note: on_piece gets it in pieces, without the tool's 360
 - id: documents
   title: Documents and chunking
   file: chapters/17-documents.md
@@ -482,9 +549,9 @@ chapters:
     title: load the rule book
     xp: 15
     hints:
-    - load_rules returns an empty list.
-    - sorted(folder.glob("*.txt")) gives the files in name order; read_text() gives a file's text.
-    - One Document per file, with page_content and metadata holding the file name under source.
+    - load_rules gives back an empty list, so Navin has no rule book yet.
+    - Work in loader.py, in load_rules. The loop in the lesson goes through the Python files of a folder, in the order of their names. You need the .txt files of the folder you are given.
+    - For every file make one Document. Its page_content is the text of the file, and its metadata holds the name of the file under source. Collect the Documents in a list, and give the list back after the loop.
     examples:
     - call: load_rules(Path("rules"))
       gives: 5 Documents, loans.txt first
@@ -492,9 +559,9 @@ chapters:
     title: split the rules into chunks
     xp: 20
     hints:
-    - split returns the documents unchanged.
-    - RecursiveCharacterTextSplitter takes chunk_size, chunk_overlap and add_start_index.
-    - Make one with size, overlap and add_start_index set to True, then call its split_documents.
+    - split gives back the documents as they came, so a search would always find a whole file.
+    - Work in loader.py, in split. bus_times.py makes a splitter and uses it on a list of Documents.
+    - The splitter has three settings. The numbers for the first two are the arguments of your function, size and overlap. The third asks for the start position. Then give back what its split_documents makes of docs.
     examples:
     - call: split(docs)
       gives: 12 chunks of at most 300 characters
@@ -508,9 +575,9 @@ chapters:
     title: embed and store the chunks
     xp: 20
     hints:
-    - build_store returns an empty store.
-    - InMemoryVectorStore has a class method that embeds documents and adds them.
-    - Call from_documents with the chunks and OpenAIEmbeddings for the ai-embed model.
+    - build_store gives back an empty store, so every search finds nothing.
+    - Work in store.py, in build_store. notices.py makes a store in one line and fills it in the next.
+    - Keep the new store in a variable first. Then add the chunks to it, all in one call, and give back the store, not what the adding returns.
     examples:
     - call: build_store(chunks)
       gives: a store holding 12 chunks
@@ -518,9 +585,9 @@ chapters:
     title: search with a threshold
     xp: 20
     hints:
-    - search returns every result, however unrelated.
-    - similarity_search_with_score returns (document, score) pairs, best first.
-    - Keep the pairs whose score is at least min_score, with a list comprehension.
+    - search gives back every result, however unrelated.
+    - Work in store.py, in search. The store's answer is a list of pairs, a document and its score. The lesson chooses pairs from a list of rates.
+    - Go through the pairs, and keep a pair only if its score is at least min_score. Exactly min_score is still good enough.
     examples:
     - call: search(store, "What is the capital of France?")
       gives: an empty list
@@ -534,22 +601,24 @@ chapters:
     title: the search_rules tool
     xp: 20
     hints:
-    - search_rules returns an empty string.
-    - search(rule_store(), query) gives (document, score) pairs; the source is in the document's metadata.
-    - Return the no-rule sentence when the list is empty, else each piece with its source in brackets, joined by a blank line.
+    - search_rules gives back an empty text, so the model gets no rules at all.
+    - Work in rag.py, in search_rules. board.py searches a store and makes a text from the pairs. Here the store is what rule_store() gives you.
+    - Keep the result of the search in a variable. If the list is empty, give back the sentence from the task. If not, write each piece behind its source in square brackets, and join the pieces with an empty line between them.
     examples:
     - call: search_rules("Can I store 80 crates of onions?")
-      gives: '[storage.txt] ... pieces of the storage rules'
+      gives: '[storage.txt] Crates must be clean ... (three pieces)'
+    - call: search_rules("What is the capital of France?")
+      gives: No rule found for that question.
   - id: rag_agent
     title: Navin as a RAG agent
     xp: 20
     hints:
-    - rag_agent returns None.
-    - create_agent takes the model, the tools and a system prompt.
-    - The tools are search_rules, mandi_price and storage_cost; the prompt is SYSTEM.
+    - rag_agent gives back None. There is no agent yet.
+    - Work in rag.py, in rag_agent. It is chapter 11's agent with one more tool.
+    - The new tool is the function of your first task, given by its name alone. The other two tools and SYSTEM are the ones you know, and all of them are already in this file.
     examples:
     - call: rag_agent().invoke(...)
-      gives: an answer that names its rule file
+      gives: an answer that names its rule file, like [loans.txt]
 - id: retrieval-quality
   title: Measuring and improving retrieval
   file: chapters/20-retrieval-quality.md
@@ -560,22 +629,25 @@ chapters:
     title: the hit rate
     xp: 20
     hints:
-    - hit_rate returns 0.0.
-    - sources_for(question) returns a list of file names, best first; slice it to the first k.
-    - Count the questions whose expected file is in that slice and divide by the number of questions.
+    - hit_rate gives back 0.0 for every search, good or bad.
+    - Work in quality.py, in hit_rate. golden is a list of pairs, a question and the file that answers it. sources_for is a function. Call it with the question, and you get the files that the search found, the best first.
+    - A question is a hit if its file is among the first k of the found files. Count the hits in a loop, and divide the number by how many questions golden has.
     examples:
     - call: hit_rate(sources, GOLDEN, 3)
-      gives: 0.88 for plain chunks
+      gives: 0.875, seven of the eight questions
+      note: for the plain chunks
   - id: titled_chunks
     title: titled chunks
     xp: 20
     hints:
-    - titled_chunks returns the chunks unchanged.
-    - titles maps a file name to its title; the chunk's file name is in its metadata.
-    - Build a new Document with the title, a colon and the text, unless the text already starts with the title.
+    - titled_chunks gives back the chunks as they came, without a title.
+    - Work in quality.py, in titled_chunks. The name of a chunk's file is in its metadata, and titles gives you the title for that name.
+    - For each chunk build the new text first. It is the title, a colon, a space and the old text, or just the old text if that begins with the title. Then make a new Document from the new text and a copy of the metadata.
     examples:
-    - call: titled_chunks(chunks, titles)
-      gives: 'Membership: A new member brings an Aadhaar card...'
+    - call: a chunk of storage.txt, "Crates must be clean ..."
+      gives: 'Cold storage: Crates must be clean ...'
+    - call: a chunk that begins with "Cold storage"
+      gives: the same text, unchanged
 - id: mcp
   title: MCP servers and clients
   file: chapters/21-mcp.md
@@ -586,9 +658,9 @@ chapters:
     title: the co-op's MCP server
     xp: 15
     hints:
-    - The server offers no tools yet.
-    - FastMCP turns a function into a tool with a decorator on the mcp object.
-    - Put the tool decorator of mcp above both functions.
+    - The server starts, but its list of tools is empty. For it, both functions are plain Python functions.
+    - Work in coop_server.py. Look at the line above next_bus in bus_server.py. That line makes the function a tool.
+    - The mcp object has a decorator with the name tool. It belongs directly above the def line, once for each of the two functions.
     examples:
     - call: await mcp.list_tools()
       gives: mandi_price and storage_cost
@@ -596,9 +668,9 @@ chapters:
     title: tools from the server
     xp: 25
     hints:
-    - ask_over_mcp returns no tools and no answer.
-    - MCPAdapter is an async context manager; list_tools is awaited inside it.
-    - Build the agent with those tools, await its ainvoke, and return the names and the last message's content, all inside the block.
+    - ask_over_mcp gives back an empty list and an empty answer. It never starts the server.
+    - Work in client.py, in ask_over_mcp. Open the connection and get the tools as bus_client.py does. After that it is chapter 11, an agent with a model, tools and a system prompt.
+    - Every call that waits needs await in front of it, and an agent that waits is run with ainvoke, not invoke. Give back two things, a list with the name of each tool, and the content of the last message.
     examples:
     - call: asyncio.run(ask_over_mcp("15 crates for 4 days?"))
       gives: (['mandi_price', 'storage_cost'], an answer with 120)
@@ -613,9 +685,9 @@ chapters:
     title: which errors the model may see
     xp: 20
     hints:
-    - on_tool_error returns None for every error, so every tool error stops the run.
-    - isinstance(error, ValueError) tells a member's mistake from an internal error.
-    - For a ValueError return the tool's name from request.tool_call, the word failed, and the error; else None.
+    - on_tool_error gives back None for every error, so every error of a tool still stops the run.
+    - Work in agent.py, in on_tool_error. isinstance tells you which kind of error it is, as in bus_errors.py. The name of the tool is in request.tool_call, a dictionary.
+    - Only for a ValueError, give back one text. It is the name of the tool, the word failed, a colon, a space, and the error itself. For every other error, None is right.
     examples:
     - call: on_tool_error(ValueError("no rate for garlic"), request)
       gives: 'mandi_price failed: no rate for garlic'
@@ -625,9 +697,9 @@ chapters:
     title: add the middleware
     xp: 20
     hints:
-    - navin_agent has no middleware yet.
-    - create_agent takes middleware as a list, applied in order.
-    - ToolErrorMiddleware with your handler, ModelCallLimitMiddleware with a run limit of 5, then SummarizationMiddleware.
+    - navin_agent builds an agent without middleware. An error stops it, and nothing counts its calls or shortens its thread.
+    - Work in agent.py, in navin_agent. create_agent takes middleware, a list, next to tools and system_prompt. bus_errors.py and bus_limits.py show all three with other settings.
+    - Three things go into the list. ToolErrorMiddleware gets your function by its name, without brackets behind it. ModelCallLimitMiddleware gets a run_limit and an exit_behavior. SummarizationMiddleware gets the model's name, a trigger and a keep, both pairs of the word messages and a number.
     examples:
     - call: a model that keeps calling tools
       gives: stopped after 5 calls
@@ -641,9 +713,9 @@ chapters:
     title: a prompt for each member
     xp: 20
     hints:
-    - member_prompt returns SYSTEM only.
-    - request.runtime.context is the Member the app passed in, with a name and a language.
-    - Add the sentence about who Navin is talking to and the language to answer in, after SYSTEM.
+    - member_prompt gives back SYSTEM alone, so Ravi and Asha get the same instructions.
+    - Work in agent.py, in member_prompt. The line above the TODO reads the member from the context. A member has a name and a language.
+    - Give back one f-string. It has SYSTEM first, then a space and the sentence with the member's name, then the sentence with the member's language.
     examples:
     - call: Member("M-104", "Ravi", "Marathi")
       gives: '... You are talking to Ravi. Answer in Marathi.'
@@ -651,9 +723,9 @@ chapters:
     title: the audit log
     xp: 20
     hints:
-    - audit_tools runs the tool but logs nothing.
-    - The member id is in request.runtime.context; the name and args are in request.tool_call.
-    - Append one line with the three of them to AUDIT before returning handler(request).
+    - audit_tools lets every tool run, and writes nothing down.
+    - Work in agent.py, in audit_tools, above the last line. The member is in request.runtime.context, as in the first task. The name of the tool and its args are in request.tool_call, a dictionary.
+    - Build one text from the member's id, the tool's name and its args, with a space between them, and append it to AUDIT. Leave the last line as it is.
     examples:
     - call: storage_cost(25, 8) for M-221
       gives: "M-221 storage_cost {'crates': 25, 'days': 8}"
@@ -667,9 +739,9 @@ chapters:
     title: find Aadhaar numbers
     xp: 20
     hints:
-    - find_aadhaar finds nothing.
-    - AADHAAR.finditer(text) yields match objects with group(), start() and end().
-    - Return a list with one dict per match, its type set to aadhaar.
+    - find_aadhaar gives back an empty list for every text, so no number is masked.
+    - Work in agent.py, in find_aadhaar. The pattern AADHAAR stands above it. Its finditer method gives you one match after the other.
+    - Go through the matches in a loop. For each one add a dictionary to a list, with four names, type, value, start and end. The type is always aadhaar, and the match knows the other three.
     examples:
     - call: find_aadhaar("Aadhaar 4821 3390 1176")
       gives: '[{"type": "aadhaar", "value": "4821 3390 1176", "start": 8, "end": 22}]'
@@ -677,9 +749,9 @@ chapters:
     title: the length guard
     xp: 20
     hints:
-    - length_guard lets every message through.
-    - The last message is state["messages"][-1]; compare the length of its content with MAX_CHARS.
-    - When it is too long, return the messages list with an AIMessage of TOO_LONG and jump_to set to end.
+    - length_guard gives back None for every message, so every message goes on to the model.
+    - Work in agent.py, in length_guard. The messages are in state, under the name messages, and the newest is the last one. Its text is its content.
+    - Compare the length of that text with MAX_CHARS. If it is longer, give back a dictionary as in bus_night.py. It has the refusal as an AIMessage in a list, and the jump to the end.
     examples:
     - call: a 600-character message
       gives: TOO_LONG, and no model call
@@ -693,22 +765,28 @@ chapters:
     title: every booking waits
     xp: 20
     hints:
-    - Bookings run without anyone approving them.
-    - HumanInTheLoopMiddleware takes interrupt_on, a dict from tool name to its settings.
-    - Interrupt on book_storage, allowing approve, edit and reject.
+    - The model asks for book_storage, the agent runs it at once, and nobody asks the manager. Run one_booking.py and you see it.
+    - Work in agent.py, in booking_agent. The agent needs one more setting after its checkpointer, the list middleware. bus_refund.py does the same for its tool refund.
+    - The list holds one HumanInTheLoopMiddleware. Its interrupt_on is a dictionary. In it stands the name book_storage, and under that name allowed_decisions with the three words approve, edit and reject.
     examples:
-    - call: '"Book 80 crates"'
-      gives: an __interrupt__, and no booking yet
+    - call: Please book 80 crates of onions for 10 days.
+      gives: the run waits, and nothing is booked yet
+    - call: What is the onion rate today?
+      gives: an answer at once, as before
   - id: resume_decision
     title: the manager decides
     xp: 20
     hints:
-    - manager_decides returns None.
-    - A paused run continues when you invoke the same thread with a Command.
-    - Command(resume=...) carries a dict with a decisions list; the config names the thread.
+    - manager_decides gives back None. The booking waits, and the manager's decision never reaches it.
+    - Work in agent.py, in manager_decides. Call invoke of the agent with two things, a Command that carries the decision, and the config with the thread id.
+    - Command gets resume, a dictionary with the name decisions, and under it a list with your decision in it. The config is the dictionary with configurable and thread_id, as in chapter 15. Do not forget the return.
     examples:
-    - call: '{"type": "edit", ... "crates": 50}'
-      gives: 50 crates booked, not 80
+    - call: 80 crates wait, and the manager edits them to 50
+      gives: 50 crates are booked
+    - call: 20 crates wait, and the manager approves
+      gives: 20 crates are booked
+    - call: 300 crates wait, and the manager rejects them
+      gives: no booking, and the member reads the reason
 - id: evals
   title: Tests and evals
   file: chapters/26-evals.md
@@ -719,22 +797,28 @@ chapters:
     title: the pass rate
     xp: 20
     hints:
-    - pass_rate returns 0.0.
-    - zip the answers with the golden entries; the phrase is the second item of each entry.
-    - Count answers containing their phrase, both lower-cased, and divide by the number of entries.
+    - pass_rate gives back 0.0, whatever the answers are. It should look into each answer for its phrase.
+    - Work in evals.py, in pass_rate. Go through the answers and the golden entries side by side, as bus_phrases.py does. A golden entry has three parts, and the phrase is the second.
+    - Start with a counter at 0. For every pair, make small letters of the phrase and of the answer, and add 1 when the phrase is in the answer. Behind the loop, divide the counter by the number of golden entries and give that back.
     examples:
-    - call: 3 of 4 answers contain their phrase
+    - call: 4 answers, 3 of them contain their phrase
       gives: '0.75'
+    - call: the answer Wait 10 DAYS. with the phrase 10 days
+      gives: '1.0'
+    - call: an answer with the phrase of another question
+      gives: '0.0'
   - id: judge_answer
     title: the judge
     xp: 20
     hints:
-    - judge returns None.
-    - with_structured_output(Grade) gives a model that answers with a Grade.
-    - Invoke it with the JUDGE text, formatted with the rule, the question and the answer.
+    - judge gives back None. The model is ready in the first line, but nobody asks it anything.
+    - Work in evals.py, in judge, under the line with the model. bus_judge.py does the same for the timetable. You need the form of the answer, the filled prompt, and one call.
+    - Give the class Grade to with_structured_output of the model. Fill the three places of JUDGE with format, each by its name. Then invoke what you got with this text, and give back the result.
     examples:
-    - call: judge("80 crates?", "Yes, at the counter.", storage rule)
-      gives: Grade(correct=False, reason=...)
+    - call: 80 crates? Yes, the counter confirms it at once.
+      gives: 'a Grade with correct=False, and the reason'
+    - call: 80 crates? Yes, if the manager approves it.
+      gives: 'a Grade with correct=True, and the reason'
 - id: capstone
   title: 'Capstone: Navin goes live'
   file: chapters/27-capstone.md
@@ -745,19 +829,24 @@ chapters:
     title: remember a fact
     xp: 25
     hints:
-    - remember does not save anything.
-    - runtime.store.put takes a namespace tuple, a key and a value dict.
-    - The namespace is the member id and facts; the key the next number as text; the value holds the fact.
+    - remember answers "Not saved." and puts nothing into the store.
+    - The runtime has both things you need, the store and the context with the member's id. member_prompt shows which namespace the facts are read from.
+    - put takes a namespace (the member's id and the word facts, as a pair), a key (str(uuid.uuid4()) never repeats) and a dict with the name fact.
     examples:
     - call: remember("grows onions on 3 acres") for M-104
       gives: the fact in the next conversation's prompt
+    - call: twelve facts for M-104, one after the other
+      gives: all twelve in the store
   - id: chat_endpoint
     title: the chat endpoint
     xp: 25
     hints:
-    - POST /chat answers with an empty answer.
-    - agent.invoke takes the state, the config with the thread id, and context.
-    - The thread is the member id; the context a Member with the name from NAMES; pass the result to the reply helper.
+    - POST /chat gives every member an empty answer and never runs the agent.
+    - decide, just below, begins with what you need first. It makes the config with the member's thread, and looks at agent.get_state(config).interrupts.
+    - When something waits, hand it to reply in a dict, under the name __interrupt__. When nothing waits, invoke the agent with the message, the config and context, and hand the result to reply.
     examples:
     - call: 'POST /chat {"member_id": "M-104", "message": "Hello"}'
       gives: '{"status": "answered", "answer": ...}'
+    - call: 'POST /chat from M-221 while her booking waits'
+      gives: '{"status": "waiting_for_manager", "action": "book_storage", ...}'
+      note: the model is not called

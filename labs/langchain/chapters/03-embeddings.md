@@ -54,7 +54,7 @@ most of the quality.
 :::
 :::
 
-:::step{type=concept title="Cosine similarity" file="03-embeddings/embeddings.py" line="10-13"}
+:::step{type=concept title="Cosine similarity" file="03-embeddings/embeddings.py" line="10-12"}
 How close are two vectors? The usual measure is the **cosine similarity**: the cosine of the angle between the two
 arrows from the origin to the two points.
 
@@ -73,31 +73,86 @@ Only the direction counts, not the length: `[3, 4]` and `[6, 8]` have cosine 1. 
 `[4, 3]`: the top is 3 x 4 + 4 x 3 = 24, both lengths are 5, so the cosine is 24 / 25 = 0.96, nearly the same
 direction.
 
+The top of the formula has a name, the **dot product**: multiply the numbers in pairs and add the results. You have done
+it before with a shopping bill. In Python:
+
+```python
+import math
+
+crates = [2, 3]
+prices = [40, 25]
+sum(n * p for n, p in zip(crates, prices))     # 2 x 40 + 3 x 25 = 155
+
+math.sqrt(49)                                  # 7.0, the square root
+```
+
+- `zip` walks two lists side by side: first `2` with `40`, then `3` with `25`.
+- `sum(... for ...)` adds up one result for each pair.
+- `math.sqrt` gives the square root, which a length needs.
+
 Real embeddings rarely reach 0 or -1. With this model, in this chapter, the best match scores 0.63, and pairs that are
 not matches land between -0.05 and 0.34 (the picture in "Five questions" shows them all). So there is no fixed number
 that means "related": a non-match (tomatoes against grapes, 0.34) can score higher than a real match (kanda bhav, 0.155).
 :::
 
-:::step{type=task task=cosine title="Your turn: cosine similarity" file="03-embeddings/embeddings.py" line="10-13"}
-Finish `cosine(a, b)`:
+:::step{type=task task=cosine title="Your turn: cosine similarity" file="03-embeddings/embeddings.py" line="10-12"}
+`cosine(a, b)` returns 0.0 for every pair. Turn the formula of the last step into Python, for two vectors of any size:
 
-1. The **dot product**: `sum(x * y for x, y in zip(a, b))` (`zip` pairs the first numbers, then the second, and so on).
-2. Each vector's length: `math.sqrt(sum(x * x for x in a))`, and the same for `b`.
-3. Return the dot product divided by the two lengths multiplied together.
+| Call | Must give |
+|---|---|
+| `cosine([1, 0], [1, 0])` | 1 |
+| `cosine([1, 0], [0, 1])` | 0 |
+| `cosine([1, 1], [-1, -1])` | -1 |
+| `cosine([3, 4], [6, 8])` | 1: only the direction counts |
+| `cosine([3, 4], [4, 3])` | 0.96 |
 
-The usual slip: dividing by the sum of the lengths instead of their product. `[3, 4]` with itself must give exactly 1.
+A tiny difference, such as 0.9999999999999998 for 1, is fine. Computers round most fractions a little.
+
+The usual slips:
+
+- Adding the two lengths instead of multiplying them. `[3, 4]` with itself then gives 2.5.
+- Writing `top / length_a * length_b`. Python works from left to right, so this divides by one length and multiplies by the
+  other. Brackets around the two lengths repair it.
+- Forgetting the square root in a length.
+
+See it work before you press Check:
+
+```bash run
+cd /workspace/03-embeddings && python -c 'from embeddings import cosine; print(cosine([1, 0], [0, 1])); print(cosine([3, 4], [6, 8])); print(cosine([3, 4], [4, 3]))'
+```
+
+```text
+0.0
+1.0
+0.96
+```
 
 Press **Check**.
 :::
 
-:::step{type=task task=closest_question title="Your turn: the closest FAQ question" file="03-embeddings/embeddings.py" line="16-18"}
-Finish `closest_question(query, faq)`. `faq` is a dict from each FAQ question to its vector; return the FAQ question
-(the key) whose vector has the highest cosine with `query`.
+:::step{type=task task=closest_question title="Your turn: the closest FAQ question" file="03-embeddings/embeddings.py" line="15-17"}
+`closest_question(query, faq)` returns an empty text. `query` is the vector of a new question. `faq` is a dictionary: each
+key is an FAQ question, and its value is that question's vector. Make the function return the FAQ question whose vector
+is closest to `query`, measured with your `cosine`.
 
-`max(faq, key=lambda question: cosine(query, faq[question]))` does it in one line: `max` walks the keys, and `key=`
-tells it what number to compare for each one.
+- It returns the question (the key), not the score.
+- It works for any dictionary of this shape, not only for the co-op's five questions.
+
+You can walk through the dictionary and keep the best so far, as in chapter 1. Python can also do that walk for you.
+`max` takes a `key=`: a small function that says which number to compare. Here is the market that pays the most:
+
+```python
+prices = {"Lasalgaon": 1850, "Nashik": 1790, "Vashi": 2100}
+max(prices, key=lambda market: prices[market])      # 'Vashi'
+```
+
+`max` goes through the keys of the dictionary, asks the `lambda` for a number for each one, and gives back the key with
+the highest number.
 
 The usual slip: returning the highest cosine (a number) instead of the question it belongs to.
+
+When your function returns a question, run it on five real ones. (With the empty text it returns at the start, `main.py`
+stops with `KeyError: ''`: there is no FAQ question with that name.)
 
 ```bash run
 cd /workspace/03-embeddings && python main.py
@@ -137,11 +192,13 @@ little higher, it would have picked the wrong one. Compare the office and vines 
 You make a vector for the same question with a different embedding model, and compare it with the vectors in
 `vectors.json`. What happens?
 :::
-- [ ] It works: vectors are vectors
-- [x] The cosines are meaningless: each model has its own space
-- [ ] Python refuses to compare them
+- [ ] It works as before: a vector is a list of numbers, whoever made it
+- [ ] The cosines get a little lower, but the best match stays the same
+- [x] The cosines mean nothing: each model puts texts into a space of its own
 :::explain
-Vectors are only comparable when they come from the same model (and, here, the same number of dimensions).
+Every model places texts in its own way, so a cosine between two models is a number without a meaning. Python does not
+warn you: it calculates it happily, and when one vector is longer, `zip` just leaves the rest out. Use one model, and
+one number of dimensions, for everything you compare.
 :::
 :::
 
@@ -150,10 +207,11 @@ Vectors are only comparable when they come from the same model (and, here, the s
 Two texts have a cosine of 0.95. What does that tell you?
 :::
 - [x] Their meanings are very similar
-- [ ] They share 95% of their words
-- [ ] One is 95% as long as the other
+- [ ] They have about 95% of their words in common
+- [ ] There is a 95% chance that one is a copy of the other
 :::explain
-Cosine measures the direction of the meaning vectors, not words or length.
+A cosine compares the directions of two meaning vectors. It is not a percentage, and it knows nothing about shared words:
+two texts can be close with no word in common.
 :::
 :::
 
@@ -161,16 +219,17 @@ Cosine measures the direction of the meaning vectors, not words or length.
 :::question
 Why is a closest match with cosine 0.155 risky?
 :::
-- [ ] Cosines below 0.5 are errors
-- [x] It was only the best of a few weak candidates; it might not be related at all
-- [ ] The vector is too short
+- [ ] A cosine below 0.5 means that a vector was made wrongly
+- [x] It was only the best of five questions, and may still be a wrong one
+- [ ] A question in Marathi cannot be compared with English ones
 :::explain
-"Closest" always returns something. A threshold decides whether that something is good enough.
+"Closest" always returns something, even when nothing fits. A threshold decides whether that something is good enough
+(chapter 18). Marathi and English can be compared: this match was right, but it won by very little.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: embeddings in practice"}
-**Cost.** `text-embedding-3-small` costs $0.02 per million tokens (OpenAI's list price, November 2026): the ten texts
+**Cost.** `text-embedding-3-small` costs $0.02 per million tokens (OpenAI's list price, December 2026): the ten texts
 here are 85 tokens (counted with `cl100k_base`, the tokenizer of OpenAI's embedding models), a tiny fraction of a cent.
 
 **Dimensions.** More dimensions keep more detail but use more memory and slower search. 256 to 1,536 is usual for

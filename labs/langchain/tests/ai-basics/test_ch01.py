@@ -1,29 +1,59 @@
 import r
 
+# The twelve mornings of the lesson. A copy of our own: a learner may add mornings to EXAMPLES and still press Check.
+MORNINGS = [(0, False), (2, False), (3, False), (5, False), (6, False), (8, True), (9, False), (11, True),
+            (12, True), (15, True), (18, True), (25, True)]
+
 
 def test_rule_reply():
     def check():
         from rules import ONION, OFFICE, UNKNOWN, rule_reply
-        cases = [("When is the OFFICE open?", OFFICE), ("Is it open on Saturday?", OFFICE), ("What is the onion rate?", ONION),
-                 ("price of onions please", ONION), ("Can I book cold storage?", UNKNOWN)]
+        names = {OFFICE: "OFFICE", ONION: "ONION", UNKNOWN: "UNKNOWN"}
+        cases = [("When is the office open?", OFFICE), ("Is it open on Saturday?", OFFICE), ("What is the onion rate?", ONION),
+                 ("price of onions please", ONION), ("Can I book cold storage?", UNKNOWN), ("What is the RATE?", ONION),
+                 ("OPEN on Sunday?", OFFICE), ("Is the office open, and what is the rate?", OFFICE)]
         for message, want in cases:
             got = rule_reply(message)
-            if got != want:
-                return r.failed("rule_reply", f"For {message!r} the rules should answer {want!r}. Lower-case the message first, "
-                                "then test the office words, then the price words, then fall back to UNKNOWN.", want, got)
+            if got == want:
+                continue
+            why = f"for {message!r} the answer should be {names[want]}, and your function gave {names.get(got, repr(got))}."
+            if got is None:
+                why += " None means that no return was reached for this message."
+            elif got in ("OFFICE", "ONION", "UNKNOWN"):
+                why += " That is the word in quotes. Without quotes, the name stands for the sentence at the top of the file."
+            elif message != message.lower() and rule_reply(message.lower()) == want:
+                why += " In small letters it works: lower-case the message before you look for words."
+            elif "and what is the rate" in message:
+                why += " The message has words of both rules, and the office rule comes first."
+            return r.failed("rule_reply", why, want, got)
         r.passed("rule_reply", "Rules work for the words someone thought of. \"When can I come in?\" still gets UNKNOWN: no rule mentions it.")
     r.task("rule_reply", check)
 
 
 def test_learn_threshold():
     def check():
-        from learn import EXAMPLES, accuracy, learn_threshold
-        got = learn_threshold(EXAMPLES)
+        from learn import accuracy, learn_threshold
+        got = learn_threshold(list(MORNINGS))
         if got != 8:
-            return r.failed("learn_threshold", "Try every rain value of the examples, keep the one with the best accuracy, and on a tie the "
-                            "smaller one. For these examples 8 mm and 11 mm both get 11 of 12 right, so the answer is 8.", 8, got)
-        other = [(1, False), (4, True), (7, True)]
-        if learn_threshold(other) != 4:
-            return r.failed("learn_threshold", "On other examples the best threshold changes: loop over the examples you were given, not fixed numbers.", 4, learn_threshold(other))
-        r.passed("learn_threshold", f"Nobody wrote 8 mm into the code: the program found it in the examples ({accuracy(8, EXAMPLES):.0%} right). That is machine learning.")
+            why = f"for the twelve mornings the threshold is 8, and your function returned {got}."
+            if got is None:
+                why += " None means that the return is missing."
+            elif got == 11:
+                why += " 8 and 11 both get 11 of 12 right. On a tie the smaller one stays: replace the best only when the new score is strictly higher (>)."
+            elif isinstance(got, float) and got <= 1:
+                why += " That is an accuracy. Return the rain value that reached it."
+            else:
+                why += " Try every rain value of the examples and keep the one with the highest accuracy."
+            return r.failed("learn_threshold", why, 8, got)
+        got = learn_threshold(MORNINGS[::-1])
+        if got != 8:
+            return r.failed("learn_threshold", f"the same twelve mornings in another order gave {got}. The smaller threshold must win a tie in any order: go through the candidates from small to large.", 8, got)
+        for mornings, want in [([(1, False), (4, True), (7, True)], 4),
+                               ([(2, False), (3, True), (4, False), (5, False), (6, False), (7, True), (9, True)], 7)]:
+            got = learn_threshold(list(mornings))
+            if got != want:
+                return r.failed("learn_threshold", f"for the mornings {mornings} the best threshold is {want} ({accuracy(want, mornings):.0%} right), and your function returned {got}"
+                                + (f" ({accuracy(got, mornings):.0%} right)" if isinstance(got, (int, float)) else "")
+                                + ". Measure every candidate with accuracy(candidate, examples), on the examples you were given.", want, got)
+        r.passed("learn_threshold", f"Nobody wrote 8 mm into the code: the program found it in the examples ({accuracy(8, MORNINGS):.0%} right). That is machine learning.")
     r.task("learn_threshold", check)

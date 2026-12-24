@@ -5,7 +5,7 @@ mcp = FastMCP("pimpalgaon-coop")
 RATES = {"onion": 1850, "tomato": 1200, "grapes": 4600}
 
 
-# TODO (task mcp_server): offer both functions as MCP tools: put @mcp.tool on the line above each def.
+# TODO (task mcp_server): offer both functions of this file as MCP tools.
 def mandi_price(crop: str) -> int:
     """Today's mandi rate in rupees per quintal. crop is onion, tomato or grapes."""
     return RATES[crop.strip().lower()]

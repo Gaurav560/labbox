@@ -3,27 +3,53 @@ import r
 
 def test_count_tokens():
     def check():
-        from tokens import count_tokens
-        got = count_tokens("What is the onion rate today?")
-        if got != 7:
-            return r.failed("count_tokens", "Return len(ENCODING.encode(text)).", 7, got)
-        if count_tokens("") != 0:
-            return r.failed("count_tokens", "An empty text is 0 tokens.", 0, count_tokens(""))
-        r.passed("count_tokens", "7 tokens for an English question. Run main.py and compare the same question in Marathi.")
+        from tokens import ENCODING, count_tokens
+        for text, want in [("What is the onion rate today?", 7), ("आज कांद्याचा भाव काय आहे?", 8), ("Pimpalgaon", 4), ("", 0)]:
+            got = count_tokens(text)
+            if type(got) is int and got == want:
+                continue
+            why = f"{text!r} is {want} tokens, and your function returned {got!r}."
+            if got is None:
+                why += " None means that the return is missing."
+            elif isinstance(got, (list, tuple)):
+                why += " That is the list of token numbers. The answer is how many there are."
+            elif got == len(text) and text:
+                why += " That is the number of characters."
+            elif got == len(text.split()) and text:
+                why += " That is the number of words."
+            else:
+                why += " Let ENCODING turn the text into its token numbers, and count those."
+            return r.failed("count_tokens", why, want, got)
+        r.passed("count_tokens", "7 tokens for an English question, 8 for the same question in Marathi. main.py shows where the cuts are.")
     r.task("count_tokens", check)
 
 
 def test_fit_window():
     def check():
-        from tokens import count_tokens, fit_window
+        from tokens import ENCODING, fit_window
+        size = lambda messages: sum(len(ENCODING.encode(m)) for m in messages)  # noqa: E731
         chat = ["Hello, I am Ravi from Lasalgaon.", "I grow onions on 3 acres.", "My cold storage booking is 40 crates.",
                 "Can I add 20 more crates next week?"]
-        got = fit_window(chat, 25)
-        want = chat[2:]
-        if got != want:
-            return r.failed("fit_window", "Keep the newest messages that fit in 25 tokens, in their original order: walk backwards from "
-                            "the last one and stop at the first that does not fit.", want, got)
-        if fit_window(chat, 5) != []:
-            return r.failed("fit_window", "If even the newest message does not fit, keep nothing.", [], fit_window(chat, 5))
-        r.passed("fit_window", f"The window keeps the newest {sum(count_tokens(m) for m in got)} tokens; the oldest messages fall out first.")
+        gap = ["Yes.", "My cold storage booking is 40 crates and it ends on Friday.", "Can I add 20 more crates next week?"]
+        for messages, budget, keep in [(chat, 25, 2), (chat, 27, 3), (chat, 1000, 4), (chat, 5, 0), (gap, 15, 1), ([], 10, 0)]:
+            got, want = fit_window(list(messages), budget), messages[len(messages) - keep:]
+            if got == want:
+                continue
+            why = f"fit_window({'chat' if messages is chat else messages}, {budget}) does not give the right messages."
+            if got is None:
+                why += " None means that the return is missing."
+            elif not isinstance(got, list):
+                why += " That is not a list yet: put list(...) around it."
+            elif want and got == want[::-1]:
+                why += " These are the right messages, newest first. Turn them back into their original order."
+            elif budget == 27 and got == chat[2:]:
+                why += " Three messages are exactly 27 tokens. A budget may be used up completely: stop only when the total would be more than the budget."
+            elif messages is gap and got == [gap[0], gap[2]]:
+                why += " The middle message does not fit, and your function went on to an older one. That leaves a gap in the conversation: stop there."
+            elif got and size(got) > budget:
+                why += f" Those messages are {size(got)} tokens."
+            elif got and got == messages[:len(got)]:
+                why += " Those are the oldest messages. Start at the end of the list."
+            return r.failed("fit_window", why, want, got)
+        r.passed("fit_window", "With a budget of 25 tokens the two newest messages stay, 19 tokens. The oldest messages fall out first.")
     r.task("fit_window", check)

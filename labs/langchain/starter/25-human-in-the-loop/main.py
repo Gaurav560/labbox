@@ -9,9 +9,13 @@ cases = [("M-104", "Please book 80 crates of onions for 10 days.", {"type": "edi
 for member, text, decision in cases:
     config = {"configurable": {"thread_id": member}}
     result = agent.invoke({"messages": [{"role": "user", "content": text}]}, config)
+    print(f"[{member}] > {text}")
+    if not result.get("__interrupt__"):
+        print(f"  no pause, and nobody asked the manager. Navin says: {result['messages'][-1].content}\n")
+        continue
     request = result["__interrupt__"][0].value["action_requests"][0]
-    print(f"[{member}] > {text}\n  paused, waiting for the manager: {request['name']} {request['args']}")
+    print(f"  paused, waiting for the manager: {request['name']} {request['args']}")
     print(f"  the manager decides: {decision['type']}")
     result = manager_decides(agent, member, decision)
-    print(f"  {result['messages'][-1].content}\n")
+    print(f"  {result['messages'][-1].content if result else 'manager_decides gave back None, so the booking still waits'}\n")
 print("bookings made:", BOOKINGS)

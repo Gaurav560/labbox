@@ -8,14 +8,15 @@ Now it all becomes one service. The co-op's app sends each member's message to `
 remembers lasting facts about each member's farm across conversations, so Ravi never has to explain his three acres of
 onions twice.
 
-
-Onions being graded and cleaned by hand before sale: the work, the people and the crop that Navin is built to serve.
+Here onions are graded and cleaned by hand before the sale: the work, the people and the crop that Navin is built to
+serve.
 
 :::photo{src="/lesson-images/langchain/onion-grading.webp" alt="Workers sitting among heaps of onions, grading and cleaning them by hand" credit="Nishaexport" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AOnion_grading_and_cleaning.jpg"}
 Grading and cleaning onions.
 :::
 :::mission
-Give Navin a long-term memory of each member's facts, then serve the complete agent as a FastAPI web service.
+Give Navin a long-term memory of each member's facts, then serve the complete agent as a FastAPI web service that a
+waiting booking cannot break.
 :::
 :::
 
@@ -25,7 +26,7 @@ Many help desk bots in 2016 were decision trees: buttons, keywords, and "Sorry, 
 (chapter 1's rules).
 :::
 
-Every part of Navin comes from the last few years:
+Every part of Navin comes from the ten years since:
 
 | Year | Idea | Chapter |
 |---|---|---|
@@ -49,7 +50,7 @@ can do, checks what it says, or brings a person in. That is what makes it safe t
 :::
 :::
 
-:::step{type=concept title="Short-term and long-term memory" file="27-capstone/navin.py" line="39-55"}
+:::step{type=concept title="Short-term and long-term memory" file="27-capstone/navin.py" line="47-62"}
 Chapter 15's checkpointer remembers **one conversation** (a thread). Facts that should outlive it ("Ravi grows onions on
 3 acres in Lasalgaon") go into a **store**: a place for saved items, each kept under a **namespace** (a tuple of names,
 like a folder path) and a **key** (its name inside that namespace). One store is shared by all of a member's threads:
@@ -59,142 +60,361 @@ like a folder path) and a **key** (its name inside that namespace). One store is
 | Short-term | checkpointer, per thread | one conversation | every message |
 | Long-term | store, per member (namespace) | as long as you keep it | chosen facts |
 
-A tool writes to the store through the runtime; the dynamic prompt (chapter 23) reads the member's facts before every
-model call:
+Here is a store on its own, with something else in it. The office wants to remember why Asha came by:
 
 ```python
-runtime.store.put(("M-104", "facts"), "1", {"fact": "grows onions on 3 acres"})     # in the remember tool
-request.runtime.store.search(("M-104", "facts"))                                      # in member_prompt
+import uuid
+from langgraph.store.memory import InMemoryStore
+
+store = InMemoryStore()
+visits = ("M-221", "visits")                                        # the namespace: whose, and what kind of thing
+store.put(visits, str(uuid.uuid4()), {"about": "a new passbook"})   # namespace, key, value
+store.put(visits, str(uuid.uuid4()), {"about": "a crop loan"})
+print([item.value for item in store.search(visits)])
 ```
 
-The namespace `(member id, "facts")` keeps each member's facts apart, as the thread id keeps their conversations apart.
+```text
+[{'about': 'a new passbook'}, {'about': 'a crop loan'}]
+```
+
+`put` saves one item and `search` gives back the items of a namespace. Three rules come with them, and we broke each one
+to see what happens:
+
+- **The namespace is a tuple.** With a plain string, `"M-221"`, `put` gives no error, but a search under
+  `("M-221", "visits")` then finds nothing.
+- **Every item needs a key of its own.** With the same key, the new value silently replaces the old one.
+  `uuid.uuid4()` makes a long random id, such as `d375e57b-a77e-4e7c-9d2c-00e62dbdf547`, that does not come up twice.
+  Counting the items to get the next number looks simpler, and it loses facts: `search` gives back **at most 10 items**
+  unless you ask for more with `limit=`, so after ten items the count stands still. We saved 15 facts that way, and
+  the store held 11.
+- **The value is a dict.** Plain text gives `ValueError: dictionary update sequence element #0 has length 1; 2 is
+  required`.
+
+Inside Navin, a tool finds the store and the member in its **runtime** (chapter 12): `runtime.store`, and
+`runtime.context.member_id`. The other half is already written: `member_prompt` (chapter 23's dynamic prompt, lines 55
+to 62) reads the member's facts before every model call and adds them to the system prompt. It passes `limit=100`, so
+that more than ten facts reach the model.
 
 :::diagram{name="lc-long-memory"}
-A real run from this chapter: one member, two threads, one store.
+One member, two threads, one store. You will run exactly this after the task.
 :::
 :::
 
-:::step{type=task task=remember_fact title="Your turn: remember a fact" file="27-capstone/navin.py" line="39-45"}
-Finish the `remember` tool:
+:::step{type=task task=remember_fact title="Your turn: remember a fact" file="27-capstone/navin.py" line="47-52"}
+The model already calls `remember` when a member tells it something lasting. But the tool saves nothing: it answers
+"Not saved." and forgets. Finish it, so that what Ravi says today is known in every later conversation.
 
-1. The namespace: `namespace = (runtime.context.member_id, "facts")`, a tuple.
-2. The key, the next number as text: `str(len(runtime.store.search(namespace)) + 1)`.
-3. Save it: `runtime.store.put(namespace, key, {"fact": fact})`.
-4. Return `"Saved."`.
+What it has to do:
 
-The usual slips (we tried them on the store):
+- Keep the fact under **this member**, in the place where `member_prompt` looks for it. Read that function first: it
+  tells you the namespace, and the one name the value needs.
+- Give every fact a key that no other fact has.
+- Answer `"Saved."`, so the model knows that it worked.
 
-- A plain string as the namespace, `"M-104"`: no error, but the store reads it letter by letter and files the fact
-  under `['M', '-', '1', '0', '4']`.
-- Saving the fact itself instead of a dict, `put(namespace, key, fact)`: `ValueError`. A value must be a dict.
-- The same key every time (say `"1"`): each new fact silently replaces the last one.
+What must work when you are done:
+
+| Navin is told | Then the store holds |
+|---|---|
+| two facts by Ravi | both |
+| a fact by Asha | that fact under `M-221`, and Ravi's list unchanged |
+| a twelfth fact by Ravi | all twelve |
+
+The slips we made ourselves: a fixed key such as `"1"` (only the last fact is left), and `"M-104"` written into the
+namespace (Asha's facts then land with Ravi).
+
+See it work before you press Check. `monday_friday.py` plays one member and two conversations: on Monday Ravi mentions his
+farm, and on Friday, in a **new thread**, he asks about a loan. At the end it prints what the store holds:
+
+```bash run
+cd /workspace/27-capstone && python monday_friday.py
+```
+
+The store must hold one fact for Ravi and none for Asha. The next step looks at a whole run.
 
 Press **Check**.
 :::
 
-:::step{type=concept title="One agent, every lesson" file="27-capstone/navin.py" line="67-81"}
+:::step{type=try title="Monday and Friday" file="27-capstone/monday_friday.py" line="11-20"}
+A real run of `monday_friday.py` (your words will differ a little). The two threads share one store:
+
+```text
+$ python monday_friday.py
+[Ravi Patil, monday] > I farm 3 acres of onions in Lasalgaon.
+    I’ve saved that you farm 3 acres of onions in Lasalgaon.
+
+[Ravi Patil, friday] > How much crop loan can I get for my whole farm?
+    For your 3-acre farm, you can get up to Rs 1,50,000 in crop loans. The rate is 7% a year; see [loans.txt].
+
+the store holds for Ravi Patil: [{'fact': 'Ravi Patil farms 3 acres of onions in Lasalgaon.'}]
+the store holds for Asha Shinde: []
+```
+
+The Friday thread has never seen Monday's message. On Monday the model called `remember`, the fact went into the store,
+and on Friday `member_prompt` put it into the system prompt. So Navin used his 3 acres without asking.
+
+Want to see the difference? In the second `say` line, change `ravi` to `asha` and run it again. Asha has told Navin
+nothing, so it knows the rule and not her acres (a real run):
+
+```text
+[Asha Shinde, friday] > How much crop loan can I get for my whole farm?
+    The loan limit is up to Rs 50,000 per acre, but I don’t know how many acres are in your whole farm. Tell me your acreage and I can check the amount. [loans.txt]
+```
+:::
+
+:::step{type=concept title="One agent, every lesson" file="27-capstone/navin.py" line="75-90"}
 `navin_agent()` puts the course together:
 
 | Piece | From |
 |---|---|
-| `search_rules` over the rule book, split at sentences, with titled chunks | 17 to 20 |
-| `mandi_price`, `storage_cost`, `book_storage`, `remember` | 12, 25, this chapter |
+| `search_rules` over the rule book, split at sentences, with titled chunks, the best four for each question | 17 to 20, 26 |
+| `mandi_price`, `storage_cost`, `crop_loan_limit` | 10, 12 |
+| `book_storage`, `remember` | 25, this chapter |
 | `PIIMiddleware` with the Aadhaar detector | 24 |
+| `SummarizationMiddleware`: from about 4,000 tokens on, older messages become a summary | 22 |
 | `member_prompt`: the member's name and saved facts | 23, this chapter |
 | `ToolErrorMiddleware`, `ModelCallLimitMiddleware(run_limit=8)` | 22 |
 | `HumanInTheLoopMiddleware` on `book_storage` | 25 |
 | checkpointer and store | 15, this chapter |
 
-`app.py` wraps it in **FastAPI**, a Python library for web services (each decorated function answers one URL):
-`POST /chat` runs the agent for a member (thread = member id, context = who they are), and
-`reply(result)` turns the result into JSON, either an answer or a booking waiting for the manager. `POST
-/manager/decide` resumes the member's thread with the manager's decision.
+The order of the list matters. `PIIMiddleware` stands first, so an Aadhaar number is masked before any model reads the
+message, also the model call that writes the summary. The summary is there because this service gives each member **one
+thread for good**: without it, every new question would send, and pay for, everything the member ever wrote.
+
+**A question is not a booking.** Our first instruction said: "When a member asks you to book storage, call book_storage at once,
+whatever the number of crates." Then we only asked "Can I store 80 crates of onions? How long until I know?", and in 4 of 6 runs
+Navin began a booking. The tool wants a number of days, so it made one up: 1. We repaired it in two places, and the model reads both:
+
+1. The sentence in `SYSTEM` now says what a booking is. The member tells Navin to book, and the crates, the days and the crop have
+   been said. If one of them was never said, Navin asks for it.
+2. That was not enough. "Please book 80 crates of onions." names no days, and in 3 of 20 runs the manager still got a booking, for 0
+   days or for 1 day. So we also changed the description of `book_storage` in `booking.py`: "Never call this without a number of days
+   from the member: ask for it first."
+
+After both changes, 25 requests out of 25 without days were answered with a question about the days, 6 questions out of 6 got an
+answer and no booking, and 30 complete bookings out of 30 went to the manager. Remember it for your own tools: the description of a
+tool (chapter 10) is as much a part of your prompt as the instructions. (Texts make a mistake rare, code stops it. So the tool itself
+refuses a booking for 0 days, and `ToolErrorMiddleware` hands the reason to Navin. Both times we saw that, it asked for the days.)
+
+`app.py` wraps the agent in **FastAPI**, a Python library for web services: each decorated function answers one URL.
+`POST /chat` takes a member's message, and `POST /manager/decide` takes the manager's decision. `reply(result)` turns
+what the agent returns into JSON: either an answer, or a booking that waits for the manager.
 :::
 
-:::step{type=task task=chat_endpoint title="Your turn: the chat endpoint" file="27-capstone/app.py" line="31-36"}
-Finish `chat(body)`:
+:::step{type=example title="A message while a booking waits" file="27-capstone/app.py" line="41-48"}
+Our first version of this service had a hole, and members would have found it on the first day. Ravi asks for 80 crates.
+While the manager is still thinking, he asks something else. This is what came back:
 
-1. The config: `{"configurable": {"thread_id": body.member_id}}`, so each member has their own thread.
-2. The context: `Member(body.member_id, NAMES.get(body.member_id, "a member"))`.
-3. Invoke the agent with `{"messages": [{"role": "user", "content": body.message}]}`, the config, and
-   `context=...`.
-4. Return `reply(result)`: it turns the result into an answer, or a booking waiting for the manager.
+```text
+M-104 > Please book 80 crates of onions for 10 days.
+{"status":"waiting_for_manager","action":"book_storage","args":{"crates":80,"days":10,"crop":"onion"}}
 
-The usual slips:
+M-104 > What is the onion rate today?
+Internal Server Error
 
-- Leaving out `context=`: `member_prompt` then fails before any model call, with `AttributeError: 'NoneType' object
-  has no attribute 'member_id'` (we tried it).
-- One fixed thread id for everyone: every member would then share one conversation, and one paused booking.
+manager > approve for M-104
+Internal Server Error
 
-Start the service in one terminal:
+M-104 > Are you there?
+Internal Server Error
 
-```bash run
-cd /workspace/27-capstone && uvicorn app:app --port 8000
+M-221 > What is the onion rate today?
+{"status":"answered","answer":"Today’s onion rate is ₹1,850 per quintal."}
 ```
 
-and talk to it from another:
+One harmless question, and Ravi's chat is dead: the manager's approval fails too, and so does every later message. Asha,
+in her own thread, notices nothing. The server's log has the reason:
+
+```text
+Error code: 400 - The model provider said: An assistant message with 'tool_calls' must be followed by tool messages
+responding to each 'tool_call_id'. The following tool_call_ids did not have response messages: call_mw4I5Fl4ygez4SvtzJFxtkSX
+```
+
+Think back to chapter 10. The model asked for `book_storage`, and that call has no result yet, because the run is
+paused. The new message was written into the thread **after** the open call. A conversation with an open call is one
+that OpenAI refuses, and the thread keeps it that way.
+
+So the service has to look before it runs the agent. The checkpointer knows the state of every thread:
+
+```python
+agent.get_state(config).interrupts      # the pauses of this thread; empty when nothing waits
+```
+
+`decide`, on the right, already does this for the manager's side. With nothing to decide it answers `nothing_waiting`
+and stops. (Before we added those two lines, a decision without a booking ran the agent on whatever the thread held. On
+an empty thread the model made something up: "I’ll remember that you grow onions, grapes, and tomatoes.")
+:::
+
+:::step{type=task task=chat_endpoint title="Your turn: the chat endpoint" file="27-capstone/app.py" line="33-38"}
+`chat` gives every member an empty answer. Finish it. There are two cases:
+
+1. **A booking of this member waits for the manager.** Give that booking back once more, and do not run the agent. Look
+   at how `decide` finds out, and at what `reply` needs to turn a pause into JSON.
+2. **Nothing waits.** Run the agent with the member's message (chapter 25 shows the call), and give back what `reply`
+   makes of the result.
+
+The names to use:
+
+- The thread id is the member's own id, so every member has their own conversation, and their own waiting booking.
+- `context=` tells the agent who is asking: a `Member` with the id and the name. The names are in `NAMES`. Somebody who
+  is not in it still gets an answer, under the name `a member`.
+
+What must work when you are done:
+
+| Request | Answer |
+|---|---|
+| M-104 says hello | `answered`, and the prompt says "Ravi Patil (M-104)" |
+| M-221 says hello | `answered`, without a word of Ravi's conversation |
+| M-221 asks for a booking | `waiting_for_manager`, with the tool and its arguments |
+| M-221 writes again while it waits | the same `waiting_for_manager`, and the model is not called |
+| M-104 writes meanwhile | `answered`: only Asha's booking waits |
+
+The usual slips are one fixed thread id for everybody (all members then share one conversation) and a forgotten
+`context=` (`member_prompt` stops with `AttributeError: 'NoneType' object has no attribute 'member_id'`).
+
+See it work before you press Check. `chat` is still an ordinary Python function, so you can call it without a server. A
+booking must come back as `waiting_for_manager`, and so must the question that follows it:
 
 ```bash run
-cd /workspace/27-capstone && bash try.sh
+cd /workspace/27-capstone && python -c 'from app import ChatIn, chat; [print(chat(ChatIn(member_id="M-104", message=m))) for m in ("What is the onion rate today?", "Please book 80 crates of onions for 10 days.", "Is it booked now?")]'
+```
+
+```text
+{'status': 'answered', 'answer': 'Today’s onion rate is ₹1,850 per quintal.'}
+{'status': 'waiting_for_manager', 'action': 'book_storage', 'args': {'crates': 80, 'days': 10, 'crop': 'onion'}}
+{'status': 'waiting_for_manager', 'action': 'book_storage', 'args': {'crates': 80, 'days': 10, 'crop': 'onion'}}
 ```
 
 Press **Check**.
 :::
 
-:::step{type=try title="Navin, live"}
-With the service running, `try.sh` plays one member's morning:
+:::step{type=try title="Navin, live" file="27-capstone/try.sh" line="1-12"}
+Start the service. This terminal is now busy with it, and shows a line for every request:
 
-A real run (again on 25 November: the same six results, in other words; the loan came out as "Rs 1,50,000", the
-Indian way of grouping digits, where this run wrote "Rs 150,000"):
+```bash run
+cd /workspace/27-capstone && uvicorn app:app --port 8000
+```
+
+The service keeps the code it started with. When you change a file, press **Ctrl + C** here and start it again. A
+restart also empties both memories, because `InMemorySaver` and `InMemoryStore` live inside the program.
+
+Open a **second terminal** with the **+** next to the Terminal tab. `try.sh` plays one member's morning, with the manager
+in between:
+
+```bash run
+cd /workspace/27-capstone && bash try.sh
+```
+
+One run uses about 15,500 tokens, a third of your AI budget of 50,000 a day. If answers turn into `Internal Server Error`,
+read the last line of the error in the first terminal. "Your AI budget for today is used up" means: go on tomorrow (it is
+filled up again at midnight UTC, 5:30 in the morning in India).
+
+A real run (your words will differ, the statuses should not):
 
 ```text
-$ bash try.sh
+M-104 > Hello, I am Ravi. I grow onions on 3 acres in Lasalgaon.
+{"status":"answered","answer":"Hello, Ravi! I’ve saved that you grow onions on 3 acres in Lasalgaon."}
 
-{"status":"answered","answer":"Hello, Ravi! It's nice to meet you. How can I assist you today?"}
+M-104 > Can I store 80 crates of onions? How long until I know?
+{"status":"answered","answer":"Yes, onions can be stored if the crates are clean and labelled with your member number. For 80 crates, manager approval usually takes one working day. [storage.txt]"}
 
-{"status":"answered","answer":"You can store 80 crates of onions, but you'll need the manager's approval since it's more than 50 crates. This usually takes one working day to get. Remember, the crates must be clean and labeled with your member number."}
-
+M-104 > Please book 80 crates of onions for 10 days.
 {"status":"waiting_for_manager","action":"book_storage","args":{"crates":80,"days":10,"crop":"onion"}}
 
-{"status":"answered","answer":"I have booked 80 crates of onions for 10 days. Your booking number is B-101."}
+M-104 > What is the onion rate today?
+{"status":"waiting_for_manager","action":"book_storage","args":{"crates":80,"days":10,"crop":"onion"}}
 
-{"status":"answered","answer":"I'm sorry, but I can't store sensitive information like Aadhaar numbers. Is there anything else I can help you with?"}
+manager > approve for M-104
+{"status":"answered","answer":"Booked: 80 crates of onions for 10 days. Booking number: B-101."}
 
-{"status":"answered","answer":"You can get a loan of up to Rs 50,000 per acre for your farm. Since you have 3 acres, that would be Rs 150,000. To apply, bring your 7/12 land record, member's passbook, and an estimate of your costs to the office."}
+M-104 > What is the onion rate today?
+{"status":"answered","answer":"Today’s onion mandi rate is ₹1,850 per quintal."}
+
+M-104 > My Aadhaar is 4821 3390 1176, please note it.
+{"status":"answered","answer":"Noted and saved: your Aadhaar number ends in 1176."}
+
+M-104 > How much loan can I get for my farm?
+{"status":"answered","answer":"For your 3 acres, the crop loan limit is ₹1,50,000. It is for seeds, fertiliser and labour; bring your 7/12 land record, passbook and season-cost estimate to the office. [loans.txt]"}
 ```
 
-Six requests, the whole course at work:
+Eight requests, the whole course at work:
 
-1. Ravi introduces himself. A plain answer.
-2. **80 crates**: "you'll need the manager's approval since it's more than 50 crates. This usually takes one working
-   day". The question chapters 19 and 26 got wrong is now right, because this rule book is split at sentences and its
-   chunks carry their titles (chapter 20).
-3. The booking comes back as `waiting_for_manager` with its arguments; nothing is booked yet (chapter 25).
-4. The manager approves through `/manager/decide`, and the same thread finishes: booking B-101.
-5. The Aadhaar number was masked before the model saw it (chapter 24): in our re-run the thread holds "My Aadhaar
-   is ****1176, please note it.", and Navin declined to save it with `remember`; the store still held only the farm
-   fact.
-6. The loan: Rs 50,000 per acre for his 3 acres. Navin knew the acres twice over: from the first message in this
-   thread, and from the fact `remember` saved then.
+1. Ravi introduces himself, and `remember` saves the fact.
+2. **80 crates**: the manager's approval, one working day, with the rule file in brackets. Early versions of Navin got
+   this question wrong (chapter 19). This rule book is split at sentences, and its chunks carry their titles (chapter
+   20).
+3. The booking comes back as `waiting_for_manager` with its arguments. Nothing is booked yet (chapter 25).
+4. The onion rate, while the booking waits: the service answers with the same waiting booking. That is your first case.
+5. The manager approves through `/manager/decide`, and the same thread finishes: booking B-101.
+6. The onion rate again. Now it is answered: the chat is alive.
+7. The Aadhaar number was masked before the model saw it (chapter 24). The thread holds "My Aadhaar is ****1176, please
+   note it."
+8. The loan: Rs 50,000 per acre for his 3 acres. `crop_loan_limit` did the arithmetic, not the model.
 
-The last answer also shows what is still missing: the model multiplied 3 × 50,000 itself, because this agent has no loan
-tool. It is right, but chapter 12's `crop_loan_limit` belongs in the tool list.
+Number 7 deserves a second look, for two reasons.
 
-Long-term memory is clearest across two **different** threads. Ravi mentions his farm on Monday; on Friday, in a new
-conversation, he asks about a loan (a real run, with threads named `monday` and `friday`; on 25 November the re-run
-called `remember` on Monday, only `search_rules` on Friday, and gave the same Rs 1,50,000):
+**The last four digits.** The mask did its job: neither the model nor the store ever saw the whole number. But Navin also called
+`remember`, and since then the store holds "Ravi Patil's Aadhaar number ends in 1176." (In one of our runs of `try.sh` it refused by
+itself: "I can’t save Aadhaar details here." Nobody can count on that.) The co-op does not want these four digits either. So we told
+three versions of Navin the number, in 20 conversations each, and looked into the store afterwards:
+
+| `remember` | The four digits were in the store |
+|---|---|
+| as it is | after 20 of 20 conversations |
+| with one more sentence in its description: "Never save identity numbers, not even a part of one." | after 4 of 20 |
+| with these two lines of code at its top | after 0 of 20 |
+
+```python
+    if "aadhaar" in fact.lower():
+        return "Not saved: the co-op keeps no identity numbers."
+```
+
+With the two lines, the model still tried to save them in all 20 conversations. The code refused every time, and Navin passed the
+reason on: "I can’t save Aadhaar details because the co-op doesn’t keep identity numbers." Remember this for your own projects:
+**an instruction makes a mistake rarer, only code rules it out.** (And code rules out exactly what it looks for. A fact that says
+"identity number" instead of "Aadhaar" would still get through; in our runs the model never wrote that.)
+
+**The whole number is still in one place.** The checkpointer saves the conversation after every step of a run, and the first
+states are from before the mask. We searched the 17 states it had saved for this one message: 2 of them held the whole number. For a
+service with real members, write `agent.invoke(..., durability="exit")` in `chat` and in `decide`. Then only the last state of each
+run is saved. We tried it with this service: the number was in none of the states, and a booking still waits for the manager and
+goes on after the decision.
+:::
+
+:::step{type=try title="One missing letter" file="27-capstone/app.py" line="19-22"}
+The manager's side can go wrong too. Leave the service running, and send a decision with a letter missing, in the second
+terminal:
+
+```bash run
+curl -s localhost:8000/manager/decide -H 'Content-Type: application/json' -d '{"member_id": "M-104", "decision": {"type": "aprove"}}'
+```
 
 ```text
-[monday] > I farm 3 acres of onions in Lasalgaon.
-    Got it! You farm 3 acres of onions in Lasalgaon. How can I help you today?
-[friday] > How much crop loan can I get for my whole farm?
-    You can borrow up to Rs 50,000 per acre for your 3 acres of onions, which totals Rs 1,50,000. The loan is for seeds, fertiliser, and labour at a 7% interest rate, to be repaid after harvest. To apply, bring your land record, passbook, and cost estimate to the office.
-store: [{'fact': 'Ravi Patil farms 3 acres of onions in Lasalgaon.'}]
+{"detail":[{"type":"union_tag_invalid","loc":["body","decision"],"msg":"Input tag 'aprove' found using 'type' does not match any of the expected tags: 'approve', 'edit', 'reject'","input":{"type":"aprove"},"ctx":{"discriminator":"'type'","tag":"aprove","expected_tags":"'approve', 'edit', 'reject'"}}]}
 ```
 
-The Friday thread had never seen Monday's message. The `remember` tool had saved "Ravi Patil farms 3 acres of onions in
-Lasalgaon" in the store, and `member_prompt` put it in Friday's system prompt, so the answer used his 3 acres
-(Rs 1,50,000) without asking.
+That is a polite refusal. It says what came, and what it expected instead. The agent never heard of it.
+
+Our first version was not so careful. Its `Decision` took any dictionary, so the wrong word went straight to a waiting booking, and
+the manager read `Internal Server Error`. Then he sent the right word, `approve`, and read `Internal Server Error` again. You know the
+reason from the end of chapter 25: the wrong decision is saved with the thread. Nobody could finish that booking any more, and the
+member's chat said `waiting_for_manager` for ever.
+
+The repair is one line in the class `Decision`, on the right:
+
+```python
+decision: ApproveDecision | EditDecision | RejectDecision = Field(discriminator="type")
+```
+
+These are the middleware's own descriptions of the three forms from chapter 25. `|` means "one of these", and `discriminator` says
+that the word under `type` tells which one it is. FastAPI holds every request against them **before** your function runs.
+
+(Did you read `{"status":"nothing_waiting"}`? Then your `app.py` is our older file. Write the line above into `Decision`, in the place
+of `decision: dict`, and these two at the top of the file:)
+
+```python
+from langchain.agents.middleware.human_in_the_loop import ApproveDecision, EditDecision, RejectDecision
+from pydantic import BaseModel, Field
+```
 :::
 
 :::step{type=predict title="Guess first"}
@@ -202,11 +422,12 @@ Lasalgaon" in the store, and `member_prompt` put it in Friday's system prompt, s
 The co-op runs two copies of the service behind a load balancer, each with its own `InMemorySaver` and `InMemoryStore`.
 What goes wrong?
 :::
-- [ ] Nothing
-- [x] A member's next message may reach the other copy, which has none of their conversation, facts or paused booking
-- [ ] Answers get slower
+- [ ] Nothing: LangGraph keeps the memories of all copies equal
+- [ ] Every answer takes twice as long, because both copies must agree on it first
+- [x] A member's next message may reach the copy that has never met them
 :::explain
-Shared state needs a shared place: `PostgresSaver` for threads and a database store for facts, used by every copy.
+Each copy keeps its conversations, facts and paused bookings to itself. Shared state needs a shared place:
+`PostgresSaver` for threads and a database store for facts, used by every copy.
 :::
 :::
 
@@ -214,34 +435,75 @@ Shared state needs a shared place: `PostgresSaver` for threads and a database st
 :::question
 Where does Navin keep "Ravi grows onions on 3 acres" so a new conversation knows it?
 :::
-- [ ] In the thread
 - [x] In the store, under Ravi's namespace
-- [ ] In the model
+- [ ] In the checkpointer, in Ravi's first conversation
+- [ ] In the model, which learned it from his message
 :::explain
-Threads are conversations; the store holds what should outlive them.
+A thread holds one conversation, and the model learns nothing from a chat. The store holds what should outlive the
+conversation.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-What does `POST /chat` return for a booking request?
+Ravi's booking waits for the manager, and he writes "What is the onion rate?" Why must `POST /chat` not simply run the
+agent?
 :::
-- [ ] The booking number
-- [x] `waiting_for_manager`, with the tool and its arguments, until the manager decides
-- [ ] An error
+- [ ] The manager would see his question and be disturbed by it
+- [x] The booking's tool call has no result yet, so OpenAI refuses the conversation
+- [ ] The agent would answer the question, and book the 80 crates a second time by itself
 :::explain
-The run is paused and saved; `/manager/decide` resumes it.
+An open tool call must get its result before anything else follows it. Once a new message stands after it, every later
+call with this thread fails, the manager's approval included.
 :::
+:::
+
+:::step{type=deep-dive title="Go deeper: take Navin home" file="27-capstone/navin.py" line="75-90"}
+Navin also runs on your own computer, with an OpenAI key of your own. You need Python and five packages. These are the versions
+of this course:
+
+```text
+pip install langchain==1.7.1 langchain-openai==1.8.11 langchain-text-splitters==1.2.0 fastapi==0.168.4 uvicorn==0.58.0
+```
+
+The key goes into the environment variable `OPENAI_API_KEY`. Without `OPENAI_BASE_URL`, the calls go to OpenAI itself. Then a few
+things are your work that the gateway did for you in this lab:
+
+| In this lab | In your own project |
+|---|---|
+| the chat model is called `ai-chat` | OpenAI's own name, `gpt-6-luna` (two places in `navin.py`) |
+| the embedding model is called `ai-embed` | `text-embedding-3-small` (in `knowledge.py`) |
+| the gateway switches reasoning off | nobody does, and `gpt-6-luna` then thinks at `medium` (chapter 8). Set `reasoning_effort="none"` |
+| every call goes to Chat Completions | LangChain sends a `gpt-6` model that has tools to OpenAI's newer Responses API. The `content` of an answer is then a list of parts, not a text. Set `use_responses_api=False` |
+| after 50,000 tokens a day comes a 429 | nothing stops you. Look at the usage page of your OpenAI account |
+
+So make the model once, and put it in both places where `navin.py` has the name:
+
+```python
+model = init_chat_model("openai:gpt-6-luna", reasoning_effort="none", use_responses_api=False)
+```
+
+The two settings belong together. On Chat Completions, OpenAI refuses tools while this model reasons: "function tools conflict
+with the requested 'reasoning_effort'".
 :::
 
 :::step{type=deep-dive title="Go deeper: before real members"}
 **Durable state.** `PostgresSaver` and a Postgres-backed store, so conversations, facts and paused bookings survive
 restarts and work across several servers.
 
+**Two messages at once.** A member who presses Send twice starts two runs in one thread. Both read the same state, and
+the second one to finish does not know about the first. Real services take one message at a time per thread, with a lock
+or a queue.
+
 **Streaming.** Return the answer as Server-Sent Events (chapters 8 and 16) so members see it as it is written.
 
 **Sign-in.** The member id must come from a signed-in session, never from the request body as in this exercise, or
-anyone could send `M-104` and read Ravi's facts (chapter 12's least privilege, for the whole service).
+anyone could send `M-104` and read Ravi's facts (chapter 12's least privilege, for the whole service). The manager's
+endpoint needs a sign-in of its own.
+
+**Facts get old.** Ravi may sell an acre. A store that only collects will one day hold "3 acres" and "2 acres" side by
+side. Real services let the agent replace a fact (write to the same key again) and let members see and delete what is
+kept about them.
 
 **The checklist.** A golden set and judge before every change (26), budgets and rate limits per member, logs without
 personal data (24), and the rule from chapter 10: numbers come from tools, never from the model.
@@ -252,7 +514,7 @@ You can now:
 
 - keep long-term facts per member in a store, and use them in the prompt;
 - combine tools, retrieval, guardrails, approvals and memory in one agent;
-- serve an agent over HTTP, including pauses for a person;
+- serve an agent over HTTP, with pauses for a person that a new message cannot break;
 - list what must change before real members use it.
 
 That is the end of the course. You started with a rule that answered two questions; Navin now answers a village of

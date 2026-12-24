@@ -7,13 +7,13 @@ SYSTEM = "You are Navin, the help desk assistant of the Pimpalgaon Farmers' Coop
 
 
 def navin_agent():
-    # TODO (task first_agent): return create_agent("openai:ai-chat", tools=[mandi_price, storage_cost],
-    #   system_prompt=SYSTEM).
+    # TODO (task first_agent): build Navin as an agent and return it: the model ai-chat from the provider openai, both
+    #   tools of the co-op, and SYSTEM as its instructions.
     return None
 
 
 def tools_used(result: dict) -> list[str]:
     """The names of the tools the agent called, in order, from the messages of a finished run."""
-    # TODO (task tools_used): result["messages"] holds every message of the run. Collect call["name"] for every call
-    #   in the tool_calls of each message that has them (AI messages), in order.
+    # TODO (task tools_used): go through the messages of the run and collect the name of every tool the model asked for,
+    #   in order. One message can hold several calls, and most messages hold none.
     return []

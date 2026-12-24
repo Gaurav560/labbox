@@ -7,37 +7,59 @@ def test_loan_tool():
         from langchain_core.tools import BaseTool
         from member_tools import crop_loan_limit
         if not isinstance(crop_loan_limit, BaseTool):
-            return r.failed("loan_tool", "crop_loan_limit is still a plain function: decorate it with @tool so the model can see it.")
-        if "50,000" not in (crop_loan_limit.description or ""):
-            return r.failed("loan_tool", "Give it the docstring from the TODO: the model reads it to know when to call the tool.", "...(Rs 50,000 per acre).", crop_loan_limit.description)
+            return r.failed("loan_tool", "crop_loan_limit is still a plain function. Put @tool on the line above def, so that it becomes a tool object.")
+        about = crop_loan_limit.description or ""
+        if not any(rate in about for rate in ("50,000", "50000", "50 000")):
+            return r.failed("loan_tool", "the docstring must tell the model the co-op's rule: Rs 50,000 per acre.", "...(Rs 50,000 per acre).", about)
+        if "loan" not in about.lower():
+            return r.failed("loan_tool", "the docstring must say what the tool gives back: the most crop loan a member can get.", "a sentence about the crop loan", about)
         if crop_loan_limit.args.get("acres", {}).get("type") != "number":
-            return r.failed("loan_tool", "Keep the type hint acres: float, so the model is told to send a number.")
-        got = crop_loan_limit.invoke({"acres": 2.5})
-        if got != 125000:
-            return r.failed("loan_tool", "Return int(acres * 50000).", 125000, got)
+            return r.failed("loan_tool", "keep the type hint acres: float, so that the model is told to send a number.", "acres: number", crop_loan_limit.args)
+        for acres, want in ((2.5, 125000), (3, 150000), (0.75, 37500)):
+            got = crop_loan_limit.invoke({"acres": acres})
+            if got is None:
+                return r.failed("loan_tool", "the tool returned None. Is the return missing?", want, None)
+            if got != want:
+                return r.failed("loan_tool", f"{acres} acres at Rs 50,000 each must give {want:,} rupees.", want, got)
+            if not isinstance(got, int):
+                return r.failed("loan_tool", "the number is right, but it has a fraction part. The co-op counts whole rupees: turn it into an int.", want, got)
         r.passed("loan_tool", "The docstring became the description, the type hint the schema: that is all the model sees of your function.")
     r.task("loan_tool", check)
 
 
 def test_member_tool(fake):
     def check():
-        from agent import navin_agent
-        from member_tools import Member
-        fake.script = lambda b: Reply.tool("my_storage", {}) if len(fake.chat_requests) == 1 else Reply("ok")
-        try:
-            agent = navin_agent()
-        except ValueError as e:
-            if "docstring" in str(e):
-                return r.failed("member_tool", "The agent cannot be built yet: crop_loan_limit has no docstring. Finish the loan tool first (the task above).")
-            raise
-        agent.invoke({"messages": [{"role": "user", "content": "my crates?"}]}, context=Member("M-104"))
-        if "my_storage" not in fake.tool_names(fake.chat_requests[0]):
-            return r.failed("member_tool", "The agent was not offered my_storage.")
-        if fake.chat_requests[0]["tools"][fake.tool_names(fake.chat_requests[0]).index("my_storage")]["function"]["parameters"].get("properties"):
-            return r.failed("member_tool", "my_storage must take no parameters the model fills in: the runtime argument is hidden from the model.")
-        results = [m["content"] for m in fake.chat_requests[-1]["messages"] if m["role"] == "tool"]
-        if results != ["Ravi Patil has 40 crates in cold storage."]:
-            return r.failed("member_tool", "Look the member up with runtime.context.member_id and return f\"{name} has {crates} crates in cold storage.\"",
-                            "Ravi Patil has 40 crates in cold storage.", results)
+        import member_tools
+        from langchain.agents import create_agent
+        from member_tools import MEMBERS, Member, my_storage
+        agent = create_agent("openai:ai-chat", tools=[my_storage], context_schema=Member)  # only this tool: the task does not wait for the other one
+        added = {"M-300": ("Sunil Gaikwad", 4.0, 12)}  # a member of the check's own
+        for member_id, (name, acres, crates) in {**{k: MEMBERS[k] for k in ("M-104", "M-221")}, **added}.items():
+            member_tools.MEMBERS[member_id] = (name, acres, crates)
+            fake.reset()
+            fake.script = lambda b: Reply.tool("my_storage", {}) if len(fake.chat_requests) == 1 else Reply("ok")
+            agent.invoke({"messages": [{"role": "user", "content": "my crates?"}]}, context=Member(member_id))
+            sees = fake.chat_requests[0]["tools"][0]["function"]["parameters"].get("properties")
+            if sees:
+                return r.failed("member_tool", f"the model would fill in {', '.join(sees)} from the conversation, so a member could ask for somebody else's crates. "
+                                "my_storage takes the runtime and nothing else.", "no parameters for the model", ", ".join(sees))
+            got = next((m["content"] for m in fake.chat_requests[-1]["messages"] if m["role"] == "tool"), None)
+            want = f"{name} has {crates} crates in cold storage."
+            if got == want:
+                continue
+            why = f"{member_id} is logged in. Read the id from runtime.context, and take the name and the crates from that member's record."
+            if got in ("null", "None", None, ""):
+                why = "my_storage returned None. Is the return missing?"
+            elif got == "unknown":
+                why = "my_storage still says unknown. " + why
+            elif "{" in got:
+                why = "the curly brackets are still in the sentence. An f in front of the opening quote makes Python fill them in."
+            elif str(acres) in got:
+                why = "that number is the acres. A record is (name, acres, crates), so the crates stand last."
+            elif "Ravi" in got and name != "Ravi Patil":
+                why = f"{member_id} is logged in, but the answer is about Ravi. The id must come from runtime.context, not from an id typed into the code."
+            elif name in got and str(crates) in got:
+                why = "the right record, but not the sentence that the task asks for."
+            return r.failed("member_tool", why, want, got)
         r.passed("member_tool", "The app says who is asking, through the context; the model cannot change it, so Ravi never sees Asha's crates.")
     r.task("member_tool", check)

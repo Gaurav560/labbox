@@ -14,8 +14,7 @@ GOLDEN = [
 
 def pass_rate(answers: list[str], golden: list[tuple]) -> float:
     """The share of answers that contain their golden phrase, ignoring capitals."""
-    # TODO (task golden_eval): count the answers that contain their golden phrase (the second item of each golden
-    #   entry), lower-casing both, and return passed / len(golden).
+    # TODO (task golden_eval): give back the share of the answers that contain their phrase, for example 0.75 for 3 of 4.
     return 0.0
 
 
@@ -31,6 +30,5 @@ JUDGE = ("You check a help desk's answer against the co-op's rule. Rule:\n{rule}
 
 def judge(question: str, answer: str, rule: str) -> Grade:
     model = init_chat_model("openai:ai-chat", temperature=0)
-    # TODO (task judge_answer): return model.with_structured_output(Grade).invoke(...) with JUDGE.format(rule=rule,
-    #   question=question, answer=answer) as the prompt.
+    # TODO (task judge_answer): let the model grade the answer against the rule, and give back its Grade.
     return None

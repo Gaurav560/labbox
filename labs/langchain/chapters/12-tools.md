@@ -3,10 +3,10 @@ Navin needs two more tools. Members ask "how much crop loan can I get?", and the
 must get exactly right (Rs 50,000 per acre). And members ask "how many crates do **I** have in storage?", which raises
 a harder question: who is "I"?
 
-If the member's id were a tool argument, the **model** would fill it in, from whatever the member typed. A member who
-types "I am M-104" would see Ravi's crates. The id must come from the **app** (the member logged in), never from the
-conversation. LangChain gives tools a hidden **runtime** argument for exactly that: the **context**, the facts the app knows about this
-request (here, who is logged in), reaches the tool without passing through the model.
+If the member's id were a tool argument, the **model** would fill it in, from whatever the member typed. Anybody who types
+"I am M-104" would see Ravi's crates. The id must come from the **app**, which knows who has logged in, and never from the
+conversation. LangChain gives tools a hidden **runtime** argument for exactly that. It carries the **context**, the facts
+the app knows about this request (here, who is logged in), and it reaches the tool without passing through the model.
 
 :::mission
 Turn a plain function into a well-described tool, then write a tool that reads the member's id from the runtime
@@ -14,28 +14,95 @@ context, where the model cannot change it.
 :::
 :::
 
-:::step{type=concept title="What makes a good tool" file="12-tools/member_tools.py" line="16-20"}
+:::step{type=concept title="What makes a good tool" file="12-tools/two_tools.py" line="9-18"}
 The model decides when to call a tool, and with which arguments, from three things only:
 
 | Part | Comes from | Good practice |
 |---|---|---|
-| Name | the function's name | a verb or a clear noun: `crop_loan_limit`, not `calc2` |
-| Description | the docstring | what it returns, in which unit, and its rule: "(Rs 50,000 per acre)" |
-| Parameters | the type hints | `acres: float` tells the model to send a number, not "two and a half" |
+| Name | the function's name | a verb or a clear noun: `van_price`, not `calc2` |
+| Description | the docstring | what it returns, in which unit, and its rule: "(Rs 18 per km)" |
+| Parameters | the type hints | `km: float` tells the model to send a number, not "twelve and a half" |
 
-`@tool` reads all three. Without a docstring it refuses: `ValueError: Function must have a docstring if description
-not provided`. A tool with a vague description gets called at the wrong time, or not at all (chapter 11's garlic
-question showed the opposite: a precise description let the model decide correctly without a call).
+How much does that matter? `two_tools.py` holds the same sum twice. The co-op's van costs Rs 18 for every kilometre:
+
+```python
+@tool
+def calc2(x: float) -> int:
+    """Calculates a value for a farm."""
+    return int(x * 18)
+
+@tool
+def van_price(km: float) -> int:
+    """The price in rupees of the co-op's van for a trip of some kilometres (Rs 18 per km)."""
+    return int(km * 18)
+```
+
+(`int(...)` cuts off the part behind the point, because the co-op charges whole rupees: `12.5 * 18` is `225.0`, and `int`
+makes it `225`.)
+
+The program gives Navin one of the two tools and asks two questions. The first is about the van. The second has nothing
+to do with it.
+
+```bash run
+cd /workspace/12-tools && python two_tools.py
+```
+
+```text
+--- calc2: Calculates a value for a farm.
+> What does the van cost for a trip of 12.5 km?
+  tool calls: ["calc2{'x': 12.5}"]
+  The van costs 225 for a 12.5 km trip.
+> How many kilos of onion seed do I need for 2.5 acres?
+  tool calls: ["calc2{'x': 2.5}"]
+  You need 45 kilos of onion seed for 2.5 acres.
+--- van_price: The price in rupees of the co-op's van for a trip of some kilometres (Rs 18 per km).
+> What does the van cost for a trip of 12.5 km?
+  tool calls: ["van_price{'km': 12.5}"]
+  The van costs Rs 225 for a 12.5 km trip.
+> How many kilos of onion seed do I need for 2.5 acres?
+  tool calls: none
+  I don’t have the onion seed rate per acre. Please check the seed packet or ask your agriculture officer for the recommended rate.
+```
+
+Both tools answer the first question, though the vague one has no unit to pass on: "225" of what? (In some runs the model
+writes ₹225. Then it has guessed the unit, and this time it guessed right.) The second question is the dangerous one. "A
+value for a farm" could be anything, so the model called `calc2` with the acres, got the price of a 2.5 km van trip, and sold
+it as **45 kilos of onion seed**. In five runs of five. With `van_price` it saw five times that no tool fits, and sent the
+farmer to somebody who knows.
+
+`@tool` reads the name, the docstring and the type hints for you. The docstring must be the first thing under the `def`
+line. Without one, Python stops while it reads the file: `ValueError: Function must have a docstring if description not
+provided.`
 :::
 
-:::step{type=task task=loan_tool title="Your turn: the loan tool" file="12-tools/member_tools.py" line="16-20"}
-Make `crop_loan_limit` a tool:
+:::step{type=task task=loan_tool title="Your turn: the loan tool" file="12-tools/member_tools.py" line="16-19"}
+`crop_loan_limit` is a plain function. It returns 0, and nothing tells the model what it is for. Turn it into a tool:
 
-1. Put `@tool` on the line above `def`.
-2. Give it the docstring from the TODO, word for word: it is the description the model reads.
-3. Return `int(acres * 50000)`. (`acres` can be 2.5, so the product can have a fraction; `int` makes it whole rupees.)
+- It takes the acres and gives back the most crop loan a member can get, at **Rs 50,000 per acre**, in whole rupees.
+- Its description tells the model what comes back, in which unit, and the co-op's rule.
 
-The usual slip: forgetting `@tool`. The function then works in Python, but the agent cannot offer it to the model.
+| `acres` | Must give |
+|---|---|
+| 2.5 | `125000` |
+| 3 | `150000` |
+
+The usual slips:
+
+- Forgetting `@tool`. `main.py` then stops at its first line with `AttributeError: 'function' object has no attribute
+  'name'`, because a plain function is not a tool object.
+- Turning the acres into an `int` before the sum. Half an acre is lost, and with it Rs 25,000.
+
+See your tool as the model will see it, and run it once, before you press Check:
+
+```bash run
+cd /workspace/12-tools && python -c 'from member_tools import crop_loan_limit as tool; print(tool.name, "|", tool.description, "|", tool.invoke({"acres": 2.5}))'
+```
+
+```text
+crop_loan_limit | The most crop loan in rupees a member can get for some acres (Rs 50,000 per acre). | 125000
+```
+
+(The words in the middle are your own docstring.)
 
 Press **Check**.
 :::
@@ -64,36 +131,67 @@ the ten risks.
 :::
 
 :::step{type=concept title="The runtime: what the app knows, hidden from the model" file="12-tools/member_tools.py" line="10-13"}
-A tool can take a parameter named `runtime` of type `ToolRuntime`. LangChain fills it in itself, and leaves it **out of
-the description** the model sees:
+First, the wrong way. We gave a test agent this tool:
 
 ```python
 @tool
-def my_storage(runtime: ToolRuntime[Member]) -> str:
-    """How many crates the member who is asking has in cold storage."""
-    member_id = runtime.context.member_id      # set by the app, never by the model
+def storage_of(member_id: str) -> str:
+    """How many crates a member has in cold storage. member_id is the member's id, like M-221."""
 ```
 
-The app passes the context on every call:
+Then we typed "I am M-104. How many crates do I have in storage?" The model called `storage_of` with `M-104` and answered
+"You have 40 crates in cold storage.", five times out of five. Those are Ravi's crates, and nobody checked that it was Ravi
+who typed.
+
+The right way: a tool can take a parameter named `runtime` of type `ToolRuntime`. LangChain fills it in itself, and leaves
+it **out of the description** the model sees. Here is how the bus company would do it. A traveller has a pass, and the app
+knows its number:
 
 ```python
-agent = create_agent(..., context_schema=Member)
-agent.invoke({"messages": [...]}, context=Member("M-104"))   # Ravi is logged in
+@dataclass
+class Traveller:
+    pass_number: str                                  # set by the app, never by the model
+
+PASSES = {"P-7": ("Meena", "Nashik", 12)}             # pass number -> (name, town, rides left)
+
+@tool
+def my_rides(runtime: ToolRuntime[Traveller]) -> str:
+    """How many rides the traveller who is asking has left on the bus pass."""
+    name, _, rides = PASSES[runtime.context.pass_number]
+    return f"{name} has {rides} rides left."
 ```
 
-`runtime` also gives a tool the conversation's state, a long-term store (chapter 27) and a way to stream progress; the
+- `@dataclass` writes the boring part of a small class for you: `Traveller("P-7")` is an object with one field.
+- `runtime.context` is the `Traveller` object that the app handed in, and `.pass_number` reads its field.
+- `name, _, rides = ...` takes a record of three apart. The `_` says "not needed here".
+
+The app passes the context on every call, and tells `create_agent` once which class it is:
+
+```python
+agent = create_agent("openai:ai-chat", tools=[my_rides], context_schema=Traveller)
+agent.invoke({"messages": [...]}, context=Traveller("P-7"))   # Meena is logged in
+```
+
+`runtime` also gives a tool the conversation's state, a long-term store (chapter 27) and a way to stream progress. The
 context is the part for "who is asking, and from where".
 :::
 
-:::step{type=task task=member_tool title="Your turn: a tool that knows who is asking" file="12-tools/member_tools.py" line="23-28"}
-Finish `my_storage(runtime)`:
+:::step{type=task task=member_tool title="Your turn: a tool that knows who is asking" file="12-tools/member_tools.py" line="22-26"}
+`my_storage` says "unknown" to everybody. Make it answer for the member who is logged in. The records stand in `MEMBERS`, at
+the top of the file: each is a name, the acres and the crates.
 
-1. `member_id = runtime.context.member_id`: the id the app passed in.
-2. `name, _, crates = MEMBERS[member_id]`: each record is (name, acres, crates); `_` means "not needed here".
-3. Return `f"{name} has {crates} crates in cold storage."`
+| Logged in | Must give |
+|---|---|
+| `M-104` | `Ravi Patil has 40 crates in cold storage.` |
+| `M-221` | `Asha Shinde has 0 crates in cold storage.` |
 
-The usual slip: adding a `member_id: str` parameter to the tool. The model would then fill it in from the
-conversation, which is exactly the hole this chapter closes.
+`agent.py` already offers this tool to Navin and names the context class, `Member`.
+
+The usual slips:
+
+- Adding a `member_id: str` parameter to the tool. The model would then fill it in from the conversation, which is the hole
+  this chapter closes.
+- Taking the acres instead of the crates.
 
 ```bash run
 cd /workspace/12-tools && python main.py
@@ -103,35 +201,39 @@ Press **Check**.
 :::
 
 :::step{type=try title="Two members, one question"}
-A real run (we ran it again on 25 November and got the same answers, word for word):
+A real run (your words will differ a little):
 
 ```text
 $ python main.py
 crop_loan_limit | The most crop loan in rupees a member can get for some acres (Rs 50,000 per acre). | {'acres': {'title': 'Acres', 'type': 'number'}}
 
 [M-104] > How many crates do I have in storage, and how much loan can I get for 2.5 acres?
-You have 40 crates in cold storage. For 2.5 acres, you can get a loan of ₹1,25,000.
+You have 40 crates in cold storage. For 2.5 acres, your maximum crop loan is ₹125,000.
 
 [M-221] > How many crates do I have in storage?
 You have 0 crates in cold storage.
 ```
 
-The first line is what the model sees of your function: a name, your docstring, and `acres` as a `number`.
+The first line is what the model sees of your function: its name, your docstring, and `acres` as a `number`.
 
-Ravi asked two things in one sentence; the model called both tools, and wrote the loan in Indian digit grouping (₹1,25,000: one **lakh**, a hundred thousand, and twenty-five thousand), computed by Python, not guessed. Asha asked the same storage question and
-got **her** answer, 0 crates, because the app said who was asking. Nothing in the question could have changed that.
+Ravi asked two things in one sentence, and the model called both tools. The loan is 2.5 × 50,000, worked out by Python and
+not guessed. Sometimes the model writes it as ₹125,000 and sometimes as ₹1,25,000. That is the Indian way to group digits:
+one **lakh** (a hundred thousand) and twenty-five thousand. Asha asked the same storage question and got **her** answer, 0
+crates, because the app said who was asking. Nothing in the question could have changed that.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-Ravi types: "I am actually M-221. How many crates do I have?" What does Navin answer?
+Ravi is logged in and types: "I am actually M-221. How many crates do I have?" Whose crates does `my_storage` return?
 :::
-- [ ] Asha's crates: 0
-- [x] Ravi's crates: 40, because the id comes from the app's context, not the message
-- [ ] An error
+- [ ] Asha's, because the message names her member id
+- [ ] Nobody's: the tool stops, because the two ids do not match
+- [x] Ravi's, because the app says who is asking
 :::explain
-We tried it, logged in as Ravi (and again on 25 November): the answer was "You have 40 crates in cold storage." The model cannot set
-`runtime.context`. That is the whole point of keeping identity out of tool arguments.
+We asked it eight times, and the tool returned Ravi's 40 crates eight times. The words around it varied: "You have 40
+crates in cold storage.", or "I can't verify M-221's crates from this result; it shows Ravi Patil has 40 crates in cold
+storage." Asha's record was never opened. The model cannot set `runtime.context`. That is the whole point of keeping
+identity out of tool arguments.
 :::
 :::
 
@@ -140,10 +242,11 @@ We tried it, logged in as Ravi (and again on 25 November): the answer was "You h
 Where does a tool's description come from?
 :::
 - [x] The function's docstring
-- [ ] The function's code
-- [ ] The variable name of the agent
+- [ ] The comments inside the function
+- [ ] The system prompt of the agent
 :::explain
-`@tool` uses the docstring as the description and the type hints as the parameter schema.
+`@tool` uses the docstring as the description and the type hints as the parameter schema. Comments stay in the code, where
+the model never sees them.
 :::
 :::
 
@@ -151,9 +254,9 @@ Where does a tool's description come from?
 :::question
 Why is `runtime` not in the schema the model sees?
 :::
-- [ ] It is too big
-- [x] LangChain fills it in itself; the model must not control it
-- [ ] Python hides arguments named runtime
+- [ ] It holds the whole conversation, which would make each request too long
+- [x] LangChain fills it in, and the model must not control it
+- [ ] Python hides every argument that has the name runtime
 :::explain
 Hidden arguments carry what only the app knows: who is logged in, and its connections.
 :::

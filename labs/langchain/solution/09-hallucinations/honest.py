@@ -11,9 +11,9 @@ FACTS = """Pimpalgaon Farmers' Cooperative, facts valid from 1 November:
 - Co-op rule: no grape harvest for 10 days after any fungicide spray.
 """
 
-# gpt-4o-mini, in US dollars per million tokens
-INPUT_PER_MILLION = 0.15
-OUTPUT_PER_MILLION = 0.60
+# gpt-6-luna, in US dollars per million tokens (OpenAI's price list, December 2026)
+INPUT_PER_MILLION = 0.10
+OUTPUT_PER_MILLION = 0.50
 
 
 def honest_prompt() -> str:

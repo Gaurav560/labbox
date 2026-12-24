@@ -1,7 +1,8 @@
 """Navin as a web service: members chat, and the manager approves bookings."""
 from fastapi import FastAPI
+from langchain.agents.middleware.human_in_the_loop import ApproveDecision, EditDecision, RejectDecision
 from langgraph.types import Command
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from navin import Member, navin_agent
 
@@ -16,8 +17,9 @@ class ChatIn(BaseModel):
 
 
 class Decision(BaseModel):
+    """Only a decision in one of the three forms gets in. A wrong one would be saved with the thread for good (chapter 25)."""
     member_id: str
-    decision: dict
+    decision: ApproveDecision | EditDecision | RejectDecision = Field(discriminator="type")
 
 
 def reply(result: dict) -> dict:
@@ -31,6 +33,9 @@ def reply(result: dict) -> dict:
 @app.post("/chat")
 def chat(body: ChatIn) -> dict:
     config = {"configurable": {"thread_id": body.member_id}}
+    waiting = agent.get_state(config).interrupts
+    if waiting:
+        return reply({"__interrupt__": waiting})
     member = Member(body.member_id, NAMES.get(body.member_id, "a member"))
     result = agent.invoke({"messages": [{"role": "user", "content": body.message}]}, config, context=member)
     return reply(result)
@@ -39,6 +44,8 @@ def chat(body: ChatIn) -> dict:
 @app.post("/manager/decide")
 def decide(body: Decision) -> dict:
     config = {"configurable": {"thread_id": body.member_id}}
+    if not agent.get_state(config).interrupts:
+        return {"status": "nothing_waiting"}
     member = Member(body.member_id, NAMES.get(body.member_id, "a member"))
     result = agent.invoke(Command(resume={"decisions": [body.decision]}), config, context=member)
     return reply(result)

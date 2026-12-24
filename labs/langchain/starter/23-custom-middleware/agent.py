@@ -21,17 +21,14 @@ class Member:
 def member_prompt(request: ModelRequest) -> str:
     """Runs before every model call: the system prompt, made for the member who is asking."""
     member = request.runtime.context
-    # TODO (task member_prompt): return SYSTEM followed by f" You are talking to {member.name}. Answer in
-    #   {member.language}."
+    # TODO (task member_prompt): say after SYSTEM who the member is, and in which language to answer.
     return SYSTEM
 
 
 @wrap_tool_call
 def audit_tools(request, handler):
     """Wraps every tool call: writes it to the audit log, then lets it run."""
-    # TODO (task audit_tools): append f"{member id} {tool name} {args}" to AUDIT (the member id is
-    #   request.runtime.context.member_id; name and args are in request.tool_call), then run the tool: return
-    #   handler(request).
+    # TODO (task audit_tools): write one line into AUDIT for every call: the member's id, the tool, its arguments.
     return handler(request)
 
 

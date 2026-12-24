@@ -7,17 +7,19 @@ def test_first_agent(fake):
         from agent import SYSTEM, navin_agent
         agent = navin_agent()
         if agent is None:
-            return r.failed("first_agent", "navin_agent() returned None. Return create_agent(\"openai:ai-chat\", tools=[...], system_prompt=SYSTEM).")
+            return r.failed("first_agent", "navin_agent() gives back None. Build the agent with create_agent, and do not forget return.")
         fake.script = lambda b: Reply.tool("storage_cost", {"crates": 25, "days": 7}) if len(fake.chat_requests) == 1 else Reply("Rs 350.")
         result = agent.invoke({"messages": [{"role": "user", "content": "25 crates for a week?"}]})
         first = fake.chat_requests[0]
+        if first.get("model") != "ai-chat":
+            return r.failed("first_agent", "the request asks for a model the lab does not have. The name is openai:ai-chat (the provider, a colon, the model).", "ai-chat", first.get("model"))
         if sorted(fake.tool_names(first)) != ["mandi_price", "storage_cost"]:
-            return r.failed("first_agent", "Give the agent both tools: tools=[mandi_price, storage_cost].", "['mandi_price', 'storage_cost']", fake.tool_names(first))
+            return r.failed("first_agent", "Navin needs both tools of the co-op, mandi_price and storage_cost.", "['mandi_price', 'storage_cost']", sorted(fake.tool_names(first)))
         if fake.texts(first, "system") != [SYSTEM]:
-            return r.failed("first_agent", "Pass system_prompt=SYSTEM, so Navin knows who it is and to use its tools.")
+            return r.failed("first_agent", "Navin does not get its instructions. Give SYSTEM to the agent as its system prompt.", SYSTEM[:60] + "...", (fake.texts(first, "system") or ["no system message"])[0][:60])
         if len(fake.chat_requests) < 2 or result["messages"][-1].content != "Rs 350.":
-            return r.failed("first_agent", "The agent should run the tool and call the model again with the result.")
-        r.passed("first_agent", "Chapter 10's loop, in one line: create_agent runs the model, the tools and the loop for you.")
+            return r.failed("first_agent", "the agent should run the tool and call the model again with the result.")
+        r.passed("first_agent", "Chapter 10's loop, in one call: create_agent runs the model, the tools and the loop for you.")
     r.task("first_agent", check)
 
 
@@ -31,9 +33,15 @@ def test_tools_used():
                                ToolMessage("1850", tool_call_id="1"), ToolMessage("2", tool_call_id="2"),
                                AIMessage("", tool_calls=[{"name": "mandi_price", "args": {"crop": "tomato"}, "id": "3"}]),
                                ToolMessage("1200", tool_call_id="3"), AIMessage("done")]}
-        got = tools_used(result)
+        try:
+            got = tools_used(result)
+        except AttributeError as e:
+            return r.failed("tools_used", f"{e}. Only the model's messages have tool_calls: ask with getattr(m, \"tool_calls\", None), which gives None for the others.")
         want = ["mandi_price", "storage_cost", "mandi_price"]
         if got != want:
-            return r.failed("tools_used", "Collect the name of every tool call of every AI message, in order (a message can hold several calls).", want, got)
+            return r.failed("tools_used", "this run has three calls in two messages: first mandi_price and storage_cost together, then mandi_price again. List all three names, in order.", want, got)
+        got = tools_used({"messages": [HumanMessage("Hello!"), AIMessage("Hello, how can I help?")]})
+        if got != []:
+            return r.failed("tools_used", "a run without a tool call should give an empty list.", [], got)
         r.passed("tools_used", "The messages list is the whole story of a run: who asked what, and what came back.")
     r.task("tools_used", check)

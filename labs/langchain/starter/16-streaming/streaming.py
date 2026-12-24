@@ -11,19 +11,15 @@ def navin_agent():
 
 
 def steps(agent, question: str, on_line=print) -> list[str]:
-    """One line per finished step of the run, reported through on_line the moment it arrives."""
+    """One line per message of the run, given to on_line the moment its step has finished."""
     lines = []
-    # TODO (task stream_steps): loop over agent.stream({"messages": [...]}, stream_mode="updates"). Each chunk is a
-    #   dict {step name: {"messages": [new messages]}}. For each new message: if it has tool_calls, add
-    #   f"{step}: asks for {name}" for each call; otherwise add f"{step}: {type(message).__name__}". Call on_line(line)
-    #   for each line as soon as you add it.
+    # TODO (task stream_steps): follow the run step by step, make a line for each tool call and each other message, and
+    #   report every line at once.
     return lines
 
 
 def answer_text(agent, question: str, on_piece) -> str:
     """The final answer, piece by piece, like chapter 8, but from an agent."""
     pieces = []
-    # TODO (task stream_answer_text): loop over agent.stream({...}, stream_mode="messages"), which yields
-    #   (message_chunk, metadata) pairs. Keep only chunks from the "model" step (metadata["langgraph_node"]) that
-    #   have text content; call on_piece(text) for each, and return them joined.
+    # TODO (task stream_answer_text): follow the run piece by piece, and pass on only the words of the answer.
     return "".join(pieces)

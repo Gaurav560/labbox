@@ -15,14 +15,11 @@ GOLDEN = [
 
 def hit_rate(sources_for, golden: list[tuple[str, str]], k: int) -> float:
     """The share of golden questions whose expected file is among the first k sources sources_for(question) returns."""
-    # TODO (task hit_rate): for each (question, expected) pair, it is a hit when expected is in sources_for(question)[:k].
-    #   Return hits / len(golden).
+    # TODO (task hit_rate): ask every golden question, count the hits, and return their share.
     return 0.0
 
 
 def titled_chunks(chunks: list[Document], titles: dict[str, str]) -> list[Document]:
     """Each chunk with its document's title in front, so a piece cut from the middle still says what it is about."""
-    # TODO (task titled_chunks): for each chunk, look up its document's title in titles (by chunk.metadata["source"]).
-    #   Return new Documents with page_content f"{title}: {chunk.page_content}" (unchanged if it already starts with the
-    #   title) and a copy of the metadata.
+    # TODO (task titled_chunks): make new chunks that say what they are about, and leave the old ones as they are.
     return chunks

@@ -11,15 +11,13 @@ FACTS = """Pimpalgaon Farmers' Cooperative, facts valid from 1 November:
 - Co-op rule: no grape harvest for 10 days after any fungicide spray.
 """
 
-# gpt-4o-mini, in US dollars per million tokens
-INPUT_PER_MILLION = 0.15
-OUTPUT_PER_MILLION = 0.60
+# gpt-6-luna, in US dollars per million tokens (OpenAI's price list, December 2026)
+INPUT_PER_MILLION = 0.10
+OUTPUT_PER_MILLION = 0.50
 
 
 def honest_prompt() -> str:
-    # TODO (task honest_prompt): return SYSTEM, then an instruction: if the answer is not in the facts, say
-    #   "I don't know" and suggest calling the co-op office; never invent prices, dates or rules. Then a blank line,
-    #   "Facts:" and FACTS. Your text must contain the words "I don't know" and every line of FACTS.
+    # TODO (task honest_prompt): Navin must answer from the facts, and be allowed to say that it does not know.
     return SYSTEM
 
 
@@ -29,7 +27,5 @@ def ask(question: str):
 
 
 def answer_cost(reply) -> float:
-    # TODO (task answer_cost): reply.usage_metadata has "input_tokens" and "output_tokens". Return the price of the
-    #   reply in dollars: input tokens times INPUT_PER_MILLION, plus output tokens times OUTPUT_PER_MILLION,
-    #   divided by one million.
+    # TODO (task answer_cost): what did this reply cost, in US dollars?
     return 0.0

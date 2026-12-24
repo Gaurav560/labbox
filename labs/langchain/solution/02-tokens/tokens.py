@@ -1,4 +1,4 @@
-"""What a model really reads: tokens, counted with the tokenizer OpenAI's gpt-4o models use (o200k_base)."""
+"""What a model really reads: tokens, counted with OpenAI's o200k_base vocabulary."""
 import tiktoken
 
 ENCODING = tiktoken.get_encoding("o200k_base")

@@ -1,11 +1,11 @@
-"""What a model really reads: tokens, counted with the tokenizer OpenAI's gpt-4o models use (o200k_base)."""
+"""What a model really reads: tokens, counted with OpenAI's o200k_base vocabulary."""
 import tiktoken
 
 ENCODING = tiktoken.get_encoding("o200k_base")
 
 
 def count_tokens(text: str) -> int:
-    # TODO (task count_tokens): return how many tokens the text is: ENCODING.encode(text) gives the list of token ids.
+    # TODO (task count_tokens): return how many tokens the model reads for this text.
     return 0
 
 
@@ -15,6 +15,6 @@ def pieces(text: str) -> list[str]:
 
 
 def fit_window(messages: list[str], budget: int) -> list[str]:
-    # TODO (task fit_window): keep the NEWEST messages whose tokens together fit in the budget, and return them in
-    #   their original order. Walk from the last message backwards; stop at the first one that does not fit.
+    # TODO (task fit_window): keep the newest messages whose tokens together fit in the budget, in their original order.
+    #   No gaps: once a message does not fit, nothing older is kept.
     return messages

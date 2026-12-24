@@ -15,12 +15,10 @@ class Booking(BaseModel):
 
 def extract_booking(message: str) -> Booking:
     model = init_chat_model("openai:ai-chat", temperature=0)
-    # TODO (task extract_booking): return model.with_structured_output(Booking).invoke(message): the model's answer,
-    #   parsed and checked into a Booking.
+    # TODO (task extract_booking): let the model read the message, and give back what it asks for as a Booking.
     return None
 
 
 def booking_agent():
-    # TODO (task booking_agent): return create_agent("openai:ai-chat", tools=[], response_format=Booking), so a run
-    #   ends with result["structured_response"], a Booking.
+    # TODO (task booking_agent): an agent with this model and no tools, whose run ends with a Booking.
     return None

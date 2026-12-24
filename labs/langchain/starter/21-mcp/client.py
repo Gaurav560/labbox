@@ -10,8 +10,5 @@ SYSTEM = "You are Navin, the help desk assistant of the Pimpalgaon Farmers' Coop
 
 async def ask_over_mcp(question: str) -> tuple[list[str], str]:
     """Starts the server, lists its tools, and lets an agent use them. Returns (tool names, answer)."""
-    # TODO (task mcp_agent): async with MCPAdapter(SERVER) as adapter: get tools = await adapter.list_tools(), build
-    #   create_agent("openai:ai-chat", tools=tools, system_prompt=SYSTEM), run it with await agent.ainvoke({...}), and
-    #   return ([t.name for t in tools], the last message's content). Everything must happen inside the async with:
-    #   the server stops when it ends.
+    # TODO (task mcp_agent): let an agent answer the question with the tools of the server in SERVER.
     return [], ""

@@ -17,17 +17,14 @@ AADHAAR = re.compile(r"\b[2-9]\d{3}\s?\d{4}\s?\d{4}\b")
 
 def find_aadhaar(text: str) -> list[dict]:
     """Every Aadhaar number in the text, as PII matches: type, value, start and end."""
-    # TODO (task aadhaar_detector): for every match m of AADHAAR in text (AADHAAR.finditer(text)), return a dict
-    #   {"type": "aadhaar", "value": m.group(), "start": m.start(), "end": m.end()}.
+    # TODO (task aadhaar_detector): give back one dictionary for every number that the pattern AADHAAR finds in text.
     return []
 
 
 @before_agent(can_jump_to=["end"])
 def length_guard(state, runtime):
     """Runs once, before the agent starts: a message over MAX_CHARS gets a polite refusal and no model call."""
-    # TODO (task length_guard): if the last message's content is longer than MAX_CHARS, return
-    #   {"messages": [AIMessage(TOO_LONG)], "jump_to": "end"}: the refusal is added and the agent ends. Otherwise
-    #   return None, and the agent runs as usual.
+    # TODO (task length_guard): answer a new message that is longer than MAX_CHARS with TOO_LONG, and end the run.
     return None
 
 

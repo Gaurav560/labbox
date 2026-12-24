@@ -7,13 +7,13 @@ SYSTEM = "You are Navin, the help desk assistant of the Pimpalgaon Farmers' Coop
 
 
 def client() -> OpenAI:
-    # TODO (task sdk_client): return OpenAI(...) with base_url and api_key from the environment
-    #   (OPENAI_BASE_URL, OPENAI_API_KEY), timeout=60 and max_retries=2.
+    # TODO (task sdk_client): return a client for the lab's gateway that waits at most 60 seconds for an answer and tries
+    #   a failed call up to two more times.
     return None
 
 
 def ask(openai: OpenAI, question: str):
     """Returns the answer text and the token usage object."""
-    # TODO (task sdk_ask): call openai.chat.completions.create(model="ai-chat", messages=[...]) with the system message
-    #   and the question, and return (the first choice's message content, completion.usage).
+    # TODO (task sdk_ask): send the system message and the question to the model "ai-chat" through the client, and return
+    #   two things: the text of the answer, and the usage object.
     return "", None

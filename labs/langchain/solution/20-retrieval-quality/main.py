@@ -40,5 +40,5 @@ for prompt in ["Rewrite this farmer's question as a short English search query a
                "Reply with the query only: ",
                "The farmer writes Marathi in English letters (kanda means onion, thevaycha means to store). Translate the "
                "question into English, as a short search query. Reply with the query only: "]:
-    query = model.invoke(prompt + question).content
+    query = model.invoke(prompt + question).content.strip()
     print(f"\nrewritten: {question!r} -> {query!r}: {sources(titled)(query)}")

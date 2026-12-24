@@ -11,11 +11,11 @@ def navin_agent():
 
 
 def steps(agent, question: str, on_line=print) -> list[str]:
-    """One line per finished step of the run, reported through on_line the moment it arrives."""
+    """One line per message of the run, given to on_line the moment its step has finished."""
     lines = []
-    for chunk in agent.stream({"messages": [{"role": "user", "content": question}]}, stream_mode="updates"):
-        for step, update in chunk.items():
-            for message in (update or {}).get("messages", []):
+    for part in agent.stream({"messages": [{"role": "user", "content": question}]}, stream_mode="updates", version="v2"):
+        for step, update in part["data"].items():
+            for message in update["messages"]:
                 calls = getattr(message, "tool_calls", None)
                 new = [f"{step}: asks for {call['name']}" for call in calls] if calls else [f"{step}: {type(message).__name__}"]
                 for line in new:
@@ -27,8 +27,9 @@ def steps(agent, question: str, on_line=print) -> list[str]:
 def answer_text(agent, question: str, on_piece) -> str:
     """The final answer, piece by piece, like chapter 8, but from an agent."""
     pieces = []
-    for chunk, metadata in agent.stream({"messages": [{"role": "user", "content": question}]}, stream_mode="messages"):
-        if metadata.get("langgraph_node") == "model" and isinstance(chunk.content, str) and chunk.content:
+    for part in agent.stream({"messages": [{"role": "user", "content": question}]}, stream_mode="messages", version="v2"):
+        chunk, metadata = part["data"]
+        if metadata["langgraph_node"] == "model" and chunk.content:
             on_piece(chunk.content)
             pieces.append(chunk.content)
     return "".join(pieces)

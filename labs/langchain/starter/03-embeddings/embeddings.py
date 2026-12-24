@@ -8,11 +8,10 @@ VECTORS = json.loads(Path(__file__).with_name("vectors.json").read_text())
 
 
 def cosine(a: list[float], b: list[float]) -> float:
-    # TODO (task cosine): the cosine similarity: the dot product of a and b, divided by the product of their lengths
-    #   (the length of a is the square root of the sum of its squares).
+    # TODO (task cosine): return the cosine similarity of the two vectors: 1 for the same direction, 0 for a right angle.
     return 0.0
 
 
 def closest_question(query: list[float], faq: dict[str, list[float]]) -> str:
-    # TODO (task closest_question): return the FAQ question (a key of faq) whose vector has the highest cosine with query.
+    # TODO (task closest_question): return the FAQ question (a key of faq) whose vector is closest to query.
     return ""

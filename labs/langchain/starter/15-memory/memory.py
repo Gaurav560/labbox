@@ -8,13 +8,10 @@ SYSTEM = "You are Navin, the help desk assistant of the Pimpalgaon Farmers' Coop
 
 
 def memory_agent():
-    # TODO (task memory_agent): like chapter 11's agent, plus checkpointer=InMemorySaver(), so every conversation's
-    #   messages are saved between calls.
+    # TODO (task memory_agent): build Navin as in chapter 11, but one that remembers a conversation. Return the agent.
     return None
 
 
 def ask(agent, member_id: str, text: str) -> str:
-    # TODO (task thread_per_member): invoke the agent with the message and the config
-    #   {"configurable": {"thread_id": member_id}}, so each member has their own conversation; return the last
-    #   message's content.
+    # TODO (task thread_per_member): send the text to the agent, in this member's own conversation. Return its answer.
     return ""

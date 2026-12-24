@@ -10,27 +10,28 @@ Tokens also set a hard limit: a model can read only so many at once, its **conte
 a farmer must fit, so you also write the code that keeps the newest messages and lets the oldest go.
 
 :::mission
-Count tokens with the same tokenizer OpenAI's gpt-4o models use, then fit a conversation into a token budget.
+Count tokens with OpenAI's own tokenizer, then fit a conversation into a token budget.
 :::
 :::
 
 :::step{type=concept title="Tokens: pieces of text, numbered" file="02-tokens/tokens.py" line="1-14"}
 A **tokenizer** cuts text into pieces from a fixed list of pieces, its **vocabulary**, and replaces each piece with its
-number in that list. OpenAI's `o200k_base` vocabulary (used by gpt-4o and gpt-4o-mini, the model behind Navin) has
-200,019 entries:
+number in that list. OpenAI's vocabulary has a name, `o200k_base`, and about 200,000 pieces. Here it reads one word, the
+co-op's village:
 
 ```python
 import tiktoken
 ENCODING = tiktoken.get_encoding("o200k_base")
-ENCODING.encode("What is the onion rate today?")   # a list of 7 numbers
+ENCODING.encode("Pimpalgaon")      # [47, 9230, 280, 141287]
 ```
 
 - `tiktoken` is OpenAI's tokenizer library; it runs on your machine, with no model call.
 - `get_encoding("o200k_base")` loads that vocabulary.
-- `encode(text)` returns the token numbers. Their count is what the model reads, and what you pay for.
+- `encode(text)` returns a Python list with one number for each token. "Pimpalgaon" is rare, so it is cut into four
+  pieces: `P`, `imp`, `al`, `gaon`. The model reads these four numbers, and four tokens are what you pay for.
 
-Common words are one token each; rarer words are cut into several. `pieces(text)` (already written) turns each number
-back into its text, so you can see the cuts:
+A common word like "today" is one token. `pieces(text)` (already written) turns each number back into its text, so you
+can see the cuts:
 
 :::diagram{name="lc-tokens"}
 The real pieces of the same question, three ways, from this chapter's `main.py`.
@@ -39,7 +40,7 @@ The real pieces of the same question, three ways, from this chapter's `main.py`.
 Why not whole words? A vocabulary of every word in every language would be enormous and would still miss new words,
 names and typos. Pieces can spell anything.
 
-Rules of thumb for English with this tokenizer (we measured 131 tokens per 100 words on chapter 1's story):
+Rules of thumb for English with this tokenizer (we measured about 130 tokens per 100 words on the first page of chapter 1):
 
 | English text | Tokens |
 |---|---|
@@ -48,6 +49,11 @@ Rules of thumb for English with this tokenizer (we measured 131 tokens per 100 w
 | One page (about 500 words) | about 650 |
 
 Other languages and other tokenizers give other numbers; the only reliable way is to count.
+
+**Is this the right tokenizer for Navin's model?** The model behind Navin is OpenAI's `gpt-6-luna`. We sent it five texts
+in English and Marathi, from 7 to 209 tokens long, and compared our count with the number on OpenAI's bill. For all
+five the bill showed our count plus the same 6 tokens, which belong to the message around the text. So the count is
+right. *Go deeper* at the end of this chapter says more about those 6.
 
 A printer once built every page from a fixed set of small metal pieces, reused for every word. A tokenizer also works
 from a fixed set of pieces, about 200,000 of them here.
@@ -84,17 +90,42 @@ same meaning costs a different number of tokens in different languages and spell
 :::
 
 :::step{type=task task=count_tokens title="Your turn: count tokens" file="02-tokens/tokens.py" line="7-9"}
-Finish `count_tokens(text)`: return the number of tokens, `len(ENCODING.encode(text))`.
+`count_tokens(text)` returns 0 for everything. Make it return the number of tokens in `text`, counted with the `ENCODING`
+at the top of the file:
 
-The usual slip: returning `len(text)` (characters) or `len(text.split())` (words). Neither is what the model counts.
+| Text | `count_tokens` returns |
+|---|---|
+| "What is the onion rate today?" | 7 |
+| the same question in Marathi, "आज कांद्याचा भाव काय आहे?" | 8 |
+| "Pimpalgaon" | 4 |
+| "", an empty text | 0 |
+
+The usual slips:
+
+- Counting characters or words of the text. The first question has 29 characters and 6 words. Neither is what the model
+  counts.
+- Returning the list of token numbers. The caller wants one number: how many there are.
+
+See it work before you press Check:
+
+```bash run
+cd /workspace/02-tokens && python -c 'from tokens import count_tokens; [print(count_tokens(t), "|", t) for t in ("What is the onion rate today?", "आज कांद्याचा भाव काय आहे?", "Pimpalgaon")]'
+```
+
+```text
+7 | What is the onion rate today?
+8 | आज कांद्याचा भाव काय आहे?
+4 | Pimpalgaon
+```
 
 Press **Check**.
 :::
 
 :::step{type=concept title="The context window" file="02-tokens/tokens.py" line="17-20"}
 Everything a model reads in one call (the instructions, the facts, the whole conversation so far, the new question)
-must fit in its **context window**. For gpt-4o-mini that is 128,000 tokens, and one answer can be at most 16,384
-tokens long. You rarely want to fill the window: every token sent is paid for on every call.
+must fit in its **context window**. For `gpt-6-luna` that is 1,050,000 tokens: you may send at most 922,000, and one
+answer can be at most 128,000 tokens long (OpenAI's model page, December 2026). You rarely want to fill the window:
+every token you send is paid for again on every call.
 
 So chat applications keep a **window** of the conversation: the newest messages that fit a **budget** (a number of
 tokens you choose), oldest dropped first. The real counts for this chapter's conversation, budget 25:
@@ -109,20 +140,49 @@ tokens you choose), oldest dropped first. The real counts for this chapter's con
 :::
 
 Notice what is lost: "I grow onions on 3 acres". Windows forget, and chapter 15 shows what that does to a conversation.
+
+The pattern in that table, "start at the end, add up, stop when it is too much", works for many things. Here it loads a
+small van. The van takes 70 kg, and the newest sacks must go first:
+
+```python
+sacks = [40, 35, 30, 25]            # kilograms, the oldest sack first
+load, total = [], 0
+for weight in reversed(sacks):      # 25, then 30, then 35: from the last one backwards
+    if total + weight > 70:
+        break                       # this one does not fit: stop here
+    load.append(weight)
+    total += weight
+print(load, total)                  # [25, 30] 55
+```
+
+- `reversed(sacks)` walks a list from its end to its start. The list itself stays as it is.
+- The question comes **before** the sack is loaded: would it be too much *with* this one?
+- `break` leaves the loop, so nothing older is looked at.
+- `load` is now in the order we picked things up, newest first. To get the old order back, turn the list around once
+  more: `list(reversed(load))` gives `[30, 25]`.
 :::
 
 :::step{type=task task=fit_window title="Your turn: fit the window" file="02-tokens/tokens.py" line="17-20"}
-Finish `fit_window(messages, budget)`:
+`fit_window(messages, budget)` gets a conversation, oldest message first, and returns every message of it. Make it
+return only the newest messages that fit:
 
-1. Walk the messages from the last one backwards (`reversed(messages)`), keeping a running total of tokens.
-2. If adding the next message would go over the budget, stop.
-3. Otherwise keep it and add its tokens to the total.
-4. Return the kept messages in their original order (reverse the kept list back).
+- Their tokens together are **at most** `budget`. `count_tokens`, which you just wrote, counts one message.
+- They come back in their original order, oldest first.
+- There is no gap: once a message does not fit, nothing older is kept, even if a shorter old message would fit.
+- If not even the newest message fits, the answer is an empty list.
+
+With this chapter's four messages (`chat` in `main.py`):
+
+| Call | Returns |
+|---|---|
+| `fit_window(chat, 25)` | the last two messages (19 tokens) |
+| `fit_window(chat, 27)` | the last three (exactly 27 tokens) |
+| `fit_window(chat, 5)` | `[]` |
 
 The usual slips:
 
-- Skipping a message that does not fit and carrying on with older ones. That keeps a gap in the conversation, and
-  the model then reads an old message as if it came just before the new one. Stop at the first one that does not fit.
+- Skipping a message that does not fit and carrying on with older ones. The model then reads an old message as if it
+  came just before the new one.
 - Returning the messages newest first.
 
 ```bash run
@@ -142,9 +202,10 @@ $ python main.py
 fits in 25 tokens: ['My cold storage booking is 40 crates.', 'Can I add 20 more crates next week?']
 ```
 
-The same question three ways. English: 7 tokens, one per word. Marathi in Devanagari: only 8, because `o200k_base`
-has pieces like `भाव` (price) and `काय` (what). Marathi typed with English letters: **11**, the most expensive, because
-"kandyacha" is not a common English piece and gets cut into `k`, `andy`, `acha`.
+The same question three ways. English: 7 tokens, one for each of the six words and one for the question mark. Marathi in
+Devanagari: only 8, because `o200k_base` has pieces like `भाव` (price) and `काय` (what). Marathi typed with English
+letters: **11**, the most expensive, because "kandyacha" is not a common English piece and gets cut into `k`, `andy`,
+`acha`.
 
 The surprise is that the way many members actually type is the one that costs the most: 11 tokens against 7, about 57%
 more than English. On Navin's scale that is a tiny amount per question; on millions of questions it is a line in a
@@ -153,14 +214,15 @@ budget. Measure, do not assume.
 
 :::step{type=predict title="Guess first"}
 :::question
-A conversation grows to 200,000 tokens and the model's window is 128,000. What must the application do?
+A conversation has grown to 1,200,000 tokens, more than the model's window. What must the application do?
 :::
-- [ ] Nothing: the model reads the first 128,000 tokens
-- [x] Send less: drop or summarise old messages so the request fits
-- [ ] Split the answer into two calls
+- [ ] Nothing: the model reads as much as fits and skips the rest
+- [x] Send less of it: drop the oldest messages, or put a short summary in their place
+- [ ] Send the conversation in two calls and join the two answers
 :::explain
-A request larger than the window is refused with an error. Windows (this chapter) and summaries (chapter 22) are the
-two common fixes.
+A request larger than the window is refused with an error, so the application has to choose what to send. Keeping the
+newest messages (this chapter) and summaries (chapter 22) are the two common ways. Two calls do not help: each call
+starts from nothing, so neither answer would know the other half.
 :::
 :::
 
@@ -168,11 +230,12 @@ two common fixes.
 :::question
 Why do tokenizers use pieces instead of whole words?
 :::
-- [ ] Pieces are faster to type
-- [x] Any word, name or typo can be spelled from pieces, with a vocabulary of fixed size
-- [ ] Models cannot read whole words
+- [ ] A piece is shorter than a word, so every text becomes cheaper
+- [ ] A vocabulary of whole words would work for English only
+- [x] Pieces can spell any word, name or typo
 :::explain
-With pieces nothing is ever unknown; with whole words, every new name would be.
+The vocabulary has a fixed size and still covers everything: with pieces nothing is ever unknown. With whole words, every
+new name would be.
 :::
 :::
 
@@ -180,9 +243,9 @@ With pieces nothing is ever unknown; with whole words, every new name would be.
 :::question
 Why count tokens yourself, before calling the model?
 :::
-- [x] To know the cost and to make sure the request fits the context window
-- [ ] The model refuses text that was not counted
-- [ ] Counting makes the answer better
+- [x] To know what the call will cost, and whether the text fits into the window
+- [ ] The model refuses a request that does not state its token count
+- [ ] A text that was counted first gets a more careful answer
 :::explain
 The model counts too, and bills you for it. Counting first lets you decide what to send.
 :::
@@ -192,12 +255,20 @@ The model counts too, and bills you for it. Counting first lets you decide what 
 **Different models, different tokenizers.** Claude, Gemini and Llama each have their own vocabulary, so the same text is
 a different number of tokens for each. Count with the tokenizer of the model you call.
 
-**Output tokens cost more.** The answer is tokens too. For gpt-4o-mini, OpenAI's list price is $0.15 per million input
-tokens and $0.60 per million output tokens (November 2026): an output token costs four times an input token. Other
-models have other prices and other ratios. Chapter 9 works out what Navin's questions cost.
+**Output tokens cost more.** The answer is tokens too. For `gpt-6-luna`, OpenAI's list price is $0.10 per million input
+tokens and $0.50 per million output tokens (December 2026): an output token costs five times an input token. Other
+models have other prices and other ratios. Some models also write hidden notes before they answer, and those are paid like
+the answer (chapter 8). Chapter 9 works out what Navin's questions cost.
 
-**The usage the API reports.** Every model reply says how many tokens it used. Chapter 6 reads that number from the
-real API, and it includes a few tokens of message formatting that `count_tokens` does not see.
+**The tokens around a message.** Every model reply says how many tokens it used, and chapter 6 reads that number. It is
+always a little higher than `count_tokens`, because the API wraps each message in marks that say who speaks and where the
+message ends. With `gpt-6-luna` we measured 4 tokens for each message and 2 more for the request: 6 extra for one
+question, 18 extra for this chapter's four messages. An application that works close to a limit adds them to its count.
+
+**Why the code names the vocabulary, not the model.** tiktoken can look a vocabulary up by the model's name, but only for
+models it knows. Ours (tiktoken 0.14.0) does not list this one yet: `tiktoken.encoding_for_model("gpt-6-luna")` stops with
+a `KeyError` that says "Could not automatically map gpt-6-luna to a tokeniser". That is why `tokens.py` asks for
+`o200k_base`, and why we compared our counts with the bill before trusting them.
 :::
 
 :::step{type=recap}

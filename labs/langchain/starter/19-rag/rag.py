@@ -22,13 +22,10 @@ def rule_store():
 def search_rules(query: str) -> str:
     """Search the co-op's rule book (storage, loans, spraying, membership, selling) and return the matching rules.
     query: the member's whole question, in full, not a single keyword."""
-    # TODO (task rules_tool): search(rule_store(), query) gives (document, score) pairs. If there are none, return
-    #   "No rule found for that question.". Otherwise return the pieces joined by a blank line, each written as
-    #   f"[{doc.metadata['source']}] {doc.page_content}", so the model can name its source.
+    # TODO (task rules_tool): search the rule book, and give the model a text it can answer from, also when nothing is found.
     return ""
 
 
 def rag_agent():
-    # TODO (task rag_agent): return create_agent("openai:ai-chat", tools=[search_rules, mandi_price, storage_cost],
-    #   system_prompt=SYSTEM).
+    # TODO (task rag_agent): build Navin with the rule book as one of its tools, and return the agent.
     return None

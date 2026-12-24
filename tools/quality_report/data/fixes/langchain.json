@@ -1,0 +1,700 @@
+{
+ "lab": "langchain",
+ "image": "labbox/langchain:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "langchain",
+   "from": "1.5.2",
+   "to": "1.7.1"
+  },
+  {
+   "what": "langchain-core",
+   "from": "1.8.4",
+   "to": "1.9.6"
+  },
+  {
+   "what": "langchain-openai",
+   "from": "1.8.5",
+   "to": "1.8.11"
+  },
+  {
+   "what": "langchain-text-splitters",
+   "from": "1.1.3",
+   "to": "1.2.0"
+  },
+  {
+   "what": "langgraph",
+   "from": "1.2.24",
+   "to": "1.3.6"
+  },
+  {
+   "what": "fastmcp",
+   "from": "4.2.5",
+   "to": "4.2.11"
+  },
+  {
+   "what": "mcp",
+   "from": "2.3.0",
+   "to": "2.4.1"
+  },
+  {
+   "what": "openai",
+   "from": "3.57.0",
+   "to": "3.76.1"
+  },
+  {
+   "what": "httpx",
+   "from": "0.28.1",
+   "to": "0.29.0"
+  },
+  {
+   "what": "fastapi",
+   "from": "0.165.0",
+   "to": "0.168.4"
+  },
+  {
+   "what": "uvicorn",
+   "from": "0.54.0",
+   "to": "0.58.0"
+  },
+  {
+   "what": "chat model behind ai-chat",
+   "from": "gpt-4o-mini",
+   "to": "gpt-6-luna"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "chapters/27-capstone.md:109 (line numbers here are those of the old file)",
+   "was": "A message while a booking waited broke the member's chat for good: 500 for the question, for the manager's decision and for every later message.",
+   "now": "chat looks at agent.get_state(config).interrupts first and gives the waiting booking back; decide answers nothing_waiting when nothing waits. It is part of the task, shown with the real 500s, and checked for both members.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/27-capstone.md:82",
+   "was": "Key str(len(search) + 1): search returns 10 at most, so facts 11 to 14 overwrote each other; the prompt showed 10 facts.",
+   "now": "A random key (uuid4), search with limit=100 in member_prompt, the reason told with our own numbers (15 saved, 11 kept); the check saves twelve facts.",
+   "kind": "stuck"
+  },
+  {
+   "where": "solution/27-capstone/app.py (Decision)",
+   "was": "Any dictionary was a decision: a mistyped 'aprove' was saved with the waiting booking, which could then never be finished (Internal Server Error for ever).",
+   "now": "decision is ApproveDecision | EditDecision | RejectDecision; a wrong word gives 422 and the booking goes on waiting. New step 'One missing letter' with the real output.",
+   "kind": "stuck"
+  },
+  {
+   "where": "27-capstone/navin.py (SYSTEM), booking.py",
+   "was": "'call book_storage at once' turned the question 'Can I store 80 crates of onions?' into a booking with an invented day in 4 of 6 runs.",
+   "now": "New instruction and tool description, measured: 6 of 6 questions answered, 25 of 25 bookings without days asked back, 30 of 30 complete bookings paused. The tool refuses 0 days. The story is told in the lesson.",
+   "kind": "model"
+  },
+  {
+   "where": "27-capstone/navin.py (search_rules)",
+   "was": "k=3: 'What does it cost to join?' got \"couldn't find\" 3 of 3 times.",
+   "now": "k=4, as chapter 26 now teaches it: right 3 of 3 times.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/27-capstone.md:127",
+   "was": "One fixed thread id, or Ravi's name for everybody, passed.",
+   "now": "The check talks as M-104 and M-221, looks at thread, context and prompt of each, and lets a booking of one wait while the other writes.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/27-capstone.md:90",
+   "was": "The key '1' for every fact passed.",
+   "now": "Two and twelve facts are saved, and Asha's facts are looked for under her own id.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/27-capstone.md:118",
+   "was": "NAMES[body.member_id] passed; an unknown member then got a 500.",
+   "now": "A member who is not in NAMES is part of the check and of the task's text.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/27-capstone.md:80",
+   "was": "The final project was eight lines, all printed.",
+   "now": "Both tasks state the goal, the names and a table of cases; crop_loan_limit is in the agent; technique shown on the office's visit list.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/27-capstone.md:183",
+   "was": "Monday and Friday had no command.",
+   "now": "New file monday_friday.py, run with a button, before Check.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/27-capstone.md:96",
+   "was": "Chapter 22's summary was missing without a word.",
+   "now": "SummarizationMiddleware is in the agent, behind the Aadhaar mask, and the order is explained.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/27-capstone.md (Aadhaar)",
+   "was": "'The whole number is nowhere.'",
+   "now": "2 of the 17 saved states of one message hold it; durability=\"exit\" avoids that (tested, bookings included). Also told, with 20 conversations for each version: the last four digits were saved as a fact in 20 of 20, with one more sentence in the tool's description in 4 of 20, with two lines of code in 0 of 20.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-ai-basics.md:132",
+   "was": "Leaving out .lower() passed.",
+   "now": "A message whose only keyword is in capitals ('What is the RATE?') in the task and in the check.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/01-ai-basics.md:160",
+   "was": "Returning the first skipped morning passed.",
+   "now": "Two more example sets in which that is wrong.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/01-ai-basics.md:168",
+   "was": "One message for four different slips.",
+   "now": "The message says what the function returned, and has its own words for None, a tie and an accuracy.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/01-ai-basics.md:200",
+   "was": "Trying the quiz's experiment (24 mornings) made Check fail.",
+   "now": "The check uses its own twelve mornings, and the explanation says so.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "chapters/01-ai-basics.md:10",
+   "was": "'Chapter 2 shows exactly how' a model predicts.",
+   "now": "Chapter 4.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-ai-basics.md:16",
+   "was": "'Navin's (fictional) co-op farm' read as a noun.",
+   "now": "'the (fictional) members of Navin's co-op grow their crops there'.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/02-tokens.md (window, prices)",
+   "was": "gpt-4o-mini: 128,000 tokens window, 16,384 out, $0.15 and $0.60 (November 2026).",
+   "now": "gpt-6-luna: 1,050,000 and 128,000, $0.10 and $0.50 (December 2026); quiz with 1,200,000 tokens.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/02-tokens.md:~95, ~150",
+   "was": "Both tasks printed their code; also in the comments of the starter.",
+   "now": "Goal, names, cases; the reversed walk is shown with sacks on a van.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/04-transformers.md, main.py",
+   "was": "Text about gpt-4o-mini's design; tasks as code recipes.",
+   "now": "True for the new model, tasks as goals, a run that calls the learner's own function before Check.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/05-raw-http.md (captures)",
+   "was": "61 in, 38 out, gpt-4o-mini-2024-07-18 in every capture; 'it no longer knows it is Navin' for the bare question.",
+   "now": "All captures new (60 in, 30 out). The bare question was sent 20 times: 10 invented hours, 10 asked back or had none; text and quiz say that.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/06-openai-sdk.md (slips, captures)",
+   "was": "'timeout=\"60\"' named as a slip, captures of the old model; the invented rule about cold storage is not made by the new model.",
+   "now": "Real slips; another question that the new model really answers wrongly (paid only after the buyer paid), captured.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/07-first-app.md",
+   "was": "Task lines printed; run with the old model's words.",
+   "now": "Goals with a table; captures of the new model; what an old starter shows is explained.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/08-parameters.md:35",
+   "was": "The whole answer stood in the step, in the task and in the TODO.",
+   "now": "The task says what the model must do; the call was learned in chapter 7.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/08-parameters.md:29",
+   "was": "Temperature, cut-off answers, top_p and reasoning only told, or missing.",
+   "now": "try_settings.py: temperature 0 and 1, top_p 0.1, an answer cut at 20 tokens, and reasoning_effort none/low/medium (10 runs each: 0, 9 and 9 of 10 right), with both traps (temperature refused, empty answer under max_tokens).",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/08-parameters.md:37",
+   "was": "'max_tokens=\"120\"' as a slip: it works.",
+   "now": "Forgetting the ceiling, forgetting return.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/08-parameters.md:82",
+   "was": "on_piece(chunk) passed.",
+   "now": "Every piece must be text; the message says so.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/09-hallucinations.md:204",
+   "was": "Alt text with '/bin/bash.00004'.",
+   "now": "'$0.00004', and the caption says which numbers are of the older model.",
+   "kind": "untrue"
+  },
+  {
+   "where": "09-hallucinations/honest.py, chapters/09-hallucinations.md:83-106",
+   "was": "Prices 0.15 and 0.60.",
+   "now": "0.10 and 0.50; the check works with the learner's own constants, so old files pass; the lesson says how to change them.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/09-hallucinations.md:61-63",
+   "was": "'A model with facts alone may still guess a garlic rate' (the new one does not).",
+   "now": "Measured on loan papers: seven invented lists out of ten with facts alone, none with the permission.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/09-hallucinations.md:118-142, 189-191",
+   "was": "Old answers, costs, and 224 tokens.",
+   "now": "New runs (223 in, 16 out), share of the input about three quarters; caching prices of the new model.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/10-agent-loop.md:97-98",
+   "was": "'content=result without str: a number is not text' as a slip that stops the run.",
+   "now": "Other slips, both tried: a tool's name written into the function, and an error whose text is lost. The check accepts what OpenAI accepts and names what it refuses.",
+   "kind": "untrue"
+  },
+  {
+   "where": "11-create-agent/main.py",
+   "was": "Traceback in the learner's face: the new model calls mandi_price(\"garlic\"), the tool raises, create_agent does not catch it.",
+   "now": "main.py catches it and prints 'the run stopped with ValueError: ...'; the lesson expects it, counts how often it happens, and says that chapter 22 repairs it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/11-create-agent.md:171-173",
+   "was": "Recursion limit 10,007 (LangGraph 1.2.24).",
+   "now": "9,999 for an agent from create_agent in LangGraph 1.3.6, read from the library, with the real error text.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/10-agent-loop.md (last step)",
+   "was": "The garlic question was told, not run.",
+   "now": "garlic.py shows the model reading the tool's error.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/12-tools.md:27-28",
+   "was": "'Chapter 11's garlic question showed the opposite' (no longer true).",
+   "now": "two_tools.py: one sum with a vague and with a precise description. The vague one sold a van price as '45 kilos of onion seed' in 5 of 5 runs.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/12-tools.md:38",
+   "was": "Task and slip gave the decorator and the lines.",
+   "now": "Goal, name, description, cases. tests: tool names, schema and both members checked.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/13-structured.md:41",
+   "was": "langchain-openai 1.8.5.",
+   "now": "1.8.11.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/13-structured.md:108-110",
+   "was": "'The model does not know today's date' and the invented 7 days.",
+   "now": "It does know the date, and still writes a wrong number: 5 days for 4 in 10 of 10 runs, because it writes at once and does not count. With the member's date in front of the message 30 of 30 numbers were right. The learner sees both with a Run button, on whatever day it is. At night its date is also one day behind India's (both shown with real runs).",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/13-structured.md:132",
+   "was": "Booking(crates=10, days=30) for 'keep my onions for a while'.",
+   "now": "Eight runs: crates=1, days=1 every time; the way to allow 'not given' stays.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/14-images.md:9-10, 109-154",
+   "was": "'A confident wrong diagnosis' and 'spray' from the old model.",
+   "now": "The new model is careful and still names the wrong disease in 15 of 15 reports; the lesson now teaches exactly that: careful words are not a right answer, and what one rule changes. Costs and tokens measured again.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/14-images.md:57-58",
+   "was": "GPT-4o 'was trained' in May 2024.",
+   "now": "OpenAI released it in May 2024.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-images.md:123",
+   "was": "Powdery mildew is 'a different fungus'.",
+   "now": "Downy mildew is no true fungus (an oomycete), so the treatments differ.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-images.md:92, 5, 73, 99-100",
+   "was": "'next step but one', gpt-4o-mini as Navin's model.",
+   "now": "Plain words; the new model.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/14-images.md:96",
+   "was": "Both answers printed.",
+   "now": "Goal, names, cases; the learner sees the message's blocks with a command.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/14-images.md:41",
+   "was": "'image/jpeg' written by hand passed.",
+   "now": "The check also sends a PNG.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/14-images.md:40",
+   "was": "Blocks from LangChain's helpers (with an id) were refused.",
+   "now": "Only type, text, base64 and mime_type are compared.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "chapters/14-images.md:152",
+   "was": "'Resize to save' without the detail setting.",
+   "now": "Measured sizes and their tokens for the new model, and how to send detail.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/15-memory.md:67, 99-101",
+   "was": "The task was the code.",
+   "now": "bus_memory.py shows threads on a bus stand; the task states goal and cases.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/15-memory.md:113-129",
+   "was": "Old runs, old token counts.",
+   "now": "New runs, and the learner looks at the growing input tokens with lab requests.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/16-streaming.md:162-164",
+   "was": "stream_events v3 as the newer way.",
+   "now": "LangGraph 1.3.6 says that it goes away in 1.4; stream with version=\"v2\" is taught instead.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/16-streaming.md:71-85, 129",
+   "was": "metadata filter given; 'possibly odd pieces' without the filter.",
+   "now": "bus_stream.py prints every piece with its step; without the filter the member reads the tool's '360' first (real run).",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/16-streaming.md:53-57",
+   "was": "Recipe line by line; collecting all lines first passed.",
+   "now": "Goal and table; the check sees whether each line is reported when it happens.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/17-documents.md:29",
+   "was": "'Many ready-made loaders live in langchain-community.'",
+   "now": "No longer maintained, last version 0.4.2 of May 2026; take the separate packages.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/17-documents.md:36-38, 91-92",
+   "was": "Recipes.",
+   "now": "Goals; Document and splitter shown on a notice board and a bus timetable (bus_times.py).",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/18-vector-stores.md:24-33, 85-86",
+   "was": "The task repeated the line of the step before.",
+   "now": "notices.py shows the store with other texts; goals and a table of scores for the threshold.",
+   "kind": "task"
+  },
+  {
+   "where": "tests/vector-stores, tests/documents",
+   "was": "A fixed threshold 0.3, a fixed size, a k that is ignored passed.",
+   "now": "Second calls with other values.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/18-vector-stores.md:119-121, 153",
+   "was": "The chunk with the answer 'was the best match, at 0.298'.",
+   "now": "It is the third, at 0.268; 0.298 is another chunk of the same file. What a threshold of 0.25 would cost is shown with the numbers of the run. Quiz corrected.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/19-rag.md:50-51, 84-135",
+   "was": "Three failures of the old model that the new one does not make.",
+   "now": "The new model's own failures, with counts: the short question got no word about the manager in 10 of 10 runs, because the chunk is cut and the third place goes to a heading; a question that is only half about the rules was answered without a search in 9 of 20.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/19-rag.md:61-64, 74-75",
+   "was": "Recipes.",
+   "now": "board.py shows the text of search results; goals.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/20-retrieval-quality.md:64-66, 88-91",
+   "was": "Recipes.",
+   "now": "Goals; the ten-tasks example and titles shown on other data.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/20-retrieval-quality.md:104-138",
+   "was": "Old rewrites.",
+   "now": "New runs, each prompt ten times: the first never wrote about storing onions, the second did 10 of 10 times. short_question.py shows the wrong answer that the hit rate cannot see, and its repair (0 of 10, then 10 of 10).",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/21-mcp.md (history, block, quiz)",
+   "was": "'The server ends with the block'; print(...) 'may' break the connection.",
+   "now": "Tried with fastmcp 4.2.11 and mcp 2.4.1: a print in a tool goes to standard error, a print at the top of the file disturbs the client; the server runs until the program ends; protocol version of 28 July 2026; the messages themselves are shown.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/21-mcp.md (tasks)",
+   "was": "@mcp.tool and the with block printed.",
+   "now": "bus_server.py and bus_client.py teach them. The first check asks the learner's server through an MCP client; the second puts another, unknown server in its place.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/22-middleware.md:5",
+   "was": "'The recursion limit is 10,007'.",
+   "now": "9,999.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/22-middleware.md (summary)",
+   "was": "'when there are more than 8 messages'; garlic answer of the old model.",
+   "now": "From 8 messages on; counted in a real run, with the turns at which it summarised.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/middleware",
+   "was": "A text for every error passed; limits of any size passed.",
+   "now": "A secret in a ConnectionError must not reach the model; the numbers of the task are checked.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/23-custom-middleware.md",
+   "was": "Recipes, old captures, an audit line behind the call passed.",
+   "now": "bus_prompt.py and bus_timer.py; a call whose tool fails must be in the audit too.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/24-guardrails.md:53",
+   "was": "'hash: the same number always gives the same code.'",
+   "now": "Only for exactly the same text: with and without spaces the number gets two codes (tried). strategies.py shows all four strategies.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/24-guardrails.md:35",
+   "was": "'hidden before it is stored in the conversation'.",
+   "now": "The first saved states still hold it; durability=\"exit\" and why, tested.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/24-guardrails.md:22",
+   "was": "India's law without its dates.",
+   "now": "DPDP rules of November 2025, duties from May 2027 (Press Information Bureau).",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/24-guardrails.md (tasks)",
+   "was": "Pattern code and guard printed; the dictionary with jump_to given.",
+   "now": "Number plates and a night desk (bus_night.py, strategies.py) teach both techniques.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/25-human-in-the-loop.md:131-168",
+   "was": "After an approval the member read 'sent for manager approval' in 4 of 4 runs of the new model.",
+   "now": "Tool text and instruction changed: 10 of 10 runs confirm the booking; the lesson explains why (the model sees nothing of a pause).",
+   "kind": "model"
+  },
+  {
+   "where": "25-human-in-the-loop/main.py",
+   "was": "KeyError when the learner's middleware did not pause.",
+   "now": "Says that nothing paused, and goes on.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/25-human-in-the-loop.md (deep dive)",
+   "was": "Not mentioned: a wrong decision is saved with the thread and breaks the booking for good.",
+   "now": "Shown, with interrupt_mode=\"per_call\" and the check before resuming.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/25-human-in-the-loop.md (tasks)",
+   "was": "Both lines printed.",
+   "now": "bus_refund.py (approve or reject from the command line) and one_booking.py.",
+   "kind": "task"
+  },
+  {
+   "where": "25-human-in-the-loop/agent.py",
+   "was": "'Can I store 80 crates for 10 days? What does it cost?' became a booking in 3 of 5 runs.",
+   "now": "10 of 10 answered.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/26-evals.md:220-221",
+   "was": "'The gateway allows 20 model calls a minute', a second run stops with 429.",
+   "now": "60 a minute; one run is 17 chat calls and takes 32 seconds, so it fits; what a 429 looks like.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/26-evals.md:215-218",
+   "was": "22 calls, $0.00006 each, prices of gpt-4o-mini.",
+   "now": "17 chat calls and 7 embedding calls, about 7,800 tokens, $0.00096 a run.",
+   "kind": "model"
+  },
+  {
+   "where": "tests/evals",
+   "was": "An answer that held any phrase of the list passed.",
+   "now": "Each answer is held against its own phrase.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/26-evals.md (runs)",
+   "was": "Failures of the old model; judge results from one run.",
+   "now": "Two real failures of the new one, their causes (the price stands at place 4 while k=3; a curly apostrophe) and the repair, measured 13 times.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/08-parameters.md:24, 04-transformers.md:31",
+   "was": "'Temperature 0: the most likely slogan wins every time', and 'the same question gets the same answer'.",
+   "now": "Measured, 20 calls each: 3 different slogans at temperature 0, 15 at temperature 1, 5 with top_p 0.1. A question about the onion rate gave the same sentence 10 of 10 times. The text says 'nearly'.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/08-parameters.md, 27-capstone.md (last steps)",
+   "was": "Nowhere said: our gateway quietly switches reasoning off. In a learner's own project gpt-6-luna reasons at medium (OpenAI's model page), refuses temperature=0 (chapters 7 and 8) and refuses tools on Chat Completions (every chapter from 10 on).",
+   "now": "Chapter 8 says it and gives the setting. New step 'Go deeper: take Navin home' in chapter 27: packages, real model names, reasoning_effort=\"none\", use_responses_api=False. Error texts from the real model; the finished capstone was run with these settings against a stand-in server.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-agent-loop.md (rules of the loop), tests/agent-loop, tests/streaming",
+   "was": "A loop that ends at the first text passed Check. With one more instruction the real model wrote words and a tool call together in 6 of 6 replies, and such a loop gives the member 'I'll look it up' and never the rate.",
+   "now": "A rule and a slip in the lesson; both checks send such a reply and name the mistake. A loop that leaves out the tools after the first call is refused too. Chapter 16 (words before a tool call) says the same.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/capstone (chat_endpoint)",
+   "was": "chat without return, or with the bare text: 'the check could not go on: ResponseValidationError: ... dict_type ...'. A pause handed to reply() in the wrong form, or a forgotten await: no reason given.",
+   "now": "Each of these has its own sentence. async def with ainvoke, a hand-written waiting answer and a notebook of waiting bookings pass.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/06-openai-sdk.md (invented rule)",
+   "was": "One run shown as if it were the rule.",
+   "now": "Told that other runs invented other conditions, with two of them.",
+   "kind": "model"
+  },
+  {
+   "where": "tests/common/r.py",
+   "was": "A line at the bottom of a file that stops it made both tasks fail with a misleading text.",
+   "now": "Check names the file, the line, the line's text, the error in plain words, and says to repair or remove it (tried for all 30 task files, working and failing lines).",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/common/fake_openai.py",
+   "was": "Accepted conversations that OpenAI refuses.",
+   "now": "Applies OpenAI's rule that every tool call needs its result, and says so.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/05 scene 7, 06 scene 6, 08 scene 5, 09 scene 7, 10 scene 10, 13 scene 7",
+   "was": "The first Run command worked only in the folder of an earlier scene: a learner who came back after a break, in a new terminal, got 'No such file' or ModuleNotFoundError. (The scan of all labs named 08 and 10; 05, 06 and 09 import the chapter's own file and failed the same way.)",
+   "now": "Each starts with cd /workspace/<folder> &&. newterm.py prints 0. Left as they are: lab requests (14, 15, 24) and the curl to the running service (27), which work from any folder.",
+   "kind": "stuck"
+  },
+  {
+   "where": "all 54 tasks",
+   "was": "The steps, hints and TODOs printed the answer.",
+   "now": "Goal, names, cases, a command that runs the learner's own code before Check, three climbing hints; the technique is shown on another example first.",
+   "kind": "task"
+  },
+  {
+   "where": "all chapters",
+   "was": "Captures of gpt-4o-mini, prices and dates of November 2026.",
+   "now": "Every capture taken again on gpt-6-luna with the new packages; old notes pages keep their picture, their captions say which facts are older.",
+   "kind": "model"
+  },
+  {
+   "where": "all 81 quick checks",
+   "was": "Right option longest in 75, never at place 3.",
+   "now": "Longest in 25, places 27, 27, 27.",
+   "kind": "quiz"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "the handwritten notes pages of the chapters (lc-NN-notes.webp)",
+   "what": "Some pages still show numbers or prices of the older model.",
+   "why": "No new images are allowed now. The pictures stay, and each caption says which of its facts are older and what holds today."
+  },
+  {
+   "where": "starter files of learners who began before this repair",
+   "what": "They keep their old files (old prices in honest.py, old Decision class in app.py, main.py of chapter 11 without the catch).",
+   "why": "The platform never overwrites a learner's file. The lessons say what an old file shows and which line to change; the checks pass with both."
+  },
+  {
+   "where": "chapters/27-capstone.md, take Navin home",
+   "what": "The settings for a learner's own OpenAI key were not run against OpenAI directly.",
+   "why": "There is no own key in this work. Checked instead: OpenAI's model page, the two error texts through our gateway with reasoning switched on, and the finished capstone with these settings against a stand-in server (it sends what our gateway sends)."
+  }
+ ],
+ "report_was_wrong": [],
+ "outside": [
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):2994-2995 (lc-chat-request)",
+   "change": "'OpenAI: gpt-4o-mini' becomes 'OpenAI: gpt-6-luna'; 'usage: 61 in, 38 out' becomes 'usage: 60 in, 30 out'."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3119 (lc-agent-loop)",
+   "change": "\"Today's onion rate is ₹1850 per quintal. The cost|to store 60 crates for 10 days is ₹1200.\" becomes \"Today's onion rate is ₹1,850 per quintal.|Storing 60 crates for 10 days costs ₹1,200.\""
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3151 (lc-memory-threads)",
+   "change": "'Please tell me the number...' becomes 'How many crates do you have?'"
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3211, 3214 (lc-mcp)",
+   "change": "'the answer; then the block ends' becomes 'the answer'; '...grapes ₹4600 per quintal ... ₹120. The server stops.' becomes '...grapes ₹4,600 per quintal ... ₹120.'; in the svg label 'and the server stops when the block ends' becomes 'and the server ends with the program' (tried: it lives until the whole program ends)."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3235-3236 (lc-middleware)",
+   "change": "'here: asks for mandi_price(onion) and (garlic)' becomes 'here: asks for mandi_price(garlic)'; \"ToolErrorMiddleware: 1850, and garlic's error as a message\" becomes \"ToolErrorMiddleware: garlic's error becomes a message\"."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3288 (lc-guards)",
+   "change": "'165 tokens in, 27 out' becomes '249 tokens in, 32 out'."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3339 (lc-long-memory)",
+   "change": "'key \"1\": Ravi Patil farms 3 acres of onions' becomes 'a random key: Ravi Patil farms 3 acres of onions' (a fixed key is the slip the task warns about)."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (in labs_poc_quality and in labs_poc_ukiyo_quality, same lines):3354 (lc-human-loop, optional)",
+   "change": "'I have booked 50 crates of onions for 10 days.' becomes 'The manager approved and booked 50 crates of onions ...'."
+  },
+  {
+   "file": "labs/agent-security, evals-and-observability, forward-deployed-engineer, langgraph, rag-vector-databases",
+   "change": "None of them says that our gateway switches reasoning off. In a learner's own project gpt-6-luna reasons at medium (OpenAI's model page): temperature=0 is then refused, and so are tools on Chat Completions (error texts tried). One sentence with reasoning_effort=\"none\" would do; labs/langchain, chapter 8 and the end of chapter 27, has the wording."
+  }
+ ],
+ "tests": {
+  "validate": "✓ langchain / 1 of 1 labs valid",
+  "test_lab": "whole lab, on the final code and checks: every chapter starter 0/2, solution 2/2 / ✓ langchain: starter fails every task, solution passes every task. (After it only lesson text changed, and one example line in lab.yaml; chapter 10 was then tested again: same result.)",
+  "cmds": "whole lab, final run: langchain: 155 commands; need the real model 1; to look at 0; lost folder 0; shown output lines matched 435/506 = 86%. (The 1 is a word match, nothing fails: chapter 6 prints the gateway's address.) One more command came into chapter 13 afterwards; its commands were run again: 6 commands, 8/8 = 100%. Every command ended with exit code 0 and all 27 Checks say 'all 2 tasks pass'. The other 14% were read one by one: the model's words, call ids, times. newterm.py: 0 of 94 scenes.",
+  "answers_tried_by_hand": "about 850 answers, right and wrong, for all 54 tasks. Among them: a working and a failing last line in each of the 30 task files (Check names the line that stops the file), the untouched starters, other correct ways to write every task, and the usual slips. Every verdict was read, not only counted."
+ },
+ "quiz": {
+  "questions": 81,
+  "longest_right_before": 75,
+  "longest_right_after": 25,
+  "places_after": [
+   27,
+   27,
+   27
+  ]
+ },
+ "model_spend_note": "6,694 calls, $0.292 in all on this lab's test account (about $0.015 of it before this repair began); 2.25 million tokens in, 0.16 million out. Below the 40 cents. Checks never call a real model."
+}

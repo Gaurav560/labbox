@@ -2991,8 +2991,8 @@ function LcChatRequest() {
   const stops: [string, string, string, BoxTone][] = [
     ["your program (lab machine)", "POST .../chat/completions", "model ai-chat, system + user message, lab token", "plain"],
     ["LabBox gateway", "checks the token and budget", "adds max_tokens 1024, swaps in the real key", "accent"],
-    ["OpenAI: gpt-4o-mini", "writes the answer", "one token at a time (chapter 4)", "plain"],
-    ["back to your program", "JSON reply", "choices[0].message.content, usage: 61 in, 38 out", "copy"],
+    ["OpenAI: gpt-6-luna", "writes the answer", "one token at a time (chapter 4)", "plain"],
+    ["back to your program", "JSON reply", "choices[0].message.content, usage: 60 in, 30 out", "copy"],
   ];
   return (
     <Svg viewBox="0 0 440 346" label="Chapter 5's request goes from the lab machine to the LabBox gateway, which calls OpenAI; the JSON answer and its usage come back">
@@ -3116,7 +3116,7 @@ function LcAgentLoop() {
     ["you", "System + Human", "What is today's onion rate, and what does it|cost to store 60 crates for 10 days?", "plain"],
     ["model call 1", "AIMessage, no text, two tool calls", "mandi_price(crop=onion)|storage_cost(crates=60, days=10)", "accent"],
     ["your code", "ToolMessage x 2", "1850 (from the rate table)|1200 (60 x 10 x 2)", "copy"],
-    ["model call 2", "AIMessage with text: the answer", "Today's onion rate is ₹1850 per quintal. The cost|to store 60 crates for 10 days is ₹1200.", "highlight"],
+    ["model call 2", "AIMessage with text: the answer", "Today's onion rate is ₹1,850 per quintal.|Storing 60 crates for 10 days costs ₹1,200.", "highlight"],
   ];
   return (
     <Svg viewBox="0 0 440 420" label="Chapter 10's agent run: the question, a model reply asking for two tools, the two tool results added by your code, and a second model reply with the answer">
@@ -3148,7 +3148,7 @@ function LcMemoryThreads() {
   ];
   const asha: [string, string][] = [
     ["Asha", "Cost of them for 15 days?"],
-    ["Navin", "Please tell me the number..."],
+    ["Navin", "How many crates do you have?"],
   ];
   const col = (title: string, rows: [string, string][], x: number) => (
     <g>
@@ -3208,10 +3208,10 @@ function LcMcp() {
     ["the server lists its tools", "mandi_price, storage_cost: they become LangChain tools", "accent"],
     ["the agent calls them over MCP", "mandi_price(grapes) and storage_cost(crates=15, days=4)", "plain"],
     ["the server runs its Python", "4600 from its rate table, 120 from 15 x 4 x 2", "copy"],
-    ["the answer; then the block ends", "...grapes ₹4600 per quintal ... ₹120. The server stops.", "highlight"],
+    ["the answer", "...grapes ₹4,600 per quintal ... ₹120.", "highlight"],
   ];
   return (
-    <Svg viewBox="0 0 440 430" label="Chapter 21's run: the adapter starts the server process, lists its two tools, the agent calls them over MCP, the server computes the results, and the server stops when the block ends">
+    <Svg viewBox="0 0 440 430" label="Chapter 21's run: the adapter starts the server process, lists its two tools, the agent calls them over MCP, the server computes the results, and the server ends with the program">
       {rows.map(([title, detail, tone], i) => {
         const y = 4 + i * 86;
         return (
@@ -3232,8 +3232,8 @@ function LcMiddleware() {
   const rows: [string, string, BoxTone][] = [
     ["before_agent", "once per run: guards (chapter 24)", "plain"],
     ["before_model", "SummarizationMiddleware, ModelCallLimitMiddleware", "accent"],
-    ["the model call (wrap_model_call)", "here: asks for mandi_price(onion) and (garlic)", "plain"],
-    ["each tool call (wrap_tool_call)", "ToolErrorMiddleware: 1850, and garlic's error as a message", "copy"],
+    ["the model call (wrap_model_call)", "here: asks for mandi_price(garlic)", "plain"],
+    ["each tool call (wrap_tool_call)", "ToolErrorMiddleware: garlic's error becomes a message", "copy"],
     ["after_agent", "once, when the model answers without tool calls", "plain"],
   ];
   return (
@@ -3285,7 +3285,7 @@ function LcGuards() {
       ["the Aadhaar question", "54 characters", "plain"],
       ["length_guard", "54 <= 500: go on", "accent"],
       ["PIIMiddleware", "4821 3390 1176 -> ****1176", "copy"],
-      ["the model", "165 tokens in, 27 out", "plain"],
+      ["the model", "249 tokens in, 32 out", "plain"],
       ["the answer", "the full number never left", "plain"],
     ]],
     [228, [
@@ -3336,7 +3336,7 @@ function LcLongMemory() {
       <text className="dg-note" x={338} y={156}>reads it</text>
       <Box x={8} y={170} w={424} h={80} label="" tone="copy" />
       <text className="dg-label" x={20} y={194}>store, namespace ("M-104", "facts")</text>
-      <text className="dg-note" x={20} y={218}>key "1": Ravi Patil farms 3 acres of onions</text>
+      <text className="dg-note" x={20} y={218}>a random key: Ravi Patil farms 3 acres of onions</text>
       <text className="dg-note" x={20} y={238}>in Lasalgaon.</text>
       <text className="dg-note" x={8} y={280}>The two threads share no messages, only the store.</text>
     </Svg>
@@ -3351,7 +3351,7 @@ function LcHumanLoop() {
     ["3. pause, before the tool runs", "__interrupt__ returned; the checkpointer keeps M-104", "highlight"],
     ["4. the manager decides", "edit: crates 50 (the rule book's 50-crate limit)", "accent"],
     ["5. invoke(Command(resume=...)), M-104", "the tool runs with 50: booking B-101", "copy"],
-    ["6. the model answers", "I have booked 50 crates of onions for 10 days.", "plain"],
+    ["6. the model answers", "The manager approved and booked 50 crates of onions ...", "plain"],
   ];
   return (
     <Svg viewBox="0 0 440 448" label="Ravi's booking: the model asks for 80 crates, the run pauses before the tool, the manager edits it to 50, the same thread resumes, the tool books 50 and the model says 50">
