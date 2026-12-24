@@ -10,7 +10,7 @@ language: python
 track: frameworks
 tags: [python, fastapi]
 level: beginner
-estimated_minutes: 1050
+estimated_minutes: 1085
 story:
   company: Lostdesk
   character: { name: Lostdesk, role: "The lost-property API of a city metro" }
@@ -223,11 +223,11 @@ chapters:
     folder: 07-responses
     tasks:
       - id: public_report
-        title: "GET /reports/{report_id} without the contact"
+        title: "a model for the public, on GET /reports/{report_id}"
         hints:
-          - "Open /reports/1 in the Preview: the passenger's phone number is there for anyone to read."
-          - "ReportPublic, at the top of the file, has every field except contact. POST /reports already uses it as its response model."
-          - "Change only the line with def get_report: after the brackets, an arrow and the name of the model, as report_lost has it. FastAPI then keeps only those fields."
+          - "Open /reports/1 in the Preview: the passenger's phone number is there for anyone to read. No model says yet what the public may see."
+          - "Write the class between ReportReceipt and REPORTS. It has the shape of ReportReceipt, with six fields: the three that stand there already, and line, station and details with the types that ReportIn gives them."
+          - "Then change only the line with def get_report: after the brackets, an arrow and the name of your model, as report_lost has it. If /reports/2 gives 500, your model does not allow a report without details."
         examples:
           - call: "GET /reports/1"
             gives: '{"id": 1, "title": "grey laptop bag", ..., "status": "open"}'
@@ -350,7 +350,7 @@ chapters:
   - id: databases
     title: A real database
     file: chapters/12-database.md
-    minutes: 55
+    minutes: 60
     folder: 12-database
     tasks:
       - id: create_found
@@ -376,7 +376,7 @@ chapters:
   - id: crud
     title: Create, read, update, delete
     file: chapters/13-crud.md
-    minutes: 55
+    minutes: 60
     folder: 13-crud
     tasks:
       - id: filter_db
@@ -477,7 +477,7 @@ chapters:
   - id: current-user
     title: Protecting routes
     file: chapters/17-current-user.md
-    minutes: 50
+    minutes: 60
     folder: 17-current-user
     tasks:
       - id: current_user
@@ -553,7 +553,7 @@ chapters:
   - id: live-updates
     title: Live updates with Server-Sent Events
     file: chapters/20-live.md
-    minutes: 45
+    minutes: 60
     folder: 20-live
     tasks:
       - id: sse_feed

@@ -23,15 +23,15 @@ class ReportIn(BaseModel):
     details: str | None = None
 
 
-class ReportPublic(BaseModel):
-    """What anyone may see about a report: no contact."""
+class ReportReceipt(BaseModel):
+    """What the passenger gets back after sending a report: the number to ask for, and nothing private."""
 
     id: int
     title: str
-    line: Line
-    station: str
-    details: str | None = None
     status: str
+
+
+# TODO (task public_report): write the model ReportPublic here: what anyone may see about a report.
 
 
 REPORTS: dict[int, dict] = {
@@ -43,13 +43,13 @@ REPORTS: dict[int, dict] = {
 
 
 @app.post("/reports")
-def report_lost(report: ReportIn) -> ReportPublic:
+def report_lost(report: ReportIn) -> ReportReceipt:
     new_id = max(REPORTS, default=0) + 1
     REPORTS[new_id] = {"id": new_id, **report.model_dump(mode="json"), "status": "open"}
     return REPORTS[new_id]
 
 
-# TODO (task report_list_public): GET /reports gives back every report without its contact: a list of ReportPublic.
+# TODO (task report_list_public): GET /reports gives back every report without its contact, with the same model.
 @app.get("/reports")
 def list_reports():
     return list(REPORTS.values())

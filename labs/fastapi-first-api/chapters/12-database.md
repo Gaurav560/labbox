@@ -273,6 +273,92 @@ curl -s -w "  %{http_code}\n" localhost:8000/items/999
 Then press **Check**.
 :::
 
+:::step{type=try title="When the table has to change" file="12-database/try_migration.py" line="16-39"}
+Next month the counter asks for one thing more: on which shelf does an item lie? In Python that is one line in the class:
+
+```python
+    shelf: str | None = None
+```
+
+But the class is only one half. The other half is the table in the file, and it was made before anybody thought of shelves.
+What happens when the two no longer fit? Make a guess, and then run `try_migration.py`. It has last month's table, with the
+red scarf in it, and today's class:
+
+```bash run
+cd /workspace/12-database && python3 try_migration.py
+```
+
+```text
+after create_all:
+   OperationalError: no such column: item.shelf
+after ALTER TABLE:
+   [Item(title='red scarf', shelf=None, id=1)]
+```
+
+The first half is the trap. `create_all` makes the tables that are missing. A table that exists stays as it is, so the new
+column never comes. And now every question about items fails, because SQLModel asks for all the columns of the class. In an
+app, every one of these routes would answer 500.
+
+The second half is the cure, one line of SQL. It changes the table and leaves its rows alone. The scarf is still there, and
+its shelf is `None`, because nobody ever wrote it down:
+
+```sql
+ALTER TABLE item ADD COLUMN shelf VARCHAR
+```
+
+A change like this is called a **migration**. You could type it by hand, once. But your colleagues have databases too, and so
+have the test server and the real one. Each of them needs every change, in the right order, and only once. So projects keep
+their migrations as small files, next to the code. For SQLModel, the tool is **Alembic**. It compares your classes with the
+database, and writes the file for you.
+
+Alembic is not installed in this course's machine. This is for **your own computer**, in the folder of your project (the "Go
+deeper" of chapter 1 makes one):
+
+```bash
+pip install alembic
+alembic init migrations
+```
+
+The second command makes the file `alembic.ini` and the folder `migrations`. Tell them three things, once:
+
+- In `alembic.ini`, where the database is: `sqlalchemy.url = sqlite:///lostdesk.db`
+- In `migrations/env.py`, which classes are yours. In place of the line `target_metadata = None`, write:
+
+  ```python
+  import main
+  from sqlmodel import SQLModel
+  target_metadata = SQLModel.metadata
+  ```
+
+- In `migrations/script.py.mako`, the pattern for new files, add `import sqlmodel` below `import sqlalchemy as sa`.
+
+From then on, every change of a class is followed by two commands. The first writes the migration, the second runs all those
+that this database has not seen yet:
+
+```bash
+alembic revision --autogenerate -m "add shelf"
+alembic upgrade head
+```
+
+We did this with the finished Lostdesk of this chapter and Alembic 1.20.1. The first command said `Detected added column
+'item.shelf'`, and this is the heart of the file that it wrote:
+
+```python
+def upgrade() -> None:
+    op.add_column('item', sa.Column('shelf', sqlmodel.sql.sqltypes.AutoString(), nullable=True))
+
+
+def downgrade() -> None:
+    op.drop_column('item', 'shelf')
+```
+
+- **Read the file before you run it.** When you rename a column, Alembic sees one column gone and another one new. It would
+  drop the old one, with everything in it.
+- **Alembic remembers.** A small table in your database, `alembic_version`, holds the number of its last migration. So
+  nothing runs twice.
+- **Begin early.** With a new, empty database, the first migration creates all your tables. Then `create_all` can go.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Why is `id` typed `int | None` in the table model?
@@ -310,11 +396,11 @@ Until the commit, nothing is written to the file. `refresh` reads back; the end 
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: migrations, and other databases"}
-**create_all only creates.** If you add a column to `Item` next month, `create_all` sees that the table exists and
-does nothing: the new column is never added. Real projects change their tables with **migrations**, small scripts
-that each make one change (`ALTER TABLE item ADD COLUMN shelf ...`), run in order; Alembic is the usual tool for
-SQLAlchemy and SQLModel.
+:::step{type=deep-dive title="Go deeper: columns that must be filled, and other databases"}
+**A new column that must not be empty.** `shelf: str | None` was the easy case. With `shelf: str`, the old rows are a
+problem: what stands in their new column? SQLite refuses the change, `Cannot add a NOT NULL column with default value NULL`.
+Give the database a value for them, and it works: `ALTER TABLE item ADD COLUMN shelf VARCHAR NOT NULL DEFAULT 'unsorted'`. In
+an Alembic migration, this is `server_default="unsorted"` in the `sa.Column(...)`.
 
 **Other databases.** The engine's URL decides the database. `postgresql://user:password@host/lostdesk` points the same
 models and the same queries at PostgreSQL, the usual choice when many servers share one database. Two more things have
@@ -329,6 +415,7 @@ You can now:
 - Write a SQLModel table model, and keep a separate input model for what clients send.
 - Open one session per request with a `yield` dependency, and create tables in a `lifespan` function.
 - Save a row (`add`, `commit`, `refresh`), read one (`session.get`), and see the SQL with `echo=True`.
+- Say why `create_all` never changes a table that exists, and change it with a migration.
 
 :::photo{src="/lesson-images/fastapi/fa-12-sketch.webp" alt="Sketchnote: A real database. A relational database keeps data in tables of rows. SQLModel makes one class both a model and a table. Flow: the input model, model_validate makes a row, session.add, session.commit saves it, session.refresh reads the id. Remember: The engine knows where the database is; get_session yields one session per request; The lifespan creates the tables at start-up; session.get finds a row by its primary key." ai="true"}
 One page of notes for this chapter.

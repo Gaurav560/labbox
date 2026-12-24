@@ -296,6 +296,86 @@ the **last** row was deleted, its number comes back. For Lostdesk that is no pro
 a new thing, a program keeps the row and only marks it as deleted: the soft delete of chapter 9.
 :::
 
+:::step{type=example title="Worked example: every item belongs to a station" file="13-crud/try_links.py" line="6-28"}
+"Where can I collect it, and until when?" The closing time belongs to the station, not to the umbrella. Written into every
+item, it would stand in the table hundreds of times, and on the day it changes, somebody would forget a row. So the stations
+get a table of their own, `station`:
+
+| id | name | closes |
+|---|---|---|
+| 1 | Riverside | 18:00 |
+| 2 | Airport | 23:00 |
+
+And in the table `item`, every row only says **which** station:
+
+| id | title | station_id |
+|---|---|---|
+| 1 | black umbrella | 1 |
+| 2 | green umbrella | 2 |
+| 3 | bunch of keys | 1 |
+
+`try_links.py` has these two tables:
+
+```python
+class Station(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    closes: str
+    items: list["Item"] = Relationship(back_populates="station")
+
+
+class Item(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    station_id: int = Field(foreign_key="station.id")
+    station: Station = Relationship(back_populates="items")
+```
+
+- **`station_id` is a column.** `foreign_key="station.id"` says what its number means: the `id` of a row in the table
+  `station`. Such a column is called a **foreign key**. Most databases refuse a number that has no station. SQLite does
+  that only when you ask it to, and chapter 21 asks.
+- **`station` and `items` are not columns.** A `Relationship` is a way to walk along the link in Python: `item.station` is
+  the station itself, and `station.items` is the list of its items. SQLModel fetches them when you ask for them.
+- `back_populates` names the other end of the link. (`"Item"` stands in quotes because that class comes only further down.)
+
+```bash run
+cd /workspace/13-crud && python3 try_links.py
+```
+
+```text
+from the item to its station: 1 Riverside 18:00
+from the station to its items: ['black umbrella', 'bunch of keys']
+SELECT item.id, item.title, item.station_id
+FROM item JOIN station ON station.id = item.station_id
+WHERE station.closes > :closes_1
+  finds: ['green umbrella']
+the answer: {"id":1,"title":"black umbrella","station":{"name":"Riverside","closes":"18:00"}}
+```
+
+The SQL in the middle answers a question that needs both tables: which items can be collected after 20:00? The title is in
+one table, the closing time in the other. That is a **join**. `select(Item).join(Station)` puts each item beside its station.
+Which rows belong together, SQLModel knows from the foreign key.
+
+The last line is what a route would send. A row alone would give the client only `"station_id":1`. The public model asks for
+the station too, one model inside another, as in chapter 6:
+
+```python
+class StationPublic(SQLModel):
+    name: str
+    closes: str
+
+
+class ItemPublic(SQLModel):
+    id: int
+    title: str
+    station: StationPublic
+```
+
+`StationPublic` has no `items`, and that is on purpose. An item would contain its station, the station all its items, each
+of those its station again, and so on without an end. We tried it: the client gets 500, and the terminal says `Recursion
+error - cyclic reference detected`.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Why does `ItemPublic` declare `id: int` when `Item` has `id: int | None`?
@@ -336,7 +416,7 @@ In the query, the filter comes first and the limit last.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: what an index is worth, measured"}
+:::step{type=deep-dive title="Go deeper: indexes and extra queries, measured"}
 We filled a SQLite table in this lab's machine with 200,000 items, spread over 200 stations. Then we timed four searches,
 first without and then with an index on `station` and `title` (the best of 20 runs each):
 
@@ -361,6 +441,11 @@ send it on purpose: `{"title": null}`. Then it counts as sent, `None` is copied 
 the 500 of the usual slip. To answer with a clear 422 instead, write the field in `ItemUpdate` as
 `title: str = Field(default=None, min_length=3, max_length=60)`. The default is still there for "not sent", but the type no
 longer allows `null`. We tried it: `"msg":"Input should be a valid string"`, and a `PATCH` without a title works as before.
+
+**One question for every row.** `item.station` is fetched when you ask for it. In a list, that adds up. We sent 20 items from
+20 stations, each with its station, and counted the queries: 21. One for the items, and then one for each station. This is so
+common that it has a name, the **N+1 problem**. `select(Item).options(selectinload(Item.station))` tells SQLModel in advance
+that you want the stations too, and it fetches them all together: 2 queries. (`selectinload` comes from `sqlalchemy.orm`.)
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -369,6 +454,7 @@ You can now:
 - Design a family of SQLModel models: a shared base, the table, and create, public and update models.
 - Filter in SQL with `select(...).where(...)`, `col(...).contains(...)`, `order_by`, `offset` and `limit`.
 - Update a row with `sqlmodel_update` and `exclude_unset=True`, and delete one with `session.delete`.
+- Link two tables with a foreign key and a `Relationship`, search across both with a join, and send both in one answer.
 - Explain what an index does, when it does not help, and what it costs.
 
 :::photo{src="/lesson-images/fastapi/fa-13-sketch.webp" alt="Sketchnote: Create, read, update, delete. A family of models gives each direction its own shape, and the database does the searching in SQL. Flow: select(Item), a where for each filter given, order_by, offset and limit, exec(...).all(). Remember: where gives back a new query: store it; sqlmodel_update with exclude_unset changes only what was sent; session.delete, then commit, removes a row; An index makes searches fast and writes a little slower." ai="true"}

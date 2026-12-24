@@ -294,9 +294,75 @@ Two usual slips. Without `Header()`, FastAPI looks for `last_event_id` in the ad
 that stays a text cannot be compared with an id: `TypeError: '>' not supported between instances of 'int' and 'str'`.
 :::
 
+:::step{type=try title="The screen itself: a page that listens to your feed" file="20-live/templates/screen.html" line="9-26"}
+Only the screen is still missing. It shows a web page, and so far Lostdesk has sent nothing but JSON. It can send HTML just as
+well. `try_screen.py` takes your Lostdesk from `main.py`, and adds this:
+
+```python
+templates = Jinja2Templates(directory="templates")
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/screen", response_class=HTMLResponse)
+def screen(request: Request, station: str = "Riverside"):
+    return templates.TemplateResponse(
+        request=request, name="screen.html", context={"station": station, "items": list(FOUND.values())}
+    )
+```
+
+- A **template** is an HTML page with gaps in it. In `templates/screen.html`, `{{ station }}` is the gap for one value, and
+  what stands between `{% for item in items %}` and `{% endfor %}` comes once for every item. `context` holds the values.
+  This way of writing gaps is called Jinja, and many Python programs use it.
+- **Static files** are sent exactly as they are: pictures, scripts, or the colours of the page (CSS). `app.mount` hands every
+  address below `/static` to the folder `static`.
+
+Stop Lostdesk, and start this app in the first terminal:
+
+```bash run
+cd /workspace/20-live && fastapi dev try_screen.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+Open the **Preview**, and write `/screen` into its address line. There are three items on a dark page. In the second
+terminal you see what the template made of its loop:
+
+```bash run
+curl -s localhost:8000/screen | grep "<li"
+```
+
+```text
+      <li id="1">black umbrella (Riverside)</li>
+      <li id="2">blue school bag (Old Market)</li>
+      <li id="3">silver phone (Tech Park)</li>
+```
+
+Now be the clerk, and keep an eye on the page:
+
+```bash run
+curl -s --json '{"title": "red scarf", "station": "Airport"}' localhost:8000/items; echo
+curl -s --json '{"title": "<b>umbrella</b>", "station": "Central"}' localhost:8000/items; echo
+```
+
+Within a few seconds, two new lines stand on the page, and nobody has loaded it again. The end of the template does that,
+with a few lines of JavaScript, the language of the browser. They open your feed, and add a line for every event called
+`found`. They need your ids too: an item whose id is on the page already is left out.
+
+Look at the second line: `<b>umbrella</b>`, with all its brackets. `<b>` means bold in HTML, and we tried to sneak it in.
+In the same way, a stranger could sneak in a whole script, and it would run in the browser of everybody who opens the page.
+The attack is called **cross-site scripting**. Here it fails twice. The script on the page uses `textContent`, which takes
+every value as plain text. And Jinja writes each `<` in a value as `&lt;`, which a browser shows but does not obey:
+
+```bash run
+curl -s localhost:8000/screen | grep "Central"
+```
+
+```text
+      <li id="5">&lt;b&gt;umbrella&lt;/b&gt; (Central)</li>
+```
+:::
+
 :::step{type=try title="What a real screen does with your feed"}
-Your feed ends when everything is sent. Is that not a problem for a screen that should show new finds all day? We opened the
-finished feed in Chrome, with the two lines of JavaScript from before, and wrote down what happened:
+Why did the scarf need a few seconds? Your feed ends when everything is sent, so the screen has to come back for more.
+We opened the finished feed in Chrome, and wrote down what happened:
 
 | After | What happened |
 |---|---|
@@ -322,7 +388,7 @@ async def live(since: int = 0) -> AsyncIterable[ServerSentEvent]:
         await asyncio.sleep(1)
 ```
 
-Stop Lostdesk, and start this app in the first terminal:
+Stop the server, and start this app in the first terminal:
 
 ```bash run
 cd /workspace/20-live && fastapi dev try_live.py --host 0.0.0.0 --port 8000
@@ -393,7 +459,7 @@ beginning, or skip what was missed.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: many screens, and a queue"}
+:::step{type=deep-dive title="Go deeper: many screens, a queue, and a chat"}
 **Thousands of open screens.** The `await asyncio.sleep(1)` in `live` matters: it gives the event loop back (chapter 18), so
 one server can hold thousands of open connections. With `time.sleep(1)`, a single screen would stop the whole server.
 
@@ -404,6 +470,29 @@ of its own, because an item that is taken out of a queue is gone.
 **When `since` and the header both come.** A screen that opened `/items/feed?since=1` asks for exactly this address again when
 it reconnects, now together with the header. Then the header knows better: it says what the screen saw last. Our screens
 open the feed without `since`, so for them the question never comes up. If yours do, let the header win.
+
+**A talk in both directions.** The table at the beginning named WebSockets, for a chat. A route for one looks like this:
+
+```python
+@app.websocket("/chat")
+async def chat(socket: WebSocket):
+    await socket.accept()
+    try:
+        while True:
+            question = await socket.receive_text()
+            await socket.send_text(f"The desk heard: {question}")
+    except WebSocketDisconnect:
+        pass  # the passenger has closed the page
+```
+
+`WebSocket` and `WebSocketDisconnect` come from `fastapi`. The connection stays open, and both sides may speak at any time.
+Put the route into `try_live.py`, and talk to it from the second terminal with `websockets ws://localhost:8000/chat`: every
+line that you type comes back. What `EventSource` does for you is your own work here: to connect again, and to carry on where
+the talk stopped.
+
+**A whole front end.** One template is enough for a screen. A large website is often a program of its own, written with React
+or Vue, and its finished files lie in a folder. `app.frontend("/", directory="dist")` serves such a folder (since FastAPI
+0.138, June 2026). Your API routes come first, and everything else goes to the files.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -413,6 +502,7 @@ You can now:
 - Write an SSE route: `response_class=EventSourceResponse` and an `async def` that yields `ServerSentEvent`s.
 - Read the `text/event-stream` format: `event:`, `data:`, `id:` and an empty line.
 - Name events and give them ids, and carry on after `Last-Event-ID` when a client reconnects.
+- Send a web page with a template and static files, let it listen to your feed, and keep strangers' HTML out of it.
 
 :::photo{src="/lesson-images/fastapi/fa-20-sketch.webp" alt="Sketchnote: Live updates with SSE. Server-Sent Events keep one HTTP response open and write events into it as they happen, server to client. Flow: the screen opens the stream, text/event-stream, one event per item, the connection drops, reconnect with Last-Event-ID. Remember: yield events with response_class=EventSourceResponse; An event: event, data, id, then an empty line; Ids let a client carry on after a drop; Two-way talk needs WebSockets instead." ai="true"}
 One page of notes for this chapter.

@@ -19,11 +19,11 @@ Make `GET /reports/{report_id}` and `GET /reports` show every report without its
 :::
 :::
 
-:::step{type=concept title="The return type is a filter" file="07-responses/main.py" line="16-33"}
+:::step{type=concept title="The return type is a filter" file="07-responses/main.py" line="16-31"}
 `main.py` has two models for a report:
 
 ```python
-class ReportIn(BaseModel):      # what a passenger sends
+class ReportIn(BaseModel):       # what a passenger sends
     title: str = Field(min_length=3, max_length=60)
     line: Line
     station: str
@@ -31,25 +31,25 @@ class ReportIn(BaseModel):      # what a passenger sends
     details: str | None = None
 
 
-class ReportPublic(BaseModel):  # what anyone may see
+class ReportReceipt(BaseModel):  # what the passenger gets back
     id: int
     title: str
-    line: Line
-    station: str
-    details: str | None = None
     status: str
 ```
 
-`ReportPublic` has no `contact`, and it has two fields the passenger never sends: `id` and `status`, which Lostdesk
-decides. Now look at `POST /reports`:
+`ReportReceipt` is short: the number to ask for, the title, and the status. Two of its fields the passenger never sends,
+`id` and `status`, because Lostdesk decides them. Now look at `POST /reports`:
 
 ```python
 @app.post("/reports")
-def report_lost(report: ReportIn) -> ReportPublic:
+def report_lost(report: ReportIn) -> ReportReceipt:
 ```
 
-`-> ReportPublic` is the function's **return type**. FastAPI reads it and uses it as the **response model**: whatever
-the function gives back is checked against `ReportPublic`, and only its fields are sent. Press Play:
+`-> ReportReceipt` is the function's **return type**. FastAPI reads it and uses it as the **response model**: whatever
+the function gives back is checked against `ReportReceipt`, and only its fields are sent.
+
+The route for one report has nothing like that yet. You will write a third model for it, `ReportPublic`. Press Play to see
+what it will do there:
 
 :::diagram{name="fastapi-response-filter"}
 The function gives back the whole stored report; the return type keeps only the public fields.
@@ -71,28 +71,29 @@ curl -s localhost:8000/reports/3; echo
 ```
 
 ```text
-{"id":3,"title":"black wallet","line":"red","station":"Riverside","details":null,"status":"open"}
+{"id":3,"title":"black wallet","status":"open"}
 {"id":3,"title":"black wallet","line":"red","station":"Riverside","contact":"98200 33333","details":null,"status":"open"}
 ```
 
 The same report, two answers. Both functions give back the stored dictionary, which holds the contact. The first one,
-`POST /reports`, has a return type, and it filtered the contact on the way out. The two `GET` routes have none, so they
-send the dictionary as it is, phone number and all. That is your task.
+`POST /reports`, has a return type, so only the three fields of `ReportReceipt` went out. The two `GET` routes have none, so
+they send the dictionary as it is, phone number and all. That is your task.
 :::
 
-:::step{type=concept title="Three shapes of one report"}
-Real APIs usually have several models for one thing, one for each direction. FastAPI's docs call them **extra
-models**:
+:::step{type=concept title="Several shapes of one report"}
+Real APIs usually have several models for one thing. FastAPI's docs call them **extra models**:
 
 | Shape | Has | Who uses it |
 |---|---|---|
 | `ReportIn` | what the client may send: title, line, station, contact, details | the request body |
 | stored report | everything: `id`, all of `ReportIn`, `status` | Lostdesk itself |
-| `ReportPublic` | what anyone may see: no contact | the response |
+| `ReportReceipt` | what the passenger needs after sending it: id, title, status | the answer of `POST /reports` |
+| `ReportPublic` | what anyone may see: you will decide it | the answers of the two `GET` routes |
 
 Why not one model for everything? Because the client must not choose its own `id` or set `status` to `"returned"`,
-and the public must not see the contact. Chapter 16 adds a fourth case that matters even more: a user's password
-hash, stored but never, ever sent.
+and the public must not see the contact. So for every model you ask the same question: **who** reads or writes this, and
+what do they need? Chapter 16 has a case where it matters even more: a user's password, which is stored only in scrambled
+form, and never sent.
 :::
 
 :::step{type=example title="Worked example: the staff list"}
@@ -162,34 +163,49 @@ in the answer?
 - [x] No: only the model's own fields are sent
 - [ ] Neither: the extra field causes a 500
 :::explain
-Extra fields are dropped, not refused. Only a **missing** required field causes a 500.
+Extra fields are dropped, not refused. A 500 comes when a required field is missing, or when a value has the wrong type.
 :::
 :::
 
-:::step{type=task task=public_report title="Your turn: one report, no contact" file="07-responses/main.py" line="58-63"}
-Make `GET /reports/{report_id}` show a report without its contact. Use `ReportPublic` as its response model; the body of
-the function can stay as it is. An unknown id must still give 404. When it works:
+:::step{type=task task=public_report title="Your turn: a model for the public" file="07-responses/main.py" line="34"}
+Anyone may ask Lostdesk about a lost thing, for example a passenger who found it on the next seat. Design what they see:
+
+1. At the first TODO, write a model called `ReportPublic`. The public may know the number of a report (its `id`), what was
+   lost, on which line and at which station, the details if there are any, and the status. The contact is for staff only.
+   The names of the fields are the keys in `REPORTS`, and the types are up to you.
+2. Make it the response model of `GET /reports/{report_id}`. The body of the function can stay as it is, and an unknown id
+   must still give 404.
+
+When it works, a report with details, one without, and one that does not exist look like this:
 
 ```bash run
 curl -s localhost:8000/reports/1; echo
+curl -s localhost:8000/reports/2; echo
 curl -s -w "  %{http_code}\n" localhost:8000/reports/99
 ```
 
 ```text
 {"id":1,"title":"grey laptop bag","line":"red","station":"Tech Park","details":"a tiger sticker on the front","status":"open"}
+{"id":2,"title":"child's blue water bottle","line":"green","station":"Airport","details":null,"status":"open"}
 {"detail":"No report with that id"}  404
 ```
 
-Then press **Check**.
+Then press **Check**. (Is there a `ReportPublic` in your `main.py` already? Then the file is from an older version of this
+lab. Read that model with the question above in mind, and go on with step 2.)
 
-The usual slip: taking the contact out by hand, with `.pop("contact")` or `del`. The answer looks right, but the number is
-gone from `REPORTS` as well, and the desk cannot call the passenger any more. The stored report stays whole; only the
-answer is filtered.
+Three usual slips, all tried:
+
+- `details: str`. Report 1 works, but report 2 has no details, and its request becomes a 500.
+- `class ReportPublic(ReportIn)`, to save typing. A class that inherits gets **every** field of the class above it, also
+  the contact, so the number is public again.
+- Taking the contact out by hand, with `.pop("contact")` or `del`. The answer looks right, but the number is gone from
+  `REPORTS` as well, and the desk cannot call the passenger any more. The stored report stays whole; only the answer is
+  filtered.
 :::
 
 :::step{type=task task=report_list_public title="Your turn: the list, no contacts" file="07-responses/main.py" line="52-55"}
-Make `GET /reports` show every report without its contact, again with `ReportPublic`. This time the answer is a list of
-them:
+Make `GET /reports` show every report without its contact, again with your `ReportPublic`. This time the answer is a list
+of them:
 
 ```bash run
 curl -s localhost:8000/reports; echo
@@ -247,7 +263,11 @@ output model.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: leaving out empty fields, and inheritance"}
+:::step{type=deep-dive title="Go deeper: answers that skip the filter, empty fields, and inheritance"}
+**Answers that skip the filter.** A function may also give back a finished response, such as
+`JSONResponse(REPORTS[report_id])`. FastAPI sends it exactly as it is, with or without a response model. We tried it in a
+route with `-> ReportPublic`: the contact went out. So give back the data itself, and let FastAPI build the response.
+
 **Leaving out null fields.** `@app.get(..., response_model_exclude_none=True)` drops fields whose value is `None`,
 so a report with no details simply has no `details` key. Handy for compact answers; but clients must then cope with a
 missing key, so many teams keep the `null`.
@@ -271,7 +291,8 @@ class ReportPublic(ReportBase):
     status: str
 ```
 
-Each field is written once. Chapter 13 uses exactly this pattern with a database.
+Each field is written once, and the contact stands only where it belongs. Chapter 13 uses exactly this pattern with a
+database.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -280,7 +301,7 @@ You can now:
 - Use a function's return type (or `response_model=`) as a response model, for one object or a `list[...]`.
 - Explain how it filters: extra fields are dropped, so stored secrets like a contact never leave the server.
 - Read a `ResponseValidationError`: the server's own answer broke its model, so the client gets 500.
-- Design separate input, stored and public shapes for one thing.
+- Design a model for the people who read it, and keep apart what comes in, what is stored and what goes out.
 
 :::photo{src="/lesson-images/fastapi/fa-07-sketch.webp" alt="Sketchnote: Response models. What Lostdesk stores and what it shows can differ. The return type decides the shape of every answer. Flow: the function returns stored data, FastAPI reads the return type, required fields are checked, every other field is dropped, public JSON goes out. Remember: Input model: what clients may send. Output model: what they may see; Extra fields are dropped; a missing one causes 500; Use list[Model] for a list; Secrets stay stored, never sent." ai="true"}
 One page of notes for this chapter.

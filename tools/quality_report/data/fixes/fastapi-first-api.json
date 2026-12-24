@@ -205,55 +205,55 @@
    "kind": "other"
   },
   {
-   "where": "tests/check.py:273 (ch1_menu)",
+   "where": "tests/check.py:349 (ch1_menu)",
    "was": "GET /items with one more key, for example total, was refused, although the lesson says that such keys can be added.",
    "now": "Only the items key is compared.",
    "kind": "check too strict"
   },
   {
-   "where": "tests/check.py:2074 (ch21_claim_flow), 2142 (ch21_collect_item)",
+   "where": "tests/check.py:2244 (ch21_claim_flow), 2312 (ch21_collect_item)",
    "was": "Passed: a claim for an unknown report (the route gave 500), for a report that is matched already, with two commits, and every route that lets two clerks win.",
    "now": "All refused. The race is tried without a clock: the check changes the row at the very moment between the look and the write. A power cut between two commits is tried too. Other right ways are accepted (raw SQL, a unique column that answers 409, BEGIN IMMEDIATE).",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1336 (ch16_hash_passwords), 1388 (ch16_login_token)",
+   "where": "tests/check.py:1501 (ch16_hash_passwords), 1553 (ch16_login_token)",
    "was": "Passed: no check of DUMMY_HASH, although a whole step teaches it; a stranger who signs in with the password behind DUMMY_HASH; two different messages for a wrong name and a wrong password; an answer without a shape in /docs.",
    "now": "The check counts the hash checks for an unknown username (exactly one), tries to sign in with the dummy's password, and compares the two messages.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1476 (ch17_current_user), 1541 (ch17_supervisor_only)",
+   "where": "tests/check.py:1641 (ch17_current_user), 1707 (ch17_supervisor_only)",
    "was": "Passed: a crash for a good token without sub, a guard that lets a new role (trainee) delete, a guard that does not give back the user. An HTTPException that is returned instead of raised got no explanation.",
    "now": "Each has its own case and message. A missing algorithms=[ALGORITHM] is named with PyJWT's own sentence.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1606 (ch18_notify_background), 1657 (ch18_parallel_search)",
+   "where": "tests/check.py:1772 (ch18_notify_background), 1823 (ch18_parallel_search)",
    "was": "Passed: a text message that still goes out before the answer (the point of the chapter), one that goes out twice, and one with contact and text swapped. An outbox.log of the learner's own tries could fool the check.",
    "now": "The check watches the order of events, not the time, and uses its own message function.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1703 (ch19_timing_header), 1755 (ch19_settings_env)",
+   "where": "tests/check.py:1870 (ch19_timing_header), 1922 (ch19_settings_env)",
    "was": "Passed: seconds sold as milliseconds, a clock read twice before call_next, allowed_origin that is set but not used by CORS, and an allow_origins without its list, which lets other sites in.",
    "now": "Each refused with its own message.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:1879 (ch20_sse_feed), 1904 (ch20_sse_resume)",
+   "where": "tests/check.py:2047 (ch20_sse_feed), 2074 (ch20_sse_resume)",
    "was": "A feed that never ends held the check for 60 seconds and gave no result; data given as JSON text twice got an untrue message.",
    "now": "The check stops listening after 12 seconds and says why; return instead of yield, an id as a number and a comparison with None are each named with the learner's own line.",
    "kind": "stuck"
   },
   {
-   "where": "tests/check.py:440 (ch5_found_item), 541 (ch6_item_fields), 602 (ch7_public_report), 666 (ch8_claim_conflict), 718 (ch9_patch_item), 835 (ch10_desk_header), 885 (ch11_pagination_dep), 1037 (ch13_filter_db), 1072 (ch13_update_db), 1113 (ch14_reports_router)",
+   "where": "tests/check.py:520 (ch5_found_item), 622 (ch6_item_fields), 729 (ch7_public_report), 800 (ch8_claim_conflict), 852 (ch9_patch_item), 992 (ch10_desk_header), 1042 (ch11_pagination_dep), 1194 (ch13_filter_db), 1229 (ch13_update_db), 1270 (ch14_reports_router)",
    "was": "Passed before, tried with the old check file: a new id counted with len() (chapter 5); a title limit that is off by one, tags without a type (6); a contact cut out by hand, or deleted from the stored report (7); a 409 without a handler, with a fixed report number, or after the item was changed (8); a null that is ignored (9); a desk key that is looked at after the item is stored (10); a dependency called by hand (11); one of two filters ignored, the limit before the filters, filtering in Python instead of SQL, a PATCH that can only change the status (13); a main.py that lost its item routes (14).",
    "now": "Each of them is a case now, with a message of its own that says what is wrong.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.py:49 (own_line), 60 (Crash), 75 (stopped), 103 (undo_tries), 163 (_what_it_means)",
+   "where": "tests/check.py:49 (own_line), 60 (Crash), 75 (stopped), 113 (undo_tries), 173 (_what_it_means)",
    "was": "A crash was reported as 'crashed your code', without a place, and a line at the bottom of the file that tries a function could stop the file or change the data the check looks at.",
    "now": "The message has Python's own error, the line number and the line, in every chapter, and says what it means for the usual slips (a missing await, None from a filter, a class used without brackets). What a try-out line changed is undone before the check starts.",
    "kind": "other"
@@ -261,11 +261,11 @@
   {
    "where": "all chapters, for example 11:122, 13:185 and 243, 16:96 and 264, 18:103 and 318, 19:131 and 336, 20:106 and 250, 21:249 and 311",
    "was": "Many tasks printed their own answer just before the task, often with outputs called 'the solution answered'. Counted: 86 of the 282 lines that the solutions add (30%) stood word for word in the lessons; in chapter 18 all of them, in 13, 19 and 6 more than half.",
-   "now": "Each task step states the goal, the names it must use, the cases that must work and what the learner will see. The technique stands before it on another example. After the task the learner runs the new route and compares. TODOs state the goal, hints climb. Now 21 of 284 (7%), all of them everyday lines like session.commit().",
+   "now": "Each task step states the goal, the names it must use, the cases that must work and what the learner will see. The technique stands before it on another example. After the task the learner runs the new route and compares. TODOs state the goal, hints climb. Now 26 of 291 (9%; 21 of 284 before round 2, in which chapter 7 got a model to write), all of them everyday lines like session.commit().",
    "kind": "task"
   },
   {
-   "where": "tests/check.py:1284 (ch15_override_db), 1306 (ch15_write_tests), tests/testing/bugheld/main.py, tests/testing/lostdesk_left.py",
+   "where": "tests/check.py:1449 (ch15_override_db), 1471 (ch15_write_tests), tests/testing/bugheld/main.py, tests/testing/lostdesk_left.py",
    "was": "Passed: a fixture that leaves its override in the app, one database shared by all tests, and tests that never look at the status of a new item. A red test was answered with pytest's last line only.",
    "now": "All three refused; a fourth planted bug (a new item with the wrong status) joins the three. For a red test the message has the line, pytest's words and what they mean.",
    "kind": "check too loose"
@@ -275,16 +275,218 @@
    "was": "79 questions: the right option was the longest in 54 (68%) and stood second in 68. The quick checks of chapters 16 to 21 often had two options.",
    "now": "81 questions, three believable options each: the right one is the longest in 4, at each place 27, 26 and 28 times. No explanation refers to a place.",
    "kind": "quiz"
-  }
- ],
- "not_fixed": [
-  {
-   "where": "syllabus/fastapi-first-api.json, gaps_to_fix",
-   "what": "Six missing subjects: PostgreSQL with Alembic migrations, related tables, sign-up with users in the database, putting the app online, async database access, logging.",
-   "why": "They need new chapters or steps, which the brief leaves to the owner. Partly there now: the finished app signs in with tokens (its staff still stand in a dictionary), and chapter 21 shows the move to PostgreSQL and names Alembic as a next step."
   },
   {
-   "where": "chapters/21-capstone.md:512 (notes page fa-21-sketch.webp)",
+   "round": 2,
+   "where": "chapters/02-http.md, The story of HTTP",
+   "was": "'no status codes: the server sends the page or nothing' for the HTTP of 1991.",
+   "now": "Errors came back as ordinary pages, which a program could not tell from the page it wanted. The specification of 1991 says so. 'RFC' is explained where it stands first.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/07-responses.md, When the answer does not fit",
+   "was": "'Only a missing required field causes a 500.'",
+   "now": "A value of the wrong type causes one too (tried), and the text says so.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/07-responses.md, Your turn: a model for the public; starter and solution of 07-responses; lab.yaml (title and hints of public_report)",
+   "was": "Both tasks were one annotation each, with a model that was given. The recap claimed that the learner can design models.",
+   "now": "The learner designs ReportPublic from a description in words, and uses it. The given models are ReportIn and ReportReceipt. The rule of the check is the same, so an old answer still passes; older workspaces are told what they have.",
+   "kind": "task"
+  },
+  {
+   "round": 2,
+   "where": "tests/check.py, ch10_upload_photo",
+   "was": "One vague sentence for five different mistakes, among them the main warning of the chapter (saving under the client's file name).",
+   "now": "Each has its own sentence: the client's name in saved_as, an absolute path, size 0, an empty file because it was read twice, another key, the size as a text.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/10-files.md, Uploading a file; tests/check.py",
+   "was": "Nothing said that a file can be read only once; reading it again for saving gives an empty photo.",
+   "now": "The lesson says it (read once, keep the bytes; seek(0) otherwise), the slips name it, and Check names it.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "tests/check.py, class Client (expect)",
+   "was": "'FastAPI reads a parameter from the body only when its type is a Pydantic model' for a photo without UploadFile.",
+   "now": "The hint fits the kind of request: UploadFile for a file, Form() for a form field, a Pydantic model for a JSON body, the same name as in the curly braces for a value from the path.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/14-bigger-app.md, A router is a small app and the reports task; tests/check.py, ch14_reports_router",
+   "was": "Nothing said what \"/\" does in a router with a prefix. Check said that the routes had not moved, although they had.",
+   "now": "The lesson shows the 307 that \"/\" causes, the slips name it, and Check says: \"/\" where \"\" should be, also for a slash behind {report_id}.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/19-settings.md, CORS: which websites may call Lostdesk",
+   "was": "'Before some requests, a browser asks for permission first', without saying which. The example asked for permission for a plain GET, which no browser does.",
+   "now": "It names them (JSON, a header like Authorization, other methods), and the example asks for two such requests: one is allowed, one is not.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/02-http.md",
+   "was": "The 422 capture was promised and missing; 'proxy' and 'RFC' unexplained; curl's harmless 'connect to ::1 failed' was cut without a word; the check of /health did not say what differs.",
+   "now": "A 422 is shown with its headers and both of its names, a request is typed by hand, the words are explained, the note of curl is named. Check says '\"status\" should be \"ok\", and yours is \"OK\". Capitals count.'",
+   "kind": "other"
+  },
+  {
+   "round": 2,
+   "where": "tests/check.py, differs(), kind(), show()",
+   "was": "When a whole answer was wrong, Check showed both answers and left the comparing to the learner, in most chapters.",
+   "now": "One sentence names the first difference: the key, the type, the order, capitals, one layer too many, or null because of a missing return. Used in chapters 1 to 14 and 17 to 20.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/07-responses.md, chapters/10-files.md",
+   "was": "'password hash' nine chapters before a hash is explained; 'A file cannot travel in a URL-encoded form'.",
+   "now": "'Stored only in scrambled form'. A file can travel so, but many of its bytes need three characters there.",
+   "kind": "other"
+  },
+  {
+   "round": 2,
+   "where": "tests/check.py, ch10_upload_photo",
+   "was": "A route that looks only at the ending of the file name passed.",
+   "now": "photo.png with the type text/plain has to be refused with 415, and a file called umbrella.html with the type image/png must not be saved with that ending.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 2,
+   "where": "tests/check.py, ch14_reports_router and stopped(); chapters/14-bigger-app.md",
+   "was": "The name of the path parameter was demanded without a word; app.include_router(reports) gave \"has no attribute '_contains_router'\".",
+   "now": "Any name is accepted, the task names `router`, and the message says: write .router behind the name.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 2,
+   "where": "chapters/19-settings.md",
+   "was": "Two routes in 'a service about to run in three places' without a reason; station and DESK_STATION without a word about capitals; two slips of language.",
+   "now": "One sentence for each, tried with small letters.",
+   "kind": "other"
+  },
+  {
+   "round": 2,
+   "where": "chapters/19-settings.md, before the diagram",
+   "was": "The picture says that a request goes on in any case; a preflight does not.",
+   "now": "A sentence before the picture. The picture itself belongs to the frontend, see outside.",
+   "kind": "untrue"
+  },
+  {
+   "round": 2,
+   "where": "chapters/01-first-api.md, Your turn: list every found item; chapters/02-http.md, Your turn: is Lostdesk alive?",
+   "was": "A typing mistake in main.py stops the app, but the port stays open. So the Preview loads without end, and curl stands still without a word (tried). With no server at all, `curl -s` ends in silence. The course said nothing about either.",
+   "now": "Chapter 1 shows the last lines of the server's terminal for a missing colon, and what to do. Chapter 2 names both cases of a silent curl, where curl is used first after a change, and says that -s hides error messages too.",
+   "kind": "stuck"
+  },
+  {
+   "round": 2,
+   "where": "chapters/12-database.md, When the table has to change; starter and solution: 12-database/try_migration.py",
+   "was": "Migrations were two sentences in Go deeper.",
+   "now": "The learner sees create_all change nothing, the query fail and ALTER TABLE heal it. Then Alembic for the own computer: init, three settings, revision --autogenerate, upgrade head. We ran it with the finished app; the output is ours. Go deeper: a column that must be filled.",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/13-crud.md, Worked example: every item belongs to a station; starter and solution: 13-crud/try_links.py",
+   "was": "Two foreign key columns in the capstone; no relationship, no join, no nested answer.",
+   "now": "Two tables, a foreign key, a Relationship in both directions, a join with its SQL, and one answer with both through a public model. Tried and told: endless nesting gives 500. Go deeper: 21 queries for 20 items, and 2 with selectinload.",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/17-current-user.md, Worked example: passengers sign up; starter and solution: 17-current-user/try_signup.py",
+   "was": "No route created a user; the staff stood in the code.",
+   "now": "Accounts in a table: the hash, unique names with 409 from the database, a role that nobody can choose, at least 15 characters (NIST SP 800-63B-4), and signing in from the table.",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/17-current-user.md, Worked example: only your own desk, and a log that says who (in the place of an example that could not be run); starter and solution: 17-current-user/try_desk.py",
+   "was": "The rule for the own desk was a piece of code that nobody could run. A logger appeared nowhere, although chapters 8 and 16 speak of the log.",
+   "now": "One small program with both. The learner sees who changed and who was refused, learns levels and the threshold (without basicConfig, log.info is silent), and what must never stand in a log. Go deeper: breakpoint(), captured in a terminal.",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/20-live.md, The screen itself: a page that listens to your feed; starter and solution: 20-live/try_screen.py, templates/screen.html, static/screen.css",
+   "was": "Lostdesk sent only JSON; no template and no static file in the course.",
+   "now": "The station screen as an HTML page, opened in the Preview, fed by the learner's own feed. A title with <b> in it shows why a stranger's HTML has to stay text. Tried in Chrome behind a cut-off prefix like the Preview's.",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/21-capstone.md, The same app on PostgreSQL (enlarged)",
+   "was": "Two lines 'for reading', and no way to get a PostgreSQL.",
+   "now": "For the own computer: one docker command for postgres:19, the driver, the address, a look into the table with psql, and a table of what the two databases do differently (three of its four lines tried on both).",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/21-capstone.md, One package for every server / Tests on every push, and the rest of the list (both in the place of the old checklist) / Two promises of the database (two old steps in one)",
+   "was": "A checklist and a Dockerfile that was never built. Foreign keys and 'one commit' were two steps.",
+   "now": "requirements.txt, Dockerfile, compose.yaml with app and database, the workflow for GitHub and a Caddyfile. The image and Compose were run, the workflow as plain commands and not on GitHub; the Caddyfile was only checked. The first Compose file failed on a new database; the lesson has the cure and says so. Chapter 13 teaches foreign keys now, so the capstone still has 18 steps.",
+   "kind": "new step"
+  },
+  {
+   "round": 2,
+   "where": "chapters/18-background.md, Go deeper",
+   "was": "No word about the database with await.",
+   "now": "Tested code for the own computer, and a measurement on PostgreSQL: with the default 15 connections 4.1 s against 4.3 s, with 60 connections 2.2 s against 1.7 s, and 5.0 s for five requests when async def meets the normal Session.",
+   "kind": "other"
+  },
+  {
+   "round": 2,
+   "where": "chapters/19-settings.md, Go deeper; starter and solution: 19-settings/try_trace.py",
+   "was": "X-Process-Time says how long, and nothing said why.",
+   "now": "FastAPI's own trace of one request (since 0.142), as a script to run: dependencies, route, answer, background task, each with its time.",
+   "kind": "other"
+  },
+  {
+   "round": 2,
+   "where": "chapters/01-first-api.md, Go deeper",
+   "was": "The course never said how to install FastAPI at home.",
+   "now": "Both ways of the official pages of today, uv and pip in a virtual environment, both tried.",
+   "kind": "other"
+  },
+  {
+   "round": 2,
+   "where": "chapters/10-files.md and chapters/20-live.md, Go deeper",
+   "was": "Cookies were not named; WebSockets were a line in a table.",
+   "now": "A cookie set and read (httponly, secure), and a small chat route with a client to try. Both were run.",
+   "kind": "other"
+  },
+  {
+   "round": 2,
+   "where": "lab.yaml",
+   "was": "Chapters 12, 13, 17, 20, 21: 55, 55, 50, 45, 60 minutes; 1050 for the course.",
+   "now": "60 each, the most that validate allows; 1085 for the course.",
+   "kind": "other"
+  }
+ ],
+ "lines": "Entries without a round are of round 1: their line numbers are those of commit 20538726. Entries of round 2 name the step or the function, because its texts moved the lines.",
+ "not_fixed": [
+  {
+   "where": "COURSE_GAPS.md, FastAPI: four entries marked (a chapter)",
+   "what": "Tasks that Check looks at: the app on PostgreSQL with Alembic, related tables, accounts from the database in the capstone, going online.",
+   "why": "New chapters are the owner's decision, and two of them need a database service or Docker in the lab. Round 2 closed them as far as steps can: each is taught now, with something to run in the lab or an exact, tested how-to for the own computer."
+  },
+  {
+   "where": "COURSE_GAPS.md, Async database access (a step)",
+   "what": "The learner cannot run it in the lab.",
+   "why": "It needs aiosqlite and greenlet in the image. Go deeper of chapter 18 has tested code and a measurement."
+  },
+  {
+   "where": "chapters/21-capstone.md, recap (notes page fa-21-sketch.webp)",
    "what": "The old drawing says 'Check first, then make every change', which is not the whole truth any more.",
    "why": "No new images. The sentence beside it asks the learner to add the missing line: change the row only if it is still held, and look at rowcount."
   }
@@ -305,16 +507,20 @@
    "change": "lab.yaml names image v3 (the live lab has v2): release.sh has to build labbox/fastapi-first-api:v3, and the server needs its base labbox/python:v2 first."
   },
   {
-   "file": "frontend/src/lesson/Diagrams.tsx, FastapiMiddleware (line 5340), first picture",
-   "change": "It says 'A browser on another site gets an answer only if its origin is allowed.' Chapter 19 shows with curl that both sites get the items and only one header differs. Better: 'CORSMiddleware looks at the Origin header. The request goes on in any case; only an allowed site will get the header that its browser looks for.'"
-  },
-  {
-   "file": "frontend/src/lesson/Diagrams.tsx, FastapiEventLoop (line 5322)",
-   "change": "Optional: it says 1.01 s and 5.01 s, the chapter now measures 1.00 s and 5.00 s."
+   "file": "frontend/src/lesson/Diagrams.tsx, FastapiMiddleware, first picture",
+   "change": "'The request goes on in any case.' is right for ordinary requests only: CORSMiddleware answers a preflight by itself. Better: 'An ordinary request goes on in any case.' (My two items of round 1 about this file are done.)"
   },
   {
    "file": "ROADMAP.md:92",
-   "change": "The row of this lab says FastAPI 0.165.0 and image v2: now 0.168.4 and v3."
+   "change": "The row of this lab says FastAPI 0.165.0 and image v2: now 0.168.4 and v3. The course has 1085 minutes now, 18.1 hours (1050 before, 17.5)."
+  },
+  {
+   "file": "labs/docker-start-to-ship/chapters/14-dev-loop.md; labs/redis-in-practice (chapters 7 and 9)",
+   "change": "They run uvicorn with --reload. In this lab a typing mistake then stops the app while the port stays open, so curl waits without a word (tried with uvicorn 0.58.0). One sentence that sends the learner to the server's log would help there too. Not tried in those two labs."
+  },
+  {
+   "file": "COURSE_GAPS.md, FastAPI",
+   "change": "'Logging' is done as a step (chapter 17). 'Async database access' needs aiosqlite and greenlet in the image. The four chapter entries are partly closed by steps, see not_fixed."
   }
  ],
  "decisions": [
@@ -324,13 +530,18 @@
   "ItemUpdate keeps the pattern of the docs; the trap of an explicit null stands in 'Go deeper' of chapter 13.",
   "The feed of chapter 20 ends when everything is sent, and the lesson says so; an open feed is a worked example.",
   "The password login stays (it is what FastAPI's docs and /docs use), with the warning of RFC 9700.",
+  "Round 2: logging went into an existing worked example, foreign keys and 'one commit' became one step, so that the course has four new steps and not seven. Chapters 12 and 13 had 15 steps and have 16 now, because there was no weaker step to give up; the capstone still has 18.",
+  "Round 2: what needs Docker or a package that the lab does not have is marked as 'for your own computer'. Every command there was run in containers of mine, without a port on this computer.",
+  "Round 2: the text of chapter 21 says that Compose needs a start_period, because the first version without it failed.",
   "In chapter 19 the timer stands above CORS in the file, so that code, drawing and text agree. Check accepts both orders."
  ],
  "tests": {
   "validate": "✓ fastapi-first-api / 1 of 1 labs valid (strict)",
-  "test_lab": "✓ fastapi-first-api: starter fails every task, solution passes every task (21 chapters: every starter 0/2, every solution 2/2, at a load average of about 40)",
-  "cmds": "fastapi-first-api: 153 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 359/402 = 89%. Check passes at the end of all 21 chapters. I read the 43 other lines: dates, salts, tokens, times, process ids, the order of JSON keys (the lesson says that it varies), the number of double claims in an experiment, and chapter 6, where the lesson shows the answer between its two tasks and the tool has the finished code. After three last changes of text, chapters 8, 9, 16 and 21 ran once more: 31 commands, 0 to look at.",
-  "answers_tried_by_hand": "310 answers written by hand for all 21 chapters, with the final check.py: 62 right ones accepted (other ways to write it, and work in the older capstone file), 238 wrong ones refused with their cause and, for a crash, the line; the other 10 (half-finished work, the untouched older capstone, broken lines in a test file) judged as they should be. The same answers with the old check.py (chapters 1 to 14 and 16 to 20, and four of chapter 15): 36 of 208 wrong ones had passed, 1 of 53 right ones was refused. 46 more files with a line at the bottom that tries a function, in 19 chapters: Check names the line and Python's error when one stops the file, and undoes what the others changed. Capstone: finished app 0 of 40 double claims with 1 and with 2 workers (SQLite), 0 of 40 on PostgreSQL 19; look first, then change: 37 and 40 of 40. Not done: I did not open the lessons in a browser; blocks, fences and file/line pointers were checked by validate and by script."
+  "test_lab": "✓ fastapi-first-api: starter fails every task, solution passes every task (round 2: 21 chapters, every starter 0/2, every solution 2/2, at a load average of about 27; after it only the lesson texts of chapters 1 and 2 changed)",
+  "cmds": "Round 2, whole lab: 'fastapi-first-api: 168 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 391/448 = 87%'. Check passes at the end of all 21 chapters. In that run three requests of the capstone got no answer: the runner goes on 2 seconds after 'Uvicorn running', and this app, which hashes three passwords when it starts, was not up yet (load average about 28). A repeat of chapters 1, 2 and 21 with the same runner printed 'to look at 1' for the same reason: the sign-in came too early. The capstone once more, waiting for 'Application startup complete.' as the lesson says: '12 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 20/23 = 87%', every request answered. Chapters 1 and 2 ran again after their last change of text. With these runs: 168 commands, 399 of 448 lines. I read the 49 other lines: dates, salts, tokens, times, process ids, the width of pytest's line, the order of JSON keys, the number of double claims in an experiment, one answer that goes to the other terminal, and chapters 6 and 15, where the lesson shows the state between its two tasks and the tool has the finished code.",
+  "answers_tried_by_hand": "Round 2, with the final check.py: 353 answers written by hand for all 21 chapters (310 of round 1 and 43 new ones, for chapters 7, 9, 10 and 14). 70 right ones accepted, also everything that an older workspace of chapter 7 can hold; 268 wrong ones refused with their cause and, for a crash, the line; the other 15 (half-finished work, the untouched older capstone, broken lines in a test file) judged as they should be. 38 finished files with a line at the bottom that tries a function, in 19 chapters: Check names the line and Python's error when one stops the file, and passes the others. From round 1: the same answers with the check.py of before the repair (chapters 1 to 14 and 16 to 20, and four of chapter 15): 36 of 208 wrong ones had passed, 1 of 53 right ones was refused. Capstone: finished app 0 of 40 double claims with 1 and with 2 workers (SQLite), 0 of 40 on PostgreSQL 19; look first, then change: 37 and 40 of 40.",
+  "how_tos_for_the_own_computer": "Run in containers of mine, no port on this computer: the image of chapter 21 (38 s, 3 s after a change), app and PostgreSQL 19 in Compose (three starts from nothing; app and database killed, both came back, the claim was still there), a claim and a second one (201, 409), psql, the commands of the GitHub workflow (1 passed), Alembic 1.20.1 on an existing and on an empty database, both ways to install FastAPI at home, the async engine on SQLite and on PostgreSQL. Not run: the workflow on GitHub itself, Caddy with a real name (only `caddy adapt`), `fastapi deploy`.",
+  "not_done": "I did not open the lessons in the platform's own browser page; blocks, fences and file/line pointers were checked by validate and by script. The page of chapter 20 was opened in headless Chrome, behind a prefix like the Preview's."
  },
  "quiz": {
   "questions": 81,

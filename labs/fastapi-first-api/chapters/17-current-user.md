@@ -169,23 +169,72 @@ Two usual slips, both tried:
   user, and the client gets 500.
 :::
 
-:::step{type=example title="Worked example: only your own desk"}
-Knowing the user makes finer rules possible. This one is not in your project: a clerk may change only the items that were
-logged at their own desk.
+:::step{type=example title="Worked example: only your own desk, and a log that says who" file="17-current-user/try_desk.py" line="10-31"}
+Lostdesk knows now who is asking, and that makes two things possible. A clerk may change only the items of their own desk.
+And chapter 16's complaint, that nobody can say **who** did something, comes to an end.
+
+`try_desk.py` takes your Lostdesk from `main.py`, and adds one route that does both. This is the middle of it:
 
 ```python
-@app.patch("/items/{item_id}")
-def update_item(item_id: int, changes: ItemUpdate, user: CurrentUser):
-    item = find(item_id)
     if user["role"] != "supervisor" and item["desk"] != user["desk"]:
+        log.warning("%s was refused item %s of %s", user["username"], item_id, item["desk"])
         raise HTTPException(status_code=403, detail="That item belongs to another desk")
-    ...
+    log.info("%s changed item %s from %r to %r", user["username"], item_id, item["title"], change.title)
 ```
 
-1. `user: CurrentUser` runs the whole token check. Inside the route, `user` is a known member of staff.
-2. The rule needs the item as well as the user, so it stands in the route. A rule that needs only the user can be a
-   dependency of its own, and guard many routes.
-3. 403, not 401: we know who they are, and the answer is still no. Signing in again would not help.
+- **The rule stands in the route**, because it needs the item as well as the user. A rule that needs only the user can be a
+  dependency of its own, and guard many routes.
+- **403, not 401.** We know who they are, and the answer is still no. Signing in again would not help.
+- **The two `log` lines** write down what happened. The values after the text take the places of `%s` and `%r`, one by one.
+  (`%r` puts quotes around a text and shows a line break as `\n`. So no title can sneak a line of its own into your log.)
+
+Stop Lostdesk in the first terminal, and start this app there:
+
+```bash run
+cd /workspace/17-current-user && fastapi dev try_desk.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+In the second terminal, sign in as Meera, who works at the Riverside desk. She changes an item of her own desk, and then
+one of the Airport's:
+
+```bash run
+curl -s localhost:8000/token -d "username=meera&password=riverside-umbrella-42" | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])" > /tmp/meera
+curl -s -w "  %{http_code}\n" -X PATCH --json '{"title": "black umbrella, wooden handle"}' localhost:8000/items/1 -H "Authorization: Bearer $(cat /tmp/meera)"
+curl -s -w "  %{http_code}\n" -X PATCH --json '{"title": "my new bag"}' localhost:8000/items/2 -H "Authorization: Bearer $(cat /tmp/meera)"
+```
+
+```text
+{"id":1,"title":"black umbrella, wooden handle","desk":"Riverside"}  200
+{"detail":"That item belongs to another desk"}  403
+```
+
+Now look into the first terminal. Between the server's own lines there are two of yours:
+
+```text
+2026-12-24 01:59:29,127 INFO lostdesk: meera changed item 1 from 'black umbrella' to 'black umbrella, wooden handle'
+2026-12-24 01:59:29,136 WARNING lostdesk: meera was refused item 2 of Airport
+```
+
+Why not simply `print`? Because every line of a log has a time and a **level**, which says how serious it is. So you can keep
+the important lines and drop the rest. Two lines at the top of the file set it up:
+
+```python
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("lostdesk")
+```
+
+| Write | For |
+|---|---|
+| `log.debug(...)` | details, while you look for a mistake |
+| `log.info(...)` | normal life: who changed what |
+| `log.warning(...)` | nothing is broken, but somebody should look: a request was refused |
+| `log.error(...)` | something failed. In an `except`, `log.exception(...)` adds the whole traceback |
+
+- **`level=logging.INFO` is the threshold.** This level and everything more serious is written. Forget `basicConfig`, and
+  `log.info` shows **nothing**: Python's own threshold is `WARNING`. We took the line out, and only the refusal was left.
+- **Never write passwords, tokens or keys into a log.** Logs are copied, searched and read by many people.
+
+You can leave this app running. It is your whole Lostdesk with one route more, and it starts again when you save `main.py`.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -209,10 +258,13 @@ Today everybody can delete an item, even without a token. Change that in two pla
 - `DELETE /items/{item_id}` is guarded by it. The route does not need the user, so put the guard into the decorator, with
   `dependencies`, as in chapter 11.
 
-Sign in as Meera too, and then try all three: nobody, Meera, and Arjun.
+The app of the last example can go on running, because it serves your `main.py` too. (If you stopped it, start Lostdesk with
+the command from the beginning of the chapter.) Then try all three: nobody, Meera, and Arjun. The first two lines sign both of
+them in again, because a token lives for only 30 minutes.
 
 ```bash run
 curl -s localhost:8000/token -d "username=meera&password=riverside-umbrella-42" | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])" > /tmp/meera
+curl -s localhost:8000/token -d "username=arjun&password=airport-keys-77" | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])" > /tmp/arjun
 curl -s -w "  %{http_code}\n" -X DELETE localhost:8000/items/1
 curl -s -w "  %{http_code}\n" -X DELETE localhost:8000/items/1 -H "Authorization: Bearer $(cat /tmp/meera)"
 curl -s -w "  %{http_code}\n" -X DELETE localhost:8000/items/1 -H "Authorization: Bearer $(cat /tmp/arjun)"
@@ -228,6 +280,89 @@ Then press **Check**. It also gives a new member of staff the role `trainee`, an
 
 The usual slip: `if user["role"] == "clerk"` and then 403. It works today, with two roles. But the day somebody adds a third
 one, everyone who has it may delete. Ask for the role that **may**, not for the ones that may not.
+:::
+
+:::step{type=example title="Worked example: passengers sign up" file="17-current-user/try_signup.py" line="14-67"}
+Meera and Arjun stand in the code, in `STAFF`. That is fine for two people in a lesson. But a third clerk would need a new
+version of the program, and thousands of passengers can never be written into a dictionary. So a real service keeps its
+accounts in a **table**, and people make their own: they **sign up**.
+
+`try_signup.py` does that with things you know already: the table of chapter 12, one model for each direction as in chapter
+13, and the hashes of chapter 16. Two of its models:
+
+```python
+class AccountCreate(SQLModel):
+    username: str = Field(min_length=3, max_length=30)
+    password: str = Field(min_length=15, max_length=128)
+
+
+class Account(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    username: str = Field(unique=True)
+    hashed_password: str
+    role: str = "passenger"
+```
+
+And the heart of `POST /accounts`:
+
+```python
+    account = Account(username=new.username, hashed_password=password_hash.hash(new.password))
+    session.add(account)
+    try:
+        session.commit()
+    except IntegrityError:  # the database already has this username
+        raise HTTPException(status_code=409, detail="That username is taken")
+```
+
+Stop the app in the first terminal, and start this one:
+
+```bash run
+cd /workspace/17-current-user && fastapi dev try_signup.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+Four requests in the second terminal. Kavya signs up, and she would like to be a supervisor. Somebody else wants the same
+name. Rohan likes short passwords. And then Kavya signs in:
+
+```bash run
+curl -s -w "  %{http_code}\n" --json '{"username": "kavya", "password": "window-seat-platform-2", "role": "supervisor"}' localhost:8000/accounts
+curl -s -w "  %{http_code}\n" --json '{"username": "kavya", "password": "somebody-else-entirely"}' localhost:8000/accounts
+curl -s -w "  %{http_code}\n" --json '{"username": "rohan", "password": "umbrella"}' localhost:8000/accounts
+curl -s -o /dev/null -w "%{http_code}\n" localhost:8000/token -d "username=kavya&password=window-seat-platform-2"
+```
+
+```text
+{"id":1,"username":"kavya","role":"passenger"}  201
+{"detail":"That username is taken"}  409
+{"detail":[{"type":"string_too_short","loc":["body","password"],"msg":"String should have at least 15 characters","input":"umbrella","ctx":{"min_length":15}}]}  422
+200
+```
+
+- **Nobody chooses their own role.** `AccountCreate` has no `role`, so Kavya's wish was ignored. With one single class for the
+  body and the table, anybody could sign up as a supervisor.
+- **The database decides who has a name.** `unique=True` allows each username only once. The route does not look first and
+  save then, because two people could send the same name in the same moment, and both would find it free. It saves, and
+  catches the `IntegrityError` of the one who came second.
+- **Long passwords, and no riddles.** NIST, the American standards body, asks for at least 15 characters where a password is
+  the only protection, and forbids rules like "one capital letter and one digit" (SP 800-63B-4, from 2025).
+- **A 422 repeats what was sent.** Here that is Rohan's password. It goes only to him, but keep such answers out of your log.
+
+The rest of chapter 16 stays as it is. `authenticate` only asks the table, where it used to ask the dictionary:
+
+```python
+    account = session.exec(select(Account).where(Account.username == username)).first()  # before: STAFF.get(username)
+```
+
+Look into the table. The password is not there, only its hash (yours differs, because of the salt):
+
+```bash run
+python3 -c "import sqlite3; print(*sqlite3.connect('/workspace/17-current-user/accounts.db').execute('SELECT * FROM account'), sep='\n')"
+```
+
+```text
+(1, 'kavya', '$argon2id$v=19$m=65536,t=3,p=4$IZcTIgnoKhbWpmBj7+bmIQ$+aSZGkPfshlHcAF7VyM9TuEHjdmMsJ98yBOLqKMJQbs', 'passenger')
+```
+
+(Run the four requests again, and the first one gets 409 as well. The account is in the file now, and it stays there.)
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -269,7 +404,28 @@ That is why `get_current_user` looks the user up after it has decoded the token.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: scopes, and signing out"}
+:::step{type=deep-dive title="Go deeper: a debugger, forgotten passwords, and signing out"}
+**Stop in the middle of a request.** When a log is not enough, write `breakpoint()` on a line of its own in a route, save, and
+send a request. The server stops there, and its terminal becomes a **debugger**. We put one into `change_title`, right below
+`item = FOUND[item_id]`. What we typed stands after `(Pdb)`: `p` prints a value, `n` runs the next line, `c` carries on:
+
+```text
+> /workspace/17-current-user/try_desk.py(27)change_title()
+-> if user["role"] != "supervisor" and item["desk"] != user["desk"]:
+(Pdb) p item
+{'id': 1, 'title': 'black umbrella', 'desk': 'Riverside'}
+(Pdb) p user['username']
+'meera'
+(Pdb) c
+```
+
+While it stands there, the client waits for its answer. So take the line out again before anybody else uses the app.
+
+**Forgotten passwords.** The server cannot look a password up: it has only the hash. So it sends a link by e-mail, with a
+token in it that lives for a few minutes and is good for one thing only, like
+`{"sub": "kavya", "purpose": "reset", "exp": ...}`. Whoever opens the link can read Kavya's mail, and may choose a new
+password. To confirm a new address, a service sends the same kind of link.
+
 **Scopes.** OAuth2 lets a token carry a list of permissions, its **scopes**, like `items:write`. FastAPI's "OAuth2
 scopes" page shows `Security(...)` dependencies that demand a scope per route; useful when other companies' apps act
 on your users' behalf.
@@ -289,6 +445,8 @@ You can now:
 - Write `get_current_user`: decode with `jwt.decode`, catch `InvalidTokenError`, look the user up, or answer 401.
 - Tell authentication (401) from authorisation (403), and write a role check as a dependency.
 - Chain dependencies: the scheme, the current user, the role, then the route.
+- Write who did what into a log, with a level, and without any secrets.
+- Let people sign up: accounts in a table, a hash for the password, a role that nobody can choose, and 409 for a taken name.
 
 :::photo{src="/lesson-images/fastapi/fa-17-sketch.webp" alt="Sketchnote: Protecting routes. Authentication asks who you are; authorisation asks what you may do. Dependencies check both before the route. Flow: take the token from the header, decode: signature and expiry, find the user, check the role, the route runs. Remember: 401: we do not know who you are; 403: we know you, and the answer is no; Catch InvalidTokenError for every bad token; Look the user up after decoding." ai="true"}
 One page of notes for this chapter.

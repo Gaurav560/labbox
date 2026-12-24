@@ -23,8 +23,10 @@ The NeXTcube that Tim Berners-Lee used as the first web server, shown at CERN's 
 
 :::timeline
 - **1989** Tim Berners-Lee proposes a new information system at CERN; in 1990 he names it the WorldWideWeb.
-- **1991** The first HTTP has one method, `GET`, and no status codes: the server sends the page or nothing.
-- **1996** HTTP/1.0 (RFC 1945) adds status codes, headers and `POST`.
+- **1991** The first HTTP has one method, `GET`, and no status codes: an error comes back as an ordinary page, and no
+  program can tell it from the page it asked for.
+- **1996** HTTP/1.0 adds status codes, headers and `POST`. It is written down in RFC 1945. An **RFC** is one of the
+  numbered documents that describe how the internet works.
 - **1997** HTTP/1.1 (RFC 2068) keeps connections open for many requests; it is what `curl` shows you today.
 - **2015** HTTP/2: the same requests and answers, packed more efficiently.
 - **2022** HTTP/3 (RFC 9114) runs over a new transport, QUIC; the meaning of methods and status codes stays the same.
@@ -54,7 +56,9 @@ HTTP request and prints the answer. `-v` ("verbose") prints the conversation as 
 curl -sv localhost:8000/items/3
 ```
 
-The lines that matter (we cut curl's own notes about connecting):
+The lines that matter are these. (We cut curl's own notes about connecting, the lines with a `*`. One of them says
+`Connection refused`, and it is harmless: curl tries the newer kind of address first, `::1`, and then `127.0.0.1`,
+where Lostdesk listens.)
 
 ```text
 > GET /items/3 HTTP/1.1
@@ -89,6 +93,28 @@ the next step.
 2. Headers: `content-type: application/json` tells the client "the body is JSON", and `content-length: 53` says the
    body is 53 bytes long, so the client knows where it ends. Uvicorn and FastAPI wrote these for you.
 3. An empty line, then the body: the JSON your function gave back.
+
+Is a request really nothing but text? Then you can write one yourself. `printf` types the lines (`\r\n` is the line end
+that HTTP uses), and with an address that starts with `telnet://`, curl adds nothing of its own. It only carries the text
+to port 8000, and prints what comes back:
+
+```bash run
+printf 'GET /items/3 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' | curl -s telnet://localhost:8000; echo
+```
+
+```text
+HTTP/1.1 200 OK
+date: Thu, 24 Dec 2026 01:35:43 GMT
+server: uvicorn
+content-length: 53
+content-type: application/json
+connection: close
+
+{"id":3,"title":"silver phone","station":"Tech Park"}
+```
+
+Lostdesk answered three typed lines as it answers a browser. (`Connection: close` asks the server to hang up after its
+answer. Otherwise it would keep the line open and wait for your next request.)
 
 The **method** says what the client wants to do. Lostdesk will use all five by chapter 9:
 
@@ -126,7 +152,7 @@ content-type: application/json
 
 Not 404: the path is real. **405 Method Not Allowed**, and a helpful header, `allow: GET`, listing the methods that
 path does accept. FastAPI worked all of that out from your decorators. (`-X POST` sets the method; `-s` hides curl's
-progress meter.)
+progress meter, and its error messages too.)
 :::
 
 :::step{type=concept title="Status codes come in families"}
@@ -143,9 +169,24 @@ That split matters in real work. A 4xx means "fix your request"; retrying the sa
 means "our fault": the client may retry later, and someone at Lostdesk should be woken up. That is why chapter 1
 insisted on a real 404 instead of `{"error": "not found"}` with status 200.
 
-Our captures also show the names exactly as Uvicorn prints them: `200 OK`, `405 Method Not Allowed`, and for 422,
-`HTTP/1.1 422 Unprocessable Entity`. (The newest HTTP standard, RFC 9110, renamed 422 to "Unprocessable Content"; the
-number is what programs read.)
+You have seen a 200 and a 405 as they travel. Here is the 422 of chapter 1 as well. Ask for an item whose id is no number:
+
+```bash run
+curl -s -i localhost:8000/items/abc; echo
+```
+
+```text
+HTTP/1.1 422 Unprocessable Entity
+date: Thu, 24 Dec 2026 01:35:43 GMT
+server: uvicorn
+content-length: 152
+content-type: application/json
+
+{"detail":[{"type":"int_parsing","loc":["path","item_id"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"abc"}]}
+```
+
+The code is for programs, and the name behind it is only for people. It can even change: RFC 9110, the description of
+HTTP from 2022, renamed 422 to "Unprocessable Content", and you will meet both names.
 :::
 
 :::step{type=example title="Worked example: worked out, not written down"}
@@ -182,6 +223,13 @@ curl -s localhost:8000/health
 
 Then press **Check**. The usual slip: writing the number, `"items": 4`. It is right today, wrong tomorrow; the check
 adds an item to `FOUND` and asks again. Let Python count, with `len(...)`, on every request.
+
+**When curl says nothing at all**, look at the server's terminal. There are two cases, and we tried both:
+
+- curl ends at once and prints nothing. Nobody is listening on port 8000: the server is not running, or it is still
+  starting. Wait for `Application startup complete.`, and ask again.
+- curl stands still. A mistake in your file has stopped Lostdesk, and curl waits for it to come back. Repair the line that
+  the terminal names, and save. Then curl gets its answer by itself.
 :::
 
 :::step{type=concept title="Each value once"}
@@ -268,8 +316,8 @@ again.
 
 :::step{type=deep-dive title="Go deeper: HTTPS, keep-alive and /openapi.json"}
 **HTTPS** is HTTP inside an encrypted tunnel (TLS). The requests and responses are exactly what you saw today; the
-tunnel stops anyone in between from reading or changing them. In production, a proxy in front of Uvicorn usually
-handles it.
+tunnel stops anyone in between from reading or changing them. In production, a **proxy** usually handles it: a program
+that stands in front of Uvicorn, receives every request first and passes it on.
 
 **Keep-alive.** HTTP/1.1 keeps the connection open after an answer, so the next request skips the setup. That is why
 curl ends with "Connection #0 to host localhost left intact".
@@ -283,7 +331,7 @@ to generate client code for phone apps in other languages.
 You can now:
 
 - Read an HTTP request (method, path, headers, body) and a response (status line, headers, body) with `curl -v` and
-  `curl -i`.
+  `curl -i`, and even type a request by hand.
 - Pick the right method: `GET` to read, `POST` to create, `PUT` and `PATCH` to change, `DELETE` to remove.
 - Tell the status families apart: 2xx worked, 4xx the client's mistake, 5xx the server's.
 - Write routes whose answers are worked out from the data on every request, like `/health` and `/stations`.

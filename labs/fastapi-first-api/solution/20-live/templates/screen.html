@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Lost and found</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='screen.css').path }}">
+  </head>
+  <body>
+    <h1>Found on the metro today</h1>
+    <p>This screen hangs at {{ station }}.</p>
+    <ul id="items">
+      {% for item in items %}
+      <li id="{{ item.id }}">{{ item.title }} ({{ item.station }})</li>
+      {% endfor %}
+    </ul>
+    <script>
+      const feed = new EventSource("items/feed")
+      feed.addEventListener("found", (event) => {
+        if (document.getElementById(event.lastEventId)) return  // this item is on the page already
+        const item = JSON.parse(event.data)
+        const line = document.createElement("li")
+        line.id = event.lastEventId
+        line.textContent = `${item.title} (${item.station})`  // as text, never as HTML
+        document.getElementById("items").append(line)
+      })
+    </script>
+  </body>
+</html>

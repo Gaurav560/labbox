@@ -25,7 +25,8 @@ cd /workspace/19-settings && LOSTDESK_MAX_PHOTO_MB=5 fastapi dev main.py --host 
 ```
 
 `LOSTDESK_MAX_PHOTO_MB=5` in front of the command is an **environment variable**: a named value that the system hands to a
-program when it starts. In the second terminal, ask for the items with all headers (`-i`), and for the settings:
+program when it starts. (To keep the file short, this chapter's Lostdesk has only two routes and one item. In the capstone,
+everything comes together.) In the second terminal, ask for the items with all headers (`-i`), and for the settings:
 
 ```bash run
 curl -s -i localhost:8000/items; echo
@@ -68,7 +69,9 @@ async def name_of_your_choice(request: Request, call_next):
   `async` function, so it needs an `await` (chapter 18).
 - The middleware has to `return` the response. Otherwise the client gets nothing.
 
-Press Play to follow one request through Lostdesk's two middlewares, as they will be after your first task:
+Press Play to follow one request through Lostdesk's two middlewares, as they will be after your first task. The timer is the
+one that you will write. The outer one, called CORS, comes later in this chapter, and so does the header `Origin`; for now,
+take it as one more function around the app:
 
 :::diagram{name="fastapi-middleware"}
 Every request passes through each middleware on the way in and back out, so one function can time or label them all.
@@ -124,8 +127,8 @@ cd /workspace/19-settings && python3 try_middleware.py
 Read it from the top: first the part before `call_next`, then the route, then the part after it. The second request has no
 route, and gets its number all the same.
 
-Headers that a company makes up for itself often start with `X-`. The internet standards advise against it since 2012, but
-the habit is alive, and you will meet it in many APIs.
+Headers that a company makes up for itself often start with `X-`. The internet standards have advised against it since 2012,
+but the habit is alive, and you will meet it in many APIs.
 :::
 
 :::step{type=task task=timing_header title="Your turn: time every request" file="19-settings/main.py" line="15-20"}
@@ -208,37 +211,46 @@ is missing, the browser throws the answer away, and the page never sees it. `cur
 care. So CORS protects people who browse the web. It does not protect your API from programs; that is the work of chapter
 17's tokens.
 
-Before some requests, a browser asks for permission first, with an `OPTIONS` request, a **preflight**: "may a page from this
-site send you a GET?"
+A simple `GET` like this one goes straight out, and so does a web form. For anything more, the browser asks for permission
+**first**: when the request carries JSON, when it has a header like the `Authorization` of chapter 17, or when its method is
+`PUT`, `PATCH` or `DELETE`. It asks with an `OPTIONS` request, a **preflight**. Suppose that a page of the station screens
+wants to do two things, read the items with a clerk's token, and log a new item with a `POST` and JSON:
 
 ```bash run
-curl -s -i -X OPTIONS localhost:8000/items -H "Origin: https://screens.metro.example" -H "Access-Control-Request-Method: GET"; echo
-curl -s -i -X OPTIONS localhost:8000/items -H "Origin: https://evil.example" -H "Access-Control-Request-Method: GET"; echo
+curl -s -i -X OPTIONS localhost:8000/items -H "Origin: https://screens.metro.example" -H "Access-Control-Request-Method: GET" -H "Access-Control-Request-Headers: authorization"; echo
+curl -s -i -X OPTIONS localhost:8000/items -H "Origin: https://screens.metro.example" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type"; echo
 ```
 
 ```text
 HTTP/1.1 200 OK
-date: Wed, 23 Dec 2026 23:01:38 GMT
+date: Thu, 24 Dec 2026 01:46:02 GMT
 server: uvicorn
 vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
 access-control-allow-methods: GET
 access-control-max-age: 600
 access-control-allow-origin: https://screens.metro.example
+access-control-allow-headers: authorization
 content-length: 2
 content-type: text/plain; charset=utf-8
 
 OK
 HTTP/1.1 400 Bad Request
-date: Wed, 23 Dec 2026 23:01:38 GMT
+date: Thu, 24 Dec 2026 01:46:02 GMT
 server: uvicorn
 vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
 access-control-allow-methods: GET
 access-control-max-age: 600
+access-control-allow-origin: https://screens.metro.example
+access-control-allow-headers: content-type
 content-length: 22
 content-type: text/plain; charset=utf-8
 
-Disallowed CORS origin
+Disallowed CORS method
 ```
+
+After the first answer, the browser sends the real `GET`. After the second, it sends nothing: `allow_methods` names only
+`GET`, and the page gets an error. That is why a web page can often read from an API, and yet its first `POST` with JSON
+fails. The site has to be allowed, and the method, and the headers too.
 
 These two answers have no `x-process-time`. A new middleware is always laid **around** everything that is there already. CORS
 was added after your timer, so it is the outer one, and it answered the preflight itself: the request never came as far as
@@ -256,7 +268,7 @@ Twelve-Factor App", and most teams now follow its rule: whatever differs between
 You set one at the start of this chapter, in front of the command: `LOSTDESK_MAX_PHOTO_MB=5 fastapi dev main.py ...`. It holds
 for that one program only. In production, the hosting platform sets them for you.
 
-Inside Python, every environment variable is a text, also `5`. Somebody has to look for the right names, turn the texts into
+Inside Python, every environment variable is a text, even `5`. Somebody has to look for the right names, turn the texts into
 numbers, know the defaults, and complain when a value makes no sense. You know a tool that does all of that for JSON: a
 Pydantic model. The package `pydantic-settings`, which stands next to FastAPI in this lab, does it for the environment.
 :::
@@ -277,8 +289,9 @@ print(f"{sign.station} desk: open from {sign.opens_at}:00 to {sign.opens_at + 10
 ```
 
 - `BaseSettings` is a Pydantic model that fills itself from the environment. So `DoorSign()` needs nothing in its brackets.
-- Each field looks for a variable with its own name, and with the prefix in front: `station` reads `DESK_STATION`. When there
-  is no such variable, the field keeps its default. The prefix keeps your names apart from those of other programs.
+- Each field looks for a variable with its own name, and with the prefix in front: `station` reads `DESK_STATION`. (Small
+  letters or capitals, that does not matter here. Capitals are only the habit.) When there is no such variable, the field
+  keeps its default. The prefix keeps your names apart from those of other programs.
 - `opens_at` is an `int`, so the text `6` becomes the number 6, and the script can calculate with it.
 
 Run it without any variable, and then with two:
@@ -402,13 +415,37 @@ Somebody sets `LOSTDESK_MAX_PHOTO_MB=lots`. When does Lostdesk notice?
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: more middleware, and settings in tests"}
+:::step{type=deep-dive title="Go deeper: where the time goes, more middleware, and settings in tests"}
+**How long, and why?** `X-Process-Time` says that a request took 122 ms. It does not say what took so long. FastAPI can tell
+you: since version 0.142 (September 2026) it measures the parts of every request by itself. `try_trace.py` collects these
+parts for one request and prints them:
+
+```bash run
+cd /workspace/19-settings && python3 try_trace.py
+```
+
+```text
+  122.4 ms  GET /items/{item_id}
+   20.7 ms  fastapi.dependencies
+  100.1 ms  fastapi.endpoint
+    0.0 ms  fastapi.serialization
+   50.3 ms  fastapi.background_task
+```
+
+The route itself is the slow part, and a dependency adds 21 ms. The background task took 50 ms, but the client did not wait
+for it: the first line was over before. The record of one request is called a **trace**, and the standard for it is
+**OpenTelemetry**. A real service sends its traces to a program that keeps and draws them. And when one service asks
+another, the number of the trace travels along in a header, `traceparent`, so that both show up in the same picture.
+FastAPI's page "OpenTelemetry" has the settings.
+
 **Ready-made middleware.** FastAPI and Starlette ship several: `GZipMiddleware` compresses large answers,
 `TrustedHostMiddleware` refuses requests for host names you do not serve, `HTTPSRedirectMiddleware` sends plain HTTP
 to HTTPS. They are added with `app.add_middleware(...)`, and the last one added is the outermost.
 
 **Headers of your own, and browsers.** JavaScript on another website sees only a few standard headers of an answer. If the
-station screens should read `X-Process-Time`, name it in `CORSMiddleware`, with `expose_headers=["X-Process-Time"]`.
+station screens should read `X-Process-Time`, name it in `CORSMiddleware`, with `expose_headers=["X-Process-Time"]`. If they
+should also send cookies along, set `allow_credentials=True`. Then none of the lists may be `["*"]`: every site, method and
+header has to be named.
 
 **Settings as a dependency.** FastAPI's "Settings and Environment Variables" page shows a `get_settings()` dependency
 (cached with `functools.lru_cache`), so tests can override the settings with `app.dependency_overrides`, exactly as

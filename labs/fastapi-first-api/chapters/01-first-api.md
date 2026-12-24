@@ -209,6 +209,19 @@ the key `"items"`:
 `FOUND.values()` gives the items in the order they were written, which is id order here. Save the file (the server
 restarts by itself), then change the Preview's path to `/items`. Then press **Check**.
 
+**Does the Preview only load and load?** Then look at the server's terminal. A missing colon, bracket or quote stops
+Lostdesk, and from then on it answers at no address at all. The last lines in the terminal say where to look. Here we left
+out the colon behind `list_items()`:
+
+```text
+  File "/workspace/01-first-api/main.py", line 22
+    def list_items()
+                    ^
+SyntaxError: expected ':'
+```
+
+Repair that line and save. The server starts again by itself, and you can reload the page in the Preview.
+
 The usual slips, each one tried:
 
 - Giving back the list itself, `return list(FOUND.values())`. It works in the browser, but the check asks for the
@@ -344,8 +357,33 @@ address this machine has", which includes the one the Preview uses.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: Uvicorn, Starlette, Pydantic and ASGI"}
-FastAPI is a thin, clever layer over other projects, and knowing them helps when you read error messages:
+:::step{type=deep-dive title="Go deeper: FastAPI at home, and what is under it"}
+**On your own computer.** Here in the lab everything is installed. At home, FastAPI's own pages recommend `uv`, a tool that
+makes a folder for your project and installs packages into it. Get it once from `docs.astral.sh/uv`. Then these commands make
+a project (put your `main.py` into the new folder before the last one):
+
+```bash
+uv init lostdesk --bare
+cd lostdesk
+uv add "fastapi[standard]"
+uv run fastapi dev main.py
+```
+
+Plain Python can do it too. The first two lines make a **virtual environment**, a private place for the packages of this one
+project, and switch it on in this terminal (on Windows: `.venv\Scripts\activate`):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install "fastapi[standard]"
+fastapi dev main.py
+```
+
+Then open `http://localhost:8000/docs` in your browser. You need no `--host` and no `--root-path` at home: both are there for
+the Preview of this lab. We tried both ways. Later chapters use a few more packages, and chapter 21 lists all of them.
+
+**What is under it.** FastAPI is a thin, clever layer over other projects, and knowing them helps when you read error
+messages:
 
 | Piece | Its job | You see it in |
 |---|---|---|

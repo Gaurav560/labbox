@@ -23,6 +23,14 @@ class ReportIn(BaseModel):
     details: str | None = None
 
 
+class ReportReceipt(BaseModel):
+    """What the passenger gets back after sending a report: the number to ask for, and nothing private."""
+
+    id: int
+    title: str
+    status: str
+
+
 class ReportPublic(BaseModel):
     """What anyone may see about a report: no contact."""
 
@@ -43,7 +51,7 @@ REPORTS: dict[int, dict] = {
 
 
 @app.post("/reports")
-def report_lost(report: ReportIn) -> ReportPublic:
+def report_lost(report: ReportIn) -> ReportReceipt:
     new_id = max(REPORTS, default=0) + 1
     REPORTS[new_id] = {"id": new_id, **report.model_dump(mode="json"), "status": "open"}
     return REPORTS[new_id]

@@ -387,7 +387,7 @@ them takes.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: when background tasks are not enough"}
+:::step{type=deep-dive title="Go deeper: queues, threads, and the database with await"}
 Background tasks run inside the same server process, after the response. That is perfect for small, quick jobs.
 They are the wrong tool when:
 
@@ -402,6 +402,48 @@ loop just like `time.sleep`; such work belongs in a plain `def` route, a process
 
 **Threads are not endless.** The plain `def` routes share a pool of 40 threads. When 40 of them wait for something slow,
 request 41 has to wait for a free one. For a service that waits a lot, `async def` with async libraries goes much further.
+
+**The database, with `await`.** SQLModel can do that too. It needs two packages that this machine does not have, so this is
+for **your own computer**: `pip install "sqlalchemy[asyncio]" aiosqlite`. (For PostgreSQL, the driver `psycopg` can wait too,
+and the address begins with `postgresql+psycopg://`.) Then the engine, the session and every query change a little:
+
+```python
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+engine = create_async_engine("sqlite+aiosqlite:///lostdesk.db")
+
+
+async def get_session():
+    async with AsyncSession(engine) as session:
+        yield session
+
+
+@app.get("/items")
+async def list_items(session: Annotated[AsyncSession, Depends(get_session)]) -> list[Item]:
+    result = await session.exec(select(Item))
+    return result.all()
+```
+
+Everything that talks to the database waits now, so `session.get`, `session.commit` and `session.refresh` get an `await` as
+well. The tables are made in the lifespan function with these two lines, because `create_all(engine)` does not know how to
+wait:
+
+```python
+    async with engine.begin() as connection:
+        await connection.run_sync(SQLModel.metadata.create_all)
+```
+
+Is it faster? We sent 60 requests at once, and each one waited a second in a PostgreSQL:
+
+| | 15 connections, SQLModel's default | 60 connections |
+|---|---|---|
+| `def` with `Session` | 4.1 s | 2.2 s |
+| `async def` with `AsyncSession` | 4.3 s | 1.7 s |
+
+With 15 connections, only 15 questions can be at the database at a time, and then it does not matter who waits, a thread or
+an `await`. Only with more connections than threads does the async version win. And one mixture is always wrong: `async def`
+with the normal `Session`. Five such requests took 5.0 s, because each of them stopped the whole loop.
 :::
 
 :::step{type=recap title="What you can do now"}

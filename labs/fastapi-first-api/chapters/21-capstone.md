@@ -115,19 +115,21 @@ A token lives for 30 minutes. When a command answers `{"detail":"Could not check
 again.
 :::
 
-:::step{type=concept title="Links that the database guards" file="21-capstone/main.py" line="48-64"}
-A claim ties one item to one report. In the table, that is two columns:
+:::step{type=concept title="Two promises of the database" file="21-capstone/main.py" line="48-64"}
+A claim touches three tables at once. The database can make two promises about that.
+
+**Every link leads somewhere.** A claim ties one item to one report, with two foreign keys like the `station_id` of
+chapter 13:
 
 ```python
 item_id: int = Field(foreign_key="item.id")
 report_id: int = Field(foreign_key="report.id")
 ```
 
-A **foreign key** is a column whose value must be the id of a row in another table. PostgreSQL and most other databases
-check it on every save. SQLite is different: it writes the rule into the table, but it **ignores the rule** until a
-connection asks for it, so that programs from before the feature existed keep working. Its documentation says it in one
-sentence: "Foreign key constraints are disabled by default (for backwards compatibility), so must be enabled separately
-for each database connection."
+PostgreSQL and most other databases check such a number on every save. SQLite writes the rule into the table, but it
+**ignores the rule** until a connection asks for it, so that programs from before the feature existed keep working. Its
+documentation says it in one sentence: "Foreign key constraints are disabled by default (for backwards compatibility), so
+must be enabled separately for each database connection."
 
 Lines 60 to 64 do that. `@event.listens_for(engine, "connect")` tells SQLAlchemy, the library under SQLModel, to call the
 function below it for every new connection, and the function sends SQLite one command:
@@ -156,12 +158,10 @@ The database refused. We changed `ON` to `OFF` and ran the same command: no erro
 
 A foreign key is a safety net, not an answer to a clerk: without a check of your own, an unknown id would reach the
 client as `500 Internal Server Error`. Your route looks first, and answers 404.
-:::
 
-:::step{type=concept title="All or nothing: one commit"}
-A claim changes three rows: the item becomes `claimed`, the report becomes `matched`, and a new `Claim` row is added.
-What if the server stopped after the first change? The database would hold an item marked as claimed, with no claim to
-explain it, and nobody would ever give it back.
+**All or nothing.** A claim changes three rows: the item becomes `claimed`, the report becomes `matched`, and a new `Claim`
+row is added. What if the server stopped after the first change? The database would hold an item marked as claimed, with no
+claim to explain it, and nobody would ever give it back.
 
 Databases solve this with **transactions**: all changes made in one session are saved together by one `commit`, or not
 at all. Here is the idea on another example, moving an item to another desk. It also changes two rows, the item and a
@@ -386,58 +386,206 @@ python -c "from main import SQLModel, engine; SQLModel.metadata.create_all(engin
 fastapi run main.py --port 8000 --workers 2
 ```
 
-We did that 12 times with an empty database, and all 12 starts went well. Real projects use migrations for this step; they
-can also change tables that hold data already (chapter 12's deep dive).
+We did that 12 times with an empty database, and all 12 starts went well. Real projects run their migrations at this point
+(`alembic upgrade head`, chapter 12), because those can also change tables that hold data already.
 :::
 
 :::step{type=concept title="The same app on PostgreSQL" file="21-capstone/main.py" line="56-57"}
 SQLite keeps everything in one file on one machine, and lets one writer in at a time. When several machines run Lostdesk,
-they need a database server that all of them can reach, and PostgreSQL is the usual choice. Moving there takes two steps:
+they need a **database server** that all of them can reach, and PostgreSQL is the usual choice.
+
+This lab's machine has none. So this step and the next two are for **your own computer**, with Docker on it, and the Python
+files of this chapter in a project folder (the "Go deeper" of chapter 1 makes one). One command starts a PostgreSQL:
 
 ```bash
-pip install "psycopg[binary]"
-LOSTDESK_DATABASE_URL=postgresql://lostdesk:the-password@db.example:5432/lostdesk fastapi run main.py --port 8000
+docker run -d --name lostdesk-db -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=lostdesk -e POSTGRES_PASSWORD=the-password -e POSTGRES_DB=lostdesk \
+  -v lostdesk-data:/var/lib/postgresql postgres:19
 ```
+
+The three `-e` choose a user, a password and a name for the database. `-p` opens its port for programs on your computer, and
+`-v` keeps the data outside the container, so that it is still there when the container goes. Then Lostdesk moves:
+
+```bash
+pip install "fastapi[standard]" sqlmodel pyjwt "pwdlib[argon2]" "psycopg[binary]"
+LOSTDESK_DATABASE_URL=postgresql://lostdesk:the-password@localhost:5432/lostdesk fastapi run main.py --port 8000
+```
+
+Two things in these lines are new:
 
 1. **The driver.** Python has SQLite built in. For PostgreSQL it needs a **driver**, the package that speaks the
    database's language: `psycopg`. Without it, Lostdesk stops with `ModuleNotFoundError: No module named 'psycopg'`.
 2. **The address**, in the environment. `settings.py` reads it, and no line of code changes.
 
-The second step works only because `main.py` is ready for it. `check_same_thread` is an option of SQLite; given to
+The second one works only because `main.py` is ready for it. `check_same_thread` is an option of SQLite; given to
 PostgreSQL, it is an error: `invalid connection option "check_same_thread"`. That is why line 57 sends it only when the
 address starts with `sqlite`. When you move an app of your own, look for such places first.
 
-There is no PostgreSQL in this lab, so these two lines are for reading. We did run them, with PostgreSQL 19 and this
-chapter's finished app, and then raced it: 40 pairs of claims at the same moment, once with one worker and once with
-two. Every pair got one 201 and one 409. The route that looks first and then changes gave the item away twice in 40 of 40.
-:::
+Sign in, log a bag and claim it, as before. Then look at the claim from the other side, with PostgreSQL's own terminal:
 
-:::step{type=concept title="A checklist for real deployments"}
-FastAPI's "Deployment" pages walk through these ideas. As a checklist for Lostdesk:
-
-| Concern | What to do |
-|---|---|
-| HTTPS | a proxy in front (a cloud load balancer, Caddy, Nginx) serves HTTPS and passes the requests on |
-| settings and secrets | environment variables, read by `settings.py`. `LOSTDESK_SECRET_KEY` gets a long random value, the same one for every copy: anyone who knows it can make tokens |
-| start-up | tables created or migrated first, then `fastapi run` |
-| more traffic | several workers on a machine, several machines behind the load balancer |
-| shared data | one database for all of them, never files on one machine |
-| two at once | rules that must hold are decided by the database, in one statement |
-| health | the load balancer asks `GET /health`, which needs no token |
-| restarts | a process manager or a container platform restarts a server that crashed |
-
-Containers are the usual package. FastAPI's "FastAPI in Containers" page builds an image with a few lines like these:
+```bash
+docker exec lostdesk-db psql -U lostdesk -c "SELECT * FROM claim"
+```
 
 ```text
-FROM python:3.12
+ id | item_id | report_id | made_by | collected_on
+----+---------+-----------+---------+--------------
+  1 |       1 |         1 | meera   |
+(1 row)
+```
+
+Your queries stay the same, but the two databases do not always answer the same:
+
+| | SQLite | PostgreSQL |
+|---|---|---|
+| many writers at once | one after the other | at the same time |
+| a claim on item 999 | refused only after `PRAGMA foreign_keys = ON` | always refused |
+| `contains("LAPTOP")` | finds the laptop bag | finds nothing. `icontains` finds it, on both |
+| a title of 70 letters where 60 are allowed | saved, if no model stopped it | `value too long for type character varying(60)` |
+
+We tried the last three on both. And the race? 40 pairs of claims at the same moment on PostgreSQL 19, once with one worker
+and once with two: every pair got one 201 and one 409. The route that looks first and then changes gave the item away twice
+in 40 of 40.
+:::
+
+:::step{type=concept title="One package for every server"}
+On your computer, Lostdesk runs because the right Python and the right packages are there. A server has neither. A
+**container image** brings everything along: a small Linux, Python, the packages and your code. Where Docker runs, the image
+runs. (LabBox itself runs every lab machine, including this one, as a container.)
+
+Put three files beside your Python files. The first is `requirements.txt`, the packages with the versions that you tested.
+These are the ones of this course:
+
+```text
+fastapi[standard]==0.168.4
+sqlmodel==0.0.51
+pydantic-settings==2.16.4
+pyjwt==2.15.1
+pwdlib[argon2]==0.4.2
+psycopg[binary]==3.3.11
+```
+
+The second is `Dockerfile`, the recipe for the image. It follows FastAPI's page "FastAPI in Containers":
+
+```text
+FROM python:3.14-slim
 WORKDIR /code
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY . .
+COPY main.py signin.py settings.py ./
 CMD ["fastapi", "run", "main.py", "--port", "80"]
 ```
 
-(LabBox itself runs every lab machine, including this one, as a container.)
+The packages come first and your code last, on purpose. Docker remembers every line that is done, and starts again at the
+first one that changed. Our first build took 38 seconds. After a change in `main.py`, it took 3.
+
+The third is `compose.yaml`. It says what has to run together, the database and the app:
+
+```yaml
+services:
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: lostdesk
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: lostdesk
+    volumes:
+      - lostdesk-data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -h localhost -U lostdesk
+      interval: 5s
+      start_period: 60s
+    restart: unless-stopped
+
+  app:
+    build: .
+    ports:
+      - "8000:80"
+    environment:
+      LOSTDESK_DATABASE_URL: postgresql://lostdesk:${DB_PASSWORD}@db:5432/lostdesk
+      LOSTDESK_SECRET_KEY: ${LOSTDESK_SECRET_KEY}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  lostdesk-data:
+```
+
+The values in `${...}` come from a file called `.env`. It holds the secrets, so it stays on that one machine. (Write its name
+into the file `.gitignore`, and git leaves it alone.) Make it once, with random values, and start everything:
+
+```bash
+echo "LOSTDESK_SECRET_KEY=$(openssl rand -hex 32)" > .env
+echo "DB_PASSWORD=$(openssl rand -hex 16)" >> .env
+docker compose up -d --build
+curl localhost:8000/health
+```
+
+- **`db` in the address** is the name of the other service. Compose makes its name an address.
+- **`healthcheck` and `depends_on`** let the app wait until the database answers. Without the `start_period`, our first start
+  failed: a new PostgreSQL needs some seconds to make its files, and Compose lost its patience.
+- **`restart: unless-stopped`** brings both back after a crash, and after the server was switched off and on.
+- **The volume** keeps the data. We threw the app's container away and made a new one, and the claim was still there.
+:::
+
+:::step{type=concept title="Tests on every push, and the rest of the list"}
+You can write tests since chapter 15. But a test helps only when somebody runs it. So let a machine do that, whenever the
+code changes. This is called **continuous integration**, CI for short. When your project is on GitHub, it takes one file,
+`.github/workflows/tests.yml`:
+
+```yaml
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements.txt pytest
+      - run: pytest
+```
+
+After every push, GitHub takes a fresh Linux machine, fetches your code, installs Python and your list of packages, and runs
+`pytest`. If a test fails, a red cross stands beside the commit, and you see it before your passengers do. The two `run`
+lines are ordinary commands. We gave them to an empty container with Python 3.14, and this is how it ended:
+
+```text
+test_claims.py .                                                         [100%]
+
+============================== 1 passed in 1.62s ===============================
+```
+
+What else does a server on the internet need? FastAPI's "Deployment" pages walk through it. For Lostdesk:
+
+| Concern | What to do |
+|---|---|
+| HTTPS | a proxy in front speaks HTTPS with the world and passes the requests on, for example Caddy |
+| secrets | in the environment, never in the code. `LOSTDESK_SECRET_KEY` is the same for every copy, and anyone who knows it can make tokens |
+| start-up | migrations first, once, and then the app |
+| more traffic | several workers on a machine, several machines behind a load balancer, one database for all of them |
+| two at once | rules that must hold are decided by the database, in one statement |
+| health | the load balancer asks `GET /health`, which needs no token |
+
+For Caddy, the whole file `Caddyfile` is this:
+
+```text
+lostdesk.example.com {
+    reverse_proxy localhost:8000
+}
+```
+
+Write your own name in the first line. As soon as that name leads to your server, and its ports 80 and 443 are open, Caddy
+fetches a certificate and renews it in time, by itself.
+
+And if you would rather have no server of your own: `fastapi deploy` sends an app to FastAPI Cloud, the hosting service of the
+people who make FastAPI.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -494,8 +642,8 @@ You know the FastAPI that real services are made of. Next steps, in LabBox and b
   AI model behind it: everything from this course, used on a real-world kind of job.
 - **FastAPI's Advanced User Guide** covers what this course left out: WebSockets, custom responses, OpenAPI
   callbacks, sub-applications.
-- **Alembic** for migrations, and **PostgreSQL** for a database that many servers share. LabBox's **Postgres on call**
-  course goes deep into transactions, locks and races.
+- **PostgreSQL**, the database that many servers share: LabBox's **Postgres on call** goes deep into transactions, locks
+  and races. **Docker from zero to ship** does the same for images, volumes and Compose.
 
 And the shelf of umbrellas from chapter 1? Every one of them now has a way home.
 :::
@@ -507,7 +655,9 @@ You can now:
 - Design a flow with statuses that move forward, and save changes that belong together with one commit.
 - Recognise a race condition, and let one conditional `UPDATE` and its `rowcount` decide who was first.
 - Run the app in production with `fastapi run` and workers, and explain why tables are created before they start.
-- Move it to PostgreSQL with a driver and an address, and plan the rest: HTTPS, secrets, health checks, containers.
+- Move it to PostgreSQL with a driver and an address, and say where the two databases differ.
+- Pack it into an image, start it together with its database, and let the tests run on every push.
+- Name the rest of the list: HTTPS, secrets, migrations, health checks.
 
 :::photo{src="/lesson-images/fastapi/fa-21-sketch.webp" alt="Sketchnote: Capstone: claims, and going live. Check first, then make every change and commit once: all or nothing. In production, fastapi run with workers. Flow: item held, claim: item claimed, report matched, one commit, owner collects, item returned. Remember: A foreign key links a claim to its item and report; Without a commit, nothing is saved; Create tables once, before the workers start; HTTPS, settings and a shared database for production." ai="true"}
 One page of notes for this chapter. Add one line of your own: change the row only if it is still held, and look at `rowcount`.

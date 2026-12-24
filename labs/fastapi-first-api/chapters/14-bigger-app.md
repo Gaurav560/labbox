@@ -89,7 +89,8 @@ An **`APIRouter`** works like `app`: the same decorators, the same parameters, d
 arguments save repetition:
 
 - `prefix="/items"` goes in front of every path in the file, so `"/{item_id}"` becomes `/items/{item_id}`, and `""`
-  becomes `/items` itself. A prefix starts with a slash and does not end with one.
+  becomes `/items` itself. A prefix starts with a slash and does not end with one. (Do not write `"/"` for `""`. That makes
+  the path `/items/`, with a slash at the end, and a request for `/items` gets only a **307 Temporary Redirect** to it.)
 - `tags=["items"]` groups the routes under an "items" heading in `/docs`.
 
 On its own a router does nothing. `main.py` includes it:
@@ -101,7 +102,7 @@ app.include_router(items.router)
 That one line gives the app all of the router's routes, with their prefix and tags.
 :::
 
-:::step{type=example title="Worked example: a stations router"}
+:::step{type=example title="Worked example: a stations router, and a version in the address"}
 This file is not in your project. A third subject, stations, would get its own file, `app/routers/stations.py`:
 
 ```python
@@ -134,6 +135,29 @@ We added it to Lostdesk for a moment, and asked for `/stations`:
 
 Nothing else in the app had to change. That is the point of routers: a new subject is a new file, and the old files stay
 as they are.
+
+`main.py` imports the **file** `stations`, not its router, because every file calls its router `router`. Two imports of
+that name would overwrite each other.
+
+A prefix can also come from outside, when a router is included. Many APIs put a version into every address this way. When
+version 2 changes the answers, the phone apps that still ask for version 1 keep working. Here is the finished items router
+in an app of its own, which prints its paths:
+
+```bash run
+cd /workspace/14-bigger-app && python3 -c "
+from fastapi import FastAPI
+from app.routers import items
+app = FastAPI()
+app.include_router(items.router, prefix='/api/v1')
+print(*app.openapi()['paths'], sep='\n')"
+```
+
+```text
+/api/v1/items
+/api/v1/items/{item_id}
+```
+
+The outer prefix comes first, then the router's own one. The file `items.py` did not change, and it does not know.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -154,8 +178,9 @@ request for `/reports/1` gives 404. So inside a router, write only what comes **
 The three report routes still live in `app/main.py`. Move them into a file of their own:
 
 1. Create `app/routers/reports.py`, with a router that has the prefix `/reports` and the tag `reports`, and with the
-   three routes on it. (In the **Files** panel, click the folder `routers`, and then the button **New file**. Or in the
-   terminal: `touch /workspace/14-bigger-app/app/routers/reports.py` makes an empty one.)
+   three routes on it. Call it `router`, as in `items.py`. (In the **Files** panel, click the folder `routers`, and then
+   the button **New file**. Or in the terminal: `touch /workspace/14-bigger-app/app/routers/reports.py` makes an empty
+   one.)
 2. In `main.py`, import the new module next to `items`, and include its router.
 3. Remove the old report routes from `main.py`, and the imports that only they needed.
 
@@ -178,13 +203,16 @@ curl -s -w "  %{http_code}\n" localhost:8000/reports/99
 
 Reload `/docs` in the Preview: now there is a **reports** heading, with three routes. Then press **Check**.
 
-Two usual slips, both tried:
+Four usual slips, all tried:
 
 - Steps 1 and 2 without step 3. Now every report route exists twice. The answers look right, but in `/docs` the reports
   still stand under **default**, and the terminal of the server prints, for each of the three:
   `UserWarning: Duplicate Operation ID create_report_reports_post for function create_report at
   /workspace/14-bigger-app/app/main.py`. The end of the line tells you where the second copy is.
 - Steps 1 and 3 without the include. Nothing complains, but `/reports` gives `{"detail":"Not Found"}`.
+- `"/"` in the place of `""`. Then the first command above prints nothing but `307`: the route is `/reports/` now.
+- `app.include_router(reports)`, the file in the place of its router. The server stops with an error that is hard to read:
+  `module 'app.routers.reports' has no attribute '_contains_router'`. It wants `reports.router`.
 :::
 
 :::step{type=concept title="The API's name tag"}
@@ -266,10 +294,21 @@ Tags are for people who read the documentation: they group routes under headings
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: router dependencies, and circular imports"}
+:::step{type=deep-dive title="Go deeper: router dependencies, a start without a path, and circular imports"}
 **Dependencies for a whole router.** `APIRouter(prefix="/admin", dependencies=[Depends(require_desk)])` guards every
 route in the file with one line: chapter 11's guard, applied to a group. Since FastAPI 0.167 (December 2026) the short name
 works there too: `dependencies=[DeskDep]`. We tried both: without the key every route of the router answered 401.
+
+**A start without a path.** FastAPI's docs advise a small file `pyproject.toml` next to the folder `app`, with these two
+lines:
+
+```toml
+[tool.fastapi]
+entrypoint = "app.main:app"
+```
+
+Then `fastapi dev` finds the app by itself, and so do editors and other tools. We tried it: the server started without
+`app/main.py` in the command.
 
 **Circular imports.** If `models.py` imports something from `routers/items.py`, while `items.py` imports from
 `models.py`, each file waits for the other. Python stops:
@@ -289,7 +328,8 @@ several services, each with its own app. That is a question of architecture, no 
 You can now:
 
 - Lay out a FastAPI service as a package: `main.py`, `database.py`, `models.py` and a `routers` folder.
-- Write an `APIRouter` with a `prefix` and `tags`, and include it with `app.include_router(...)`.
+- Write an `APIRouter` with a `prefix` and `tags`, and include it with `app.include_router(...)`, also under a version like
+  `/api/v1`.
 - Use relative imports like `from ..database import SessionDep`, and start the app with `fastapi dev app/main.py`.
 - Give the API a title, version and summary for `/docs` and `/openapi.json`.
 

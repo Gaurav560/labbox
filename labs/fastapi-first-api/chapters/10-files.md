@@ -97,9 +97,9 @@ header's name.
 :::
 
 :::step{type=concept title="Uploading a file"}
-A file cannot travel in a URL-encoded form; it is bytes, not text. Browsers and `curl -F` send files as
-`multipart/form-data`: the body is split into parts, one per field, each with its own little headers (its name, its
-file name, its type) and then its bytes.
+A URL-encoded form is made for short texts. Many bytes of a photo would need three characters there, like `%89`. So
+browsers and `curl -F` send files as `multipart/form-data`: the body is split into parts, one per field, each with its own
+little headers (its name, its file name, its type) and then its bytes, as they are.
 
 FastAPI hands you an uploaded file as an **`UploadFile`**:
 
@@ -107,11 +107,15 @@ FastAPI hands you an uploaded file as an **`UploadFile`**:
 |---|---|
 | `photo.filename` | the name on the client's computer, like `umbrella.png` |
 | `photo.content_type` | the type the client **claims**, like `image/png` |
-| `await photo.read()` | the bytes |
+| `await photo.read()` | the bytes, **once** |
 
 The parameter's name is the form field's name: a parameter called `photo` reads the part called `photo`. `read()` must
 be awaited, so the route is written `async def`. (Chapter 18 explains `async` and `await` in full. For now: write
 `async def` for the function, and `await` before `read()`.)
+
+Why once? A file remembers how far it has been read. After the first `read()` it stands at its end, so a second `read()`
+gives nothing, and no error tells you. We sent a photo of 77 bytes to a route that reads twice: first 77 bytes, then 0.
+Read once, and keep the bytes in a variable. (If you ever have to go back, `await photo.seek(0)` returns to the start.)
 :::
 
 :::step{type=example title="Worked example: the night shift's list"}
@@ -179,8 +183,8 @@ Add `POST /items/{item_id}/photo`, which takes an uploaded file in the field `ph
 - an unknown item gives **404**;
 - anything but `image/jpeg` or `image/png` gives **415** (`PHOTO_TYPES` maps them to `jpg` and `png`);
 - more than 2 MB gives **413**;
-- otherwise save the bytes as `photos/<item_id>.<ext>`, set the item's `"photo"` to that path, and give back the item's
-  id, the uploaded name, the path and the size.
+- otherwise save the bytes as `photos/<item_id>.<ext>`, with the ending from `PHOTO_TYPES`, set the item's `"photo"` to
+  that path, and give back the item's id, the uploaded name, the path and the size.
 
 This chapter's folder has a tiny photo to send, `umbrella.png`: a 16 by 16 grey square, 77 bytes. When your route works,
 send it, and look at the item afterwards:
@@ -211,8 +215,12 @@ curl -s -w "  %{http_code}\n" -F "photo=@/tmp/huge.png" localhost:8000/items/1/p
 
 Then press **Check**.
 
-Two usual slips. `def` instead of `async def`: with `await` in it, Python refuses to even load the file, `'await' outside
-async function`. And saving the file before the checks: a refused upload must not replace the photo that is there.
+Three usual slips, all tried:
+
+- `def` instead of `async def`. With `await` in it, Python refuses to even load the file: `'await' outside async function`.
+- `read()` twice, first to measure the photo and then to save it. The answer is 200 with `"size":0`, and the saved photo is
+  empty.
+- Saving before the checks. A refused upload must not replace the photo that is there.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -252,7 +260,7 @@ An upload is 5 MB, over the 2 MB limit. Which status fits?
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: checking the bytes, and where photos really live"}
+:::step{type=deep-dive title="Go deeper: checking the bytes, cookies, and where photos really live"}
 **Magic bytes.** Every PNG file starts with the same eight bytes, `89 50 4E 47 0D 0A 1A 0A` (the second to the fourth
 spell `PNG`); a JPEG starts with `FF D8 FF`. Checking `data[:8]` catches a text file renamed to `.png` and sent as
 `image/png`. Libraries like Pillow go further and actually open the image.
@@ -269,6 +277,27 @@ It counts the bytes as they come in, stops reading when there are too many, and 
 allow 3 MB here for a photo of 2 MB, because the wrapping of a multipart body counts too. Without this setting there is
 no limit at all. Many teams also let the proxy in front of the server refuse oversized bodies.
 
+**Several files, or perhaps none.** `photos: list[UploadFile]` takes every file that was sent under the name `photos`. And
+`photo: UploadFile | None = None` makes a file optional: without one, `photo` is `None`.
+
+**Cookies.** A cookie is a small text that a server gives to a browser. From then on the browser sends it along with every
+request to that server, by itself, in the header `Cookie`. FastAPI reads one with `Cookie()`, as it reads a header:
+
+```python
+@app.post("/language/{code}")
+def choose_language(code: str, response: Response):
+    response.set_cookie("language", code, httponly=True, secure=True)
+    return {"language": code}
+
+
+@app.get("/greeting")
+def greeting(language: Annotated[str, Cookie()] = "en"):
+    return {"language": language}
+```
+
+`httponly` hides the cookie from the JavaScript on the page, and `secure` sends it over HTTPS only. Both matter when a web
+page keeps its login in a cookie. The desks of Lostdesk are programs, and programs send headers.
+
 **Where photos live.** A folder on the server is fine for learning. Real services put files in object storage (such
 as Amazon S3) and keep only the address in the database, so any number of servers can share them.
 :::
@@ -278,7 +307,7 @@ You can now:
 
 - Read a header with `Header()`, knowing that `x_desk_key` means `X-Desk-Key`.
 - Read web-form fields with `Form()`, and tell a form body from a JSON body.
-- Accept an uploaded file with `UploadFile` in an `async def` route, and send one with `curl -F`.
+- Accept an uploaded file with `UploadFile` in an `async def` route, read it once, and send one with `curl -F`.
 - Check an upload's type and size (415, 413), and save it under a name you choose.
 
 :::photo{src="/lesson-images/fastapi/fa-10-sketch.webp" alt="Sketchnote: Headers, forms and files. Headers travel outside the body, like an envelope. Forms send fields; files travel as multipart parts. Flow: a header says who sends it, form fields carry text, the file part carries bytes, check type and size, save under your own name. Remember: x_desk_key reads the X-Desk-Key header; UploadFile needs async def and await read(); 415: wrong type. 413: too large; Never trust the client's file name." ai="true"}
