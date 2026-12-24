@@ -30,12 +30,33 @@ TMP = Path(tempfile.mkdtemp())
 WANTED = {t for t in os.environ.get("LABBOX_TASKS", "").split(",") if t}
 SIZES = {"access.log": 6327, "app.log": 2510}  # chapter 9: the logs that must survive the clean-up
 STARTED: list[subprocess.Popen] = []  # processes a check started; all stopped at the end
+HUGE = 5_000_000  # no file that a task reads or a script needs is nearly as big; a practice disk or a log that ran wild is
+
+
+def read_text(self, encoding=None, errors=None):
+    """Path.read_text for files that learners make: never more than HUGE, and no crash over a byte that is not text. (A file of
+    2 GB in the chapter's folder used up the memory of the check, and the learner read "Check could not finish".)"""
+    with open(self, encoding=encoding, errors=errors or "replace") as f:
+        return f.read(HUGE)
+
+
+Path.read_text = read_text
+
+
+def shown(value):
+    """expected and actual as the page shows them: a list with one entry per line, as the learner's own terminal prints it."""
+    return "\n".join(str(v) for v in value) or "(nothing)" if isinstance(value, (list, tuple)) else value
+
+
+def few(lines, n):
+    """The first n lines of a list, and three dots when there are more."""
+    return [*lines[:n], "..."] if len(lines) > n else list(lines)
 
 
 def report(task, passed, message, expected=None, actual=None):
     r = {"task": task, "passed": passed, "message": message}
     if expected is not None:
-        r["expected"], r["actual"] = expected, actual
+        r["expected"], r["actual"] = shown(expected), shown(actual)
     print("@@RESULT " + json.dumps(r), flush=True)
 
 
@@ -86,7 +107,8 @@ def first_line(err):
 
 def copy_tree(src, dst):
     """Copy a folder with its permissions. What even its owner may not read is copied as an empty file or folder with the
-    same permissions, so a script meets the same "Permission denied" here as in the learner's machine."""
+    same permissions, so a script meets the same "Permission denied" here as in the learner's machine. A huge file is copied
+    as an empty one too."""
     dst.mkdir(parents=True, exist_ok=True)
     try:
         names = sorted(p.name for p in src.iterdir())
@@ -101,7 +123,7 @@ def copy_tree(src, dst):
                 copy_tree(p, q)
             elif p.is_file():
                 try:
-                    shutil.copyfile(p, q)
+                    q.write_text("") if p.stat().st_size > HUGE else shutil.copyfile(p, q)
                 except PermissionError:
                     q.write_text("")
                 q.chmod(mode_of(p))
@@ -215,6 +237,13 @@ PDFS = {f"invoice-2026-11-{d}.pdf" for d in ("03", "07", "12", "18", "21")} | {"
 JPGS = {f"sky-{n}.jpg" for n in range(1, 5)}
 
 
+def wrong_files(want, got):
+    """In words: which files a folder still lacks, and which do not belong in it."""
+    lacks, extra = sorted(want - got), sorted(got - want)
+    return ((f" Not in it yet: {', '.join(lacks)}." if lacks else "") + (f" Does not belong there: {', '.join(extra)}." if extra else "")
+            + (" Names with spaces need quotes, or a * pattern." if any(" " in n for n in lacks) else ""))
+
+
 def tidy_folder():
     d = WS / "02-files/downloads"
     if not d.is_dir():
@@ -225,11 +254,9 @@ def tidy_folder():
     if inv is None or pho is None:
         return report("tidy_folder", False, "downloads needs two new folders, invoices and photos. mkdir makes them.")
     if inv != PDFS:
-        missing = sorted(PDFS - inv)
-        hint = " Names with spaces need quotes, or a * pattern." if "star chart.pdf" in missing else ""
-        return report("tidy_folder", False, "invoices should hold every .pdf file, and nothing else." + hint, sorted(PDFS), sorted(inv))
+        return report("tidy_folder", False, "invoices should hold every .pdf file, and nothing else." + wrong_files(PDFS, inv), sorted(PDFS), sorted(inv))
     if pho != JPGS:
-        return report("tidy_folder", False, "photos should hold every .jpg file, and nothing else.", sorted(JPGS), sorted(pho))
+        return report("tidy_folder", False, "photos should hold every .jpg file, and nothing else." + wrong_files(JPGS, pho), sorted(JPGS), sorted(pho))
     twice = sorted(p.name for p in d.iterdir() if p.is_file() and p.suffix in (".pdf", ".jpg"))
     if twice:
         return report("tidy_folder", False, "The two folders are right, and the same files still lie in downloads as well: cp makes a second copy, mv moves the file itself. "
@@ -242,7 +269,13 @@ def tidy_folder():
 
 
 def tree_of(root):
-    return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    """Every file below a folder: its size, and what is in it (of a huge file only the beginning)."""
+    tree = {}
+    for p in root.rglob("*"):
+        if p.is_file():
+            with open(p, "rb") as f:
+                tree[str(p.relative_to(root))] = (p.stat().st_size, f.read(HUGE))
+    return tree
 
 
 def backup_copy():
@@ -259,10 +292,12 @@ def backup_copy():
         return report("backup_copy", False, "targets-backup holds the copy and, inside it, a second copy called targets: cp -r ran twice. "
                       "Remove the extra one (rm -r targets-backup/targets), or remove targets-backup and copy once.")
     if a != b:
-        missing = sorted(set(a) - set(b))
-        hint = " Folders inside folders need cp -r." if any("/" in m for m in missing) else ""
-        return report("backup_copy", False, "targets-backup is not an exact copy of targets." + hint, sorted(a), sorted(b))
-    report("backup_copy", True, "An exact copy, folders inside folders included. That is cp -r.")
+        lacks, extra, changed = sorted(set(a) - set(b)), sorted(set(b) - set(a)), sorted(n for n in set(a) & set(b) if a[n] != b[n])
+        said = ((f" Not in the copy: {', '.join(lacks)}." if lacks else "") + (f" Only in the copy: {', '.join(extra)}." if extra else "")
+                + (f" Not the same inside: {', '.join(changed)}." if changed else "")
+                + (" Folders inside folders need cp -r." if any("/" in m for m in lacks) else ""))
+        return report("backup_copy", False, "targets-backup is not an exact copy of targets." + said, sorted(a), sorted(b))
+    report("backup_copy", True, "An exact copy, folders inside folders included. (cp -r copies the contents, cp -a keeps the dates as well.)")
 
 
 # ---------------------------------------------------------------- chapter 3: reading files
@@ -298,7 +333,7 @@ def last_lines():
                       "output into the file it reads. " + rebuild("03"), "600 lines", f"{len(want.splitlines())} lines")
     got = f.read_text()
     if got == want:
-        return report("last_lines", True, "The last 20 lines, exactly. tail and > together: your first saved result.")
+        return report("last_lines", True, "The last 20 lines, exactly. tail picked them, and > saved them in a file.")
     n = len(got.splitlines())
     if n != 20:
         return report("last_lines", False, f"recent.log has {n} lines; it should have the last 20 of app.log.", "20 lines", f"{n} lines")
@@ -309,6 +344,7 @@ def last_lines():
 
 BUILD_ERR = ("warning: photo crab-nebula.jpg is larger than 1 MB\nerror: tonight.html links to a missing chart orion.png\n"
              "error: about.html has no title\n")
+BUILD_OUT = ("Building target pages...", "Building sky pages...", "Packing photos...", "Build finished with 2 errors.")
 
 
 def errors_only():
@@ -321,13 +357,21 @@ def errors_only():
                       "A single > starts the file afresh.", "3 lines", f"{len(got.splitlines())} lines")
     if got == BUILD_ERR:
         return report("errors_only", True, "Only the problems, none of the progress lines. That is 2>.")
-    if "Building" in got and "error:" in got:
+    want, have = BUILD_ERR.splitlines(), got.splitlines()
+    lacks, progress = [line for line in want if line not in have], [line for line in have if line in BUILD_OUT]
+    if progress and not lacks:
         return report("errors_only", False, "errors.txt has the progress lines too. 2> sends only standard error into a file; "
                       "2>&1 joins both streams.")
-    if "Building" in got:
-        return report("errors_only", False, "errors.txt has the progress lines (standard output). The problems go to standard "
-                      "error, stream 2.")
-    report("errors_only", False, "errors.txt should hold exactly what build.sh writes to standard error.", BUILD_ERR.splitlines(), got.splitlines()[:5])
+    if progress and len(lacks) == 3:
+        return report("errors_only", False, "errors.txt has progress lines (standard output). The problems go to standard "
+                      "error, stream 2, and a plain > or | takes only stream 1.", want, few(have, 5))
+    if not got.strip():
+        return report("errors_only", False, "errors.txt is empty. The problems go to standard error, stream 2, and a plain > or | takes only stream 1.")
+    if set(have) <= {*want, *progress}:  # some of the three problems, perhaps with a progress line: somebody picked by a word
+        return report("errors_only", False, "These are not the lines of standard error." + f" Not in it: {'; '.join(lacks)}."
+                      + (f" A progress line got in: {'; '.join(progress)}" if progress else "") + " grep picks lines by a word, wherever they come from. 2> takes "
+                      "one whole stream, whatever its lines say.", want, few(have, 5))
+    report("errors_only", False, "errors.txt should hold exactly what build.sh writes to standard error.", want, few(have, 5))
 
 
 def target_list():
@@ -351,8 +395,15 @@ def target_list():
         return report("target_list", False, "Some targets appear twice. uniq only merges repeats that sit next to each other, so "
                       "sort first.")
     if set(got) == set(want):
-        return report("target_list", False, "The right targets, but not in alphabetical order.", want, got)
-    report("target_list", False, "tonight-targets.txt should list each target from targets.txt once, sorted.", want, got[:12])
+        first, then = next((x, y) for x, y in zip(got, got[1:]) if x > y)
+        return report("target_list", False, f"The right targets, each once, but not in alphabetical order: {first} stands before {then}.", want, got)
+    names = [re.sub(r"^\s*\d+\s+", "", line) for line in got]
+    if names != got and set(names) <= set(want):
+        return report("target_list", False, "The counts are still in front of the names: that is uniq -c. This list needs only the names, and uniq without -c "
+                      "leaves the numbers out.", few(want, 3), few(got, 3))
+    lacks, extra = [t for t in want if t not in got], [line for line in got if line not in want]
+    said = (f" Not in it: {', '.join(few(lacks, 3))}." if lacks else "") + (f" Not a line of targets.txt: {', '.join(few(extra, 3))}." if extra else "")
+    report("target_list", False, "tonight-targets.txt should list each target from targets.txt once, sorted." + said, want, few(got, 12))
 
 
 # ---------------------------------------------------------------- chapter 5: reading logs (the old chapter 1)
@@ -529,7 +580,17 @@ def private_key():
 
 # ---------------------------------------------------------------- chapter 8: processes
 
-HOG = "#!/bin/bash\n[ \"${1:-}\" = stubborn ] && trap '' TERM\nwhile :; do sleep 0.2; done\n"
+# A test process. It writes down what happens to it: "TERM" when the signal arrives, "saved" when it had the second that it
+# needs to put its work away. quick goes at once, slow needs that second, stubborn stays.
+HOG = """#!/bin/bash
+note() { echo "$1" >> "$NOTES"; }
+case "$1" in
+  quick) trap 'note TERM; exit 0' TERM ;;
+  slow) trap 'trap "" TERM; note TERM; sleep 1; note saved; exit 0' TERM ;;
+  stubborn) trap 'note TERM' TERM ;;
+esac
+while :; do sleep 0.2; done
+"""
 
 
 def stop_hog():
@@ -539,44 +600,73 @@ def stop_hog():
     d = TMP / "procs"
     d.mkdir(exist_ok=True)
     name = f"hog{random.randint(100, 999)}"
-    for n in (name, "keeper"):
+    near = f"{name}-monitor"  # its name contains the other one: pkill and pgrep without -x would match it too
+    for n in (name, near):
         (d / n).write_text(HOG)
         (d / n).chmod(0o755)
-    polite = subprocess.Popen([str(d / name)])
-    stubborn = subprocess.Popen([str(d / name), "stubborn"])
-    other = subprocess.Popen([str(d / "keeper")])
-    STARTED.extend([polite, stubborn, other])
+
+    def begin(n, how):
+        notes = d / f"notes-{how}-{len(STARTED)}"
+        notes.write_text("")
+        p = subprocess.Popen([str(d / n), how], env={**os.environ, "NOTES": str(notes)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        STARTED.append(p)
+        # Collect it the moment it ends, as a shell or systemd does: pgrep still finds a zombie, and stop.sh would wait for it.
+        threading.Thread(target=p.wait, daemon=True).start()
+        return p, notes
+
+    def stop(n, seconds):
+        start = time.time()
+        code, _, err = run(["bash", str(script), n], cwd=d, timeout=seconds)
+        return code, time.time() - start, err
+
+    (slow, diary), (stubborn, _), (other, _) = begin(name, "slow"), begin(name, "stubborn"), begin(near, "quick")
     time.sleep(0.5)
-    start = time.time()
-    code, out, err = run(["bash", str(script), name], cwd=d, timeout=15)
-    took = time.time() - start
-    for p in (polite, stubborn):
-        try:
-            p.wait(timeout=1)
-        except subprocess.TimeoutExpired:
-            pass
-    alive = [p for p in (polite, stubborn) if p.poll() is None]
+    code, took, err = stop(name, 15)
     if code is None:
         return report("stop_hog", False, "stop.sh did not finish in 15 seconds. Wait a few seconds, not forever.")
-    if code in (143, -15, 137, -9) and alive:
+    for p in (slow, stubborn):
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            p.wait(timeout=2)
+    alive = [p for p in (slow, stubborn) if p.poll() is None]
+    if code in (-15, -9) or (code in (143, 137) and alive):
         return report("stop_hog", False, "stop.sh stopped itself: its own command line contains the name too. pgrep -f and pkill -f "
                       "match whole command lines; pgrep -x matches the exact process name.")
     if other.poll() is not None:
-        return report("stop_hog", False, "stop.sh also stopped a process with a different name. Match the exact name only.")
-    if polite in alive and stubborn in alive:
+        return report("stop_hog", False, f"Asked to stop {name}, stop.sh also stopped {near}, a process with another name. Without -x, pkill and pgrep match "
+                      "every name that contains the word.", f"{near} still runs", f"{near} was stopped")
+    if len(alive) == 2:
         return report("stop_hog", False, "Both test processes are still running." + last_line(err))
     if stubborn in alive:
         return report("stop_hog", False, "The polite process stopped, but one that ignores TERM is still running. After the "
                       "waiting time, send KILL to whatever is left.")
-    if polite in alive:
+    if slow in alive:
         return report("stop_hog", False, "A process that would have stopped politely is still running.")
-    if took < 0.8:
-        return report("stop_hog", False, "Both stopped, but at once: nothing got the TERM signal and a moment to clean up. "
+    if "TERM" not in diary.read_text():
+        return report("stop_hog", False, "Both processes stopped, but nobody asked them first: no TERM signal arrived, so they had no chance to clean up. "
                       "Send TERM first, wait, then KILL what is left.")
-    if took > 7:
+    if "saved" not in diary.read_text() or took < 2:
+        return report("stop_hog", False, "TERM came first, but KILL followed too soon. A process may need a moment to save its work, so give them up to "
+                      "3 seconds before you send KILL.", "up to 3 seconds of waiting", f"about {took:.1f} seconds")
+    if took > 6:
         return report("stop_hog", False, "Both processes stopped, but stop.sh waits too long before it sends KILL.", "at most 3 seconds of waiting",
                       f"{took:.0f} seconds")
-    report("stop_hog", True, f"TERM first, KILL only for the stubborn one, and the process called keeper untouched ({took:.1f} s).")
+    # Twice more, where there is little or nothing to wait for.
+    quick, _ = begin(name, "quick")
+    time.sleep(0.4)
+    code, soon, _ = stop(name, 8)
+    if code is None or soon > 2.6:
+        loose = re.search(r"^[^#\n]*\bpgrep\b(?![^\n;|&]*\s-\w*x)", script.read_text(errors="replace"), re.M)
+        return report("stop_hog", False, "stop.sh stops everything, but it waits longer than needed. In the second test the only process went at once after "
+                      "TERM, and stop.sh was still waiting. " + (f"Your pgrep has no -x, so it also finds {near}, which is still running." if loose else
+                      "Ask again and again whether any are left, as wait_for.sh asks for its file, and stop as soon as none is."),
+                      "back in about a second", f"{soon:.1f} seconds")
+    code, none, _ = stop(f"none{random.randint(100, 999)}", 8)
+    if code is None or none > 2.6:
+        return report("stop_hog", False, "When no process has the name, there is nothing to stop and nothing to wait for, and stop.sh still waited.",
+                      "back at once", f"{none:.1f} seconds")
+    if quick.poll() is None or other.poll() is not None:
+        return report("stop_hog", False, f"In the second test, {name} should have stopped and {near} should still run.")
+    report("stop_hog", True, f"TERM first, a moment to save their work, and KILL only for the stubborn one. {near}, a name that only looks alike, was left alone.")
 
 
 def run_background():
@@ -640,9 +730,10 @@ def run_background():
         return report("run_background", False, "report.log does not have the report's output. Send it there with > report.log 2>&1.",
                       "Report done", log[-80:] or "(empty)")
     if "did not answer" not in log:
-        return report("run_background", False, "report.log has the results, but not the problems: the check's report also writes a warning to "
-                      "standard error (stream 2), and that went somewhere else. Send both streams into the file.",
-                      "both streams", "only stream 1")
+        return report("run_background", False, "report.log has the results, but not the problems: the warning went to standard error (stream 2), and that is not "
+                      "in the file. In your own terminal it may look right, because there nohup sends stream 2 along by itself. Without a terminal, as "
+                      "here, under cron or in a service, it does not. Write 2>&1 after the file name.",
+                      "warning: one dish did not answer", log.strip())
     report("run_background", True, "Started in the background, safe from a closed terminal, output in report.log, id in report.pid.")
 
 
@@ -655,7 +746,7 @@ def free_disk():
         return report("free_disk", False, "The folder server/var/log/app is gone from 09-disk-full. " + rebuild("09"))
     if not debug.exists():
         return report("free_disk", False, "debug.log is gone. On the real server the app still has it open, so deleting it would not free the "
-                      "space until a restart; empty it instead. Make an empty one with: touch server/var/log/app/debug.log")
+                      "space until a restart; empty it instead. Make an empty one with: touch /workspace/09-disk-full/server/var/log/app/debug.log")
     size = debug.stat().st_size
     if size > 0:
         return report("free_disk", False, "The biggest log is still full.", "debug.log: 0 bytes", f"debug.log: {size} bytes")
@@ -664,7 +755,8 @@ def free_disk():
         if not f.is_file() or f.stat().st_size != want:
             return report("free_disk", False, f"{name} was changed too, and only the runaway log should be emptied. " + rebuild("09"),
                           f"{name}: {want} bytes", f"{name}: {f.stat().st_size} bytes" if f.is_file() else f"{name} is gone")
-    report("free_disk", True, "Disk space is back, and the app can keep writing to the same file.")
+    report("free_disk", True, "debug.log is empty, and the other logs are as they were. On the real server only truncate or > does this: they keep the very file "
+           "that the app has open.")
 
 
 def fix_perms():
@@ -1070,7 +1162,7 @@ def fetch_tonight():
                 "It should hold exactly what the app sends.")
         return report("fetch_tonight", False, "tonight-fetched.json is not the JSON the app sends. " + slip, "{ ... }", text[:80] or "(an empty file)")
     if got != want:
-        return report("fetch_tonight", False, "tonight-fetched.json is JSON, but not the plan from /tonight.", str(want)[:120], str(got)[:120])
+        return report("fetch_tonight", False, "tonight-fetched.json is JSON, but not the plan from /tonight.", json.dumps(want, ensure_ascii=False)[:120], json.dumps(got, ensure_ascii=False)[:120])
     exact = text == json.dumps(want, indent=2) + "\n"
     report("fetch_tonight", True, "Fetched from the running app over HTTP" + (", on port 8080, byte for byte." if exact else ": tonight's plan, complete."))
 
@@ -1380,6 +1472,12 @@ def capstone_watch():
         now = log.read_text(errors="replace") if log.is_file() else ""
         return now[len(old):].strip().splitlines() if now.startswith(old) else None
 
+    def seen(lines):
+        """new_lines() for the learner's eyes."""
+        return "last night's line is gone" if lines is None else [line[:80] for line in lines[:3]] or "no new line"
+
+    early = (" Did the script ask /health too early? The app needs a moment to start: ask a few times, a second apart." if "health" in text.split("start.sh")[-1] else "")
+
     try:
         if start_app(d) is not None:
             return fail("Fix the app first (the task before this one): the watchdog brings it back with start.sh.")
@@ -1396,9 +1494,7 @@ def capstone_watch():
             return fail("The line of last night is gone from watchdog.log: > empties a file before it writes. >> adds at the end.", "the old line, then the new one",
                         (log.read_text(errors="replace").strip()[:120] if log.is_file() else "") or "(empty)")
         if not added:
-            slip = (" It went into app/watchdog.log instead." if (d / "app/watchdog.log").is_file() else
-                    last_line(err) if "watchdog.log" in err else
-                    " Did the script ask /health too early? The app needs a moment to start: ask a few times, a second apart." if "health" in text.split("start.sh")[-1] else "")
+            slip = " It went into app/watchdog.log instead." if (d / "app/watchdog.log").is_file() else last_line(err) if "watchdog.log" in err else early
             return fail("The app is back, but there is no new line in 15-capstone/watchdog.log." + slip, "1 new line", "no new line")
         if len(added) > 1:
             return fail("One restart, one line: watchdog.sh added more than that.", "1 new line", added[:3])
@@ -1411,7 +1507,7 @@ def capstone_watch():
         if app_pids() != before:
             return fail("The app was healthy, and watchdog.sh started it again anyway. When /health answers, it should do nothing at all.", "the same process as before", "another one")
         if new_lines() != []:
-            return fail("The app was healthy, and watchdog.sh wrote to watchdog.log all the same. When /health answers, it should do nothing at all.", "no new line", str(new_lines())[:120])
+            return fail("The app was healthy, and watchdog.sh wrote to watchdog.log all the same. When /health answers, it should do nothing at all.", "no new line", seen(new_lines()))
         # 3. The app is frozen: it runs, it holds the port, and it never answers.
         for pid in before:
             os.kill(pid, signal.SIGSTOP)
@@ -1430,7 +1526,7 @@ def capstone_watch():
             return fail("With a frozen app (it runs, it holds the port, and it never answers), watchdog.sh did not bring it back. A frozen program does not act on TERM, only on KILL; "
                         "after that the port is free for a new copy." + (bash_says(err) or ""), "/health answers", "no answer")
         if added is None or len(added) != 1:
-            return fail("The frozen app is back, but watchdog.log should have exactly one new line.", "1 new line", str(added)[:120])
+            return fail("The frozen app is back, but watchdog.log should have exactly one new line." + (early if added == [] else ""), "1 new line", seen(added))
         # 4. The app cannot come back: no line may say that it did.
         stop_app()
         log.write_text(old)

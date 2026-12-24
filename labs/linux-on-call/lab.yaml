@@ -10,7 +10,7 @@ language: bash
 track: devops
 tags: [linux, bash]
 level: beginner
-estimated_minutes: 680
+estimated_minutes: 790
 story:
   company: Tara Observatory
   character: { name: Anjali, role: "Astronomer, Tara Observatory" }
@@ -42,7 +42,7 @@ chapters:
 - id: why-linux
   title: Why Linux runs the world
   file: chapters/01-why-linux.md
-  minutes: 40
+  minutes: 45
   folder: 01-why-linux
   part: Starting out
   setup:
@@ -73,7 +73,7 @@ chapters:
 - id: files
   title: Files and folders
   file: chapters/02-files.md
-  minutes: 40
+  minutes: 50
   folder: 02-files
   setup:
   - bash
@@ -103,7 +103,7 @@ chapters:
 - id: reading-files
   title: Reading files
   file: chapters/03-reading-files.md
-  minutes: 40
+  minutes: 50
   folder: 03-reading-files
   setup:
   - bash
@@ -163,7 +163,7 @@ chapters:
 - id: 01-reading-logs
   title: Reading logs like an engineer
   file: chapters/05-logs.md
-  minutes: 50
+  minutes: 55
   folder: 05-logs
   part: Everyday tools
   tasks:
@@ -230,7 +230,7 @@ chapters:
 - id: permissions
   title: Users and permissions
   file: chapters/07-permissions.md
-  minutes: 45
+  minutes: 60
   folder: 07-permissions
   setup:
   - bash
@@ -260,7 +260,7 @@ chapters:
 - id: processes
   title: Processes and signals
   file: chapters/08-processes.md
-  minutes: 50
+  minutes: 60
   folder: 08-processes
   setup:
   - bash
@@ -272,7 +272,7 @@ chapters:
     xp: 30
     hints:
     - pkill sends a signal to processes by name; pgrep only lists them. -x matches the exact process name.
-    - Without -x, pkill -f matches whole command lines, including the line that runs your own script.
+    - Without -x, pkill also hits every name that only contains your word, like hogger-monitor. With -f it even matches whole command lines, also the one that runs your script.
     - Send TERM, check with pgrep every half second for up to 3 seconds, then send KILL to whatever is left.
     examples:
     - call: ./hogger &
@@ -290,7 +290,7 @@ chapters:
 - id: 02-disk-and-permissions
   title: Disk full, permissions wrong
   file: chapters/09-disk-full.md
-  minutes: 40
+  minutes: 60
   folder: 09-disk-full
   setup:
   - bash
@@ -381,7 +381,7 @@ chapters:
 - id: environment
   title: The environment and PATH
   file: chapters/12-environment.md
-  minutes: 40
+  minutes: 50
   folder: 12-environment
   setup:
   - bash
@@ -412,7 +412,7 @@ chapters:
 - id: networking
   title: Networking for servers
   file: chapters/13-networking.md
-  minutes: 50
+  minutes: 60
   folder: 13-networking
   part: Servers
   setup:
@@ -443,7 +443,7 @@ chapters:
 - id: services
   title: Services, logs and cron
   file: chapters/14-services.md
-  minutes: 45
+  minutes: 60
   folder: 14-services
   tasks:
   - id: unit_file

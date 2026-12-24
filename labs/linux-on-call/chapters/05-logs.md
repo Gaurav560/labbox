@@ -4,7 +4,7 @@ schools across Maharashtra use it in their science classes. This afternoon a tea
 failing for my students. Sometimes it is just very slow."
 
 The web server keeps an **access log**: one line for every request anyone made. Somewhere in its 400 lines from this
-afternoon is the answer. The questions on-call engineers ask first are always the same three: **how many requests
+afternoon is the answer. The questions on-call engineers ask first are nearly always the same three: **how many requests
 failed? who is sending the most requests? which requests were slowest?** You will answer each one, then turn each answer
 into a small script, so that next time it takes one command.
 
@@ -57,9 +57,10 @@ The **duration** is how long the server took. Anything over a second feels broke
 :::
 
 :::step{type=try title="grep: keep the lines you care about"}
-`grep` prints the lines that contain some text. It is the most used tool on any server:
+`grep` prints the lines that contain some text. You will hardly spend a day on a server without it:
 
 ```bash run
+cd /workspace/05-logs
 grep /images access.log | head -3
 ```
 
@@ -112,6 +113,39 @@ grep -E " 5[0-9]{2} " access.log | head -3
 2026-11-19T12:03:09 10.0.0.12 GET /sky 502 2841ms
 ```
 
+A few signs are enough for most days:
+
+| Sign | Means | For example |
+|---|---|---|
+| `[0-9]`, `[23]` | one character out of these | ` 50[23] ` is 502 or 503 |
+| `{2}`, `{4,}`, `+` | the piece before it exactly 2 times, 4 times or more, once or more | `[0-9]{4,}` is a number with four digits or more |
+| `(sky\|images)` | one word or the other | `/(sky\|images) ` |
+| `^`, `$` | the start of the line, the end of the line | `^2026-11-19T12:00` is the first minute of this log |
+| `.` | any one character; `\.` is a real dot | `10\.0\.1\.7` |
+
+Read this one aloud before you run it: how many lines end with a duration of a second or longer?
+
+```bash run
+grep -cE " [0-9]{4,}ms$" access.log
+```
+
+```text
+60
+```
+
+A space, four digits or more, `ms`, and then the line is over. And the pages `/sky` and `/images`, with status 502 or 503:
+
+```bash run
+grep -E "/(sky|images) 50[23] " access.log | head -2
+```
+
+```text
+2026-11-19T12:00:54 10.0.1.7 GET /sky 503 1090ms
+2026-11-19T12:03:09 10.0.0.12 GET /sky 502 2841ms
+```
+
+`^` is useful far away from logs, too: `grep -v "^#" file` shows a settings file without its comments, the lines that start with `#`.
+
 Notice the spaces around `" 404 "`: without them, a duration like `1404ms` would match too. grep looks for text, not
 for meaning. For meaning, there is a better tool.
 :::
@@ -121,6 +155,7 @@ for meaning. For meaning, there is a better tool.
 quotes, in the shape `'condition {action}'`:
 
 ```bash run
+cd /workspace/05-logs
 awk '{print $2}' access.log | head -3
 ```
 
@@ -170,9 +205,11 @@ like `/targets 200`.)
 
 :::step{type=concept title="A script is just your pipeline, saved" file="05-logs/count_5xx.sh" line="1-3"}
 Once a pipeline answers a question, save it as a **script**, so the next on-call person runs one command. A script is a
-text file of commands. Here is `count_5xx.sh`, which is waiting for your pipeline (it is open in the editor too):
+text file of commands. Here is `count_5xx.sh`, which is waiting for your pipeline. (It is open in the editor too; if you want to
+practise for a server without one, `nano count_5xx.sh` in the terminal does the same.)
 
 ```bash run
+cd /workspace/05-logs
 cat count_5xx.sh
 ```
 
@@ -196,6 +233,7 @@ Finish `count_5xx.sh`: it prints **just the number** of requests whose status is
 given as `"$1"`.
 
 ```bash run
+cd /workspace/05-logs
 bash count_5xx.sh access.log
 ```
 
@@ -231,8 +269,23 @@ awk '{print $5}' access.log | sort | uniq -c | sort -rn
      13 404
 ```
 
-In one line: 60 of 400 requests failed on the server's side (500, 502, 503), 15 percent. That alone explains the
-teacher's email.
+In one line: 60 of 400 requests failed on the server's side (500, 502, 503), 15 percent.
+
+The teacher wrote about two things, pages that fail and pages that are slow. Are those two problems, or one? Take only the requests of
+a second or longer, and count their status codes:
+
+```bash run
+grep -E " [0-9]{4,}ms$" access.log | awk '{print $5}' | sort | uniq -c
+```
+
+```text
+     21 500
+     20 502
+     19 503
+```
+
+These are the same 60 requests: every slow one failed, and every failed one was slow. That points to **one** fault, not two. It looks
+as if the server waits for something and then gives up. One line has saved you half the search.
 
 Which three pages are asked for most? Another field, the same shape, and `head -3` for the top three:
 
@@ -269,6 +322,7 @@ Finish `top_ips.sh`: it prints the **3 IP addresses with the most requests**, bu
 else (no counts). It works for any log file, given as `"$1"`.
 
 ```bash run
+cd /workspace/05-logs
 bash top_ips.sh access.log
 ```
 
@@ -298,6 +352,7 @@ at the fourth one, and there `2` comes before `m`. `-n` makes it compare numbers
 See the difference `-n` makes:
 
 ```bash run
+cd /workspace/05-logs
 sort -k6 access.log | head -3
 ```
 
@@ -325,6 +380,7 @@ Finish `slowest.sh`: it prints the **3 slowest requests** of the log file given 
 first.
 
 ```bash run
+cd /workspace/05-logs
 bash slowest.sh access.log
 ```
 
@@ -390,7 +446,8 @@ searched with a query language. Underneath, the questions are exactly the ones y
 You can now:
 
 - read a web server's access log: time, IP, method, page, status, duration, and what 2xx, 3xx, 4xx and 5xx mean;
-- filter lines with `grep` (`-c`, `-v`, `-i`, `-n`, `-E`) and fields with `awk` (`'$5 >= 500'`, `{print $2}`);
+- filter lines with `grep` (`-c`, `-v`, `-i`, `-n`, and `-E` with patterns like `" 5[0-9]{2} "` or `"^#"`) and fields with `awk`
+  (`'$5 >= 500'`, `{print $2}`);
 - rank anything with "sort, count, sort by count, take the top", and sort by a field as a number (`sort -k6 -n -r`);
 - save a pipeline as a script that reads its file from `"$1"`.
 

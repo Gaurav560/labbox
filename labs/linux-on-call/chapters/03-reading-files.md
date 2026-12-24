@@ -90,6 +90,7 @@ page.
 `wc` (word count) counts lines, words and bytes:
 
 ```bash run
+cd /workspace/03-reading-files
 wc observations.csv
 ```
 
@@ -191,7 +192,7 @@ cat -n observations.csv | head -3
 (The `|` hands the result of `cat -n` to `head -3`, which keeps three lines of it. That is a pipe, the subject of
 chapter 4.)
 
-And `sed -n "500,502p"` prints only lines 500 to 502. (`sed` can do much more; this one use is worth remembering.)
+And `sed -n "500,502p"` prints only lines 500 to 502. (`sed` can also change text: chapter 9 does that.)
 
 ```bash run
 sed -n "500,502p" observations.csv
@@ -285,6 +286,75 @@ tail (1)             - output the last part of files
 several.)
 :::
 
+:::step{type=try title="Changing a file in the terminal: nano"}
+Most of the work on a server is reading, but sooner or later you have to change a line: a setting, a note, a script. In this lab an
+editor stands beside the terminal. A real server has nothing but the terminal, so you need an editor that runs inside it. **nano** is
+the easiest one, and Ubuntu brings it along. Open a file that does not exist yet:
+
+```bash run
+cd /workspace/03-reading-files
+nano night-note.txt
+```
+
+It takes over the whole terminal, as `less` does. This is its screen (we left out the empty lines in the middle):
+
+```text
+  GNU nano 7.2                       night-note.txt
+
+                                    [ New File ]
+^G Help       ^O Write Out  ^W Where Is   ^K Cut        ^T Execute    ^C Location
+^X Exit       ^R Read File  ^\ Replace    ^U Paste      ^J Justify    ^/ Go To Line
+```
+
+The two lines at the bottom are its keys, and `^` means **Ctrl**. You need only two of them to begin. Type these lines first, with
+Enter between them; the arrow keys move you around:
+
+```text
+23:10 dish 2 stopped for wind
+00:40 dish 2 moves again
+```
+
+A star has appeared behind the file's name at the top. It means "not saved yet".
+
+1. **Ctrl+O** saves ("write out"). nano asks for the name and suggests the right one, so press Enter. It answers `[ Wrote 2 lines ]`,
+   and the star is gone.
+2. **Ctrl+X** leaves. If something is not saved, nano asks first, `Save modified buffer?`: `Y` saves it, `N` throws the change away,
+   and Ctrl+C takes you back to the text.
+
+You have your prompt again, and a file:
+
+```bash run
+cat night-note.txt
+```
+
+```text
+23:10 dish 2 stopped for wind
+00:40 dish 2 moves again
+```
+
+Three more, for the day when the file is long:
+
+| You type | It does |
+|---|---|
+| **F6**, a word, Enter | searches for the word. (The list calls it `^W`. In a browser that is a bad idea: Ctrl+W closes the whole tab.) |
+| **Ctrl+K**, then **Ctrl+U** | cuts out a line, and puts it back, here or somewhere else |
+| `nano +14 file` | opens the file at line 14, for an error message that says "line 14" |
+
+**If you land in `vi`.** Some commands open an editor for you, and on many systems that is `vi`, or `vim`. Nearly every Unix machine
+has it, experts love it, and it puzzles everybody the first time: its keys are commands, not text. (We typed `hello`. It wrote nothing
+and opened an empty line, because `o` means "open a line".) What you need to know today is the way out: press **Esc**, type `:q!` and
+press Enter. That leaves without saving. Try it once, while nothing depends on it:
+
+```bash run
+vi night-note.txt
+```
+
+(To write in it: `i`, then your text, then Esc, then `:wq` and Enter to save and leave.)
+
+**Check yourself:** nano asks `Save modified buffer?`, and you are not sure what you changed. What do you press? (`N`. The file stays
+as it was.)
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 A log file is 4 GB. Which command lets you start reading it at once?
@@ -323,8 +393,27 @@ file whose last line has no newline at the end counts one line less than you exp
 all. `wc -l` reads the whole file, but at hundreds of megabytes a second. Counting the lines of a 4 GB log takes a few
 seconds; scrolling it by hand would take a lifetime.
 
-**Compressed logs.** Old logs are often kept compressed, as `app.log.1.gz`. `zcat`, `zless` and `zgrep` read them
-without unpacking them first.
+**Compressed logs.** The lines of a log repeat themselves a lot, so it packs well. `gzip` makes a compressed file, and `-k` (keep)
+leaves the original where it is:
+
+```bash run
+cd /workspace/03-reading-files
+gzip -k app.log
+ls -lh app.log app.log.gz
+```
+
+```text
+-rw-r--r-- 1 learner learner  34K Dec 24 01:16 app.log
+-rw-r--r-- 1 learner learner 4.1K Dec 24 01:16 app.log.gz
+```
+
+An eighth of the size, and nothing is lost. Servers keep their old logs like this, as `app.log.2.gz`. You do not have to unpack such a
+file: `zless app.log.gz` opens it as `less` does, `zcat` prints it, and `zgrep` searches it. `gunzip` turns it back into the plain
+file. (Whole folders are packed with `tar`: chapter 14.) Remove the practice file:
+
+```bash run
+rm app.log.gz
+```
 :::
 
 :::step{type=recap}
@@ -333,7 +422,8 @@ You can now:
 - choose the right way to look: `cat` (short), `head` and `tail` (start and end), `less` (long, with search);
 - count lines, words and bytes with `wc`, and get just the number with `wc -l < file`;
 - read a log from the end, number lines with `cat -n`, print a range with `sed -n`, and follow it live with `tail -f`;
-- find help with `man`, `man -k` and `--help`, and read a synopsis.
+- find help with `man`, `man -k` and `--help`, and read a synopsis;
+- change a file on a machine that has only a terminal: `nano` with Ctrl+O and Ctrl+X, and the way out of `vi`, Esc and `:q!`.
 
 Next, chapter 4: pipes, the idea that makes Linux's small tools add up to big ones.
 

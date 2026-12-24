@@ -31,8 +31,9 @@ You control it with `systemctl`:
 |---|---|
 | `systemctl status tara` | is it running? since when? its last log lines |
 | `systemctl start tara` / `stop` / `restart` | start, stop or restart it now |
-| `systemctl enable tara` | start it at every boot (`disable` undoes it) |
+| `systemctl enable tara` | start it at every boot (`disable` undoes it; `enable --now` also starts it at once) |
 | `systemctl daemon-reload` | read changed unit files again |
+| `systemctl --failed` | which services have failed? |
 | `journalctl -u tara` | its logs (`-f` to follow, `--since "1 hour ago"`) |
 
 **One honest word before you try them.** This lab's machine is a **container**, a lightweight box inside a bigger server, and
@@ -72,11 +73,53 @@ its last log lines):
 Read three lines of it: `Loaded` says `enabled`, so it starts at every boot. `Active` says `active (running)`, and since when.
 `Main PID` is its process. The others are details: how much memory and processor time it used, and `Invocation`, a number for
 this one run of the service (a server with an older systemd, like Ubuntu 24.04, does not show that line).
+
+**What happens at a boot.** After a strange night, one question comes before all others: did the machine restart? `uptime -s`
+prints when it last started:
+
+```bash run
+uptime -s
+```
+
+```text
+2026-12-21 14:17:24
+```
+
+(Here that is the computer around your lab machine, so you see another date.) A restart that nobody expected explains a lot at
+once: programs that are gone, a disk that is not mounted, a service that somebody started by hand and never enabled.
+
+From the power button to PID 1, others have their turn first:
+
+1. The **firmware** (UEFI, on older machines BIOS) is a program inside the computer itself. It wakes the hardware and looks for a
+   disk to start from.
+2. The **boot loader** on that disk, on Ubuntu **GRUB**, loads the kernel from `/boot`. Its menu also offers an older kernel, if a
+   new one makes trouble.
+3. The **kernel** starts, with the help of the **initrd**, a small packed file system with the drivers it needs to find the real
+   disk.
+4. The kernel starts `/sbin/init` as PID 1. On a server with Ubuntu 24.04, that is only another name for systemd, a symbolic link
+   (chapter 2): `/sbin/init -> ../lib/systemd/systemd`. systemd then starts every service that is enabled.
+
+(In this lab's machine, `/boot` is an empty folder. A container has no kernel of its own: it uses the one of the computer around it.)
+
+**When the machine does not come back.** Go to its console: the screen, or for a cloud server the serial console on the provider's
+website. Three things are worth knowing there:
+
+- A bad line in `/etc/fstab` (chapter 9) stops the boot in **emergency mode**: a shell for root, and nothing else. Repair the line,
+  then `reboot`.
+- In GRUB's menu, `e` lets you add words to the kernel's line. `systemd.unit=rescue.target` starts **rescue mode**: a shell for root
+  with the disks mounted, and almost no services. (A **target** is a state that systemd brings the machine to. The normal one comes
+  in the next step.)
+- Once it runs again, `journalctl -b -1` shows the journal of the boot before this one, up to its last line.
+
+If there is no way in at all, the disk can still be attached to another server, mounted there, and repaired.
+
+**Check yourself:** since the restart last night one service is missing, and everything else runs. Where do you look? (`systemctl status`
+with its name. The line `Loaded` says whether it is `enabled`, and the line `Active` says whether it was started and failed.)
 :::
 
 :::step{type=example title="Worked example: reading a real unit file"}
 A service is described by a **unit file**, a small text file with sections in square brackets and `Key=value` lines.
-This is the real unit of the cron service on the same computer, `/usr/lib/systemd/system/cron.service`:
+This is the real unit of the cron service on the Ubuntu 26.04 computer from above, `/usr/lib/systemd/system/cron.service`:
 
 ```text
 [Unit]
@@ -114,6 +157,162 @@ Three keys this one does not need but an app does, all in `[Service]`:
 Your own units go in `/etc/systemd/system/`.
 :::
 
+:::step{type=example title="From a start script to a unit" file="14-services/wind.service" line="2"}
+Before systemd, a small start script often kept a program running, and you still meet such scripts on real servers. The
+observatory has one for its wind monitor. `wind.sh` writes the wind speed at the dishes every two seconds (a stand-in for the
+real sensor: the numbers are made up), and `start-wind.sh` starts it:
+
+```bash run
+cd /workspace/14-services
+tail -n 4 start-wind.sh
+```
+
+```text
+cd /workspace/14-services
+export STATION=dish-1
+nohup /usr/bin/bash wind.sh >> wind.log 2>&1 &
+echo $! > wind.pid
+```
+
+You know every part of it: `export` from chapter 12, and `nohup`, `&` and `$!` from chapter 8. Start it once, and read its log
+after a few seconds:
+
+```bash run
+bash start-wind.sh
+sleep 5
+tail -n 2 wind.log
+```
+
+```text
+dish-1: wind 25 km/h
+dish-1: wind 15 km/h
+```
+
+It works, until something happens to it. Here `kill` plays the crash at 3 a.m. The last line tidies up:
+
+```bash run
+kill $(cat wind.pid)
+sleep 5
+pgrep -af wind.sh
+tail -n 2 wind.log
+rm wind.log wind.pid
+```
+
+```text
+dish-1: wind 25 km/h
+dish-1: wind 15 km/h
+```
+
+`pgrep` found nothing, and the log stands still. Nobody starts the monitor again, and after a reboot nobody would either.
+
+**The same job as a unit.** `wind.service`, open in the editor, describes the same program for the real server, where its folder
+is `/srv/wind`. This prints it without its comment line:
+
+```bash run
+grep -v "^#" wind.service
+```
+
+```text
+[Unit]
+Description=Wind speed at the dishes
+
+[Service]
+User=wind
+WorkingDirectory=/srv/wind
+Environment=STATION=dish-1
+ExecStart=/usr/bin/bash /srv/wind/wind.sh
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Read the two side by side:
+
+| In the start script | In the unit |
+|---|---|
+| `cd ...` | `WorkingDirectory=/srv/wind` |
+| `export STATION=dish-1` | `Environment=STATION=dish-1` |
+| `/usr/bin/bash wind.sh` | `ExecStart=/usr/bin/bash /srv/wind/wind.sh`, with the whole path |
+| `nohup` and `&` | not needed: systemd starts the program, so there is no terminal that could close |
+| `>> wind.log 2>&1` | not needed: both streams go into the journal |
+| `echo $! > wind.pid` | not needed: systemd knows the PID |
+| nothing | `User=wind`: an account of its own, with few rights |
+| nothing | `Restart=on-failure`: back again after a crash |
+| nothing | `WantedBy=multi-user.target`: started at every boot, once it is enabled |
+
+`ExecStart` looks like a line for the shell, but no shell reads it. `>>`, `|` and `&` mean nothing there. A command that needs them
+goes into a script, and `ExecStart` starts the script.
+
+**On a real server.** From here on it needs systemd and `sudo`, so it is for a server of your own. Everything below was run on a
+practice server with Ubuntu 24.04, named `tara`:
+
+```other-machine
+$ sudo adduser --system --group --home /srv/wind wind
+$ sudo cp wind.sh /srv/wind/
+$ sudo cp wind.service /etc/systemd/system/
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable --now wind
+Created symlink /etc/systemd/system/multi-user.target.wants/wind.service → /etc/systemd/system/wind.service.
+$ systemctl status wind --no-pager
+● wind.service - Wind speed at the dishes
+     Loaded: loaded (/etc/systemd/system/wind.service; enabled; preset: enabled)
+     Active: active (running) since Thu 2026-12-24 00:02:10 UTC; 5s ago
+   Main PID: 2461 (bash)
+      Tasks: 2 (limit: 1107)
+     Memory: 620.0K (peak: 948.0K)
+        CPU: 11ms
+     CGroup: /system.slice/wind.service
+             ├─2461 /usr/bin/bash /srv/wind/wind.sh
+             └─2464 sleep 2
+
+Dec 24 00:02:10 tara systemd[1]: Started wind.service - Wind speed at the dishes.
+Dec 24 00:02:10 tara bash[2461]: dish-1: wind 23 km/h
+Dec 24 00:02:12 tara bash[2461]: dish-1: wind 14 km/h
+Dec 24 00:02:14 tara bash[2461]: dish-1: wind 20 km/h
+```
+
+`adduser --system` makes an account that only this service uses, and that nobody can sign in with (we left out its messages).
+`enable --now` shows what "enabled" really is: a symbolic link (chapter 2), in the folder of all that `multi-user.target` wants.
+And below the facts, `status` shows the last lines that the program wrote.
+
+Now the same crash, with the signal that no program can refuse, and the journal three seconds later (the last six of its twelve
+lines):
+
+```other-machine
+$ sudo systemctl kill --signal=KILL wind
+$ journalctl -u wind -n 12 --no-pager
+Dec 24 00:02:15 tara systemd[1]: wind.service: Main process exited, code=killed, status=9/KILL
+Dec 24 00:02:15 tara systemd[1]: wind.service: Failed with result 'signal'.
+Dec 24 00:02:16 tara systemd[1]: wind.service: Scheduled restart job, restart counter is at 1.
+Dec 24 00:02:16 tara systemd[1]: Started wind.service - Wind speed at the dishes.
+Dec 24 00:02:16 tara bash[2470]: dish-1: wind 12 km/h
+Dec 24 00:02:18 tara bash[2470]: dish-1: wind 30 km/h
+```
+
+Gone at 00:02:15, back at 00:02:16 with a new PID, and nobody had to wake up.
+
+**When a service does not start.** Here the path in `ExecStart` had a typing mistake, `wnd.sh`. `restart` says nothing about it,
+and even its exit code is 0. So look at `status` after every start, and at the journal for the reason. (The lines that say the
+same again are left out.)
+
+```other-machine
+$ sudo systemctl restart wind; echo "exit $?"
+exit 0
+$ systemctl status wind --no-pager
+× wind.service - Wind speed at the dishes
+     Active: failed (Result: exit-code) since Thu 2026-12-24 00:04:49 UTC; 3s ago
+    Process: 2836 ExecStart=/usr/bin/bash /srv/wind/wnd.sh (code=exited, status=127)
+$ journalctl -u wind -n 14 --no-pager
+Dec 24 00:04:48 tara bash[2836]: /usr/bin/bash: /srv/wind/wnd.sh: No such file or directory
+Dec 24 00:04:49 tara systemd[1]: wind.service: Scheduled restart job, restart counter is at 4.
+Dec 24 00:04:49 tara systemd[1]: wind.service: Start request repeated too quickly.
+```
+
+systemd tried again and again, without a pause. After five starts within ten seconds it gives up: that is the last line. Repair the
+unit file, run `sudo systemctl daemon-reload`, wait ten seconds, `restart`, and look at `status` again.
+:::
+
 :::step{type=task task=unit_file title="Your turn: tara.service" file="14-services/tara.service" line="2"}
 Write `tara.service` in `/workspace/14-services`, for the observatory's app on the real server:
 
@@ -126,8 +325,8 @@ Write `tara.service` in `/workspace/14-services`, for the observatory's app on t
 | [Service] | restart it when it fails |
 | [Install] | wanted by `multi-user.target` |
 
-Three sections and eight `Key=value` lines, each on a line of its own. The names of the keys are all in the step before this one:
-look which key says what the table asks for. The comment line at the top may stay. Press **Check**.
+Three sections and eight `Key=value` lines, each on a line of its own. The names of the keys are all in the two steps before this
+one: look which key says what the table asks for. The comment line at the top may stay. Press **Check**.
 
 The usual slips, each one tried against the check:
 
@@ -222,6 +421,75 @@ The usual slips, each one tried against the check:
 - A first try that is still there above the right line. cron would run the job on both schedules.
 :::
 
+:::step{type=example title="Worked example: the backup that cron runs"}
+Your crontab calls `/srv/tara/backup.sh` every night. What does such a script do? Do its work by hand once, with this chapter's
+folder.
+
+**Pack.** `tar` packs a whole folder into one file, an **archive**, and lists what is inside:
+
+```bash run
+cd /workspace/14-services
+tar czf /tmp/services.tar.gz -C /workspace 14-services
+ls -lh /tmp/services.tar.gz
+tar tzf /tmp/services.tar.gz
+```
+
+```text
+-rw-r--r-- 1 learner learner 1001 Dec 24 00:59 /tmp/services.tar.gz
+14-services/
+14-services/wind.sh
+14-services/wind.service
+14-services/crontab.txt
+14-services/tara.service
+14-services/start-wind.sh
+```
+
+(Your size and the order of the names may be a little different.) The letters say what to do:
+
+| Letter | Means |
+|---|---|
+| `c` | create an archive |
+| `t` | list what is inside |
+| `x` | extract: unpack it |
+| `z` | with gzip compression, so the name ends in `.tar.gz` or `.tgz` |
+| `f` | the name of the archive comes next |
+
+`-C /workspace` says where to start from, so that the names inside stay short. An archive also keeps the date and the permissions
+of every file, like `cp -a` in chapter 2.
+
+**Restore.** A backup nobody has ever restored is only a hope. So test it: unpack it somewhere else, and compare.
+
+```bash run
+mkdir -p /tmp/restore
+tar xzf /tmp/services.tar.gz -C /tmp/restore
+diff -r /workspace/14-services /tmp/restore/14-services && echo "the same"
+```
+
+```text
+the same
+```
+
+`diff -r` compares two folders, file by file, and prints every difference. It found none.
+
+**Put it in a script.** One archive a day with the date in its name, a second copy on another machine, and nothing older than two
+weeks:
+
+```bash
+#!/usr/bin/env bash
+# backup.sh: last night's data, packed and copied away
+set -euo pipefail
+tar czf "/backup/data-$(date +%F).tar.gz" -C /srv/tara data
+rsync -a /backup/ tara@vault.example.org:tara/
+find /backup -name 'data-*.tar.gz' -mtime +14 -delete
+```
+
+- `date +%F` prints the date as `2026-12-24`, so the archives sort by age. If you ever write it directly in a crontab line, make it
+  `\%F`: cron turns a bare `%` into a new line.
+- `rsync` (chapter 13) copies what is new to another machine. A copy on the same disk dies with the disk.
+- `find ... -delete` (chapter 6) comes last on purpose. In strict mode (chapter 10), a `tar` or `rsync` that fails ends the script
+  there, and the old archives stay.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 A script works when you run it by hand, but fails from cron with "command not found". What is the most likely cause?
@@ -248,7 +516,7 @@ when a unit changed on disk and was not reloaded.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: timers, backups with tar, and how init came to be"}
+:::step{type=deep-dive title="Go deeper: timers, and how init came to be"}
 **systemd timers** are the modern alternative to cron: a `.timer` unit next to a `.service` unit. Ubuntu itself uses
 them, for example to download package lists twice a day. This is its `apt-daily.timer`:
 
@@ -268,43 +536,19 @@ WantedBy=timers.target
 `Persistent=true` runs a missed job after the machine was off; `RandomizedDelaySec` spreads millions of machines over
 twelve hours, so they do not all hit the download servers at once. `systemctl list-timers` shows them all.
 
-**What a backup job usually does.** `tar` packs a folder into one compressed file. `-C` says where to start from, so that the
-names inside stay short:
-
-```bash run
-tar czf /tmp/services.tar.gz -C /workspace 14-services
-ls -lh /tmp/services.tar.gz
-tar tzf /tmp/services.tar.gz
-```
-
-```text
--rw-r--r-- 1 learner learner 428 Dec 23 21:39 /tmp/services.tar.gz
-14-services/
-14-services/crontab.txt
-14-services/tara.service
-```
-
-`c` create, `z` compress, `f` the file name; `t` lists what is inside, and `x` unpacks. A real backup job adds the
-date to the name (`$(date +%F)`; directly in a crontab line, a `%` must be written `\%`), copies the file to another machine,
-and deletes copies older than a few weeks.
-
-And a backup nobody has ever restored is only a hope. Test it: unpack it somewhere else, and compare.
-
-```bash run
-mkdir -p /tmp/restore
-tar xzf /tmp/services.tar.gz -C /tmp/restore
-diff -r /workspace/14-services /tmp/restore/14-services && echo "the same"
-```
-
-```text
-the same
-```
-
 **A short history of init.** Unix's first program, `init`, ran a list of shell scripts at boot, one after the other.
 As servers grew, booting got slow and services had no one to restart them. **Upstart** (Ubuntu, 2006) and **systemd**
 (Lennart Poettering and Kay Sievers, 2010) started services in parallel and watched over them. By 2015 most big
-distributions had moved to systemd. `cron` itself dates from Unix in the 1970s; the one on Ubuntu and Debian goes back to the
-version that Paul Vixie first released in 1987.
+distributions had moved to systemd. `systemd-analyze` says how long a boot took. On the practice server:
+
+```other-machine
+$ systemd-analyze
+Startup finished in 3.026s (kernel) + 22.112s (userspace) = 25.139s 
+graphical.target reached after 21.729s in userspace.
+```
+
+`cron` itself dates from Unix in the 1970s; the one on Ubuntu and Debian goes back to the version that Paul Vixie first released in
+1987.
 :::
 
 :::step{type=recap}
@@ -312,10 +556,12 @@ You can now:
 
 - explain what systemd does as PID 1, and use `systemctl` (`status`, `start`, `stop`, `restart`, `enable`,
   `daemon-reload`) and `journalctl -u`;
+- say what happens when a machine boots, see with `uptime -s` when it last did, and find a way in when it does not come back;
 - read and write a unit file: `[Unit]`, `[Service]` with `ExecStart`, `User`, `WorkingDirectory`, `Environment`,
-  `Restart`, and `[Install]`;
+  `Restart`, and `[Install]`, and say which line of an old start script it replaces;
+- find out why a service did not start: `systemctl status` first, then its journal;
 - read and write crontab lines, with `*`, lists, ranges and `*/N`, and remember that a job starts at home, without your PATH;
-- know where timers and `tar` backups fit in.
+- pack a folder with `tar`, list it, unpack it somewhere else, and prove with `diff -r` that a backup can be restored.
 
 Next, chapter 15, the capstone: the observatory's app is down on the night of an eclipse, and you are on call.
 

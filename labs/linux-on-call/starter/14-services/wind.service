@@ -1,0 +1,13 @@
+# wind.service: the systemd unit for the wind monitor on the real server. An example to read (chapter 14). Nothing to change here.
+[Unit]
+Description=Wind speed at the dishes
+
+[Service]
+User=wind
+WorkingDirectory=/srv/wind
+Environment=STATION=dish-1
+ExecStart=/usr/bin/bash /srv/wind/wind.sh
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

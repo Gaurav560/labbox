@@ -3,9 +3,9 @@ Two worries from Anjali this morning. The server's disk is filling up faster tha
 know which files are big. And an auditor from the university asked a sharp question: "Is any password written in plain
 text anywhere on your server?" Anjali thinks not. The previous engineer, who left in 2024, may have thought differently.
 
-The server has thousands of folders. Opening them one by one is not a plan. Linux has two search tools that every
-engineer uses daily: **find**, which searches for **files** by their name, size, age or type, and **grep -r**, which
-searches **inside** files for a piece of text.
+The server has thousands of folders. Opening them one by one is not a plan. Linux has two search tools for this, and you will
+use both for years: **find**, which searches for **files** by their name, size, age or type, and **grep -r**, which searches
+**inside** files for a piece of text.
 
 Before computers, libraries kept a card for every book in drawers like these, sorted so that any book could be found in
 a minute among millions. `find` and `grep` are those drawers for a server, except that you never have to fill them in.
@@ -108,6 +108,7 @@ Before hunting single files, see which folders are heavy. `du` (disk usage) with
 (human sizes):
 
 ```bash run
+cd /workspace/06-finding
 du -sh server/*
 ```
 
@@ -120,9 +121,10 @@ du -sh server/*
 1.6M	server/static
 ```
 
-`backups`, `logs` and `static` hold almost everything. On a real server you would run `du -sh /*` first, then go down
-into the biggest folder, then the biggest one inside that, and so on: a few steps from "the disk is full" to the exact
-file. Chapter 9 does exactly that, on a disk that really is full.
+`backups`, `logs` and `static` hold most of it. On a real server you would begin at the top, with `sudo du -sh /*`. (`sudo` runs a
+command with the administrator's rights, because many folders there are closed to a normal user: chapter 7.) Then go down into the
+biggest folder, then the biggest one inside that, and so on: a few steps from "the disk is full" to the exact file. Chapter 9 does
+exactly that, on a disk that really is full.
 :::
 
 :::step{type=task task=find_big title="Your turn: the big files"}
@@ -141,6 +143,7 @@ file.
 instead of a file:
 
 ```bash run
+cd /workspace/06-finding
 grep -r PORT server
 ```
 
@@ -217,8 +220,9 @@ added a file called `old main.py` and ran the same line. It ended with
 trouble, because `find` hands over each path in one piece. With `xargs`, use the safe pair
 `find ... -print0 | xargs -0 ...`: it puts a character between the names that no file name can contain.
 
-The pattern is the same as with pipes: one tool finds, another acts. On a real server, `find /var/log -name "*.log"
--mtime +30 -delete` is a classic: delete logs older than a month. **Run it without `-delete` first** and read the list.
+The pattern is the same as with pipes: one tool finds, another acts. On a real server,
+`find /var/log -name "*.log" -mtime +30 -delete` is a classic: delete logs older than a month. **Run it without `-delete`
+first** and read the list.
 :::
 
 :::step{type=predict title="Guess first"}

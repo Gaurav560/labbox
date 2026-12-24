@@ -76,6 +76,7 @@ That is the system protecting itself: a normal user cannot change system setting
 `ls -l` shows the rules at the start of every line:
 
 ```bash run
+cd /workspace/07-permissions
 ls -l
 ```
 
@@ -275,10 +276,10 @@ hi
 :::
 
 :::step{type=task task=private_key title="Your turn: lock the deploy key"}
-In `/workspace/07-permissions/keys`:
+The key is `keys/deploy-key.pem` in `/workspace/07-permissions`. Go to that folder, one level above `keys`:
 
-1. Make `deploy-key.pem` readable and writable by **you only**: nothing at all for the group or others.
-2. Make the `keys` folder yours only too: you may list it, enter it and change it; nobody else may do anything.
+1. Make `keys/deploy-key.pem` readable and writable by **you only**: nothing at all for the group or others.
+2. Make the folder `keys` yours only too: you may list it, enter it and change it; nobody else may do anything.
 
 `ls -l keys` and `ls -ld keys` should show exactly that. Press **Check**.
 
@@ -288,6 +289,134 @@ the folder. (`ls -ld` shows the folder itself instead of what is in it.)
 The usual slip, tried in this lab: giving the folder the key's number, `chmod 600 keys`. It went exactly as you have just
 seen: `ls keys` complained and still listed the two names, and `cat keys/deploy-key.pem` failed with `Permission denied`,
 even for you. Check tells you that the folder needs `x` as well.
+:::
+
+:::step{type=concept title="Several people on one server: accounts, groups and sudo"}
+So far the rules knew you and "the others". Next month two students come to work on Tara's server. Both must save their captures in one
+folder, and a guest may not even look into it. That is what accounts and groups are for.
+
+**Who is there already?** Every line of `/etc/passwd` is a user:
+
+```bash run
+wc -l /etc/passwd
+grep -v nologin /etc/passwd
+```
+
+```text
+19 /etc/passwd
+root:x:0:0:root:/root:/bin/bash
+sync:x:4:65534:sync:/bin:/bin/sync
+learner:x:1000:1000:Ubuntu:/home/learner:/bin/bash
+```
+
+Nineteen users, and only one of them, `learner`, is a person at a keyboard. Sixteen have `nologin` in the place of a shell, so nobody
+can sign in as them. They are for **services**. A web server runs as `www-data`, for example: whoever breaks into it has the rights
+of `www-data`, and not those of root.
+
+**And the groups?** They stand in `/etc/group`: name, `x`, number, members.
+
+```bash run
+grep -E '^(sudo|learner)' /etc/group
+```
+
+```text
+sudo:x:27:
+learner:x:1000:
+```
+
+On Ubuntu, the members of the group `sudo` may use `sudo`. Here it has none. (Your own group looks empty too, because you belong to it
+through your line in `/etc/passwd`.) Try to add somebody:
+
+```bash run
+useradd ravi
+```
+
+```text
+useradd: Permission denied.
+useradd: cannot lock /etc/passwd; try again later.
+```
+
+A new user changes the system for everybody, so it needs root. **The rest is for a server of your own.** We ran it on a practice
+server, signed in as a member of the group `sudo`. (From here to the end of the course, a box with the word `other-machine` at its top
+was run somewhere else, not in this lab machine. Read it, and try it on a machine of your own.)
+
+**1. An account.** `adduser` asks for a password and a name, and makes the home folder:
+
+```other-machine
+$ sudo adduser ravi
+...
+$ id ravi
+uid=1001(ravi) gid=1001(ravi) groups=1001(ravi),100(users)
+```
+
+**2. A group for the work**, and Ravi in it:
+
+```other-machine
+$ sudo groupadd astronomers
+$ sudo usermod -aG astronomers ravi
+$ id ravi
+uid=1001(ravi) gid=1001(ravi) groups=1001(ravi),100(users),1002(astronomers)
+```
+
+`-aG` means "add to this group". Never forget the `a`: `-G` alone **replaces** the whole list, and it is easy to throw yourself out of
+the group `sudo` that way. A new group counts from the next time the user signs in.
+
+**3. The folder that they share:**
+
+```other-machine
+$ sudo mkdir /srv/captures
+$ sudo chgrp astronomers /srv/captures
+$ sudo chmod 2770 /srv/captures
+$ ls -ld /srv/captures
+drwxrws--- 2 root astronomers 4096 Dec 24 00:41 /srv/captures
+```
+
+`chgrp` gives the folder to the group. (`chown ravi:astronomers` changes owner and group in one go. Only root may set a new owner.
+Otherwise anybody could give files away, or take yours.) `770` you know: the owner and the group do everything, the others nothing. The
+`2` in front is new. It is the **setgid** bit, the `s` in the listing, and it means: whatever is made in here belongs to the
+**folder's** group. Ravi saves a file, and look at its group:
+
+```other-machine
+$ ls -l /srv/captures
+-rw-rw-r-- 1 ravi astronomers 0 Dec 24 00:43 night-1.csv
+```
+
+Without the `2` it would belong to Ravi's private group `ravi`, and the other student could not change it. And everybody else, even the
+administrator without `sudo`:
+
+```other-machine
+$ ls /srv/captures
+ls: cannot open directory '/srv/captures': Permission denied
+```
+
+**4. Who may use `sudo`?** Ravi tries to look into root's home, with his own password:
+
+```other-machine
+$ sudo ls /root
+[sudo] password for ravi:
+ravi is not in the sudoers file.
+```
+
+The attempt is in the log, `/var/log/auth.log`:
+
+```text
+2026-12-24T00:43:09.503730+00:00 tara sudo:     ravi : user NOT in sudoers ; TTY=pts/5 ; PWD=/home/ravi ; USER=root ; COMMAND=/usr/bin/ls /root
+```
+
+`sudo usermod -aG sudo ravi` would give him **all** of root's rights. He seldom needs that. If he must restart one service at night, a
+rule in the folder `/etc/sudoers.d` can allow exactly this one command:
+
+```text
+ravi ALL=(root) /usr/bin/systemctl restart tara
+```
+
+Read it as: Ravi may, on all machines that have this file, as root, run this command and no other. Always write such a file with
+`sudo visudo -f /etc/sudoers.d/ravi`. `visudo` opens an editor and checks the rule before it saves. (We put a broken rule in by hand:
+`sudo` skipped it and complained at every call. Versions before 1.9.3 did not work at all any more.) `sudo -l` shows you what you may
+do with `sudo`.
+
+**Check yourself:** why is `chmod 777 /srv/captures` a bad way to let two students share a folder? (It lets everybody in: guests, and
+every service on the machine. The group lets in exactly the two.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -316,8 +445,8 @@ the app can write there even less. Grant the one missing permission, to the one 
 :::
 
 :::step{type=deep-dive title="Go deeper: chown, umask, and the files the system protects"}
-**Changing the owner.** `chown user:group file` changes who owns a file. Only root may do it: otherwise anyone could
-give their files to someone else, or take someone else's.
+**Changing the owner.** `chown user:group file` changes who owns a file, and a normal user may not use it, not even on their own
+files:
 
 ```bash run
 cd /workspace/07-permissions
@@ -376,18 +505,71 @@ cat /etc/shadow
 cat: /etc/shadow: Permission denied
 ```
 
-**The sticky bit.** `/tmp` has mode `drwxrwxrwt`: everyone may create files there, but the `t` at the end means you may
-only delete **your own**.
+**A program with somebody else's rights.** You may change your own password, and yet only root may write into `/etc/shadow`. The
+answer is in the permissions of the program that does it:
 
-**Why ssh cares.** The `ssh` program (the tool for logging in to other servers; it is not installed on this lab
-machine) refuses to use a private key that others can read, with an error like "UNPROTECTED PRIVATE KEY FILE!".
-Many leaked keys started as one careless `644`.
+```bash run
+ls -l /usr/bin/passwd
+```
+
+```text
+-rwsr-xr-x 1 root root 64152 May 30  2024 /usr/bin/passwd
+```
+
+The `s` where the owner's `x` should be is the **setuid** bit. Whoever starts this program, it runs with the rights of its **owner**,
+root. That is powerful: a mistake in such a program makes every user root. So there are few of them, and administrators know the list
+(`-4000` finds the files with that bit):
+
+```bash run
+find / -xdev -type f -perm -4000 2> /dev/null
+```
+
+```text
+/usr/bin/newgrp
+/usr/bin/chsh
+/usr/bin/passwd
+/usr/bin/gpasswd
+/usr/bin/su
+/usr/bin/chfn
+/usr/bin/mount
+/usr/bin/umount
+```
+
+A new name in this list, or one in `/tmp`, is a reason to look closer.
+
+**The sticky bit.** `/tmp` has mode `drwxrwxrwt`: everyone may create files there, but the `t` at the end means you may
+only delete **your own**. As numbers, the three special bits stand in front of the other three digits: 4 is setuid, 2 is setgid,
+1 is sticky, so `/tmp` is `1777`.
+
+**One person more: ACLs.** Owner, group and others are three. Sometimes you need a fourth: one guest who may read one file. An access
+control list adds the guest (on a server of your own, with the package `acl`). Here the user `learner`, who is not in the group, gets
+`r`:
+
+```other-machine
+$ sudo setfacl -m u:learner:r /srv/captures/report.txt
+$ sudo ls -l /srv/captures/report.txt
+-rw-r-----+ 1 ravi astronomers 13 Dec 24 00:43 /srv/captures/report.txt
+$ sudo getfacl /srv/captures/report.txt
+user::rw-
+user:learner:r--
+group::r--
+mask::r--
+other::---
+```
+
+Remember the `+` at the end of the nine letters. It says that the letters are not the whole story, and `getfacl` shows the rest. To
+open the file, the guest needs an `x` on the folder as well, as you saw with `/tmp/locked`:
+`sudo setfacl -m u:learner:x /srv/captures`.
+
+**Why ssh cares.** `ssh`, the program with which you sign in to other servers (chapter 13), refuses to use a private key that others
+can read, with an error like "UNPROTECTED PRIVATE KEY FILE!". Many leaked keys started as one careless `644`.
 :::
 
 :::step{type=recap}
 You can now:
 
 - explain users, groups, uids and root, and why people use `sudo` instead of logging in as root;
+- set up a shared folder on a server of your own: `adduser`, `groupadd`, `usermod -aG`, `chgrp`, and mode `2770`;
 - read `rwxr-xr-x` and its number `755`, on files and on folders;
 - change permissions with `chmod` by letters (`u+x`, `go-r`) and by numbers (`644`, `755`, `600`, `700`);
 - avoid `777`, and know why `./script.sh` needs `x` while `bash script.sh` does not.

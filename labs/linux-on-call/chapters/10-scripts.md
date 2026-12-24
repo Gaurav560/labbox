@@ -41,6 +41,7 @@ A script is commands in a file, plus a few things that make it a program. First,
 with **no spaces** around the `=`. Read it back with `$`:
 
 ```bash run
+cd /workspace/10-scripts
 target=Jupiter
 echo "Tonight: $target"
 echo 'Tonight: $target'
@@ -155,22 +156,63 @@ bash: [-e: command not found
 
 The same command also goes by the name `test`: `test -e build.sh` and `[ -e build.sh ]` do exactly the same.
 
-`if` runs a block when a command succeeds. This one looks at a report in three steps:
+`if` runs a block when a command succeeds. The small script `room.sh` gets a number, how many percent of a disk are used, and
+decides between three answers:
 
-```bash
-if [ -s report.txt ]; then
-  echo "report ready"
-elif [ -e report.txt ]; then
-  echo "report is empty" >&2
+```bash run
+tail -n 9 room.sh
+```
+
+```text
+if [ "$1" -ge 95 ]; then
+  echo "nearly full: $1%" >&2
   exit 2
-else
-  echo "no report" >&2
+elif [ "$1" -ge 80 ]; then
+  echo "filling up: $1%" >&2
   exit 1
+else
+  echo "enough room: $1%"
 fi
 ```
 
-`fi`, the word `if` backwards, ends the block. Inside a script, `exit N` ends it at once with exit code N, and `>&2` sends a
-message to standard error, where problems belong.
+`elif` ("else if") asks a second question when the first answer was no, `else` takes all the rest, and `fi`, the word `if`
+backwards, ends the block. `exit N` ends the script at once with exit code N, and `>&2` sends a message to standard error, where
+problems belong. Try all three answers:
+
+```bash run
+bash room.sh 45; echo "exit $?"
+bash room.sh 85; echo "exit $?"
+bash room.sh 97; echo "exit $?"
+```
+
+```text
+enough room: 45%
+exit 0
+filling up: 85%
+exit 1
+nearly full: 97%
+exit 2
+```
+
+Only the first test that is true counts, so their order matters. With the question about 80 in front, 97 would only be "filling up".
+
+**When a script surprises you**, let bash show what it does. `bash -x` prints every command just before it runs, behind a `+`, with
+the values filled in:
+
+```bash run
+bash -x room.sh 85
+```
+
+```text
++ '[' 85 -ge 95 ']'
++ '[' 85 -ge 80 ']'
++ echo 'filling up: 85%'
+filling up: 85%
++ exit 1
+```
+
+The first question got a no, the second a yes, so the `echo` of that branch ran, and then the `exit`. Use it on your own scripts in
+the two tasks of this chapter: it answers "why did it go there?" faster than reading the code again.
 
 For one-line decisions, `&&` runs the next command only on success, and `||` only on failure:
 
@@ -240,7 +282,7 @@ It takes one line at the top, and the next step shows it. Notice that the second
 variable is missing **or empty**. Careful scripts also check a path before they delete anything under it.
 :::
 
-Bash has been the default shell of Linux since the early 1990s. Its name is a pun: the "Bourne Again SHell", a free
+Bash has been the usual shell of Linux since the early 1990s. Its name is a pun: the "Bourne Again SHell", a free
 rewrite of Stephen Bourne's 1979 Unix shell, written by Brian Fox for GNU in 1989.
 :::
 
@@ -544,6 +586,7 @@ You can now:
 
 - use variables (no spaces around `=`), double quotes, `$1`, `$#`, `"$@"`, `$(command)` and `$(( ))`;
 - test files and values with `[ ]`, and branch with `if`, `elif`, `else`, `&&` and `||`;
+- watch a script work, line by line, with `bash -x`;
 - report problems properly: a message on standard error with `>&2`, and a non-zero `exit`;
 - write in strict mode, `set -euo pipefail`, guard a required value with `${NAME:?message}`, and know the accident they
   prevent.

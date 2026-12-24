@@ -75,7 +75,9 @@ du -sh server/var/log/app/*
 ```
 
 Three steps from "the disk is full" to "it is `debug.log`". On a real server it is the same walk from `/`, just longer:
-`du -sh /* | sort -h`, then into the biggest, and again. The tool `ncdu` does the walk interactively.
+`sudo du -sh /* 2> /dev/null | sort -h`, then into the biggest, and again. (It needs `sudo`, because many folders there are closed to a
+normal user. Chapter 7 mentioned that command, and there is no `sudo` on this lab machine.) A tool called `ncdu` does the walk
+interactively. It is not installed here either; chapter 12 shows how to get such a tool onto a server of your own.
 
 What is in it?
 
@@ -139,8 +141,9 @@ sleep      49 learner    1w   REG  0,464 50000052     0 21495884 /tmp/big.log (d
 ```
 
 It is not back. The data is still there, all 50,000,052 bytes, marked `(deleted)`, held by the app with PID 43 (and by
-`sleep`, the helper it starts to wait a second). It even grows: the app keeps writing into a file nobody can see. Only when
-the program ends does the space come back:
+`sleep`, the helper it starts to wait a second). The 0 under `NLINK` counts the names that the file still has: none. It even grows:
+the app keeps writing into a file nobody can see. (You see your own programs only. On a server, type `sudo lsof +L1`, to see
+everybody's.) Only when the program ends does the space come back:
 
 ```bash run
 pkill -x tiny_app.sh
@@ -212,7 +215,7 @@ In `/workspace/09-disk-full/server/var/log/app`, one log is far bigger than the 
 (No app is running in this practice folder, so here even a wrong command would seem to work. On Tara's real server the app
 is up and holds the log open. Do it the way that is right there.)
 
-`ls -l server/var/log/app` should show `debug.log` at 0 bytes. Press **Check**.
+`ls -l /workspace/09-disk-full/server/var/log/app` should show `debug.log` at 0 bytes. Press **Check**.
 
 The usual slip, tried against the check: `rm` on the log. Check answers that it is gone, that the real app would still have
 it open (so the space would not come back until a restart), and tells you how to put an empty one back with `touch`.
@@ -233,26 +236,179 @@ PORT=8080
 
 `LOG_LEVEL=debug` is the switch someone forgot. Setting it back to `info` (and restarting the app) ends the flood.
 
-Then the long-term fix: **log rotation**. A tool called `logrotate` runs every night and, for each log, renames it
-(`app.log` becomes `app.log.1`), compresses old ones (`app.log.2.gz`), deletes the oldest, and tells the program to start
-a new file. Its rule for a log looks like this:
+You could change that word in an editor. With `sed` it is one command, and you can put it into a script or send it to ten servers.
+`s/old/new/` means substitute, on every line that contains `old`. By itself, `sed` only **prints** the result, so the first try is
+safe:
+
+```bash run
+sed 's/LOG_LEVEL=debug/LOG_LEVEL=info/' server/config/app.env
+cat server/config/app.env
+```
+
+```text
+LOG_LEVEL=info
+PORT=8080
+LOG_LEVEL=debug
+PORT=8080
+```
+
+The first two lines are what `sed` would make of the file; the last two show that the file is still the old one. The result is what we
+want, so now with `-i` (in place), which writes it into the file:
+
+```bash run
+sed -i 's/LOG_LEVEL=debug/LOG_LEVEL=info/' server/config/app.env
+cat server/config/app.env
+```
+
+```text
+LOG_LEVEL=info
+PORT=8080
+```
+
+(`-i` writes a new file and gives it the old name. For settings that is fine. For a log that a program holds open, it would be the
+trap of this chapter again.)
+
+Then the long-term fix: **log rotation**. A tool called `logrotate` runs every night. For each log it puts yesterday's lines aside
+under a numbered name, compresses the older ones, deletes the oldest, and lets the program go on with an empty log. Its rule for a
+log looks like this:
 
 ```text
 /var/log/tara/*.log {
     daily
     rotate 14
     compress
+    delaycompress
     missingok
     copytruncate
 }
 ```
 
-Daily, keep 14, compress the old ones. `copytruncate` copies the log and then empties it in place, exactly what you
-just did by hand, for programs that cannot be told to reopen their file.
+Daily, keep 14, compress the old ones, but leave the newest of them readable (`delaycompress`). `copytruncate` copies the log and then
+empties it in place, exactly what you just did by hand, for programs that cannot be told to reopen their file. `logrotate` is not
+installed in this lab machine. On a practice server with this rule we let it rotate three times, and the folder looked like this:
+
+```text
+-rw-r--r-- 1 root root  0 Dec 24 00:25 app.log
+-rw-r--r-- 1 root root 39 Dec 24 00:25 app.log.1
+-rw-r--r-- 1 root root 59 Dec 24 00:25 app.log.2.gz
+-rw-r--r-- 1 root root 59 Dec 24 00:25 app.log.3.gz
+```
+
+On Ubuntu Server it comes with the system. Your rule goes into a file in `/etc/logrotate.d/`, and `sudo logrotate -f` with the path of
+that file tries it at once.
 
 **What it costs.** Disk space itself is cheap: cloud disks cost around 8 US cents per GB a month, so even 60 GB of
 debug logs costs a few dollars. The real cost is the outage when the disk fills: lost data, failed orders, a lost night
 of observations. That is why teams alert at 80 percent full, long before 100.
+:::
+
+:::step{type=concept title="When the disk is simply too small: adding one"}
+Sometimes no log is to blame. The observatory records more every year, and one day the server needs a second disk. A new disk is an
+empty device, and nobody can save a file on it yet. Three things are missing: a **file system**, a **place in the folder tree**, and
+a note that the server reads at its next start.
+
+**Which disks are there?** `lsblk` lists them ("block devices" is the kernel's word for disks and their parts):
+
+```bash run
+lsblk -e 7 -o NAME,SIZE,TYPE
+```
+
+```text
+NAME          SIZE TYPE
+nvme0n1     931.5G disk
+├─nvme0n1p1     1G part
+└─nvme0n1p2 930.5G part
+```
+
+That is the disk of the computer that hosts this lab, so yours may look different. (`-e 7` leaves out the loop devices, which are only
+files that behave like disks, and `-o` picks the columns.) This disk is cut into two **partitions**: a small one, from which the
+computer starts, and a big one for everything else.
+
+**The file system** is the order on a disk: which data belongs to which name, who owns it, what is still free. `mkfs` (make file
+system) writes an empty one, and **erases whatever was there**. So nobody tries it on a real disk first. Practise on an ordinary file
+of 20 MB that we treat as a disk. `file`, which looks into a file, finds nothing but zero bytes in it:
+
+```bash run
+truncate -s 20M /tmp/disk.img
+file /tmp/disk.img
+```
+
+```text
+/tmp/disk.img: data
+```
+
+Now give it the file system that Ubuntu normally uses, `ext4` (`-q` keeps it quiet):
+
+```bash run
+mkfs.ext4 -q /tmp/disk.img
+file /tmp/disk.img
+rm /tmp/disk.img
+```
+
+```text
+/tmp/disk.img: Linux rev 1.0 ext4 filesystem data, UUID=288efa2d-3ee5-4f26-997f-6a1074dcbd99 (extents) (64bit) (large files) (huge files)
+```
+
+It could hold files now, and it has a number of its own, its **UUID**.
+
+**From here on it needs root**, so it is for a server of your own. Everything below was run on a practice server, which had just got
+a new disk of 2 GB:
+
+```other-machine
+$ lsblk
+NAME    MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+sda       8:0    0   12G  0 disk
+├─sda1    8:1    0   11G  0 part /
+├─sda14   8:14   0    4M  0 part
+├─sda15   8:15   0  106M  0 part /boot/efi
+└─sda16 259:0    0  913M  0 part /boot
+sdb       8:16   0    2G  0 disk
+```
+
+`sdb` has no partitions and nothing under `MOUNTPOINTS`: that is the new one. (We left out two small devices that only our practice
+server has.) It is for the recordings alone, so it can stay in one piece; "Go deeper" shows how to cut a disk. Look twice before you
+type its name, because the next command erases it:
+
+```other-machine
+$ sudo mkfs.ext4 /dev/sdb
+$ sudo mkdir /srv/nights
+$ sudo mount /dev/sdb /srv/nights
+$ df -h /srv/nights
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sdb        2.0G   24K  1.8G   1% /srv/nights
+```
+
+`mount` hangs the disk into the tree, at an empty folder. Linux has no letters for disks as Windows has: whatever you save below
+`/srv/nights` from now on lies on the new disk, and no program has to know.
+
+**The note for the next start.** A mount is forgotten when the server restarts. The list of what to mount then is `/etc/fstab`, one line
+for each disk. Ask for the UUID with `sudo blkid /dev/sdb`, and write the line with that, because the name `sdb` can change when
+another disk is added:
+
+```text
+UUID=f6a1be71-d5a6-46c3-99c7-6ff902abaa10 /srv/nights ext4 defaults,nofail 0 2
+```
+
+From left to right: which disk, which folder, which file system, the options, a field for an old backup tool (0), and the turn in
+which the disk is checked at the start (1 for the main disk, 2 for the others). The word `nofail` can save your night: without it, a
+server whose extra disk is missing does not finish starting.
+
+**Test the line while you are still signed in**, not at the next restart:
+
+```other-machine
+$ sudo systemctl daemon-reload
+$ sudo umount /srv/nights
+$ sudo mount -a
+$ df -h /srv/nights
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sdb        2.0G   24K  1.8G   1% /srv/nights
+```
+
+`mount -a` mounts everything that stands in `/etc/fstab`, just as the start does. A mistake in the line shows up now. ("Go deeper"
+has the rest of the family: disks that grow while they are in use, and swap.)
+
+**Check yourself:** you mounted a new disk by hand, and after a restart the recordings are gone. Where are they? (On the disk, and
+safe. It is not mounted, because its line in `/etc/fstab` is missing. What you see is the empty folder below.)
 :::
 
 :::step{type=concept title="The other half: permissions after a careless copy"}
@@ -267,13 +423,13 @@ ls -l server/bin server/config
 ```text
 server/bin:
 total 8
--rw-r--r-- 1 learner learner 136 Dec 23 20:03 deploy.sh
--rw-r--r-- 1 learner learner 121 Dec 23 20:03 rotate-logs.sh
+-rw-r--r-- 1 learner learner 136 Dec 24 01:14 deploy.sh
+-rw-r--r-- 1 learner learner 121 Dec 24 01:14 rotate-logs.sh
 
 server/config:
 total 8
--rw-r--r-- 1 learner learner  26 Dec 23 20:03 app.env
--rw-r--r-- 1 learner learner 105 Dec 23 20:03 secrets.env
+-rw-r--r-- 1 learner learner  25 Dec 24 01:14 app.env
+-rw-r--r-- 1 learner learner 105 Dec 24 01:14 secrets.env
 ```
 
 Two problems from chapter 7: the scripts in `bin` have no `x`, so they cannot run, and `secrets.env` can be read by
@@ -317,6 +473,7 @@ Finish `fix_perms.sh` in `/workspace/09-disk-full`. It gets a server folder as `
 Run it on the practice server, and look:
 
 ```bash run
+cd /workspace/09-disk-full
 bash fix_perms.sh server
 ls -l server/bin server/config
 ```
@@ -373,13 +530,118 @@ Filesystem       Inodes   IUsed    IFree IUse% Mounted on
 /dev/nvme0n1p2 60981248 3595741 57385507    6% /workspace
 ```
 
-**Hard links.** Two names can point at the same inode (`ln file other`). The data is freed only when the last name and
-the last open program let go, which is the same rule that made the deleted log stay.
+**Hard links.** Two names can point at the same inode. `ln` without `-s` gives a file a second name, and `ls -li` shows the number of
+the inode in front:
+
+```bash run
+echo "capture 7" > /tmp/a.txt
+ln /tmp/a.txt /tmp/b.txt
+ls -li /tmp/a.txt /tmp/b.txt
+```
+
+```text
+22813743 -rw-r--r-- 2 learner learner 10 Dec 24 00:27 /tmp/a.txt
+22813743 -rw-r--r-- 2 learner learner 10 Dec 24 00:27 /tmp/b.txt
+```
+
+One inode, and the `2` after the permissions counts its names. Delete one name, and the other still has the data:
+
+```bash run
+rm /tmp/a.txt
+ls -li /tmp/b.txt
+cat /tmp/b.txt
+rm /tmp/b.txt
+```
+
+```text
+22813743 -rw-r--r-- 1 learner learner 10 Dec 24 00:27 /tmp/b.txt
+capture 7
+```
+
+The data is freed only when the last name and the last open program let go, which is the same rule that made the deleted log stay.
+A symbolic link (chapter 2) is different: it holds only a path, and it breaks when the file behind it goes.
 
 **Space for root.** Ext4 disks keep about 5 percent for root by default, so the system and its administrator can still
 work when users have filled the disk. You can see it in the `df` line at the start of this chapter: 915 GB in all, 349
 used and 520 available leave 46 GB over, and that is the reserve. So a normal user gets "No space left on device" when
-`Avail` reaches 0, although `Used` is still smaller than `Size`.
+`Avail` reaches 0, although `Used` is still smaller than `Size`. Make a small practice disk again, and `tune2fs -l` prints its
+numbers, counted in blocks of 4 KB:
+
+```bash run
+truncate -s 20M /tmp/small.img
+mkfs.ext4 -q /tmp/small.img
+tune2fs -l /tmp/small.img | grep -E "Inode count|Block count|Reserved block count"
+rm /tmp/small.img
+```
+
+```text
+Inode count:              5120
+Block count:              5120
+Reserved block count:     256
+```
+
+256 of 5,120 blocks are 5 percent. And with 5,120 inodes, this small disk could never hold more than 5,120 files.
+
+**Cutting a disk into partitions.** A disk with one job can stay in one piece. A system disk needs separate parts: the computer starts
+from one, and works from another. `fdisk` cuts them. It is not on this lab machine, but on your own computer you can practise on an
+ordinary file, without any danger. It waits for single letters: `g` begins a new, empty table, `n` adds a partition (Enter accepts what
+it suggests, and `+500M` is a size), `p` prints the plan, `w` writes it and leaves, and `q` leaves without writing anything. After `g`
+and two times `n`, the plan for a practice file of 2 GB looked like this:
+
+```other-machine
+$ truncate -s 2G disk.img
+$ fdisk disk.img
+Command (m for help): p
+Device       Start     End Sectors  Size Type
+disk.img1     2048 1026047 1024000  500M Linux filesystem
+disk.img2  1026048 4192255 3166208  1.5G Linux filesystem
+```
+
+(We left out the questions, and the first lines of the plan.) On a real disk it is `sudo fdisk /dev/sdb`, and afterwards each part gets
+its own file system: `/dev/sdb1`, `/dev/sdb2`.
+
+**Disks that grow: LVM.** A plain disk or partition is as big as it is. With the Logical Volume Manager you put disks into a pool (a
+volume group) and take **logical volumes** out of it, which behave like partitions but can grow while they are in use. On the practice
+server, a new disk of 3 GB, `/dev/sdc`, became a pool called `sky`, with a volume of 1 GB:
+
+```other-machine
+$ sudo pvcreate /dev/sdc
+$ sudo vgcreate sky /dev/sdc
+$ sudo lvcreate -L 1G -n recordings sky
+$ sudo mkfs.ext4 -q /dev/sky/recordings
+$ sudo mkdir /srv/recordings
+$ sudo mount /dev/sky/recordings /srv/recordings
+$ df -h /srv/recordings
+Filesystem                  Size  Used Avail Use% Mounted on
+/dev/mapper/sky-recordings  974M   24K  907M   1% /srv/recordings
+```
+
+When it gets too small, one command makes it bigger, and nobody has to stop working (`-r` lets the file system grow along):
+
+```other-machine
+$ sudo lvextend -r -L +1G /dev/sky/recordings
+$ df -h /srv/recordings
+Filesystem                  Size  Used Avail Use% Mounted on
+/dev/mapper/sky-recordings  2.0G   24K  1.9G   1% /srv/recordings
+```
+
+And when the pool is empty, `sudo vgextend sky` with the name of another disk fills it up.
+
+**Swap** is a piece of disk that the kernel uses as slow, extra memory. When the memory gets short, it moves there what nobody has
+used for a while. A file can do the job, with `chmod 600`, because it may hold secrets out of any program's memory:
+
+```other-machine
+$ sudo fallocate -l 1G /swapfile
+$ sudo chmod 600 /swapfile
+$ sudo mkswap /swapfile
+$ sudo swapon /swapfile
+$ swapon --show
+NAME      TYPE  SIZE USED PRIO
+/swapfile file 1024M   0B   -2
+```
+
+It needs its line in `/etc/fstab` too: `/swapfile none swap sw 0 0`. Swap helps a server over a short peak. A server that swaps all day
+is slow, because a disk is much slower than memory, and it needs more memory.
 
 **systemd's journal.** Services managed by systemd log to the journal (`journalctl`, chapter 14), which has a size limit
 of its own (`SystemMaxUse` in `/etc/systemd/journald.conf`), so it rotates itself.
@@ -391,7 +653,9 @@ You can now:
 - find what fills a disk: `df -h` for each disk, then `du -sh * | sort -h` down the tree;
 - explain why deleting an open file does not free its space, and find such files with `lsof +L1`;
 - empty a live log safely with `truncate -s 0` (or `> file`);
-- fix the cause (the log level) and prevent it with logrotate, and fix permissions with a reusable script.
+- fix the cause (the log level), with `sed`, printing first and writing with `-i` second, and prevent it with logrotate;
+- give a new disk a file system, mount it, and write its line in `/etc/fstab`, tested with `mount -a` before the next restart;
+- fix permissions after a careless copy with a reusable script.
 
 Next, chapter 10: shell scripts that check their inputs and stop when something fails.
 

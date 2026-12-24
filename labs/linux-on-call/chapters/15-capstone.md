@@ -285,11 +285,13 @@ a line in it means something: the app fell over, at this time, and was brought b
 You now know the Linux that most engineers use every day, and the habits that make on-call nights short. Some
 directions for later:
 
-**SSH.** Real servers are reached with `ssh user@address`, using a key pair (chapter 7's private key, `600`). `scp` and
-`rsync` copy files to and from them.
+**A server of your own.** The best way to keep this knowledge is to use it: a cheap cloud server, or an old laptop with
+Ubuntu Server, and something of your own to run on it. Begin with the parts that this lab's machine could only show you:
 
-**Packages.** `apt install nginx` (Ubuntu and Debian) or `dnf install nginx` (Fedora, Red Hat) installs software with all
-it needs, and `apt upgrade` keeps it patched. Many break-ins use holes that already had a fix.
+1. sign in with a key, copy your files over, and close every door that need not be open (chapter 13);
+2. make an account for yourself that may use `sudo`, and stop signing in as root (chapter 7);
+3. bring the machine up to date with `apt`, and install what you miss (chapter 12);
+4. let systemd run your program, and let cron make a backup of it every night (chapter 14). Then restore one.
 
 **Containers.** Docker and Kubernetes run apps in boxes like this lab's machine: every Linux idea in this course
 (processes, signals, ports, environment variables, file permissions) works the same inside them.
@@ -300,9 +302,6 @@ does the log say.
 
 **Automation.** Tools like Ansible write down a server's whole setup (users, packages, permissions, services, cron jobs)
 as files, so a new server is built in minutes and every server is the same.
-
-**Your own server.** The best way to keep this knowledge is to use it: a cheap cloud server, or an old laptop with
-Ubuntu Server, and something of your own to run on it.
 :::
 
 :::step{type=recap}

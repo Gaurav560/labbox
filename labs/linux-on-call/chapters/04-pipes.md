@@ -4,7 +4,7 @@ matter; Anjali wants **only the problems**, in a file, to send to the person who
 `targets.txt` lists every target the dishes looked at last night, one line per session, with repeats; she wants a clean
 list, **each target once**, in order.
 
-There is no single Linux command for either job. There does not need to be. Linux gives you **small tools that each
+Neither job needs a program of its own. Linux gives you **small tools that each
 do one thing**, and two simple ideas for joining them: **redirection** (sending output into a file) and **pipes**
 (sending one tool's output straight into the next tool). Together they are the reason one line in a Linux terminal can
 replace a whole program.
@@ -140,13 +140,14 @@ stream 2 alone.
 :::
 
 :::step{type=concept title="Pipes: one tool's output is the next tool's input"}
-A **pipe**, written `|`, connects stdout of the command on its left to stdin of the command on its right. No file in
-between; the data flows straight through, a line at a time.
+A **pipe**, written `|`, connects stdout of the command on its left to stdin of the command on its right. There is no file in
+between. Both commands run at the same time, and the data flows straight from one into the other.
 
 This folder has its own copy of the two files of chapter 3, `app.log` and `observations.csv`. How many errors were there
 last night?
 
 ```bash run
+cd /workspace/04-pipes
 grep ERROR app.log | wc -l
 ```
 
@@ -294,8 +295,11 @@ You have every piece. One tool puts equal lines next to each other, another keep
 end of the line sends the result into the file. (One of the two can even do both jobs alone: the explanation of the last question
 names its option.)
 
-The usual slip, tried against the check: `uniq targets.txt > tonight-targets.txt` without sorting first. That keeps
-58 lines, many targets still repeated, and Check reminds you that `uniq` only merges neighbours.
+The usual slips, each one tried against the check:
+
+- `uniq targets.txt > tonight-targets.txt` without sorting first. That keeps 58 lines, many targets still repeated, and Check
+  reminds you that `uniq` only merges neighbours.
+- `uniq -c`, as in the worked example. Then a count stands in front of each name, and this list should hold only the names.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -364,6 +368,34 @@ still how Linux, and much of modern software, is built.
 
 **Speed.** In a pipeline all the commands run **at the same time**: `sort` is reading while `cut` is still cutting. On
 a machine with several processor cores, a long pipeline uses several of them at once, without you doing anything.
+
+**When a pipe keeps you waiting.** Running at the same time does not mean that each line comes through at once. Here a slow program
+prints a line, waits 3 seconds, and prints another. The last part, which chapter 11 explains, writes the time in front of each line
+when it arrives:
+
+```bash run
+(echo "ERROR one"; sleep 3; echo "ERROR two") | grep ERROR | while read -r line; do echo "$(date +%T)  $line"; done
+```
+
+```text
+00:24:13  ERROR one
+00:24:13  ERROR two
+```
+
+Both arrive together, after the 3 seconds. When `grep` writes to a terminal, it sends each line at once. Into a pipe it writes bigger
+blocks, because that is faster, so the first line had to wait inside `grep`. The option `--line-buffered` switches that off:
+
+```bash run
+(echo "ERROR one"; sleep 3; echo "ERROR two") | grep --line-buffered ERROR | while read -r line; do echo "$(date +%T)  $line"; done
+```
+
+```text
+00:24:13  ERROR one
+00:24:16  ERROR two
+```
+
+With a finished file, nobody notices the difference. With a log that is still being written (`tail -f app.log | grep ERROR | ...`), it
+explains why nothing seems to happen, although the errors are there.
 :::
 
 :::step{type=recap}

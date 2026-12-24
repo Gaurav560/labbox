@@ -494,38 +494,390 @@
    "was": "Written with other signs than the picture: '$quote' for \"$quote\", $(f#front) for ${f#front}. For someone with a screen reader that is wrong syntax.",
    "now": "Same signs as in the picture.",
    "kind": "untrue"
+  },
+  {
+   "where": "tests/check.py, chapter 2 (tidy_folder), chapter 4 (target_list, errors_only)",
+   "was": "learner report 2: HIGH, twice. The check sent lists, the platform lost the whole result, and the learner read 'Check could not finish this task'. (The platform's fault, repaired by the coordinator.)",
+   "now": "The check now sends text with one entry per line, so it reads well on the page and does not depend on the platform's repair. tidy_folder and backup_copy name the files that are missing, too many or changed. target_list says which name stands before which, which names are missing or unknown. I sent every try through the platform's own parser: none was lost.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, target_list; chapters/04-pipes.md (task)",
+   "was": "learner report 2: counts of uniq -c left in the file had no sentence of their own.",
+   "now": "'The counts of uniq -c are still in front of the names', in the check and as a slip in the lesson.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, errors_only",
+   "was": "Found with it: a file with the progress lines, an empty file, or lines picked with grep got a message that did not fit ('grep error' also catches 'Build finished with 2 errors.').",
+   "now": "Each has its own sentence.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-files.md:215",
+   "was": "learner report 2: the task said 'Check with ls downloads', and the learner stands inside downloads.",
+   "now": "The task says where to stand and uses `ls` and `ls *`.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/07 (private_key), 09 (free_disk and the text of its check), 11 (rename_photos); 05 and 09 (four task blocks)",
+   "was": "Same kind, looked for in all 31 tasks: the task named one folder and its commands stood in another (07, 09, 11), or the block began without a cd (05 three times, 09 once).",
+   "now": "One place to stand in each task, full paths where a command is read later, and a cd as the first line of each block.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-files.md",
+   "was": "learner report 2: symbolic links were explained nowhere in the course.",
+   "now": "New step 'Links: one file, reached by another name': ln -s, turning a link with ln -sf, the broken link, readlink -f, /bin and vi as real examples, all run by the learner. Chapter 1's table knows the letter l. Chapter 9 runs hard links (one inode, two names) and says how the two differ.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-files.md:101 and :335",
+   "was": "learner report 2: cp and mv write over a file without asking: only hinted at in Go deeper.",
+   "now": "Shown in the first step with a file that is lost, asked in 'Check yourself', and mv -n for scripts in Go deeper.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-files.md:18 and :296",
+   "was": "learner report 2: an 'exact copy' with cp -r has new dates; cp -a nowhere.",
+   "now": "The worked example copies one old file both ways and shows the dates. The task says that Check accepts a copy without the dates.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-files.md:40",
+   "was": "learner report 2: 'Folders need one more word.'",
+   "now": "'With folders you often need an option.'",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-pipes.md:144",
+   "was": "learner report 2: 'a line at a time' is wrong: grep writes into a pipe in blocks.",
+   "now": "The sentence is gone. Go deeper shows it with times (both lines after 3 seconds, then with --line-buffered one by one) and says when it matters.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-pipes.md:7",
+   "was": "learner report 2: 'There is no single Linux command for either job', and later sort -u does one of them.",
+   "now": "'Neither job needs a program of its own.'",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-processes.md:444, tests/check.py (run_background)",
+   "was": "learner report 2: in the learner's terminal nohup sends stream 2 along, so 'that is only stream 1' looked false.",
+   "now": "The lesson runs both cases (stream 2 a terminal, and not a terminal) and shows the line that is lost. The slip and the check's message say that Check starts the script without a terminal, as cron would, and that 2>&1 works everywhere. nohup.out is mentioned.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, stop_hog",
+   "was": "learner report 2: a stop.sh without -x passed.",
+   "now": "The bystander is now called <name>-monitor, so pkill without -x hits it, and the message says why. The same as a slip in the lesson and in hint 2.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, stop_hog",
+   "was": "learner report 2: TERM, sleep 3, KILL passed although the task says 'not longer than needed'.",
+   "now": "A second run with a process that goes at once: more than 2.6 seconds is refused, with the measured time. A third run with a name that nothing has.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, stop_hog",
+   "was": "Found while testing: a test process that had ended stayed as a zombie, and pgrep still finds zombies, so right scripts (a loop of six tries, strict mode, killall) would have been refused by the new second run.",
+   "now": "The check collects its test processes at once. 25 of 25 scripts judged rightly.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-processes.md:273",
+   "was": "learner report 2: 'KILL always works'.",
+   "now": "State D (tested with a frozen disk on a practice server: the program stayed until the disk worked again) and zombies, in the signals step, in the table and in the quiz's explanation. A zombie is made and 'killed' in Go deeper.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-processes.md:86",
+   "was": "learner report 2: the columns and state letters of ps aux were not explained.",
+   "now": "A table of the columns, and the letters R, S, T, Z, D, s and +.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-processes.md:488",
+   "was": "learner report 2: pstree prints only docker-init---sleep here.",
+   "now": "pstree -p $$ on the learner's own shell, with a pipe running, and its real output.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-processes.md (tmux, screen), 09 (ncdu, logrotate), 11 (parallel), 03 (vim); every program named in the lessons compared with the image by script",
+   "was": "learner report 2: tools named as if they were here (ncdu, logrotate). The same kind was looked for in the whole course.",
+   "now": "Each says that it is not installed, and where to get it.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, free_disk",
+   "was": "learner report 2: after rm and touch it praised 'the app can keep writing to the same file'.",
+   "now": "The PASS text says what is true: the file is empty, and on the real server only truncate or > keeps the file that the app has open.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-disk-full.md:237",
+   "was": "learner report 2: compress without delaycompress never leaves app.log.1 readable.",
+   "now": "The rule has delaycompress, and the listing after three rotations is a real one.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-environment.md:36",
+   "was": "learner report 2: SHELL is not an environment variable in this terminal.",
+   "now": "LANG is the example. SHELL became a question in 'Check yourself', with the reason.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-environment.md:332",
+   "was": "learner report 2: the danger of a folder on the PATH that others can write to.",
+   "now": "A short paragraph, also about '.'.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters 05, 06, 08, 09, 10, 12, 13",
+   "was": "Absolute claims of the same kind as 'KILL always works', looked for in all chapters: 'always the same three', 'the most used tool on any server', 'every engineer uses daily', 'The runaway always floats to the top', 'only one program can listen on a port', 'the default shell of Linux', 'always works' (whoami).",
+   "now": "Said as it is.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-scripts.md (Exit codes, tests and if)",
+   "was": "The only example of if was the task check_file with other words: the same three cases, tests and exit codes.",
+   "now": "A new script to run, room.sh (how full is a disk), with three answers and the reason why the order of the questions matters. bash -x shows which question got the yes.",
+   "kind": "task",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-capstone.md (Go deeper)",
+   "was": "SSH and packages were one sentence each, and pointed to chapter 7.",
+   "now": "A list of what to do first on a server of one's own, with the chapter for each: exactly the parts that this machine can only show.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/01-why-linux.md, Worked example: reading a dish's status",
+   "was": "Keyboard: Tab and the up arrow only.",
+   "now": "The step is longer: Tab tried on a real path (12 of 33 characters typed), a table of eight keys, history, and the warning about Ctrl+W in a browser.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-reading-files.md, NEW STEP 'Changing a file in the terminal: nano'",
+   "was": "No editor for the terminal anywhere.",
+   "now": "The learner writes, saves and reopens a file with nano, and finds the way out of vi. Tried key by key in a real terminal.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-logs.md, grep: keep the lines you care about",
+   "was": "One regular expression in the whole course.",
+   "now": "A table of the signs and three patterns to run. The worked example uses one of them to show that the slow requests and the failed ones are the same 60.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-permissions.md, NEW STEP 'Several people on one server: accounts, groups and sudo'; Go deeper",
+   "was": "No account was ever made; setuid, setgid and ACLs nowhere.",
+   "now": "/etc/passwd and /etc/group read here; adduser, groupadd, usermod -aG, a shared folder with 2770, a refused sudo and a sudoers rule from a practice server. Go deeper: setuid with the real list, the sticky bit as a number, setfacl.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-processes.md, Background jobs; Go deeper",
+   "was": "Memory, slow disks, the OOM killer and nice nowhere.",
+   "now": "Exit code 137, vmstat, free -h and nice run here; iostat and the OOM killer's line in the journal are recorded.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-disk-full.md, NEW STEP 'When the disk is simply too small: adding one'; Worked example; Go deeper",
+   "was": "No mount, fstab, mkfs, partition, LVM or swap; sed never changed a text.",
+   "now": "lsblk and mkfs on a practice file run here; mount, fstab with UUID and nofail, and mount -a from a practice server. sed 's/old/new/' printed first, then with -i. Go deeper: fdisk, LVM grown while in use, a swap file.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-environment.md, NEW STEP 'When the program is not there at all: packages and apt'",
+   "was": "One paragraph in the capstone's Go deeper.",
+   "now": "The second reason for 'command not found'. dpkg -S, apt show and the refused install run here; update, install, upgrade and remove from a practice server; security updates; whom one trusts.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-networking.md, NEW STEP 'Signing in to a server: ssh and keys'",
+   "was": "Two sentences in Go deeper of two chapters.",
+   "now": "The idea is proved here with openssl (sign, verify, and an old signature that fails for a new question). Then ssh-keygen, ssh-copy-id, ssh, scp and rsync as a real session for the learner's own computer, with a table of what lies where.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-networking.md, Addresses, ports and localhost; Worked example: JSON answers, and where a connection breaks; Go deeper",
+   "was": "No routes, no ping, no order in which to look; getent only in Go deeper.",
+   "now": "ip route, ip route get and the missing default line run here; five questions in order; refused against timed out; the handshake in tcpdump.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-networking.md, step 'Closing doors: who can reach your server'",
+   "was": "Firewalls were one paragraph in Go deeper, with the names of the tools and no rule; keys only, AppArmor and SELinux nowhere. Three of the five compared courses teach this in the main lesson.",
+   "now": "A step of the main lesson. The learner starts a second server on 127.0.0.1 and knocks at both from two addresses. ufw and sign-in with keys only are recorded on a practice server; one paragraph on AppArmor and SELinux.",
+   "kind": "moved",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-services.md, NEW STEP 'From a start script to a unit'; three new starter files",
+   "was": "No service was ever started, and journalctl never shown.",
+   "now": "The learner runs an old start script and lets it die; then the unit that replaces it, line beside line. From a practice server: enable --now, status, a crash that systemd repairs in one second, and a unit that does not start, with the reason in the journal.",
+   "kind": "new step",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-services.md, step 'Worked example: the backup that cron runs'",
+   "was": "tar stood only in Go deeper, although all five compared courses teach it.",
+   "now": "Moved into the main lesson after the crontab task: pack, list, unpack elsewhere, compare; then the script with rsync and find. Tested: when tar or rsync fails, the old archives stay.",
+   "kind": "moved",
+   "round": 2
+  },
+  {
+   "where": "chapters/14-services.md, Services and systemd",
+   "was": "Only that the kernel starts PID 1. Three of the five compared courses teach booting and rescue.",
+   "now": "The step is longer: uptime -s run here; firmware, GRUB, kernel and initrd, PID 1; emergency mode, rescue mode, journalctl -b -1.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "First Run command of 13 scenes: chapters/02-files.md (Patterns), 03 (How big is it?), 04 (Pipes), 05 (grep, awk, A script is just your pipeline, Sorting by a field), 06 (How is the space used?, grep -r), 07 (Reading rwx), 08 (Background jobs; Go deeper), 10 (Variables, quotes and arguments)",
+   "was": "A new terminal starts in /workspace, and these scenes counted on the folder of an earlier one: 'No such file or directory'. The scan of all labs named five. It knows only files in starter/, so I read the first and the later Run blocks of all scenes, and found eight more: files made by a setup script, ls -l without a name, and commands further down in the scene.",
+   "now": "Each of them begins with cd /workspace/<folder> on a line of its own. The scan prints 0.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-networking.md (Start the app; HTTP with curl; fetch_tonight; JSON answers; Closing doors)",
+   "was": "The same after a break, with the app instead of the folder: 'start it again with the first line above' fails outside the folder, and its error goes into a log file that nobody looks at. fetch_tonight pointed to the wrong step.",
+   "now": "'Run the two boxes above again', and a short note in the scenes that need the running app, with the name of the step that starts it.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, capstone_watch and fetch_tonight",
+   "was": "Found in the answer tries: a watchdog that asks /health too early got 'should have exactly one new line' and an empty Python list ([]) when the first of its two restarts happened to be fast enough. Two more messages showed Python's own way of writing a list or a dictionary.",
+   "now": "The same reason in both places ('Did the script ask /health too early? ...'), 'no new line' instead of [], and JSON as JSON.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-networking.md, outputs of ip, ip route and ss",
+   "was": "The captures of one chapter came from several machines, with different addresses.",
+   "now": "Captured again in one machine, so the address in 'Closing doors' is the one that the learner saw at the start.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-processes.md, Go deeper",
+   "was": "free -h was one sentence, dmesg not named.",
+   "now": "free -h is run and read (free against available), sudo dmesg is named beside journalctl -k.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py, every task",
+   "was": "Found in the run of all commands: a practice disk of 2 GB, left in the chapter's folder, was copied into the check's container until its memory was used up, and the learner read 'Check could not finish this task'.",
+   "now": "Files over 5 MB are copied as empty ones and read only up to 5 million characters; no task needs more. With the 2 GB file in the folder, both tasks of chapter 9 are judged again. This holds for all chapters.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-disk-full.md (listing before the task fix_perms)",
+   "was": "The new sed -i in the worked example makes app.env one byte shorter than in the listing below it.",
+   "now": "The listing was captured again.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters 07, 08, 09, 12, 13, 14 (29 blocks)",
+   "was": "Sessions from another computer had the same label, text, as the output of the learner's own machine.",
+   "now": "They carry the label other-machine, and chapter 7 says once what it means.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-reading-files.md, Go deeper",
+   "was": "Compressed logs: two sentences, no command.",
+   "now": "gzip -k on the chapter's own log (34 KB become 4.1 KB), zless, zcat, zgrep and gunzip.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "frontend diagrams linux-cron, linux-pipe, linux-for-loop, linux-ports",
+   "was": "Reported in round 1 under outside.",
+   "now": "Repaired by the coordinator (e94c7981). The lesson texts and captions around them were read again and fit.",
+   "kind": "other",
+   "round": 2
   }
  ],
  "not_fixed": [
   {
-   "where": "frontend, LinuxCron diagram (chapter 14)",
-   "what": "Its label repeats the wrong rule about the five fields, and its example is the answer to the first cron job.",
-   "why": "Outside my folder; see outside. The lesson's own text below the diagram is right."
+   "where": "chapters 7, 9, 12, 13, 14",
+   "what": "Accounts and sudo, mounting, installing with apt, ssh, a firewall and a running systemd service are taught with recorded sessions; the learner does not do them in a task.",
+   "why": "They need root, a second machine or the internet, and this machine has none of them. A task would need a machine of the learner's own (runtime sysbox, as in the Docker course) and new chapters: the owner's decision (COURSE_GAPS.md)."
   },
   {
-   "where": "chapters 13 and 15 (the report's comparison lines)",
-   "what": "Networking has no ping, routes or firewall practice, the capstone no full disk, taken port or wrong PATH.",
-   "why": "That needs new tasks or a new chapter, which the brief leaves to the owner. (No internet, no root and no iptables in this machine.)"
+   "where": "chapters 13 and 15",
+   "what": "No broken network to repair, and the capstone has no full disk, taken port or wrong PATH.",
+   "why": "That needs new tasks, which the brief leaves to the owner. Chapter 13 now has the five questions in order and shows refused against timed out."
+  },
+  {
+   "where": "chapter 13, 'Signing in to a server: ssh and keys'",
+   "what": "ssh-keygen is shown and not run.",
+   "why": "It is not in the image, and no package may be added now. The learner makes a key pair of the same kind (ed25519) with openssl, signs with it and checks the signature."
   }
  ],
  "report_was_wrong": [
   {
    "what": "15-capstone.md:56, 'the clue is not there in ls -l'",
    "evidence": "It is: on a fresh machine ls -l app shows '---------- ... tonight.json' and start.sh without an x. The crash of Check on that path was real and is repaired. The lesson now says that two of the four lines should worry the learner."
+  },
+  {
+   "what": "Second report: nothing.",
+   "evidence": "All 22 points held when I looked at them in the lesson, the check or the machine."
   }
  ],
  "outside": [
   {
-   "file": "frontend/src/lesson/Diagrams.tsx (LinuxCron, about lines 1611 to 1626), both designs",
-   "change": "Label: 'a job runs when all five fields match the clock' is not true when both day fields are filled in (then one match is enough). Suggest: 'min, hour and month must match, and the day'. Example: 30 2 * * * is the answer to the chapter's first cron job; use 15 6 * * * as in the lesson."
+   "file": "frontend/src/lesson/Diagrams.tsx (LinuxCron, LinuxPipe, LinuxForLoop, LinuxPorts)",
+   "change": "Done by the coordinator (e94c7981)."
   },
   {
-   "file": "frontend/src/lesson/Diagrams.tsx (LinuxPipe, LinuxForLoop, LinuxPorts), both designs",
-   "change": "LinuxPipe shows awk '{print $2}' ... head -3, nearly the answer to top_ips, right before that task in chapter 5: use field 4 and 'pages', as the lesson's own example does. LinuxForLoop says 'f is captures-2026-11-17.csv'; it is captures/captures-2026-11-17.csv, and the next step cuts exactly that folder off. LinuxPorts says 'Connection refused, exit code 7' for curl; this curl says 'Couldn't connect to server'."
+   "file": "frontend/src/lesson/Diagrams.tsx (LinuxSignals, step 5), both designs",
+   "change": "Low: 'The kernel ends it on the spot.' The lesson now also has the exception (state D). Suggest: 'The kernel ends it, and never asks the program. No clean-up, so KILL comes last.'"
   },
   {
    "file": "the server the lab goes live on",
-   "change": "Build labbox/linux-on-call:v2 there before the release (new in it: shellcheck, /lab/files/09-disk-full; base labbox/python:v2)."
+   "change": "Build labbox/linux-on-call:v2 there before the release (new in it since round 1: shellcheck, /lab/files/09-disk-full; base labbox/python:v2). Round 2 changed nothing in the image."
   }
  ],
  "decisions": [
@@ -533,15 +885,21 @@
   "'bash /lab/setup/NN.sh' in lessons and messages instead of 'Reset lab': it brings back one chapter and keeps the learner's other work.",
   "make_executable, find_secret and tidy_folder are now as exact as their task texts; nothing was made looser than a task text.",
   "The practice for closing a tab, cron and systemd says plainly what this machine cannot do, and shows the nearest thing that it can.",
-  "New starter files, all for examples: 04-pipes/{app.log,observations.csv}, 08-processes/wait_for.sh, 09-disk-full/tiny_app.sh, 10-scripts/{args,strict,clear_dish,clear_dish_guarded,sloppy,tidy}.sh, 11-loops/plan.txt. No id, folder or old starter file changed its name (compared with master by script)."
+  "New starter files, all for examples: 04-pipes/{app.log,observations.csv}, 08-processes/wait_for.sh, 09-disk-full/tiny_app.sh, 10-scripts/{args,strict,clear_dish,clear_dish_guarded,sloppy,tidy}.sh, 11-loops/plan.txt. No id, folder or old starter file changed its name (compared with master by script).",
+  "Round 2, steps: six new ones from the gap list (chapter 3 nano, 7 accounts and sudo, 9 a second disk, 12 packages, 13 ssh, 14 from a start script to a unit) and one from the learner's report (2 links). Two more hold what stood only in Go deeper although most compared courses teach it in the main lesson: 13 closing doors (firewall, keys only) and 14 the backup with tar. No chapter has more than 15 steps. Keyboard, regular expressions, sed, routes, network faults and how a machine boots made existing steps longer, so the new steps from the gap list stay at the six that the brief allows. Partitions, LVM, swap, vmstat and iostat, tcpdump, setuid and ACLs stand in Go deeper.",
+  "Round 2, sessions that cannot run in the lab's machine were recorded for real: on two throwaway machines with the official Ubuntu 24.04 (a virtual machine as the server, a container as the laptop; both removed), iostat and lsblk on the computer around the lab, fdisk on a practice file. Nothing was invented. They carry the label other-machine, and the lesson says each time what is only for the learner's own computer.",
+  "Round 2, no command that fills the memory for the learner to run: it would slow down other learners on the same server. The kernel's line comes from the practice server.",
+  "Round 2, minutes: chapters 1, 2, 3, 5, 7, 8, 9, 12, 13 and 14 got more (60 is the most that the app allows); the lab is now estimated at 790 minutes instead of 680.",
+  "Round 2, the check of stop_hog is stricter in two points that the task text already asked for ('that name', 'not longer than needed'). Whoever passed before keeps the task."
  ],
  "tests": {
   "validate": "✓ linux-on-call / 1 of 1 labs valid",
-  "test_lab": "✓ linux-on-call: starter fails every task, solution passes every task (15 chapters, 31 tasks: starter 0 of 31, solution 31 of 31)",
-  "cmds": "linux-on-call: 260 commands; need the real model 0; to look at 7; lost folder 1; shown output lines matched 511/577 = 89% (before the repairs: 183 commands, 408/487 = 84%). Every Check at a chapter's end passes. The tool showed 62 of 260 commands and I read them all. The 7 'to look at' and the 'lost folder' are failures the lesson means to show: cd tara/Dishes, ./hello.sh without x, writing to /dev/full, [-e build.sh], tara-status, PATH=/nothing, curl to the stopped capstone app. The other differences come from the tool or the moment: dates, process numbers, bash's job lines and aliases (it does not run an interactive shell), 200 columns, PAGER=cat, and examples shown before a task but run after its solution. After this run only sentences changed, no command.",
-  "answers_tried_by_hand": "360 answers for all 31 tasks against the real check in the lab's image, all as expected on the final files: 119 right ones in different forms pass, 241 wrong or unfinished ones are refused with a message that names the reason. Networking and the capstone also by hand on fresh learner machines: networking PASS health_check, PASS fetch_tonight; capstone refused at the start and after the first repair with a kind message (this was the crash), then PASS capstone_fix; an own watchdog brought back a stopped and a frozen app, PASS capstone_watch. man and less tried in a real terminal of 12 rows: they open in less, q leaves.",
-  "app_tests": "Fast tests of the app that load this lab (test_lessons, test_labs, test_setup_scope, test_engagement; offline, SQLite, no Docker): 56 passed.",
-  "not_run": "Browser tests and a look at the pages in a browser. No browser test names this lab."
+  "test_lab": "✓ linux-on-call: starter fails every task, solution passes every task",
+  "cmds": "linux-on-call: 322 commands; need the real model 0; to look at 9; lost folder 1; shown output lines matched 648/744 = 87% (the first repair: 260 commands, 89%). Every Check at a chapter's end passes. I read all differences: failures that the lesson means to show, and things of the tool or the moment (dates, process numbers, addresses, bash's job lines, 200 columns, PAGER=cat, no alias for ls, the finished code already in place, nobody types in nano).",
+  "scenes_in_a_new_terminal": "The coordinator's scan: linux-on-call: 0 of 95 scenes with a Run button. And run for real: 95 scenes, each in a new terminal; 306 commands; 2 with a message that the lesson does not show: the manual page of ls, which contains the words 'cannot access', and the note that nobody wrote in nano. (A control without the cd lines reports the fault in 33 of 38 commands of chapters 4 and 5.)",
+  "answers_tried_by_hand": "381 answers for all 31 tasks against the real check in the lab's image, read through the platform's own parser, all as expected: 121 right ones in different forms pass, 260 wrong or unfinished ones are refused with a message that names the reason.",
+  "app_tests": "Fast tests of the app that load this lab (test_lessons, test_labs, test_setup_scope, test_engagement; no Docker): 58 passed, 2 warnings in 33.82s.",
+  "not_run": "Browser tests and a look at the pages in a browser."
  },
  "quiz": {
   "questions": 45,

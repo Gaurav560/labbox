@@ -37,12 +37,12 @@ An **environment variable** is a name with a value, carried by a process. Some a
 
 ```bash run
 echo $HOME
-echo $SHELL
+echo $LANG
 ```
 
 ```text
 /home/learner
-/bin/bash
+C.UTF-8
 ```
 
 `printenv` (or `env`) lists them all. One of them is very long, so `cut` keeps only the first 60 characters of each line:
@@ -75,7 +75,7 @@ the program that long text opens in (chapter 3). `PS1` is your prompt, and `LS_C
 
 One you will see in many tutorials is missing here: `USER`. On a normal server it holds your user name, set by the
 program that logs you in. This lab's terminal starts bash directly, without that program, so `echo $USER` prints an empty
-line. `whoami` asks the system instead, and always works: `learner`. A useful lesson in itself: a script should not
+line. `whoami` asks the system instead, and answers here too: `learner`. A useful lesson in itself: a script should not
 depend on a variable that might not be set (chapter 10's `set -u` would stop it).
 
 The important rule: a variable you set in the shell stays **in the shell**, until you **export** it. Exported variables
@@ -126,7 +126,9 @@ Exported variables are copied from parent to child. The child gets its own copy;
 :::
 
 **Check yourself:** you set `NAME=tara` and run a script that prints `$NAME`. It prints nothing. Why? (`NAME` was not
-exported, so the script, a child process, never got a copy.)
+exported, so the script, a child process, never got a copy.) And a harder one: `echo $SHELL` prints `/bin/bash`, but `SHELL` does not
+stand in the list of `printenv` above. How can that be? (Here bash made that variable for itself and did not export it, so no child
+gets it. On a server, the program that logs you in sets it before bash starts, and there `printenv` lists it.)
 :::
 
 :::step{type=example title="Worked example: defaults"}
@@ -251,6 +253,10 @@ bash: ls: command not found
 `ls` is still on the disk. The shell just does not look there any more, and the same goes for every other command. If this ever
 happens in your own terminal, close it and open a new one: PATH is back to normal.
 
+**Only folders that nobody else can write to.** The shell runs the first match, whoever put it there. If other people may write into
+a folder on your PATH, one of them can leave a program called `ls` in it, and the next time you list a folder you run it, with your
+rights. For the same reason, never put `.`, the folder where you stand, on the PATH.
+
 **Making it stick.** A setting typed in the terminal lasts until the terminal closes. The lines of `~/.bashrc` run every
 time a new interactive bash starts, so that is where your own `export PATH=...` goes. The aliases you met in chapter 1 are
 set there too:
@@ -307,6 +313,121 @@ The usual slips, each one tried against the check:
   `bin` means the folder `/bin`, and there is no `tara-status` in there.
 - Only the new folder, without the old list behind it. Then `tara-status` works, and even `ls` is not found.
 - Spaces around the `=`. Bash answers "not a valid identifier", and nothing changes.
+:::
+
+:::step{type=concept title="When the program is not there at all: packages and apt"}
+`tara-status` was on the disk, and the shell did not look in the right folder. Often the reason is a simpler one:
+
+```bash run
+ncdu
+```
+
+```text
+bash: ncdu: command not found
+```
+
+The same words, and another cause: this program is not on the machine. (`ncdu` is the tool from chapter 9 that shows what fills a
+disk.) On Linux you seldom fetch a program from its website. You ask the **package manager**. A **package** is a program with all
+that belongs to it: its manual, its settings, and a note about the other packages that it needs. Ubuntu keeps tens of thousands of
+them on servers called **repositories**, and `apt` finds, installs and updates them.
+
+Nearly every program on this machine came out of a package. `dpkg`, the tool below `apt`, keeps the books. Ask it which package
+brought `jq`, and ask `apt` about that package:
+
+```bash run
+dpkg -S /usr/bin/jq
+apt show jq 2> /dev/null | grep -E '^(Version|Depends|Homepage)'
+```
+
+```text
+jq: /usr/bin/jq
+Version: 1.7.1-3ubuntu0.24.04.4
+Depends: libc6 (>= 2.38), libjq1 (= 1.7.1-3ubuntu0.24.04.4)
+Homepage: https://jqlang.github.io/jq
+```
+
+`Depends` is why few people install programs by hand any more: `jq` does not start without `libjq1`, and `apt` brings both.
+
+Now try to install the missing one:
+
+```bash run
+apt install ncdu
+```
+
+```text
+E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)
+E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?
+```
+
+"Are you root?" says it: a package changes the system for everybody, so only the administrator may install one. This lab machine has
+no `sudo` and no way to the internet, so **the rest is for a computer of your own**, with Ubuntu or Debian. This is how it looked on a
+practice server:
+
+```other-machine
+$ ncdu
+Command 'ncdu' not found, but can be installed with:
+sudo apt install ncdu
+$ sudo apt update
+Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+51 packages can be upgraded. Run 'apt list --upgradable' to see them.
+$ sudo apt install ncdu
+The following NEW packages will be installed:
+  ncdu
+0 upgraded, 1 newly installed, 0 to remove and 51 not upgraded.
+Need to get 50.7 kB of archives.
+After this operation, 117 kB of additional disk space will be used.
+Unpacking ncdu (1.19-0.1) ...
+Setting up ncdu (1.19-0.1) ...
+$ ncdu --version
+ncdu 1.19
+```
+
+(We left out the lines about the download.) Two commands, in this order:
+
+1. **`sudo apt update`** installs nothing. It fetches the lists of what the repositories have today. With old lists, `apt` asks for a
+   version that may no longer be there.
+2. **`sudo apt install NAME`** fetches the package and all that it needs, and sets it up. When more than your package would change, it
+   shows the list and asks first. Read it, above all the number in front of `to remove`. If that is not 0 and you did not expect it,
+   answer `n`.
+
+And these are the ones that you will need next:
+
+| You type | It does |
+|---|---|
+| `apt search disk usage` | looks for packages by what they do |
+| `apt list --upgradable` | shows which of yours have a newer version |
+| `sudo apt upgrade` | installs those newer versions |
+| `sudo apt remove NAME` | takes the program away and leaves its settings (`purge` takes those too) |
+| `sudo apt autoremove` | takes away what came along for others and is no longer needed |
+
+A server without updates keeps every hole that is already known. Ubuntu Server therefore installs security updates by itself, every
+day, through a service called `unattended-upgrades`. The other updates wait for you, because a new version can also change how a
+program behaves: install them when you have time to look at the result.
+
+**Whom do you trust?** `apt` fetches packages from the places named in `/etc/apt/`, and it checks their signature against a key:
+
+```bash run
+grep -E '^(URIs|Suites|Signed-By)' /etc/apt/sources.list.d/ubuntu.sources
+```
+
+```text
+URIs: http://archive.ubuntu.com/ubuntu/
+Suites: noble noble-updates noble-backports
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+URIs: http://security.ubuntu.com/ubuntu/
+Suites: noble-security
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+```
+
+(`noble` is the name of Ubuntu 24.04.) Many projects ask you to add a repository of their own, or to run `curl ... | sudo bash`. Both
+let their author do anything on your server, as root. Do it only for people to whom you would also give the password.
+
+Other families of Linux work the same way with other names: `dnf` on Fedora and Red Hat, `apk` on Alpine, `pacman` on Arch.
+
+**Check yourself:** a program is "not found". How do you tell whether PATH is wrong or the program is missing? (Look for the file:
+`find / -name tara-status 2> /dev/null` finds it, so PATH was the reason; for `ncdu`, it finds nothing.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -372,6 +493,8 @@ You can now:
 - list environment variables with `printenv`, and explain `export`, and why copies only travel down to children;
 - set a variable for one command (`PORT=9000 cmd`) and give defaults with `${NAME:-default}`;
 - explain how PATH finds commands, use `which`, and add a folder to the front of PATH without breaking it;
+- tell a wrong PATH from a program that is not installed, ask `dpkg -S` which package a file came from, and install, update and remove
+  packages with `apt` on a computer of your own;
 - tell `source file` from `bash file`, and know where settings that should last belong (`~/.bashrc`).
 
 Next, chapter 13: networking, from IP addresses and ports to talking to the observatory's app over HTTP.

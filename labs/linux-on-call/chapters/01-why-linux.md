@@ -303,7 +303,7 @@ Read one line from left to right:
 
 | Part | In the README line | Means |
 |---|---|---|
-| first character | `-` | the kind: `-` a plain file, `d` a folder (directory) |
+| first character | `-` | the kind: `-` a plain file, `d` a folder (directory), `l` a link to another file (chapter 2) |
 | the next nine | `rw-r--r--` | the permissions: who may read and change it (chapter 7) |
 | a number | `1` | how many names point at this file (a detail you can ignore for now) |
 | two names | `learner learner` | the owner, and the owner's group |
@@ -401,8 +401,42 @@ bash: cd: tara/Dishes: No such file or directory
 Names on Linux are **case sensitive**: `Dishes` and `dishes` are two different names. The `cd` that failed changed
 nothing: you are still in `/workspace/01-why-linux`.
 
-Two habits save a lot of typing and mistakes: press **Tab** to complete a name (type `cd ta`, press Tab, and it becomes
-`cd tara/`), and press the **up arrow** to bring back the last command.
+**Let the keyboard do the work.** Long paths are easy to mistype, and nobody who works in a terminal types them in full. **Tab**
+completes a name. Try it: type `cat tara/di` and press Tab, and the shell writes the rest, `cat tara/dishes/`. Press Tab again, and it
+stops at `cat tara/dishes/dish-`, because there are three dishes and it cannot know which one you want. Type `2`, press Tab twice, and
+the whole path is there:
+
+```text
+$ cat tara/dishes/dish-2/status.txt
+Dish 2: online, parked until 23:30
+```
+
+You typed 12 characters of 33, and the name is right, because Tab only completes what exists. The shell also remembers what you typed
+before:
+
+| Key | Does |
+|---|---|
+| **up arrow**, **down arrow** | walk through your earlier commands |
+| **Ctrl+R**, then a piece of a command | searches them: with `dish-3` it finds the last command that contains it. Enter runs it, Ctrl+R again looks further back |
+| **Ctrl+A**, **Ctrl+E** | jump to the start or the end of the line |
+| **Ctrl+U** | deletes what you have typed before the cursor |
+| **Ctrl+C** | gives up: drops the line, or stops a program that runs and runs |
+| **Ctrl+L** | clears the screen |
+
+`history` prints the list of your commands, and with a number only the last ones:
+
+```bash run
+history 3
+```
+
+```text
+    4  cat tara/dishes/dish-3/status.txt
+    5  cat tara/dishes/dish-1/status.txt
+    6  history 3
+```
+
+(One warning, because this terminal lives in a browser: do not use Ctrl+W. In other terminals it deletes a word; here the browser
+closes the whole tab.)
 :::
 
 :::step{type=predict title="Guess first"}
@@ -534,7 +568,8 @@ You can now:
 - explain what Linux is (a kernel plus tools) and why servers use it: free, light, controlled by text, open;
 - tell its story: Unix in 1969, GNU in 1983, Linus Torvalds in 1991, and Linux everywhere today;
 - read the prompt, and use `pwd`, `ls`, `ls -a`, `ls -l`, `cd` and `cat`;
-- use absolute and relative paths, `.`, `..`, `~` and `cd -`, and find hidden files.
+- use absolute and relative paths, `.`, `..`, `~` and `cd -`, and find hidden files;
+- type less: complete names with Tab, and bring back earlier commands with the up arrow and Ctrl+R.
 
 Next, chapter 2: making, copying, moving and deleting files and folders.
 

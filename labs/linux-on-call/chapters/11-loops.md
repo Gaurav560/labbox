@@ -181,8 +181,8 @@ and `chmod` in loops.
 :::
 
 :::step{type=task task=rename_photos title="Your turn: rename the sky photos"}
-In `/workspace/11-loops/photos`, rename every photo from `IMG_0001.JPG` to `sky-0001.jpg`: same number, a `sky-`
-prefix, and a lowercase `.jpg`.
+Stay in `/workspace/11-loops`, one level above the photos, as in the example. Rename every photo in the folder `photos`, from
+`photos/IMG_0001.JPG` to `photos/sky-0001.jpg`: same number, a `sky-` prefix, and a lowercase `.jpg`.
 
 Use one loop, and do a dry run with `echo` first. When all is well, `ls photos` shows `sky-0001.jpg` to `sky-0012.jpg`, and
 nothing else. Press **Check**.
@@ -382,8 +382,9 @@ find photos captures -name "*17.csv" | while read -r f; do echo "found $f"; done
 found captures/captures-2026-11-17.csv
 ```
 
-**Faster with many cores.** A loop does one file at a time. For slow work (compressing images, say), `xargs -P 4` or GNU
-`parallel` runs four at once, on a computer with four cores. (This lab machine has half of one, so here it would not help.)
+**Faster with many cores.** A loop does one file at a time. For slow work (compressing images, say), `xargs -P 4` runs four at
+once, on a computer with four cores. (This lab machine has half of one, so here it would not help.) GNU `parallel` can do the same
+and more; it is a package of its own, and not installed here.
 
 **Ready-made tools.** Ubuntu has small programs that rename by pattern in one line, `rename` and `mmv` (not installed here).
 Knowing the loop means you never depend on them.
