@@ -17,7 +17,8 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { quietJarvis, signIn, skipAddressQuestion } from "../e2e/signin";
 
-const LABS = fileURLToPath(new URL("../../labs", import.meta.url));
+// The labs that the tested site serves: another copy of the repository can be named with LABBOX_LABS_DIR.
+const LABS = process.env.LABBOX_LABS_DIR || fileURLToPath(new URL("../../labs", import.meta.url));
 const REPORT = process.env.LABBOX_LABS_REPORT ?? join("test-results", "labs");
 const only = (process.env.LABBOX_LABS ?? "").split(",").filter(Boolean);
 const wanted = (process.env.LABBOX_CHAPTERS ?? "").split(",").filter(Boolean);
